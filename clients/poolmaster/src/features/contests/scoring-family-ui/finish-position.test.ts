@@ -67,7 +67,7 @@ const pick: ScoredContestEntryPickDto = {
   isCounting: true,
   isDropped: false,
   golf: null,
-  race: { points: 5 },
+  race: { points: 5, pointsText: '5' },
   knockout: null,
   composite: null,
 };
@@ -128,7 +128,7 @@ describe('finish-position leaderboard', () => {
     expect(buildLeaderboardView(raceLeaderboard([runner({})])).entries[0].total).toBe('8');
     expect(board.pickDetail('entry-1', pick, runner({})).total).toBe('5');
     expect(buildLeaderboardView(unscored).entries[0].total).toBeNull();
-    expect(board.pickDetail('entry-1', { ...pick, race: { points: null } }, runner({})).total).toBeNull();
+    expect(board.pickDetail('entry-1', { ...pick, race: { points: null, pointsText: null } }, runner({})).total).toBeNull();
   });
 
   it('puts the runner\'s place in the pick\'s Finish cell under a test id naming the entry and pick', () => {

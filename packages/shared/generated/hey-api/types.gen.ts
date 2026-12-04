@@ -20375,6 +20375,10 @@ export type ScoredContestEntryPickDto = {
          * The runner's points in this contest: the contest's points table at its finishing place (0 beyond the table), or its "did not finish" points when it did not finish, was disqualified, did not start or was scratched. Null until the race result is official.
          */
         points: number | null;
+        /**
+         * points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.
+         */
+        pointsText: string | null;
     } | null;
     /**
      * Present for a head-to-head contest (a basketball bracket); null otherwise.
@@ -20384,6 +20388,10 @@ export type ScoredContestEntryPickDto = {
          * The team's points in this contest: each round it won a match in scores that round's value, plus the upset bonus when the contest has one on. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus. Null until the bracket has a result.
          */
         points: number | null;
+        /**
+         * points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.
+         */
+        pointsText: string | null;
         /**
          * Matches the team has won, each bye whose skipped round is decided counted as a win.
          */
@@ -20405,6 +20413,10 @@ export type ScoredContestEntryPickDto = {
          * The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.
          */
         points: number | null;
+        /**
+         * points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.
+         */
+        pointsText: string | null;
         /**
          * How many of the covered Games have scored them so far.
          */
@@ -20559,6 +20571,10 @@ export type ContestEntryStandingDto = {
              * The runner's points in this contest: the contest's points table at its finishing place (0 beyond the table), or its "did not finish" points when it did not finish, was disqualified, did not start or was scratched. Null until the race result is official.
              */
             points: number | null;
+            /**
+             * points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.
+             */
+            pointsText: string | null;
         } | null;
         /**
          * Present for a head-to-head contest (a basketball bracket); null otherwise.
@@ -20568,6 +20584,10 @@ export type ContestEntryStandingDto = {
              * The team's points in this contest: each round it won a match in scores that round's value, plus the upset bonus when the contest has one on. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus. Null until the bracket has a result.
              */
             points: number | null;
+            /**
+             * points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.
+             */
+            pointsText: string | null;
             /**
              * Matches the team has won, each bye whose skipped round is decided counted as a win.
              */
@@ -20589,6 +20609,10 @@ export type ContestEntryStandingDto = {
              * The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.
              */
             points: number | null;
+            /**
+             * points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.
+             */
+            pointsText: string | null;
             /**
              * How many of the covered Games have scored them so far.
              */
@@ -21070,6 +21094,10 @@ export type ContestLeaderboardResponse = {
                  * The runner's points in this contest: the contest's points table at its finishing place (0 beyond the table), or its "did not finish" points when it did not finish, was disqualified, did not start or was scratched. Null until the race result is official.
                  */
                 points: number | null;
+                /**
+                 * points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.
+                 */
+                pointsText: string | null;
             } | null;
             /**
              * Present for a head-to-head contest (a basketball bracket); null otherwise.
@@ -21079,6 +21107,10 @@ export type ContestLeaderboardResponse = {
                  * The team's points in this contest: each round it won a match in scores that round's value, plus the upset bonus when the contest has one on. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus. Null until the bracket has a result.
                  */
                 points: number | null;
+                /**
+                 * points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.
+                 */
+                pointsText: string | null;
                 /**
                  * Matches the team has won, each bye whose skipped round is decided counted as a win.
                  */
@@ -21100,6 +21132,10 @@ export type ContestLeaderboardResponse = {
                  * The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.
                  */
                 points: number | null;
+                /**
+                 * points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.
+                 */
+                pointsText: string | null;
                 /**
                  * How many of the covered Games have scored them so far.
                  */

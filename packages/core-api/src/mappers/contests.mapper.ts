@@ -382,7 +382,7 @@ type LeaderboardEntryDto = ContestLeaderboardResponse['entries'][number];
 type LeaderboardPickDto = LeaderboardEntryDto['picks'][number];
 
 /** How a scoring family's detail block appears on a leaderboard pick (#606). */
-type LeaderboardFamilyPickDetailMapper = (pick: ScoredContestEntryPickRow) => Pick<LeaderboardPickDto, 'golf' | 'race' | 'knockout' | 'composite'>;
+type LeaderboardFamilyPickDetailMapper = (pick: ScoredContestEntryPickRow, definitionId: ParticipantScoringDefinitionId) => Pick<LeaderboardPickDto, 'golf' | 'race' | 'knockout' | 'composite'>;
 
 const LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY: Readonly<Record<ScoringFamily, LeaderboardFamilyPickDetailMapper>> = {
   [ScoringFamily.STROKE_PLAY]: (pick) => ({
@@ -396,8 +396,13 @@ const LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY: Readonly<Record<ScoringFamily, 
     knockout: null,
     composite: null,
   }),
-  [ScoringFamily.FINISH_POSITION]: (pick) => ({ golf: null, race: { points: pick.participant.score }, knockout: null, composite: null }),
-  [ScoringFamily.HEAD_TO_HEAD]: (pick) => {
+  [ScoringFamily.FINISH_POSITION]: (pick, definitionId) => ({
+    golf: null,
+    race: { points: pick.participant.score, pointsText: scoreText(definitionId, pick.participant.score) },
+    knockout: null,
+    composite: null,
+  }),
+  [ScoringFamily.HEAD_TO_HEAD]: (pick, definitionId) => {
     const { wins, upsetBonusPoints, isAlive } = participantScoreDetailFor(
       ScoringFamily.HEAD_TO_HEAD,
       pick.participant.detail,
@@ -405,7 +410,7 @@ const LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY: Readonly<Record<ScoringFamily, 
     return {
       golf: null,
       race: null,
-      knockout: { points: pick.participant.score, wins, upsetBonusPoints, isAlive },
+      knockout: { points: pick.participant.score, pointsText: scoreText(definitionId, pick.participant.score), wins, upsetBonusPoints, isAlive },
       composite: null,
     };
   },
@@ -416,10 +421,15 @@ const LEADERBOARD_PICK_DETAIL_BY_SCORING_FAMILY: Readonly<Record<ScoringFamily, 
  * composite is summed the same way whatever the sport's family, so it is chosen by the contest's
  * scoring definition, not by the family.
  */
-const compositePickDetail: LeaderboardFamilyPickDetailMapper = (pick) => {
+const compositePickDetail: LeaderboardFamilyPickDetailMapper = (pick, definitionId) => {
   const { detail } = pick.participant;
   if (!('scoringDefinition' in detail)) throw new Error(`Expected composite score detail, got ${detail.scoringFamily}`);
-  return { golf: null, race: null, knockout: null, composite: { points: pick.participant.score, gameCount: detail.gameCount, stats: detail.stats } };
+  return { golf: null, race: null, knockout: null, composite: {
+    points: pick.participant.score,
+    pointsText: scoreText(definitionId, pick.participant.score),
+    gameCount: detail.gameCount,
+    stats: detail.stats,
+  } };
 };
 
 /** A score as the scoring definition shows it (#2122), null while unscored: the text a client shows as given. */
@@ -488,7 +498,7 @@ export function toContestLeaderboardResponse(
         slot: null,
         isCounting: pick.isCounting,
         isDropped: pick.isDropped,
-        ...pickDetail(pick),
+        ...pickDetail(pick, leaderboard.scoringDefinitionId),
       })),
     })),
     asOf: leaderboard.asOf?.toISOString() ?? null,

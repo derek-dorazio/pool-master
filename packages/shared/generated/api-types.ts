@@ -19530,11 +19530,15 @@ export interface components {
             race: {
                 /** @description The runner's points in this contest: the contest's points table at its finishing place (0 beyond the table), or its "did not finish" points when it did not finish, was disqualified, did not start or was scratched. Null until the race result is official. */
                 points: number | null;
+                /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                pointsText: string | null;
             } | null;
             /** @description Present for a head-to-head contest (a basketball bracket); null otherwise. */
             knockout: {
                 /** @description The team's points in this contest: each round it won a match in scores that round's value, plus the upset bonus when the contest has one on. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus. Null until the bracket has a result. */
                 points: number | null;
+                /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                pointsText: string | null;
                 /** @description Matches the team has won, each bye whose skipped round is decided counted as a win. */
                 wins: number;
                 /** @description The part of the points that is upset bonus; 0 when the bonus is off. */
@@ -19546,6 +19550,8 @@ export interface components {
             composite: {
                 /** @description The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them. */
                 points: number | null;
+                /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                pointsText: string | null;
                 /** @description How many of the covered Games have scored them so far. */
                 gameCount: number;
                 /** @description The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played. */
@@ -19631,11 +19637,15 @@ export interface components {
                 race: {
                     /** @description The runner's points in this contest: the contest's points table at its finishing place (0 beyond the table), or its "did not finish" points when it did not finish, was disqualified, did not start or was scratched. Null until the race result is official. */
                     points: number | null;
+                    /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                    pointsText: string | null;
                 } | null;
                 /** @description Present for a head-to-head contest (a basketball bracket); null otherwise. */
                 knockout: {
                     /** @description The team's points in this contest: each round it won a match in scores that round's value, plus the upset bonus when the contest has one on. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus. Null until the bracket has a result. */
                     points: number | null;
+                    /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                    pointsText: string | null;
                     /** @description Matches the team has won, each bye whose skipped round is decided counted as a win. */
                     wins: number;
                     /** @description The part of the points that is upset bonus; 0 when the bonus is off. */
@@ -19647,6 +19657,8 @@ export interface components {
                 composite: {
                     /** @description The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them. */
                     points: number | null;
+                    /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                    pointsText: string | null;
                     /** @description How many of the covered Games have scored them so far. */
                     gameCount: number;
                     /** @description The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played. */
@@ -19993,11 +20005,15 @@ export interface components {
                     race: {
                         /** @description The runner's points in this contest: the contest's points table at its finishing place (0 beyond the table), or its "did not finish" points when it did not finish, was disqualified, did not start or was scratched. Null until the race result is official. */
                         points: number | null;
+                        /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                        pointsText: string | null;
                     } | null;
                     /** @description Present for a head-to-head contest (a basketball bracket); null otherwise. */
                     knockout: {
                         /** @description The team's points in this contest: each round it won a match in scores that round's value, plus the upset bonus when the contest has one on. A bye counts as a win: a team placed straight into a later round scores each skipped round's value once that round is decided, with no upset bonus. Null until the bracket has a result. */
                         points: number | null;
+                        /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                        pointsText: string | null;
                         /** @description Matches the team has won, each bye whose skipped round is decided counted as a win. */
                         wins: number;
                         /** @description The part of the points that is upset bonus; 0 when the bonus is off. */
@@ -20009,6 +20025,8 @@ export interface components {
                     composite: {
                         /** @description The player's points in this contest: their composite scores under the contest's scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them. */
                         points: number | null;
+                        /** @description points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null. */
+                        pointsText: string | null;
                         /** @description How many of the covered Games have scored them so far. */
                         gameCount: number;
                         /** @description The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played. */

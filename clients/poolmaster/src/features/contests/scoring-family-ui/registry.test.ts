@@ -156,7 +156,7 @@ describe('stroke-play leaderboard', () => {
 
 describe('composite-total leaderboard', () => {
   const player: SportEventParticipantDto = { ...cutGolfer, id: 'sep-player', participant: { ...cutGolfer.participant, name: 'Jalen Hurts' } };
-  const scoredPick: ScoredContestEntryPickDto = { ...unplayedPick, sportEventParticipantId: 'sep-player', golf: null, composite: { points: 31, gameCount: 2, stats: [] } };
+  const scoredPick: ScoredContestEntryPickDto = { ...unplayedPick, sportEventParticipantId: 'sep-player', golf: null, composite: { points: 31, pointsText: '31', gameCount: 2, stats: [] } };
   const clutchLeaderboard: ContestLeaderboardResponse = {
     ...golfLeaderboard,
     scoringFamily: 'HEAD_TO_HEAD',
@@ -182,7 +182,7 @@ describe('composite-total leaderboard', () => {
   it('shows a dash for a player no covered Game has scored yet, and for a pick with no composite score', () => {
     const board = compositeTotalUi.leaderboard(clutchLeaderboard, golf);
 
-    const unscored = board.pickDetail('entry-1', { ...scoredPick, composite: { points: null, gameCount: 0, stats: [] } }, player);
+    const unscored = board.pickDetail('entry-1', { ...scoredPick, composite: { points: null, pointsText: null, gameCount: 0, stats: [] } }, player);
     const missing = board.pickDetail('entry-1', { ...scoredPick, composite: null }, player);
 
     expect(unscored.total).toBeNull();
@@ -195,8 +195,8 @@ describe('composite-total leaderboard', () => {
     const board = compositeTotalUi.leaderboard(clutchLeaderboard, golf);
     const stats = [{ stat: 'PASSING_TOUCHDOWNS', value: 2, points: 12 }, { stat: 'PASSING_YARDS', value: 290, points: 11.6000001 }] as const;
 
-    const played = board.pickDetail('entry-1', { ...scoredPick, composite: { points: 23, gameCount: 1, stats: [...stats] } }, player);
-    const unplayed = board.pickDetail('entry-1', { ...scoredPick, composite: { points: null, gameCount: 0, stats: [] } }, player);
+    const played = board.pickDetail('entry-1', { ...scoredPick, composite: { points: 23, pointsText: '23', gameCount: 1, stats: [...stats] } }, player);
+    const unplayed = board.pickDetail('entry-1', { ...scoredPick, composite: { points: null, pointsText: null, gameCount: 0, stats: [] } }, player);
 
     expect(played.statLine).toBe('2 passing touchdowns (12) · 290 passing yards (11.6)');
     expect(unplayed.statLine).toBeUndefined();

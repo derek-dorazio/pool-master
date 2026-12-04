@@ -65,9 +65,11 @@ type Board = {
     totalScore?: number | null;
     totalScoreText?: string | null;
     events?: Array<{ totalScore?: number | null; totalScoreText?: string | null }>;
-    picks?: Array<{ golf?: Golf | null }>;
+    picks?: Array<{ golf?: Golf | null; race?: Points | null; knockout?: Points | null; composite?: Points | null }>;
   }>;
 };
+
+type Points = { points: number | null; pointsText?: string | null };
 
 /** A to-par score as the API states it ("E", "+3", "-2"). */
 const toParText = (score: number): string => (score === 0 ? 'E' : score > 0 ? `+${score}` : String(score));
@@ -82,6 +84,7 @@ function withScoreTexts(read: unknown): unknown {
   const format = data.scoringDefinitionId === 'STROKES_TO_PAR_TOTAL' ? toParText : String;
   const text = (score: number | null | undefined) => (typeof score === 'number' ? format(score) : null);
   const toPar = (score: number | null | undefined) => (typeof score === 'number' ? toParText(score) : null);
+  const withPoints = (detail: Points): Points => ({ ...detail, pointsText: detail.pointsText === undefined ? text(detail.points) : detail.pointsText });
   const withGolf = (golf: Golf): Golf => ({ ...golf, scoreToParText: golf.scoreToParText === undefined ? toPar(golf.scoreToPar) : golf.scoreToParText });
   return {
     ...(read as object),
@@ -99,7 +102,13 @@ function withScoreTexts(read: unknown): unknown {
         ...entry,
         totalScoreText: entry.totalScoreText === undefined ? text(entry.totalScore) : entry.totalScoreText,
         events: (entry.events ?? []).map((event) => ({ ...event, totalScoreText: event.totalScoreText === undefined ? text(event.totalScore) : event.totalScoreText })),
-        picks: (entry.picks ?? []).map((pick) => (pick.golf ? { ...pick, golf: withGolf(pick.golf) } : pick)),
+        picks: (entry.picks ?? []).map((pick) => ({
+          ...pick,
+          ...(pick.golf ? { golf: withGolf(pick.golf) } : {}),
+          ...(pick.race ? { race: withPoints(pick.race) } : {}),
+          ...(pick.knockout ? { knockout: withPoints(pick.knockout) } : {}),
+          ...(pick.composite ? { composite: withPoints(pick.composite) } : {}),
+        })),
       })),
     },
   };

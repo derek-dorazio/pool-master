@@ -46535,10 +46535,18 @@
                 ],
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              },
+              "pointsText": {
+                "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               }
             },
             "required": [
-              "points"
+              "points",
+              "pointsText"
             ],
             "additionalProperties": false
           },
@@ -46557,6 +46565,13 @@
                 ],
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              },
+              "pointsText": {
+                "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "wins": {
                 "type": "integer",
@@ -46577,6 +46592,7 @@
             },
             "required": [
               "points",
+              "pointsText",
               "wins",
               "upsetBonusPoints",
               "isAlive"
@@ -46598,6 +46614,13 @@
                 ],
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
+              },
+              "pointsText": {
+                "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                "type": [
+                  "string",
+                  "null"
+                ]
               },
               "gameCount": {
                 "type": "integer",
@@ -46657,6 +46680,7 @@
             },
             "required": [
               "points",
+              "pointsText",
               "gameCount",
               "stats"
             ],
@@ -46895,10 +46919,18 @@
                       ],
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "pointsText": {
+                      "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   },
                   "required": [
-                    "points"
+                    "points",
+                    "pointsText"
                   ],
                   "additionalProperties": false
                 },
@@ -46917,6 +46949,13 @@
                       ],
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "pointsText": {
+                      "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "wins": {
                       "type": "integer",
@@ -46937,6 +46976,7 @@
                   },
                   "required": [
                     "points",
+                    "pointsText",
                     "wins",
                     "upsetBonusPoints",
                     "isAlive"
@@ -46958,6 +46998,13 @@
                       ],
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991
+                    },
+                    "pointsText": {
+                      "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     },
                     "gameCount": {
                       "type": "integer",
@@ -47017,6 +47064,7 @@
                   },
                   "required": [
                     "points",
+                    "pointsText",
                     "gameCount",
                     "stats"
                   ],
@@ -47996,10 +48044,18 @@
                             ],
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "pointsText": {
+                            "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
-                          "points"
+                          "points",
+                          "pointsText"
                         ],
                         "additionalProperties": false
                       },
@@ -48018,6 +48074,13 @@
                             ],
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "pointsText": {
+                            "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "wins": {
                             "type": "integer",
@@ -48038,6 +48101,7 @@
                         },
                         "required": [
                           "points",
+                          "pointsText",
                           "wins",
                           "upsetBonusPoints",
                           "isAlive"
@@ -48059,6 +48123,13 @@
                             ],
                             "minimum": -9007199254740991,
                             "maximum": 9007199254740991
+                          },
+                          "pointsText": {
+                            "description": "points as the leaderboard's scoring definition shows it (#2122), the text a client shows as the pick's total. Null when points is null.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           },
                           "gameCount": {
                             "type": "integer",
@@ -48118,6 +48189,7 @@
                         },
                         "required": [
                           "points",
+                          "pointsText",
                           "gameCount",
                           "stats"
                         ],

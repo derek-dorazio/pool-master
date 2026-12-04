@@ -198,11 +198,13 @@ export type ScoredContestEntryPickGolfDto = z.infer<typeof ScoredContestEntryPic
 
 export const ScoredContestEntryPickRaceDtoSchema = z.object({
   points: z.number().int().nullable().describe('The runner\'s points in this contest: the contest\'s points table at its finishing place (0 beyond the table), or its "did not finish" points when it did not finish, was disqualified, did not start or was scratched. Null until the race result is official.'),
+  pointsText: z.string().nullable().describe('points as the leaderboard\'s scoring definition shows it (#2122), the text a client shows as the pick\'s total. Null when points is null.'),
 }).describe('Finish-position extension of a scored pick: the runner\'s points from the contest\'s points table.');
 export type ScoredContestEntryPickRaceDto = z.infer<typeof ScoredContestEntryPickRaceDtoSchema>;
 
 export const ScoredContestEntryPickKnockoutDtoSchema = z.object({
   points: z.number().int().nullable().describe('The team\'s points in this contest: each round it won a match in scores that round\'s value, plus the upset bonus when the contest has one on. A bye counts as a win: a team placed straight into a later round scores each skipped round\'s value once that round is decided, with no upset bonus. Null until the bracket has a result.'),
+  pointsText: z.string().nullable().describe('points as the leaderboard\'s scoring definition shows it (#2122), the text a client shows as the pick\'s total. Null when points is null.'),
   wins: z.number().int().min(0).describe('Matches the team has won, each bye whose skipped round is decided counted as a win.'),
   upsetBonusPoints: z.number().int().min(0).describe('The part of the points that is upset bonus; 0 when the bonus is off.'),
   isAlive: z.boolean().describe('False once the team has lost a match.'),
@@ -211,6 +213,7 @@ export type ScoredContestEntryPickKnockoutDto = z.infer<typeof ScoredContestEntr
 
 const ScoredContestEntryPickCompositeDtoSchema = z.object({
   points: z.number().int().nullable().describe('The player\'s points in this contest: their composite scores under the contest\'s scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.'),
+  pointsText: z.string().nullable().describe('points as the leaderboard\'s scoring definition shows it (#2122), the text a client shows as the pick\'s total. Null when points is null.'),
   gameCount: z.number().int().min(0).describe('How many of the covered Games have scored them so far.'),
   stats: z.array(z.object({
     stat: z.enum(SportStat).describe('The stat, as the league\'s box scores count it.'),
