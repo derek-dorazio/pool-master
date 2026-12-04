@@ -4,17 +4,20 @@
  * calendar-week slot an unreleased event though no template lists it and its games have been
  * played, named for its week and dated by its games. Such an event is never an automatic release
  * candidate or a still-in-draft notice: its slot's games are over. The provider is a stub that
- * lists one week's regular-season games; the rating window is a stub that names one slot.
+ * lists one week's regular-season games; the rating window is a stub that names one slot. The
+ * event's feed reads its week (26.4d): its feed scope carries the week, its games load into its
+ * slot by their starts, and the window names its slot until its Games are in and complete it.
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RatingWeekSlot } from '@poolmaster/shared/db';
-import { calendarWeek, JobTrigger, SportEventStatus, type ProviderDateSpan } from '@poolmaster/shared/domain';
+import { calendarWeek, JobTrigger, ProviderCode, providerSourceIdOf, SportEventStatus, type ProviderDateSpan } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaPlayerRatingRepository } from '../../../packages/core-api/src/adapters/prisma-player-rating-repository';
+import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
-import type { ProviderRegularSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import type { ProviderRegularSeasonGame, ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { OPENER_2026, OPENER_2027, TIME_ZONE, weeklyLeague } from '../../support/weekly-league';
 import {
   cleanupTestData,
@@ -91,7 +94,7 @@ describe('the events sync\'s rating-window events', () => {
     const { league, current, weeks } = await weeklyLeague(getPrisma(), { weeks: 4 });
     const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
     const games = gamesOf(week);
-    const { sync, asked } = buildSync({ seasonSlotId: weeks[2027].get(2) ?? '', sportLeagueSeasonId: current, week }, games);
+    const { sync, asked } = buildSync({ seasonSlotId: weeks[2027].get(2) ?? '', sportLeagueSeasonId: current, week, event: null }, games);
 
     await runSync(sync, league.id);
 
@@ -109,7 +112,7 @@ describe('the events sync\'s rating-window events', () => {
   it('makes a named week of the previous Season its event from that week\'s games alone, reading no slate of that Season', async () => {
     const { league, previous, weeks } = await weeklyLeague(getPrisma(), { weeks: 3 });
     const week = calendarWeek(OPENER_2026, TIME_ZONE, 1);
-    const { sync, asked, seasonsRead } = buildSync({ seasonSlotId: weeks[2026].get(1) ?? '', sportLeagueSeasonId: previous, week }, gamesOf(week));
+    const { sync, asked, seasonsRead } = buildSync({ seasonSlotId: weeks[2026].get(1) ?? '', sportLeagueSeasonId: previous, week, event: null }, gamesOf(week));
 
     await runSync(sync, league.id);
 
@@ -122,7 +125,7 @@ describe('the events sync\'s rating-window events', () => {
     const { league, current, weeks } = await weeklyLeague(getPrisma(), { weeks: 3 });
     await getPrisma().sportLeague.update({ where: { id: league.id }, data: { autoReleaseDaysBeforeStart: 7 } });
     const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
-    const { sync } = buildSync({ seasonSlotId: weeks[2027].get(2) ?? '', sportLeagueSeasonId: current, week }, gamesOf(week));
+    const { sync } = buildSync({ seasonSlotId: weeks[2027].get(2) ?? '', sportLeagueSeasonId: current, week, event: null }, gamesOf(week));
     await runSync(sync, league.id);
     const made = (await eventOnSlot(weeks[2027].get(2) ?? '')).event;
     const events = new PrismaSportEventRepository(getAppPrisma());
@@ -140,15 +143,66 @@ describe('the events sync\'s rating-window events', () => {
     // Week 26 of the 2026 Season is Monday April 13 to Sunday April 19, after its last regular-season game.
     const week = calendarWeek(OPENER_2026, TIME_ZONE, 26);
     const seasonSlotId = weeks[2026].get(26) ?? '';
-    const { sync, asked } = buildSync({ seasonSlotId, sportLeagueSeasonId: previous, week }, []);
+    const { sync, asked } = buildSync({ seasonSlotId, sportLeagueSeasonId: previous, week, event: null }, []);
 
     await runSync(sync, league.id);
 
     expect(asked).toEqual([['2025', week]]);
     const slot = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { status: true, eventSlot: { select: { id: true } } } });
     expect(slot).toEqual({ status: 'CANCELLED', eventSlot: null });
-    const named = await new PrismaPlayerRatingRepository(getAppPrisma()).findEventlessWeekSlots(league.id, current);
+    const named = await new PrismaPlayerRatingRepository(getAppPrisma()).findUnfilledWeekSlots(league.id, current);
     expect(named.map((each) => each.seasonSlotId)).not.toContain(seasonSlotId);
     expect(named.map((each) => each.seasonSlotId)).toContain(weeks[2026].get(25));
+  });
+
+  it('gives a made week event its slot\'s week in its feed scope, which reads it by no place, and a rating window names its slot with the event, which has no Game yet', async () => {
+    const { league, current, weeks } = await weeklyLeague(getPrisma(), { weeks: 4 });
+    const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
+    const seasonSlotId = weeks[2027].get(2) ?? '';
+    await runSync(buildSync({ seasonSlotId, sportLeagueSeasonId: current, week, event: null }, gamesOf(week)).sync, league.id);
+    const made = (await eventOnSlot(seasonSlotId)).event;
+
+    const scope = await new PrismaSportEventRepository(getAppPrisma()).findFeedScope(made?.id ?? '', providerSourceIdOf(ProviderCode.BALLDONTLIE));
+    const unfilled = await new PrismaPlayerRatingRepository(getAppPrisma()).findUnfilledWeekSlots(league.id, current);
+
+    expect(scope).toMatchObject({ providerSeasonId: '2026', slotPlaces: [], weeks: [{ seasonSlotId, week }] });
+    expect(unfilled.filter((slot) => slot.sportLeagueSeasonId === current).map((slot) => [slot.week.weekNumber, slot.event]).sort(([left], [right]) => Number(left) - Number(right))).toEqual([
+      [1, null],
+      [2, { sportEventId: made?.id, hasGames: false }],
+      [3, null],
+    ]);
+  });
+
+  it('loads a week event\'s games, which the feed names no place for, into its week\'s slot as one-game matches by their starts, each mapped to its provider game, and the window then sees its Games', async () => {
+    const { league, current, weeks } = await weeklyLeague(getPrisma(), { weeks: 3 });
+    const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
+    const seasonSlotId = weeks[2027].get(2) ?? '';
+    const games = gamesOf(week);
+    await runSync(buildSync({ seasonSlotId, sportLeagueSeasonId: current, week, event: null }, games).sync, league.id);
+    const made = (await eventOnSlot(seasonSlotId)).event;
+    const sportEventId = made?.id ?? '';
+    // The field load writes the week's teams before its games; here they are written as it would.
+    for (const teamId of games.flatMap((game) => game.teams)) {
+      // poolmaster-allow-query-in-loop: a test fixture's teams
+      const team = await getPrisma().participant.create({ data: { sportLeagueId: league.id, name: `Team ${teamId} ${randomUUID().slice(0, 6)}`, participantType: 'TEAM' } });
+      // poolmaster-allow-query-in-loop: a test fixture's teams
+      await getPrisma().participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: teamId } });
+      // poolmaster-allow-query-in-loop: a test fixture's teams
+      await getPrisma().sportEventParticipant.create({ data: { sportEventId, participantId: team.id } });
+    }
+    const slate: ProviderScheduledGame[] = games.map((game) => ({ games: [{ providerGameId: game.providerGameId, gameNumber: 1 }], homeTeamExternalId: game.teams[0], awayTeamExternalId: game.teams[1], scheduledAt: game.startsAt }));
+    const { providerGames } = integrationSportEventServices(getAppPrisma());
+
+    await expect(providerGames.syncGames({ sportEventId, providerId: providerSourceIdOf(ProviderCode.BALLDONTLIE), externalId: '2026', games: slate }))
+      .resolves.toEqual({ outcome: 'LOADED', sportEventId, matchCount: 2 });
+
+    const loaded = await getPrisma().sportEventRoundMatchGame.findMany({
+      where: { sportEventId },
+      select: { scheduledDate: true, eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } }, providerMappings: { select: { externalId: true } } },
+      orderBy: { scheduledDate: 'asc' },
+    });
+    expect(loaded).toEqual(games.map((game) => ({ scheduledDate: game.startsAt, eventSlot: { sportLeagueSeasonCompetitionSlotId: seasonSlotId }, providerMappings: [{ externalId: game.providerGameId }] })));
+    const unfilled = await new PrismaPlayerRatingRepository(getAppPrisma()).findUnfilledWeekSlots(league.id, current);
+    expect(unfilled.find((slot) => slot.seasonSlotId === seasonSlotId)?.event).toEqual({ sportEventId, hasGames: true });
   });
 });

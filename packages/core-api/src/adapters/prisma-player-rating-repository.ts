@@ -120,7 +120,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
     };
   }
 
-  async findEventlessWeekSlots(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWeekSlot[]> {
+  async findUnfilledWeekSlots(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWeekSlot[]> {
     const league = await this.prisma.sportLeague.findUnique({
       where: { id: sportLeagueId },
       select: { selectedProviderMappingId: true, seasons: { select: { id: true, championshipYear: true }, orderBy: { championshipYear: 'desc' } } },
@@ -134,15 +134,14 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
         sportLeagueId,
         sportLeagueSeasonId: { in: seasonIds },
         isTestData: false,
-        eventSlot: { is: null },
-        // A week the feed listed no game in is cancelled (26.4c) and needs nothing more.
-        status: { not: SeasonSlotStatus.CANCELLED },
+        status: { in: [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.IN_PROGRESS] },
         seasonCompetition: { firstGameAt: { not: null } },
         definition: { weekNumber: { not: null }, providerMappings: { some: byWeek } },
       },
       select: {
         id: true,
         sportLeagueSeasonId: true,
+        eventSlot: { select: { sportEventId: true, _count: { select: { games: true } } } },
         seasonCompetition: { select: { firstGameAt: true, competition: { select: { sportLeague: { select: { timeZone: true } } } } } },
         definition: { select: { weekNumber: true, providerMappings: { where: byWeek, select: { matchType: true } } } },
       },
@@ -150,7 +149,8 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
     });
     return slots.flatMap((slot) => {
       const week = calendarWeekOf(slot);
-      return week === null ? [] : [{ seasonSlotId: slot.id, sportLeagueSeasonId: slot.sportLeagueSeasonId, week }];
+      const event = slot.eventSlot === null ? null : { sportEventId: slot.eventSlot.sportEventId, hasGames: slot.eventSlot._count.games > 0 };
+      return week === null ? [] : [{ seasonSlotId: slot.id, sportLeagueSeasonId: slot.sportLeagueSeasonId, week, event }];
     });
   }
 
