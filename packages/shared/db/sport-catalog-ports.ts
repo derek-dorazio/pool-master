@@ -22,6 +22,7 @@ import type {
   Participant,
   ParticipantType,
   ProviderSyncKind,
+  ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   ReleaseCheckKey,
   RoundResultFacts,
@@ -712,8 +713,8 @@ export interface SportLeagueFailedSync {
   syncKind: ProviderSyncKind;
   /** When a run last failed: the finding's last sighting. */
   lastFailedAt: Date;
-  /** That run, with its outcome summary as the sync history shows it; null once the history has cleared it. */
-  run: { id: string; summary: string | null } | null;
+  /** That run, with its error when it has one; null once the history has cleared it. */
+  run: { id: string; errorMessage: string | null } | null;
 }
 
 /** A DRAFT event whose latest automatic release check held it. */
@@ -772,7 +773,8 @@ export interface SportLeaguePageRun {
   status: ProviderSyncRunStatus;
   createdAt: Date;
   startedAt: Date | null;
-  summary: string | null;
+  outcomeCode: ProviderSyncRunOutcomeCode | null;
+  errorMessage: string | null;
   changedCount: number | null;
 }
 

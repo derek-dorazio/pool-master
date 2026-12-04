@@ -36,7 +36,7 @@ interface SportLeagueIssueItemBase {
   target: SportLeagueIssueTarget;
 }
 
-/** A sync whose latest finished run failed: the run's own summary, when it failed, and the run. */
+/** A sync whose latest finished run failed: the run's error, when it has one, and the run. */
 export interface SportLeagueSyncIssueItem extends SportLeagueIssueItemBase {
   syncKind: ProviderSyncKind;
 }

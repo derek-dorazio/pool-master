@@ -506,14 +506,14 @@ describe('Activity reads and job results (#1819)', () => {
 });
 
 describe('manual sync runs and their job (#1441)', () => {
-  const run = (summary: string) => ({
+  const run = (order: number) => ({
     providerCode: ProviderCode.BALLDONTLIE,
     sport: Sport.GOLF,
     ...SCHEDULED_SCORES_RUN,
     status: 'SUBMITTED' as const,
     startedAt: null,
     completedAt: null,
-    ...syncRunOutcome({ summary }),
+    ...syncRunOutcome({ stats: { order } }),
   });
 
   // Every run is keyed to the one Provider row (#2040), so the suite's runs are told apart by clearing them.
@@ -529,11 +529,11 @@ describe('manual sync runs and their job (#1441)', () => {
     const queue = new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart });
 
     const runs = await new PrismaProviderSyncRunRepository(getAppPrisma()).createWithJob(
-      [run('first'), run('second')],
+      [run(1), run(2)],
       (written) => queue.request(BackgroundJobType.SYNC_EVENT_FIELD, { sportEventId, syncRunId: written[0].id }),
     );
 
-    expect(runs.map((written) => written.summary)).toEqual(['first', 'second']);
+    expect(runs.map((written) => written.stats)).toEqual([{ order: 1 }, { order: 2 }]);
     const job = await getPrisma().backgroundJob.findFirstOrThrow();
     expect(job).toMatchObject({ type: BackgroundJobType.SYNC_EVENT_FIELD, status: BackgroundJobStatus.QUEUED });
     expect(job.payload).toEqual({ sportEventId, syncRunId: runs[0].id });
@@ -545,7 +545,7 @@ describe('manual sync runs and their job (#1441)', () => {
     const queue = new BackgroundJobQueue({ jobs: repository(), currentStart: testCurrentJobStart });
 
     await expect(new PrismaProviderSyncRunRepository(getAppPrisma()).createWithJob(
-      [run('only')],
+      [run(1)],
       () => queue.request(BackgroundJobType.SYNC_EVENT_FIELD, { sportEventId: 'not-an-event-id' }),
     )).rejects.toThrow(/Invalid SYNC_EVENT_FIELD job payload/);
 

@@ -29,6 +29,7 @@ import type {
   LeagueMembershipStatus,
   LeagueRole,
   ProviderSyncKind,
+  ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   JobTrigger,
   ParticipantStatus,
@@ -573,10 +574,12 @@ export interface IntermediatePrize {
 
 // --- Platform & Ingestion ---
 
-/** What a sync run did, as its columns hold it (#1999): its summary line, counts and errors. */
+/** What a sync run did, as its columns hold it (#1999): its outcome code and error (#2095), counts and errors. */
 export interface ProviderSyncRunOutcome {
-  /** One line for the sync history: what it did, or why it failed. */
-  summary: string;
+  /** Why it ended as it did, where its status alone does not say; null otherwise (#2095). */
+  outcomeCode: ProviderSyncRunOutcomeCode | null;
+  /** A FAILED run's error; null for any other run. */
+  errorMessage: string | null;
   /** Its numeric counts by name, for the root admin's diagnostics. */
   stats: Record<string, number>;
   /** The rows it created or updated; null until it completes, or when it counted none. */
@@ -616,7 +619,8 @@ export interface ProviderSyncRun {
   startedAt: Date | null;
   completedAt: Date | null;
   createdAt: Date;
-  summary: string;
+  outcomeCode: ProviderSyncRunOutcomeCode | null;
+  errorMessage: string | null;
   stats: Record<string, number>;
   changedCount: number | null;
   errorCount: number;

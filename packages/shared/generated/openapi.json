@@ -17396,7 +17396,7 @@
                         "properties": {
                           "label": {
                             "type": "string",
-                            "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
+                            "description": "The item's name as data, never a sentence: a failed run's error as the provider or the sync raised it (its sync kind when it has none), or an event's name."
                           },
                           "occurredAt": {
                             "type": "string",
@@ -17481,7 +17481,7 @@
                         "properties": {
                           "label": {
                             "type": "string",
-                            "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
+                            "description": "The item's name as data, never a sentence: a failed run's error as the provider or the sync raised it (its sync kind when it has none), or an event's name."
                           },
                           "occurredAt": {
                             "type": "string",
@@ -17764,7 +17764,7 @@
                               "properties": {
                                 "label": {
                                   "type": "string",
-                                  "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
+                                  "description": "The item's name as data, never a sentence: a failed run's error as the provider or the sync raised it (its sync kind when it has none), or an event's name."
                                 },
                                 "occurredAt": {
                                   "type": "string",
@@ -17849,7 +17849,7 @@
                               "properties": {
                                 "label": {
                                   "type": "string",
-                                  "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
+                                  "description": "The item's name as data, never a sentence: a failed run's error as the provider or the sync raised it (its sync kind when it has none), or an event's name."
                                 },
                                 "occurredAt": {
                                   "type": "string",
@@ -18058,8 +18058,21 @@
                 ],
                 "format": "date-time"
               },
-              "summary": {
-                "description": "Its outcome summary as the sync history shows it, as data; null when it has none.",
+              "outcomeCode": {
+                "description": "Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "NOTHING_MAPPED",
+                  "NO_PLAYER_STATS",
+                  "INTERRUPTED",
+                  null
+                ]
+              },
+              "errorMessage": {
+                "description": "Its error, when it failed; null otherwise.",
                 "type": [
                   "string",
                   "null"
@@ -18080,7 +18093,8 @@
               "status",
               "createdAt",
               "startedAt",
-              "summary",
+              "outcomeCode",
+              "errorMessage",
               "changedCount"
             ],
             "additionalProperties": false
@@ -18167,8 +18181,21 @@
                       ],
                       "format": "date-time"
                     },
-                    "summary": {
-                      "description": "Its outcome summary as the sync history shows it, as data; null when it has none.",
+                    "outcomeCode": {
+                      "description": "Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "NOTHING_MAPPED",
+                        "NO_PLAYER_STATS",
+                        "INTERRUPTED",
+                        null
+                      ]
+                    },
+                    "errorMessage": {
+                      "description": "Its error, when it failed; null otherwise.",
                       "type": [
                         "string",
                         "null"
@@ -18189,7 +18216,8 @@
                     "status",
                     "createdAt",
                     "startedAt",
-                    "summary",
+                    "outcomeCode",
+                    "errorMessage",
                     "changedCount"
                   ],
                   "additionalProperties": false
@@ -18479,7 +18507,7 @@
                         "properties": {
                           "label": {
                             "type": "string",
-                            "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
+                            "description": "The item's name as data, never a sentence: a failed run's error as the provider or the sync raised it (its sync kind when it has none), or an event's name."
                           },
                           "occurredAt": {
                             "type": "string",
@@ -18564,7 +18592,7 @@
                         "properties": {
                           "label": {
                             "type": "string",
-                            "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
+                            "description": "The item's name as data, never a sentence: a failed run's error as the provider or the sync raised it (its sync kind when it has none), or an event's name."
                           },
                           "occurredAt": {
                             "type": "string",
@@ -18874,7 +18902,7 @@
                               "properties": {
                                 "label": {
                                   "type": "string",
-                                  "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
+                                  "description": "The item's name as data, never a sentence: a failed run's error as the provider or the sync raised it (its sync kind when it has none), or an event's name."
                                 },
                                 "occurredAt": {
                                   "type": "string",
@@ -18959,7 +18987,7 @@
                               "properties": {
                                 "label": {
                                   "type": "string",
-                                  "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
+                                  "description": "The item's name as data, never a sentence: a failed run's error as the provider or the sync raised it (its sync kind when it has none), or an event's name."
                                 },
                                 "occurredAt": {
                                   "type": "string",
@@ -19185,8 +19213,21 @@
                       ],
                       "format": "date-time"
                     },
-                    "summary": {
-                      "description": "Its outcome summary as the sync history shows it, as data; null when it has none.",
+                    "outcomeCode": {
+                      "description": "Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "NOTHING_MAPPED",
+                        "NO_PLAYER_STATS",
+                        "INTERRUPTED",
+                        null
+                      ]
+                    },
+                    "errorMessage": {
+                      "description": "Its error, when it failed; null otherwise.",
                       "type": [
                         "string",
                         "null"
@@ -19207,7 +19248,8 @@
                     "status",
                     "createdAt",
                     "startedAt",
-                    "summary",
+                    "outcomeCode",
+                    "errorMessage",
                     "changedCount"
                   ],
                   "additionalProperties": false
@@ -19305,7 +19347,7 @@
                         "properties": {
                           "label": {
                             "type": "string",
-                            "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
+                            "description": "The item's name as data, never a sentence: a failed run's error as the provider or the sync raised it (its sync kind when it has none), or an event's name."
                           },
                           "occurredAt": {
                             "type": "string",
@@ -19390,7 +19432,7 @@
                         "properties": {
                           "label": {
                             "type": "string",
-                            "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
+                            "description": "The item's name as data, never a sentence: a failed run's error as the provider or the sync raised it (its sync kind when it has none), or an event's name."
                           },
                           "occurredAt": {
                             "type": "string",
@@ -19670,8 +19712,21 @@
                           ],
                           "format": "date-time"
                         },
-                        "summary": {
-                          "description": "Its outcome summary as the sync history shows it, as data; null when it has none.",
+                        "outcomeCode": {
+                          "description": "Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "NOTHING_MAPPED",
+                            "NO_PLAYER_STATS",
+                            "INTERRUPTED",
+                            null
+                          ]
+                        },
+                        "errorMessage": {
+                          "description": "Its error, when it failed; null otherwise.",
                           "type": [
                             "string",
                             "null"
@@ -19692,7 +19747,8 @@
                         "status",
                         "createdAt",
                         "startedAt",
-                        "summary",
+                        "outcomeCode",
+                        "errorMessage",
                         "changedCount"
                       ],
                       "additionalProperties": false
@@ -19790,7 +19846,7 @@
                             "properties": {
                               "label": {
                                 "type": "string",
-                                "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
+                                "description": "The item's name as data, never a sentence: a failed run's error as the provider or the sync raised it (its sync kind when it has none), or an event's name."
                               },
                               "occurredAt": {
                                 "type": "string",
@@ -19875,7 +19931,7 @@
                             "properties": {
                               "label": {
                                 "type": "string",
-                                "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
+                                "description": "The item's name as data, never a sentence: a failed run's error as the provider or the sync raised it (its sync kind when it has none), or an event's name."
                               },
                               "occurredAt": {
                                 "type": "string",
@@ -89312,9 +89368,25 @@
             "format": "date-time",
             "description": "When the run was submitted."
           },
-          "summary": {
-            "type": "string",
-            "description": "One line for the sync history: what the run did, or why it failed."
+          "outcomeCode": {
+            "description": "Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "NOTHING_MAPPED",
+              "NO_PLAYER_STATS",
+              "INTERRUPTED",
+              null
+            ]
+          },
+          "errorMessage": {
+            "description": "A FAILED run's error, as the provider or the sync raised it; null for any other run.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "stats": {
             "type": "object",
@@ -89354,7 +89426,8 @@
           "startedAt",
           "completedAt",
           "createdAt",
-          "summary",
+          "outcomeCode",
+          "errorMessage",
           "stats",
           "changedCount",
           "errorCount"
@@ -89482,9 +89555,25 @@
             "format": "date-time",
             "description": "When the run was submitted."
           },
-          "summary": {
-            "type": "string",
-            "description": "One line for the sync history: what the run did, or why it failed."
+          "outcomeCode": {
+            "description": "Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "NOTHING_MAPPED",
+              "NO_PLAYER_STATS",
+              "INTERRUPTED",
+              null
+            ]
+          },
+          "errorMessage": {
+            "description": "A FAILED run's error, as the provider or the sync raised it; null for any other run.",
+            "type": [
+              "string",
+              "null"
+            ]
           },
           "stats": {
             "type": "object",
@@ -89796,14 +89885,15 @@
           "startedAt",
           "completedAt",
           "createdAt",
-          "summary",
+          "outcomeCode",
+          "errorMessage",
           "stats",
           "changedCount",
           "errorCount",
           "details"
         ],
         "additionalProperties": false,
-        "description": "One feed's sync against a provider, with its summary and its detailed diagnostics."
+        "description": "One feed's sync against a provider, with its outcome and its detailed diagnostics."
       },
       "ProviderSyncRunListQuery": {
         "type": "object",
@@ -89979,9 +90069,25 @@
                   "format": "date-time",
                   "description": "When the run was submitted."
                 },
-                "summary": {
-                  "type": "string",
-                  "description": "One line for the sync history: what the run did, or why it failed."
+                "outcomeCode": {
+                  "description": "Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "NOTHING_MAPPED",
+                    "NO_PLAYER_STATS",
+                    "INTERRUPTED",
+                    null
+                  ]
+                },
+                "errorMessage": {
+                  "description": "A FAILED run's error, as the provider or the sync raised it; null for any other run.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "stats": {
                   "type": "object",
@@ -90021,7 +90127,8 @@
                 "startedAt",
                 "completedAt",
                 "createdAt",
-                "summary",
+                "outcomeCode",
+                "errorMessage",
                 "stats",
                 "changedCount",
                 "errorCount"
@@ -90035,7 +90142,7 @@
           "syncRuns"
         ],
         "additionalProperties": false,
-        "description": "Sync runs submitted inside the requested window, newest submission first, each with its summary only."
+        "description": "Sync runs submitted inside the requested window, newest submission first, each with its outcome only."
       },
       "ProviderManualSyncSubmissionResponse": {
         "type": "object",
@@ -90199,9 +90306,25 @@
                   "format": "date-time",
                   "description": "When the run was submitted."
                 },
-                "summary": {
-                  "type": "string",
-                  "description": "One line for the sync history: what the run did, or why it failed."
+                "outcomeCode": {
+                  "description": "Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "NOTHING_MAPPED",
+                    "NO_PLAYER_STATS",
+                    "INTERRUPTED",
+                    null
+                  ]
+                },
+                "errorMessage": {
+                  "description": "A FAILED run's error, as the provider or the sync raised it; null for any other run.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "stats": {
                   "type": "object",
@@ -90241,7 +90364,8 @@
                 "startedAt",
                 "completedAt",
                 "createdAt",
-                "summary",
+                "outcomeCode",
+                "errorMessage",
                 "stats",
                 "changedCount",
                 "errorCount"
@@ -108158,7 +108282,7 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "The sync-run history, filtered by provider, sport and status and bounded by a submission-time window. `to` defaults to now and `from` to 6 hours before `to`; nothing pages the result. Newest submission first. Each run carries its summary only; read one run's detailed diagnostics with getProviderSyncRun.",
+        "description": "The sync-run history, filtered by provider, sport and status and bounded by a submission-time window. `to` defaults to now and `from` to 6 hours before `to`; nothing pages the result. Newest submission first. Each run carries its outcome only; read one run's detailed diagnostics with getProviderSyncRun.",
         "parameters": [
           {
             "schema": {
@@ -108230,7 +108354,7 @@
         ],
         "responses": {
           "200": {
-            "description": "Sync runs submitted inside the requested window, newest submission first, each with its summary only.",
+            "description": "Sync runs submitted inside the requested window, newest submission first, each with its outcome only.",
             "content": {
               "application/json": {
                 "schema": {
@@ -108269,7 +108393,7 @@
         "tags": [
           "Ingestion"
         ],
-        "description": "One sync run's summary plus its detailed diagnostics: the rows the sync changed, the ingestion job record, and the raw provider payload. The diagnostics are null before the run starts and once they are cleared, 30 days after submission; the run itself is kept a year. 404 when there is no such run.",
+        "description": "One sync run's outcome plus its detailed diagnostics: the rows the sync changed, the ingestion job record, and the raw provider payload. The diagnostics are null before the run starts and once they are cleared, 30 days after submission; the run itself is kept a year. 404 when there is no such run.",
         "parameters": [
           {
             "schema": {
@@ -108283,7 +108407,7 @@
         ],
         "responses": {
           "200": {
-            "description": "One feed's sync against a provider, with its summary and its detailed diagnostics.",
+            "description": "One feed's sync against a provider, with its outcome and its detailed diagnostics.",
             "content": {
               "application/json": {
                 "schema": {

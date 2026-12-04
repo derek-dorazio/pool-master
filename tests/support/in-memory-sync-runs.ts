@@ -52,7 +52,8 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
       if (!row) return Promise.reject(new Error(`No sync run ${id}`));
       Object.assign(row, {
         status: update.status,
-        summary: update.summary,
+        outcomeCode: update.outcomeCode,
+        errorMessage: update.errorMessage,
         stats: update.stats,
         changedCount: update.changedCount,
         errorCount: update.errorCount,

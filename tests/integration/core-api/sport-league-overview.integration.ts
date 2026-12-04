@@ -71,8 +71,8 @@ describe('PrismaSportLeagueOverviewReader', () => {
     await event(tour.id, { championshipYear: 2027, startDate: days(5), status: 'CANCELLED' });
     const held = await event(tour.id, { championshipYear: 2027, startDate: days(30), status: 'DRAFT' });
     await new PrismaSportEventRepository(getAppPrisma()).recordAutoReleaseCheck(held.id, { checkedAt: NOW, outcome: AutoReleaseCheckOutcome.HELD, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] });
-    const run = (kind: 'EVENTS' | 'FIELD' | 'SCORES', status: 'COMPLETED' | 'FAILED', createdAt: Date, summary = '') => ({
-      kind, trigger: 'SCHEDULE' as const, providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId: tour.id, status, createdAt, summary,
+    const run = (kind: 'EVENTS' | 'FIELD' | 'SCORES', status: 'COMPLETED' | 'FAILED', createdAt: Date, errorMessage: string | null = null) => ({
+      kind, trigger: 'SCHEDULE' as const, providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId: tour.id, status, createdAt, errorMessage,
     });
     await prisma.providerSyncRun.createMany({
       data: [
@@ -80,8 +80,8 @@ describe('PrismaSportLeagueOverviewReader', () => {
         run('FIELD', 'COMPLETED', days(-1)),
       ],
     });
-    const failedEvents = await prisma.providerSyncRun.create({ data: run('EVENTS', 'FAILED', days(-1), 'Interrupted before it finished.') });
-    // An empty summary reads as none.
+    const failedEvents = await prisma.providerSyncRun.create({ data: run('EVENTS', 'FAILED', days(-1), 'The provider timed out.') });
+    // A failed run with no error message reads as none.
     const failedScores = await prisma.providerSyncRun.create({ data: run('SCORES', 'FAILED', days(-1)) });
     const finding = (input: { syncKind: 'EVENTS' | 'FIELD' | 'SCORES' | null; syncRunId?: string; kind?: ProviderSyncFindingKind; status?: 'OPEN' | 'RESOLVED'; lastSeenAt?: Date }) => ({
       kind: input.kind ?? ProviderSyncFindingKind.SYNC_FAILED,
@@ -116,9 +116,9 @@ describe('PrismaSportLeagueOverviewReader', () => {
     expect(facts.leaguesWithSyncRuns.has(tour.id)).toBe(true);
     expect(facts.leaguesWithSyncRuns.has(other.id)).toBe(false);
     expect(facts.failedSyncs.filter((sync) => sync.sportLeagueId === tour.id).sort((left, right) => left.syncKind.localeCompare(right.syncKind))).toEqual([
-      { sportLeagueId: tour.id, syncKind: ProviderSyncKind.EVENTS, lastFailedAt: days(-1), run: { id: failedEvents.id, summary: 'Interrupted before it finished.' } },
+      { sportLeagueId: tour.id, syncKind: ProviderSyncKind.EVENTS, lastFailedAt: days(-1), run: { id: failedEvents.id, errorMessage: 'The provider timed out.' } },
       { sportLeagueId: tour.id, syncKind: ProviderSyncKind.FIELD, lastFailedAt: days(-1), run: null },
-      { sportLeagueId: tour.id, syncKind: ProviderSyncKind.SCORES, lastFailedAt: days(-2), run: { id: failedScores.id, summary: null } },
+      { sportLeagueId: tour.id, syncKind: ProviderSyncKind.SCORES, lastFailedAt: days(-2), run: { id: failedScores.id, errorMessage: null } },
     ]);
     // The failed syncs with a kept run are the Sync chip's; the cleared one and the other kind are counted.
     expect(facts.openFindings.filter((count) => count.sportLeagueId === tour.id)).toEqual([{ sportLeagueId: tour.id, severity: ProviderSyncFindingSeverity.ERROR, count: 2 }]);

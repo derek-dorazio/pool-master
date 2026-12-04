@@ -93,12 +93,12 @@ export function findingsIssuesOf(counts: readonly Pick<ProviderSyncFindingOpenCo
   return [{ type: SportLeagueIssueType.FINDINGS, count: items.reduce((total, entry) => total + entry.count, 0), items }];
 }
 
-/** A failed run's Sync item: the run's own summary, when it failed, the run and its sync. */
+/** A failed run's Sync item: the run's error, when it has one, the run and its sync. */
 export interface FailedSyncRun {
   id: string;
   kind: ProviderSyncKind;
   createdAt: Date;
-  summary: string | null;
+  errorMessage: string | null;
 }
 
 /** The Sync items of an event's failed latest runs (the League and event pages): one per run, by sync kind. */
@@ -110,7 +110,7 @@ export function failedRunItemsOf(failedRuns: readonly FailedSyncRun[]): SportLea
 
 function failedRunItem(run: FailedSyncRun): SportLeagueSyncIssueItem {
   return {
-    label: run.summary ?? run.kind,
+    label: run.errorMessage ?? run.kind,
     occurredAt: run.createdAt,
     target: { type: SportLeagueIssueTargetType.SYNC_RUN, id: run.id },
     syncKind: run.kind,
@@ -123,7 +123,7 @@ function failedRunItem(run: FailedSyncRun): SportLeagueSyncIssueItem {
  */
 function failedSyncItemsOf(failedSyncs: readonly Omit<SportLeagueFailedSync, 'sportLeagueId'>[]): SportLeagueSyncIssueItem[] {
   return failedSyncs
-    .flatMap((sync) => (sync.run === null ? [] : [{ id: sync.run.id, kind: sync.syncKind, createdAt: sync.lastFailedAt, summary: sync.run.summary }]))
+    .flatMap((sync) => (sync.run === null ? [] : [{ id: sync.run.id, kind: sync.syncKind, createdAt: sync.lastFailedAt, errorMessage: sync.run.errorMessage }]))
     .sort((left, right) => compareByEnumOrder(ProviderSyncKindOrder)(left.kind, right.kind) || right.createdAt.getTime() - left.createdAt.getTime())
     .map(failedRunItem);
 }

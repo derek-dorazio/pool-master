@@ -14,6 +14,7 @@ import {
   PeriodUnit,
   SlotProviderMatchType,
   ProviderSyncKind,
+  ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   ReleaseCheckKey,
   Sport,
@@ -33,7 +34,7 @@ const LEAGUE_ROW = {
 };
 
 function runRow(kind: ProviderSyncKind, overrides: Record<string, unknown> = {}) {
-  return { id: `run-${kind}`, kind, status: ProviderSyncRunStatus.COMPLETED, createdAt: NOW, startedAt: NOW, summary: '', changedCount: null, ...overrides };
+  return { id: `run-${kind}`, kind, status: ProviderSyncRunStatus.COMPLETED, createdAt: NOW, startedAt: NOW, outcomeCode: null, errorMessage: null, changedCount: null, ...overrides };
 }
 
 function prismaDouble(options: { league?: unknown } = {}) {
@@ -77,7 +78,7 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
       { kind: ProviderSyncKind.FIELD, _max: { createdAt: NOW } },
     ]);
     prisma.providerSyncRun.findMany.mockResolvedValue([
-      runRow(ProviderSyncKind.EVENTS, { summary: 'Read 5 events.', changedCount: 5 }),
+      runRow(ProviderSyncKind.EVENTS, { changedCount: 5 }),
       runRow(ProviderSyncKind.EVENTS, { id: 'run-EVENTS-twin' }),
       runRow(ProviderSyncKind.FIELD, { status: ProviderSyncRunStatus.FAILED, changedCount: 2 }),
     ]);
@@ -86,19 +87,19 @@ describe('PrismaSportLeaguePageReader.readSyncFacts', () => {
 
     expect(prisma.providerSyncRun.groupBy).toHaveBeenCalledWith(expect.objectContaining({ where: { sportLeagueId: 'tour' } }));
     expect(facts?.latestRuns).toEqual([
-      expect.objectContaining({ id: 'run-EVENTS', summary: 'Read 5 events.', changedCount: 5 }),
+      expect.objectContaining({ id: 'run-EVENTS', outcomeCode: null, errorMessage: null, changedCount: 5 }),
       expect.objectContaining({ id: 'run-FIELD', changedCount: null }),
     ]);
   });
 
-  it('reads an empty summary as none', async () => {
+  it('reads a run\'s outcome code and error as stored, for the web to word', async () => {
     const prisma = prismaDouble();
     prisma.providerSyncRun.groupBy.mockResolvedValue([{ kind: ProviderSyncKind.EVENTS, _max: { createdAt: NOW } }]);
-    prisma.providerSyncRun.findMany.mockResolvedValue([runRow(ProviderSyncKind.EVENTS)]);
+    prisma.providerSyncRun.findMany.mockResolvedValue([runRow(ProviderSyncKind.EVENTS, { status: ProviderSyncRunStatus.FAILED, outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED })]);
 
     const facts = await new PrismaSportLeaguePageReader(asPrismaClient(prisma)).readSyncFacts('tour');
 
-    expect(facts?.latestRuns).toEqual([expect.objectContaining({ summary: null })]);
+    expect(facts?.latestRuns).toEqual([expect.objectContaining({ outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED, errorMessage: null })]);
   });
 });
 

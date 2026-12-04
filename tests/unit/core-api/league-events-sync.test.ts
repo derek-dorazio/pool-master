@@ -10,6 +10,7 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncKind,
+  ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   JobTrigger,
   Sport,
@@ -938,7 +939,8 @@ describe('LeagueEventsSync', () => {
         backgroundJobId: job.id,
         status: ProviderSyncRunStatus.COMPLETED,
         completedAt: NOW,
-        summary: 'Synced PGA TOUR\'s events for 2026 and 2027: 2 created, 1 updated, 2 skipped.',
+        outcomeCode: null,
+        errorMessage: null,
         stats: { created: 2, updated: 1, skipped: 2, alreadyStarted: 0 },
         changedCount: 3,
         errorCount: 0,
@@ -1073,7 +1075,7 @@ describe('LeagueEventsSync', () => {
       await runner.drain();
 
       expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 1, lastError: 'vendor unavailable' });
-      expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.FAILED, summary: 'Failed: vendor unavailable', stats: { created: 1, updated: 0, skipped: 1, alreadyStarted: 0 }, changedCount: null, errorCount: 1 });
+      expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.FAILED, errorMessage: 'vendor unavailable', stats: { created: 1, updated: 0, skipped: 1, alreadyStarted: 0 }, changedCount: null, errorCount: 1 });
       // The failed run opens its SYNC_FAILED finding (#2092).
       expect(findings.checkRunOutcome).toHaveBeenCalledWith(expect.objectContaining({ id: syncRuns.rows[0]?.id }), ProviderSyncRunStatus.FAILED);
       expect(findings.checkRunOutcome).not.toHaveBeenCalledWith(expect.anything(), ProviderSyncRunStatus.COMPLETED);
@@ -1093,7 +1095,7 @@ describe('LeagueEventsSync', () => {
       await sync.run({ sportLeagueId: pga.id }, { jobId, attempt: 2, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
       expect(syncRuns.rows.map((run) => [run.id === stale.id, run.status])).toEqual([[true, ProviderSyncRunStatus.FAILED], [false, ProviderSyncRunStatus.COMPLETED]]);
-      expect(syncRuns.rows[0]).toMatchObject({ summary: expect.stringContaining('Interrupted'), errorCount: 1 });
+      expect(syncRuns.rows[0]).toMatchObject({ outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED, errorMessage: null, errorCount: 1 });
       // The interrupted run opens the league's SYNC_FAILED finding; the completed one then resolves it (#2092).
       expect(findings.checkRunOutcome.mock.calls.map(([run, outcome]) => [(run as { id: string }).id === stale.id, outcome])).toEqual([
         [true, ProviderSyncRunStatus.FAILED],

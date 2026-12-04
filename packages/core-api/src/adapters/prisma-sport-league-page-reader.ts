@@ -32,7 +32,7 @@ import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncRunStatus, s
 import { SYNC_PROVIDER_SELECT, syncProviderIdOf } from './prisma-sync-provider';
 import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
 
-const RUN_SELECT = { id: true, kind: true, status: true, createdAt: true, startedAt: true, summary: true, changedCount: true } as const;
+const RUN_SELECT = { id: true, kind: true, status: true, createdAt: true, startedAt: true, outcomeCode: true, errorMessage: true, changedCount: true } as const;
 const SLOT_SELECT = {
   id: true, sportLeagueCompetitionId: true, key: true, slotKind: true, weekNumber: true, name: true, awardsTrophy: true, squaresEligible: true, isNeutralSite: true,
   seriesFormat: true, seriesGames: true, pairing: true, matchFormat: true, canEndTied: true, periodUnit: true, periodCount: true,
@@ -513,7 +513,8 @@ function toRun(row: RunRow): SportLeaguePageRun {
     status: row.status,
     createdAt: row.createdAt,
     startedAt: row.startedAt,
-    summary: row.summary === '' ? null : row.summary,
+    outcomeCode: row.outcomeCode,
+    errorMessage: row.errorMessage,
     changedCount: row.status === ProviderSyncRunStatus.COMPLETED ? row.changedCount : null,
   };
 }

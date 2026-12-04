@@ -202,7 +202,6 @@ async function seedSyncRuns(runs: number) {
       trigger: 'SCHEDULE',
       providerId: BALLDONTLIE_TEST_PROVIDER_ID,
       status: ProviderSyncRunStatus.COMPLETED,
-      summary: 'Completed event participants sync.',
     })),
   });
   return createTestUser({ isRootAdmin: true });
@@ -235,7 +234,7 @@ async function seedLeagueActivity(jobs: number) {
       await prisma.providerSyncRun.create({
         data: {
           kind: 'EVENTS', trigger: 'SCHEDULE', providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId: sportLeague.id,
-          backgroundJobId: job.id, status: ProviderSyncRunStatus.COMPLETED, summary: 'Synced the league\'s events.',
+          backgroundJobId: job.id, status: ProviderSyncRunStatus.COMPLETED,
         },
       });
     }
@@ -287,7 +286,6 @@ async function seedSyncRunDetails(rows: number) {
       trigger: 'SCHEDULE',
       providerId: BALLDONTLIE_TEST_PROVIDER_ID,
       status: ProviderSyncRunStatus.COMPLETED,
-      summary: 'Completed event participants sync.',
       detailsJson: {
         writeDiagnostics: {
           summary: { total: rows, unchanged: 0, created: rows, updated: 0, deleted: 0 },
@@ -387,7 +385,7 @@ async function seedSportLeagueOverviews(leagues: number) {
       status: 'DRAFT', autoReleaseCheckedAt: new Date(), autoReleaseOutcome: 'HELD', autoReleaseFailedChecks: ['TIERS_ASSIGNED'],
     });
     const failed = await prisma.providerSyncRun.create({
-      data: { kind: 'EVENTS', trigger: 'SCHEDULE', providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId: sportLeague.id, status: ProviderSyncRunStatus.FAILED, summary: 'Interrupted before it finished.', errorCount: 1 },
+      data: { kind: 'EVENTS', trigger: 'SCHEDULE', providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId: sportLeague.id, status: ProviderSyncRunStatus.FAILED, outcomeCode: 'INTERRUPTED', errorCount: 1 },
     });
     await prisma.providerSyncRun.create({ data: { kind: 'FIELD', trigger: 'SCHEDULE', providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId: sportLeague.id, status: ProviderSyncRunStatus.COMPLETED } });
     // The failed run's open Sync failed finding is what the Sync chip shows (#2092).

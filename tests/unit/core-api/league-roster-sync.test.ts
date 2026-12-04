@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
-import { JobTrigger, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunStatus, type SportLeague } from '@poolmaster/shared/domain';
+import { JobTrigger, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type SportLeague } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -242,7 +242,7 @@ describe('LeagueRosterSync', () => {
     const noCurrent = build({ current: 'none' });
     await noCurrent.run();
     expect(noCurrent.listSeasonRoster).not.toHaveBeenCalled();
-    expect(noCurrent.syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.COMPLETED, summary: expect.stringContaining('no current Season') });
+    expect(noCurrent.syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.COMPLETED, outcomeCode: ProviderSyncRunOutcomeCode.NOTHING_MAPPED, errorMessage: null });
 
     const unmapped = build({ seasons: [season({ providerSeasonId: null })] });
     await unmapped.run();
@@ -255,7 +255,7 @@ describe('LeagueRosterSync', () => {
 
     await expect(run()).rejects.toBeInstanceOf(PermanentBackgroundJobError);
     expect(writes).toEqual([]);
-    expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.FAILED, summary: 'Failed: Plan refuses NFL' });
+    expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.FAILED, outcomeCode: null, errorMessage: 'Plan refuses NFL' });
   });
 
   it('lets the runner try again when the provider is unreachable', async () => {

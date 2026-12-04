@@ -190,7 +190,7 @@ describe('when a live event\'s scores last changed (#2094)', () => {
     const live = await linkedEventStarting(league, at(-HOUR));
     await gameOf(live, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
     const run = (kind: 'FIELD' | 'SCORES', status: 'COMPLETED' | 'FAILED', changedCount: number | null, createdAt: Date) => ({
-      kind, status, changedCount, createdAt, trigger: JobTrigger.SCHEDULE, providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId: league.sportLeagueId, sportEventId: live.id, summary: '',
+      kind, status, changedCount, createdAt, trigger: JobTrigger.SCHEDULE, providerId: BALLDONTLIE_TEST_PROVIDER_ID, sportLeagueId: league.sportLeagueId, sportEventId: live.id,
     });
     await getPrisma().providerSyncRun.createMany({
       data: [

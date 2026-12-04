@@ -403,11 +403,11 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
 
 async function waitForProviderSyncRun(
   syncRunId: string,
-): Promise<{ status: string; summary: string; stats: unknown; errorCount: number; detailsJson: unknown }> {
+): Promise<{ status: string; outcomeCode: string | null; errorMessage: string | null; stats: unknown; errorCount: number; detailsJson: unknown }> {
   for (let attempt = 0; attempt < 20; attempt += 1) {
     const row = await getPrisma().providerSyncRun.findUnique({
       where: { id: syncRunId },
-      select: { status: true, summary: true, stats: true, errorCount: true, detailsJson: true },
+      select: { status: true, outcomeCode: true, errorMessage: true, stats: true, errorCount: true, detailsJson: true },
     });
     if (row && row.status !== 'SUBMITTED' && row.status !== 'IN_PROGRESS') {
       return row;
@@ -437,7 +437,6 @@ describe('Contract verification (root admin)', () => {
         trigger: 'SCHEDULE',
         providerId: BALLDONTLIE_TEST_PROVIDER_ID,
         status: 'COMPLETED',
-        summary: 'Completed event participants sync.',
         detailsJson: { providerPayload: { rawCaptured: true, rawTruncated: false, raw: [] } },
       },
     });
@@ -539,7 +538,6 @@ describe('Contract verification (root admin)', () => {
           startedAt: new Date('2026-04-09T10:00:00.000Z'),
           completedAt: new Date('2026-04-09T10:01:00.000Z'),
           createdAt: new Date(submittedAt - 60_000),
-          summary: 'Initial event and field import',
           stats: { recordsProcessed: 42 },
           changedCount: 1,
           detailsJson: {
@@ -563,7 +561,7 @@ describe('Contract verification (root admin)', () => {
           startedAt: new Date('2026-04-10T10:00:00.000Z'),
           completedAt: new Date('2026-04-10T10:00:30.000Z'),
           createdAt: new Date(submittedAt - 120_000),
-          summary: 'Transient provider timeout',
+          errorMessage: 'Transient provider timeout',
           errorCount: 1,
         },
       ],
@@ -638,12 +636,12 @@ describe('Contract verification (root admin)', () => {
     // #205 — both rows were submitted just now, inside the default 6-hour window.
     expect(syncRunsRes.json<ProviderSyncRunListResponse>().syncRuns).toHaveLength(2);
     expect(syncRunsRes.json<ProviderSyncRunListResponse>().syncRuns[0]).toMatchObject({ providerId: BALLDONTLIE_TEST_PROVIDER_ID, providerName: 'BALLDONTLIE' });
-    expect(syncRunsRes.json<ProviderSyncRunListResponse>().syncRuns[0]).toMatchObject({ summary: 'Initial event and field import', stats: { recordsProcessed: 42 }, changedCount: 1, errorCount: 0 });
+    expect(syncRunsRes.json<ProviderSyncRunListResponse>().syncRuns[0]).toMatchObject({ outcomeCode: null, errorMessage: null, stats: { recordsProcessed: 42 }, changedCount: 1, errorCount: 0 });
     expect(syncRunsRes.json<ProviderSyncRunListResponse>().syncRuns.map((run) => run.id)).toEqual([
       '11111111-1111-1111-1111-111111111111',
       '22222222-2222-2222-2222-222222222222',
     ]);
-    // The list carries each run's summary only; its detailed diagnostics are read one run at a time.
+    // The list carries each run's outcome only; its detailed diagnostics are read one run at a time.
     for (const run of syncRunsRes.json<ProviderSyncRunListResponse>().syncRuns) {
       expect(run).not.toHaveProperty('details');
     }
@@ -657,7 +655,7 @@ describe('Contract verification (root admin)', () => {
     expect(ProviderSyncRunDetailDtoSchema.safeParse(syncRunRes.json()).success).toBe(true);
     expect(syncRunRes.json<ProviderSyncRunDetailDto>()).toMatchObject({
       id: '11111111-1111-1111-1111-111111111111',
-      summary: 'Initial event and field import',
+      outcomeCode: null,
       details: {
         jobPayload: { recordsProcessed: 42 },
         writeDiagnostics: { summary: { total: 42, created: 1 }, rows: [{ id: 'row-1', disposition: 'CREATED' }] },
@@ -867,7 +865,6 @@ describe('Contract verification (root admin)', () => {
         status: 'COMPLETED',
         startedAt: new Date('2026-04-09T10:00:00.000Z'),
         completedAt: new Date('2026-04-09T10:02:00.000Z'),
-        summary: 'Imported event and participant field.',
         stats: { recordsProcessed: 12 },
       },
       update: {
@@ -878,7 +875,6 @@ describe('Contract verification (root admin)', () => {
         status: 'COMPLETED',
         startedAt: new Date('2026-04-09T10:00:00.000Z'),
         completedAt: new Date('2026-04-09T10:02:00.000Z'),
-        summary: 'Imported event and participant field.',
         stats: { recordsProcessed: 12 },
       },
     });
@@ -923,7 +919,7 @@ describe('Contract verification (root admin)', () => {
         syncRunsRes.json<ProviderSyncRunListResponse>().syncRuns.some(
           (item) =>
             item.eventId === 'event-1'
-            && item.summary === 'Imported event and participant field.',
+            && item.id === '33333333-3333-3333-3333-333333333333',
         ),
       ).toBe(true);
 
