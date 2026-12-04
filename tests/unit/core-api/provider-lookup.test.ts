@@ -18,10 +18,19 @@ describe('providerLookupOf', () => {
     expect(lookup.findLeague('00000000-0000-4000-8000-000000000000')).toBeUndefined();
   });
 
+  it('lists every provider league with its provider from the rows', async () => {
+    const store = new ProviderSettingsStore({ findAll: () => Promise.resolve([balldontlieTestProvider()]) });
+    await store.load();
+    const all = providerLookupOf(store, registryWith(null)).allLeagues();
+
+    expect(all.map(({ league }) => league.id)).toEqual(BALLDONTLIE_TEST_LEAGUES.map((league) => league.id));
+    expect(new Set(all.map(({ provider }) => provider.code))).toEqual(new Set(['BALLDONTLIE']));
+  });
+
   it('says a league is read when its Provider is running here and its adapter reads that league, and not otherwise', () => {
     const running = fakeSportDataProvider({ providerId: 'balldontlie', providerName: 'BALLDONTLIE', servesLeague: (code) => code === 'nfl' });
-    const lookup = providerLookupOf({ findLeague: () => undefined }, registryWith(running));
-    const nothingRunning = providerLookupOf({ findLeague: () => undefined }, registryWith(null));
+    const lookup = providerLookupOf({ all: () => [], findLeague: () => undefined }, registryWith(running));
+    const nothingRunning = providerLookupOf({ all: () => [], findLeague: () => undefined }, registryWith(null));
 
     expect(lookup.readsLeague(ProviderCode.BALLDONTLIE, 'nfl')).toBe(true);
     expect(lookup.readsLeague(ProviderCode.BALLDONTLIE, 'lpga')).toBe(false);
@@ -31,6 +40,7 @@ describe('providerLookupOf', () => {
 
 describe('NO_PROVIDERS', () => {
   it('finds no provider league and no running provider, so turning a league\'s sync on is refused', () => {
+    expect(NO_PROVIDERS.allLeagues()).toEqual([]);
     expect(NO_PROVIDERS.findLeague('any')).toBeUndefined();
     expect(NO_PROVIDERS.readsLeague(ProviderCode.BALLDONTLIE, 'nfl')).toBe(false);
   });

@@ -8274,6 +8274,47 @@ export type SportLeagueSyncListResponse = {
 };
 
 /**
+ * A provider league the sport league may sync from.
+ */
+export type SyncableProviderLeagueDto = {
+    /**
+     * The provider league, as `syncProviderLeagueId` takes it.
+     */
+    providerLeagueId: string;
+    /**
+     * The provider's own name for the league.
+     */
+    providerLeagueName: string;
+    /**
+     * Its provider's name.
+     */
+    providerName: string;
+};
+
+/**
+ * The provider leagues a sport league may sync from: each plays its sport, and it and its provider are switched on and running.
+ */
+export type SyncableProviderLeagueListResponse = {
+    /**
+     * By provider name, then league name; empty when none fits.
+     */
+    providerLeagues: Array<{
+        /**
+         * The provider league, as `syncProviderLeagueId` takes it.
+         */
+        providerLeagueId: string;
+        /**
+         * The provider's own name for the league.
+         */
+        providerLeagueName: string;
+        /**
+         * Its provider's name.
+         */
+        providerName: string;
+    }>;
+};
+
+/**
  * One event on the League page's Events grid.
  */
 export type SportLeagueEventOverviewDto = {
@@ -46586,6 +46627,41 @@ export type ListSportLeagueSyncsResponses = {
 };
 
 export type ListSportLeagueSyncsResponse = ListSportLeagueSyncsResponses[keyof ListSportLeagueSyncsResponses];
+
+export type ListSyncableProviderLeaguesData = {
+    body?: never;
+    path: {
+        sportLeagueId: string;
+    };
+    query?: never;
+    url: '/api/v1/sport-leagues/{sportLeagueId}/provider-leagues';
+};
+
+export type ListSyncableProviderLeaguesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type ListSyncableProviderLeaguesError = ListSyncableProviderLeaguesErrors[keyof ListSyncableProviderLeaguesErrors];
+
+export type ListSyncableProviderLeaguesResponses = {
+    /**
+     * The provider leagues a sport league may sync from: each plays its sport, and it and its provider are switched on and running.
+     */
+    200: SyncableProviderLeagueListResponse;
+};
+
+export type ListSyncableProviderLeaguesResponse = ListSyncableProviderLeaguesResponses[keyof ListSyncableProviderLeaguesResponses];
 
 export type ListSportLeaguePositionsData = {
     body?: never;

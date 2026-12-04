@@ -18213,6 +18213,70 @@
         "additionalProperties": false,
         "description": "A sport league's syncs."
       },
+      "SyncableProviderLeagueDto": {
+        "type": "object",
+        "properties": {
+          "providerLeagueId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The provider league, as `syncProviderLeagueId` takes it."
+          },
+          "providerLeagueName": {
+            "type": "string",
+            "description": "The provider's own name for the league."
+          },
+          "providerName": {
+            "type": "string",
+            "description": "Its provider's name."
+          }
+        },
+        "required": [
+          "providerLeagueId",
+          "providerLeagueName",
+          "providerName"
+        ],
+        "additionalProperties": false,
+        "description": "A provider league the sport league may sync from."
+      },
+      "SyncableProviderLeagueListResponse": {
+        "type": "object",
+        "properties": {
+          "providerLeagues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "providerLeagueId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The provider league, as `syncProviderLeagueId` takes it."
+                },
+                "providerLeagueName": {
+                  "type": "string",
+                  "description": "The provider's own name for the league."
+                },
+                "providerName": {
+                  "type": "string",
+                  "description": "Its provider's name."
+                }
+              },
+              "required": [
+                "providerLeagueId",
+                "providerLeagueName",
+                "providerName"
+              ],
+              "additionalProperties": false,
+              "description": "A provider league the sport league may sync from."
+            },
+            "description": "By provider name, then league name; empty when none fits."
+          }
+        },
+        "required": [
+          "providerLeagues"
+        ],
+        "additionalProperties": false,
+        "description": "The provider leagues a sport league may sync from: each plays its sport, and it and its provider are switched on and running."
+      },
       "SportLeagueEventOverviewDto": {
         "type": "object",
         "properties": {
@@ -105109,6 +105173,69 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SportLeagueSyncListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sport-leagues/{sportLeagueId}/provider-leagues": {
+      "get": {
+        "operationId": "listSyncableProviderLeagues",
+        "summary": "List the provider leagues a sport league may sync from",
+        "tags": [
+          "Sport leagues"
+        ],
+        "description": "The sport league settings' provider choices (#2064): every provider league that plays the league's sport and that, with its provider, is switched on and running, each with its provider's name, by provider then league name. The same rule as the sync provider write's 422 PROVIDER_SPORT_MISMATCH and PROVIDER_NOT_FOUND, so the list never offers one the write refuses. 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league. Root admin only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The provider leagues a sport league may sync from: each plays its sport, and it and its provider are switched on and running.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncableProviderLeagueListResponse"
                 }
               }
             }

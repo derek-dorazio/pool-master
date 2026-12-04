@@ -131,6 +131,7 @@ async function providerLookup(): Promise<SportDataProviderLookup> {
   const provider = await balldontlie();
   const leagues = await getPrisma().providerLeague.findMany({ where: { providerId: provider.id }, select: { id: true, code: true, isEnabled: true, sport: { select: { sport: true } } } });
   return {
+    allLeagues: () => [],
     findLeague: (providerLeagueId) => {
       // poolmaster-allow-list-lookup: the provider's dozen leagues, read once for the test
       const league = leagues.find((row) => row.id === providerLeagueId);

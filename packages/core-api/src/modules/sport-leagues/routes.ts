@@ -195,6 +195,21 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     handler: handler.listSyncs,
   });
 
+  fastify.get('/:sportLeagueId/provider-leagues', {
+    onRequest: requireRootAdmin,
+    schema: {
+      tags: TAGS,
+      summary: 'List the provider leagues a sport league may sync from',
+      description: 'The sport league settings\' provider choices (#2064): every provider league that plays the league\'s sport and that, with its provider, is switched on and running, '
+        + 'each with its provider\'s name, by provider then league name. The same rule as the sync provider write\'s 422 PROVIDER_SPORT_MISMATCH and PROVIDER_NOT_FOUND, so the list never offers one the write refuses. '
+        + '404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league. Root admin only.',
+      operationId: 'listSyncableProviderLeagues',
+      params: SPORT_LEAGUE_PARAMS,
+      response: { 200: schemaRef('SyncableProviderLeagueListResponse'), ...errors(401, 403, 404) },
+    },
+    handler: handler.listSyncableProviderLeagues,
+  });
+
   fastify.get('/:sportLeagueId/positions', {
     onRequest: requireRootAdmin,
     schema: {
