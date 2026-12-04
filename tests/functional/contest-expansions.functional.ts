@@ -82,11 +82,11 @@ describe('SDK Functional: contest expansions (#987)', () => {
       expandedTo: 50,
       expandable: true,
       paymentsEnabled: false,
-      // A step up is the band's price less the $10 already "bought".
+      // The 50 band was given free, so it earns no credit: each step up is its full price.
       offers: [
-        { entriesPerContest: 100, priceCents: 1000 },
-        { entriesPerContest: 200, priceCents: 2000 },
-        { entriesPerContest: 500, priceCents: 3000 },
+        { entriesPerContest: 100, priceCents: 2000 },
+        { entriesPerContest: 200, priceCents: 3000 },
+        { entriesPerContest: 500, priceCents: 4000 },
       ],
     });
     expect((await enterContest({ client: commissioner.client, path: { contestId } })).response?.status).toBe(201);

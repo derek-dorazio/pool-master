@@ -167,7 +167,7 @@ export class ContestExpansionService {
       expandable,
       paymentsEnabled: config.paymentsEnabled,
       offers: expandable
-        ? contestExpansionOffers(config.expansionPrices[entitlements.plan], entriesPerContest, state.expandedTo)
+        ? contestExpansionOffers(config.expansionPrices[entitlements.plan], entriesPerContest, state.paidCents)
         : [],
     };
   }

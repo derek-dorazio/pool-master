@@ -1126,8 +1126,9 @@ and keeps its payment lines with no contest named.
 **Expanding a contest** (#987). Each plan has its own expansion price list in the `BILLING_CONFIG`
 settings group (Root admin › Pricing, a plan's dialog; bands and prices must rise down each list). A
 contest is offered the bands above its current cap, from its creation until it stops taking
-entries, and a step up costs the band's price less the dearest band at or below the contest's
-current expansion. Commissioners see this under Commissioner tools › the contest › Entries
+entries, and a step up costs the band's price less what was paid for the contest's expansions
+so far, never less than nothing (#2412): an expansion given free earns no credit, and a price
+change never moves the credit. Commissioners see this under Commissioner tools › the contest › Entries
 (`GET`/`POST /api/v1/leagues/:id/billing/contests/:contestId/expansion`); a contest's
 `entriesPerContest` on `ContestDto` is its cap with the expansion applied. While
 `paymentsEnabled` is off, Expand applies at once and records a $0 line described "free while
