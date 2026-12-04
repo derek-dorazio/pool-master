@@ -1,47 +1,89 @@
 {
-  "fetchedAt": "2026-12-04T11:08:43.010Z",
+  "fetchedAt": "2026-12-04T11:20:04.668Z",
   "results": [
     {
-      "url": "https://en.wikipedia.org/w/index.php?title=2026_NBA_playoffs&action=raw",
+      "url": "https://statsapi.mlb.com/api/v1/game/849805/boxscore",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "01-en.wikipedia.org.txt"
+      "file": "01-statsapi.mlb.com.txt"
     },
     {
-      "url": "https://en.wikipedia.org/w/index.php?title=2026_WNBA_playoffs&action=raw",
+      "url": "https://statsapi.mlb.com/api/v1/game/849802/boxscore",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "02-en.wikipedia.org.txt"
+      "file": "02-statsapi.mlb.com.txt"
     },
     {
-      "url": "https://en.wikipedia.org/w/index.php?title=2026_Major_League_Baseball_postseason&action=raw",
+      "url": "https://statsapi.mlb.com/api/v1/game/849804/boxscore",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "03-en.wikipedia.org.txt"
+      "file": "03-statsapi.mlb.com.txt"
     },
     {
-      "url": "https://en.wikipedia.org/w/index.php?title=2026_NBA_play-in_tournament&action=raw",
+      "url": "https://statsapi.mlb.com/api/v1/game/849803/boxscore",
       "rendered": false,
-      "status": "HTTP_ERROR",
-      "httpStatus": 404,
-      "file": "04-en.wikipedia.org.txt"
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "04-statsapi.mlb.com.txt"
     },
     {
-      "url": "https://statsapi.mlb.com/api/v1/schedule/postseason/series?season=2026&sportId=1",
+      "url": "https://statsapi.mlb.com/api/v1/game/849799/boxscore",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
       "file": "05-statsapi.mlb.com.txt"
     },
     {
-      "url": "https://statsapi.mlb.com/api/v1/schedule?sportId=1&season=2026&gameType=W&hydrate=linescore",
+      "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard?dates=20261023",
       "rendered": false,
       "status": "OK",
       "httpStatus": 200,
-      "file": "06-statsapi.mlb.com.txt"
+      "file": "06-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard?dates=20261024",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "07-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard?dates=20261026",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "08-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard?dates=20261027",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "09-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://site.api.espn.com/apis/site/v2/sports/baseball/mlb/scoreboard?dates=20261028",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "10-site.api.espn.com.txt"
+    },
+    {
+      "url": "https://statsapi.mlb.com/api/v1/teams/158/roster?rosterType=active&date=2026-10-23",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "11-statsapi.mlb.com.txt"
+    },
+    {
+      "url": "https://statsapi.mlb.com/api/v1/teams/139/roster?rosterType=active&date=2026-10-23",
+      "rendered": false,
+      "status": "OK",
+      "httpStatus": 200,
+      "file": "12-statsapi.mlb.com.txt"
     }
   ]
 }
