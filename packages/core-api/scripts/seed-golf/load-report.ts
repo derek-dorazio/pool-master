@@ -21,6 +21,8 @@ export const LoadSubject = {
   FIELD: 'FIELD',
   /** One row per event: its bracket as a whole. */
   BRACKET: 'BRACKET',
+  /** One row per event: its Games' box scores as a whole (BOX_SCORES). */
+  BOX_SCORE: 'BOX_SCORE',
   /** A test player's sign-up (test participants only, as are the rows below). */
   TEST_PLAYER: 'TEST_PLAYER',
   /** A sport league's test pool: the league the test players play in. */
@@ -58,6 +60,7 @@ const SUBJECT_LABEL: Record<LoadSubject, string> = {
   EVENT: 'Event',
   FIELD: 'Field',
   BRACKET: 'Bracket',
+  BOX_SCORE: 'Box scores',
   TEST_PLAYER: 'Test player',
   TEST_LEAGUE: 'Test league',
   TEST_MEMBER: 'League member',

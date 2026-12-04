@@ -28,7 +28,7 @@ import { buildLeagueWithCommissioner, buildRegisteredUser, inCurrentSeason, prom
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { EVERY_GAME_PLAYED, oneEventOf } from '../support/sport-test-seed';
+import { EVERY_GAME_PLAYED, oneEventOf, tagBoxScores } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
 import { periodBody, resultBody, withHomeAwayRead } from '../support/match-requests';
 import { squaresGameIdOf } from './squares-games';
@@ -93,6 +93,7 @@ describe('SDK Functional: Super Bowl squares', () => {
     for (const player of file.sportLeagues[0].players) player.key = expectDefined(tagged(player.key));
     for (const entry of playoffs.field) entry.player = expectDefined(tagged(entry.player));
     for (const match of playoffs.matches ?? []) match.sides = match.sides.map((side) => ({ ...side, player: tagged(side.player) }));
+    tagBoxScores(file.sportLeagues[0], (key) => expectDefined(tagged(key)));
     const superBowlRow = expectDefined((playoffs.matches ?? []).find((match) => isAtPlace(match, SUPER_BOWL)));
     delete superBowlRow.result;
     delete superBowlRow.periodScores;

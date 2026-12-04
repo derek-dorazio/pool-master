@@ -13,13 +13,14 @@
       "PLAYERS",
       "FIELDS",
       "BRACKET",
-      "RESULTS"
+      "RESULTS",
+      "BOX_SCORES"
     ]
   },
   "testData": true,
   "provenance": {
-    "gatheredAt": "2026-10-18",
-    "gatheredBy": "load-sport-data, the 2025 season NFL playoffs as played: seeds from Wikipedia, kickoffs and scores from the ESPN scoreboard, cross-checked against Wikipedia. Odds to win are made up. Super Bowl LX's quarter scores (Seattle 3, 9, 12 after the first three quarters; New England 0) from the ESPN game page's linescore, cross-checked against the Pro Football Reference scoring summary.",
+    "gatheredAt": "2026-12-04",
+    "gatheredBy": "load-sport-data, the 2025 season NFL playoffs as played: seeds from Wikipedia, kickoffs and scores from the ESPN scoreboard, cross-checked against Wikipedia. Odds to win are made up. Super Bowl LX's quarter scores (Seattle 3, 9, 12 after the first three quarters; New England 0) from the ESPN game page's linescore, cross-checked against the Pro Football Reference scoring summary. Box scores (#2031): the conference championships' and Super Bowl LX's passing, rushing and receiving yards and touchdowns and receptions, from ESPN's box scores, cross-checked player by player against nflverse's weekly player stats, which agree on every stat; a player with no catch, carry or pass has no line, and each roster player's team is the one they played for in those games. Feed ids: each team's and player's BALLDONTLIE id, read from the BALLDONTLIE NFL teams and players endpoints on 2026-12-04 and matched by name and team. Birth countries from ESPN's team rosters.",
     "sources": [
       {
         "name": "ESPN NFL scoreboard, Wild Card round",
@@ -48,6 +49,46 @@
       {
         "name": "Super Bowl LX box score (Pro Football Reference)",
         "url": "https://www.pro-football-reference.com/boxscores/202602080nwe.htm"
+      },
+      {
+        "name": "ESPN NFL, AFC Championship box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772986"
+      },
+      {
+        "name": "ESPN NFL, NFC Championship box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772987"
+      },
+      {
+        "name": "ESPN NFL, Super Bowl LX box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/summary?event=401772988"
+      },
+      {
+        "name": "nflverse player stats by week, 2025 season",
+        "url": "https://github.com/nflverse/nflverse-data/releases/download/stats_player/stats_player_week_2025.csv"
+      },
+      {
+        "name": "BALLDONTLIE NFL teams",
+        "url": "https://api.balldontlie.io/nfl/v1/teams"
+      },
+      {
+        "name": "BALLDONTLIE NFL players",
+        "url": "https://api.balldontlie.io/nfl/v1/players"
+      },
+      {
+        "name": "ESPN NFL team roster 7",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/7/roster"
+      },
+      {
+        "name": "ESPN NFL team roster 17",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/17/roster"
+      },
+      {
+        "name": "ESPN NFL team roster 14",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/14/roster"
+      },
+      {
+        "name": "ESPN NFL team roster 26",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/football/nfl/teams/26/roster"
       }
     ]
   },
@@ -57,6 +98,9 @@
       "players": [
         {
           "key": "nfl-denver-broncos",
+          "feedIds": {
+            "BALLDONTLIE": "15"
+          },
           "name": "Denver Broncos",
           "countryCode": "US",
           "conference": "AFC",
@@ -64,6 +108,9 @@
         },
         {
           "key": "nfl-seattle-seahawks",
+          "feedIds": {
+            "BALLDONTLIE": "31"
+          },
           "name": "Seattle Seahawks",
           "countryCode": "US",
           "conference": "NFC",
@@ -71,6 +118,9 @@
         },
         {
           "key": "nfl-new-england-patriots",
+          "feedIds": {
+            "BALLDONTLIE": "1"
+          },
           "name": "New England Patriots",
           "countryCode": "US",
           "conference": "AFC",
@@ -78,6 +128,9 @@
         },
         {
           "key": "nfl-chicago-bears",
+          "feedIds": {
+            "BALLDONTLIE": "24"
+          },
           "name": "Chicago Bears",
           "countryCode": "US",
           "conference": "NFC",
@@ -85,6 +138,9 @@
         },
         {
           "key": "nfl-jacksonville-jaguars",
+          "feedIds": {
+            "BALLDONTLIE": "13"
+          },
           "name": "Jacksonville Jaguars",
           "countryCode": "US",
           "conference": "AFC",
@@ -92,6 +148,9 @@
         },
         {
           "key": "nfl-philadelphia-eagles",
+          "feedIds": {
+            "BALLDONTLIE": "18"
+          },
           "name": "Philadelphia Eagles",
           "countryCode": "US",
           "conference": "NFC",
@@ -99,6 +158,9 @@
         },
         {
           "key": "nfl-pittsburgh-steelers",
+          "feedIds": {
+            "BALLDONTLIE": "7"
+          },
           "name": "Pittsburgh Steelers",
           "countryCode": "US",
           "conference": "AFC",
@@ -106,6 +168,9 @@
         },
         {
           "key": "nfl-carolina-panthers",
+          "feedIds": {
+            "BALLDONTLIE": "29"
+          },
           "name": "Carolina Panthers",
           "countryCode": "US",
           "conference": "NFC",
@@ -113,6 +178,9 @@
         },
         {
           "key": "nfl-houston-texans",
+          "feedIds": {
+            "BALLDONTLIE": "10"
+          },
           "name": "Houston Texans",
           "countryCode": "US",
           "conference": "AFC",
@@ -120,6 +188,9 @@
         },
         {
           "key": "nfl-los-angeles-rams",
+          "feedIds": {
+            "BALLDONTLIE": "32"
+          },
           "name": "Los Angeles Rams",
           "countryCode": "US",
           "conference": "NFC",
@@ -127,6 +198,9 @@
         },
         {
           "key": "nfl-buffalo-bills",
+          "feedIds": {
+            "BALLDONTLIE": "3"
+          },
           "name": "Buffalo Bills",
           "countryCode": "US",
           "conference": "AFC",
@@ -134,6 +208,9 @@
         },
         {
           "key": "nfl-san-francisco-49ers",
+          "feedIds": {
+            "BALLDONTLIE": "30"
+          },
           "name": "San Francisco 49ers",
           "countryCode": "US",
           "conference": "NFC",
@@ -141,6 +218,9 @@
         },
         {
           "key": "nfl-los-angeles-chargers",
+          "feedIds": {
+            "BALLDONTLIE": "17"
+          },
           "name": "Los Angeles Chargers",
           "countryCode": "US",
           "conference": "AFC",
@@ -148,16 +228,350 @@
         },
         {
           "key": "nfl-green-bay-packers",
+          "feedIds": {
+            "BALLDONTLIE": "22"
+          },
           "name": "Green Bay Packers",
           "countryCode": "US",
           "conference": "NFC",
           "ranking": 14
         }
       ],
+      "rosterPlayers": [
+        {
+          "key": "nfl-adam-prentice",
+          "feedIds": {
+            "BALLDONTLIE": "699"
+          },
+          "name": "Adam Prentice",
+          "countryCode": "US",
+          "team": "nfl-denver-broncos"
+        },
+        {
+          "key": "nfl-courtland-sutton",
+          "feedIds": {
+            "BALLDONTLIE": "850"
+          },
+          "name": "Courtland Sutton",
+          "countryCode": "US",
+          "team": "nfl-denver-broncos"
+        },
+        {
+          "key": "nfl-elijah-moore",
+          "feedIds": {
+            "BALLDONTLIE": "708"
+          },
+          "name": "Elijah Moore",
+          "countryCode": "US",
+          "team": "nfl-denver-broncos"
+        },
+        {
+          "key": "nfl-evan-engram",
+          "feedIds": {
+            "BALLDONTLIE": "836"
+          },
+          "name": "Evan Engram",
+          "countryCode": "US",
+          "team": "nfl-denver-broncos"
+        },
+        {
+          "key": "nfl-jaleel-mclaughlin",
+          "feedIds": {
+            "BALLDONTLIE": "513"
+          },
+          "name": "Jaleel McLaughlin",
+          "countryCode": "US",
+          "team": "nfl-denver-broncos"
+        },
+        {
+          "key": "nfl-jarrett-stidham",
+          "feedIds": {
+            "BALLDONTLIE": "71"
+          },
+          "name": "Jarrett Stidham",
+          "countryCode": "US",
+          "team": "nfl-denver-broncos"
+        },
+        {
+          "key": "nfl-lil-jordan-humphrey",
+          "feedIds": {
+            "BALLDONTLIE": "1031"
+          },
+          "name": "Lil'Jordan Humphrey",
+          "countryCode": "US",
+          "team": "nfl-denver-broncos"
+        },
+        {
+          "key": "nfl-marvin-mims-jr",
+          "feedIds": {
+            "BALLDONTLIE": "655"
+          },
+          "name": "Marvin Mims Jr.",
+          "countryCode": "US",
+          "team": "nfl-denver-broncos"
+        },
+        {
+          "key": "nfl-pat-bryant",
+          "feedIds": {
+            "BALLDONTLIE": "13874137"
+          },
+          "name": "Pat Bryant",
+          "countryCode": "US",
+          "team": "nfl-denver-broncos"
+        },
+        {
+          "key": "nfl-rj-harvey",
+          "feedIds": {
+            "BALLDONTLIE": "13873967"
+          },
+          "name": "RJ Harvey",
+          "countryCode": "US",
+          "team": "nfl-denver-broncos"
+        },
+        {
+          "key": "nfl-tyler-badie",
+          "feedIds": {
+            "BALLDONTLIE": "81946"
+          },
+          "name": "Tyler Badie",
+          "countryCode": "US",
+          "team": "nfl-denver-broncos"
+        },
+        {
+          "key": "nfl-blake-corum",
+          "feedIds": {
+            "BALLDONTLIE": "278240"
+          },
+          "name": "Blake Corum",
+          "countryCode": "US",
+          "team": "nfl-los-angeles-rams"
+        },
+        {
+          "key": "nfl-colby-parkinson",
+          "feedIds": {
+            "BALLDONTLIE": "969"
+          },
+          "name": "Colby Parkinson",
+          "countryCode": "US",
+          "team": "nfl-los-angeles-rams"
+        },
+        {
+          "key": "nfl-davante-adams",
+          "feedIds": {
+            "BALLDONTLIE": "821"
+          },
+          "name": "Davante Adams",
+          "countryCode": "US",
+          "team": "nfl-los-angeles-rams"
+        },
+        {
+          "key": "nfl-kyren-williams",
+          "feedIds": {
+            "BALLDONTLIE": "463"
+          },
+          "name": "Kyren Williams",
+          "countryCode": "US",
+          "team": "nfl-los-angeles-rams"
+        },
+        {
+          "key": "nfl-matthew-stafford",
+          "feedIds": {
+            "BALLDONTLIE": "63"
+          },
+          "name": "Matthew Stafford",
+          "countryCode": "US",
+          "team": "nfl-los-angeles-rams"
+        },
+        {
+          "key": "nfl-puka-nacua",
+          "feedIds": {
+            "BALLDONTLIE": "588"
+          },
+          "name": "Puka Nacua",
+          "countryCode": "US",
+          "team": "nfl-los-angeles-rams"
+        },
+        {
+          "key": "nfl-tyler-higbee",
+          "feedIds": {
+            "BALLDONTLIE": "895"
+          },
+          "name": "Tyler Higbee",
+          "countryCode": "US",
+          "team": "nfl-los-angeles-rams"
+        },
+        {
+          "key": "nfl-austin-hooper",
+          "feedIds": {
+            "BALLDONTLIE": "976"
+          },
+          "name": "Austin Hooper",
+          "countryCode": "US",
+          "team": "nfl-new-england-patriots"
+        },
+        {
+          "key": "nfl-demario-douglas",
+          "feedIds": {
+            "BALLDONTLIE": "630"
+          },
+          "name": "DeMario Douglas",
+          "countryCode": "US",
+          "team": "nfl-new-england-patriots"
+        },
+        {
+          "key": "nfl-drake-maye",
+          "feedIds": {
+            "BALLDONTLIE": "279866"
+          },
+          "name": "Drake Maye",
+          "countryCode": "US",
+          "team": "nfl-new-england-patriots"
+        },
+        {
+          "key": "nfl-hunter-henry",
+          "feedIds": {
+            "BALLDONTLIE": "911"
+          },
+          "name": "Hunter Henry",
+          "countryCode": "US",
+          "team": "nfl-new-england-patriots"
+        },
+        {
+          "key": "nfl-kayshon-boutte",
+          "feedIds": {
+            "BALLDONTLIE": "1200"
+          },
+          "name": "Kayshon Boutte",
+          "countryCode": "US",
+          "team": "nfl-new-england-patriots"
+        },
+        {
+          "key": "nfl-kyle-williams",
+          "feedIds": {
+            "BALLDONTLIE": "13874592"
+          },
+          "name": "Kyle Williams",
+          "countryCode": "US",
+          "team": "nfl-new-england-patriots"
+        },
+        {
+          "key": "nfl-mack-hollins",
+          "feedIds": {
+            "BALLDONTLIE": "967"
+          },
+          "name": "Mack Hollins",
+          "countryCode": "US",
+          "team": "nfl-new-england-patriots"
+        },
+        {
+          "key": "nfl-rhamondre-stevenson",
+          "feedIds": {
+            "BALLDONTLIE": "499"
+          },
+          "name": "Rhamondre Stevenson",
+          "countryCode": "US",
+          "team": "nfl-new-england-patriots"
+        },
+        {
+          "key": "nfl-stefon-diggs",
+          "feedIds": {
+            "BALLDONTLIE": "735"
+          },
+          "name": "Stefon Diggs",
+          "countryCode": "US",
+          "team": "nfl-new-england-patriots"
+        },
+        {
+          "key": "nfl-treveyon-henderson",
+          "feedIds": {
+            "BALLDONTLIE": "13873951"
+          },
+          "name": "TreVeyon Henderson",
+          "countryCode": "US",
+          "team": "nfl-new-england-patriots"
+        },
+        {
+          "key": "nfl-aj-barner",
+          "feedIds": {
+            "BALLDONTLIE": "278448"
+          },
+          "name": "AJ Barner",
+          "countryCode": "US",
+          "team": "nfl-seattle-seahawks"
+        },
+        {
+          "key": "nfl-cooper-kupp",
+          "feedIds": {
+            "BALLDONTLIE": "794"
+          },
+          "name": "Cooper Kupp",
+          "countryCode": "US",
+          "team": "nfl-seattle-seahawks"
+        },
+        {
+          "key": "nfl-george-holani",
+          "feedIds": {
+            "BALLDONTLIE": "278427"
+          },
+          "name": "George Holani",
+          "countryCode": "US",
+          "team": "nfl-seattle-seahawks"
+        },
+        {
+          "key": "nfl-jake-bobo",
+          "feedIds": {
+            "BALLDONTLIE": "751"
+          },
+          "name": "Jake Bobo",
+          "countryCode": "US",
+          "team": "nfl-seattle-seahawks"
+        },
+        {
+          "key": "nfl-jaxon-smith-njigba",
+          "feedIds": {
+            "BALLDONTLIE": "869"
+          },
+          "name": "Jaxon Smith-Njigba",
+          "countryCode": "US",
+          "team": "nfl-seattle-seahawks"
+        },
+        {
+          "key": "nfl-kenneth-walker-iii",
+          "feedIds": {
+            "BALLDONTLIE": "479"
+          },
+          "name": "Kenneth Walker III",
+          "countryCode": "US",
+          "team": "nfl-seattle-seahawks"
+        },
+        {
+          "key": "nfl-rashid-shaheed",
+          "feedIds": {
+            "BALLDONTLIE": "640"
+          },
+          "name": "Rashid Shaheed",
+          "countryCode": "US",
+          "team": "nfl-seattle-seahawks"
+        },
+        {
+          "key": "nfl-sam-darnold",
+          "feedIds": {
+            "BALLDONTLIE": "70"
+          },
+          "name": "Sam Darnold",
+          "countryCode": "US",
+          "team": "nfl-seattle-seahawks"
+        }
+      ],
       "events": [
         {
           "key": "nfl-playoffs-2025-season",
-          "roundSlotKeys": ["ROUND_OF_16", "QUARTERFINAL", "SEMIFINAL", "FINAL"],
+          "roundSlotKeys": [
+            "ROUND_OF_16",
+            "QUARTERFINAL",
+            "SEMIFINAL",
+            "FINAL"
+          ],
           "name": "NFL Playoffs",
           "startDate": "2026-01-10",
           "endDate": "2026-02-08",
@@ -726,6 +1140,405 @@
                       "score": 0
                     }
                   ]
+                }
+              ]
+            }
+          ],
+          "boxScores": [
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "nfl-adam-prentice",
+                  "stats": {
+                    "RUSHING_YARDS": 3
+                  }
+                },
+                {
+                  "player": "nfl-courtland-sutton",
+                  "stats": {
+                    "RECEIVING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 3,
+                    "RECEIVING_YARDS": 17
+                  }
+                },
+                {
+                  "player": "nfl-drake-maye",
+                  "stats": {
+                    "RUSHING_TOUCHDOWNS": 1,
+                    "PASSING_YARDS": 86,
+                    "RUSHING_YARDS": 65
+                  }
+                },
+                {
+                  "player": "nfl-elijah-moore",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 4
+                  }
+                },
+                {
+                  "player": "nfl-evan-engram",
+                  "stats": {
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 19
+                  }
+                },
+                {
+                  "player": "nfl-hunter-henry",
+                  "stats": {
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 12
+                  }
+                },
+                {
+                  "player": "nfl-jaleel-mclaughlin",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RUSHING_YARDS": 11,
+                    "RECEIVING_YARDS": 2
+                  }
+                },
+                {
+                  "player": "nfl-jarrett-stidham",
+                  "stats": {
+                    "PASSING_TOUCHDOWNS": 1,
+                    "PASSING_YARDS": 133,
+                    "RUSHING_YARDS": 23
+                  }
+                },
+                {
+                  "player": "nfl-kayshon-boutte",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 6
+                  }
+                },
+                {
+                  "player": "nfl-lil-jordan-humphrey",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 5
+                  }
+                },
+                {
+                  "player": "nfl-mack-hollins",
+                  "stats": {
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 51
+                  }
+                },
+                {
+                  "player": "nfl-marvin-mims-jr",
+                  "stats": {
+                    "RECEPTIONS": 4,
+                    "RECEIVING_YARDS": 62
+                  }
+                },
+                {
+                  "player": "nfl-pat-bryant",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RUSHING_YARDS": 1,
+                    "RECEIVING_YARDS": 2
+                  }
+                },
+                {
+                  "player": "nfl-rhamondre-stevenson",
+                  "stats": {
+                    "RUSHING_YARDS": 71
+                  }
+                },
+                {
+                  "player": "nfl-rj-harvey",
+                  "stats": {
+                    "RECEPTIONS": 4,
+                    "RUSHING_YARDS": 37,
+                    "RECEIVING_YARDS": 22
+                  }
+                },
+                {
+                  "player": "nfl-stefon-diggs",
+                  "stats": {
+                    "RECEPTIONS": 5,
+                    "RECEIVING_YARDS": 17
+                  }
+                },
+                {
+                  "player": "nfl-treveyon-henderson",
+                  "stats": {
+                    "RUSHING_YARDS": 5
+                  }
+                },
+                {
+                  "player": "nfl-tyler-badie",
+                  "stats": {
+                    "RUSHING_YARDS": 4
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 2,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "nfl-aj-barner",
+                  "stats": {
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 13
+                  }
+                },
+                {
+                  "player": "nfl-blake-corum",
+                  "stats": {
+                    "RECEPTIONS": 3,
+                    "RUSHING_YARDS": 55,
+                    "RECEIVING_YARDS": 24
+                  }
+                },
+                {
+                  "player": "nfl-colby-parkinson",
+                  "stats": {
+                    "RECEPTIONS": 3,
+                    "RECEIVING_YARDS": 62
+                  }
+                },
+                {
+                  "player": "nfl-cooper-kupp",
+                  "stats": {
+                    "RECEIVING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 4,
+                    "RECEIVING_YARDS": 36
+                  }
+                },
+                {
+                  "player": "nfl-davante-adams",
+                  "stats": {
+                    "RECEIVING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 4,
+                    "RECEIVING_YARDS": 89
+                  }
+                },
+                {
+                  "player": "nfl-george-holani",
+                  "stats": {
+                    "RECEPTIONS": 3,
+                    "RUSHING_YARDS": 4,
+                    "RECEIVING_YARDS": 27
+                  }
+                },
+                {
+                  "player": "nfl-jake-bobo",
+                  "stats": {
+                    "RECEIVING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 17
+                  }
+                },
+                {
+                  "player": "nfl-jaxon-smith-njigba",
+                  "stats": {
+                    "RECEIVING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 10,
+                    "RECEIVING_YARDS": 153
+                  }
+                },
+                {
+                  "player": "nfl-kenneth-walker-iii",
+                  "stats": {
+                    "RUSHING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 4,
+                    "RUSHING_YARDS": 62,
+                    "RECEIVING_YARDS": 49
+                  }
+                },
+                {
+                  "player": "nfl-kyren-williams",
+                  "stats": {
+                    "RECEIVING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 2,
+                    "RUSHING_YARDS": 39,
+                    "RECEIVING_YARDS": 22
+                  }
+                },
+                {
+                  "player": "nfl-matthew-stafford",
+                  "stats": {
+                    "PASSING_TOUCHDOWNS": 3,
+                    "PASSING_YARDS": 374,
+                    "RUSHING_YARDS": 16
+                  }
+                },
+                {
+                  "player": "nfl-puka-nacua",
+                  "stats": {
+                    "RECEIVING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 9,
+                    "RUSHING_YARDS": 4,
+                    "RECEIVING_YARDS": 165
+                  }
+                },
+                {
+                  "player": "nfl-rashid-shaheed",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 51
+                  }
+                },
+                {
+                  "player": "nfl-sam-darnold",
+                  "stats": {
+                    "PASSING_TOUCHDOWNS": 3,
+                    "PASSING_YARDS": 346,
+                    "RUSHING_YARDS": 9
+                  }
+                },
+                {
+                  "player": "nfl-tyler-higbee",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 12
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 4,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "nfl-aj-barner",
+                  "stats": {
+                    "RECEIVING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 4,
+                    "RECEIVING_YARDS": 54
+                  }
+                },
+                {
+                  "player": "nfl-austin-hooper",
+                  "stats": {
+                    "RECEPTIONS": 2,
+                    "RECEIVING_YARDS": 10
+                  }
+                },
+                {
+                  "player": "nfl-cooper-kupp",
+                  "stats": {
+                    "RECEPTIONS": 6,
+                    "RECEIVING_YARDS": 61
+                  }
+                },
+                {
+                  "player": "nfl-demario-douglas",
+                  "stats": {
+                    "RECEPTIONS": 5,
+                    "RECEIVING_YARDS": 45
+                  }
+                },
+                {
+                  "player": "nfl-drake-maye",
+                  "stats": {
+                    "PASSING_TOUCHDOWNS": 2,
+                    "PASSING_YARDS": 295,
+                    "RUSHING_YARDS": 37
+                  }
+                },
+                {
+                  "player": "nfl-george-holani",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RUSHING_YARDS": 6,
+                    "RECEIVING_YARDS": 7
+                  }
+                },
+                {
+                  "player": "nfl-hunter-henry",
+                  "stats": {
+                    "RECEPTIONS": 3,
+                    "RECEIVING_YARDS": 31
+                  }
+                },
+                {
+                  "player": "nfl-jaxon-smith-njigba",
+                  "stats": {
+                    "RECEPTIONS": 4,
+                    "RECEIVING_YARDS": 27
+                  }
+                },
+                {
+                  "player": "nfl-kayshon-boutte",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 21
+                  }
+                },
+                {
+                  "player": "nfl-kenneth-walker-iii",
+                  "stats": {
+                    "RECEPTIONS": 2,
+                    "RUSHING_YARDS": 135,
+                    "RECEIVING_YARDS": 26
+                  }
+                },
+                {
+                  "player": "nfl-kyle-williams",
+                  "stats": {
+                    "RECEPTIONS": 1,
+                    "RECEIVING_YARDS": 7
+                  }
+                },
+                {
+                  "player": "nfl-mack-hollins",
+                  "stats": {
+                    "RECEIVING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 4,
+                    "RECEIVING_YARDS": 78
+                  }
+                },
+                {
+                  "player": "nfl-rashid-shaheed",
+                  "stats": {
+                    "RECEPTIONS": 2,
+                    "RUSHING_YARDS": -5,
+                    "RECEIVING_YARDS": 27
+                  }
+                },
+                {
+                  "player": "nfl-rhamondre-stevenson",
+                  "stats": {
+                    "RECEIVING_TOUCHDOWNS": 1,
+                    "RECEPTIONS": 5,
+                    "RUSHING_YARDS": 23,
+                    "RECEIVING_YARDS": 40
+                  }
+                },
+                {
+                  "player": "nfl-sam-darnold",
+                  "stats": {
+                    "PASSING_TOUCHDOWNS": 1,
+                    "PASSING_YARDS": 202,
+                    "RUSHING_YARDS": 5
+                  }
+                },
+                {
+                  "player": "nfl-stefon-diggs",
+                  "stats": {
+                    "RECEPTIONS": 3,
+                    "RECEIVING_YARDS": 37
+                  }
+                },
+                {
+                  "player": "nfl-treveyon-henderson",
+                  "stats": {
+                    "RECEPTIONS": 3,
+                    "RUSHING_YARDS": 19,
+                    "RECEIVING_YARDS": 26
+                  }
                 }
               ]
             }

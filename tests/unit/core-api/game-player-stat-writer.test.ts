@@ -59,6 +59,10 @@ class InMemoryStats implements GamePlayerStatRepository {
     throw new Error('The writer is handed its Games');
   }
 
+  findLeagueParticipantIds(): Promise<Set<string>> {
+    throw new Error('The test box score service checks the league, not the writer');
+  }
+
   findStatPlayers(input: { playerExternalIds: readonly string[] }): Promise<Map<string, StatPlayer>> {
     this.calls.push('findStatPlayers');
     return Promise.resolve(new Map(input.playerExternalIds.flatMap((id) => {
@@ -113,6 +117,7 @@ function harness() {
       },
     },
     findings: {
+      raise: (raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseOfSource: (_source, raises) => { raised.push(...raises); return Promise.resolve(); },
       raiseUnmappedParticipants: (input) => { unmapped.push(...input.participants); return Promise.resolve(); },
       resolveMovedSubjectsOfSource: (_source, input) => { moved.push(input); return Promise.resolve(0); },

@@ -10,6 +10,7 @@ import type { SportEventChangedNotice } from '../../../packages/core-api/src/mod
 import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/events/season-slot-games-service';
 import { SportEventService } from '../../../packages/core-api/src/modules/events/service';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
+import { TestBoxScoreService } from '../../../packages/core-api/src/modules/events/test-box-score-service';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import { SportEventContestService } from '../../../packages/core-api/src/modules/events/sport-event-contest-service';
@@ -1545,6 +1546,7 @@ describe('PATCH /events/:eventId handler passes tellMembers on to the event serv
         periodEntries: stubInstance(RootAdminPeriodEntry, {}),
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),
+        testBoxScores: stubInstance(TestBoxScoreService, {}),
       },
       ingestion: stubInstance(IngestionService, {}),
       eventOverviews: stubInstance(SportLeaguePageService, {}),
@@ -1619,6 +1621,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         periodEntries: stubInstance(RootAdminPeriodEntry, {}),
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),
+        testBoxScores: stubInstance(TestBoxScoreService, {}),
       },
       ingestion: stubInstance(IngestionService, {}),
       eventOverviews: stubInstance(SportLeaguePageService, {}),
