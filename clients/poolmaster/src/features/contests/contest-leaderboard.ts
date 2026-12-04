@@ -13,7 +13,7 @@
  * family (#695), read through the response's scoring definition.
  */
 
-import { eventSportDefinition, PARTICIPANT_SCORING_DEFINITIONS, type RoundName } from '@poolmaster/shared/domain';
+import { eventSportDefinition, type RoundName } from '@poolmaster/shared/domain';
 import { displayString } from '@poolmaster/shared/display-strings';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import type { ContestLeaderboardResponse } from '@/lib/api';
@@ -103,7 +103,6 @@ export function buildLeaderboardView(
   // The shown event's definition.
   const sport = eventSportDefinition(response);
   const family = getLeaderboardUi(response.scoringDefinitionId, sport).leaderboard(response, sport, context);
-  const scoringDefinition = PARTICIPANT_SCORING_DEFINITIONS[response.scoringDefinitionId];
   const participantsById = new Map(
     response.participants.map((participant) => [participant.id, participant]),
   );
@@ -120,12 +119,12 @@ export function buildLeaderboardView(
     squadName: entry.squadName,
     position: isUnscored ? 1 : entry.position,
     displayPosition: isUnscored ? unscoredPlace : entry.displayPosition,
-    total: isUnscored ? scoringDefinition.format(0) : entry.totalScore === null ? null : scoringDefinition.format(entry.totalScore),
+    total: isUnscored ? response.levelScoreText : entry.totalScoreText,
     events: entry.events.map((event) => ({
       sportEventId: event.sportEventId,
       position: event.position,
       displayPosition: event.displayPosition,
-      total: event.totalScore === null ? null : scoringDefinition.format(event.totalScore),
+      total: event.totalScoreText,
     })),
     picks: entry.picks.flatMap((pick) => {
       const participant = participantsById.get(pick.sportEventParticipantId);

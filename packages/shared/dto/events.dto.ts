@@ -370,6 +370,7 @@ export type SportEventParticipantStandingDto = z.infer<typeof SportEventParticip
 export const SportEventParticipantGolfRoundDtoSchema = z.object({
   strokes: z.number().int(),
   scoreToPar: z.number().int(),
+  scoreText: z.string().describe('The round as golf\'s to-par scoring shows it: its strokes once the participant has finished it, else its to-par ("E", "+2"), while still being played or when it ended short (a withdrawal or a missed cut).'),
 }).describe('Golf extension of a round: what was scored.');
 
 export const SportEventParticipantRoundDtoSchema = z.object({
