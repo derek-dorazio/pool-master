@@ -1249,7 +1249,7 @@ export async function catchUpTestEvents(
           details.push(`${due.length} ${due.length === 1 ? 'result' : 'results'} entered`);
           if (file.scope.contents.includes(SportDataContent.BOX_SCORES) && (fileEvent.boxScores ?? []).length > 0) {
             const written = apply ? await enterBoxScoresFor(client, stored.id, { ...fileEvent, name: stored.name }, league.rosterPlayers ?? [], await participantIdsOnSite(client, league, siteLeague.id)) : 0;
-            if (apply) details.push(`${written} box ${written === 1 ? 'score' : 'scores'} entered`);
+            if (apply && written > 0) details.push(`${written} box ${written === 1 ? 'score' : 'scores'} entered`);
           }
         }
       }

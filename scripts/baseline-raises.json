@@ -2681,6 +2681,12 @@
       "key": "own:packages/shared/dto/championship.dto.ts",
       "now": 6,
       "reason": "#2035: ChampionshipProfilesResponseSchema is exported for the profiles query-scaling test, as the file's other response schemas are"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/game-box-score.dto.ts",
+      "now": 1,
+      "reason": "#2031: GameBoxScoreResponseSchema is exported for the test box score contract verification, as other files' response schemas are"
     }
   ]
 }

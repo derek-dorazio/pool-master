@@ -34,7 +34,7 @@ import { parseSportDataFile } from '../../packages/core-api/scripts/seed-golf/sp
 import { buildLeagueWithCommissioner, buildRegisteredUser, inCurrentSeason, promoteToRootAdmin, seasonEvents, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
-import { EVERY_GAME_PLAYED } from '../support/sport-test-seed';
+import { EVERY_GAME_PLAYED, tagBoxScores } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
 import { bracketMatch, matchup, periodBody, resultBody, withHomeAwayRead } from '../support/match-requests';
 import { tierSetSlotPath } from './tier-set-slot';
@@ -101,8 +101,7 @@ describe('SDK Functional: American football', () => {
     for (const player of file.sportLeagues[0].players) player.key = expectDefined(tagged(player.key));
     for (const entry of playoffs.field) entry.player = expectDefined(tagged(entry.player));
     for (const match of playoffs.matches ?? []) match.sides = match.sides.map((side) => ({ ...side, player: tagged(side.player) }));
-    for (const player of file.sportLeagues[0].rosterPlayers ?? []) Object.assign(player, { key: tagged(player.key), team: tagged(player.team) });
-    for (const box of playoffs.boxScores ?? []) for (const line of box.lines) line.player = expectDefined(tagged(line.player));
+    tagBoxScores(file.sportLeagues[0], (key) => expectDefined(tagged(key)));
     // The loader makes the event in the NFL's current Season; another suite may have moved it.
     await inCurrentSeason((await getFunctionalPrisma().sportLeague.findFirstOrThrow({ where: { name: 'NFL', displayOrder: { not: null } }, select: { id: true } })).id, 2026);
     // Release refuses an event that has started by the server's clock, so the seed is dated from today.
