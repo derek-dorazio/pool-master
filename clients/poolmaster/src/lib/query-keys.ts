@@ -281,6 +281,8 @@ export const QueryKeys = {
       // A Season slot's bracket seats (#2053), set before or after its event exists.
       seasonSlotBracketSeats: (seasonSlotId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'season-slot', seasonSlotId, 'bracket-seats'] as const,
+      seasonSlotGames: (seasonSlotId: QueryKeyId) =>
+        ['poolmaster', 'root-admin', 'manage-sport', 'season-slot', seasonSlotId, 'games'] as const,
       field: (eventId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'field'] as const,
       // The field's player rows (#2025), under the event so any event write refreshes them, each

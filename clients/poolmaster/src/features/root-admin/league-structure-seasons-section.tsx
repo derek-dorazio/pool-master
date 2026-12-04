@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button, DataGrid, DetailEditModal, FactList, SectionCard, StatusBadge, Text, type Fact } from '@/features/shared/ui';
 import type { SportLeagueSeasonDto } from '@/lib/api';
 import { seasonCompetitionsOf, seasonSlotRowsOf, seasonMappingText, type SeasonSlotRow } from './league-structure-rows';
+import { SeasonSlotGamesDialog } from './season-slot-games-dialog';
 import { SeasonSlotSeedsDialog } from './season-slot-seeds-dialog';
 
 const seasonColumnHelper = createColumnHelper<SportLeagueSeasonDto>();
@@ -207,10 +208,13 @@ function seasonSlotColumns(seasons: readonly SportLeagueSeasonDto[]) {
 /**
  * The Structure tab's Season slots section (#2003): every Season's slots in play order, opening on
  * the current Season's. A slot's dates come from its games once the sync matches them; a slot placed
- * by date window shows its window, and a badge while the API says it needs dates (#1924).
+ * by date window shows its window, and a badge while the API says it needs dates (#1924). A slot
+ * its provider places by confirmed games (a bowl or a conference title game) has its games
+ * confirmed here (#2375).
  */
-export function LeagueStructureSeasonSlotsSection({ seasons }: { seasons: readonly SportLeagueSeasonDto[] }) {
+export function LeagueStructureSeasonSlotsSection({ seasons, sportLeagueId }: { seasons: readonly SportLeagueSeasonDto[]; sportLeagueId: string }) {
   const [seeding, setSeeding] = useState<SeasonSlotRow | null>(null);
+  const [confirming, setConfirming] = useState<SeasonSlotRow | null>(null);
   return (
     <SectionCard padded testId="root-admin-league-structure-season-slots" title="Season slots">
       <DataGrid
@@ -219,17 +223,28 @@ export function LeagueStructureSeasonSlotsSection({ seasons }: { seasons: readon
         emptyMessage="No Season slots for this league."
         filterTestIdPrefix="root-admin-league-structure-season-slots-filter"
         getRowId={(slot) => slot.id}
-        // A slot with bracket seats (#2053) sets them here, before or after its event exists.
-        rowActions={(slot) => (slot.bracketSeatCount === 0 ? null : (
-          <Button data-testid={`root-admin-league-structure-season-slot-${slot.id}-seeds`} onClick={() => setSeeding(slot)} size="sm" variant="secondary">
-            Seeds
-          </Button>
+        // A slot with bracket seats (#2053) sets them here, before or after its event exists; a slot
+        // placed by confirmed games (#2375) confirms its feed games here.
+        rowActions={(slot) => (slot.bracketSeatCount === 0 && !slot.placedByConfirmedGames ? null : (
+          <div className="flex gap-2">
+            {slot.bracketSeatCount === 0 ? null : (
+              <Button data-testid={`root-admin-league-structure-season-slot-${slot.id}-seeds`} onClick={() => setSeeding(slot)} size="sm" variant="secondary">
+                Seeds
+              </Button>
+            )}
+            {slot.placedByConfirmedGames ? (
+              <Button data-testid={`root-admin-league-structure-season-slot-${slot.id}-games`} onClick={() => setConfirming(slot)} size="sm" variant="secondary">
+                Games
+              </Button>
+            ) : null}
+          </div>
         ))}
         rowTestId={(slot) => `root-admin-league-structure-season-slot-${slot.id}`}
         tableTestId="root-admin-league-structure-season-slots-table"
         urlKey="season-slots"
       />
       {seeding === null ? null : <SeasonSlotSeedsDialog onClose={() => setSeeding(null)} slot={seeding} />}
+      {confirming === null ? null : <SeasonSlotGamesDialog onClose={() => setConfirming(null)} slot={confirming} sportLeagueId={sportLeagueId} />}
     </SectionCard>
   );
 }
