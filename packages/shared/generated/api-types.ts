@@ -19604,7 +19604,7 @@ export interface components {
              */
             scoringFamily: "STROKE_PLAY" | "FINISH_POSITION" | "HEAD_TO_HEAD";
             /**
-             * @description How a client lays out the board (#2020), set by the API from the shown event's scoring family: FIELD ranks the event's field by its scores; MATCHUPS shows each picked team's games.
+             * @description How a client lays out the board (#2020), set by the API from the shown event's scoring family: FIELD ranks the event's field by its scores; MATCHUPS shows each picked team's games. A contest scored by composite total (a Clutch Card) picks players, so its board is FIELD whatever the event's family.
              * @enum {string}
              */
             boardLayout: "FIELD" | "MATCHUPS";

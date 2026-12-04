@@ -13,7 +13,7 @@ import type {
   SportEventParticipantDto,
 } from '@/lib/api';
 import { buildLeaderboardView } from '../contest-leaderboard';
-import { getScoringFamilyUi } from './registry';
+import { getLeaderboardUi } from './registry';
 import { finishPositionUi, formatFinish } from './finish-position';
 
 const horseRacing = sportLeagueDefinitionOf(Sport.HORSE_RACING, sportPlay(Sport.HORSE_RACING));
@@ -109,7 +109,7 @@ function raceLeaderboard(participants: SportEventParticipantDto[]): ContestLeade
 describe('finish-position leaderboard', () => {
   it('is the entry horse racing resolves to through its sport league scoring family', () => {
     expect(horseRacing.scoringFamily).toBe(ScoringFamily.FINISH_POSITION);
-    expect(getScoringFamilyUi(horseRacing)).toBe(finishPositionUi);
+    expect(getLeaderboardUi('FINISH_POSITION_POINTS', horseRacing)).toBe(finishPositionUi);
   });
 
   it('heads one Finish column after the total', () => {

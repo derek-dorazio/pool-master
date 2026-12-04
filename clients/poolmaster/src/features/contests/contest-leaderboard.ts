@@ -8,7 +8,8 @@
  *
  * What is deliberately NOT here: anything a scoring family decides — its columns and its cells.
  * The response's sport and its sport league's overrides name its definition, the definition names its scoring family, and
- * `SCORING_FAMILY_UI` answers for that family (#606). An entry's total is one number in every
+ * `SCORING_FAMILY_UI` answers for that family (#606), unless the contest's scoring definition
+ * scores something else (a Clutch Card's players), when that definition's own board answers. An entry's total is one number in every
  * family (#695), read through the response's scoring definition.
  */
 
@@ -19,7 +20,7 @@ import type { ContestLeaderboardResponse } from '@/lib/api';
 import {
   formatCurrentRoundLabel,
 } from './contest-leaderboard-rounds';
-import { getScoringFamilyUi } from './scoring-family-ui/registry';
+import { getLeaderboardUi } from './scoring-family-ui/registry';
 import type {
   LeaderboardDetailCell,
   LeaderboardContext,
@@ -101,7 +102,7 @@ export function buildLeaderboardView(
 ): LeaderboardView {
   // The shown event's definition.
   const sport = eventSportDefinition(response);
-  const family = getScoringFamilyUi(sport).leaderboard(response, sport, context);
+  const family = getLeaderboardUi(response.scoringDefinitionId, sport).leaderboard(response, sport, context);
   const scoringDefinition = PARTICIPANT_SCORING_DEFINITIONS[response.scoringDefinitionId];
   const participantsById = new Map(
     response.participants.map((participant) => [participant.id, participant]),
