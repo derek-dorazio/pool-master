@@ -11,7 +11,8 @@
  * DATE_WINDOW slot whose window holds it when its teams are seated there (#2012).
  */
 
-import { EventGrouping, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat, type ProviderSeasonType } from './enums';
+import { EventGrouping, ProviderSeasonType, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat } from './enums';
+import type { CalendarWeek } from './calendar-weeks';
 import type { SlotWindow } from './sport-league-seasons';
 
 /**
@@ -114,6 +115,12 @@ export interface SyncSeasonSlot {
   restOfPhase: boolean;
   /** The Season slot's date window, when it is placed by one and the Season has dates for it; null otherwise. */
   window: SlotWindow | null;
+  /**
+   * The slot's week by the one global calendar-week rule (#2142, `calendarWeek`), when the league's
+   * selected provider mapping matches its definition by CALENDAR_WEEK and its competition's first
+   * game has been read; null otherwise. Computed on each read, never stored.
+   */
+  calendarWeek: CalendarWeek | null;
   /**
    * Where the slot's competition names a conference (#2052): the provider's feed ids of the teams
    * that hold that conference in the Season, from their Season conference rows. Only a game whose
@@ -229,6 +236,13 @@ export function placePlaysByBracket(
  * A game with no place whose start only windows of conference competitions hold, neither of whose
  * teams holds any of their conferences (another conference's tournament), is left out: neither
  * placed nor unplaced (#2155).
+ *
+ * A regular-season game (#2142) goes to the CALENDAR_WEEK slot whose week holds its start, after
+ * every placement above: a game with no place that no window holds, or one the feed marks as the
+ * regular season without a week of its own (`seasonPlace(REGULAR_SEASON)`) that no mapping names.
+ * DATE_WINDOW slots always win, and no game whose start any date window holds is dated into a week,
+ * whatever its conference or seat, so a tournament game is never in a week even when a late opener
+ * pushes the last week into a tournament's days. Such a game is reported, unplaced or unmatched.
  */
 export function matchProviderSlots<Slot extends SyncSeasonSlot>(
   plays: readonly ProviderSlotPlay[],
@@ -238,6 +252,10 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
   const slotAt = (place: ProviderPlace) => slots.find((slot) => (slot.providerPlace !== null && samePlace(slot.providerPlace, place))
     || (slot.linkedCode !== null && samePlace(vendorPlace(slot.linkedCode), place)));
   const byDate = slots.flatMap((slot) => (slot.window === null || slot.restOfPhase ? [] : [{ slot, window: slot.window }]));
+  // A day any date window holds is never a week's, whatever its conference: a week that reaches
+  // into a tournament's days (a late opener) still never takes its games, seated or not.
+  const inWeek = (play: ProviderSlotPlay) => (byDate.some(({ window }) => play.startsAt >= window.startsAt && play.startsAt < window.endsAt) ? undefined : slots.find((slot) => slot.calendarWeek !== null
+    && play.startsAt >= slot.calendarWeek.startsAt && play.startsAt < slot.calendarWeek.endsAt && inConference(slot, play.teams ?? [])));
   const holding = (play: ProviderSlotPlay) => ({ slot, window }: { slot: Slot; window: SlotWindow }) =>
     play.startsAt >= window.startsAt && play.startsAt < window.endsAt && inConference(slot, play.teams ?? []);
   const confirmedOn = (play: ProviderSlotPlay) => slots.find((slot) => (play.gameIds ?? []).some((gameId) => slot.confirmedGameIds.has(gameId)));
@@ -252,7 +270,9 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
   for (const play of plays) {
     if (play.place !== null) {
       const slot = slotAt(play.place);
-      if (slot === undefined) matches.unmatched.push({ ...play, place: play.place });
+      const week = slot === undefined && isWeeklessRegularSeason(play.place) ? inWeek(play) : undefined;
+      if (week !== undefined) placeIn({ slot: week, window: null }, play);
+      else if (slot === undefined) matches.unmatched.push({ ...play, place: play.place });
       else if (play.teams !== undefined && !inConference(slot, play.teams)) matches.unplaced.push(play);
       else matches.matched.push({ slot, play, fromGames: true, games: [play] });
       continue;
@@ -278,6 +298,11 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
     // A game of conferences no competition here plays (another conference's tournament in the same
     // days): not this league's to place, so it is left out rather than reported unplaced (#2155).
     if (dated === undefined && ofNoConferenceHere(play, byDate)) continue;
+    const week = dated === undefined ? inWeek(play) : undefined;
+    if (week !== undefined) {
+      placeIn({ slot: week, window: null }, play);
+      continue;
+    }
     // A window holding only other teams' games still places its event on the slot, so its seeds can be placed.
     if (dated !== undefined) placeIn(dated, null);
     matches.unplaced.push(play);
@@ -288,6 +313,11 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
     else if (window !== null) matches.matched.push({ slot, play: { place: null, startsAt: window.startsAt, endsAt: window.endsAt }, fromGames: false, games });
   }
   return matches;
+}
+
+/** Whether a place is the feed's regular season with no week or round of its own: a daily-schedule league's game. */
+function isWeeklessRegularSeason(place: ProviderPlace): boolean {
+  return place.matchType === SlotProviderMatchType.SEASON_PLACE && place.seasonType === ProviderSeasonType.REGULAR_SEASON && place.place === null;
 }
 
 /**
