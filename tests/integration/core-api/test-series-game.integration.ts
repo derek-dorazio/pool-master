@@ -8,7 +8,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { BackgroundJobType, HomeAway, MatchStatus, ParticipantType, SeriesFormat, Sport } from '@poolmaster/shared/domain';
-import { ErrorEnvelopeSchema, TestSeriesGameResponseSchema, type TestSeriesGameRequest } from '@poolmaster/shared/dto';
+import { ErrorEnvelopeSchema, type TestSeriesGameRequest, type TestSeriesGameResponse } from '@poolmaster/shared/dto';
 import { freshEventEdition } from '../../support/event-edition';
 import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
@@ -80,8 +80,9 @@ describe('PUT /events/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber/
     const corrected = await holdingBackgroundJobs(() => putGame(event.id, 2, { ...gameTwo, sides: [{ sideNumber: 1, score: 2, homeAway: HomeAway.HOME }, { sideNumber: 2, score: 4, homeAway: HomeAway.AWAY }] }, rootAdmin));
 
     expect(created.statusCode).toBe(200);
-    const { sportEventRoundMatchGameId } = TestSeriesGameResponseSchema.parse(created.json());
-    expect(TestSeriesGameResponseSchema.parse(corrected.json())).toEqual({ sportEventRoundMatchGameId, created: false });
+    expect(created.json()).toEqual({ sportEventRoundMatchGameId: expect.any(String), created: true });
+    const { sportEventRoundMatchGameId } = created.json<TestSeriesGameResponse>();
+    expect(corrected.json()).toEqual({ sportEventRoundMatchGameId, created: false });
     expect((await gamesOf(match.id)).map(({ gameNumber, scheduledDate, status, completedAt, sideResults }) => ({ gameNumber, scheduledDate, status, completedAt, sideResults }))).toEqual([
       expect.objectContaining({ gameNumber: 1, status: MatchStatus.SCHEDULED }),
       {

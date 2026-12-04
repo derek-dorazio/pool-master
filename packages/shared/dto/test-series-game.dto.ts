@@ -22,7 +22,7 @@ const TestSeriesGameRequestSchema = z.object({
 }).describe('A test series\' Game, or a correction to it.');
 export type TestSeriesGameRequest = z.infer<typeof TestSeriesGameRequestSchema>;
 
-export const TestSeriesGameResponseSchema = z.object({
+const TestSeriesGameResponseSchema = z.object({
   sportEventRoundMatchGameId: z.uuid().describe('The Game written.'),
   created: z.boolean().describe('Whether the write made the Game: false when it corrected one already there.'),
 }).describe('What a test series Game write did.');
