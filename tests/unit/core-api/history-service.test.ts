@@ -351,25 +351,25 @@ describe('HistoryService (#837)', () => {
   });
 });
 
-/** A Season Cup of `seasonYear`: its standings as [squad, position, points, trophy] and how many contests counted, on show once one has. */
+/** A Season Cup of `championshipYear`: its standings as [squad, position, points, trophy] and how many contests counted, on show once one has. */
 function cupView(
   sportLeagueName: string,
-  seasonYear: number,
+  championshipYear: number,
   status: CupStatus,
   rows: Array<[Squad, number, number, CupTrophy | null]>,
   counted = 2,
 ): CupView {
   return {
     cup: {
-      id: `cup-${sportLeagueName}-${seasonYear}`,
+      id: `cup-${sportLeagueName}-${championshipYear}`,
       leagueId: LEAGUE,
-      seasonYear,
+      championshipYear,
       sportLeagueId: `sl-${sportLeagueName}`,
       cupDefinitionId: seasonCupDefinition(`sl-${sportLeagueName}`).id,
       status,
-      crownedAt: status === CupStatus.CROWNED ? new Date(`${seasonYear}-12-01T00:00:00.000Z`) : null,
+      crownedAt: status === CupStatus.CROWNED ? new Date(`${championshipYear}-12-01T00:00:00.000Z`) : null,
       crownedPointsProfileId: null,
-      createdAt: new Date(`${seasonYear}-01-01T00:00:00.000Z`),
+      createdAt: new Date(`${championshipYear}-01-01T00:00:00.000Z`),
     },
     definition: seasonCupDefinition(`sl-${sportLeagueName}`),
     sportLeagueName,
@@ -409,7 +409,7 @@ describe('HistoryService summary (#837)', () => {
       championship: { scoringOf: jest.fn().mockResolvedValue(scoringOn()), getAllYears: jest.fn(), getYear: jest.fn(), listYears: jest.fn().mockResolvedValue(years) },
       cups: {
         listLeagueSeasons: jest.fn().mockResolvedValue(Object.keys(cupsBySeason).map(Number).sort((left, right) => right - left)
-          .map((seasonYear) => ({ seasonYear, cups: cupsBySeason[seasonYear] ?? [] }))),
+          .map((championshipYear) => ({ championshipYear, cups: cupsBySeason[championshipYear] ?? [] }))),
         listSeasonCups: jest.fn(),
       },
       closedYears: { findClosedYears: jest.fn().mockResolvedValue(closed.map((championshipYear) => ({ championshipYear, closedAt: NOW }))) },
@@ -630,7 +630,7 @@ describe('HistoryService squad history (#872)', () => {
       cups: {
         listLeagueSeasons: jest.fn().mockResolvedValue(yearNumbers
           .filter((year) => (byYear.get(year)?.cups.length ?? 0) > 0)
-          .map((seasonYear) => ({ seasonYear, cups: byYear.get(seasonYear)?.cups ?? [] }))),
+          .map((championshipYear) => ({ championshipYear, cups: byYear.get(championshipYear)?.cups ?? [] }))),
         listSeasonCups: jest.fn(),
       },
       closedYears: finishes,

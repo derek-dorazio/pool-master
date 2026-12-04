@@ -80,9 +80,9 @@ export class InMemoryCups implements CupRepository {
     return this.definitions.filter((definition) => sportLeagueIds.includes(definition.sportLeagueId));
   }
 
-  async findSeasonSlots(seasons: ReadonlyArray<Pick<CupKey, 'sportLeagueId' | 'seasonYear'>>): Promise<CupSeasonSlot[]> {
+  async findSeasonSlots(seasons: ReadonlyArray<Pick<CupKey, 'sportLeagueId' | 'championshipYear'>>): Promise<CupSeasonSlot[]> {
     return this.seasonSlots
-      .filter((slot) => seasons.some((season) => season.sportLeagueId === slot.sportLeagueId && season.seasonYear === slot.seasonYear))
+      .filter((slot) => seasons.some((season) => season.sportLeagueId === slot.sportLeagueId && season.championshipYear === slot.championshipYear))
       .map(({ id: _id, ...slot }) => slot);
   }
 
@@ -91,7 +91,7 @@ export class InMemoryCups implements CupRepository {
     if (slot === undefined) return [];
     return this.cups.filter((cup) => {
       const definition = this.definitions.find((candidate) => candidate.id === cup.cupDefinitionId);
-      return cup.status === CupStatus.OPEN && cup.sportLeagueId === slot.sportLeagueId && cup.seasonYear === slot.seasonYear
+      return cup.status === CupStatus.OPEN && cup.sportLeagueId === slot.sportLeagueId && cup.championshipYear === slot.championshipYear
         && definition !== undefined
         && (definition.coverage === CupCoverage.ALL_SLOTS || definition.slotDefinitionIds.includes(slot.slotDefinitionId));
     });
@@ -100,8 +100,8 @@ export class InMemoryCups implements CupRepository {
   async findLeagueContest(contestId: string): Promise<LeagueCupContest | null> {
     const row = this.contests.find((contest) => contest.id === contestId);
     if (row === undefined) return null;
-    const { leagueId, seasonYear, sportLeagueId, ...contest } = row;
-    return { leagueId, seasonYear, sportLeagueId, contest };
+    const { leagueId, championshipYear, sportLeagueId, ...contest } = row;
+    return { leagueId, championshipYear, sportLeagueId, contest };
   }
 
   async ensure(key: CupKey): Promise<Cup> {
@@ -130,32 +130,32 @@ export class InMemoryCups implements CupRepository {
     return this.cups.find((cup) => sameKey(cup, key)) ?? null;
   }
 
-  async findByLeagueSeason(leagueId: string, seasonYear: number): Promise<Cup[]> {
-    return this.cups.filter((cup) => cup.leagueId === leagueId && cup.seasonYear === seasonYear);
+  async findByLeagueSeason(leagueId: string, championshipYear: number): Promise<Cup[]> {
+    return this.cups.filter((cup) => cup.leagueId === leagueId && cup.championshipYear === championshipYear);
   }
 
   async findByLeague(leagueId: string): Promise<Cup[]> {
     return this.cups.filter((cup) => cup.leagueId === leagueId);
   }
 
-  async findSeasonYears(leagueId: string): Promise<number[]> {
+  async findChampionshipYears(leagueId: string): Promise<number[]> {
     const years = this.contests
       .filter((contest) => contest.leagueId === leagueId && contest.status !== ContestStatus.DRAFT)
-      .map((contest) => contest.seasonYear);
+      .map((contest) => contest.championshipYear);
     return [...new Set(years)].sort((left, right) => right - left);
   }
 
-  async findContests(key: Pick<CupKey, 'leagueId' | 'seasonYear' | 'sportLeagueId'>): Promise<CupContest[]> {
-    return (await this.findLeagueContests(key.leagueId, key.seasonYear))
+  async findContests(key: Pick<CupKey, 'leagueId' | 'championshipYear' | 'sportLeagueId'>): Promise<CupContest[]> {
+    return (await this.findLeagueContests(key.leagueId, key.championshipYear))
       .filter((row) => row.sportLeagueId === key.sportLeagueId)
       .map((row) => row.contest);
   }
 
-  async findLeagueContests(leagueId: string, seasonYear?: number): Promise<LeagueCupContest[]> {
+  async findLeagueContests(leagueId: string, championshipYear?: number): Promise<LeagueCupContest[]> {
     return this.contests
-      .filter((contest) => contest.leagueId === leagueId && (seasonYear === undefined || contest.seasonYear === seasonYear) && contest.status !== ContestStatus.DRAFT)
+      .filter((contest) => contest.leagueId === leagueId && (championshipYear === undefined || contest.championshipYear === championshipYear) && contest.status !== ContestStatus.DRAFT)
       .sort((left, right) => left.firstEventStartsAt.getTime() - right.firstEventStartsAt.getTime())
-      .map(({ leagueId: league, seasonYear: season, sportLeagueId, ...contest }) => ({ leagueId: league, seasonYear: season, sportLeagueId, contest }));
+      .map(({ leagueId: league, championshipYear: season, sportLeagueId, ...contest }) => ({ leagueId: league, championshipYear: season, sportLeagueId, contest }));
   }
 
   /** Writes a contest's finishes as settlement does: from its ranked entries. */
@@ -196,6 +196,6 @@ export class InMemoryCups implements CupRepository {
 }
 
 function sameKey(left: CupKey, right: CupKey): boolean {
-  return left.leagueId === right.leagueId && left.seasonYear === right.seasonYear && left.sportLeagueId === right.sportLeagueId
+  return left.leagueId === right.leagueId && left.championshipYear === right.championshipYear && left.sportLeagueId === right.sportLeagueId
     && left.cupDefinitionId === right.cupDefinitionId;
 }

@@ -74,8 +74,8 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       championship: outcome(await getChampionship({ client: as, path: { id: league.id, year: YEAR } })),
       lastYearsChampionship: outcome(await getChampionship({ client: as, path: { id: league.id, year: YEAR - 1 } })),
       cupSeasons: outcome(await listCupSeasons({ client: as, path })),
-      cups: outcome(await listCups({ client: as, path, query: { seasonYear: YEAR } })),
-      lastYearsCups: outcome(await listCups({ client: as, path, query: { seasonYear: YEAR - 1 } })),
+      cups: outcome(await listCups({ client: as, path, query: { championshipYear: YEAR } })),
+      lastYearsCups: outcome(await listCups({ client: as, path, query: { championshipYear: YEAR - 1 } })),
       cup: outcome(await getCup({ client: as, path: { id: league.id, cupId: UNKNOWN_CUP } })),
       // A squad's points in a cup take the cup's gates: CUP_STANDINGS, then PAST_YEARS for a cup of
       // a closed year (#961, read from the cup's own Season). Past the gates, a cup the league does

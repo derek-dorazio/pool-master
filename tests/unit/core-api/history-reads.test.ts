@@ -96,20 +96,20 @@ async function leagueWithSeasons(seasonCount: number) {
   });
 
   for (let index = 0; index < seasonCount; index += 1) {
-    const seasonYear = 2026 - index;
+    const championshipYear = 2026 - index;
     for (const sportLeagueId of SPORT_LEAGUES.keys()) {
-      await cups.ensure({ leagueId: LEAGUE, seasonYear, sportLeagueId, cupDefinitionId: seasonCupDefinition(sportLeagueId).id });
+      await cups.ensure({ leagueId: LEAGUE, championshipYear, sportLeagueId, cupDefinitionId: seasonCupDefinition(sportLeagueId).id });
       const oldest = index === seasonCount - 1;
       const contests: Array<[day: number, places: Array<[squadId: string, position: number]>]> = [
         [1, [['eagles', 1], ['birdies', 1], ['bogeys', 3], ...(oldest ? [['albatross', 4] as [string, number]] : [])]],
         [2, [['birdies', 1], ['eagles', 1], ...(oldest ? [['albatross', 3] as [string, number]] : []), ['bogeys', 4]]],
       ];
       for (const [day, places] of contests) {
-        const id = `${sportLeagueId}-${seasonYear}-${day}`;
-        const completedAt = new Date(Date.UTC(seasonYear, 3, day + [...SPORT_LEAGUES.keys()].indexOf(sportLeagueId) * 3, 20));
+        const id = `${sportLeagueId}-${championshipYear}-${day}`;
+        const completedAt = new Date(Date.UTC(championshipYear, 3, day + [...SPORT_LEAGUES.keys()].indexOf(sportLeagueId) * 3, 20));
         cups.contests.push({
           leagueId: LEAGUE,
-          seasonYear,
+          championshipYear,
           sportLeagueId,
           id,
           name: `Contest ${id}`,
@@ -124,22 +124,22 @@ async function leagueWithSeasons(seasonCount: number) {
         cups.rankedEntries.push(...ranked.map((entry) => ({ ...entry, contestId: id })));
         cups.settle(id, completedAt);
         finishes.contestSettledAt.set(id, completedAt);
-        await championship.recordContestFinishes({ id, leagueId: LEAGUE, championshipYear: seasonYear, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED }, ranked);
+        await championship.recordContestFinishes({ id, leagueId: LEAGUE, championshipYear, status: ContestStatus.ACTIVE, contestType: ContestType.TIERED }, ranked);
       }
     }
-    const pgaCup = cups.cups.find((cup) => cup.seasonYear === seasonYear && cup.sportLeagueId === 'pga');
-    if (seasonYear < 2026 && pgaCup !== undefined) {
+    const pgaCup = cups.cups.find((cup) => cup.championshipYear === championshipYear && cup.sportLeagueId === 'pga');
+    if (championshipYear < 2026 && pgaCup !== undefined) {
       const crowning = await cupService.crowningOf(pgaCup);
       if (crowning === null) throw new Error('The past season\'s PGA Tour cup is due to crown');
       await cups.crown(pgaCup.id, { crownedAt: NOW, ...crowning }, []);
     }
   }
   const quietYear = 2026 - seasonCount;
-  await cups.ensure({ leagueId: LEAGUE, seasonYear: quietYear, sportLeagueId: 'pga', cupDefinitionId: seasonCupDefinition('pga').id });
+  await cups.ensure({ leagueId: LEAGUE, championshipYear: quietYear, sportLeagueId: 'pga', cupDefinitionId: seasonCupDefinition('pga').id });
   const quietAt = new Date(Date.UTC(quietYear, 5, 1, 20));
   cups.contests.push({
     leagueId: LEAGUE,
-    seasonYear: quietYear,
+    championshipYear: quietYear,
     sportLeagueId: 'pga',
     id: `fun-${String(quietYear)}`,
     name: 'Just for fun',

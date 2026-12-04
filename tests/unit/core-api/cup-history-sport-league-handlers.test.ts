@@ -35,7 +35,7 @@ const definition = {
   properName: null, slotDefinitionIds: [], contestTypes: [ContestType.TIERED],
 };
 const cupView = {
-  cup: { id: 'cup-1', leagueId: 'league-1', seasonYear: 2026, sportLeagueId: 'pga', cupDefinitionId: definition.id, status: CupStatus.OPEN, crownedAt: null },
+  cup: { id: 'cup-1', leagueId: 'league-1', championshipYear: 2026, sportLeagueId: 'pga', cupDefinitionId: definition.id, status: CupStatus.OPEN, crownedAt: null },
   definition,
   sportLeagueName: 'PGA Tour',
   standings: [],
@@ -49,7 +49,7 @@ const cupView = {
 describe('cup handlers', () => {
   const service = {
     listSeasonCups: jest.fn((..._args: unknown[]) => Promise.resolve([cupView])),
-    listSeasonYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
+    listChampionshipYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
     getCup: jest.fn((..._args: unknown[]) => Promise.resolve(cupView)),
     getSquadPoints: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, definition, sportLeagueName: 'PGA Tour', squad: { id: 's1', name: 'Eagles' }, points: 12, contests: [] })),
     getProjection: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, contests: [], standings: [] })),
@@ -58,7 +58,7 @@ describe('cup handlers', () => {
   const cupParams = { id: 'league-1', cupId: 'cup-1' };
 
   it('lists a season\'s cups and the seasons that have any', async () => {
-    const cups = await callHandler(handlers.listCups, stubRequest({ params: { id: 'league-1' }, query: { seasonYear: 2026 } }));
+    const cups = await callHandler(handlers.listCups, stubRequest({ params: { id: 'league-1' }, query: { championshipYear: 2026 } }));
     const seasons = await callHandler(handlers.listCupSeasons, stubRequest({ params: { id: 'league-1' } }));
 
     expect(cups.body).toMatchObject({ cups: [{
@@ -66,7 +66,7 @@ describe('cup handlers', () => {
       expectedCrowningAt: '2026-08-30T23:00:00.000Z', expectedCrowningEventName: 'Tour Championship',
     }] });
     expect(service.listSeasonCups).toHaveBeenCalledWith('league-1', 2026);
-    expect(seasons.body).toEqual({ seasonYears: [2026, 2025] });
+    expect(seasons.body).toEqual({ championshipYears: [2026, 2025] });
   });
 
   it('answers a cup, a squad\'s points by cup id and a projection with each', async () => {
