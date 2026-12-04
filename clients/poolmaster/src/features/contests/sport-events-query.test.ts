@@ -1,3 +1,4 @@
+import { skipToken } from '@tanstack/react-query';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { apiSuccess } from '@/features/leagues/test/fixtures';
@@ -18,11 +19,17 @@ describe('sportEventsQueryOptions', () => {
     const sooner = buildSportEvent({ id: 'event-1', startDate: '2099-04-09T12:40:00.000Z' });
     listEventsMock.mockResolvedValue(apiSuccess({ events: [later, sooner] }));
 
-    const events = await sportEventsQueryOptions('GOLF', true).queryFn();
+    const { queryFn } = sportEventsQueryOptions('GOLF', true);
+    if (typeof queryFn !== 'function') throw new Error('A sport on offer reads its events.');
+    const events = await queryFn({} as Parameters<typeof queryFn>[0]);
 
     expect(listEventsMock).toHaveBeenCalledWith(expect.objectContaining({
       query: { sport: 'GOLF', status: ['SCHEDULED', 'IN_PROGRESS'] },
     }));
     expect(events.map((event) => event.id)).toEqual(['event-1', 'event-2']);
+  });
+
+  it('reads no events while no sport is on offer', () => {
+    expect(sportEventsQueryOptions(null, true).queryFn).toBe(skipToken);
   });
 });

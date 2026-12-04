@@ -51,6 +51,7 @@ export function squaresBoardFixture(overrides: Partial<SquaresBoardResponse> = {
     contestId: 'contest-1',
     contestStatus: 'OPEN',
     maxSquaresPerEntry: 2,
+    gridSize: 10,
     periods: { unit: 'QUARTER', count: 4 },
     game: squaresGameFixture(),
     sportEventRoundMatchGameId: 'game-1-g1',

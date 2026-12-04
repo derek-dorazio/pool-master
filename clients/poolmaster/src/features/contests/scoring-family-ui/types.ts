@@ -6,7 +6,7 @@
  * renders every family through one markup.
  */
 
-import type { SportDefinition } from '@poolmaster/shared/domain';
+import type { Sport } from '@poolmaster/shared/domain';
 import type {
   ContestLeaderboardResponse,
   ScoredContestEntryPickDto,
@@ -111,5 +111,5 @@ export interface LeaderboardContext {
 
 /** One scoring family's web presentation. */
 export interface ScoringFamilyUi {
-  leaderboard(response: ContestLeaderboardResponse, sport: SportDefinition, context?: LeaderboardContext): ScoringFamilyLeaderboard;
+  leaderboard(response: ContestLeaderboardResponse, sport: Sport, context?: LeaderboardContext): ScoringFamilyLeaderboard;
 }

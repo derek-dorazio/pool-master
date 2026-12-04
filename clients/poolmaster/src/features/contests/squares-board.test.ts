@@ -2,10 +2,12 @@ import { displayString } from '@poolmaster/shared/display-strings';
 import { describe, expect, it } from 'vitest';
 import {
   formatClaimedCount,
+  formatGridTaken,
   formatSquaresGameTeams,
   squaresBoardGame,
   squaresMomentRows,
   squaresMomentTag,
+  squaresPositions,
   squaresPeriodNames,
   winningPeriodsByPlace,
 } from './squares-board';
@@ -50,6 +52,11 @@ describe('squares board helpers', () => {
   it('counts an entry\'s claimed boxes against its limit in words', () => {
     expect(formatClaimedCount(4, 10)).toBe('4 of 10 boxes');
     expect(formatClaimedCount(0, 1)).toBe('0 of 1 box');
+  });
+
+  it('draws and counts the grid at the size the API sends, so a 10-by-10 grid has 10 positions a side and 100 boxes', () => {
+    expect(squaresPositions(10)).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(formatGridTaken(37, 10)).toBe('37 of 100 boxes taken');
   });
 
   it('names a game away team first, "vs" at a neutral site, and a side still to be decided as such', () => {

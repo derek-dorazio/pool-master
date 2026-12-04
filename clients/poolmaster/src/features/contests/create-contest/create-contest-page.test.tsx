@@ -723,13 +723,27 @@ describe('Commissioner tools › Contests › Create contest', () => {
       sportLeagueFixture({ id: 'uci', sport: 'CYCLING', name: 'UCI WorldTour', isActive: false }),
       sportLeagueFixture({ id: 'nascar', sport: 'AUTO_RACING', name: 'NASCAR Cup Series', isActive: false }),
       sportLeagueFixture({ id: 'f1', sport: 'AUTO_RACING', name: 'Formula 1' }),
-    ], sports: everySportContestTypes() } });
+    ], sports: everySportContestTypes().map((entry) => (entry.sport === 'CYCLING' ? { ...entry, contestTypes: [], isOffered: false } : entry)) } });
     renderCreateContestPage();
     await waitForStartingChoices();
 
     await waitFor(() => expect(screen.queryByTestId('contest-sport-CYCLING')).not.toBeInTheDocument());
     expect(screen.getByTestId('contest-sport-AUTO_RACING')).toBeInTheDocument();
     expect(screen.getByTestId('contest-sport-GOLF')).toBeInTheDocument();
+  });
+
+  it('starts on the first sport on offer in the order the API lists the sports, not on a sport the web picks', async () => {
+    primeCommonMocks();
+    const sports = everySportContestTypes();
+    listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: ACTIVE_LEAGUE_IN_EVERY_SPORT, sports: [
+      ...sports.filter((entry) => entry.sport === 'FOOTBALL'),
+      ...sports.filter((entry) => entry.sport !== 'FOOTBALL'),
+    ] } });
+    renderCreateContestPage();
+
+    const sportsAsked = () => (listEventsMock.mock.calls as Array<[{ query: { sport: string } }]>).map(([options]) => options.query.sport);
+    await waitFor(() => expect(sportsAsked()).toContain('FOOTBALL'));
+    expect(sportsAsked()).not.toContain('GOLF');
   });
 
   it('offers only the formats the chosen event\'s own league offers, never one only another league of the sport offers', async () => {

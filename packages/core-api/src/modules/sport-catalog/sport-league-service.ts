@@ -58,25 +58,30 @@ export interface SportLeagueSummary extends SportLeague {
 export interface SportContestTypes {
   sport: Sport;
   contestTypes: ContestType[];
+  /** Whether a contest can be made in the sport: one of its sport leagues is on (#1812, #2169). */
+  isOffered: boolean;
 }
 
 /**
  * Each sport among `sportLeagues`, in the sports' display order, with the contest types its active
  * sport leagues offer: the leagues in their display order (unordered ones after, by name), each
  * league's types in its own template order, each type once (#2020). A sport whose leagues offer
- * none, or are all switched off, has an empty list.
+ * none, or are all switched off, has an empty list; a sport is offered while any of its leagues is on.
  */
 export function sportContestTypesOf(sportLeagues: readonly SportLeagueSummary[]): SportContestTypes[] {
   const leagues = [...sportLeagues].sort((left, right) => left.sportDisplayOrder - right.sportDisplayOrder
     || (left.displayOrder ?? Number.MAX_SAFE_INTEGER) - (right.displayOrder ?? Number.MAX_SAFE_INTEGER)
     || left.name.localeCompare(right.name));
-  const bySport = new Map<Sport, Set<ContestType>>();
+  const bySport = new Map<Sport, { contestTypes: Set<ContestType>; isOffered: boolean }>();
   for (const sportLeague of leagues) {
-    const offered = bySport.get(sportLeague.sport) ?? new Set<ContestType>();
-    if (sportLeague.isActive) sportLeague.contestTypes.forEach((contestType) => offered.add(contestType));
-    bySport.set(sportLeague.sport, offered);
+    const offer = bySport.get(sportLeague.sport) ?? { contestTypes: new Set<ContestType>(), isOffered: false };
+    if (sportLeague.isActive) {
+      sportLeague.contestTypes.forEach((contestType) => offer.contestTypes.add(contestType));
+      offer.isOffered = true;
+    }
+    bySport.set(sportLeague.sport, offer);
   }
-  return [...bySport.entries()].map(([sport, offered]) => ({ sport, contestTypes: [...offered] }));
+  return [...bySport.entries()].map(([sport, offer]) => ({ sport, contestTypes: [...offer.contestTypes], isOffered: offer.isOffered }));
 }
 
 /**

@@ -72,14 +72,12 @@ export function pickEmWeekCell(week: PickEmBoardWeek, cell: PickEmBoardEntryWeek
   };
 }
 
-export interface PickEmBoardGame {
-  id: string;
+/** One of the week's games: its id and status (for the shared Postponed chip, #1791) as the API sends them. */
+export interface PickEmBoardGame extends Pick<SportEventRoundMatchDto, 'id' | 'status'> {
   /** "BUF at KC", or "BUF vs KC" at a neutral site. */
   matchup: string;
   /** The result ("KC 27–20"), "Playing now", or the kickoff. */
   progress: string;
-  /** The game's status, for the shared Postponed chip on a game put off (#1791). */
-  status: MatchStatus;
 }
 
 /**
