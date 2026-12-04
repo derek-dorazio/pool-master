@@ -90,6 +90,7 @@ so on purpose.
 | `SEASON_COMPETITION_STATUS_CHANGED` | `refresh-season-phase-status` | `REFRESH_SEASON_PHASE_STATUS` |
 | `SEASON_PHASE_STATUS_CHANGED` | `close-season-championship-years` | `CLOSE_SEASON_CHAMPIONSHIP_YEARS` |
 | `SEASON_SLOTS_RESCHEDULED` | `reopen-rescheduled-slot-contests` | `REOPEN_EVENT_CONTESTS` |
+| `SEASON_SLOT_FOUND_UNPLAYED` | `refresh-unplayed-slot-competition` | `REFRESH_SEASON_COMPETITION_STATUS` |
 | `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON` | `catch-up-event-status` | `REFRESH_SLOT_STATUS`, `REFRESH_EVENT_STATUS` |
 | `GAME_PLAYER_STATS_CHANGED` | `score-changed-game-players` | `SCORE_GAME_PLAYERS` |
 | `GAME_PLAYER_SCORES_WRITTEN` | `rate-league-on-scores-written` | `RATE_LEAGUE_PLAYERS` |

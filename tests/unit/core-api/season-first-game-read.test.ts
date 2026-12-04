@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import type { FirstGameCompetition } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderDateSpan, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
-import type { ProviderGameStart } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import type { ProviderRegularSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { SeasonFirstGameRead } from '../../../packages/core-api/src/modules/events/season-first-game-read';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -21,8 +21,11 @@ const COMPETITION: FirstGameCompetition = {
   weekOneSeasonSlotId: 'week-1',
 };
 
+/** A regular-season game starting at `startsAt`, between two teams the read does not look at. */
+const game = (startsAt: Date, completed: boolean): ProviderRegularSeasonGame => ({ providerGameId: String(startsAt.getTime()), startsAt, completed, teams: ['home', 'away'] });
+
 /** A first-game read over a schedule listing `games`, as of `now`. */
-function firstGameRead(games: ProviderGameStart[], now: Date) {
+function firstGameRead(games: ProviderRegularSeasonGame[], now: Date) {
   const asked: ProviderDateSpan[] = [];
   const recorded: Array<{ id: string; firstGameAt: Date }> = [];
   const raised: ProviderSyncFindingRaise[] = [];
@@ -52,9 +55,9 @@ const at = (days: number) => new Date(SEASON_START.getTime() + days * DAY);
 describe('SeasonFirstGameRead.readFirstGames', () => {
   it('writes the earliest game of the first week holding any, once it is completed, asking week by week from the Season\'s start and no further', async () => {
     const store = firstGameRead([
-      { startsAt: at(22), completed: true },
-      { startsAt: at(20), completed: true },
-      { startsAt: at(40), completed: true },
+      game(at(22), true),
+      game(at(20), true),
+      game(at(40), true),
     ], at(60));
 
     await expect(store.read.readFirstGames('league-1', 'mapping-1')).resolves.toEqual(['RECORDED']);
@@ -67,7 +70,7 @@ describe('SeasonFirstGameRead.readFirstGames', () => {
   });
 
   it('waits, writing nothing, while the first week\'s earliest game is not completed', async () => {
-    const store = firstGameRead([{ startsAt: at(20), completed: false }, { startsAt: at(18), completed: false }, { startsAt: at(19), completed: true }], at(19));
+    const store = firstGameRead([game(at(20), false), game(at(18), false), game(at(19), true)], at(19));
 
     await expect(store.read.readFirstGames('league-1', 'mapping-1')).resolves.toEqual(['WAITING']);
     expect(store.recorded).toEqual([]);
@@ -83,7 +86,7 @@ describe('SeasonFirstGameRead.readFirstGames', () => {
   });
 
   it('stops at the cap with no game in any week, raising one WARNING on the competition\'s Week 1 slot and writing nothing', async () => {
-    const store = firstGameRead([{ startsAt: at(FIRST_GAME_READ_WEEKS * 7 + 1), completed: true }], at(200));
+    const store = firstGameRead([game(at(FIRST_GAME_READ_WEEKS * 7 + 1), true)], at(200));
 
     await expect(store.read.readFirstGames('league-1', 'mapping-1')).resolves.toEqual(['NOT_FOUND']);
 

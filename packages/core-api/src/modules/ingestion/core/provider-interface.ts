@@ -89,7 +89,7 @@ export interface SportDataProvider {
    * are named as for `getRoster`; a league whose reader reads no regular season answers none, as a
    * provider with no `getRegularSeasonGames` does. Errors as the events read.
    */
-  getRegularSeasonGames?(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderGameStart[]>;
+  getRegularSeasonGames?(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderRegularSeasonGame[]>;
 
   /**
    * One provider league's box scores for some of its games (#2026): each player's line in each
@@ -252,13 +252,19 @@ export interface ProviderOwnEvent extends SportEventCommon {
   name: string;
 }
 
-/** A provider event that is a Season's slate of games: the feed names none of our events by it. */
-/** A game as a first-game read sees it (#2142): when it starts, and whether it is completed. */
-export interface ProviderGameStart {
+/**
+ * A regular-season game (#2142, slice 26.4): the provider's id for it, when it starts, whether it
+ * is completed, and its two teams by their feed ids (home first). The first-game read reads its
+ * start; a rating window's week reads place it in its CALENDAR_WEEK slot.
+ */
+export interface ProviderRegularSeasonGame {
+  providerGameId: string;
   startsAt: Date;
   completed: boolean;
+  teams: readonly [home: string, away: string];
 }
 
+/** A provider event that is a Season's slate of games: the feed names none of our events by it. */
 export interface ProviderSeasonSlate extends SportEventCommon {
   idKind: typeof ProviderEventIdKind.SEASON_SLATE;
   name?: never;

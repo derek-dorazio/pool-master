@@ -99,8 +99,8 @@ export interface PlayerRatingRepository {
    */
   findWindowGames(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWindowHistory>;
   /**
-   * The league's eventless, non-test Season slots of the current Season and the one before it (the
-   * Seasons `findWindowGames` reads) that its selected provider mapping matches by CALENDAR_WEEK,
+   * The league's eventless, non-test Season slots, not cancelled, of the current Season and the one
+   * before it (the Seasons `findWindowGames` reads) that its selected provider mapping matches by CALENDAR_WEEK,
    * once their competition's first game is read, each with its rule week. Two reads, however many.
    */
   findEventlessWeekSlots(sportLeagueId: string, sportLeagueSeasonId: string): Promise<RatingWeekSlot[]>;

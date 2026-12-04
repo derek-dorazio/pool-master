@@ -328,7 +328,7 @@ describe('PlayerRatingService.windowSlotsNeeded', () => {
   const weekSlot = (seasonSlotId: string, daysBeforeNow: number, sportLeagueSeasonId = 'season-1'): RatingWeekSlot => ({
     seasonSlotId,
     sportLeagueSeasonId,
-    week: { startsAt: new Date(NOW.getTime() - (daysBeforeNow + 7) * DAY), endsAt: new Date(NOW.getTime() - daysBeforeNow * DAY) },
+    week: { weekNumber: 1, startsAt: new Date(NOW.getTime() - (daysBeforeNow + 7) * DAY), endsAt: new Date(NOW.getTime() - daysBeforeNow * DAY) },
   });
   const fourGames = [game('g4', ['team-a', 'team-x']), game('g3', ['team-a', 'team-y']), game('g2', ['team-a', 'team-x']), game('g1', ['team-a', 'team-y'])];
 

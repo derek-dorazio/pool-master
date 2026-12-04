@@ -340,6 +340,8 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     sportLeagues: new PrismaSportLeagueRepository(getAppPrisma()),
     seasonSchedule: new ProviderSeasonScheduleReader(getAppPrisma(), registry),
     firstGames: { readFirstGames: async () => [] },
+    ratingWindow: { windowSlotsNeeded: async () => [] },
+    slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(getAppPrisma(), integrationSyncFindings(getAppPrisma(), providerRows.store)),
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
     syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),

@@ -38,6 +38,9 @@ function setup(league: string, routes: Record<string, FakeRoute>): { adapter: Ba
   };
 }
 
+/** A fixture row's team id under `key`, as its feed id. */
+const teamIdOf = (row: Record<string, unknown>, key: string) => (row[key] as { id: number }).id;
+
 const requestLines = (api: FakeBalldontlie) => api.requests.map((request) => `${request.path}?${decodeURIComponent(request.query.toString())}`);
 
 describe('dateSpanQuery', () => {
@@ -52,7 +55,7 @@ describe('BalldontlieAdapter.getRegularSeasonGames', () => {
   let restore: (() => void) | undefined;
   afterEach(() => restore?.());
 
-  it('reads an NBA week by its start and end dates and the regular season\'s season type, keeping the season\'s regular-season games that start in the week', async () => {
+  it('reads an NBA week by its start and end dates and the regular season\'s season type, keeping the season\'s regular-season games that start in the week, each with its id and its home and visiting teams', async () => {
     const [template] = nbaGames;
     const row = (id: number, datetime: string, status: 'final' | 'scheduled', postseason = false, season = 2025) => ({
       ...template, id, season, postseason, datetime, date: datetime.slice(0, 10), status_state: status,
@@ -73,10 +76,11 @@ describe('BalldontlieAdapter.getRegularSeasonGames', () => {
 
     const games = await harness.adapter.getRegularSeasonGames(Sport.BASKETBALL, WEEK, { providerLeagueCode: 'nba', providerSeasonId: '2025' });
 
+    const teams = [String(teamIdOf(template, 'home_team')), String(teamIdOf(template, 'visitor_team'))];
     expect(games).toEqual([
-      { startsAt: new Date('2025-10-21T23:30:00Z'), completed: true },
-      { startsAt: new Date('2025-10-26T19:00:00Z'), completed: false },
-      { startsAt: new Date('2025-10-27T02:00:00Z'), completed: false },
+      { providerGameId: '1', startsAt: new Date('2025-10-21T23:30:00Z'), completed: true, teams },
+      { providerGameId: '2', startsAt: new Date('2025-10-26T19:00:00Z'), completed: false, teams },
+      { providerGameId: '3', startsAt: new Date('2025-10-27T02:00:00Z'), completed: false, teams },
     ]);
     expect(requestLines(harness.api)).toEqual(['/nba/v1/games?seasons[]=2025&season_type=regular&start_date=2025-10-20&end_date=2025-10-27&per_page=100']);
   });
@@ -90,7 +94,7 @@ describe('BalldontlieAdapter.getRegularSeasonGames', () => {
 
     const games = await harness.adapter.getRegularSeasonGames(Sport.BASEBALL, WEEK, { providerLeagueCode: 'mlb', providerSeasonId: '2025' });
 
-    expect(games).toEqual([{ startsAt: new Date('2025-10-21T23:05:00.000Z'), completed: true }]);
+    expect(games).toEqual([{ providerGameId: '1', startsAt: new Date('2025-10-21T23:05:00.000Z'), completed: true, teams: [String(teamIdOf(template, 'home_team')), String(teamIdOf(template, 'away_team'))] }]);
     const days = ['2025-10-20', '2025-10-21', '2025-10-22', '2025-10-23', '2025-10-24', '2025-10-25', '2025-10-26', '2025-10-27'].map((day) => `dates[]=${day}`).join('&');
     expect(requestLines(harness.api)).toEqual([`/mlb/v1/games?seasons[]=2025&postseason=false&${days}&per_page=100`]);
   });
@@ -103,7 +107,7 @@ describe('BalldontlieAdapter.getRegularSeasonGames', () => {
 
     const games = await harness.adapter.getRegularSeasonGames(Sport.BASKETBALL, WEEK, { providerLeagueCode: 'ncaab', providerSeasonId: '2025' });
 
-    expect(games).toEqual([{ startsAt: new Date('2025-10-24T00:00:00.000Z'), completed: false }]);
+    expect(games).toEqual([{ providerGameId: '1', startsAt: new Date('2025-10-24T00:00:00.000Z'), completed: false, teams: [String(teamIdOf(template, 'home_team')), String(teamIdOf(template, 'visitor_team'))] }]);
     expect(requestLines(harness.api)).toEqual(['/ncaab/v1/games?start_date=2025-10-20&end_date=2025-10-27&per_page=100']);
   });
 });

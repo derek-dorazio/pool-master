@@ -69,8 +69,13 @@ export function toNcaaTournamentEvent(league: NcaaTournamentLeague, sport: Sport
   };
 }
 
+/** A games list row's vendor id. */
+export function listedGameId(league: NcaaTournamentLeague, game: NcaaGame): string {
+  return String(required(game.id, league.paths.games, listedGameName(game), 'id'));
+}
+
 /** A games list row's home and visiting teams by their feed ids. */
-function listedTeamIds(league: NcaaTournamentLeague, game: NcaaGame): [home: string, visitor: string] {
+export function listedTeamIds(league: NcaaTournamentLeague, game: NcaaGame): [home: string, visitor: string] {
   const path = league.paths.games;
   const name = listedGameName(game);
   return [
@@ -99,7 +104,7 @@ export function toNcaaListedScheduledGames(league: NcaaTournamentLeague, games: 
     const name = listedGameName(game);
     const [homeTeamExternalId, awayTeamExternalId] = listedTeamIds(league, game);
     return {
-      games: [{ providerGameId: String(required(game.id, path, name, 'id')), gameNumber: 1 }],
+      games: [{ providerGameId: listedGameId(league, game), gameNumber: 1 }],
       homeTeamExternalId,
       awayTeamExternalId,
       scheduledAt: new Date(required(game.date, path, name, 'date')),
