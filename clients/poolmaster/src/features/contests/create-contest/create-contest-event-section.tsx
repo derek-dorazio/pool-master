@@ -5,7 +5,7 @@ import {
   type Sport,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
-import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, displayString, enumLabel } from '@poolmaster/shared/display-strings';
 import { Link } from 'react-router';
 import type { SportEventDto } from '@/lib/api';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
@@ -118,7 +118,7 @@ function EventChoices({
             testId={`contest-event-${event.id}`}
           >
             <span className="min-w-0 flex-1">
-              <Text size="inherit" tone="inherit" weight="semibold">{event.name}</Text>
+              <Text size="inherit" tone="inherit" weight="semibold">{eventNameLabel(event)}</Text>
               {event.venue ? <Text variant="caption">{` · ${event.venue}`}</Text> : null}
               <Text className="block" variant="caption">
                 {event.contestEligible ? 'Starts' : 'Started'} {formatDateTimeDisplay(event.startDate, displayPreferences)}

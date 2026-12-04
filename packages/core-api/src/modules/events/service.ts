@@ -76,6 +76,7 @@ import {
   SlotProviderMatchType,
   type ProviderPlace,
   TierSetKind,
+  isWeekEventSlot,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
@@ -202,6 +203,14 @@ export interface ProviderEventDetail {
 export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION' | 'NO_ROUNDS_LISTED' | 'FORMAT_NOT_SCORED' | 'NO_EVENT_NAME';
 
 /** What a provider Season import (#385, #2003, #2005) created, what it left alone and why, and the codes it could not place. */
+/**
+ * The name the model gives a synced event (`syncedEventName`): a proper name, or null for a week
+ * event, whose shown name is worked out when read (#2314).
+ */
+export interface ModelEventName {
+  name: string | null;
+}
+
 export interface ProviderSeasonImport {
   created: SportEventAdminSummary[];
   /** Each provider event left alone, with the feed's name for it (null for a Season's slate, #2442). */
@@ -239,12 +248,12 @@ export interface ProviderSeasonImport {
    */
   unplacedNames: Array<{ normalizedName: string; name: string; reason: 'UNMATCHED' | 'AMBIGUOUS' | 'SEASON_COMPETITION_MISSING' }>;
   /**
-   * The name each of the Season's events takes (`syncedEventName`), by event id: a provider event
-   * whose games reach several competitions (#2154) or slots (#2182) names none of them, so these
-   * events keep their competition's name, or the provider's name for their slot's games, rather
-   * than the provider event's.
+   * The name the model gives each of the Season's events (`syncedEventName`), by event id: a
+   * provider event whose games reach several competitions (#2154) or slots (#2182) names none of
+   * them, so these events keep their competition's or slot's name rather than the provider
+   * event's, and a week event keeps none (#2314).
    */
-  eventNames: ReadonlyMap<string, string>;
+  eventNames: ReadonlyMap<string, ModelEventName>;
   /**
    * The Season's events a slate reached by their slots (#2338), by event id, with the slate's id:
    * they hold no provider event id, so they are kept current by these.
@@ -266,7 +275,6 @@ export interface ProviderSeasonImport {
 export interface CoveredEventUnlisted {
   sportEventId: string;
   externalId: string;
-  name: string;
   started: boolean;
 }
 
@@ -500,8 +508,6 @@ export class SportEventService {
     const slotEventOf = new Map(slots.flatMap((slot) => (slot.sportEventId === null ? [] : [[eventGroupOf(slot), slot.sportEventId] as const])));
     /** The events a slate reached by their slots, by event id, with the slate's id: kept current by `keepProviderEventsCurrent`. */
     const slateEvents = new Map<string, string>();
-    /** The name each event a play reached takes from the play (`syncedEventName`), by event id. */
-    const slotEventNames = new Map<string, string>();
     // A window takes dates only from games between teams on its event's field (#2012): one read of
     // the linked and slot-found events' fields, and none for a Season with no window.
     const fieldEventIds = [...new Set([...linkedEvents.map((event) => event.id), ...slotEventOf.values()])];
@@ -510,8 +516,8 @@ export class SportEventService {
       : await this.deps.sportEvents.findFieldFeedIds(input.providerId, input.sportLeagueId, fieldEventIds);
 
     const editions: NewEdition[] = [];
-    /** Each edition's competition name, in step with `editions`; null where the provider's name stands. */
-    const editionNames: Array<string | null> = [];
+    /** Each edition's name from the model (`syncedEventName`), in step with `editions`; undefined where the provider's name stands. */
+    const editionNames: Array<ModelEventName | undefined> = [];
     const skipped: ProviderSeasonImport['skipped'] = [];
     const unmatched: Array<ProviderSeasonImport['unmatched'][number]> = [];
     const eventSlots: SyncedSlotsRecord['eventSlots'][number][] = [];
@@ -551,8 +557,6 @@ export class SportEventService {
       conflicted.push(...conflictedGames.map((game) => ({ ...game, eventName: name })));
       for (const { slot, play, fromGames } of matched) {
         placed.push({ ...play, eventName: name });
-        const playName = syncedEventName(slot, play, sportLeague.name);
-        if (slot.sportEventId !== null && playName !== null) slotEventNames.set(slot.sportEventId, playName);
         // A window holding no game of the event's own teams is no evidence of its dates (#2012).
         if (!fromGames) continue;
         const change = slotDatesChange(slot, play);
@@ -615,16 +619,17 @@ export class SportEventService {
         // rounds are all there before its later rounds have games: a postseason's bracket.
         const unplayed = oneEventSlotsBeside(plays.map(({ slot }) => slot), slots, taken);
         for (const slot of unplayed) taken.add(slot.seasonSlotId);
-        // The model names its event where it can (#2154, #2182); else the feed's own name for one of our events.
-        const competitionName = plays.map(({ slot, play }) => syncedEventName(slot, play, sportLeague.name)).find((each) => each !== null) ?? null;
-        const editionName = competitionName ?? name;
-        // A slate names none of our events (#2442): with no competition or play name, the model has none to give it.
-        if (editionName === null) {
+        // The model names its event where it can (#2154, #2182), and a week event stores no name (#2314);
+        // else the feed's own name for one of our events.
+        const modelName = plays.map(({ slot }) => syncedEventName(slot)).find((each) => each !== undefined);
+        const editionName = modelName === undefined ? name : modelName.name;
+        // A slate names none of our events (#2442): with no competition or slot name, and no week, the model has none to give it.
+        if (modelName === undefined && editionName === null) {
           skipped.push({ externalId, name, reason: 'NO_EVENT_NAME' });
           unnamedSlots.push(...plays.map(({ slot }) => ({ seasonSlotId: slot.seasonSlotId, externalId })));
           continue;
         }
-        editionNames.push(competitionName);
+        editionNames.push(modelName);
         editions.push(providerEdition({
           ...providerEvent,
           name: editionName,
@@ -683,10 +688,15 @@ export class SportEventService {
       },
       'Imported provider Season',
     );
-    const eventNames = new Map([
-      ...slots.flatMap((slot) => (slot.sportEventId === null || slot.competitionName === null ? [] : [[slot.sportEventId, slot.competitionName] as const])),
-      ...slotEventNames,
-      ...written.flatMap(({ event }, index) => (editionNames[index] === null ? [] : [[event.id, editionNames[index]] as const])),
+    const eventNames = new Map<string, ModelEventName>([
+      ...slots.flatMap((slot) => {
+        const modelName = syncedEventName(slot);
+        return slot.sportEventId === null || modelName === undefined ? [] : [[slot.sportEventId, modelName] as const];
+      }),
+      ...written.flatMap(({ event }, index) => {
+        const modelName = editionNames[index];
+        return modelName === undefined ? [] : [[event.id, modelName] as const];
+      }),
     ]);
     const unscoredFormats = providerEvents.flatMap(({ externalId, name, format }) => (
       format !== undefined && !scored.has(format) ? [{ externalId, name, format, linked: linkedIdsByExternalId.has(externalId) }] : []
@@ -781,8 +791,8 @@ export class SportEventService {
     sportLeagueId: string;
     providerId: string;
     providerEvents: ReadonlyArray<ProviderEventDetail & { externalId: string }>;
-    /** The events that take their competition's or slot's name, not the provider's (#2154, #2182): the import's. */
-    eventNames?: ReadonlyMap<string, string>;
+    /** The events the model names, not the provider (#2154, #2182), a week event by no stored name (#2314): the import's. */
+    eventNames?: ReadonlyMap<string, ModelEventName>;
     /** The events a slate reached by their slots, with the slate's id (#2338): the import's. */
     slateEvents?: ReadonlyMap<string, string>;
   }): Promise<ProviderEventDetailsChange[]> {
@@ -802,8 +812,7 @@ export class SportEventService {
       const providerEvent = externalId === undefined ? undefined : providerEventById.get(externalId);
       if (externalId === undefined || !providerEvent || event.sportLeagueId !== input.sportLeagueId) continue;
       const slotDates = eventDatesFromSlots(slotsByEvent.get(event.id) ?? []);
-      const named = { ...providerEvent, name: input.eventNames?.get(event.id) ?? providerEvent.name };
-      const updates = providerDetailUpdates(event, slotDates === null ? named : { ...named, ...slotDates });
+      const updates = providerDetailUpdates(event, slotDates === null ? providerEvent : { ...providerEvent, ...slotDates }, input.eventNames?.get(event.id));
       const changed = PROVIDER_DETAILS_BY_STATUS[event.status].filter((field) => updates[field] !== undefined);
       if (changed.length === 0) continue;
       try {
@@ -845,7 +854,6 @@ export class SportEventService {
       .map((event) => ({
         sportEventId: event.sportEventId,
         externalId: event.externalId,
-        name: event.name,
         started: event.status === SportEventStatus.IN_PROGRESS || event.startDate.getTime() <= now.getTime(),
       }));
   }
@@ -1347,8 +1355,8 @@ function playsHeadToHead(slots: ReadonlyArray<{ matchFormat: MatchFormat }>): bo
  */
 function providerEdition(
   input: Omit<ProviderEventDetail, 'name'> & {
-    /** The name it takes (`syncedEventName`, else the feed's own name for one of our events). */
-    name: string;
+    /** The name it takes (`syncedEventName`, else the feed's own name for one of our events); null for a week event (#2314). */
+    name: string | null;
     externalId: string;
     sportLeagueId: string;
     sportLeagueSeasonId: string;
@@ -1392,18 +1400,17 @@ function providerEdition(
 }
 
 /**
- * The name the sync gives the event a slot's group makes (#2154, #2182): for an event-per-slot
- * slot, the provider's own name for the games it played there (NFL Week 5), since its provider
- * event is the whole Season's; else its competition's proper name, or failing one the provider's
- * name for the games there (NFL Playoffs); null where the provider event's name stands. The one
- * rule, for a new event and an existing one alike.
+ * The name the model gives the event a slot's group makes (#2154, #2182, #2314): none for a WEEK
+ * slot of an EVENT_PER_SLOT competition (`isWeekEventSlot`), whose shown name is worked out when
+ * read (`eventNameOf`); the slot's proper name for any other slot that is an event of its own (a
+ * bowl); its competition's proper name for a ONE_EVENT competition. Undefined where the model gives
+ * none, and the provider event's own name stands (a tournament). The one rule, for a new event and
+ * an existing one alike.
  */
-function syncedEventName(slot: SyncSeasonSlot, play: Pick<ProviderSlotPlay, 'name'>, sportLeagueName: string): string | null {
-  if (slot.eventGrouping !== EventGrouping.EVENT_PER_SLOT) return slot.competitionName ?? play.name ?? null;
-  // A calendar week the feed names no week for (#2142) is named in the shape the NFL's weeks take
-  // from its feed ("NFL Week 12", the BALLDONTLIE NFL mapping's `placeName`): "NBA Week 3". Its
-  // number is the slot definition's, which `calendarWeekOf` carries on the week.
-  return play.name ?? (slot.calendarWeek === null ? null : `${sportLeagueName} Week ${String(slot.calendarWeek.weekNumber)}`);
+function syncedEventName(slot: SyncSeasonSlot): ModelEventName | undefined {
+  if (isWeekEventSlot(slot)) return { name: null };
+  const name = slot.eventGrouping === EventGrouping.EVENT_PER_SLOT ? slot.slotName : slot.competitionName;
+  return name === null ? undefined : { name };
 }
 
 /**
@@ -1459,12 +1466,15 @@ function unplayableReason(
 function providerDetailUpdates(
   event: SportEvent,
   providerEvent: ProviderEventDetail,
+  modelName: ModelEventName | undefined,
 ): Pick<SportEventUpdate, 'name' | 'venue' | 'startDate' | 'endDate' | 'format'> {
+  // The model's name where it gives one, none for a week event (#2314); else the feed's, which a
+  // feed that sends none leaves as it is.
+  const name = modelName === undefined ? providerEvent.name ?? event.name : modelName.name;
   return {
     // A format the feed names replaces the stored one (#2430); a feed that names none keeps it.
     ...(providerEvent.format !== undefined && providerEvent.format !== event.format && { format: providerEvent.format }),
-    // poolmaster-allow-name-match: the sync compares the feed's name with the stored one to update it, not to find a row
-    ...(providerEvent.name !== null && providerEvent.name !== event.name && { name: providerEvent.name }),
+    ...(name !== event.name && { name }),
     ...(providerEvent.venue !== null && providerEvent.venue !== (event.venue ?? null) && { venue: providerEvent.venue }),
     ...(providerEvent.startDate.getTime() !== event.startDate.getTime() && { startDate: providerEvent.startDate }),
     ...(providerEvent.endDate !== null && providerEvent.endDate.getTime() !== event.endDate?.getTime() && { endDate: providerEvent.endDate }),

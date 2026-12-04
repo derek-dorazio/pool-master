@@ -61,7 +61,7 @@ function run(kind: ProviderSyncKind, overrides: Partial<SportLeaguePageRun> = {}
 
 function pageEvent(overrides: Partial<SportLeaguePageEvent> = {}): SportLeaguePageEvent {
   return {
-    id: 'e1', name: 'Opening Day', sportLeagueSeasonId: '6e1d2c3b-4a5f-4e6d-8c7b-9a0b1c2d3e4f', startDate: at('2027-04-20T17:00:00.000Z'), endDate: null,
+    id: 'e1', name: 'Opening Day', weekName: null, sportLeagueSeasonId: '6e1d2c3b-4a5f-4e6d-8c7b-9a0b1c2d3e4f', startDate: at('2027-04-20T17:00:00.000Z'), endDate: null,
     status: SportEventStatus.DRAFT, isTestData: false, releasedAt: null, lastReleaseCheck: null,
     slots: [{ startsAt: at('2027-04-20T17:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED, isTestData: false }],
     ...overrides,

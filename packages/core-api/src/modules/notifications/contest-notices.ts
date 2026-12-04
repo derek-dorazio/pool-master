@@ -33,7 +33,7 @@ import {
   type SportEvent,
   type User,
 } from '@poolmaster/shared/domain';
-import { slotLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { areEventPicksOpen } from '../contests/entry-window';
 import type { SlotTiebreakerGameChange } from '../domain-events/domain-event';
 import type { ContestFinalStandings } from '../contests/final-standings';
@@ -87,7 +87,7 @@ export interface ContestOpenedNotice {
 }
 
 function toEmailEvent(sportEvent: SportEvent): ContestEmailEvent {
-  return { name: sportEvent.name, startsAt: sportEvent.startDate };
+  return { name: eventNameLabel(sportEvent), startsAt: sportEvent.startDate };
 }
 
 /** What happened to an event, as EventLifecycleService and SportEventService report it. */
@@ -240,7 +240,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       const allCancelled = sportEvents.length > 0 && sportEvents.every((sportEvent) => sportEvent.status === SportEventStatus.CANCELLED);
       const outcome: ContestResultsOutcome = {
         kind: ContestResultsKind.NO_SCORES,
-        cancelledEvents: allCancelled ? sportEvents.map((sportEvent) => sportEvent.name) : [],
+        cancelledEvents: allCancelled ? sportEvents.map((sportEvent) => eventNameLabel(sportEvent)) : [],
       };
       const recipients = commissionersAndEntrants(members, entrants).map(({ user }) => user);
       return this.queueEach('CONTEST_RESULTS', recipients, (user) => resultsFor(user, outcome));

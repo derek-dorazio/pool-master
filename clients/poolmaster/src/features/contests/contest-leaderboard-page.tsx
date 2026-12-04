@@ -1,3 +1,4 @@
+import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'react-router';
@@ -280,7 +281,7 @@ function EntryBlock({
                   {entry.events.map((event, index) => (
                     <span key={event.sportEventId}>
                       {index > 0 ? ' · ' : null}
-                      {`${contestEvents.get(event.sportEventId)?.name ?? 'Event'}: ${event.displayPosition ?? NO_SCORE}, ${event.total ?? NO_SCORE}`}
+                      {`${eventLabelOf(contestEvents.get(event.sportEventId))}: ${event.displayPosition ?? NO_SCORE}, ${event.total ?? NO_SCORE}`}
                       {/* A final event's first place won it (#714): each major has its own winner. */}
                       {event.position === 1 && contestEvents.get(event.sportEventId)?.status === SportEventStatus.COMPLETED ? (
                         <Trophy
@@ -591,4 +592,9 @@ export function ContestLeaderboardPage() {
       </LeaderboardSection>
     </LeaderboardFrame>
   );
+}
+
+/** An entry's event as its leaderboard row names it: its name (#2314), or the word for an event the contest no longer lists. */
+function eventLabelOf(event: ContestDto['sportEvents'][number] | undefined): string {
+  return event === undefined ? 'Event' : eventNameLabel(event);
 }

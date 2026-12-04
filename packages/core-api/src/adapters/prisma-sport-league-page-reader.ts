@@ -26,11 +26,12 @@ import type {
   SportLeaguePositionProviderCode,
   SportLeagueSeasonCompetitionSlot,
   SportLeagueSeasonDetail,
-  SportLeagueSlotDefinition,
+  SportLeagueSlotDefinition, EventName
 } from '@poolmaster/shared/domain';
 import { buildEventPagePath, PLAYER_PICK_CONTEST_TYPES, ProviderSyncRunStatus, seasonsToSync, TierSetKind } from '@poolmaster/shared/domain';
 import { SYNC_PROVIDER_SELECT, syncProviderIdOf } from './prisma-sync-provider';
 import { SEASON_SLOT_SELECT, toSeasonSlot } from './season-slot-select';
+import { eventNameIn, eventNamesOf } from './event-names';
 
 const RUN_SELECT = { id: true, kind: true, status: true, createdAt: true, startedAt: true, summary: true, changedCount: true } as const;
 const SLOT_SELECT = {
@@ -115,9 +116,10 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       if (eventRuns === undefined) runsByEvent.set(row.sportEventId, [toRun(row)]);
       else eventRuns.push(toRun(row));
     }
+    const names = await eventNamesOf(this.prisma, events);
     return {
       league,
-      events: events.map(toPageEvent),
+      events: events.map((event) => toPageEvent(event, names)),
       fieldSizes: new Map(fieldGroups.map((group) => [group.sportEventId, group._count._all])),
       latestRunsByEvent: new Map([...runsByEvent].map(([sportEventId, runs]) => [sportEventId, oneRunPerKind(runs)])),
     };
@@ -456,7 +458,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
     }
     return {
       league,
-      event: toPageEvent(eventRow),
+      event: toPageEvent(eventRow, await eventNamesOf(this.prisma, [eventRow])),
       latestRuns: oneRunPerKind(runRows.map(toRun)),
       field: field.map((row) => ({
         id: row.id,
@@ -494,9 +496,10 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
 type RunRow = Prisma.ProviderSyncRunGetPayload<{ select: typeof RUN_SELECT }>;
 type EventRow = Prisma.SportEventGetPayload<{ select: typeof EVENT_SELECT }>;
 
-function toPageEvent({ autoReleaseCheckedAt, autoReleaseOutcome, autoReleaseFailedChecks, slots, ...event }: EventRow): SportLeaguePageEvent {
+function toPageEvent({ autoReleaseCheckedAt, autoReleaseOutcome, autoReleaseFailedChecks, slots, ...event }: EventRow, names: ReadonlyMap<string, EventName>): SportLeaguePageEvent {
   return {
     ...event,
+    ...eventNameIn(names, event.id),
     isTestData: slots.some(({ seasonSlot }) => seasonSlot.isTestData),
     slots: slots.map(({ seasonSlot }) => seasonSlot),
     // The check constraint sets the time and the outcome together.

@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
 import { Button, DateDisplay, ReadOnlyDetailModal, StatusBadge } from '@/features/shared/ui';
 import type { ActivityJobDto } from '@/lib/api';
 import {
@@ -37,7 +37,7 @@ export function ActivityJobDialog({
   onOpenSyncRun: (syncRunId: string) => void;
 }) {
   const testId = 'activity-job-dialog';
-  const scope = [job.sportLeague?.name, job.sportEvent?.name].filter(Boolean).join(' · ');
+  const scope = [job.sportLeague?.name, job.sportEvent === null ? undefined : eventNameLabel(job.sportEvent)].filter(Boolean).join(' · ');
   return (
     <ReadOnlyDetailModal
       copyText={formatJsonPayload(job)}

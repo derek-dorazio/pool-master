@@ -4,6 +4,7 @@
  * rule A1): the catalog is reference data, narrowed by filters, never paged (§16).
  */
 
+import type { EventWeekName } from '../domain/event-name';
 import type { ProviderSyncFindingOpenCount } from './provider-sync-finding-ports';
 import type {
   TierSetKind,
@@ -151,7 +152,7 @@ export interface SportEventFilters {
  * for an event the sync creates (#2004): it is kept under its Season's league's selected provider
  * mapping, which must be that provider's. A test event has none.
  */
-export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount'> & {
+export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegment' | 'createdAt' | 'updatedAt' | 'slotDefinitions' | 'championshipYear' | 'participantType' | 'scoringFamily' | 'providerMappings' | 'roundCount' | 'weekName'> & {
   providerRef?: ProviderEventRef;
   /** The Season slots it covers (#2004), in its own Season: a test event's test slot. */
   seasonSlotIds?: readonly string[];
@@ -159,7 +160,8 @@ export type SportEventCreate = Omit<SportEvent, 'id' | 'sport' | 'sportUrlSegmen
 
 /** undefined leaves a field alone; null clears a nullable one. */
 export interface SportEventUpdate {
-  name?: string;
+  /** Null only from the events sync, for a week event, which stores no name (#2314). */
+  name?: string | null;
   venue?: string | null;
   location?: string | null;
   /** The feed's format (#2430); a sync writes it only when the feed names one. */
@@ -247,7 +249,7 @@ export interface SportEventAutoReleaseCandidate {
  * An event's identity and what names it, read without the rest of the row: `providerId` is the
  * adapter id of its league's sync provider when that provider has an id for it, else null (#2004).
  */
-export type SportEventLink = { id: string; name: string; sportLeagueId: string; providerId: string | null };
+export type SportEventLink = { id: string; name: string | null; weekName: EventWeekName | null; sportLeagueId: string; providerId: string | null };
 
 /**
  * One of a Season's events an OPEN or ACTIVE contest covers, by the id the league's selected
@@ -255,7 +257,6 @@ export type SportEventLink = { id: string; name: string; sportLeagueId: string; 
  */
 export interface CoveredProviderEvent {
   sportEventId: string;
-  name: string;
   /** The event's id at the provider. */
   externalId: string;
   startDate: Date;
@@ -720,7 +721,9 @@ export interface SportLeagueFailedSync {
 export interface SportLeagueHeldEvent {
   id: string;
   sportLeagueId: string;
-  name: string;
+  /** Its shown name (#2314, `eventNameOf`): its stored name, or a week event's parts. */
+  name: string | null;
+  weekName: EventWeekName | null;
   checkedAt: Date;
   failedChecks: ReleaseCheckKey[];
 }
@@ -790,7 +793,9 @@ export interface SportLeagueSyncFacts {
 /** One event of the league as its Events grid reads it. */
 export interface SportLeaguePageEvent {
   id: string;
-  name: string;
+  /** Its shown name (#2314, `eventNameOf`): its stored name, or a week event's parts. */
+  name: string | null;
+  weekName: EventWeekName | null;
   sportLeagueSeasonId: string;
   startDate: Date;
   endDate: Date | null;

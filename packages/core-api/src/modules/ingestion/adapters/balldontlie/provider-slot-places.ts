@@ -129,23 +129,21 @@ export async function readSeasonGames<Row>(client: BalldontlieClient, endpoint: 
 export interface PlacedGame {
   place: ProviderPlace;
   start: number;
-  /** The provider's own name for the games at its place (NFL Week 5), where the reduction names them. */
-  name?: string;
 }
 
 /** The places an event's games are in, each once with its games' earliest and latest start, earliest first. */
 export function slotPlaysOf(games: readonly PlacedGame[]): ProviderSlotPlay[] {
-  const spans: Array<{ place: ProviderPlace; first: number; last: number; name?: string }> = [];
+  const spans: Array<{ place: ProviderPlace; first: number; last: number }> = [];
   for (const game of games) {
     const span = spans.find((each) => samePlace(each.place, game.place));
-    if (span === undefined) spans.push({ place: game.place, first: game.start, last: game.start, ...(game.name !== undefined && { name: game.name }) });
+    if (span === undefined) spans.push({ place: game.place, first: game.start, last: game.start });
     else {
       span.first = Math.min(span.first, game.start);
       span.last = Math.max(span.last, game.start);
     }
   }
   return spans
-    .map((span) => ({ place: span.place, startsAt: new Date(span.first), endsAt: new Date(span.last), ...(span.name !== undefined && { name: span.name }) }))
+    .map((span) => ({ place: span.place, startsAt: new Date(span.first), endsAt: new Date(span.last) }))
     .sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime());
 }
 

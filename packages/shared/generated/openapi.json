@@ -35,6 +35,27 @@
         "additionalProperties": false,
         "description": "Minimal success response envelope."
       },
+      "EventWeekName": {
+        "type": "object",
+        "properties": {
+          "league": {
+            "type": "string",
+            "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+          },
+          "weekNumber": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "The week's number in its phase, from 1."
+          }
+        },
+        "required": [
+          "league",
+          "weekNumber"
+        ],
+        "additionalProperties": false,
+        "description": "A week event's name as its parts (#2314): a week event stores no name. Screens and emails word it with the display string word.eventWeekName (\"{{league}} Week {{n}}\") in the reader's language; the API never words it."
+      },
       "VersionComponent": {
         "type": "object",
         "properties": {
@@ -17394,10 +17415,6 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "label": {
-                            "type": "string",
-                            "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
-                          },
                           "occurredAt": {
                             "type": "string",
                             "format": "date-time",
@@ -17427,6 +17444,10 @@
                             "additionalProperties": false,
                             "description": "What an issue item links to."
                           },
+                          "label": {
+                            "type": "string",
+                            "description": "The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none."
+                          },
                           "syncKind": {
                             "type": "string",
                             "enum": [
@@ -17440,9 +17461,9 @@
                           }
                         },
                         "required": [
-                          "label",
                           "occurredAt",
                           "target",
+                          "label",
                           "syncKind"
                         ],
                         "additionalProperties": false,
@@ -17479,10 +17500,6 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "label": {
-                            "type": "string",
-                            "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
-                          },
                           "occurredAt": {
                             "type": "string",
                             "format": "date-time",
@@ -17512,6 +17529,37 @@
                             "additionalProperties": false,
                             "description": "What an issue item links to."
                           },
+                          "name": {
+                            "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "weekName": {
+                            "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "league": {
+                                "type": "string",
+                                "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                              },
+                              "weekNumber": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The week's number in its phase, from 1."
+                              }
+                            },
+                            "required": [
+                              "league",
+                              "weekNumber"
+                            ],
+                            "additionalProperties": false
+                          },
                           "failedChecks": {
                             "minItems": 1,
                             "type": "array",
@@ -17534,15 +17582,16 @@
                           }
                         },
                         "required": [
-                          "label",
                           "occurredAt",
                           "target",
+                          "name",
+                          "weekName",
                           "failedChecks"
                         ],
                         "additionalProperties": false,
                         "description": "A draft event its latest automatic release check held; its target is the event."
                       },
-                      "description": "By event name."
+                      "description": "By event name, a week event by its league and week number (compareEventNames)."
                     }
                   },
                   "required": [
@@ -17762,10 +17811,6 @@
                             "items": {
                               "type": "object",
                               "properties": {
-                                "label": {
-                                  "type": "string",
-                                  "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
-                                },
                                 "occurredAt": {
                                   "type": "string",
                                   "format": "date-time",
@@ -17795,6 +17840,10 @@
                                   "additionalProperties": false,
                                   "description": "What an issue item links to."
                                 },
+                                "label": {
+                                  "type": "string",
+                                  "description": "The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none."
+                                },
                                 "syncKind": {
                                   "type": "string",
                                   "enum": [
@@ -17808,9 +17857,9 @@
                                 }
                               },
                               "required": [
-                                "label",
                                 "occurredAt",
                                 "target",
+                                "label",
                                 "syncKind"
                               ],
                               "additionalProperties": false,
@@ -17847,10 +17896,6 @@
                             "items": {
                               "type": "object",
                               "properties": {
-                                "label": {
-                                  "type": "string",
-                                  "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
-                                },
                                 "occurredAt": {
                                   "type": "string",
                                   "format": "date-time",
@@ -17880,6 +17925,37 @@
                                   "additionalProperties": false,
                                   "description": "What an issue item links to."
                                 },
+                                "name": {
+                                  "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "weekName": {
+                                  "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "league": {
+                                      "type": "string",
+                                      "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                                    },
+                                    "weekNumber": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991,
+                                      "description": "The week's number in its phase, from 1."
+                                    }
+                                  },
+                                  "required": [
+                                    "league",
+                                    "weekNumber"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "failedChecks": {
                                   "minItems": 1,
                                   "type": "array",
@@ -17902,15 +17978,16 @@
                                 }
                               },
                               "required": [
-                                "label",
                                 "occurredAt",
                                 "target",
+                                "name",
+                                "weekName",
                                 "failedChecks"
                               ],
                               "additionalProperties": false,
                               "description": "A draft event its latest automatic release check held; its target is the event."
                             },
-                            "description": "By event name."
+                            "description": "By event name, a week event by its league and week number (compareEventNames)."
                           }
                         },
                         "required": [
@@ -18285,7 +18362,35 @@
             "format": "uuid"
           },
           "name": {
-            "type": "string"
+            "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "weekName": {
+            "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "league": {
+                "type": "string",
+                "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+              },
+              "weekNumber": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "The week's number in its phase, from 1."
+              }
+            },
+            "required": [
+              "league",
+              "weekNumber"
+            ],
+            "additionalProperties": false
           },
           "sportLeagueSeasonId": {
             "type": "string",
@@ -18477,10 +18582,6 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "label": {
-                            "type": "string",
-                            "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
-                          },
                           "occurredAt": {
                             "type": "string",
                             "format": "date-time",
@@ -18510,6 +18611,10 @@
                             "additionalProperties": false,
                             "description": "What an issue item links to."
                           },
+                          "label": {
+                            "type": "string",
+                            "description": "The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none."
+                          },
                           "syncKind": {
                             "type": "string",
                             "enum": [
@@ -18523,9 +18628,9 @@
                           }
                         },
                         "required": [
-                          "label",
                           "occurredAt",
                           "target",
+                          "label",
                           "syncKind"
                         ],
                         "additionalProperties": false,
@@ -18562,10 +18667,6 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "label": {
-                            "type": "string",
-                            "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
-                          },
                           "occurredAt": {
                             "type": "string",
                             "format": "date-time",
@@ -18595,6 +18696,37 @@
                             "additionalProperties": false,
                             "description": "What an issue item links to."
                           },
+                          "name": {
+                            "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "weekName": {
+                            "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "league": {
+                                "type": "string",
+                                "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                              },
+                              "weekNumber": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The week's number in its phase, from 1."
+                              }
+                            },
+                            "required": [
+                              "league",
+                              "weekNumber"
+                            ],
+                            "additionalProperties": false
+                          },
                           "failedChecks": {
                             "minItems": 1,
                             "type": "array",
@@ -18617,15 +18749,16 @@
                           }
                         },
                         "required": [
-                          "label",
                           "occurredAt",
                           "target",
+                          "name",
+                          "weekName",
                           "failedChecks"
                         ],
                         "additionalProperties": false,
                         "description": "A draft event its latest automatic release check held; its target is the event."
                       },
-                      "description": "By event name."
+                      "description": "By event name, a week event by its league and week number (compareEventNames)."
                     }
                   },
                   "required": [
@@ -18652,6 +18785,7 @@
         "required": [
           "id",
           "name",
+          "weekName",
           "sportLeagueSeasonId",
           "startDate",
           "endDate",
@@ -18680,7 +18814,35 @@
                   "format": "uuid"
                 },
                 "name": {
-                  "type": "string"
+                  "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "weekName": {
+                  "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "league": {
+                      "type": "string",
+                      "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                    },
+                    "weekNumber": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "description": "The week's number in its phase, from 1."
+                    }
+                  },
+                  "required": [
+                    "league",
+                    "weekNumber"
+                  ],
+                  "additionalProperties": false
                 },
                 "sportLeagueSeasonId": {
                   "type": "string",
@@ -18872,10 +19034,6 @@
                             "items": {
                               "type": "object",
                               "properties": {
-                                "label": {
-                                  "type": "string",
-                                  "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
-                                },
                                 "occurredAt": {
                                   "type": "string",
                                   "format": "date-time",
@@ -18905,6 +19063,10 @@
                                   "additionalProperties": false,
                                   "description": "What an issue item links to."
                                 },
+                                "label": {
+                                  "type": "string",
+                                  "description": "The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none."
+                                },
                                 "syncKind": {
                                   "type": "string",
                                   "enum": [
@@ -18918,9 +19080,9 @@
                                 }
                               },
                               "required": [
-                                "label",
                                 "occurredAt",
                                 "target",
+                                "label",
                                 "syncKind"
                               ],
                               "additionalProperties": false,
@@ -18957,10 +19119,6 @@
                             "items": {
                               "type": "object",
                               "properties": {
-                                "label": {
-                                  "type": "string",
-                                  "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
-                                },
                                 "occurredAt": {
                                   "type": "string",
                                   "format": "date-time",
@@ -18990,6 +19148,37 @@
                                   "additionalProperties": false,
                                   "description": "What an issue item links to."
                                 },
+                                "name": {
+                                  "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                },
+                                "weekName": {
+                                  "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                                  "type": [
+                                    "object",
+                                    "null"
+                                  ],
+                                  "properties": {
+                                    "league": {
+                                      "type": "string",
+                                      "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                                    },
+                                    "weekNumber": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 9007199254740991,
+                                      "description": "The week's number in its phase, from 1."
+                                    }
+                                  },
+                                  "required": [
+                                    "league",
+                                    "weekNumber"
+                                  ],
+                                  "additionalProperties": false
+                                },
                                 "failedChecks": {
                                   "minItems": 1,
                                   "type": "array",
@@ -19012,15 +19201,16 @@
                                 }
                               },
                               "required": [
-                                "label",
                                 "occurredAt",
                                 "target",
+                                "name",
+                                "weekName",
                                 "failedChecks"
                               ],
                               "additionalProperties": false,
                               "description": "A draft event its latest automatic release check held; its target is the event."
                             },
-                            "description": "By event name."
+                            "description": "By event name, a week event by its league and week number (compareEventNames)."
                           }
                         },
                         "required": [
@@ -19047,6 +19237,7 @@
               "required": [
                 "id",
                 "name",
+                "weekName",
                 "sportLeagueSeasonId",
                 "startDate",
                 "endDate",
@@ -19303,10 +19494,6 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "label": {
-                            "type": "string",
-                            "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
-                          },
                           "occurredAt": {
                             "type": "string",
                             "format": "date-time",
@@ -19336,6 +19523,10 @@
                             "additionalProperties": false,
                             "description": "What an issue item links to."
                           },
+                          "label": {
+                            "type": "string",
+                            "description": "The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none."
+                          },
                           "syncKind": {
                             "type": "string",
                             "enum": [
@@ -19349,9 +19540,9 @@
                           }
                         },
                         "required": [
-                          "label",
                           "occurredAt",
                           "target",
+                          "label",
                           "syncKind"
                         ],
                         "additionalProperties": false,
@@ -19388,10 +19579,6 @@
                       "items": {
                         "type": "object",
                         "properties": {
-                          "label": {
-                            "type": "string",
-                            "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
-                          },
                           "occurredAt": {
                             "type": "string",
                             "format": "date-time",
@@ -19421,6 +19608,37 @@
                             "additionalProperties": false,
                             "description": "What an issue item links to."
                           },
+                          "name": {
+                            "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "weekName": {
+                            "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "league": {
+                                "type": "string",
+                                "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                              },
+                              "weekNumber": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The week's number in its phase, from 1."
+                              }
+                            },
+                            "required": [
+                              "league",
+                              "weekNumber"
+                            ],
+                            "additionalProperties": false
+                          },
                           "failedChecks": {
                             "minItems": 1,
                             "type": "array",
@@ -19443,15 +19661,16 @@
                           }
                         },
                         "required": [
-                          "label",
                           "occurredAt",
                           "target",
+                          "name",
+                          "weekName",
                           "failedChecks"
                         ],
                         "additionalProperties": false,
                         "description": "A draft event its latest automatic release check held; its target is the event."
                       },
-                      "description": "By event name."
+                      "description": "By event name, a week event by its league and week number (compareEventNames)."
                     }
                   },
                   "required": [
@@ -19788,10 +20007,6 @@
                           "items": {
                             "type": "object",
                             "properties": {
-                              "label": {
-                                "type": "string",
-                                "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
-                              },
                               "occurredAt": {
                                 "type": "string",
                                 "format": "date-time",
@@ -19821,6 +20036,10 @@
                                 "additionalProperties": false,
                                 "description": "What an issue item links to."
                               },
+                              "label": {
+                                "type": "string",
+                                "description": "The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none."
+                              },
                               "syncKind": {
                                 "type": "string",
                                 "enum": [
@@ -19834,9 +20053,9 @@
                               }
                             },
                             "required": [
-                              "label",
                               "occurredAt",
                               "target",
+                              "label",
                               "syncKind"
                             ],
                             "additionalProperties": false,
@@ -19873,10 +20092,6 @@
                           "items": {
                             "type": "object",
                             "properties": {
-                              "label": {
-                                "type": "string",
-                                "description": "The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name."
-                              },
                               "occurredAt": {
                                 "type": "string",
                                 "format": "date-time",
@@ -19906,6 +20121,37 @@
                                 "additionalProperties": false,
                                 "description": "What an issue item links to."
                               },
+                              "name": {
+                                "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "weekName": {
+                                "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                                "type": [
+                                  "object",
+                                  "null"
+                                ],
+                                "properties": {
+                                  "league": {
+                                    "type": "string",
+                                    "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                                  },
+                                  "weekNumber": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991,
+                                    "description": "The week's number in its phase, from 1."
+                                  }
+                                },
+                                "required": [
+                                  "league",
+                                  "weekNumber"
+                                ],
+                                "additionalProperties": false
+                              },
                               "failedChecks": {
                                 "minItems": 1,
                                 "type": "array",
@@ -19928,15 +20174,16 @@
                               }
                             },
                             "required": [
-                              "label",
                               "occurredAt",
                               "target",
+                              "name",
+                              "weekName",
                               "failedChecks"
                             ],
                             "additionalProperties": false,
                             "description": "A draft event its latest automatic release check held; its target is the event."
                           },
-                          "description": "By event name."
+                          "description": "By event name, a week event by its league and week number (compareEventNames)."
                         }
                       },
                       "required": [
@@ -25675,8 +25922,35 @@
             "description": "The URL segment of the event's sport, read through its sport league: what a web address names the sport by."
           },
           "name": {
-            "type": "string",
-            "description": "Event name shown in contest and event selectors."
+            "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "weekName": {
+            "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "league": {
+                "type": "string",
+                "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+              },
+              "weekNumber": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "The week's number in its phase, from 1."
+              }
+            },
+            "required": [
+              "league",
+              "weekNumber"
+            ],
+            "additionalProperties": false
           },
           "venue": {
             "description": "Venue name when known; null otherwise.",
@@ -27079,6 +27353,7 @@
           "sport",
           "sportUrlSegment",
           "name",
+          "weekName",
           "venue",
           "location",
           "status",
@@ -27241,8 +27516,35 @@
                   "description": "The URL segment of the event's sport, read through its sport league: what a web address names the sport by."
                 },
                 "name": {
-                  "type": "string",
-                  "description": "Event name shown in contest and event selectors."
+                  "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "weekName": {
+                  "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "league": {
+                      "type": "string",
+                      "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                    },
+                    "weekNumber": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "description": "The week's number in its phase, from 1."
+                    }
+                  },
+                  "required": [
+                    "league",
+                    "weekNumber"
+                  ],
+                  "additionalProperties": false
                 },
                 "venue": {
                   "description": "Venue name when known; null otherwise.",
@@ -28645,6 +28947,7 @@
                 "sport",
                 "sportUrlSegment",
                 "name",
+                "weekName",
                 "venue",
                 "location",
                 "status",
@@ -28762,8 +29065,35 @@
                 "description": "The URL segment of the event's sport, read through its sport league: what a web address names the sport by."
               },
               "name": {
-                "type": "string",
-                "description": "Event name shown in contest and event selectors."
+                "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "weekName": {
+                "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "league": {
+                    "type": "string",
+                    "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                  },
+                  "weekNumber": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "The week's number in its phase, from 1."
+                  }
+                },
+                "required": [
+                  "league",
+                  "weekNumber"
+                ],
+                "additionalProperties": false
               },
               "venue": {
                 "description": "Venue name when known; null otherwise.",
@@ -30166,6 +30496,7 @@
               "sport",
               "sportUrlSegment",
               "name",
+              "weekName",
               "venue",
               "location",
               "status",
@@ -45573,8 +45904,35 @@
             "description": "The event."
           },
           "name": {
-            "type": "string",
-            "description": "The event's name."
+            "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "weekName": {
+            "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "league": {
+                "type": "string",
+                "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+              },
+              "weekNumber": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "The week's number in its phase, from 1."
+              }
+            },
+            "required": [
+              "league",
+              "weekNumber"
+            ],
+            "additionalProperties": false
           },
           "startDate": {
             "type": "string",
@@ -45629,6 +45987,7 @@
         "required": [
           "sportEventId",
           "name",
+          "weekName",
           "startDate",
           "endDate",
           "status",
@@ -45956,8 +46315,35 @@
                   "description": "The event."
                 },
                 "name": {
-                  "type": "string",
-                  "description": "The event's name."
+                  "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "weekName": {
+                  "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                  "type": [
+                    "object",
+                    "null"
+                  ],
+                  "properties": {
+                    "league": {
+                      "type": "string",
+                      "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                    },
+                    "weekNumber": {
+                      "type": "integer",
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "description": "The week's number in its phase, from 1."
+                    }
+                  },
+                  "required": [
+                    "league",
+                    "weekNumber"
+                  ],
+                  "additionalProperties": false
                 },
                 "startDate": {
                   "type": "string",
@@ -46012,6 +46398,7 @@
               "required": [
                 "sportEventId",
                 "name",
+                "weekName",
                 "startDate",
                 "endDate",
                 "status",
@@ -48472,8 +48859,35 @@
                       "description": "The event."
                     },
                     "name": {
-                      "type": "string",
-                      "description": "The event's name."
+                      "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "weekName": {
+                      "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "league": {
+                          "type": "string",
+                          "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                        },
+                        "weekNumber": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "The week's number in its phase, from 1."
+                        }
+                      },
+                      "required": [
+                        "league",
+                        "weekNumber"
+                      ],
+                      "additionalProperties": false
                     },
                     "startDate": {
                       "type": "string",
@@ -48528,6 +48942,7 @@
                   "required": [
                     "sportEventId",
                     "name",
+                    "weekName",
                     "startDate",
                     "endDate",
                     "status",
@@ -48910,8 +49325,35 @@
                         "description": "The event."
                       },
                       "name": {
-                        "type": "string",
-                        "description": "The event's name."
+                        "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "weekName": {
+                        "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                        "type": [
+                          "object",
+                          "null"
+                        ],
+                        "properties": {
+                          "league": {
+                            "type": "string",
+                            "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                          },
+                          "weekNumber": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "The week's number in its phase, from 1."
+                          }
+                        },
+                        "required": [
+                          "league",
+                          "weekNumber"
+                        ],
+                        "additionalProperties": false
                       },
                       "startDate": {
                         "type": "string",
@@ -48966,6 +49408,7 @@
                     "required": [
                       "sportEventId",
                       "name",
+                      "weekName",
                       "startDate",
                       "endDate",
                       "status",
@@ -67596,12 +68039,41 @@
                 "format": "uuid"
               },
               "name": {
-                "type": "string"
+                "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "weekName": {
+                "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "league": {
+                    "type": "string",
+                    "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                  },
+                  "weekNumber": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "The week's number in its phase, from 1."
+                  }
+                },
+                "required": [
+                  "league",
+                  "weekNumber"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
               "id",
-              "name"
+              "name",
+              "weekName"
             ],
             "additionalProperties": false
           },
@@ -68201,12 +68673,41 @@
                       "format": "uuid"
                     },
                     "name": {
-                      "type": "string"
+                      "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "weekName": {
+                      "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "league": {
+                          "type": "string",
+                          "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                        },
+                        "weekNumber": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "The week's number in its phase, from 1."
+                        }
+                      },
+                      "required": [
+                        "league",
+                        "weekNumber"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "id",
-                    "name"
+                    "name",
+                    "weekName"
                   ],
                   "additionalProperties": false
                 },
@@ -68659,12 +69160,41 @@
                     "format": "uuid"
                   },
                   "name": {
-                    "type": "string"
+                    "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "weekName": {
+                    "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "league": {
+                        "type": "string",
+                        "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                      },
+                      "weekNumber": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "The week's number in its phase, from 1."
+                      }
+                    },
+                    "required": [
+                      "league",
+                      "weekNumber"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
                   "id",
-                  "name"
+                  "name",
+                  "weekName"
                 ],
                 "additionalProperties": false
               },
@@ -69334,12 +69864,41 @@
                       "format": "uuid"
                     },
                     "name": {
-                      "type": "string"
+                      "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "weekName": {
+                      "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "league": {
+                          "type": "string",
+                          "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                        },
+                        "weekNumber": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "The week's number in its phase, from 1."
+                        }
+                      },
+                      "required": [
+                        "league",
+                        "weekNumber"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "id",
-                    "name"
+                    "name",
+                    "weekName"
                   ],
                   "additionalProperties": false
                 },
@@ -69898,12 +70457,41 @@
                           "format": "uuid"
                         },
                         "name": {
-                          "type": "string"
+                          "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "weekName": {
+                          "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "league": {
+                              "type": "string",
+                              "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                            },
+                            "weekNumber": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "The week's number in its phase, from 1."
+                            }
+                          },
+                          "required": [
+                            "league",
+                            "weekNumber"
+                          ],
+                          "additionalProperties": false
                         }
                       },
                       "required": [
                         "id",
-                        "name"
+                        "name",
+                        "weekName"
                       ],
                       "additionalProperties": false
                     },
@@ -71898,12 +72486,50 @@
             "type": "boolean",
             "description": "Crowned within the last week: League Home and the Trophy case say who won it."
           },
-          "expectedCrowningEventName": {
-            "description": "The event that plays its last covered slot (\"Tour Championship\"); null with no expected crowning, or before that event is made.",
+          "expectedCrowningEvent": {
+            "description": "The name of the event that plays its last covered slot (\"Tour Championship\"), a week event's by its parts (#2314); null with no expected crowning, or before that event is made.",
             "type": [
-              "string",
+              "object",
               "null"
-            ]
+            ],
+            "properties": {
+              "name": {
+                "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "weekName": {
+                "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "league": {
+                    "type": "string",
+                    "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                  },
+                  "weekNumber": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "The week's number in its phase, from 1."
+                  }
+                },
+                "required": [
+                  "league",
+                  "weekNumber"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "required": [
+              "name",
+              "weekName"
+            ],
+            "additionalProperties": false
           },
           "standings": {
             "type": "array",
@@ -72233,7 +72859,7 @@
           "isOver",
           "expectedCrowningAt",
           "isRecentlyCrowned",
-          "expectedCrowningEventName",
+          "expectedCrowningEvent",
           "standings",
           "contests"
         ],
@@ -72333,12 +72959,50 @@
                   "type": "boolean",
                   "description": "Crowned within the last week: League Home and the Trophy case say who won it."
                 },
-                "expectedCrowningEventName": {
-                  "description": "The event that plays its last covered slot (\"Tour Championship\"); null with no expected crowning, or before that event is made.",
+                "expectedCrowningEvent": {
+                  "description": "The name of the event that plays its last covered slot (\"Tour Championship\"), a week event's by its parts (#2314); null with no expected crowning, or before that event is made.",
                   "type": [
-                    "string",
+                    "object",
                     "null"
-                  ]
+                  ],
+                  "properties": {
+                    "name": {
+                      "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "weekName": {
+                      "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "league": {
+                          "type": "string",
+                          "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                        },
+                        "weekNumber": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "The week's number in its phase, from 1."
+                        }
+                      },
+                      "required": [
+                        "league",
+                        "weekNumber"
+                      ],
+                      "additionalProperties": false
+                    }
+                  },
+                  "required": [
+                    "name",
+                    "weekName"
+                  ],
+                  "additionalProperties": false
                 },
                 "standings": {
                   "type": "array",
@@ -72668,7 +73332,7 @@
                 "isOver",
                 "expectedCrowningAt",
                 "isRecentlyCrowned",
-                "expectedCrowningEventName",
+                "expectedCrowningEvent",
                 "standings",
                 "contests"
               ],
@@ -72775,12 +73439,50 @@
                 "type": "boolean",
                 "description": "Crowned within the last week: League Home and the Trophy case say who won it."
               },
-              "expectedCrowningEventName": {
-                "description": "The event that plays its last covered slot (\"Tour Championship\"); null with no expected crowning, or before that event is made.",
+              "expectedCrowningEvent": {
+                "description": "The name of the event that plays its last covered slot (\"Tour Championship\"), a week event's by its parts (#2314); null with no expected crowning, or before that event is made.",
                 "type": [
-                  "string",
+                  "object",
                   "null"
-                ]
+                ],
+                "properties": {
+                  "name": {
+                    "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "weekName": {
+                    "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "league": {
+                        "type": "string",
+                        "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                      },
+                      "weekNumber": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "The week's number in its phase, from 1."
+                      }
+                    },
+                    "required": [
+                      "league",
+                      "weekNumber"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "name",
+                  "weekName"
+                ],
+                "additionalProperties": false
               },
               "standings": {
                 "type": "array",
@@ -73110,7 +73812,7 @@
               "isOver",
               "expectedCrowningAt",
               "isRecentlyCrowned",
-              "expectedCrowningEventName",
+              "expectedCrowningEvent",
               "standings",
               "contests"
             ],
@@ -75535,8 +76237,35 @@
             "description": "The sport event that owns the slot: the one Create contest starts on."
           },
           "name": {
-            "type": "string",
-            "description": "The event's name, such as \"Conference Championships\"."
+            "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "weekName": {
+            "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "league": {
+                "type": "string",
+                "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+              },
+              "weekNumber": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "The week's number in its phase, from 1."
+              }
+            },
+            "required": [
+              "league",
+              "weekNumber"
+            ],
+            "additionalProperties": false
           },
           "championshipYear": {
             "type": "integer",
@@ -75562,6 +76291,7 @@
           "seasonSlotId",
           "sportEventId",
           "name",
+          "weekName",
           "championshipYear",
           "startDate",
           "endDate"
@@ -76657,8 +77387,35 @@
                 "description": "The sport event that owns the slot: the one Create contest starts on."
               },
               "name": {
-                "type": "string",
-                "description": "The event's name, such as \"Conference Championships\"."
+                "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "weekName": {
+                "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "league": {
+                    "type": "string",
+                    "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                  },
+                  "weekNumber": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "The week's number in its phase, from 1."
+                  }
+                },
+                "required": [
+                  "league",
+                  "weekNumber"
+                ],
+                "additionalProperties": false
               },
               "championshipYear": {
                 "type": "integer",
@@ -76684,6 +77441,7 @@
               "seasonSlotId",
               "sportEventId",
               "name",
+              "weekName",
               "championshipYear",
               "startDate",
               "endDate"
@@ -77933,8 +78691,35 @@
                       "description": "The sport event that owns the slot: the one Create contest starts on."
                     },
                     "name": {
-                      "type": "string",
-                      "description": "The event's name, such as \"Conference Championships\"."
+                      "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "weekName": {
+                      "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "league": {
+                          "type": "string",
+                          "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                        },
+                        "weekNumber": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "The week's number in its phase, from 1."
+                        }
+                      },
+                      "required": [
+                        "league",
+                        "weekNumber"
+                      ],
+                      "additionalProperties": false
                     },
                     "championshipYear": {
                       "type": "integer",
@@ -77960,6 +78745,7 @@
                     "seasonSlotId",
                     "sportEventId",
                     "name",
+                    "weekName",
                     "championshipYear",
                     "startDate",
                     "endDate"
@@ -79234,8 +80020,35 @@
                           "description": "The sport event that owns the slot: the one Create contest starts on."
                         },
                         "name": {
-                          "type": "string",
-                          "description": "The event's name, such as \"Conference Championships\"."
+                          "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "weekName": {
+                          "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                          "type": [
+                            "object",
+                            "null"
+                          ],
+                          "properties": {
+                            "league": {
+                              "type": "string",
+                              "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                            },
+                            "weekNumber": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "The week's number in its phase, from 1."
+                            }
+                          },
+                          "required": [
+                            "league",
+                            "weekNumber"
+                          ],
+                          "additionalProperties": false
                         },
                         "championshipYear": {
                           "type": "integer",
@@ -79261,6 +80074,7 @@
                         "seasonSlotId",
                         "sportEventId",
                         "name",
+                        "weekName",
                         "championshipYear",
                         "startDate",
                         "endDate"
@@ -80586,8 +81400,35 @@
                             "description": "The sport event that owns the slot: the one Create contest starts on."
                           },
                           "name": {
-                            "type": "string",
-                            "description": "The event's name, such as \"Conference Championships\"."
+                            "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                            "type": [
+                              "string",
+                              "null"
+                            ]
+                          },
+                          "weekName": {
+                            "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                            "type": [
+                              "object",
+                              "null"
+                            ],
+                            "properties": {
+                              "league": {
+                                "type": "string",
+                                "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                              },
+                              "weekNumber": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 9007199254740991,
+                                "description": "The week's number in its phase, from 1."
+                              }
+                            },
+                            "required": [
+                              "league",
+                              "weekNumber"
+                            ],
+                            "additionalProperties": false
                           },
                           "championshipYear": {
                             "type": "integer",
@@ -80613,6 +81454,7 @@
                           "seasonSlotId",
                           "sportEventId",
                           "name",
+                          "weekName",
                           "championshipYear",
                           "startDate",
                           "endDate"
@@ -90409,12 +91251,41 @@
                 "format": "uuid"
               },
               "name": {
-                "type": "string"
+                "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "weekName": {
+                "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                "type": [
+                  "object",
+                  "null"
+                ],
+                "properties": {
+                  "league": {
+                    "type": "string",
+                    "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                  },
+                  "weekNumber": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "The week's number in its phase, from 1."
+                  }
+                },
+                "required": [
+                  "league",
+                  "weekNumber"
+                ],
+                "additionalProperties": false
               }
             },
             "required": [
               "id",
-              "name"
+              "name",
+              "weekName"
             ],
             "additionalProperties": false
           },
@@ -90740,12 +91611,41 @@
                       "format": "uuid"
                     },
                     "name": {
-                      "type": "string"
+                      "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "weekName": {
+                      "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                      "type": [
+                        "object",
+                        "null"
+                      ],
+                      "properties": {
+                        "league": {
+                          "type": "string",
+                          "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                        },
+                        "weekNumber": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "The week's number in its phase, from 1."
+                        }
+                      },
+                      "required": [
+                        "league",
+                        "weekNumber"
+                      ],
+                      "additionalProperties": false
                     }
                   },
                   "required": [
                     "id",
-                    "name"
+                    "name",
+                    "weekName"
                   ],
                   "additionalProperties": false
                 },
@@ -91030,12 +91930,41 @@
                     "format": "uuid"
                   },
                   "name": {
-                    "type": "string"
+                    "description": "The event's own name, such as \"Super Bowl LX\" or \"Masters Tournament\"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.",
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  },
+                  "weekName": {
+                    "description": "For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.",
+                    "type": [
+                      "object",
+                      "null"
+                    ],
+                    "properties": {
+                      "league": {
+                        "type": "string",
+                        "description": "The event's sport league's name, such as \"NFL\". Data, never translated."
+                      },
+                      "weekNumber": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "The week's number in its phase, from 1."
+                      }
+                    },
+                    "required": [
+                      "league",
+                      "weekNumber"
+                    ],
+                    "additionalProperties": false
                   }
                 },
                 "required": [
                   "id",
-                  "name"
+                  "name",
+                  "weekName"
                 ],
                 "additionalProperties": false
               },

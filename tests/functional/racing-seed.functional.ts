@@ -75,7 +75,7 @@ describe('SDK Functional: racing test seed', () => {
       .find((league) => league.name === file.sportLeagues[0].name));
     created.sportLeagueIds.add(sportLeague.id);
     const events = expectDefined((await listEvents({ client: a, query: { sportLeagueId: sportLeague.id } })).data).events;
-    expect(events.map((event) => [event.name, event.status]).sort((left, right) => left[0].localeCompare(right[0]))).toEqual([
+    expect(events.map((event) => [event.name, event.status]).sort((left, right) => String(left[0]).localeCompare(String(right[0])))).toEqual([
       ['Belmont Stakes', 'SCHEDULED'], ['Kentucky Derby', 'SCHEDULED'], ['Preakness Stakes', 'SCHEDULED'],
     ]);
 

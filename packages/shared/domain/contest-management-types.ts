@@ -13,6 +13,7 @@ import type {
   SportEventStatus,
   TiebreakerKind,
 } from './enums';
+import type { EventWeekName } from './event-name';
 import type { SportEventProviderMapping } from './providers';
 import type { AutoReleaseCheck } from './sport-league-overview';
 import type { ContestRulesWithEntryLimit, ContestRules } from './contest-rules';
@@ -44,7 +45,13 @@ export interface SportEvent extends DomainEntity {
   sport: Sport;
   /** That sport's stored URL segment, for the links and pictures that name the sport (#2042). */
   sportUrlSegment: string;
-  name: string;
+  /**
+   * Its shown name as data (#2314, `eventNameOf`): its stored name, or for a week event, which
+   * stores none, its league and week number in `weekName`. Exactly one is set; screens and emails
+   * word it with `eventNameLabel`.
+   */
+  name: string | null;
+  weekName: EventWeekName | null;
   venue?: string;
   location?: string;
   /**

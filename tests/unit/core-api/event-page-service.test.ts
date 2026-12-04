@@ -82,7 +82,7 @@ const NFL_PROFILE: SportLeagueScoringProfile = {
 };
 
 function nextSlot(sportEventId: string, startDate: string): EventPageNextSlot {
-  return { seasonSlotId: `slot-${sportEventId}`, sportEventId, name: sportEventId, championshipYear: 2027, startDate: new Date(startDate), endDate: null };
+  return { seasonSlotId: `slot-${sportEventId}`, sportEventId, name: sportEventId, weekName: null, championshipYear: 2027, startDate: new Date(startDate), endDate: null };
 }
 
 function build(options: {

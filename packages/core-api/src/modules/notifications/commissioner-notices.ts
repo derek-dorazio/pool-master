@@ -474,7 +474,7 @@ export class CommissionerNotices implements DueNotifications {
 
   /** The top of an email about a slot set: its sport's picture, sport league, the slots' name and start. */
   private slotSetHeader(set: SlotSet, sportEvent: SportEvent, sportLeagueName: string): EmailEventHeader {
-    return buildEmailEventHeader(this.deps.appBaseUrl, { name: set.label, startDate: set.startsAt, sportUrlSegment: sportEvent.sportUrlSegment }, sportLeagueName);
+    return buildEmailEventHeader(this.deps.appBaseUrl, { name: set.label, weekName: null, startDate: set.startsAt, sportUrlSegment: sportEvent.sportUrlSegment }, sportLeagueName);
   }
 
   private eventPageUrl(pages: Map<string, EventPage>, sportEvent: SportEvent): string | null {

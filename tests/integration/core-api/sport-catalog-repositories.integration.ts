@@ -597,7 +597,7 @@ describe('SportEvent core repositories', () => {
     await createEvent('unasked');
     const events = new PrismaSportEventRepository(getAppPrisma());
 
-    expect((await events.findByIds([first.id, second.id, randomUUID()])).map((row) => row.name).sort()).toEqual(['Catalog first', 'Catalog second']);
+    expect((await events.findByIds([first.id, second.id, randomUUID()])).map((row) => String(row.name)).sort((a, b) => a.localeCompare(b))).toEqual(['Catalog first', 'Catalog second']);
     await expect(events.findByIds([])).resolves.toEqual([]);
   });
 

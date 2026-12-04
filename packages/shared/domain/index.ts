@@ -171,3 +171,4 @@ export type {
 export * from './platform-search';
 export * from './invitation-state';
 export * from './person-name';
+export * from './event-name';

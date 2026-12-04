@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { cupWords, enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, cupWords, enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { assertNever, ProviderSyncFindingAction } from '@poolmaster/shared/domain';
 import {
   Button,
@@ -171,7 +171,7 @@ export function SyncFindingDialog({ finding, onClose }: { finding: ProviderSyncF
           { id: 'severity', label: 'Severity', value: <StatusBadge tone={SYNC_FINDING_SEVERITY_TONES[finding.severity]}>{enumLabel('ProviderSyncFindingSeverity', finding.severity)}</StatusBadge>, testId: `${testId}-severity` },
           { id: 'status', label: 'Status', value: <StatusBadge tone={SYNC_FINDING_STATUS_TONES[finding.status]}>{enumLabel('ProviderSyncFindingStatus', finding.status)}</StatusBadge>, testId: `${testId}-status` },
           { id: 'league', label: 'Sport league', value: finding.sportLeague.name, testId: `${testId}-league` },
-          { id: 'event', label: 'Event', value: finding.sportEvent?.name ?? NONE, testId: `${testId}-event` },
+          { id: 'event', label: 'Event', value: finding.sportEvent === null ? NONE : eventNameLabel(finding.sportEvent), testId: `${testId}-event` },
           { id: 'provider', label: 'Provider', value: finding.provider?.name ?? NONE, testId: `${testId}-provider` },
           ...(finding.participant === null ? [] : [{ id: 'participant', label: 'Participant', value: finding.participant.name, testId: `${testId}-participant` }]),
           ...(finding.seasonSlot === null ? [] : [{ id: 'slot', label: 'Slot', value: slotLabel(finding.seasonSlot), testId: `${testId}-slot` }]),

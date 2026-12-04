@@ -278,7 +278,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
       coverageMode: template.template.coverageMode,
       contestType: ContestType.TIERED,
       slotDefinitions: [{ id: major, name: 'Major', awardsTrophy: true }],
-      eventName: second.event.name,
+      event: { name: second.event.name, weekName: null },
       sportLeagueId: tour.id,
       sportLeagueName: tour.name,
       season: { id: seasons[2021], name: '2021', championshipYear: 2021 },

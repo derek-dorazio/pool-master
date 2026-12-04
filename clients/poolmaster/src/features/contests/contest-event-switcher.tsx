@@ -1,4 +1,4 @@
-import { slotLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { FormField, formatDateDisplay, Select, useDisplayPreferences } from '@/features/shared/ui';
 import type { ContestCoveredSlot, ContestEvent } from './contest-events';
 
@@ -36,7 +36,7 @@ export function ContestEventSwitcher({
           const note = describe?.(sportEvent) ?? null;
           return (
             <option key={sportEvent.sportEventId} value={sportEvent.sportEventId}>
-              {`${sportEvent.name} · ${formatDateDisplay(sportEvent.startDate, displayPreferences)}${note ? ` · ${note}` : ''}`}
+              {`${eventNameLabel(sportEvent)} · ${formatDateDisplay(sportEvent.startDate, displayPreferences)}${note ? ` · ${note}` : ''}`}
             </option>
           );
         })}

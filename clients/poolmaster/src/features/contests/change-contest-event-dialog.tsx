@@ -1,3 +1,4 @@
+import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { listEvents, setContestCoverage, type SportEventDto } from '@/lib/api';
@@ -93,7 +94,7 @@ export function ChangeContestEventDialog({
   return (
     <ConfirmDialog
       confirmLabel="Change event"
-      description={`This contest covers ${currentEvent.name} now. You can change it until you open the contest to the league.`}
+      description={`This contest covers ${eventNameLabel(currentEvent)} now. You can change it until you open the contest to the league.`}
       error={changeMutation.isError
         ? extractErrorMessage(changeMutation.error, {
           context: ['contestEvents', 'contestSetup'],
@@ -128,7 +129,7 @@ export function ChangeContestEventDialog({
                     key={sportEvent.id}
                     value={sportEvent.id}
                   >
-                    {`${sportEvent.name} · ${formatDateDisplay(sportEvent.startDate, displayPreferences)}`}
+                    {`${eventNameLabel(sportEvent)} · ${formatDateDisplay(sportEvent.startDate, displayPreferences)}`}
                   </option>
                 ))}
             </Select>

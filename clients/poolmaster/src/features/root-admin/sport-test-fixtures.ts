@@ -58,6 +58,7 @@ export function sportEventFixture(overrides: Partial<SportEventDto> = {}): Sport
     sport: 'GOLF',
     sportUrlSegment: 'golf',
     name: 'Rolling Weekend Invitational',
+    weekName: null,
     venue: 'Mock Golf Club',
     location: 'Augusta, GA',
     status: 'DRAFT',
