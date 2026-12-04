@@ -26,7 +26,7 @@ import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-s
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
-import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames, placesByWindow, WINDOW_PLACED_MATCH_TYPES } from './slot-placement';
+import { CONFIRMED_GAMES_MATCH_TYPES, placedByWindowUnder, placesByConfirmedGames, WINDOW_PLACED_MATCH_TYPES, windowsPlacedUnder } from './slot-placement';
 
 /** The match types that place a game by its Season slot's window (#2012, #2154). */
 const WINDOW_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [PrismaSlotProviderMatchType.DATE_WINDOW, PrismaSlotProviderMatchType.REST_OF_PHASE];
@@ -505,15 +505,11 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     });
     if (slot === null) return null;
     const selected = slot.season.sportLeague.selectedProviderMappingId;
-    const byWindow = (mappings: ReadonlyArray<{ sportLeagueProviderMappingId: string; matchType: PrismaSlotProviderMatchType }>) => mappings
-      .some((mapping) => mapping.sportLeagueProviderMappingId === selected && placesByWindow(mapping.matchType));
     return {
       seasonSlotId,
-      placedByWindow: byWindow(slot.definition.providerMappings),
+      placedByWindow: placedByWindowUnder(selected, slot.definition.providerMappings),
       status: slot.status,
-      otherWindows: slot.seasonCompetition.slots.flatMap((other) => (other.windowStartsAt === null || other.windowEndsAt === null || !byWindow(other.definition.providerMappings)
-        ? []
-        : [{ seasonSlotId: other.id, key: other.definition.key, startsAt: other.windowStartsAt, endsAt: other.windowEndsAt }])),
+      otherWindows: windowsPlacedUnder(selected, slot.seasonCompetition.slots),
     };
   }
 

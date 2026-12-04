@@ -28,3 +28,24 @@ export const WINDOW_PLACED_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] =
 export function placesByWindow(matchType: PrismaSlotProviderMatchType): boolean {
   return WINDOW_PLACED_MATCH_TYPES.includes(matchType);
 }
+
+type SlotMapping = { sportLeagueProviderMappingId: string; matchType: PrismaSlotProviderMatchType };
+
+/** Whether any of a slot definition's provider mappings places the slot by its date window under the league's selected mapping. */
+export function placedByWindowUnder(selectedProviderMappingId: string | null, mappings: readonly SlotMapping[]): boolean {
+  return mappings.some((mapping) => mapping.sportLeagueProviderMappingId === selectedProviderMappingId && placesByWindow(mapping.matchType));
+}
+
+/**
+ * The windows set on a competition's slots that the selected mapping places by window (#2149): the
+ * ones a new window must not overlap, since the sync places a game in the first window holding it.
+ * A slot with either end unset has no window yet.
+ */
+export function windowsPlacedUnder(
+  selectedProviderMappingId: string | null,
+  slots: ReadonlyArray<{ id: string; windowStartsAt: Date | null; windowEndsAt: Date | null; definition: { key: string; providerMappings: readonly SlotMapping[] } }>,
+): Array<{ seasonSlotId: string; key: string; startsAt: Date; endsAt: Date }> {
+  return slots.flatMap((slot) => (slot.windowStartsAt === null || slot.windowEndsAt === null || !placedByWindowUnder(selectedProviderMappingId, slot.definition.providerMappings)
+    ? []
+    : [{ seasonSlotId: slot.id, key: slot.definition.key, startsAt: slot.windowStartsAt, endsAt: slot.windowEndsAt }]));
+}
