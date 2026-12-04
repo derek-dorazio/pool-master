@@ -45,8 +45,8 @@ export function sportContestTypes(sport: Sport): ContestType[] {
 }
 
 /** Every sport with its contest types, as the sport league list's `sports` answers them (#2020). */
-export function everySportContestTypes(): Array<{ sport: Sport; contestTypes: ContestType[] }> {
-  return Object.values(Sport).map((sport) => ({ sport, contestTypes: sportContestTypes(sport) }));
+export function everySportContestTypes(): Array<{ sport: Sport; contestTypes: ContestType[]; isOffered: boolean }> {
+  return Object.values(Sport).map((sport) => ({ sport, contestTypes: sportContestTypes(sport), isOffered: true }));
 }
 
 /** A sport's leagues' participant type and scoring family, for a test fixture. */

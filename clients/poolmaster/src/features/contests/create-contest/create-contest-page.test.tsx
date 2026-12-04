@@ -723,7 +723,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
       sportLeagueFixture({ id: 'uci', sport: 'CYCLING', name: 'UCI WorldTour', isActive: false }),
       sportLeagueFixture({ id: 'nascar', sport: 'AUTO_RACING', name: 'NASCAR Cup Series', isActive: false }),
       sportLeagueFixture({ id: 'f1', sport: 'AUTO_RACING', name: 'Formula 1' }),
-    ], sports: everySportContestTypes() } });
+    ], sports: everySportContestTypes().map((entry) => (entry.sport === 'CYCLING' ? { ...entry, contestTypes: [], isOffered: false } : entry)) } });
     renderCreateContestPage();
     await waitForStartingChoices();
 

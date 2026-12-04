@@ -100,15 +100,13 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const requestedStartingSlotId = searchParams.get('slot');
   const requestedEventChosen = useRef(false);
 
-  // The sports a contest can be made in, in the API's display order: each with a sport league
-  // still on. A sport whose every league is switched off (#1812) is not offered; its events are not
-  // either.
+  // The sports a contest can be made in, in the API's display order, as the API says (#2169). A
+  // sport whose every league is switched off (#1812) is not offered; its events are not either.
   const sportLeaguesQuery = useSportLeaguesQuery();
   const sportsQuery = useSportContestTypesQuery();
   const offeredSports = useMemo(
-    () => (sportsQuery.data ?? []).map((entry) => entry.sport)
-      .filter((candidate) => (sportLeaguesQuery.data ?? []).some((sportLeague) => sportLeague.sport === candidate && sportLeague.isActive)),
-    [sportLeaguesQuery.data, sportsQuery.data],
+    () => (sportsQuery.data ?? []).filter((entry) => entry.isOffered).map((entry) => entry.sport),
+    [sportsQuery.data],
   );
   // The chosen sport, else the first on offer; null while none is.
   const sport = chosenSport ?? offeredSports.at(0) ?? null;
