@@ -23,6 +23,7 @@ import {
   updateEventParticipantGolfRoundScore,
   applyEventRaceResults,
   autoAssignEventSlotTiers,
+  writeEventGameBoxScore,
   submitContestEntry,
   selectContestPick,
 } from '@poolmaster/shared/generated/hey-api';
@@ -33,7 +34,7 @@ import { parseSportDataFile } from '../../packages/core-api/scripts/seed-golf/sp
 import { buildLeagueWithCommissioner, buildRegisteredUser, inCurrentSeason, promoteToRootAdmin, seasonEvents, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
-import { EVERY_GAME_PLAYED } from '../support/sport-test-seed';
+import { EVERY_GAME_PLAYED, tagBoxScores } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
 import { bracketMatch, matchup, periodBody, resultBody, withHomeAwayRead } from '../support/match-requests';
 import { tierSetSlotPath } from './tier-set-slot';
@@ -54,9 +55,12 @@ const created = { sportEventIds: new Set<string>() };
 async function cleanup(): Promise<void> {
   const db = getFunctionalPrisma();
   const eventIds = [...created.sportEventIds];
-  // The run's players, read before its fields go (the loader finds a player by name, #2040).
-  const runParticipantIds = (await db.sportEventParticipant.findMany({ where: { sportEventId: { in: eventIds } }, select: { participantId: true } }))
-    .map((row) => row.participantId);
+  // The run's players, read before its fields go (the loader finds a player by name, #2040), and
+  // the box score players its Games name (#2031), who are on no field.
+  const runParticipantIds = [
+    ...(await db.sportEventParticipant.findMany({ where: { sportEventId: { in: eventIds } }, select: { participantId: true } })),
+    ...(await db.sportEventRoundMatchGamePlayerStat.findMany({ where: { game: { sportEventId: { in: eventIds } } }, select: { participantId: true } })),
+  ].map((row) => row.participantId);
   if (eventIds.length) {
     await db.contestEntryPick.deleteMany({ where: { sportEventParticipant: { sportEventId: { in: eventIds } } } });
     await db.sportEventRoundMatch.deleteMany({ where: { sportEventId: { in: eventIds } } });
@@ -97,6 +101,7 @@ describe('SDK Functional: American football', () => {
     for (const player of file.sportLeagues[0].players) player.key = expectDefined(tagged(player.key));
     for (const entry of playoffs.field) entry.player = expectDefined(tagged(entry.player));
     for (const match of playoffs.matches ?? []) match.sides = match.sides.map((side) => ({ ...side, player: tagged(side.player) }));
+    tagBoxScores(file.sportLeagues[0], (key) => expectDefined(tagged(key)));
     // The loader makes the event in the NFL's current Season; another suite may have moved it.
     await inCurrentSeason((await getFunctionalPrisma().sportLeague.findFirstOrThrow({ where: { name: 'NFL', displayOrder: { not: null } }, select: { id: true } })).id, 2026);
     // Release refuses an event that has started by the server's clock, so the seed is dated from today.
@@ -131,6 +136,29 @@ describe('SDK Functional: American football', () => {
       { periodNumber: 3, homeScore: 0, awayScore: 12 },
     ];
     expect(superBowl.periodScores).toEqual(asLoaded);
+
+    // --- The box scores (#2031): each decided Game's lines, through the test box score route --------
+    const bracketOf = async () => expectDefined((await getEventBracket({ client: a, path: { eventId: event.id } })).data).matches;
+    const superBowlGameId = expectDefined(superBowl.games[0], 'the Super Bowl\'s Game').id;
+    const statLines = await getFunctionalPrisma().sportEventRoundMatchGamePlayerStat.findMany({
+      where: { sportEventRoundMatchGameId: { in: (await bracketOf()).flatMap((match) => match.games.map((game) => game.id)) } },
+      select: { participantId: true, stat: true, value: true, sportEventRoundMatchGameId: true, player: { select: { name: true } } },
+    });
+    const gameAt = async (roundNumber: number, matchNumber: number) => expectDefined((await bracketOf()).find((match) => match.roundNumber === roundNumber && match.matchNumber === matchNumber)?.games[0]).id;
+    const playersIn = async (roundNumber: number, matchNumber: number) => {
+      const gameId = await gameAt(roundNumber, matchNumber);
+      return new Set(statLines.filter((row) => row.sportEventRoundMatchGameId === gameId).map((row) => row.participantId)).size;
+    };
+    expect([await playersIn(3, 1), await playersIn(3, 2), await playersIn(4, 1)]).toEqual([18, 15, 17]);
+    expect(statLines.filter((row) => row.player.name === 'Drake Maye' && row.sportEventRoundMatchGameId === superBowlGameId).map((row) => [row.stat, row.value]).sort((left, right) => String(left[0]).localeCompare(String(right[0]))))
+      .toEqual([['PASSING_TOUCHDOWNS', 2], ['PASSING_YARDS', 295], ['RUSHING_YARDS', 37]]);
+    // A box score player loads as the participant of their BALLDONTLIE id.
+    const mayeMapping = await getFunctionalPrisma().participantProviderMapping.findFirst({ where: { externalId: '279866', participant: { name: 'Drake Maye', sportLeagueId: nfl.id } }, select: { participantId: true } });
+    expect(mayeMapping?.participantId).toBe(statLines.find((row) => row.player.name === 'Drake Maye')?.participantId);
+    const mayeLine = { lines: [{ participantId: expectDefined(mayeMapping).participantId, teamId: expectDefined(field.find((row) => row.participant.name === 'New England Patriots')).participantId, stats: [{ stat: 'PASSING_YARDS' as const, value: 295 }] }] };
+    const otherGame = await writeEventGameBoxScore({ client: a, path: { eventId: event.id, gameId: ANY_UUID }, body: mayeLine });
+    expect([otherGame.response?.status, otherGame.error?.error.code]).toEqual([404, 'BOX_SCORE_GAME_NOT_FOUND']);
+
     // Each round numbers its games from 1 (#2161): the Super Bowl is round 4's match 1.
     const superBowlPlace = { roundNumber: 4, matchNumber: 1 };
     const superBowlQuarter = (periodNumber: number) => ({ eventId: event.id, ...superBowlPlace, periodNumber });
@@ -193,6 +221,7 @@ describe('SDK Functional: American football', () => {
       applyEventGolfRoundScores({ client: a, path: { eventId: event.id, roundNumber: 1 }, body: { rows: [{ participantId: ANY_UUID, strokes: 70, scoreToPar: -2, status: 'FINISHED' }] } }),
       updateEventParticipantGolfRoundScore({ client: a, path: { eventId: event.id, roundNumber: 1, sportEventParticipantId: seahawks }, body: { strokes: 70 } }),
       applyEventRaceResults({ client: a, path: { eventId: event.id }, body: { isOfficial: true, rows: [{ participantId: ANY_UUID, resultStatus: 'FINISHED', finishPosition: 1, startPosition: null }] } }),
+      writeEventGameBoxScore({ client: a, path: { eventId: event.id, gameId: superBowlGameId }, body: mayeLine }),
     ]);
     expect(refused.map((reply) => [reply.response?.status, reply.error?.error.code])).toEqual(refused.map(() => [409, 'SPORT_EVENT_NOT_TEST_DATA']));
     expect(await superBowlOf()).toMatchObject({ isNeutralSite: superBowl.isNeutralSite, status: superBowl.status, periodScores: asLoaded });

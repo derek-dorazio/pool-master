@@ -86,6 +86,12 @@ export interface SportEventParticipantServiceDeps {
   fieldCache?: EventFieldCache;
   /** What follows each results, field or game change it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
+  /**
+   * A draft's player rows from its Season's roster (#2025): the field sync's one writer, which a
+   * root admin's field write runs too (#2031), so a test event's pick list is built as a synced
+   * event's is. It writes nothing in a league with no active player-pick template.
+   */
+  playerFieldRows: (input: { sportEventId: string; sportLeagueId: string; sportLeagueSeasonId: string }) => Promise<unknown>;
   now?: () => Date;
   logger?: FastifyBaseLogger;
 }
@@ -141,7 +147,7 @@ export class SportEventParticipantService implements EventFieldReads {
    * joins only a test slot's event (#2096): 422 TEST_PARTICIPANT_NOT_ON_TEST_SLOT otherwise.
    */
   async addParticipants(sportEventId: string, participantIds: readonly string[]): Promise<AddFieldResult> {
-    await this.requireEvent(sportEventId);
+    const event = await this.requireEvent(sportEventId);
     const onField = new Set((await this.deps.field.findBySportEvent(sportEventId)).map((entry) => entry.participantId));
     const toAdd = [...new Set(participantIds)].filter((participantId) => !onField.has(participantId));
     if (toAdd.length > 0) await this.assertTestParticipantsFit(sportEventId, toAdd);
@@ -149,6 +155,7 @@ export class SportEventParticipantService implements EventFieldReads {
       const rebuild = await this.rebuild(sportEventId);
       await this.deps.field.createMany(sportEventId, toAdd.map((participantId) => ({ participantId })), rebuild.jobs);
       rebuild.queued();
+      await this.followRoster(event);
     }
     this.deps.logger?.info(
       { sportEventId, added: toAdd.length, skipped: participantIds.length - toAdd.length },
@@ -230,6 +237,8 @@ export class SportEventParticipantService implements EventFieldReads {
       };
     }), rebuild.jobs);
     rebuild.queued();
+    // A team withdrawn or back takes its players with it.
+    if (updates.some((update) => update.status !== undefined)) await this.followRoster(event);
     return this.listEventParticipants(sportEventId);
   }
 
@@ -350,6 +359,7 @@ export class SportEventParticipantService implements EventFieldReads {
       if (toAdd.length > 0) await this.deps.field.createMany(sportEventId, toAdd.map((participantId) => ({ participantId })), toRemove.length > 0 ? [] : rebuild.jobs);
       if (toRemove.length > 0) await this.deps.field.deleteMany(toRemove.map((entry) => entry.id), rebuild.jobs);
       rebuild.queued();
+      await this.followRoster(await this.requireEvent(sportEventId));
     }
     this.deps.logger?.info({ sportEventId, added: toAdd.length, removed: toRemove.length, kept: held.size }, 'Set a seated field to its seated teams');
     return { added: toAdd.length, removed: toRemove.length, kept: held.size };
@@ -360,6 +370,15 @@ export class SportEventParticipantService implements EventFieldReads {
     const [picked, matches] = await Promise.all([this.deps.field.findPicked(ids), this.deps.matches.findBySportEvent(sportEventId)]);
     const sided = ids.filter((id) => matches.some((match) => sideOfParticipant(match, id) !== null));
     return new Set([...picked, ...sided]);
+  }
+
+  /**
+   * A draft's player rows follow its teams (#2025, #2031), from its Season's roster, as the field
+   * sync's do; a released event keeps its rows, as for teams.
+   */
+  private async followRoster(event: SportEvent): Promise<void> {
+    if (event.status !== SportEventStatus.DRAFT) return;
+    await this.deps.playerFieldRows({ sportEventId: event.id, sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId });
   }
 
   private rebuild(sportEventId: string): Promise<JobsForWrite> {

@@ -26,6 +26,11 @@
  * and no events, loaded as the field of an event already on the site that the run names
  * (isTestSlate), for trying contests on an event before its real field is announced.
  *
+ * A team sport's test seed may also carry box scores (BOX_SCORES, #2031): the individual players
+ * a box score names (`rosterPlayers`, each on one of the league's teams) and each finished Game's
+ * per-player stat lines, written after the Game's result through the test box score route, so a
+ * Clutch Card on the test event has something to score.
+ *
  * A player may carry the provider's feed id for it (`feedIds`): the loader binds it to the
  * player's participant, so the provider sync and the test data share one participant row and
  * never make a duplicate. A test event never carries one (#1850): it is a date-shifted copy of
@@ -34,7 +39,7 @@
  */
 
 import { z } from 'zod';
-import { describeMatchPlace, getSportDefinition, LEAGUE_PLAY_BY_SCORING_FAMILY, MatchFormat, ProviderCode, HomeAway, MatchEnding, ParticipantType, GameSideStatus, ScoringFamily, type Sport, SUPPORTED_SPORTS, URL_SEGMENT_PATTERN } from '@poolmaster/shared/domain';
+import { describeMatchPlace, getSportDefinition, isAtPlace, SportStat, LEAGUE_PLAY_BY_SCORING_FAMILY, MatchFormat, ProviderCode, HomeAway, MatchEnding, ParticipantType, GameSideStatus, ScoringFamily, type Sport, SUPPORTED_SPORTS, URL_SEGMENT_PATTERN } from '@poolmaster/shared/domain';
 import { findBracketProblems, formsNoBracket } from '../../src/modules/events/sport-event-bracket-service';
 import { placesFormFinishingOrder } from '../../src/modules/scoring-families/finish-position/race-order';
 
@@ -53,6 +58,11 @@ export const SportDataContent = {
   BRACKET: 'BRACKET',
   /** Made-up odds, tiers, prices and scores; test data only. */
   RESULTS: 'RESULTS',
+  /**
+   * Each finished Game's per-player stat lines, and the individual players they name; test data
+   * only, loaded after RESULTS, since a Game takes its box score once its result is in.
+   */
+  BOX_SCORES: 'BOX_SCORES',
 } as const;
 export type SportDataContent = (typeof SportDataContent)[keyof typeof SportDataContent];
 
@@ -78,6 +88,38 @@ const PlayerSchema = z.object({
   conference: z.string().min(1).optional(),
   /** The player's ranking on the sport league, set when they join it. */
   ranking: z.number().int().positive(),
+}).strict();
+
+/**
+ * An individual player of a team sport's league (BOX_SCORES), on one of the league's teams: what
+ * a box score line names. The roster sync places a player with a feed id on the current Season's
+ * roster, so a Clutch Card's pick list comes from the roster, never from this list.
+ */
+const RosterPlayerSchema = z.object({
+  /** The player's key within the file: how box score lines name it. Unique among the players and the roster players. */
+  key: z.string().min(1),
+  /** As a player's `feedIds`: the loader finds or binds the participant by it. */
+  feedIds: z.partialRecord(z.enum(ProviderCode), z.string().min(1)).optional(),
+  name: z.string().min(1),
+  countryCode: z.string().length(2),
+  /** The `key` of the league's team (one of its `players`) the player played for in the file's games. */
+  team: z.string().min(1),
+}).strict();
+
+const BoxScoreLineSchema = z.object({
+  /** A `key` from the league's roster players; the line's team is that player's. */
+  player: z.string().min(1),
+  /** The player's total of each stat in the Game, by SportStat code; below zero where a stat can be (rushing yards). */
+  stats: z.partialRecord(z.enum(SportStat), z.number().int()).refine((stats) => Object.keys(stats).length > 0, { error: 'name at least one stat' }),
+}).strict();
+
+const BoxScoreSchema = z.object({
+  roundNumber: z.number().int().min(1),
+  matchNumber: z.number().int().min(1),
+  /** 1 for a single game; a series' games in the order they were played. */
+  gameNumber: z.number().int().min(1),
+  /** One per player with a stat in the Game; a player with no catch, carry or pass has none. */
+  lines: z.array(BoxScoreLineSchema).min(1),
 }).strict();
 
 const FieldEntrySchema = z.object({
@@ -227,6 +269,8 @@ const EventSchema = z.object({
   field: z.array(FieldEntrySchema),
   /** A bracket sport's only: the event's bracket, every match of it. */
   matches: z.array(MatchSchema).optional(),
+  /** Test data only (BOX_SCORES): each finished Game's box score, by its match and game number. */
+  boxScores: z.array(BoxScoreSchema).optional(),
 }).strict();
 
 const SportLeagueSchema = z.object({
@@ -237,6 +281,8 @@ const SportLeagueSchema = z.object({
    */
   urlSegment: z.string().regex(URL_SEGMENT_PATTERN).optional(),
   players: z.array(PlayerSchema),
+  /** Test data only (BOX_SCORES): the individual players the events' box scores name. */
+  rosterPlayers: z.array(RosterPlayerSchema).optional(),
   events: z.array(EventSchema),
 }).strict();
 
@@ -263,6 +309,8 @@ const SportDataFileSchema = z.object({
 type ParsedSportDataFile = z.infer<typeof SportDataFileSchema>;
 
 export type SportDataPlayer = z.infer<typeof PlayerSchema>;
+export type SportDataRosterPlayer = z.infer<typeof RosterPlayerSchema>;
+export type SportDataBoxScore = z.infer<typeof BoxScoreSchema>;
 export type SportDataFieldEntry = z.infer<typeof FieldEntrySchema>;
 export type SportDataMatch = z.infer<typeof MatchSchema>;
 export type SportDataEvent = z.infer<typeof EventSchema>;
@@ -372,17 +420,24 @@ const SEED_RESULTS: Readonly<Record<ScoringFamily, SeedResults>> = {
 
 function checkLeague(league: SportDataLeague, file: ParsedSportDataFile, hasPar: boolean, playsBracket: boolean, results: SeedResults, problems: string[]): void {
   const contents = new Set(file.scope.contents);
-  for (const key of duplicates(league.players.map((player) => player.key))) {
+  const rosterPlayers = league.rosterPlayers ?? [];
+  for (const key of duplicates([...league.players, ...rosterPlayers].map((player) => player.key))) {
     problems.push(`${league.name}: player key ${key} appears more than once.`);
   }
   // One feed id is one participant to the sync: two players carrying it would be merged into one.
-  for (const id of duplicates(league.players.flatMap((player) => Object.entries(player.feedIds ?? {}).map(([provider, externalId]) => `${provider} ${externalId}`)))) {
+  for (const id of duplicates([...league.players, ...rosterPlayers].flatMap((player) => Object.entries(player.feedIds ?? {}).map(([provider, externalId]) => `${provider} ${externalId}`)))) {
     problems.push(`${league.name}: feed id ${id} is on more than one player.`);
   }
   for (const name of duplicates(league.events.map((event) => event.name.toLowerCase()))) {
     problems.push(`${league.name}: event ${name} appears more than once.`);
   }
   const playerKeys = new Set(league.players.map((player) => player.key));
+  if (rosterPlayers.length > 0 && !contents.has(SportDataContent.BOX_SCORES)) {
+    problems.push(`${league.name}: has roster players, but the scope's contents leave out BOX_SCORES.`);
+  }
+  for (const player of rosterPlayers) {
+    if (!playerKeys.has(player.team)) problems.push(`${league.name}: roster player ${player.key}'s team ${player.team} is not in ${league.name}'s players.`);
+  }
   for (const event of league.events) {
     const where = `${league.name}, ${event.name}`;
     if (event.roundSlotKeys !== undefined && event.slotKey !== undefined) {
@@ -447,8 +502,46 @@ function checkLeague(league: SportDataLeague, file: ParsedSportDataFile, hasPar:
     }
     for (const problem of periodScoreProblems(matches)) problems.push(`${where}: ${problem}.`);
     for (const problem of tieProblems(event, matches)) problems.push(`${where}: ${problem}.`);
+    if ((event.boxScores ?? []).length > 0 && !contents.has(SportDataContent.BOX_SCORES)) {
+      problems.push(`${where}: has box scores, but the scope's contents leave out BOX_SCORES.`);
+    }
+    for (const problem of boxScoreProblems(event, matches, rosterPlayers)) problems.push(`${where}: ${problem}.`);
   }
 }
+
+/**
+ * What is wrong with the event's box scores, before any write: one for a match the event does not
+ * have or that has no result, the same Game twice, a player twice in one Game, a line naming no
+ * roster player, or a line whose player's team plays neither side of a match whose sides the file
+ * names (a side an earlier round fills is checked against the site's Game as the box score loads).
+ */
+export function boxScoreProblems(event: Pick<SportDataEvent, 'boxScores'>, matches: readonly SportDataMatch[], rosterPlayers: readonly SportDataRosterPlayer[]): string[] {
+  const boxScores = event.boxScores ?? [];
+  const teamOf = new Map(rosterPlayers.map((player) => [player.key, player.team]));
+  const problems: string[] = [];
+  for (const place of duplicates(boxScores.map((box) => `${describeMatchPlace(box)}, game ${box.gameNumber}`))) {
+    problems.push(`${place} has more than one box score`);
+  }
+  for (const box of boxScores) {
+    const where = `the box score of ${describeMatchPlace(box)}, game ${box.gameNumber}`;
+    const match = matches.find((candidate) => isAtPlace(candidate, box));
+    if (match === undefined) {
+      problems.push(`${where} is for a match the event does not have`);
+      continue;
+    }
+    if (match.result === undefined) problems.push(`${where} is for a match with no result, and a Game takes its box score after its result`);
+    for (const key of duplicates(box.lines.map((line) => line.player))) problems.push(`${where} names ${key} more than once`);
+    const sides = match.sides.map((side) => side.player);
+    const sidesNamed = sides.every((side) => side !== null);
+    for (const line of box.lines) {
+      const team = teamOf.get(line.player);
+      if (team === undefined) problems.push(`${where} names ${line.player}, who is not one of the league's roster players`);
+      else if (sidesNamed && !sides.includes(team)) problems.push(`${where} names ${line.player}, whose team ${team} plays neither side of the match`);
+    }
+  }
+  return problems;
+}
+
 
 /**
  * What is wrong with the cancelled games: one with a result or period scores, or one in a
@@ -542,6 +635,9 @@ export function parseSportDataFile(json: unknown): SportDataFile {
   }
   if (contents.has(SportDataContent.BRACKET) && !contents.has(SportDataContent.FIELDS)) {
     problems.push('scope.contents has BRACKET without FIELDS: a bracket names field places, so the file carries the field.');
+  }
+  if (contents.has(SportDataContent.BOX_SCORES) && !contents.has(SportDataContent.RESULTS)) {
+    problems.push('scope.contents has BOX_SCORES without RESULTS: box scores are test data, and a Game takes its box score after its result.');
   }
   if (isSport(sport) && contents.has(SportDataContent.BRACKET) && !playsBracket) {
     problems.push(`scope.contents has BRACKET, but a ${getSportDefinition(sport).name.toLowerCase()} event is not played as a bracket.`);

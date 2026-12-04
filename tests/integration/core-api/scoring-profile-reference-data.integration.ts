@@ -54,7 +54,19 @@ describe('the seeded scoring profiles', () => {
     });
     const withPlayers = leagues.filter((league) => league._count.positions > 0);
 
-    expect(withPlayers.map((league) => [league.name, league.platformScoringProfile?.code])).toEqual([['NFL', 'REDZONE']]);
+    expect(withPlayers.map((league) => [league.name, league.platformScoringProfile?.code]).sort(([a], [b]) => String(a).localeCompare(String(b)))).toEqual([
+      ['FIFA World Cup', 'HAT_TRICK'],
+      ['MLB', 'BOX_SCORE'],
+      ['MLS', 'HAT_TRICK'],
+      ['NBA', 'TRIPLE_THREAT'],
+      ['NCAA Men\'s Basketball', 'TRIPLE_THREAT'],
+      ['NCAA Men\'s Football', 'REDZONE'],
+      ['NCAA Women\'s Basketball', 'TRIPLE_THREAT'],
+      ['NFL', 'REDZONE'],
+      ['NHL', 'POWER_PLAY'],
+      ['UEFA Champions League', 'HAT_TRICK'],
+      ['WNBA', 'TRIPLE_THREAT'],
+    ]);
     expect(leagues.filter((league) => league._count.positions === 0 && league.platformScoringProfile !== null)).toEqual([]);
   });
 });

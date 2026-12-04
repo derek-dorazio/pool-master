@@ -4,9 +4,9 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DETAILS_PEEK_HOVER_DELAY_MS } from '@/features/shared/ui';
 import {
-  buildCurrentUser,
   buildLeagueSquad,
   buildLeagueSquadMember,
+  buildMemberUser,
   getLeagueSquadFrom,
 } from '@/features/leagues/test/fixtures';
 import { bindApiMocks } from '@/test/msw-api';
@@ -19,9 +19,9 @@ const incubus = buildLeagueSquad({
   id: 'team-incubus',
   name: 'Incubus',
   members: [
-    buildLeagueSquadMember({ id: 'm-1', user: buildCurrentUser({ id: 'u-1', firstName: 'Derek', lastName: 'Dorazio' }) }),
-    buildLeagueSquadMember({ id: 'm-2', user: buildCurrentUser({ id: 'u-2', firstName: 'Sam', lastName: 'Lee' }) }),
-    buildLeagueSquadMember({ id: 'm-3', status: 'INACTIVE', user: buildCurrentUser({ id: 'u-3', firstName: 'Former', lastName: 'Owner' }) }),
+    buildLeagueSquadMember({ id: 'm-1', user: buildMemberUser({ id: 'u-1', name: 'Derek Dorazio' }) }),
+    buildLeagueSquadMember({ id: 'm-2', user: buildMemberUser({ id: 'u-2', name: 'Sam Lee' }) }),
+    buildLeagueSquadMember({ id: 'm-3', status: 'INACTIVE', user: buildMemberUser({ id: 'u-3', name: 'Former Owner' }) }),
   ],
 });
 
@@ -116,12 +116,12 @@ describe('EntryDetailsPeek', () => {
     const solo = buildLeagueSquad({
       id: 'team-solo',
       name: 'Solo',
-      members: [buildLeagueSquadMember({ id: 'm-4', user: buildCurrentUser({ id: 'u-4', firstName: 'Ana', lastName: 'Ruiz' }) })],
+      members: [buildLeagueSquadMember({ id: 'm-4', user: buildMemberUser({ id: 'u-4', name: 'Ana Ruiz' }) })],
     });
     const orphan = buildLeagueSquad({
       id: 'team-orphan',
       name: 'Orphan',
-      members: [buildLeagueSquadMember({ id: 'm-5', status: 'INACTIVE', user: buildCurrentUser({ id: 'u-5', firstName: 'Gone', lastName: 'Away' }) })],
+      members: [buildLeagueSquadMember({ id: 'm-5', status: 'INACTIVE', user: buildMemberUser({ id: 'u-5', name: 'Gone Away' }) })],
     });
     getLeagueSquadMock.mockImplementation(getLeagueSquadFrom([solo, orphan]));
     drawEntries([

@@ -30,6 +30,7 @@ import type {
   RaceResultPreviewResponse,
   RaceResultUploadRequest,
 } from '@poolmaster/shared/dto/race-results.dto';
+import type { GameBoxScoreRequest, GameBoxScoreResponse } from '@poolmaster/shared/dto/game-box-score.dto';
 import type {
   LoadSportEventBracketRequest,
   RecordSportEventMatchPeriodScoreRequest,
@@ -373,6 +374,15 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       await sportEvents.requireTestEvent(request.params.eventId);
       await raceResults.applyResults(request.params.eventId, request.body);
       return fieldResponse(request.params.eventId);
+    },
+
+    writeGameBoxScore: async (
+      request: FastifyRequest<{ Params: { eventId: string; gameId: string }; Body: GameBoxScoreRequest }>,
+    ): Promise<GameBoxScoreResponse> => {
+      const { eventId, gameId } = request.params;
+      await sportEvents.requireTestEvent(eventId);
+      const event = await sportEvents.requireEvent(eventId);
+      return services.testBoxScores.write({ sportLeagueId: event.sportLeagueId, sportEventId: eventId, sportEventRoundMatchGameId: gameId, body: request.body });
     },
 
     updateGolfRoundScore: async (

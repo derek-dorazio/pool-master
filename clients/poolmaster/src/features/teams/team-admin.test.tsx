@@ -15,6 +15,7 @@ import {
   buildLeagueMembership,
   buildLeagueSquad,
   buildLeagueSquadMember,
+  buildMemberUser,
   getLeagueByCodeData,
   getLeagueSquadFrom,
   listLeagueSquadsData,
@@ -88,7 +89,7 @@ const memberTeam = buildLeagueSquad({
     id: 'team-membership-2',
     squadId: 'team-2',
     userId: 'user-2',
-    user: buildCurrentUser({ id: 'user-2', firstName: 'Morgan', lastName: 'Member' }),
+    user: buildMemberUser({ id: 'user-2', name: 'Morgan Member' }),
   })],
 });
 const inactiveTeam = buildLeagueSquad({ id: 'team-3', name: 'Retired Rockets', isActive: false, members: [] });
