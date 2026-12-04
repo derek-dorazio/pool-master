@@ -246,8 +246,10 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
         where: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, ...scope },
         select: { id: true, definition: { select: { slotKind: true } } },
       }),
+      // A seat takes one link in the whole Season competition (its unique key), so a link into a seat
+      // in scope counts whatever slot it comes from: a freed test slot can still hold one (#2423).
       this.prisma.sportLeagueSeasonCompetitionPlayInLink.findMany({
-        where: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, seasonSlot: scope },
+        where: { sportLeagueSeasonCompetitionId: slot.sportLeagueSeasonCompetitionId, OR: [{ seasonSlot: scope }, { toSeat: { is: { seasonSlot: scope } } }] },
         orderBy: [{ seasonSlotId: 'asc' }, { matchNumber: 'asc' }, { outcome: 'asc' }],
         select: PLAY_IN_LINK_SELECT,
       }),
