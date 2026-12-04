@@ -344,6 +344,19 @@ describe('PlayerRatingService.windowSlotsNeeded', () => {
     expect((await store.service.windowSlotsNeeded('league-1')).map((slot) => slot.seasonSlotId)).toEqual(['week-3', 'week-2', 'last-season-week']);
   });
 
+  it('names every ended eventless week of the two Seasons, and no more, for one row whose window never fills (a rookie on a team with no Games yet), newest first', async () => {
+    const twoSeasons = [
+      ...Array.from({ length: 20 }, (_, index) => weekSlot(`last-${String(index + 1)}`, 400 - index * 7, 'season-0')),
+      ...Array.from({ length: 20 }, (_, index) => weekSlot(`this-${String(index + 1)}`, 140 - index * 7)),
+    ];
+    const store = ratingStore({ roster: [rosterRow('rookie', 'team-new')], games: fourGames, weekSlots: twoSeasons });
+
+    const named = await store.service.windowSlotsNeeded('league-1');
+
+    // The read gives the current and previous Season's weeks alone, so the list stops there; the events sync takes one a run.
+    expect(named.map((slot) => slot.seasonSlotId)).toEqual([...twoSeasons].reverse().map((slot) => slot.seasonSlotId));
+  });
+
   it('names none once every roster row\'s window holds the Games the profile counts', async () => {
     const store = ratingStore({
       roster: [rosterRow('p1', 'team-a')],

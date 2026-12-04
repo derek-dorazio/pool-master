@@ -170,6 +170,11 @@ export class PlayerRatingService {
    * events sync makes an unreleased event for the first and asks again once its Games are in, so the
    * windows fill slot by slot, newest first; a slot needs neither dates nor COMPLETED status to be
    * named. The windows are the ones `rateLeague` rates by: nothing else works out a team's last Games.
+   *
+   * A row that can never fill its window (a rookie, a player back from a season-long injury) keeps
+   * every such slot named, so the list is bounded only by the two Seasons' calendar weeks (about 50
+   * for the NBA). Its reader bounds the cost: the events sync makes one slot's event a sync, the
+   * newest, and asks again on the next.
    */
   async windowSlotsNeeded(sportLeagueId: string): Promise<RatingWeekSlot[]> {
     const league = await this.deps.ratings.findLeague(sportLeagueId);

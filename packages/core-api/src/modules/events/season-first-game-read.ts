@@ -13,6 +13,13 @@
  * competition's weeks stay undated and a FIRST_GAME_NOT_FOUND WARNING is raised, which the read that
  * finds the game resolves. A week that has not begun yet is not asked for, and no finding is raised
  * before every week of the read has begun.
+ *
+ * A competition at the cap is read again on each sync, up to `FIRST_GAME_READ_WEEKS` requests,
+ * until its game is found. The cost is accepted: it falls only on a Season whose regular season the
+ * provider lists no game of in eight weeks, a feed failure the WARNING puts in front of a root
+ * admin; at most two competitions a league are read (the current and previous Season's); and the
+ * sync that follows the provider's late listing finds the game, which a read skipped for an ended
+ * Season would miss for good.
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { FirstGameCompetition, SportLeagueSeasonRepository } from '@poolmaster/shared/db';

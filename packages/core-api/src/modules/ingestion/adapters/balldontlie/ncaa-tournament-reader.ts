@@ -99,6 +99,9 @@ export class NcaaTournamentReader {
    * completed. The games list takes no season type, so the span alone keeps the read to the regular
    * season: the first-game read asks only for weeks from the Season's start, long before any
    * conference tournament or the NCAA Tournament (a reference-data check holds the weeks to that).
+   * The vendor's games list marks no exhibition, and its documents list none: an exhibition it did
+   * list in a Season's first weeks would be taken as the first game, so the January feed check on
+   * the paid key (#2029) confirms November's lists hold none.
    */
   async regularSeasonGames(season: number, span: ProviderDateSpan): Promise<ProviderGameStart[]> {
     const games = await this.gamesIn(span);
