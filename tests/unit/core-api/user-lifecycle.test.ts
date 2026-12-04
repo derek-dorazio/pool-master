@@ -1,47 +1,55 @@
 /**
- * #202 — the last-root-admin guard.
+ * #202, #2474 — the last-root-admin rule.
  *
- * Unit-tested rather than integration-tested because the condition is "exactly one root
- * admin exists in the whole database", and integration suites share one database that
- * already carries well over a dozen root admins from other fixtures. Arranging the
- * condition there would mean destroying other suites' data; here the count is an input.
+ * Unit-tested here for each arithmetic case because the condition is "exactly one root admin
+ * exists in the whole database". The race it guards against is proven against Postgres in
+ * `tests/integration/core-api/last-root-admin-race.integration.ts`.
  */
-import { isLastRootAdmin } from '../../../packages/core-api/src/modules/users/user-lifecycle';
-import { fakeUserRepo } from '../../support/repo-fakes';
+import { expect } from '@jest/globals';
+import type { Prisma } from '@prisma/client';
+import { requireRootAdminLeft } from '../../../packages/core-api/src/modules/users/user-lifecycle';
 
-describe('isLastRootAdmin', () => {
-  it('is true for an active root admin when they are the only active one', async () => {
-    const users = fakeUserRepo({ countActiveRootAdmins: jest.fn().mockResolvedValue(1) });
+/** A transaction whose root-admin lock answers these ids, as the Prisma lock query does. */
+function txLocking(activeRootAdminIds: string[]) {
+  const queryRaw = jest.fn(() => Promise.resolve(activeRootAdminIds.map((id) => ({ id }))));
+  return { tx: { $queryRaw: queryRaw } as unknown as Prisma.TransactionClient, queryRaw };
+}
 
-    await expect(isLastRootAdmin(users, { isRootAdmin: true, status: 'ACTIVE' })).resolves.toBe(true);
+const REFUSAL = 'Promote another root admin first.';
+
+describe('requireRootAdminLeft', () => {
+  it('refuses with 409 ACCOUNT_LAST_ROOT_ADMIN an active root admin who is the only active one', async () => {
+    const { tx } = txLocking(['admin-1']);
+
+    await expect(requireRootAdminLeft(tx, { id: 'admin-1', isRootAdmin: true }, REFUSAL))
+      .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN', statusCode: 409, message: REFUSAL });
   });
 
-  it('is false for an active root admin when another active one exists', async () => {
-    const users = fakeUserRepo({ countActiveRootAdmins: jest.fn().mockResolvedValue(2) });
+  it('lets an active root admin go while another active one remains', async () => {
+    const { tx } = txLocking(['admin-1', 'admin-2']);
 
-    await expect(isLastRootAdmin(users, { isRootAdmin: false, status: 'ACTIVE' })).resolves.toBe(false);
-    await expect(isLastRootAdmin(users, { isRootAdmin: true, status: 'ACTIVE' })).resolves.toBe(false);
+    await expect(requireRootAdminLeft(tx, { id: 'admin-1', isRootAdmin: true }, REFUSAL)).resolves.toBeUndefined();
   });
 
-  it('is false for an inactive root admin while one active root admin remains', async () => {
-    const users = fakeUserRepo({ countActiveRootAdmins: jest.fn().mockResolvedValue(1) });
+  it('lets an inactive root admin go while one active root admin remains', async () => {
+    const { tx } = txLocking(['admin-2']);
 
-    await expect(isLastRootAdmin(users, { isRootAdmin: true, status: 'INACTIVE' })).resolves.toBe(false);
+    await expect(requireRootAdminLeft(tx, { id: 'admin-1', isRootAdmin: true }, REFUSAL)).resolves.toBeUndefined();
   });
 
-  it('is true for an inactive root admin when no active root admin remains', async () => {
-    const users = fakeUserRepo({ countActiveRootAdmins: jest.fn().mockResolvedValue(0) });
+  it('refuses an inactive root admin when no active root admin remains', async () => {
+    const { tx } = txLocking([]);
 
-    await expect(isLastRootAdmin(users, { isRootAdmin: true, status: 'INACTIVE' })).resolves.toBe(true);
+    await expect(requireRootAdminLeft(tx, { id: 'admin-1', isRootAdmin: true }, REFUSAL))
+      .rejects.toMatchObject({ code: 'ACCOUNT_LAST_ROOT_ADMIN' });
   });
 
-  it('is false for a non-root-admin, without counting at all', async () => {
-    const users = fakeUserRepo({ countActiveRootAdmins: jest.fn().mockResolvedValue(1) });
+  it('lets a non-root-admin go without taking the root admins\' lock', async () => {
+    const { tx, queryRaw } = txLocking([]);
 
-    // `isRootAdmin` is optional on the canonical User, so absent must read as "not one"
-    // rather than as "unknown, go and count".
-    await expect(isLastRootAdmin(users, { status: 'ACTIVE' })).resolves.toBe(false);
-    await expect(isLastRootAdmin(users, { isRootAdmin: false, status: 'ACTIVE' })).resolves.toBe(false);
-    expect(users.countActiveRootAdmins).not.toHaveBeenCalled();
+    // `isRootAdmin` is optional on the canonical User, so absent must read as "not one".
+    await expect(requireRootAdminLeft(tx, { id: 'member-1' }, REFUSAL)).resolves.toBeUndefined();
+    await expect(requireRootAdminLeft(tx, { id: 'member-1', isRootAdmin: false }, REFUSAL)).resolves.toBeUndefined();
+    expect(queryRaw).not.toHaveBeenCalled();
   });
 });

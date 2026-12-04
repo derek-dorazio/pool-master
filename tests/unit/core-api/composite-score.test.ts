@@ -1,5 +1,5 @@
 import { SportStat } from '@poolmaster/shared/domain';
-import { compositeScore, sumScoresByParticipant, type ScoringWeight } from '../../../packages/core-api/src/modules/player-scores/composite-score';
+import { compositeScore, sumScoresByParticipant, weightedStatPoints, type ScoringWeight } from '../../../packages/core-api/src/modules/player-scores/composite-score';
 
 // The five composites as seeded (#2027), checked against the formulas they replaced (20f9da3^).
 const REDZONE: ScoringWeight[] = [
@@ -58,5 +58,12 @@ describe('sumScoresByParticipant', () => {
       { participantId: 'mahomes', sportEventRoundMatchGameId: 'final', value: 24 },
     ]);
     expect(totals).toEqual(new Map([['mahomes', 55], ['kelce', 12]]));
+  });
+});
+
+describe('weightedStatPoints', () => {
+  it('gives a summed stat its points under one weight, unrounded, so 295 yards at 1 per 10 is 29.5 and 2 touchdowns at 6 each is 12', () => {
+    expect(weightedStatPoints({ stat: SportStat.PASSING_YARDS, points: 1, perUnits: 10 }, 295)).toBe(29.5);
+    expect(weightedStatPoints({ stat: SportStat.PASSING_TOUCHDOWNS, points: 6, perUnits: 1 }, 2)).toBe(12);
   });
 });

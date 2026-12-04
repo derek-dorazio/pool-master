@@ -102,10 +102,6 @@ export class PrismaUserRepository implements UserRepository {
     return row ? mapToUser(row) : null;
   }
 
-  async countActiveRootAdmins(): Promise<number> {
-    return this.prisma.user.count({ where: { isRootAdmin: true, status: UserStatus.ACTIVE } });
-  }
-
   /**
    * `credentials` is a second parameter rather than a field on `User` because the domain
    * `User` deliberately carries no `passwordHash` — it is a secret, and no caller that

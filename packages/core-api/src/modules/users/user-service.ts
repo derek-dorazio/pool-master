@@ -44,7 +44,7 @@ import {
   countUserDeleteDependencies,
   deleteUserCascade,
   hasUserDeleteDependencies,
-  isLastRootAdmin,
+  requireRootAdminLeft,
   revokeUserSessions,
 } from './user-lifecycle';
 
@@ -339,29 +339,22 @@ export class UserService {
         403,
       );
     }
-    if (isActiveAccount(user) && await isLastRootAdmin(this.users, user)) {
-      this.logger?.warn({
-        action: 'userService.setStatus.lastRootAdminRejected',
-        data: { userId: user.id, status },
-      }, 'Rejected taking the last root admin out of ACTIVE');
-      throw new UserOperationError(
-        'This is the only root admin. Promote another root admin before deactivating the account.',
-        'ACCOUNT_LAST_ROOT_ADMIN',
-        409,
-      );
-    }
-
     const updated = isActiveAccount({ status })
       ? await this.users.update(user.id, { status })
       // One transaction, so the account is never out of ACTIVE with live refresh tokens.
-      : await forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
+      : await this.rejectingLastRootAdmin('setStatus', user.id, () => forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
+        // Leaving ACTIVE, an account must not take the platform's last active root admin with it.
+        // The root admins' lock comes first; the member's row is among them or is no root admin's.
+        if (isActiveAccount(user)) {
+          await requireRootAdminLeft(tx, user, 'This is the only root admin. Promote another root admin before deactivating the account.');
+        }
         // Behind the member's lock, as revokeSessions is, so a refresh in flight commits its new
         // token first and is revoked with the rest (#1264). The status update would take the same
         // row lock; taking it first says so, and keeps the order if the update ever moves.
         await lockMemberRow(tx, user.id);
         await tx.user.update({ where: { id: user.id }, data: { status } });
         await revokeUserSessions(tx, user.id, keepRefreshToken);
-      })).then(() => this.requireUser(user.id));
+      }))).then(() => this.requireUser(user.id));
 
     this.logger?.info({
       action: 'userService.setStatus.success',
@@ -426,17 +419,6 @@ export class UserService {
       );
     }
 
-    // Belt and braces with the disable gate: a root admin who went inactive before that rule
-    // existed can still reach delete, and that must not be the path that empties the
-    // root-admin set.
-    if (await isLastRootAdmin(this.users, user)) {
-      throw new UserOperationError(
-        'This is the only root admin. Promote another root admin before deleting the account.',
-        'ACCOUNT_LAST_ROOT_ADMIN',
-        409,
-      );
-    }
-
     const counts = await countUserDeleteDependencies(this.prisma, user.id);
     if (hasUserDeleteDependencies(counts)) {
       this.logger?.warn({
@@ -450,7 +432,13 @@ export class UserService {
       );
     }
 
-    await forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction((tx) => deleteUserCascade(tx, user.id)));
+    await this.rejectingLastRootAdmin('delete', user.id, () => forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
+      // Belt and braces with the disable gate: a root admin who went inactive before that rule
+      // existed can still reach delete, and that must not be the path that empties the
+      // root-admin set.
+      await requireRootAdminLeft(tx, user, 'This is the only root admin. Promote another root admin before deleting the account.');
+      await deleteUserCascade(tx, user.id);
+    })));
 
     this.logger?.info({
       action: 'userService.delete.success',
@@ -481,30 +469,36 @@ export class UserService {
       return;
     }
 
-    if (!nextValue && await isLastRootAdmin(this.users, user)) {
-      this.logger?.warn({
-        action: 'userService.setRootAdmin.lastRootAdminRejected',
-        data: { userId: user.id },
-      }, 'Rejected removal of the last root admin');
-      throw new UserOperationError(
-        'Cannot remove the last remaining root admin.',
-        'ACCOUNT_LAST_ROOT_ADMIN',
-        409,
-      );
-    }
-
-    await forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
+    await this.rejectingLastRootAdmin('setRootAdmin', user.id, () => forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
+      if (!nextValue) {
+        await requireRootAdminLeft(tx, user, 'Cannot remove the last remaining root admin.');
+      }
       await tx.user.update({ where: { id: user.id }, data: { isRootAdmin: nextValue } });
       if (!nextValue) {
         // Demotion revokes sessions so the removed authority cannot be used until re-login.
         await revokeUserSessions(tx, user.id);
       }
-    }));
+    })));
 
     this.logger?.info({
       action: 'userService.setRootAdmin.success',
       data: { userId: user.id, nextValue },
     }, 'Updated root-admin role');
+  }
+
+  /** Runs a removing write, logging a refusal to remove the platform's last active root admin. */
+  private async rejectingLastRootAdmin<T>(operation: string, userId: string, write: () => Promise<T>): Promise<T> {
+    try {
+      return await write();
+    } catch (err) {
+      if (err instanceof UserOperationError && err.code === 'ACCOUNT_LAST_ROOT_ADMIN') {
+        this.logger?.warn({
+          action: `userService.${operation}.lastRootAdminRejected`,
+          data: { userId },
+        }, 'Rejected removing the last active root admin');
+      }
+      throw err;
+    }
   }
 
   // --- The authority rules, stated once ---------------------------------------

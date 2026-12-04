@@ -6,7 +6,7 @@
 
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type { CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, ScoringGame, ScoringProfileWeight } from '@poolmaster/shared/db';
-import { ContestStatus, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { ContestStatus, SeasonSlotStatus, type BackgroundJobRequest, type SportStat } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 
 /** A contest still running names its composite: it has not gone final. */
@@ -19,29 +19,51 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
     if (input.participantIds.length === 0) return [];
     const contest = await this.prisma.contest.findUnique({
       where: { id: input.contestId },
-      select: { platformScoringProfileId: true, seasonSlots: { select: { sportLeagueSeasonCompetitionSlotId: true } } },
+      select: {
+        platformScoringProfileId: true,
+        seasonSlots: { select: { sportLeagueSeasonCompetitionSlotId: true } },
+        platformScoringProfile: { select: { weights: { select: { stat: true, points: true, perUnits: true }, orderBy: { orderIndex: 'asc' } } } },
+      },
     });
     if (contest?.platformScoringProfileId == null || contest.seasonSlots.length === 0) return [];
-    const totals = await this.prisma.sportEventRoundMatchGamePlayerScore.groupBy({
-      by: ['participantId'],
-      where: {
-        platformScoringProfileId: contest.platformScoringProfileId,
-        participantId: { in: [...new Set(input.participantIds)] },
-        game: {
-          sportEventId: input.sportEventId,
-          eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: contest.seasonSlots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId) } },
-        },
-      },
-      _sum: { value: true },
-      _count: { _all: true },
-      _max: { updatedAt: true },
-    });
+    const participantId = { in: [...new Set(input.participantIds)] };
+    const weights = contest.platformScoringProfile?.weights ?? [];
+    const game = {
+      sportEventId: input.sportEventId,
+      eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: contest.seasonSlots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId) } },
+    };
+    const [totals, stats] = await Promise.all([
+      this.prisma.sportEventRoundMatchGamePlayerScore.groupBy({
+        by: ['participantId'],
+        where: { platformScoringProfileId: contest.platformScoringProfileId, participantId, game },
+        _sum: { value: true },
+        _count: { _all: true },
+        _max: { updatedAt: true },
+      }),
+      // The stat line: each stat the profile weights, its stored values of the same Games summed.
+      this.prisma.sportEventRoundMatchGamePlayerStat.groupBy({
+        by: ['participantId', 'stat'],
+        where: { participantId, game, stat: { in: weights.map((weight) => weight.stat) } },
+        _sum: { value: true },
+      }),
+    ]);
+    const statsByParticipant = new Map<string, Map<SportStat, number>>();
+    for (const group of stats) {
+      const line = statsByParticipant.get(group.participantId) ?? new Map<SportStat, number>();
+      line.set(group.stat, group._sum.value ?? 0);
+      statsByParticipant.set(group.participantId, line);
+    }
     return totals.map((row) => ({
       participantId: row.participantId,
       total: row._sum.value ?? 0,
       gameCount: row._count._all,
       // A group holds at least one row, so its latest write is set.
       asOf: row._max.updatedAt ?? new Date(0),
+      // In the profile's order: each weight the player has stored stats for.
+      stats: weights.flatMap((weight) => {
+        const value = statsByParticipant.get(row.participantId)?.get(weight.stat);
+        return value === undefined ? [] : [{ weight, value }];
+      }),
     }));
   }
 

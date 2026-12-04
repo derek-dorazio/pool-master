@@ -73,7 +73,7 @@ export const DEFAULT_BOARD = null;
  * BUMP THIS whenever any leaderboard response shape changes (the roster, bracket, pick'em or
  * survivor board, or a row or week on one), in the same change.
  */
-export const LEADERBOARD_BOARD_FORMAT = 29;
+export const LEADERBOARD_BOARD_FORMAT = 30;
 
 /**
  * How old a stored board may be before a read computes it again: the bound on the changes no

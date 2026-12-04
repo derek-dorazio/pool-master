@@ -240,7 +240,10 @@ A member moves their own account only between `ACTIVE` and `INACTIVE` (`POST /us
 and `/enable`); a root admin sets any of the three on any account (`PUT /users/:userId/status`).
 Leaving `ACTIVE` revokes the account's sessions in the same transaction (a member leaving keeps
 the session they did it from). Neither `INACTIVE` nor `SUSPENDED` counts toward the
-last-root-admin rule, and delete's precondition is "not `ACTIVE`". Who may make which move is
+last-root-admin rule, and delete's precondition is "not `ACTIVE`". That rule is
+`requireRootAdminLeft` in `users/user-lifecycle.ts`: every write that takes a root admin out of
+`ACTIVE` or out of the role checks it inside its own transaction, after locking the active root
+admins' rows in id order, so two root admins removing each other at once leave one (#2474). Who may make which move is
 `userStatusMoveAllowed` in `packages/shared/domain/user-status.ts`; which accounts count as active
 is `isActiveAccount` beside it.
 
@@ -695,7 +698,7 @@ rows summed: under the contest's own `platformScoringProfileId`, over every Game
 the Season slots it covers, read for the whole field in one statement
 (`GamePlayerScoreRepository.findCompositeTotals`). A player no covered Game has scored yet is
 unscored. The live leaderboard and settlement both score here (`scoreContestField`), and the
-leaderboard's pick block for it is `composite`: the player's points and the Games counted. Its
+leaderboard's pick block for it is `composite`: the player's points, the Games counted and their stat line: each stat the contest's profile weights, its stored box-score values of the same Games summed, in the profile's order, with the points it earns under its weight (`weightedStatPoints`, unrounded; a Game's score rounds down once, so the line can sum a little above the points). A stat the profile does not weight is left out, so the web app shows the line as given. It is read with the totals, one more statement however many players. Its
 field is the event's player rows, valued in the player set of its first covered slot holding one,
 so its lineup size counts that set's tiers.
 
