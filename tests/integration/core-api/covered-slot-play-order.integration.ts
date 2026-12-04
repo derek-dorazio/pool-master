@@ -1,8 +1,8 @@
 /**
- * A contest's covered slots read back in play order (#2016), against Postgres: one playoff event
- * over several slots, none scheduled yet, comes back in the order of the rounds played in them,
- * not the order of the slots' ids. The survivor weeks, the entry slot and the draw's dealt slot all
- * read this order. No mocks.
+ * A contest's covered slots read back in play order (#2016, #2287), against Postgres: one playoff
+ * event over several slots, before the sync has built its rounds or scheduled any slot but the
+ * final, comes back in the order of the slots' definitions, not by start or id. The survivor
+ * weeks, the entry slot and the draw's dealt slot all read this order. No mocks.
  */
 import { randomUUID } from 'node:crypto';
 import { ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
@@ -21,12 +21,8 @@ afterAll(async () => {
 
 const DAY = 24 * 60 * 60_000;
 
-/**
- * A football playoff of four rounds on four test slots, none scheduled, whose rounds are numbered
- * against the slots' id order: the slot with the highest id plays round 1. Answers the event and
- * its Season slot ids in play order.
- */
-async function playoffAgainstIdOrder() {
+/** A football playoff event over four test slots in play order (round of 16 to the final), with no rounds and no slot scheduled. */
+async function unscheduledPlayoff() {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const startDate = new Date(Date.now() + 7 * DAY);
@@ -38,30 +34,37 @@ async function playoffAgainstIdOrder() {
     data: { ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: sportLeague.id })), name: `Play Order Playoffs ${suffix}`, startDate, status: SportEventStatus.SCHEDULED },
   });
   const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'ROUND_OF_16' }, { slotKind: 'QUARTERFINAL' }, { slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }]);
-  const slots = await prisma.sportEventSlot.findMany({ where: { id: { in: eventSlotIds } }, select: { id: true, sportLeagueSeasonCompetitionSlotId: true } });
-  const againstIds = [...slots].sort((left, right) => right.sportLeagueSeasonCompetitionSlotId.localeCompare(left.sportLeagueSeasonCompetitionSlotId));
-  for (const [index, slot] of againstIds.entries()) {
-    await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: slot.id, roundNumber: index + 1, scheduledDate: new Date(startDate.getTime() + index * 7 * DAY) } });
-  }
-  return { event, seasonSlotIds: againstIds.map((slot) => slot.sportLeagueSeasonCompetitionSlotId) };
+  return { event, eventSlotIds };
 }
 
-describe('ContestRepository covered slots in play order (#2016)', () => {
-  it('reads a survivor contest on one playoff event over four unscheduled slots back in the order of their rounds, though their ids sort the other way', async () => {
+/** A survivor contest in Set up on the event's Season, covering the Season slots in the order given. */
+async function survivorCovering(event: { sportLeagueSeasonId: string }, seasonSlotIds: readonly string[]) {
+  const prisma = getPrisma();
+  const season = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: event.sportLeagueSeasonId }, select: { championshipYear: true } });
+  const league = await prisma.league.create({ data: { cupName: 'Order Cup', leagueCode: `PO${randomUUID().slice(0, 6).toUpperCase()}`, name: 'Play Order League' } });
+  return prisma.contest.create({
+    data: {
+      leagueId: league.id, sportLeagueSeasonId: event.sportLeagueSeasonId, championshipYear: season.championshipYear,
+      name: 'Playoff survivor', status: 'DRAFT', contestType: ContestType.SURVIVOR,
+      seasonSlots: { create: seasonSlotIds.map((sportLeagueSeasonCompetitionSlotId) => ({ sportLeagueSeasonCompetitionSlotId })) },
+    },
+  });
+}
+
+describe('ContestRepository covered slots in play order', () => {
+  it('reads a playoff with no rounds built yet, whose final alone has a start, back in the order its slots are played, the final last in all three covered lists (#2287)', async () => {
     const prisma = getPrisma();
-    const { event, seasonSlotIds } = await playoffAgainstIdOrder();
-    const season = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: event.sportLeagueSeasonId }, select: { championshipYear: true } });
-    const league = await prisma.league.create({ data: { cupName: 'Order Cup', leagueCode: `PO${randomUUID().slice(0, 6).toUpperCase()}`, name: 'Play Order League' } });
-    const contest = await prisma.contest.create({
-      data: {
-        leagueId: league.id, sportLeagueSeasonId: event.sportLeagueSeasonId, championshipYear: season.championshipYear,
-        name: 'Playoff survivor', status: 'DRAFT', contestType: ContestType.SURVIVOR,
-        seasonSlots: { create: [...seasonSlotIds].reverse().map((sportLeagueSeasonCompetitionSlotId) => ({ sportLeagueSeasonCompetitionSlotId })) },
-      },
-    });
+    const { event, eventSlotIds } = await unscheduledPlayoff();
+    const inPlay = await Promise.all(eventSlotIds.map(async (id) => (await prisma.sportEventSlot.findUniqueOrThrow({ where: { id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId));
+    const definitionIds = await Promise.all(inPlay.map(async (id) => (await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id }, select: { sportLeagueCompetitionSlotId: true } })).sportLeagueCompetitionSlotId));
+    // The final's date is known long before the sync schedules the earlier rounds.
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: inPlay.at(-1) }, data: { startsAt: new Date(event.startDate.getTime() + 21 * DAY) } });
+    const contest = await survivorCovering(event, [...inPlay].reverse());
 
     const read = await new PrismaContestRepository(getAppPrisma()).findById(contest.id);
 
-    expect(read?.coveredSlots.map((slot) => slot.seasonSlotId)).toEqual(seasonSlotIds);
+    expect(read?.coveredSeasonSlotIds).toEqual(inPlay);
+    expect(read?.coveredSlots.map((slot) => slot.seasonSlotId)).toEqual(inPlay);
+    expect(read?.coveredSlotDefinitionIds).toEqual(definitionIds);
   });
 });

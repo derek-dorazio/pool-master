@@ -120,7 +120,7 @@ afterAll(async () => {
 });
 
 describe('SDK Functional: sports league cups and the league championship (#841, #863)', () => {
-  it('makes the season\'s cup with its first contest, then ranks squads on STANDARD points from settled races, sharing 1st on a tie and moving the climber, and writes the league championship year alike; a new points profile rescores the open cup and year, and a closed year and crowned cup keep theirs', async () => {
+  it('makes the season\'s cup with its first contest, lists it by championship year (refusing the old seasonYear parameter with 400), then ranks squads on STANDARD points from settled races, sharing 1st on a tie and moving the climber, and writes the league championship year alike; a new points profile rescores the open cup and year, and a closed year and crowned cup keep theirs', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Cup Director' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
@@ -232,7 +232,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     const afterOne = CupListResponseSchema.parse(expectDefined((await listCups({
       client: member.client,
       path: { id: league.id },
-      query: { seasonYear: SEASON },
+      query: { championshipYear: SEASON },
     })).data));
     expect(afterOne.cups).toHaveLength(1);
     const cupId = expectDefined(afterOne.cups[0]).id;
@@ -242,8 +242,11 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       ['2', 800, 0, null],
     ]);
     const memberSquadId = expectDefined(afterOne.cups[0]?.standings[0]).squadId;
+    // The year is the championship year by name: the old seasonYear parameter is refused.
+    const byOldName = await listCups({ client: member.client, path: { id: league.id }, query: { seasonYear: SEASON } as unknown as { championshipYear: number } });
+    expect(byOldName.response?.status).toBe(400);
     // The year picker offers the season.
-    expect(CupSeasonListResponseSchema.parse(expectDefined((await listCupSeasons({ client: member.client, path: { id: league.id } })).data)).seasonYears)
+    expect(CupSeasonListResponseSchema.parse(expectDefined((await listCupSeasons({ client: member.client, path: { id: league.id } })).data)).championshipYears)
       .toEqual([SEASON]);
 
     // --- The second race goes the other way: level on everything, so they share 1st -----------

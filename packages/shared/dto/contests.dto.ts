@@ -106,10 +106,10 @@ export type ContestCoveredSlotDto = z.infer<typeof ContestCoveredSlotDtoSchema>;
 
 
 export const ContestProgressDtoSchema = z.object({
-  played: z.number().int().min(0).describe('How many have been played: games, weeks or events, as `unit` says.'),
+  played: z.number().int().min(0).describe('How many have been played: games, weeks, rounds or events, as `unit` says.'),
   total: z.number().int().min(1).describe('How many there are, cancelled ones left out.'),
-  unit: z.enum(['GAMES', 'WEEKS', 'EVENTS']).describe('What is counted: GAMES, the one event\'s games of a one-event prediction contest; WEEKS, the events of a prediction season (pick\'em, survivor); EVENTS, the events of a roster contest of several.'),
-}).describe('How far a live contest has got (#1782): "9 of 14 games played", "11 of 18 weeks played".');
+  unit: z.enum(['GAMES', 'WEEKS', 'ROUNDS', 'EVENTS']).describe('What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week\'s pick\'em); otherwise the contest\'s covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots.'),
+}).describe('How far a live contest has got (#1782): "9 of 14 games played", "11 of 18 weeks played", "2 of 4 rounds played".');
 export type ContestProgressDto = z.infer<typeof ContestProgressDtoSchema>;
 
 export const ContestDtoSchema = z.object({

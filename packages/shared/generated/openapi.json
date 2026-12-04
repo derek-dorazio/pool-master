@@ -46070,7 +46070,7 @@
                 "type": "integer",
                 "minimum": 0,
                 "maximum": 9007199254740991,
-                "description": "How many have been played: games, weeks or events, as `unit` says."
+                "description": "How many have been played: games, weeks, rounds or events, as `unit` says."
               },
               "total": {
                 "type": "integer",
@@ -46083,9 +46083,10 @@
                 "enum": [
                   "GAMES",
                   "WEEKS",
+                  "ROUNDS",
                   "EVENTS"
                 ],
-                "description": "What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several."
+                "description": "What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots."
               }
             },
             "required": [
@@ -46159,7 +46160,7 @@
             "type": "integer",
             "minimum": 0,
             "maximum": 9007199254740991,
-            "description": "How many have been played: games, weeks or events, as `unit` says."
+            "description": "How many have been played: games, weeks, rounds or events, as `unit` says."
           },
           "total": {
             "type": "integer",
@@ -46172,9 +46173,10 @@
             "enum": [
               "GAMES",
               "WEEKS",
+              "ROUNDS",
               "EVENTS"
             ],
-            "description": "What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several."
+            "description": "What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots."
           }
         },
         "required": [
@@ -46183,7 +46185,7 @@
           "unit"
         ],
         "additionalProperties": false,
-        "description": "How far a live contest has got (#1782): \"9 of 14 games played\", \"11 of 18 weeks played\"."
+        "description": "How far a live contest has got (#1782): \"9 of 14 games played\", \"11 of 18 weeks played\", \"2 of 4 rounds played\"."
       },
       "ContestEntryDto": {
         "type": "object",
@@ -48512,7 +48514,7 @@
                     "type": "integer",
                     "minimum": 0,
                     "maximum": 9007199254740991,
-                    "description": "How many have been played: games, weeks or events, as `unit` says."
+                    "description": "How many have been played: games, weeks, rounds or events, as `unit` says."
                   },
                   "total": {
                     "type": "integer",
@@ -48525,9 +48527,10 @@
                     "enum": [
                       "GAMES",
                       "WEEKS",
+                      "ROUNDS",
                       "EVENTS"
                     ],
-                    "description": "What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several."
+                    "description": "What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots."
                   }
                 },
                 "required": [
@@ -48949,7 +48952,7 @@
                       "type": "integer",
                       "minimum": 0,
                       "maximum": 9007199254740991,
-                      "description": "How many have been played: games, weeks or events, as `unit` says."
+                      "description": "How many have been played: games, weeks, rounds or events, as `unit` says."
                     },
                     "total": {
                       "type": "integer",
@@ -48962,9 +48965,10 @@
                       "enum": [
                         "GAMES",
                         "WEEKS",
+                        "ROUNDS",
                         "EVENTS"
                       ],
-                      "description": "What is counted: GAMES, the one event's games of a one-event prediction contest; WEEKS, the events of a prediction season (pick'em, survivor); EVENTS, the events of a roster contest of several."
+                      "description": "What is counted (#2515): GAMES, the games of the one covered slot of a prediction contest (a week's pick'em); otherwise the contest's covered slots, in the unit their kind gives: WEEKS for WEEK slots, ROUNDS for knockout rounds, EVENTS for TOURNAMENT slots."
                     }
                   },
                   "required": [
@@ -68744,15 +68748,15 @@
       "ListCupsQuery": {
         "type": "object",
         "properties": {
-          "seasonYear": {
+          "championshipYear": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991,
-            "description": "The season whose cups to list, such as 2026."
+            "description": "The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one."
           }
         },
         "required": [
-          "seasonYear"
+          "championshipYear"
         ],
         "additionalProperties": false,
         "description": "Which season's cups to list."
@@ -68760,21 +68764,21 @@
       "CupSeasonListResponse": {
         "type": "object",
         "properties": {
-          "seasonYears": {
+          "championshipYears": {
             "type": "array",
             "items": {
               "type": "integer",
               "minimum": -9007199254740991,
               "maximum": 9007199254740991
             },
-            "description": "Seasons with a cup to show, newest first; empty before the league has a contest."
+            "description": "Championship years with a cup to show, newest first; empty before the league has a contest."
           }
         },
         "required": [
-          "seasonYears"
+          "championshipYears"
         ],
         "additionalProperties": false,
-        "description": "The seasons in which a league has cups."
+        "description": "The championship years in which a league has cups."
       },
       "CupStandingRowDto": {
         "type": "object",
@@ -69108,7 +69112,7 @@
             "type": "string",
             "format": "uuid"
           },
-          "seasonYear": {
+          "championshipYear": {
             "type": "integer",
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
@@ -69507,7 +69511,7 @@
         "required": [
           "id",
           "leagueId",
-          "seasonYear",
+          "championshipYear",
           "sportLeagueId",
           "sportLeagueName",
           "cupDefinitionId",
@@ -69543,7 +69547,7 @@
                   "type": "string",
                   "format": "uuid"
                 },
-                "seasonYear": {
+                "championshipYear": {
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
@@ -69942,7 +69946,7 @@
               "required": [
                 "id",
                 "leagueId",
-                "seasonYear",
+                "championshipYear",
                 "sportLeagueId",
                 "sportLeagueName",
                 "cupDefinitionId",
@@ -69985,7 +69989,7 @@
                 "type": "string",
                 "format": "uuid"
               },
-              "seasonYear": {
+              "championshipYear": {
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
@@ -70384,7 +70388,7 @@
             "required": [
               "id",
               "leagueId",
-              "seasonYear",
+              "championshipYear",
               "sportLeagueId",
               "sportLeagueName",
               "cupDefinitionId",
@@ -88778,7 +88782,7 @@
                 "type": "string",
                 "description": "The name of the league whose cup it is."
               },
-              "seasonYear": {
+              "championshipYear": {
                 "type": "integer",
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991,
@@ -88807,7 +88811,7 @@
             "required": [
               "id",
               "leagueName",
-              "seasonYear",
+              "championshipYear",
               "nameKind",
               "properName"
             ],
@@ -89380,7 +89384,7 @@
                       "type": "string",
                       "description": "The name of the league whose cup it is."
                     },
-                    "seasonYear": {
+                    "championshipYear": {
                       "type": "integer",
                       "minimum": -9007199254740991,
                       "maximum": 9007199254740991,
@@ -89409,7 +89413,7 @@
                   "required": [
                     "id",
                     "leagueName",
-                    "seasonYear",
+                    "championshipYear",
                     "nameKind",
                     "properName"
                   ],
@@ -89835,7 +89839,7 @@
                     "type": "string",
                     "description": "The name of the league whose cup it is."
                   },
-                  "seasonYear": {
+                  "championshipYear": {
                     "type": "integer",
                     "minimum": -9007199254740991,
                     "maximum": 9007199254740991,
@@ -89864,7 +89868,7 @@
                 "required": [
                   "id",
                   "leagueName",
-                  "seasonYear",
+                  "championshipYear",
                   "nameKind",
                   "properName"
                 ],
@@ -97231,9 +97235,9 @@
               "maximum": 9007199254740991
             },
             "in": "query",
-            "name": "seasonYear",
+            "name": "championshipYear",
             "required": true,
-            "description": "The season whose cups to list, such as 2026."
+            "description": "The championship year whose cups to list, such as 2026: the year a season's title is won, which for a season spanning two years is the later one."
           },
           {
             "schema": {
@@ -97308,7 +97312,7 @@
         ],
         "responses": {
           "200": {
-            "description": "The seasons in which a league has cups.",
+            "description": "The championship years in which a league has cups.",
             "content": {
               "application/json": {
                 "schema": {

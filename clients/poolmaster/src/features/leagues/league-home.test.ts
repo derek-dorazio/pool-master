@@ -118,10 +118,11 @@ describe('splitHomeContests', () => {
 });
 
 describe('describeLiveProgress', () => {
-  it('words the list\'s progress in its unit: games, weeks or events played', () => {
+  it('words the list\'s progress in its unit: games, weeks, rounds or events played', () => {
     expect(describeLiveProgress({ progress: { played: 9, total: 14, unit: 'GAMES' } }, 'en-US')).toBe('9 of 14 games played');
     expect(describeLiveProgress({ progress: { played: 11, total: 18, unit: 'WEEKS' } }, 'en-US')).toBe('11 of 18 weeks played');
     expect(describeLiveProgress({ progress: { played: 1, total: 2, unit: 'EVENTS' } }, 'en-US')).toBe('1 of 2 events played');
+    expect(describeLiveProgress({ progress: { played: 2, total: 4, unit: 'ROUNDS' } }, 'en-US')).toBe('2 of 4 rounds played');
   });
 
   it('words a total of one in the singular from the display strings: 1 of 1 game played, 0 of 1 week played', () => {

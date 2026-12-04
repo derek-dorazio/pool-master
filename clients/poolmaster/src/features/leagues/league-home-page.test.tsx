@@ -528,7 +528,7 @@ describe('League Home', () => {
     renderLeagueHome();
 
     const cups = within(await screen.findByTestId('league-home-cups'));
-    expect(listCupsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { seasonYear: 2026 } }));
+    expect(listCupsMock).toHaveBeenCalledWith(expect.objectContaining({ query: { championshipYear: 2026 } }));
     expect(cups.getByRole('heading', { name: '2026 cups' })).toBeInTheDocument();
     expect(cups.getByTestId('league-home-cup-cup-pga')).toHaveTextContent('Birdie Bandits leads · you are 2nd · Crowned after the Tour Championship');
     expect(cups.getByTestId('league-home-cup-cup-pga')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/race/cups/cup-pga');

@@ -1549,6 +1549,8 @@ export const enUS = {
     contestProgressGames_other: '{{played}} of {{total}} games played',
     contestProgressWeeks_one: '{{played}} of {{total}} week played',
     contestProgressWeeks_other: '{{played}} of {{total}} weeks played',
+    contestProgressRounds_one: '{{played}} of {{total}} round played',
+    contestProgressRounds_other: '{{played}} of {{total}} rounds played',
     roundHeading: 'Round',
     // The cup pages' sentences about cups in general (#2036), the same on every page that shows cups.
     cupsHelp: 'Cups come with single-event tiered and budget contests in golf, tennis and racing, and with single-round Clutch Cards. A cup shows here once one of its contests has counted, and crowns on its own once every event it covers is over and every contest it counts is final.',

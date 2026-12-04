@@ -35,7 +35,7 @@ import {
   hasSportEventStarted,
   isSportEventStatusFinished,
 } from '@poolmaster/shared/domain';
-import { ContestCutoffKind, contestCutoff, contestStartSlot, cutoffTiming, hasGameMovedOn, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
+import { ContestCutoffKind, contestCutoff, cutoffTiming, hasGameMovedOn, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import { settleContestJob, type SettleSlotContestsJobPayload } from '../contests/settle-slot-job-requests';
@@ -484,8 +484,9 @@ export class EventLifecycleService {
   ): Promise<void> {
     const played = { id: sportEvent.id, playsMatches: eventPlaysMatches(sportEvent), slotDefinitionIds: sportEvent.slotDefinitions.map((definition) => definition.id) };
     const pastCutoff = drafts.flatMap((contest) => {
-      // Only a contest whose first event is this one (covered slots are ordered by event start).
-      const firstSlot = contest.coveredSlots.at(0)?.sportEventId === sportEvent.id ? contestStartSlot(contest.coveredSlots, played) : undefined;
+      // Only a contest whose first event is this one: covered slots are in play order (#2287), so its first is where it starts.
+      const first = contest.coveredSlots.at(0);
+      const firstSlot = first?.sportEventId === sportEvent.id ? first : undefined;
       if (!isRosterContestType(contest.contestType) || firstSlot === undefined
         || !slotWaitsForFeedingGames(played, firstSlot.slotDefinitionId)) return [];
       return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), now) ? [firstSlot.seasonSlotId] : [];

@@ -24,13 +24,13 @@ const TeamIconKeyValues = Object.values(TeamIconKey) as [TeamIconKeyValue, ...Te
 const PointsSchema = z.number().int().describe('Points in tenths of a point: 725 is 72.5. Show to one decimal.');
 
 export const ListCupsQuerySchema = z.object({
-  seasonYear: z.number().int().describe('The season whose cups to list, such as 2026.'),
+  championshipYear: z.number().int().describe('The championship year whose cups to list, such as 2026: the year a season\'s title is won, which for a season spanning two years is the later one.'),
 }).describe('Which season\'s cups to list.');
 export type ListCupsQuery = z.infer<typeof ListCupsQuerySchema>;
 
 export const CupSeasonListResponseSchema = z.object({
-  seasonYears: z.array(z.number().int()).describe('Seasons with a cup to show, newest first; empty before the league has a contest.'),
-}).describe('The seasons in which a league has cups.');
+  championshipYears: z.array(z.number().int()).describe('Championship years with a cup to show, newest first; empty before the league has a contest.'),
+}).describe('The championship years in which a league has cups.');
 export type CupSeasonListResponse = z.infer<typeof CupSeasonListResponseSchema>;
 
 export const CupStandingRowDtoSchema = z.object({
@@ -72,7 +72,7 @@ export type CupContestRowDto = z.infer<typeof CupContestRowDtoSchema>;
 export const CupDtoSchema = z.object({
   id: z.uuid(),
   leagueId: z.uuid(),
-  seasonYear: z.number().int(),
+  championshipYear: z.number().int(),
   sportLeagueId: z.uuid(),
   sportLeagueName: z.string().describe('The sports league, such as "PGA TOUR".'),
   cupDefinitionId: z.uuid().describe('Which of the sports league\'s cups it is.'),
