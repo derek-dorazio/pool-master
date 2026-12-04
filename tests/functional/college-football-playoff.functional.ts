@@ -25,7 +25,7 @@ import { parseSportDataFile, type SportDataFile } from '../../packages/core-api/
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, type RegisteredUserContext, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
-import { EVERY_GAME_PLAYED } from '../support/sport-test-seed';
+import { EVERY_GAME_PLAYED, tagBoxScores } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
 import { withHomeAwayRead } from '../support/match-requests';
 import { deleteRunParticipants } from './season-seats';
@@ -78,6 +78,7 @@ function taggedSeed(fileName: string, eventName: string): SportDataFile {
   for (const player of league.players) player.key = expectDefined(tagged(player.key));
   for (const entry of playoffs.field) entry.player = expectDefined(tagged(entry.player));
   for (const match of playoffs.matches ?? []) match.sides = match.sides.map((side) => ({ ...side, player: tagged(side.player) }));
+  tagBoxScores(league, (key) => expectDefined(tagged(key)));
   return file;
 }
 
