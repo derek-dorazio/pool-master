@@ -49,14 +49,19 @@ export function buildLeagueTrophyCasePath(leagueCode: string, year: number) {
   return `${buildLeagueChampionshipsPath(leagueCode, year)}/trophies`;
 }
 
-/** The Points race of one sports league's cup in a year. */
-export function buildLeaguePointsRacePath(leagueCode: string, year: number, sportLeagueId: string) {
-  return `${buildLeagueChampionshipsPath(leagueCode, year)}/race/${sportLeagueId}`;
+/** The Points race, which opens the year's first cup on show. */
+export function buildLeaguePointsRaceIndexPath(leagueCode: string, year: number) {
+  return `${buildLeagueChampionshipsPath(leagueCode, year)}/race`;
+}
+
+/** The Points race of one cup of the year, by its id (#2036). */
+export function buildLeaguePointsRacePath(leagueCode: string, year: number, cupId: string) {
+  return `${buildLeaguePointsRaceIndexPath(leagueCode, year)}/cups/${cupId}`;
 }
 
 /** One squad's points in a cup, contest by contest. */
-export function buildLeagueCupSquadPath(leagueCode: string, year: number, sportLeagueId: string, squadId: string) {
-  return `${buildLeaguePointsRacePath(leagueCode, year, sportLeagueId)}/squads/${squadId}`;
+export function buildLeagueCupSquadPath(leagueCode: string, year: number, cupId: string, squadId: string) {
+  return `${buildLeaguePointsRacePath(leagueCode, year, cupId)}/squads/${squadId}`;
 }
 
 /**

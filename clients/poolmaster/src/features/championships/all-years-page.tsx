@@ -111,7 +111,7 @@ export function AllYearsPage() {
                           key={cup.cupId}
                           name={cup.name}
                           testId={`all-years-cup-${cup.cupId}`}
-                          to={buildLeaguePointsRacePath(leagueCode, year.year, cup.sportLeagueId)}
+                          to={buildLeaguePointsRacePath(leagueCode, year.year, cup.cupId)}
                         />
                       ))}
                     </SectionRows>

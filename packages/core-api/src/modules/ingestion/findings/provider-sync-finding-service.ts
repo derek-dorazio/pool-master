@@ -367,6 +367,14 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * A cup crowned (#2036): its OPEN findings of the kind no longer hold, in one statement. Returns
+   * how many resolved.
+   */
+  async resolveOfCup(input: { kind: ProviderSyncFindingKind; cupId: string }): Promise<number> {
+    return this.deps.repository.resolveOpen({ kind: input.kind, cupId: input.cupId }, this.now());
+  }
+
+  /**
    * A root admin's Re-settle of a Season slot finished (18.B): every OPEN finding naming the slot
    * that a Re-settle corrects, last seen before the Re-settle was asked for, resolves, one
    * statement per kind. One raised again while it ran stays open for the next Re-settle. Returns

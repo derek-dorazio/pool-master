@@ -51,7 +51,6 @@ export const PLAN_SETTINGS = defineSettingsGroup<PlanConfig>({
       EMAIL_YEAR_IN_REVIEW: LeaguePlan.PRO,
       EMAIL_LEAGUE_MEMBER_JOINED: LeaguePlan.PRO,
       CUP_STANDINGS: LeaguePlan.PRO,
-      CUP_CROWNING: LeaguePlan.PRO,
       CHAMPIONSHIP: LeaguePlan.PRO,
       TROPHY_SHELF: LeaguePlan.PRO,
       CUP_SETTINGS: LeaguePlan.PRO,

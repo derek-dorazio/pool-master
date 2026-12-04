@@ -2,7 +2,8 @@ import type { ContestDto, ContestResultSummaryDto } from '@/lib/api';
 import { CurrentContestList } from '@/features/contests/current-contest-list';
 import type { MyContestEntries } from '@/features/contests/use-contest-entries';
 import { SectionCard, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
-import { cupProgress, cupsOnShow, describeCupStanding } from '@/features/championships/cup-view';
+import { cupsOnShow, describeCupCrowning, describeCupStanding } from '@/features/championships/cup-view';
+import { CrownedCupBanners } from '@/features/championships/crowned-cup-banners';
 import { useSeasonCupsQuery } from '@/features/championships/use-cups-query';
 import { buildLeagueContestPath, buildLeaguePointsRacePath, buildLeagueTrophyCasePath } from './league-routing';
 import { describeRecentlyFinal } from './recently-final';
@@ -87,6 +88,7 @@ export function CupsCard({
   year: number;
 }) {
   const cupsQuery = useSeasonCupsQuery(leagueId, year);
+  const displayPreferences = useDisplayPreferences();
   const cups = cupsOnShow(cupsQuery.data ?? []);
   if (!cups.length) {
     return null;
@@ -98,16 +100,18 @@ export function CupsCard({
       testId="league-home-cups"
       title={`${year} cups`}
     >
+      <CrownedCupBanners cups={cups} />
       <SectionRows>
         {cups.slice(0, HOME_CUPS).map((cup) => {
-          const progress = cupProgress(cup);
+          const crowning = describeCupCrowning(cup, displayPreferences);
+          const standing = describeCupStanding(cup, { squadId: mySquadId, isViewer: true });
           return (
             <SectionRow
-              facts={`${describeCupStanding(cup, { squadId: mySquadId, isViewer: true })} · ${progress.final} of ${progress.total} final`}
+              facts={crowning ? `${standing} · ${crowning}` : standing}
               key={cup.id}
               name={cup.name}
               testId={`league-home-cup-${cup.id}`}
-              to={buildLeaguePointsRacePath(leagueCode, year, cup.sportLeagueId)}
+              to={buildLeaguePointsRacePath(leagueCode, year, cup.id)}
             />
           );
         })}

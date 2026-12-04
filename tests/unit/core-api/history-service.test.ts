@@ -25,6 +25,7 @@ import {
   HistorySquadRequiredError,
 } from '../../../packages/core-api/src/modules/history/service';
 import { InMemoryChampionship, buildTrophyContest } from '../../support/in-memory-championship';
+import { seasonCupDefinition } from '../../support/in-memory-cups';
 import { fakeLeagueRepo, fakeSquadRepo } from '../../support/repo-fakes';
 import { buildLeague } from '../../factories';
 import { CUP_CONTESTS_PROFILE, STANDARD_PROFILE, scoringOn } from '../../support/points-profiles';
@@ -350,7 +351,7 @@ describe('HistoryService (#837)', () => {
   });
 });
 
-/** A cup of `seasonYear`: its standings as [squad, position, points, trophy] and how many contests counted. */
+/** A Season Cup of `seasonYear`: its standings as [squad, position, points, trophy] and how many contests counted, on show once one has. */
 function cupView(
   sportLeagueName: string,
   seasonYear: number,
@@ -364,12 +365,18 @@ function cupView(
       leagueId: LEAGUE,
       seasonYear,
       sportLeagueId: `sl-${sportLeagueName}`,
+      cupDefinitionId: seasonCupDefinition(`sl-${sportLeagueName}`).id,
       status,
       crownedAt: status === CupStatus.CROWNED ? new Date(`${seasonYear}-12-01T00:00:00.000Z`) : null,
       crownedPointsProfileId: null,
       createdAt: new Date(`${seasonYear}-01-01T00:00:00.000Z`),
     },
+    definition: seasonCupDefinition(`sl-${sportLeagueName}`),
     sportLeagueName,
+    isShown: counted > 0,
+    isOver: status === CupStatus.CROWNED,
+    expectedCrowning: null,
+    isRecentlyCrowned: false,
     standings: rows.map(([standingSquad, position, points, trophy]): CupStandingView => ({
       squad: standingSquad,
       position,
@@ -409,7 +416,7 @@ describe('HistoryService summary (#837)', () => {
     });
   }
 
-  it('lists every year with a championship or a cup newest first, the current one so far, with champions and each cup\'s champions or leaders by sports league', async () => {
+  it('lists every year with a championship or a cup newest first, the current one so far, with champions and each cup on show\'s champions or leaders by sports league, leaving out a cup nothing has counted in', async () => {
     const service = buildSummary(
       [{ year: 2026, isOver: false, leaders: [EAGLES] }, { year: 2025, isOver: true, leaders: [EAGLES, BIRDIES] }],
       {
@@ -433,7 +440,7 @@ describe('HistoryService summary (#837)', () => {
       row.cups.map((cup) => [cup.view.sportLeagueName, cup.contestsCounted, cup.winners.map((winner) => winner.name)]),
     ])).toEqual([
       [2026, false, ['Eagles'], [['PGA Tour', 2, ['Bogeys']]]],
-      [2025, true, ['Birdies', 'Eagles'], [['LPGA Tour', 0, []], ['NFL', 2, ['Birdies']]]],
+      [2025, true, ['Birdies', 'Eagles'], [['NFL', 2, ['Birdies']]]],
       [2024, true, [], [['NFL', 2, ['Birdies']]]],
     ]);
   });

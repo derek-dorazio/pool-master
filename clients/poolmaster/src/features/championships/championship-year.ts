@@ -2,7 +2,7 @@ import { slotLabel } from '@poolmaster/shared/display-strings';
 import type { ChampionshipCalendarResponse } from '@/lib/api';
 import { type DisplayPreferences, formatDateDisplay } from '@/features/shared/ui';
 import { joinNames } from './cup-view';
-import { buildLeagueChampionshipsPath, buildLeagueTrophyCasePath } from '@/features/leagues/league-routing';
+import { buildLeagueChampionshipsPath, buildLeaguePointsRaceIndexPath, buildLeagueTrophyCasePath } from '@/features/leagues/league-routing';
 
 /** A year from the route, such as "2026"; null for anything else. */
 export function parseChampionshipYearParam(value: string | undefined): number | null {
@@ -46,7 +46,7 @@ export function championshipsYearTabPaths(leagueCode: string, year: number): Rec
   return {
     championship: buildLeagueChampionshipsPath(leagueCode, year),
     trophies: buildLeagueTrophyCasePath(leagueCode, year),
-    race: `${buildLeagueChampionshipsPath(leagueCode, year)}/race`,
+    race: buildLeaguePointsRaceIndexPath(leagueCode, year),
   };
 }
 

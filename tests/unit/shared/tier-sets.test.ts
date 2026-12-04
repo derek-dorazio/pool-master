@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { chooseTierSetSlot, chooseTierSetSlots, contestTierSetSlot, isTierSetEditable, SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode, TIER_SET_CONTEST_TYPES, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { choosePlayerSetSlots, duePlayerSetSlots, chooseTierSetSlot, chooseTierSetSlots, contestTierSetSlot, isTierSetEditable, SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode, tierSetContestTypes, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 
 const oneSlot = { templateId: 'tiered-one-slot', coverageMode: TemplateCoverageMode.ONE_SLOT };
 const allListed = { templateId: 'tiered-whole-playoffs', coverageMode: TemplateCoverageMode.ALL_LISTED };
@@ -77,9 +77,10 @@ describe('chooseTierSetSlots', () => {
   });
 });
 
-describe('TIER_SET_CONTEST_TYPES', () => {
-  it('names the tiered roster and the budget pick as the only contest types that pick from a tier set', () => {
-    expect([...TIER_SET_CONTEST_TYPES].sort()).toEqual([ContestType.BUDGET_PICK, ContestType.TIERED].sort());
+describe('tierSetContestTypes', () => {
+  it('names the tiered roster and the budget pick as the contest types that pick from a team set, and the Clutch Card as the one that picks from a player set', () => {
+    expect([...tierSetContestTypes(TierSetKind.FIELD)].sort()).toEqual([ContestType.BUDGET_PICK, ContestType.TIERED].sort());
+    expect(tierSetContestTypes(TierSetKind.PLAYER)).toEqual([ContestType.CLUTCH_CARD]);
   });
 });
 
@@ -121,5 +122,69 @@ describe('contestTierSetSlot', () => {
 
   it('falls back to the event\'s tier-set slot for a contest that covers no slot holding a set, and to none for an event with no slot', () => {
     expect([contestTierSetSlot(slots, ['def-r32']), contestTierSetSlot<typeof sweet16>([], ['def-s16'])]).toEqual([roundOf64, undefined]);
+  });
+});
+
+describe('choosePlayerSetSlots', () => {
+  const clutchFromSlot = { templateId: 'clutch-card', coverageMode: TemplateCoverageMode.FROM_SLOT };
+  const playerSlot = (key: string, playerSetTemplates: readonly TierSetTemplateListing[] = []) => ({ key, playerSetTemplates });
+
+  it('gives a player set to every slot a Clutch Card template may start at', () => {
+    const slots = [playerSlot('WILD_CARD', [clutchFromSlot]), playerSlot('DIVISIONAL', [clutchFromSlot]), playerSlot('CONFERENCE', [clutchFromSlot]), playerSlot('SUPER_BOWL', [clutchFromSlot])];
+
+    expect(choosePlayerSetSlots(slots)).toEqual(slots);
+  });
+
+  it('gives no slot a player set when no player-pick template lists one: unlike a team set, there is no fallback slot', () => {
+    expect(choosePlayerSetSlots([playerSlot('WILD_CARD'), playerSlot('DIVISIONAL')])).toEqual([]);
+  });
+
+  it('gives a whole-playoffs template only its first listed slot, which is the one its contest starts at', () => {
+    const wholePlayoffs = { templateId: 'clutch-card-whole', coverageMode: TemplateCoverageMode.ALL_LISTED };
+    const slots = [playerSlot('WILD_CARD', [wholePlayoffs]), playerSlot('DIVISIONAL', [wholePlayoffs])];
+
+    expect(choosePlayerSetSlots(slots)).toEqual([slots[0]]);
+  });
+});
+
+describe('duePlayerSetSlots', () => {
+  const playerSetSlot = (id: string, seasonSlotStatus: SeasonSlotStatus, holdsPlayerSet = true) => ({ id, seasonSlotId: `season-${id}`, seasonSlotStatus, holdsPlayerSet });
+  const released = { status: SportEventStatus.SCHEDULED };
+
+  it('makes a released event\'s first slot due its set at once: the teams entering it are the whole field', () => {
+    const slots = [playerSetSlot('wild-card', SeasonSlotStatus.SCHEDULED), playerSetSlot('divisional', SeasonSlotStatus.SCHEDULED)];
+
+    expect(duePlayerSetSlots(released, slots, new Set(), null)).toEqual([slots[0]]);
+  });
+
+  it('makes the slot after a completed one due its set once the ratings are as of that slot, and not the slot after that, whose entrants are not known yet', () => {
+    const slots = [playerSetSlot('wild-card', SeasonSlotStatus.COMPLETED), playerSetSlot('divisional', SeasonSlotStatus.SCHEDULED), playerSetSlot('conference', SeasonSlotStatus.SCHEDULED)];
+
+    expect(duePlayerSetSlots({ status: SportEventStatus.IN_PROGRESS }, slots, new Set(['wild-card']), 'season-wild-card')).toEqual([slots[1]]);
+  });
+
+  it('leaves the slot after a completed one unbuilt on ratings as of any other slot, or at a release: they predate the slot before', () => {
+    const slots = [playerSetSlot('wild-card', SeasonSlotStatus.COMPLETED), playerSetSlot('divisional', SeasonSlotStatus.SCHEDULED)];
+    const inProgress = { status: SportEventStatus.IN_PROGRESS };
+
+    expect([duePlayerSetSlots(inProgress, slots, new Set(['wild-card']), 'season-week-18'), duePlayerSetSlots(inProgress, slots, new Set(['wild-card']), null)]).toEqual([[], []]);
+  });
+
+  it('never makes a slot that holds a set due again: a set once built is kept', () => {
+    const slots = [playerSetSlot('wild-card', SeasonSlotStatus.SCHEDULED)];
+
+    expect(duePlayerSetSlots(released, slots, new Set(['wild-card']), null)).toEqual([]);
+  });
+
+  it('makes no slot due that has started, or that no player-pick template starts at', () => {
+    const slots = [playerSetSlot('wild-card', SeasonSlotStatus.IN_PROGRESS), playerSetSlot('divisional', SeasonSlotStatus.SCHEDULED, false)];
+
+    expect(duePlayerSetSlots(released, slots, new Set(), null)).toEqual([]);
+  });
+
+  it('makes no slot due while the event is a draft, or once it has finished or been cancelled', () => {
+    const slots = [playerSetSlot('wild-card', SeasonSlotStatus.SCHEDULED)];
+
+    expect([SportEventStatus.DRAFT, SportEventStatus.COMPLETED, SportEventStatus.CANCELLED].map((status) => duePlayerSetSlots({ status }, slots, new Set(), null))).toEqual([[], [], []]);
   });
 });

@@ -28,7 +28,8 @@ export function sendPlanFeatureNotIncluded(reply: FastifyReply, error: PlanFeatu
  * league has finished, also needs PAST_YEARS. Undefined reads the current year.
  */
 export interface PlanFeatureYearGate {
-  yearOf: (request: FastifyRequest) => number | undefined;
+  /** The year from the request itself, or read from the row it names (a cup's Season, #961). */
+  yearOf: (request: FastifyRequest) => number | undefined | Promise<number | undefined>;
   closedYears: Pick<LeagueChampionshipYearRepository, 'isClosed'>;
 }
 
@@ -72,7 +73,7 @@ export function requirePlanFeatures(
       }
       throw error;
     }
-    const year = options.year?.yearOf(request);
+    const year = await options.year?.yearOf(request);
     const readsClosedYear = year !== undefined && options.year !== undefined && await options.year.closedYears.isClosed({ leagueId, championshipYear: year });
     const missing = featuresNeeded(features, readsClosedYear).find((feature) => !has.has(feature));
     if (missing === undefined) {

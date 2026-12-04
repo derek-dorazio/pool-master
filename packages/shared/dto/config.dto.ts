@@ -240,7 +240,6 @@ export const PlanConfigSchema = z.object({
     EMAIL_YEAR_IN_REVIEW: featureStartsAt,
     EMAIL_LEAGUE_MEMBER_JOINED: featureStartsAt,
     CUP_STANDINGS: featureStartsAt,
-    CUP_CROWNING: featureStartsAt,
     CHAMPIONSHIP: featureStartsAt,
     TROPHY_SHELF: featureStartsAt,
     CUP_SETTINGS: featureStartsAt,

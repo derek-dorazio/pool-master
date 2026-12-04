@@ -660,6 +660,8 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       { type: 'SETTLE_SLOT_CONTESTS', payload: { seasonSlotId: expect.any(String), sportEventId: eventId, completed: true, settleAt: expect.any(String) } },
       // The completed slot moves its Season competition, whose phase can close the year (#2158).
       { type: 'REFRESH_SEASON_COMPETITION_STATUS', payload: { of: 'COMPETITION', sportLeagueId: expect.any(String), seasonCompetitionId: expect.any(String) } },
+      // The completed slot can be the last one a cup waits on (#2036).
+      { type: 'CROWN_DUE_CUPS', payload: { of: 'SEASON_SLOT', sportLeagueId: expect.any(String), seasonSlotId: expect.any(String) } },
     ]);
 
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());
@@ -691,6 +693,9 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       // the Season's championship years can close (#2158).
       { type: 'REFRESH_SEASON_COMPETITION_STATUS', status: 'SUCCEEDED' },
       { type: 'REFRESH_SEASON_PHASE_STATUS', status: 'SUCCEEDED' },
+      // The completed slot and the contest gone final each look for a cup due to crown (#2036).
+      { type: 'CROWN_DUE_CUPS', status: 'SUCCEEDED' },
+      { type: 'CROWN_DUE_CUPS', status: 'SUCCEEDED' },
     ]);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
   });
