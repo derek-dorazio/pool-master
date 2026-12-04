@@ -1,5 +1,6 @@
 import { enumLabel, profileWords, type ProfileWords } from '@poolmaster/shared/display-strings';
-import type { EventPageDto, EventPageOfferScoringProfileDto } from '@/lib/api';
+import type { EventPageDto, EventPageOfferDto, EventPageOfferScoringProfileDto } from '@/lib/api';
+import type { StartRequest } from '@/features/event-pages/start-path';
 
 /** One Clutch Card type on the page (#2507): a scoring profile, its formula and the leagues that use it. */
 export interface ClutchCardType {
@@ -21,7 +22,7 @@ function formulaTerm({ stat, points, perUnits }: EventPageOfferScoringProfileDto
 }
 
 /** A scoring profile's formula, its weights in the order the API gives them (never sorted or filtered here). */
-export function scoringFormula(weights: EventPageOfferScoringProfileDto['weights']): string {
+function scoringFormula(weights: EventPageOfferScoringProfileDto['weights']): string {
   return weights.map(formulaTerm).join(' + ');
 }
 
@@ -50,4 +51,18 @@ export function clutchCardTypes(pages: readonly EventPageDto[]): ClutchCardType[
     }
   }
   return [...byCode.values()];
+}
+
+/** A calendar page with one of its Clutch Card offers: the API lists only those offers, and only pages with one. */
+export interface CalendarEntry {
+  page: EventPageDto;
+  offer: EventPageOfferDto;
+}
+
+export function calendarEntries(pages: readonly EventPageDto[]): CalendarEntry[] {
+  return pages.flatMap((page) => page.offers.map((offer) => ({ page, offer })));
+}
+
+export function startRequest({ page, offer }: CalendarEntry): StartRequest {
+  return { sportUrlSegment: page.sportUrlSegment, sportLeagueUrlSegment: page.sportLeagueUrlSegment, urlSegment: page.urlSegment, templateId: offer.template.id };
 }

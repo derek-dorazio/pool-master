@@ -1,52 +1,19 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { Link } from 'react-router';
-import { ContestType, EventPageOfferState } from '@poolmaster/shared/domain';
-import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
+import { ContestType } from '@poolmaster/shared/domain';
 import { getLogger } from '@/lib/logger';
 import { FormatIllustration } from '@/features/contest-types/illustrations';
 import { FORMAT_GUIDES } from '@/features/contest-types/format-guides';
-import { eventPageCopy } from '@/features/event-pages/event-page-copy';
 import { LandingDisclaimer } from '@/features/event-pages/components/landing-disclaimer';
 import { LandingSection } from '@/features/event-pages/components/landing-section';
 import { StartButton } from '@/features/event-pages/components/start-button';
-import type { StartRequest } from '@/features/event-pages/start-path';
 import { useEventPagesQuery } from '@/features/event-pages/use-event-pages-query';
-import { Chip, Eyebrow, FaqList, formatDateDisplay, Heading, LinkButton, NumberedSteps, StickyActionBar, Text, Tile, useDisplayPreferences } from '@/features/shared/ui';
+import { Eyebrow, FaqList, Heading, LinkButton, NumberedSteps, StickyActionBar, Text } from '@/features/shared/ui';
 import { CLUTCH_CARD_COPY as COPY } from './clutch-card-copy';
-import { clutchCardTypes } from './clutch-card-types';
-
-/** A calendar page with one of its Clutch Card offers: the API lists only those offers, and only pages with one. */
-interface CalendarEntry {
-  page: EventPageDto;
-  offer: EventPageOfferDto;
-}
-
-function calendarEntries(pages: readonly EventPageDto[]): CalendarEntry[] {
-  return pages.flatMap((page) => page.offers.map((offer) => ({ page, offer })));
-}
-
-function startRequest({ page, offer }: CalendarEntry): StartRequest {
-  return { sportUrlSegment: page.sportUrlSegment, sportLeagueUrlSegment: page.sportLeagueUrlSegment, urlSegment: page.urlSegment, templateId: offer.template.id };
-}
-
-function CalendarTile({ entry }: { entry: CalendarEntry }) {
-  const displayPreferences = useDisplayPreferences();
-  const { page, offer } = entry;
-  const isOpen = offer.state === EventPageOfferState.OPEN;
-  const testId = `clutch-card-calendar-${page.urlSegment}`;
-  return (
-    <Link className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={testId} to={page.path}>
-      <Tile className={isOpen ? 'h-full space-y-2 border-primary' : 'h-full space-y-2 border-dashed'} padding="md" variant="interactive">
-        <Eyebrow tone="muted">{`${page.sportLeagueName} · ${formatDateDisplay(offer.nextSlot.startDate, displayPreferences)}`}</Eyebrow>
-        <Heading level={3} size="xl" variant="card">{eventPageCopy(page).name}</Heading>
-        <div className="flex flex-wrap gap-2">
-          <Chip data-testid={`${testId}-state`} tone={isOpen ? 'active' : undefined}>{isOpen ? COPY.calendar.open : COPY.calendar.notYet}</Chip>
-          <Chip data-testid={`${testId}-closes`}>{`${COPY.calendar.picksClose} ${formatDateDisplay(offer.closesAt, displayPreferences)}`}</Chip>
-        </div>
-      </Tile>
-    </Link>
-  );
-}
+import { ClutchCardCalendarSection } from './clutch-card-calendar-section';
+import { ClutchCardClosingSection } from './clutch-card-closing-section';
+import { calendarEntries, clutchCardTypes, startRequest } from './clutch-card-types';
+import { ClutchCardTypesSection } from './clutch-card-types-section';
+import { ClutchCardWhySection } from './clutch-card-why-section';
 
 /**
  * The Clutch Card page (`/play/clutch-card`, #2507): a contest-type page, not an event page. Its
@@ -95,41 +62,11 @@ export function ClutchCardPage() {
         <FormatIllustration className="hidden w-56 md:block" contestType={ContestType.CLUTCH_CARD} />
       </div>
 
-      {cardTypes.length > 0 ? (
-        <LandingSection eyebrow={COPY.cardTypes.eyebrow} id="card-types" intro={COPY.cardTypes.intro} testId="clutch-card-types" title={COPY.cardTypes.title}>
-          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-            {cardTypes.map((type) => (
-              <Tile className="space-y-2" data-testid={`clutch-card-type-${type.code}`} key={type.code} padding="md">
-                <Eyebrow tone="muted">{type.leagueNames.join(' · ')}</Eyebrow>
-                <Heading level={3} size="xl" variant="card">{type.words.name}</Heading>
-                <Text as="p" data-testid={`clutch-card-type-${type.code}-formula`} variant="strong" weight="semibold">{type.formula}</Text>
-                {type.words.description ? <Text as="p" variant="meta">{type.words.description}</Text> : null}
-              </Tile>
-            ))}
-          </div>
-        </LandingSection>
-      ) : null}
+      <ClutchCardTypesSection cardTypes={cardTypes} />
 
-      {entries.length > 0 ? (
-        <LandingSection eyebrow={COPY.calendar.eyebrow} intro={COPY.calendar.intro} testId="clutch-card-calendar" title={COPY.calendar.title}>
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {entries.map((entry) => <CalendarTile entry={entry} key={entry.offer.id} />)}
-          </div>
-        </LandingSection>
-      ) : (
-        <Text as="p" data-testid="clutch-card-no-cards" variant="meta">{COPY.noCards}</Text>
-      )}
+      <ClutchCardCalendarSection entries={entries} />
 
-      <LandingSection eyebrow={COPY.why.eyebrow} testId="clutch-card-why" title={COPY.why.title}>
-        <div className="grid gap-4 md:grid-cols-2">
-          {COPY.why.reasons.map((reason) => (
-            <Tile className="space-y-2" key={reason.title} padding="md">
-              <Heading level={3} size="lg" variant="card">{reason.title}</Heading>
-              <Text as="p" variant="meta">{reason.body}</Text>
-            </Tile>
-          ))}
-        </div>
-      </LandingSection>
+      <ClutchCardWhySection />
 
       <LandingSection eyebrow={COPY.howItPlays.eyebrow} intro={COPY.howItPlays.intro} testId="clutch-card-how-it-plays" title={COPY.howItPlays.title}>
         <NumberedSteps steps={guide.steps.map((step) => ({ title: step }))} />
@@ -139,11 +76,7 @@ export function ClutchCardPage() {
         <FaqList items={COPY.faq.items} testId="clutch-card-faq-item" />
       </LandingSection>
 
-      <Tile className="space-y-3 text-center" padding="lg">
-        <Heading level={2} variant="display">{COPY.closing.title}</Heading>
-        <Text as="p" size="base" variant="meta">{COPY.closing.question}</Text>
-        <div className="flex justify-center">{startAction('clutch-card-closing-start')}</div>
-      </Tile>
+      <ClutchCardClosingSection action={startAction('clutch-card-closing-start')} />
 
       <LandingDisclaimer testId="clutch-card-disclaimer">{COPY.disclaimer}</LandingDisclaimer>
 

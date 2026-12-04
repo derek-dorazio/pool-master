@@ -30,7 +30,7 @@ export const EventPageNextSlotDtoSchema = z.object({
 }).describe('The Season slot an offer is shown with (#2010): of its slot definition\'s Season slots, the one under way, or else the soonest upcoming that can still take the contest.');
 export type EventPageNextSlotDto = z.infer<typeof EventPageNextSlotDtoSchema>;
 
-export const EventPageOfferScoringProfileDtoSchema = z.object({
+const EventPageOfferScoringProfileDtoSchema = z.object({
   code: z.string().describe('The scoring profile\'s code. Its screen words are the display strings keyed by it (scoringProfile.<CODE>.name, .description).'),
   weights: z.array(PlatformScoringProfileWeightDtoSchema).describe('The stats it counts, in the profile\'s own order (the order a box score lists them). Show them in this order; never sort or filter them.'),
 }).describe('The composite an offer\'s contests score players by: the page\'s sport league\'s scoring profile, which a contest made now copies (#2507).');

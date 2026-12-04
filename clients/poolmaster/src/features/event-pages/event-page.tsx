@@ -129,7 +129,7 @@ function EventPageContent({ page }: { page: EventPageDto }) {
 }
 
 /** A page that ended, or an address with no page. */
-export function MovedPage() {
+function MovedPage() {
   return (
     <EmptyState
       action={<LinkButton to="/how-to-play">{EVENT_PAGE_ACTIONS.seeEveryWayToPlay}</LinkButton>}

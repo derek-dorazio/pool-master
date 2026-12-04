@@ -3,7 +3,7 @@ import { CLUTCH_CARD_COPY } from '@/features/clutch-card/clutch-card-copy';
 import { EVENT_PAGE_COPY, type EventPageCopy } from './event-page-copy';
 
 /** The Clutch Card page's address (#2507): a contest-type page, a route of the app's own. */
-export const CLUTCH_CARD_PAGE_PATH = '/play/clutch-card';
+const CLUTCH_CARD_PAGE_PATH = '/play/clutch-card';
 
 /** Where the preview images sit in `public/`, and so in each release. */
 export const LINK_PREVIEW_IMAGE_DIR = 'og';
@@ -53,14 +53,14 @@ function linkPreview(address: Pick<EventPageAddress, 'sportUrlSegment' | 'sportL
  * Every event page with its own copy gets a preview. A page without copy shares as the app does:
  * its link still opens, with no card.
  */
-export function eventPageLinkPreviews(): LinkPreview[] {
+function eventPageLinkPreviews(): LinkPreview[] {
   return Object.entries(EVENT_PAGE_COPY).flatMap(([sportUrlSegment, leagues]) =>
     Object.entries(leagues).flatMap(([sportLeagueUrlSegment, pages]) =>
       Object.entries(pages).map(([urlSegment, copy]) => linkPreview({ sportUrlSegment, sportLeagueUrlSegment, urlSegment }, copy))));
 }
 
 /** The Clutch Card page's preview (#1076, #2507): its tagline over the page's lede. */
-export function clutchCardLinkPreview(): LinkPreview {
+function clutchCardLinkPreview(): LinkPreview {
   return {
     path: CLUTCH_CARD_PAGE_PATH,
     sportAddressPath: null,

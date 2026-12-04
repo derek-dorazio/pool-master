@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { EventPageDto, EventPageOfferScoringProfileDto } from '@/lib/api';
 import { championshipWeekendFixture, offerFixture } from '@/features/event-pages/event-page-test-fixtures';
-import { clutchCardTypes, scoringFormula } from './clutch-card-types';
+import { clutchCardTypes } from './clutch-card-types';
 
 const REDZONE: EventPageOfferScoringProfileDto = {
   code: 'REDZONE',
@@ -20,9 +20,9 @@ function page(id: string, sportLeagueName: string, profile: EventPageOfferScorin
   return championshipWeekendFixture({ id, sportLeagueName, offers: [offerFixture(`clutch-${id}`, { scoringProfile: profile })] });
 }
 
-describe('scoringFormula', () => {
+describe('a card type\'s formula', () => {
   it('reads each weight in the API\'s order as its stat\'s name, times its points and divided by its units only when more than 1', () => {
-    expect(scoringFormula(REDZONE.weights)).toBe('4 × passing touchdowns + receptions + passing yards ÷ 25');
+    expect(clutchCardTypes([page('nfl', 'NFL', REDZONE)]).map((type) => type.formula)).toEqual(['4 × passing touchdowns + receptions + passing yards ÷ 25']);
   });
 });
 

@@ -22,7 +22,7 @@ function statPoints(points: number): string {
 }
 
 /** "2 passing touchdowns (12) · 290 passing yards (11.6)": undefined while no covered Game is played. */
-export function compositeStatLine(stats: readonly CompositeStat[]): string | undefined {
+function compositeStatLine(stats: readonly CompositeStat[]): string | undefined {
   if (stats.length === 0) return undefined;
   return stats.map(({ stat, value, points }) => `${String(value)} ${enumLabel('SportStat', stat).toLowerCase()} (${statPoints(points)})`).join(' · ');
 }
