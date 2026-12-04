@@ -748,7 +748,7 @@ describe('The seeded NFL league and its knockout templates', () => {
   it('seeds the NFL, which reseeds, with Straight up, Escalating and Full random draws, Full the default (#2164), and one pick-3 tiered and one pick-3 budget template (#2160), all on round values 1, 2, 4, 8 but Straight up\'s 1 a round', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       // The team roster templates; the NFL's Clutch Cards pick players, below.
-      where: { sportLeague: { sport: { sport: Sport.FOOTBALL } }, templateKey: { startsWith: 'nfl-' }, contestType: { in: ROSTER_CONTEST_TYPES.filter((contestType) => contestType !== ContestType.CLUTCH_CARD) } },
+      where: { sportLeague: { sport: { sport: Sport.FOOTBALL } }, templateKey: { startsWith: 'nfl-' }, contestType: { in: ROSTER_CONTEST_TYPES.filter((contestType) => !PLAYER_PICK_CONTEST_TYPES.includes(contestType)) } },
       include: { sportLeague: true },
       orderBy: [{ templateKey: 'asc' }],
     });
