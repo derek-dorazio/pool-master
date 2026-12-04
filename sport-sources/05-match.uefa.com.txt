@@ -1,0 +1,6 @@
+Source: https://match.uefa.com/v5/matches?competitionId=1&seasonYear=2026&fromDate=2026-04-27&toDate=2026-05-07&limit=20
+Final URL: https://match.uefa.com/v5/matches?competitionId=1&seasonYear=2026&fromDate=2026-04-27&toDate=2026-05-07&limit=20
+HTTP 404
+Fetched: 2026-12-04T08:55:50.990Z
+
+{"error":{"message":"null is not valid for offset","status":404,"title":"Not Found"}}
