@@ -232,6 +232,41 @@ describe('american-football-2026-nfl-playoffs-test.json', () => {
   });
 });
 
+type DataLeague = ReturnType<typeof readDataFile>['sportLeagues'][number];
+type DataEvent = DataLeague['events'][number];
+type DataBoxScore = NonNullable<DataEvent['boxScores']>[number];
+
+/** A box score's points, summed by each line's team. */
+function pointsByTeam(league: DataLeague, box: DataBoxScore): Record<string, number> {
+  const teamOf = new Map((league.rosterPlayers ?? []).map((player) => [player.key, player.team]));
+  return box.lines.reduce<Record<string, number>>((totals, line) => {
+    const team = expectDefined(teamOf.get(line.player));
+    return { ...totals, [team]: (totals[team] ?? 0) + (line.stats.POINTS ?? 0) };
+  }, {});
+}
+
+/** The score of a box score's Game, by team: the series' first-round teams carried along its bracket. */
+function scoreByTeam(event: DataEvent, box: DataBoxScore): Record<string, number> {
+  const matches = event.matches ?? [];
+  const teamsOf = new Map<string, Map<number, string>>();
+  const place = (round: number, match: number) => `${String(round)} ${String(match)}`;
+  for (const match of [...matches].sort((left, right) => left.roundNumber - right.roundNumber)) {
+    const seated = teamsOf.get(place(match.roundNumber, match.matchNumber)) ?? new Map<number, string>();
+    for (const side of match.sides) if (side.player !== null) seated.set(side.sideNumber, side.player);
+    teamsOf.set(place(match.roundNumber, match.matchNumber), seated);
+    const winner = match.result?.winnerSideNumber;
+    if (match.advancesTo && winner !== null && winner !== undefined) {
+      const next = teamsOf.get(place(match.advancesTo.roundNumber, match.advancesTo.matchNumber)) ?? new Map<number, string>();
+      next.set(match.advancesTo.sideNumber, expectDefined(seated.get(winner)));
+      teamsOf.set(place(match.advancesTo.roundNumber, match.advancesTo.matchNumber), next);
+    }
+  }
+  const match = expectDefined(matches.find((each) => each.roundNumber === box.roundNumber && each.matchNumber === box.matchNumber));
+  const game = expectDefined(match.games?.find((each) => each.gameNumber === box.gameNumber));
+  const seated = expectDefined(teamsOf.get(place(box.roundNumber, box.matchNumber)));
+  return Object.fromEntries(game.sides.map((side) => [expectDefined(seated.get(side.sideNumber)), side.score]));
+}
+
 describe('basketball-2026-nba-playoffs-test.json', () => {
   const file = readDataFile('basketball-2026-nba-playoffs-test.json');
   const [nba] = file.sportLeagues;
@@ -285,6 +320,7 @@ describe('basketball-2026-nba-playoffs-test.json', () => {
     const rostered = new Set((nba.rosterPlayers ?? []).map((player) => player.key));
     expect(boxScores.every((box) => box.lines.every((line) => rostered.has(line.player) && Object.keys(line.stats).length > 0))).toBe(true);
     expect(boxScores[15].lines.find((line) => line.player === 'nba-jalen-brunson')?.stats).toEqual({ POINTS: 45, REBOUNDS: 3, ASSISTS: 3 });
+    expect(boxScores.map((box) => pointsByTeam(nba, box))).toEqual(boxScores.map((box) => scoreByTeam(playoffs, box)));
   });
 });
 
@@ -313,6 +349,7 @@ describe('basketball-2026-wnba-playoffs-test.json', () => {
     ]);
     const rostered = new Set((wnba.rosterPlayers ?? []).map((player) => player.key));
     expect(boxScores.every((box) => box.lines.every((line) => rostered.has(line.player) && Object.keys(line.stats).length > 0))).toBe(true);
+    expect(boxScores.map((box) => pointsByTeam(wnba, box))).toEqual(boxScores.map((box) => scoreByTeam(playoffs, box)));
   });
 });
 

@@ -399,8 +399,8 @@ WNBA Finals). Load each with `mode` `apply` like any file. Because their envelop
 - **Dates rolled from the run** (*A few "Test-" events at a time* above), the tip-offs with them.
 - **Released** with automatic lifecycle off, the field tiered by odds (four tiers) and priced.
 - **The NBA's play-in winners seeded 7 and 8**: Philadelphia and Portland the 7 seeds, Orlando
-  and Phoenix the 8 seeds, in the field from the start. The play-in tournament is not a
-  single-elimination round of the playoffs, so the file has no games for it.
+  and Phoenix the 8 seeds, in the field from the start. This file does not load the play-in
+  tournament: it has no `PLAY_IN` slot and no games for it.
 - **Every Game, then the series result, entered as it is played**, round by round. The New York
   Knicks beat the San Antonio Spurs 4-1 in the NBA Finals; the Golden State Valkyries beat the
   Atlanta Dream 4-3 in the WNBA Finals.
