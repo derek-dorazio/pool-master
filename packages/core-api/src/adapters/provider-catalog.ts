@@ -21,10 +21,17 @@ export interface ProviderCatalog {
   findLeague(providerLeagueId: string): CatalogProviderLeague | undefined;
 }
 
+/**
+ * Module state, set once per process: the adapters that name a sync provider are built in more than
+ * fifty places from a Prisma client alone, and the rows are the same for every one of them in a
+ * task, so they read the one catalog rather than each being handed the store. `index.ts` sets it
+ * as the app starts; any other entry point that reads sport leagues or events (a script, a test
+ * app) must call `setProviderCatalog` first, or those reads throw.
+ */
 let catalog: ProviderCatalog | undefined;
 
 /** Sets the rows the reads take provider names from: the app's store at startup, a test's own store. */
-export function useProviderCatalog(rows: ProviderCatalog): void {
+export function setProviderCatalog(rows: ProviderCatalog): void {
   catalog = rows;
 }
 

@@ -21,15 +21,15 @@ describe('the provider rows sport league reads name their sync provider from', (
   });
 
   it('answers a provider league with its provider from the rows set', () => {
-    const { catalogProviderLeague, useProviderCatalog } = freshCatalog();
-    useProviderCatalog({ findLeague: (id) => (id === NFL.league.id ? NFL : undefined) });
+    const { catalogProviderLeague, setProviderCatalog } = freshCatalog();
+    setProviderCatalog({ findLeague: (id) => (id === NFL.league.id ? NFL : undefined) });
 
     expect(catalogProviderLeague(NFL.league.id)).toEqual(NFL);
   });
 
   it('refuses a provider league the rows do not hold', () => {
-    const { catalogProviderLeague, useProviderCatalog } = freshCatalog();
-    useProviderCatalog({ findLeague: () => undefined });
+    const { catalogProviderLeague, setProviderCatalog } = freshCatalog();
+    setProviderCatalog({ findLeague: () => undefined });
 
     expect(() => catalogProviderLeague('provider-league-unknown')).toThrow('Provider league provider-league-unknown is not among the provider rows this task holds.');
   });

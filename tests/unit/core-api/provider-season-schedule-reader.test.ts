@@ -7,7 +7,7 @@ import {
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import { asPrismaClient } from '../../support/prisma-double';
-import { useTestProviderCatalog } from '../../support/provider-catalog';
+import { setTestProviderCatalog } from '../../support/provider-catalog';
 
 function buildProviderEvent(overrides: Record<string, unknown> = {}) {
   return {
@@ -36,7 +36,7 @@ const SYNCED_PROVIDER = 'balldontlie';
 
 /** The provider leagues the rows the task holds list (#2063), each by its own id. */
 const providerLeagueOf = (code: string) => ({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE' as const, name: 'BALLDONTLIE' }, league: { id: `provider-league-${code}`, code, name: code.toUpperCase(), statCorrectionHours: 120 } });
-beforeEach(() => useTestProviderCatalog(providerLeagueOf('pga'), providerLeagueOf('nfl')));
+beforeEach(() => setTestProviderCatalog(providerLeagueOf('pga'), providerLeagueOf('nfl')));
 
 /** A sport league row read with its selected provider mapping, as the service reads it; null code: not synced. */
 function leagueRow(providerLeagueCode: string | null, extra: Record<string, unknown> = {}) {

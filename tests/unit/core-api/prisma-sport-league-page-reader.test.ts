@@ -22,13 +22,13 @@ import {
 } from '@poolmaster/shared/domain';
 import { PrismaSportLeaguePageReader } from '../../../packages/core-api/src/adapters/prisma-sport-league-page-reader';
 import { asPrismaClient } from '../../support/prisma-double';
-import { useTestProviderCatalog } from '../../support/provider-catalog';
+import { setTestProviderCatalog } from '../../support/provider-catalog';
 
 const NOW = new Date('2027-04-15T12:00:00.000Z');
 const at = (iso: string) => new Date(iso);
 
 const SYNCED_TO_BALLDONTLIE = { providerLeagueId: 'provider-league-pga' };
-beforeEach(() => useTestProviderCatalog({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE' }, league: { id: 'provider-league-pga', code: 'pga', name: 'PGA TOUR', statCorrectionHours: 120 } }));
+beforeEach(() => setTestProviderCatalog({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE' }, league: { id: 'provider-league-pga', code: 'pga', name: 'PGA TOUR', statCorrectionHours: 120 } }));
 const LEAGUE_ROW = {
   id: 'tour', isActive: true, selectedProviderMapping: SYNCED_TO_BALLDONTLIE, autoReleaseDaysBeforeStart: 7, sport: { sport: Sport.GOLF },
   platformTierProfile: { sources: [{ basis: 'ODDS' }, { basis: 'SEED' }] },

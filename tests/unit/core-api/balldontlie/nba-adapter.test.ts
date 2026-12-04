@@ -8,7 +8,7 @@ import { nbaGames, nbaPlayInGames, nbaRoutes } from '../../../support/balldontli
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
 import { playIn, mappedSeasonTypes } from '../../../support/provider-places';
-import { useTestProviderCatalog } from '../../../support/provider-catalog';
+import { setTestProviderCatalog } from '../../../support/provider-catalog';
 
 /**
  * The adapter's NBA playoffs reads against a fake BALLDONTLIE that checks every request it
@@ -275,7 +275,7 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
   it('imports into a sport league synced to the BALLDONTLIE nba league only the playoffs of the provider season it is asked for', async () => {
     const harness = setup();
     restore = harness.restore;
-    useTestProviderCatalog({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE' }, league: { id: 'provider-league', code: 'nba', name: 'NBA', statCorrectionHours: 120 } });
+    setTestProviderCatalog({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE' }, league: { id: 'provider-league', code: 'nba', name: 'NBA', statCorrectionHours: 120 } });
     const league = {
       id: 'league', name: 'NBA Playoffs', sport: { sport: Sport.BASKETBALL },
       selectedProviderMapping: { id: 'mapping', providerLeagueId: 'provider-league' },
