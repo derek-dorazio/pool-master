@@ -117,6 +117,10 @@ ALTER TABLE "sport_league_season_competitions" ADD COLUMN "first_game_at" TIMEST
 -- Tournament. The last regular week must end before the league's first postseason or conference
 -- tournament window (a reference-data test). The women's `/games` marks no postseason, so for its
 -- games that bound is the only thing that keeps a tournament game out of a week.
+-- The sync now reads both leagues' regular seasons.
+UPDATE "sport_league_phases" SET "is_synced" = true, "updated_at" = now()
+WHERE "sport_league_id" IN ('4d18eb42-0049-425e-a8f2-2122324123fc', 'ec248e1f-4468-4ecf-a9cf-51e02eebbf46') AND "phase" = 'REGULAR';
+
 INSERT INTO "sport_league_competition_slots" (
   "sport_league_id", "sport_league_competition_id", "key", "slot_kind", "week_number", "name", "awards_trophy",
   "squares_eligible", "series_format", "series_games", "pairing", "match_format", "can_end_tied", "period_unit",
