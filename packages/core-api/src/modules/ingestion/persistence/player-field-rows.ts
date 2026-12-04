@@ -9,7 +9,7 @@
 import { SportEventParticipantStatus, type PrismaClient } from '@prisma/client';
 import { PLAYER_PICK_CONTEST_TYPES } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from '../../../adapters/prisma-background-job-repository';
-import { forgettingReads, ReadMemoKey } from '../../../core/request-read-memo';
+import { forgettingFieldRows } from '../../../adapters/field-rows';
 import { DomainEventType } from '../../domain-events/domain-event';
 import type { DomainEvents } from '../../domain-events/domain-events';
 
@@ -85,7 +85,7 @@ export async function writePlayerFieldRows(
   const moved = [...movedIdsByTeamRowId.values()].reduce((sum, ids) => sum + ids.length, 0);
   if (toCreate.length === 0 && moved === 0 && toWithdraw.length === 0) return NOTHING;
   const followUps = await domainEvents.collect({ type: DomainEventType.PLAYER_FIELD_ROWS_WRITTEN, sportLeagueId, sportEventId });
-  await forgettingReads([ReadMemoKey.sportEventFieldRows, ReadMemoKey.sportEventFieldResults], () => prisma.$transaction([
+  await forgettingFieldRows(() => prisma.$transaction([
     ...(toCreate.length === 0 ? [] : [prisma.sportEventParticipant.createMany({
       data: toCreate.map(([participantId, teamSportEventParticipantId]) => ({ sportEventId, participantId, teamSportEventParticipantId })),
     })]),

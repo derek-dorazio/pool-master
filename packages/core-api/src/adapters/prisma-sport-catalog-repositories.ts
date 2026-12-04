@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
-import { FIELD_ROWS } from './field-rows';
+import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
 import { calendarWeekOf, dateWindowOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import type {
   PriceAssignment,
@@ -1212,11 +1212,6 @@ async function readFieldRows(db: Db, sportEventIds: readonly string[]) {
     return new Map(ids.map((id) => [id, rows.filter((row) => row.sportEventId === id)]));
   });
   return [...byEvent.keys()].sort().flatMap((id) => byEvent.get(id) ?? []);
-}
-
-/** A write of field rows, then the request's remembered field rows and field results forgotten (#2371). */
-function forgettingFieldRows<T>(write: () => Promise<T>): Promise<T> {
-  return forgettingReads([ReadMemoKey.sportEventFieldRows, ReadMemoKey.sportEventFieldResults], write);
 }
 
 export class PrismaSportEventParticipantRepository implements SportEventParticipantRepository {

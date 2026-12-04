@@ -31,13 +31,12 @@ import type { EventFieldCache } from '../../events/event-field-cache';
 import type { CdnInvalidator } from '../../../core/cdn-invalidator';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
 import { backgroundJobsInsert, insertBackgroundJobs } from '../../../adapters/prisma-background-job-repository';
-import { forgettingReads, ReadMemoKey } from '../../../core/request-read-memo';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 import { PublicReadPath } from '../../../core/public-cache';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { writeSeasonTeams } from './season-teams';
 import { writePlayerFieldRows } from './player-field-rows';
-import { FIELD_ROWS } from '../../../adapters/field-rows';
+import { FIELD_ROWS, forgettingFieldRows } from '../../../adapters/field-rows';
 
 interface PersistenceDiagnosticsResult<T> {
   count: number;
@@ -484,7 +483,7 @@ export class IngestionPersistence {
     if (toCreate.length > 0 || toUpdate.length > 0 || unlisted.length > 0) {
       // The field changed, so what follows it (the boards' rebuild, #1466) is written with it.
       const rebuild = await this.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
-      const [created] = await forgettingReads([ReadMemoKey.sportEventFieldRows, ReadMemoKey.sportEventFieldResults], () => this.prisma.$transaction([
+      const [created] = await forgettingFieldRows(() => this.prisma.$transaction([
         this.prisma.sportEventParticipant.createManyAndReturn({
           data: toCreate.map((plan) => ({ sportEventId, participantId: plan.participantId, ...plan.data })),
           select: { id: true, participantId: true },
