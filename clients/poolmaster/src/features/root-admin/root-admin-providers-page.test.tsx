@@ -359,6 +359,34 @@ describe('RootAdminProvidersPage', () => {
     expect(mocks.updateIngestionSchedule).not.toHaveBeenCalled();
   });
 
+  it('shows a Season lead the API refuses in the form, which stays open, and Cancel goes back to the view unsaved', async () => {
+    seed();
+    mocks.updateIngestionSchedule.mockResolvedValue({ error: { error: { code: 'VALIDATION_ERROR', message: 'Too many days' } } });
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-season-lead-open'));
+    await userEvent.click(await screen.findByTestId('root-admin-season-lead-dialog-edit'));
+    const days = screen.getByTestId('root-admin-season-lead-dialog-days');
+    await userEvent.clear(days);
+    await userEvent.type(days, '61');
+    await userEvent.click(screen.getByTestId('root-admin-season-lead-dialog-save'));
+
+    expect(await screen.findByText('Save failed')).toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-season-lead-dialog-days')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByTestId('root-admin-season-lead-dialog-lead')).toHaveTextContent('14 days before a Season starts');
+  });
+
+  it('closes the Season lead on Escape', async () => {
+    seed();
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-season-lead-open'));
+    expect(await screen.findByTestId('root-admin-season-lead-dialog-lead')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('root-admin-season-lead-dialog-lead')).not.toBeInTheDocument());
+  });
+
   it('opens a sync in view with who last changed the schedule, then Edit saves only that sync\'s two intervals and comes back to the view', async () => {
     seed();
     mocks.updateIngestionSchedule.mockResolvedValue({ data: { ...SCHEDULE_READ, EVENTS: { enabled: true, intervals: seasonal({ intervalMinutes: 120 }, { intervalMinutes: 1440 }), runs: true, switchable: true } } });
