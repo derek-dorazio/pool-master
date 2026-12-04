@@ -123,7 +123,7 @@ function primeViewer(
   listChampionshipYearsMock.mockResolvedValue(apiSuccess({ years: [{ year: 2026, isOver: false, leaders: [] }, { year: 2024, isOver: true, leaders: [] }] }));
   getChampionshipCalendarMock.mockResolvedValue(apiSuccess(buildChampionshipCalendar()));
   listChampionshipProfilesMock.mockResolvedValue(apiSuccess(buildChampionshipProfiles()));
-  listCupSeasonsMock.mockResolvedValue(apiSuccess({ seasonYears: [2026, 2025] }));
+  listCupSeasonsMock.mockResolvedValue(apiSuccess({ championshipYears: [2026, 2025] }));
   getChampionshipMock.mockResolvedValue(apiSuccess({ championship }));
   listContestResultsMock.mockResolvedValue(apiSuccess({ contests: YEAR_CONTESTS }));
   getYearReviewMock.mockResolvedValue(apiSuccess({ yearReview: { year: 2025, status: 'NOTHING_TO_SEND', sentAt: null, sentByName: null } }));
@@ -165,7 +165,7 @@ const CROWNED_NFL_CUP = buildCup({
 /** Last season's PGA Tour cup: every contest final, not yet crowned. */
 const PAST_PGA_CUP = buildCup({
   ...buildRunningCup(),
-  seasonYear: 2025,
+  championshipYear: 2025,
   name: '2025 PGA Tour Cup',
   isOver: true,
   expectedCrowningAt: null,
@@ -176,7 +176,7 @@ const PAST_PGA_CUP = buildCup({
 /** Last season's NFL cup, its playoffs still live in the new year. */
 const PAST_NFL_CUP_STILL_LIVE = buildCup({
   ...NFL_CUP,
-  seasonYear: 2025,
+  championshipYear: 2025,
   name: '2025 NFL Cup',
   contests: [...NFL_CUP.contests, buildCupContest({ contestId: 'nfl-3', name: 'Playoff Picks', status: 'ACTIVE', count: 'NOT_FINAL', completedAt: null })],
 });

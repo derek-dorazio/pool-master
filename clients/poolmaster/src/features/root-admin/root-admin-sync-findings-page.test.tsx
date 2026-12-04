@@ -196,7 +196,7 @@ describe('RootAdminSyncFindingsPage', () => {
   it('names the cup a cup finding is about, by its year, its name and its league, and shows no Cup line otherwise', async () => {
     const waiting = finding({
       id: 'finding-1', kind: 'CUP_WAITING_ON_CONTEST', providerValue: null, providerValueName: null, provider: null, actions: ['RESOLVE', 'WAIVE'],
-      cup: { id: 'cup-1', leagueName: 'Office Golfers', seasonYear: 2026, nameKind: 'MAJORS', properName: null },
+      cup: { id: 'cup-1', leagueName: 'Office Golfers', championshipYear: 2026, nameKind: 'MAJORS', properName: null },
     });
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [waiting, WEBHOOK] } });
     mocks.getProviderSyncFinding.mockResolvedValue({ data: { finding: waiting } });

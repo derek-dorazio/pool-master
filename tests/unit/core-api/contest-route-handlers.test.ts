@@ -101,7 +101,7 @@ describe('contest read handlers', () => {
     }] });
     expect(fake.findCurrentSlotIds).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
     expect(fake.findContestStarts).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
-    expect(fake.findLiveProgress).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
+    expect(fake.findLiveProgress).toHaveBeenCalledWith([contest]);
   });
 
   it('lists the years a league finished contests in, and the caller\'s own entries in it', async () => {
