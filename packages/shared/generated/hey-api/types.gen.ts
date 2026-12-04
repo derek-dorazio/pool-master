@@ -11194,6 +11194,10 @@ export type SportEventContestOpeningDto = {
      */
     opening: 'OPEN' | 'NOT_YET' | 'CLOSED';
     /**
+     * Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.
+     */
+    tierSetKind: 'FIELD' | 'PLAYER' | null;
+    /**
      * Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
      */
     reason: 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'BRACKET_NOT_SET' | 'PICKS_NOT_TIERED' | 'EVENT_STARTED' | 'NO_GAME_LEFT' | null;
@@ -11527,6 +11531,10 @@ export type SportEventDto = {
          * OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
          */
         opening: 'OPEN' | 'NOT_YET' | 'CLOSED';
+        /**
+         * Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.
+         */
+        tierSetKind: 'FIELD' | 'PLAYER' | null;
         /**
          * Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
          */
@@ -12188,6 +12196,10 @@ export type SportEventListResponse = {
              */
             opening: 'OPEN' | 'NOT_YET' | 'CLOSED';
             /**
+             * Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.
+             */
+            tierSetKind: 'FIELD' | 'PLAYER' | null;
+            /**
              * Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
              */
             reason: 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'BRACKET_NOT_SET' | 'PICKS_NOT_TIERED' | 'EVENT_STARTED' | 'NO_GAME_LEFT' | null;
@@ -12822,6 +12834,10 @@ export type SportEventResponse = {
              * OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself.
              */
             opening: 'OPEN' | 'NOT_YET' | 'CLOSED';
+            /**
+             * Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.
+             */
+            tierSetKind: 'FIELD' | 'PLAYER' | null;
             /**
              * Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
              */
@@ -15955,6 +15971,10 @@ export type ContestManagementDetailDto = {
         }>;
     }>;
     /**
+     * Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type.
+     */
+    picksByTier: boolean;
+    /**
      * Contest display name.
      */
     name: string;
@@ -16904,6 +16924,10 @@ export type ContestManagementResponse = {
                 countedScoresDefault: number;
             }>;
         }>;
+        /**
+         * Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type.
+         */
+        picksByTier: boolean;
         /**
          * Contest display name.
          */

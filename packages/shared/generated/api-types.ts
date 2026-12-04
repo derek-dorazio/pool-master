@@ -12840,6 +12840,11 @@ export interface components {
              */
             opening: "OPEN" | "NOT_YET" | "CLOSED";
             /**
+             * @description Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.
+             * @enum {string|null}
+             */
+            tierSetKind: "FIELD" | "PLAYER" | null;
+            /**
              * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
              * @enum {string|null}
              */
@@ -13086,6 +13091,11 @@ export interface components {
                  * @enum {string}
                  */
                 opening: "OPEN" | "NOT_YET" | "CLOSED";
+                /**
+                 * @description Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.
+                 * @enum {string|null}
+                 */
+                tierSetKind: "FIELD" | "PLAYER" | null;
                 /**
                  * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
                  * @enum {string|null}
@@ -13609,6 +13619,11 @@ export interface components {
                      */
                     opening: "OPEN" | "NOT_YET" | "CLOSED";
                     /**
+                     * @description Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.
+                     * @enum {string|null}
+                     */
+                    tierSetKind: "FIELD" | "PLAYER" | null;
+                    /**
                      * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
                      * @enum {string|null}
                      */
@@ -14109,6 +14124,11 @@ export interface components {
                      * @enum {string}
                      */
                     opening: "OPEN" | "NOT_YET" | "CLOSED";
+                    /**
+                     * @description Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.
+                     * @enum {string|null}
+                     */
+                    tierSetKind: "FIELD" | "PLAYER" | null;
                     /**
                      * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
                      * @enum {string|null}
@@ -16455,6 +16475,8 @@ export interface components {
                     countedScoresDefault: number;
                 }[];
             }[];
+            /** @description Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type. */
+            picksByTier: boolean;
             /** @description Contest display name. */
             name: string;
             /** @enum {string} */
@@ -17078,6 +17100,8 @@ export interface components {
                         countedScoresDefault: number;
                     }[];
                 }[];
+                /** @description Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type. */
+                picksByTier: boolean;
                 /** @description Contest display name. */
                 name: string;
                 /** @enum {string} */

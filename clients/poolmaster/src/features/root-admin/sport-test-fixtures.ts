@@ -71,9 +71,9 @@ export function sportEventFixture(overrides: Partial<SportEventDto> = {}): Sport
     readinessReasons: ['EVENT_NOT_RELEASED', 'FIELD_NOT_LOADED'],
     contestEligible: false,
     contestOpenings: [
-      { contestType: 'TIERED', opening: 'NOT_YET', reason: 'EVENT_NOT_RELEASED' },
-      { contestType: 'BUDGET_PICK', opening: 'NOT_YET', reason: 'EVENT_NOT_RELEASED' },
-      { contestType: 'RANDOM_DRAW', opening: 'NOT_YET', reason: 'EVENT_NOT_RELEASED' },
+      { contestType: 'TIERED', opening: 'NOT_YET', tierSetKind: 'FIELD', reason: 'EVENT_NOT_RELEASED' },
+      { contestType: 'BUDGET_PICK', opening: 'NOT_YET', tierSetKind: 'FIELD', reason: 'EVENT_NOT_RELEASED' },
+      { contestType: 'RANDOM_DRAW', opening: 'NOT_YET', tierSetKind: null, reason: 'EVENT_NOT_RELEASED' },
     ],
     tiersLocked: false,
     // The event's one slot holds its tier set, locked with the event's own tiers.

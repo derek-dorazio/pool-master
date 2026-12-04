@@ -8,7 +8,6 @@ import {
   type SportNoun,
   ScoringDefinition,
   TierSetKind,
-  tierSetKindOf,
 } from '@poolmaster/shared/domain';
 import { hasWebEntryScreen, type WebEnterableContestType } from '../contest-entry-screens';
 import { CONTEST_RULES_FORM_SHAPE } from '../contest-rules-form';
@@ -71,12 +70,14 @@ export function formatChoicesFor(contestTypes: readonly ContestType[]) {
 }
 
 /**
- * The tiers a new contest of `contestType` picks from on `event` (#2054): a Clutch Card's are the
- * player set the API lists for the slot it starts at (`tierSetKindOf`), with that set's picks per
- * tier; any other type's are the event's own tier-set slot's. None until the set is listed.
+ * The tiers a new contest of `contestType` picks from on `event` (#2054): where the event's opening
+ * row for the type says it picks from a player set (`tierSetKind`), the player set the API lists for
+ * the slot it starts at, with that set's picks per tier; any other type's are the event's own
+ * tier-set slot's. None until the set is listed.
  */
 export function pickSetOf(event: SportEventDto, contestType: ContestType, startingSlotId: string | null): { tierCount: number; tieredRosterChoices: SportEventDto['tieredRosterChoices'] } {
-  if (tierSetKindOf(contestType) !== TierSetKind.PLAYER) {
+  const opening = event.contestOpenings.find((row) => row.contestType === contestType);
+  if (opening?.tierSetKind !== TierSetKind.PLAYER) {
     return { tierCount: event.tierCount, tieredRosterChoices: event.tieredRosterChoices };
   }
   const set = event.tierSets.find((each) => each.setKind === TierSetKind.PLAYER && each.seasonSlotId === startingSlotId);

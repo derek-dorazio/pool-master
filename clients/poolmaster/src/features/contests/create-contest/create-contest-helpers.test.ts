@@ -1,4 +1,4 @@
-import { ContestType, Sport, TierSetKind } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestType, Sport, TierSetKind } from '@poolmaster/shared/domain';
 import { sportContestTypes } from '@/test/sport-play';
 import { describe, expect, it } from 'vitest';
 import type { ContestConfigTemplateDto } from '@/lib/api';
@@ -51,11 +51,15 @@ describe('the Clutch Card on create', () => {
     expect(choices[1]?.describe({ one: 'team', many: 'teams' })).toMatch(/one player from each tier/);
   });
 
-  it('reads a Clutch Card\'s tiers and picks per tier from the player set of the slot it starts at, and a tiered contest\'s from the event\'s own tier-set slot', () => {
+  it('reads a Clutch Card\'s tiers and picks per tier from the player set of the slot it starts at, as its opening row names, and a tiered contest\'s from the event\'s own tier-set slot', () => {
     const choice = { picksPerTier: 1, rosterSize: 4, countedScoresDefault: 4 };
     const event = sportEventFixture({
       tierCount: 6,
       tieredRosterChoices: [],
+      contestOpenings: [
+        { contestType: ContestType.TIERED, opening: ContestOpening.OPEN, tierSetKind: TierSetKind.FIELD, reason: null },
+        { contestType: ContestType.CLUTCH_CARD, opening: ContestOpening.OPEN, tierSetKind: TierSetKind.PLAYER, reason: null },
+      ],
       tierSets: [
         tierSetFixture({ seasonSlotId: 'slot-1' }),
         tierSetFixture({ seasonSlotId: 'slot-1', setKind: TierSetKind.PLAYER, isTierSetSlot: false, tierCount: 5, tieredRosterChoices: [] }),
