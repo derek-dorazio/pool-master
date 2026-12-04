@@ -627,7 +627,7 @@ describe('sport data bracket', () => {
   it('reads a team and a roster player carrying the same feed id, since the provider numbers teams and players apart, and refuses it on two roster players', () => {
     const shared = boxScoreTestSeed();
     const [duke, vermont] = shared.sportLeagues[0].rosterPlayers as Array<{ feedIds: Record<string, string> }>;
-    Object.assign(shared.sportLeagues[0].players[0], { feedIds: duke.feedIds });
+    Object.assign((shared.sportLeagues[0] as unknown as { players: object[] }).players[0], { feedIds: duke.feedIds });
     expect(problemsOf(shared)).toEqual([]);
 
     vermont.feedIds = duke.feedIds;
