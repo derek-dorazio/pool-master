@@ -10,7 +10,7 @@ import type {
   UpdateLeaguePlanRequest,
 } from '@poolmaster/shared/dto';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
-import type { LeaguePlanService } from '../plans/league-plan-service';
+import { leagueGiftEndsAt, type LeaguePlanService } from '../plans/league-plan-service';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
 import { sendPlanFeatureNotIncluded } from '../plans/plan-feature-gate';
 import { toLeagueDto } from '../../mappers/leagues.mapper';
@@ -38,7 +38,7 @@ export function createLeagueHandlers(
 ) {
   /** A league as the API returns it, with what its plan allows under the current plan settings. */
   const leagueDto = (league: League, counts: LeagueActivityCounts) =>
-    toLeagueDto(league, planEntitlements.forPlan(league.plan), counts);
+    toLeagueDto(league, planEntitlements.forPlan(league.plan), counts, leagueGiftEndsAt(league, new Date()));
   /** A league a write just changed, with its counts read back rather than left at zero (#1208). */
   const changedLeagueDto = async (league: League) =>
     leagueDto(league, await leagueService.countActivityFor(league.id));

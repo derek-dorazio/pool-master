@@ -29,6 +29,7 @@ type LeagueFixture = Pick<
   | 'hallOfLameVisible'
   | 'planEntitlements'
   | 'planRenewsAt'
+  | 'giftEndsAt'
   | 'mutedSportLeagueIds'
   | 'eventEmailDelivery'
 >;
@@ -136,6 +137,7 @@ const baseLeague: LeagueFixture = {
   hallOfLameVisible: true,
   planEntitlements: buildPlanEntitlements(),
   planRenewsAt: '2027-04-24T00:00:00.000Z',
+  giftEndsAt: '2027-04-24T00:00:00.000Z',
   mutedSportLeagueIds: [],
   eventEmailDelivery: 'PER_EVENT',
 };

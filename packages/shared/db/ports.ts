@@ -16,7 +16,6 @@ import type {
   ContestEntryStatus,
   League,
   LeaguePlan,
-  LeaguePlanChangeReason,
   LeagueInvitation,
   LeagueMembership,
   LeagueRole,
@@ -152,13 +151,6 @@ export interface LeagueSearchFilters {
   isActive?: boolean;
 }
 
-/** One logged move of a league to another plan (#945), with why it moved (#1032). */
-export interface LeaguePlanChange {
-  fromPlan: LeaguePlan;
-  toPlan: LeaguePlan;
-  changeReason: LeaguePlanChangeReason;
-}
-
 /**
  * What a league update may change. The league code is its web address and never changes after
  * creation (the create dialog says so), so it is left out, as are the identity and timestamps.
@@ -208,18 +200,15 @@ export interface LeagueRepository {
 
   /**
    * Moves the league's renewal date out to `change.renewsAt` and logs who moved it from which
-   * date (#986), in one transaction. A date already at or past `renewsAt` is left alone and
-   * nothing is logged, so an extension never shortens a gift. With `restorePlan`, a league still on
-   * its `fromPlan` also moves to its `toPlan`, logged as a plan change by `changedById` (#1026).
-   * Returns null for a missing league.
+   * date (#986), in one transaction. A date already at or past `renewsAt` is left alone and no
+   * date move is logged, so an extension never shortens a gift. A league below `giftPlan` moves up
+   * to it either way, logged as a GIFT_RESTORED plan change by `changedById` (#1026, #2417); one at
+   * or above it keeps its plan. Returns null for a missing league.
    */
   extendPlanRenewal(
     leagueId: string,
-    change: { renewsAt: Date; changedById: string; restorePlan?: { fromPlan: LeaguePlan; toPlan: LeaguePlan } },
+    change: { renewsAt: Date; changedById: string; giftPlan: LeaguePlan },
   ): Promise<League | null>;
-
-  /** The league's latest plan change, or null when its plan never changed. */
-  findLastPlanChange(leagueId: string): Promise<LeaguePlanChange | null>;
 
   /**
    * The same for every league whose gift still runs at `change.now` (its renewal date is later),

@@ -144,7 +144,7 @@ describe('PlanPreviewNotices', () => {
   it('starts the reminders over for the new date when the preview period is extended', async () => {
     const { service } = notices();
     await service.queueDue(overnight('04-17'));
-    await world.leagues.extendPlanRenewal(league.id, { renewsAt: new Date('2027-10-24T18:30:00.000Z'), changedById: commissioner.id });
+    await world.leagues.extendPlanRenewal(league.id, { renewsAt: new Date('2027-10-24T18:30:00.000Z'), changedById: commissioner.id, giftPlan: LeaguePlan.PREMIUM });
 
     await service.queueDue(overnight('04-23'));
     await service.queueDue(new Date('2027-09-24T07:00:00.000Z'));

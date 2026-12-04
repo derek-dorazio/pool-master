@@ -15,7 +15,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository } from '@poolmaster/shared/db';
-import { LeaguePlan, LeaguePlanChangeReason, type League } from '@poolmaster/shared/domain';
+import { giftEndsAt, LeaguePlan, type League } from '@poolmaster/shared/domain';
 import { LeagueNotFoundError, LeagueOperationError } from '../leagues/service';
 import type { PlanEntitlementsService } from './plan-entitlements-service';
 
@@ -31,8 +31,16 @@ export const PREMIUM_PREVIEW_PERIOD_MONTHS = 6;
  */
 export const PREVIEW_PLAN: LeaguePlan = LeaguePlan.PREMIUM;
 
+/**
+ * When the league's gift ends, while it still runs, else null (#2417): its renewal date is ahead
+ * and it is on the gift plan. Customers and the league read both answer from here.
+ */
+export function leagueGiftEndsAt(league: Pick<League, 'plan' | 'planRenewsAt'>, now: Date): Date | null {
+  return giftEndsAt(league, PREVIEW_PLAN, now);
+}
+
 export interface LeaguePlanServiceDeps {
-  leagues: Pick<LeagueRepository, 'findById' | 'changePlan' | 'extendPlanRenewal' | 'extendRunningPlanRenewals' | 'moveEndedPlansToFree' | 'findLastPlanChange'>;
+  leagues: Pick<LeagueRepository, 'findById' | 'changePlan' | 'extendPlanRenewal' | 'extendRunningPlanRenewals' | 'moveEndedPlansToFree'>;
   planEntitlements: Pick<PlanEntitlementsService, 'forPlan'>;
   logger?: FastifyBaseLogger;
   now?: () => Date;
@@ -89,18 +97,14 @@ export class LeaguePlanService {
 
   /**
    * Moves one league's renewal date out to `months` from now, unless it is already later. A league
-   * the end of its gift moved to Free goes back to the plan it had, as the gift runs again (#1026).
-   * Root admin only.
+   * below the gift plan moves up to it, as the gift runs again (#1026, #2417); one at or above it
+   * keeps its plan. Root admin only.
    */
   async extendRenewal(leagueId: string, months: number, changedById: string): Promise<League> {
     const { leagues, logger } = this.deps;
     const renewsAt = addMonths(this.now(), months);
     logger?.debug({ action: 'leaguePlan.extend.enter', data: { leagueId, months } }, 'Extending league plan renewal');
-    const lastChange = await leagues.findLastPlanChange(leagueId);
-    const restorePlan = lastChange?.changeReason === LeaguePlanChangeReason.PREVIEW_ENDED
-      ? { fromPlan: lastChange.toPlan, toPlan: lastChange.fromPlan }
-      : undefined;
-    const updated = await leagues.extendPlanRenewal(leagueId, { renewsAt, changedById, restorePlan });
+    const updated = await leagues.extendPlanRenewal(leagueId, { renewsAt, changedById, giftPlan: PREVIEW_PLAN });
     if (!updated) {
       logger?.warn({ action: 'leaguePlan.extend.notFound', data: { leagueId } }, 'Cannot extend the plan of a missing league');
       throw new LeagueNotFoundError(leagueId);

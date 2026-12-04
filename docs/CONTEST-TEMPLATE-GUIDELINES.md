@@ -103,7 +103,10 @@ They come from the owner's league-by-league template review of November 2026.
 
 ## Clutch Card (players scored by their stats)
 
-Planned, not built yet.
+Seeded for the NFL (*checked*): the whole playoffs (its default), the final four (the conference
+championships and the Super Bowl) and the Super Bowl, each 1 player per tier with the best 4
+counting, scored by each player's stats in every covered game (#2030). The other leagues below
+follow.
 
 - **Playoffs only.** No regular-season cards for now.
 - **Single-game knockouts** (NFL, CFP, March Madness): a card on the whole playoff, one on the
