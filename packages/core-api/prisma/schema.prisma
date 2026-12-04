@@ -676,6 +676,7 @@ enum PrismaProviderSyncFindingKind {
   ROSTER_TEAM_NOT_IN_SEASON
   PERIOD_SCORES_DISAGREE
   CUP_CHANGED_AFTER_CROWNING
+  CUP_WAITING_ON_CONTEST
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -2295,7 +2296,7 @@ model Cup {
   /// sport league's own.
   /// Source: FK (SportLeagueCupDefinition). Write: ONCE.
   cupDefinitionId        String          @map("cup_definition_id") @db.Uuid
-  /// Source: SYSTEM (OPEN at creation) | MEMBER (commissioner crowns it). Write: UPDATED.
+  /// Source: SYSTEM (OPEN at creation; the crowning job crowns it once due). Write: UPDATED.
   status                 PrismaCupStatus @default(OPEN)
   /// Set with CROWNED (database check), like the points profile frozen with it.
   /// Source: SYSTEM (the crowning). Write: ONCE.
@@ -2313,11 +2314,12 @@ model Cup {
   cupDefinition        SportLeagueCupDefinition @relation(fields: [sportLeagueId, cupDefinitionId], references: [sportLeagueId, id], onDelete: Restrict, map: "cups_definition_fkey")
   crownedPointsProfile PlatformPointsProfile?   @relation(fields: [crownedPointsProfileId], references: [id], onDelete: NoAction)
   standings            CupStanding[]
+  findings             ProviderSyncFinding[]
 
   @@unique([leagueId, sportLeagueSeasonId, cupDefinitionId])
+  @@unique([sportLeagueId, id])
   @@index([sportLeagueId, cupDefinitionId])
   @@index([sportLeagueSeasonId, status])
-  @@index([sportLeagueId])
   @@index([crownedPointsProfileId])
   @@map("cups")
 }
@@ -5574,6 +5576,10 @@ model ProviderSyncFinding {
   /// for every kind that does not declare it.
   /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   seasonSlotId          String?                           @map("season_slot_id") @db.Uuid
+  /// Our own cup the finding is about (#2036): CUP_CHANGED_AFTER_CROWNING and
+  /// CUP_WAITING_ON_CONTEST. Part of the subject; null for every kind that does not declare it.
+  /// Source: FK (Cup). Write: ONCE.
+  cupId                 String?                           @map("cup_id") @db.Uuid
   /// The sync a SYNC_FAILED finding is about (#2092). Part of the subject; null for other kinds.
   /// Source: SYSTEM (the sync that raises it). Write: ONCE.
   syncKind              PrismaProviderSyncKind?           @map("sync_kind")
@@ -5607,10 +5613,11 @@ model ProviderSyncFinding {
   participant     Participant?                      @relation(fields: [sportLeagueId, participantId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_participant_id_fkey")
   /// Scoped to the finding's league: the slot is one of its league's Season slots (#2332).
   seasonSlot      SportLeagueSeasonCompetitionSlot? @relation(fields: [sportLeagueId, seasonSlotId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_season_slot_id_fkey")
+  cup             Cup?                              @relation(fields: [sportLeagueId, cupId], references: [sportLeagueId, id], onDelete: Cascade, map: "provider_sync_findings_cup_id_fkey")
 
   /// One row per kind and subject. The migration builds it NULLS NOT DISTINCT, so a subject
   /// with no event or value still has one row; Prisma cannot say so here.
-  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, providerSeasonType, providerPlace, syncKind, participantId, seasonSlotId], map: "provider_sync_findings_subject_key")
+  @@unique([kind, sportLeagueId, sportEventId, providerId, providerValue, providerSeasonType, providerPlace, syncKind, participantId, seasonSlotId, cupId], map: "provider_sync_findings_subject_key")
   /// The Sports page's open counts per league, and a league's findings.
   @@index([sportLeagueId, status, severity])
   @@index([sportEventId])
@@ -5618,6 +5625,7 @@ model ProviderSyncFinding {
   @@index([syncRunId])
   @@index([participantId])
   @@index([seasonSlotId])
+  @@index([cupId])
   @@index([statusChangedByUserId])
   /// The retention cleanup's resolved rows, oldest first.
   @@index([status, statusChangedAt])

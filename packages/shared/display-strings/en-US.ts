@@ -420,6 +420,7 @@ export const enUS = {
       ROSTER_TEAM_NOT_IN_SEASON: 'Roster team not in Season',
       PERIOD_SCORES_DISAGREE: 'Period scores do not fit the game',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
+      CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
@@ -1520,6 +1521,12 @@ export const enUS = {
     seriesGames_one: '{{count}} game',
     seriesGames_other: '{{count}} games',
     roundHeading: 'Round',
+    // The cup pages' sentences about cups in general (#2036), the same on every page that shows cups.
+    cupsHelp: 'Cups come with single-event tiered and budget contests in golf, tennis and racing, and with single-round Clutch Cards. A cup shows here once one of its contests has counted, and crowns on its own once every event it covers is over and every contest it counts is final.',
+    noCupsYet: 'No cups yet. A league running team sports only gets its cups with Clutch Cards.',
+    noSuchCup: 'This league has no such cup in {{year}}.',
+    cupCrownedTitle: '{{names}} won the {{cup}}',
+    cupCrownedBody: 'The cup crowned once its last event was over and every contest it counts was final.',
     // A squad's year line names each cup it won a trophy in, keyed by CupTrophy code (#1993).
     cupTrophyLineCHAMPION: '{{cup}} champion',
     cupTrophyLineRUNNER_UP: '{{cup}} runner-up',

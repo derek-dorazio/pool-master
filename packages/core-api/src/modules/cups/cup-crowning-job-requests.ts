@@ -33,6 +33,13 @@ export const FlagCrownedCupCorrectionJobPayloadSchema = z.object({
 });
 export type FlagCrownedCupCorrectionJobPayload = z.infer<typeof FlagCrownedCupCorrectionJobPayloadSchema>;
 
+/**
+ * How long after a cup's last covered slot ends its counted contests have to go final before the
+ * cup raises CUP_WAITING_ON_CONTEST (#2036): a contest settles minutes after its last event, so
+ * two days means something is stuck, not slow.
+ */
+export const CUP_CROWNING_GRACE_MS = 2 * 24 * 60 * 60 * 1000;
+
 /** A contest gone final can be the last one its cups wait on. */
 export const crownContestCupsHandler: DomainEventHandler<typeof DomainEventType.CONTEST_STATUS_CHANGED> = {
   key: 'crown-contest-cups',

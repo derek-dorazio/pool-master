@@ -209,7 +209,7 @@ describe('History reads (#1166)', () => {
       [2023, 0, []],
     ]);
     const [quietCup] = await cupService.listSeasonCups(LEAGUE, 2023);
-    expect([quietCup?.isShown, quietCup?.contests.map((row) => row.count)]).toEqual([false, [CupContestCount.NO_RESULT]]);
+    expect([quietCup.isShown, quietCup.contests.map((row) => row.count)]).toEqual([false, [CupContestCount.NO_RESULT]]);
   });
 
   it('shows every year of a squad\'s history, tied, active or since gone, with the same championship and cup rows as that year\'s Championship tab and Cups page', async () => {

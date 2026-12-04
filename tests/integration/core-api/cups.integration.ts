@@ -3,8 +3,9 @@
  * league's cup definitions, the real Season slots crowning waits on, and the crowning write.
  */
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, CupCoverage, CupName, CupStatus, CupTrophy, SeasonSlotStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CupCoverage, CupName, CupStatus, CupTrophy, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import { PrismaCupRepository, PrismaPointsProfileRepository } from '../../../packages/core-api/src/adapters';
+import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { STANDARD_PROFILE, placesOf } from '../../support/points-profiles';
 import {
   cleanupTestData,
@@ -85,6 +86,40 @@ async function seedLeague() {
 }
 
 describe('PrismaCupRepository (#841)', () => {
+  it('keeps a finding about a cup as one row per cup, read back naming the cup by its league, year and name, resolved by cup, and refused for a cup of another sport league (#2036)', async () => {
+    const prisma = getPrisma();
+    const cups = new PrismaCupRepository(getAppPrisma());
+    const findings = new PrismaProviderSyncFindingRepository(getAppPrisma());
+    const { league, contest, cupKey } = await seedLeague();
+    const { sportLeagueId } = await contest('Masters');
+    const first = await cups.ensure(await cupKey(sportLeagueId));
+    const second = await cups.ensure(await cupKey(sportLeagueId, 2027));
+    const waiting = (cupId: string): ProviderSyncFindingRaise => ({
+      kind: ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId,
+      sportEventId: null, providerId: null, providerValue: null, providerValueName: null, cupId,
+    });
+    const seenAt = new Date('2026-12-01T12:00:00.000Z');
+
+    await findings.raise([waiting(first.id), waiting(second.id)], seenAt);
+    await findings.raise([waiting(first.id)], seenAt);
+    await findings.resolveOpen({ kind: ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST, cupId: second.id }, seenAt);
+
+    const rows = await prisma.providerSyncFinding.findMany({ where: { cupId: { in: [first.id, second.id] } }, select: { id: true, cupId: true, seenCount: true, status: true } });
+    expect(rows.map(({ cupId, seenCount, status }) => ({ cupId, seenCount, status })).sort((a, b) => (a.seenCount - b.seenCount))).toEqual([
+      { cupId: second.id, seenCount: 1, status: 'RESOLVED' },
+      { cupId: first.id, seenCount: 2, status: 'OPEN' },
+    ]);
+    const firstRow = rows.find((row) => row.cupId === first.id);
+    await expect(findings.findById(firstRow?.id ?? '')).resolves.toMatchObject({
+      cup: { id: first.id, leagueName: league.name, seasonYear: 2026, nameKind: CupName.SEASON, properName: null },
+    });
+
+    const otherLeague = await prisma.sportLeague.findFirstOrThrow({ where: { id: { not: sportLeagueId } }, select: { id: true } });
+    await expect(prisma.providerSyncFinding.create({
+      data: { kind: ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: otherLeague.id, cupId: first.id, firstSeenAt: seenAt, lastSeenAt: seenAt, statusChangedAt: seenAt },
+    })).rejects.toThrow(/provider_sync_findings_cup_id_fkey/);
+  });
+
   it('makes one cup per league, Season and cup definition, returning the same cup when asked again', async () => {
     const repo = new PrismaCupRepository(getAppPrisma());
     const { league, contest, cupKey } = await seedLeague();

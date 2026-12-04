@@ -610,6 +610,20 @@ describe('Championships › Trophy case', () => {
     expect(await screen.findByTestId('crowned-cup-cup-nfl')).toHaveTextContent('Casey Crushers won the 2026 NFL Cup');
   });
 
+  it('announces nothing for a recently crowned cup nobody won on points', async () => {
+    const scoreless = buildCup({
+      ...CROWNED_NFL_CUP,
+      isRecentlyCrowned: true,
+      standings: [buildCupStanding({ points: 0, wins: 0, podiums: 0, contestsCounted: 0, pointsAfter: [0], trophy: null })],
+    });
+    primeViewer([scoreless]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
+
+    expect(await screen.findByTestId('cup-card-cup-nfl')).toHaveTextContent('Crowned');
+    expect(screen.queryByTestId('crowned-cups')).not.toBeInTheDocument();
+  });
+
   it('stops announcing a crowned cup once the API no longer calls it recent, and offers nobody a crown button', async () => {
     primeViewer([CROWNED_NFL_CUP], undefined, 'COMMISSIONER');
 

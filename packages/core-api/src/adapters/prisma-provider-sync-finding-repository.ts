@@ -26,6 +26,7 @@ const FINDING_INCLUDE = {
   provider: { select: { id: true, name: true } },
   participant: { select: { id: true, name: true } },
   seasonSlot: { select: { id: true, label: true, definition: { select: { name: true, slotKind: true, weekNumber: true } } } },
+  cup: { select: { id: true, league: { select: { name: true } }, sportLeagueSeason: { select: { championshipYear: true } }, cupDefinition: { select: { nameKind: true, properName: true } } } },
   statusChangedBy: { select: { id: true, firstName: true, lastName: true, username: true, email: true } },
 } as const satisfies Prisma.ProviderSyncFindingInclude;
 
@@ -148,6 +149,7 @@ function openWhere(filter: ProviderSyncFindingResolveFilter): Prisma.ProviderSyn
     ...(filter.exceptParticipantIds !== undefined && { participantId: { notIn: [...filter.exceptParticipantIds] } }),
     // One slot named (18.B), or every slot but those a check still finds (#2383).
     seasonSlotId: filter.seasonSlotId ?? (filter.exceptSeasonSlotIds !== undefined ? { notIn: [...filter.exceptSeasonSlotIds] } : undefined),
+    cupId: filter.cupId,
     ...(filter.lastSeenBefore !== undefined && { lastSeenAt: { lt: filter.lastSeenBefore } }),
     ...(filter.movedFrom !== undefined && {
       OR: filter.movedFrom.map(({ sportEventId, providerValue, participantId }) => ({
@@ -167,7 +169,7 @@ async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSy
     where: { OR: raises.map(subjectWhere) },
     select: {
       id: true, kind: true, sportLeagueId: true, sportEventId: true, providerId: true, providerValue: true, providerSeasonType: true, providerPlace: true,
-      syncKind: true, participantId: true, seasonSlotId: true, status: true,
+      syncKind: true, participantId: true, seasonSlotId: true, cupId: true, status: true,
     },
   });
   const existingByKey = new Map(existing.map((row) => [subjectKey({ ...row, providerSeasonPlace: seasonPlaceOfRow(row) }), row]));
@@ -259,8 +261,8 @@ function seasonPlaceOfRow(row: { providerSeasonType: ProviderSeasonType | null; 
 }
 
 /** A subject's own-row columns, null where it names none, as the row stores them. */
-function ownSubjectOf(subject: ProviderSyncFindingSubject): { participantId: string | null; seasonSlotId: string | null } {
-  return { participantId: subject.participantId ?? null, seasonSlotId: subject.seasonSlotId ?? null };
+function ownSubjectOf(subject: ProviderSyncFindingSubject): { participantId: string | null; seasonSlotId: string | null; cupId: string | null } {
+  return { participantId: subject.participantId ?? null, seasonSlotId: subject.seasonSlotId ?? null, cupId: subject.cupId ?? null };
 }
 
 /** A subject's parts in a fixed order, to match raises against rows read back in this call. */
@@ -269,7 +271,7 @@ function subjectKey(subject: ProviderSyncFindingSubject): string {
   return JSON.stringify([
     subject.kind, subject.sportLeagueId, subject.sportEventId, subject.providerId, subject.providerValue,
     subject.providerSeasonPlace?.seasonType ?? null, subject.providerSeasonPlace?.place ?? null, subject.syncKind ?? null,
-    own.participantId, own.seasonSlotId,
+    own.participantId, own.seasonSlotId, own.cupId,
   ]);
 }
 
@@ -296,6 +298,13 @@ function toFinding(row: FindingRow): ProviderSyncFinding {
       name: row.seasonSlot.definition.name ?? row.seasonSlot.label,
       slotKind: row.seasonSlot.definition.slotKind,
       weekNumber: row.seasonSlot.definition.weekNumber,
+    },
+    cup: row.cup === null ? null : {
+      id: row.cup.id,
+      leagueName: row.cup.league.name,
+      seasonYear: row.cup.sportLeagueSeason.championshipYear,
+      nameKind: row.cup.cupDefinition.nameKind,
+      properName: row.cup.cupDefinition.properName,
     },
     waiveNote: row.waiveNote,
     firstSeenAt: row.firstSeenAt,

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { CupDto } from '@/lib/api';
 import { Notice } from '@/features/shared/ui';
 import { cupLeaders, joinNames, recentlyCrownedCups } from './cup-view';
@@ -18,8 +19,8 @@ export function CrownedCupBanners({ cups }: { cups: CupDto[] }) {
   return (
     <div className="space-y-2" data-testid="crowned-cups">
       {crowned.map(({ cup, names }) => (
-        <Notice data-testid={`crowned-cup-${cup.id}`} key={cup.id} title={`${names} won the ${cup.name}`} tone="success">
-          The cup crowned once its last event was over and every contest it counts was final.
+        <Notice data-testid={`crowned-cup-${cup.id}`} key={cup.id} title={displayString('word.cupCrownedTitle', { names, cup: cup.name })} tone="success">
+          {displayString('word.cupCrownedBody')}
         </Notice>
       ))}
     </div>

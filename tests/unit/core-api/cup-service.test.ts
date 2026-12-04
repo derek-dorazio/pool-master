@@ -627,4 +627,32 @@ describe('CupService (#841)', () => {
       await expect(service.crowningOf(crowned.cup)).resolves.toBeNull();
     });
   });
+
+  describe('crowningHoldOf', () => {
+    const slot = { sportLeagueId: PGA, seasonYear: 2026, eventName: null };
+
+    it('names the counted contests not final once every covered slot has finished, with the last slot\'s end', async () => {
+      const { cups, service, contest, ensure } = build();
+      await ensure(KEY);
+      contest('masters', [['eagles', 1]]);
+      contest('stuck', [], { status: ContestStatus.ACTIVE });
+      cups.seasonSlots.push(
+        { ...slot, id: 'masters', slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.COMPLETED, endsAt: new Date('2026-04-13T23:00:00.000Z') },
+        { ...slot, id: 'tour-championship', slotDefinitionId: 'slot-tour-championship', status: SeasonSlotStatus.COMPLETED, endsAt: new Date('2026-08-30T23:00:00.000Z') },
+      );
+
+      await expect(service.crowningHoldOf(cups.cups[0])).resolves.toEqual({ contestIds: ['stuck'], lastSlotEndsAt: new Date('2026-08-30T23:00:00.000Z') });
+    });
+
+    it('holds nothing while a covered slot is still to finish, or when every counted contest is final', async () => {
+      const { cups, service, contest, ensure } = build();
+      await ensure(KEY);
+      contest('masters', [['eagles', 1]]);
+      await expect(service.crowningHoldOf(cups.cups[0])).resolves.toBeNull();
+
+      contest('stuck', [], { status: ContestStatus.ACTIVE });
+      cups.seasonSlots.push({ ...slot, id: 'tour-championship', slotDefinitionId: 'slot-tour-championship', status: SeasonSlotStatus.IN_PROGRESS, endsAt: null });
+      await expect(service.crowningHoldOf(cups.cups[0])).resolves.toBeNull();
+    });
+  });
 });

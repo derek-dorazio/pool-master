@@ -61,6 +61,7 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     syncKind: null,
     participant: null,
     seasonSlot: null,
+    cup: null,
     waiveNote: null,
     firstSeenAt: NOW,
     lastSeenAt: NOW,
@@ -192,13 +193,16 @@ describe('providerSyncFindingActions for missing rating history', () => {
 });
 
 describe('a finding kind\'s own-row subject columns', () => {
-  it('declares for every kind which of our own rows it names, the rating and roster-team findings their team and the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises and the unnamed-event finding among them), their slot', () => {
+  it('declares for every kind which of our own rows it names: the rating and roster-team findings their team, the slot findings (the three a Re-settle corrects, the two a FINAL\'s champion raises and the unnamed-event finding among them) their slot, and the cup findings their cup', () => {
     // A raise naming none of our rows fits every kind but those that declare one; each of those
-    // fits once it names exactly its own column.
+    // fits once it names exactly its own columns.
+    const columns = ['participantId', 'seasonSlotId', 'cupId'] as const;
+    const subsets = [1, 2, 3, 4, 5, 6, 7].map((mask) => columns.filter((_, index) => (mask & (1 << index)) !== 0));
     const needing = Object.values(ProviderSyncFindingKind).filter((kind) => providerSyncFindingSubjectMismatch({ kind }) !== null);
-    const fitting = Object.values(ProviderSyncFindingKind).flatMap((kind) => (['participantId', 'seasonSlotId'] as const)
-      .filter((column) => providerSyncFindingSubjectMismatch({ kind, [column]: 'row-1' }) === null && providerSyncFindingSubjectMismatch({ kind }) !== null)
-      .map((column) => [kind, column]));
+    const fitting = needing.map((kind) => [kind, subsets
+      .filter((subset) => providerSyncFindingSubjectMismatch({ kind, ...Object.fromEntries(subset.map((column) => [column, 'row-1'])) }) === null)
+      .map((subset) => subset.join('+'))
+      .join('|')]);
 
     expect(needing.sort()).toEqual([
       ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING,
@@ -212,13 +216,15 @@ describe('a finding kind\'s own-row subject columns', () => {
       ProviderSyncFindingKind.CHAMPION_UNDETERMINED,
       ProviderSyncFindingKind.CHAMPION_CHANGED,
       ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING,
+      ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST,
     ].sort());
     expect(Object.fromEntries(fitting)).toEqual({
       [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: 'participantId',
       [ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON]: 'participantId',
       [ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: 'seasonSlotId',
-      [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: 'seasonSlotId',
+      [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: 'seasonSlotId+cupId',
+      [ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST]: 'cupId',
       [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: 'seasonSlotId',
       [ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_HAS_NO_GAMES]: 'seasonSlotId',

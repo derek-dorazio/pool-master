@@ -7,6 +7,7 @@ import type { BackgroundJobStarter } from './background-jobs';
 import type { ProviderPlace, ProviderSeasonPlace } from './slot-matching';
 import {
   ProviderSyncFindingAction,
+  type CupName,
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
   SlotProviderMatchType,
@@ -46,6 +47,8 @@ export interface ProviderSyncFindingSubject {
   participantId?: string | null;
   /** Our own Season slot the finding is about, for a kind that declares it (#2347); left out otherwise. */
   seasonSlotId?: string | null;
+  /** Our own cup the finding is about, for a kind that declares it (#2036); left out otherwise. */
+  cupId?: string | null;
 }
 
 /** The sync raising a finding: its subject, how serious it is, and the feed's name for the value. */
@@ -85,6 +88,8 @@ export interface ProviderSyncFinding {
   participant: { id: string; name: string } | null;
   /** Our own Season slot it is about; null for kinds that name none. */
   seasonSlot: ProviderSyncFindingSeasonSlot | null;
+  /** Our own cup it is about (#2036); null for kinds that name none. */
+  cup: ProviderSyncFindingCup | null;
   waiveNote: string | null;
   firstSeenAt: Date;
   lastSeenAt: Date;
@@ -93,6 +98,15 @@ export interface ProviderSyncFinding {
   statusChangedAt: Date;
   /** Null when the sync set its status, or the admin's account is gone. */
   statusChangedBy: ProviderSyncFindingChanger | null;
+}
+
+/** A finding's cup, with what the screens name a cup by: its league, year and name kind. */
+export interface ProviderSyncFindingCup {
+  id: string;
+  leagueName: string;
+  seasonYear: number;
+  nameKind: CupName;
+  properName: string | null;
 }
 
 /** A finding's Season slot, named as the screens name a slot. */
@@ -164,10 +178,11 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON]: [],
   [ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE]: [],
   [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: [],
+  [ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST]: [],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
-export type ProviderSyncFindingOwnSubject = 'participantId' | 'seasonSlotId';
+export type ProviderSyncFindingOwnSubject = 'participantId' | 'seasonSlotId' | 'cupId';
 
 /**
  * Each kind's own-row subject columns (#2347): a kind about one of our rows names it here, and
@@ -226,7 +241,8 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON]: ['participantId'],
   // The provider's game id, in providerValue.
   [ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE]: [],
-  [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: ['seasonSlotId'],
+  [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: ['seasonSlotId', 'cupId'],
+  [ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST]: ['cupId'],
 };
 
 /**
@@ -245,7 +261,7 @@ const KIND_OPTIONAL_OWN_SUBJECTS: Readonly<Partial<Record<ProviderSyncFindingKin
 export function providerSyncFindingSubjectMismatch(raise: Pick<ProviderSyncFindingSubject, 'kind' | ProviderSyncFindingOwnSubject>): string | null {
   const declared = KIND_OWN_SUBJECTS[raise.kind];
   const optional = KIND_OPTIONAL_OWN_SUBJECTS[raise.kind] ?? [];
-  for (const column of ['participantId', 'seasonSlotId'] as const) {
+  for (const column of ['participantId', 'seasonSlotId', 'cupId'] as const) {
     const set = raise[column] !== undefined && raise[column] !== null;
     if (declared.includes(column) && !set) return `${raise.kind} names its ${column}, and the raise leaves it out`;
     if (!declared.includes(column) && !optional.includes(column) && set) return `${raise.kind} has no ${column}, and the raise sets one`;

@@ -1,5 +1,5 @@
 import { ContestStatus, CupStatus, PlanFeature } from '@poolmaster/shared/domain';
-import { cupWords } from '@poolmaster/shared/display-strings';
+import { cupWords, displayString } from '@poolmaster/shared/display-strings';
 import { useCallback, useMemo } from 'react';
 import { Link, Navigate, useParams } from 'react-router';
 import type { CupDto } from '@/lib/api';
@@ -21,7 +21,6 @@ import {
   hasLiveContest,
   nextContestToCount,
 } from './cup-view';
-import { CUPS_HELP, NO_CUPS_YET } from './cup-copy';
 import { Podium } from './podium';
 import { useChampionshipsRoute } from './use-championships-route';
 import { useCupProjectionQuery, useSeasonCupsQuery } from './use-cups-query';
@@ -149,8 +148,8 @@ export function PointsRacePage() {
     return firstCup
       ? <Navigate replace to={buildLeaguePointsRacePath(leagueCode, year, firstCup.id)} />
       : (
-        <SectionCard help={CUPS_HELP} testId="points-race-empty" title="No cups yet">
-          <SectionEmpty>{NO_CUPS_YET}</SectionEmpty>
+        <SectionCard help={displayString('word.cupsHelp')} testId="points-race-empty" title="No cups yet">
+          <SectionEmpty>{displayString('word.noCupsYet')}</SectionEmpty>
         </SectionCard>
       );
   }
@@ -161,7 +160,7 @@ export function PointsRacePage() {
         testId="points-race-no-cup"
         title="Cup not found"
       >
-        <SectionEmpty>{`This league has no such cup in ${year}.`}</SectionEmpty>
+        <SectionEmpty>{displayString('word.noSuchCup', { year })}</SectionEmpty>
       </SectionCard>
     );
   }

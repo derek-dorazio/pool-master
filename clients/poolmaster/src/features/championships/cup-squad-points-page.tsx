@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useParams } from 'react-router';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { buildLeagueContestPath, buildLeaguePointsRacePath } from '@/features/leagues/league-routing';
@@ -41,7 +42,7 @@ export function CupSquadPointsPage() {
   if (!pointsQuery.data) {
     return (
       <SectionCard testId="cup-squad-points-no-cup" title="Cup not found">
-        <SectionEmpty>{`This league has no such cup in ${year}.`}</SectionEmpty>
+        <SectionEmpty>{displayString('word.noSuchCup', { year })}</SectionEmpty>
       </SectionCard>
     );
   }

@@ -1677,11 +1677,19 @@ export const ProviderSyncFindingKind = {
   PERIOD_SCORES_DISAGREE: 'PERIOD_SCORES_DISAGREE',
   /**
    * A root admin's Re-settle corrected a contest that counts in a crowned cup (#2036): the cup's
-   * crowned standings do not move, since crowning froze them. WARNING, one per league and Season
-   * slot. Raised by the crowned cup corrections job. Subject: the sport league and the re-settled
-   * Season slot; no Provider. A root admin resolves or waives it.
+   * crowned standings do not move, since crowning froze them. WARNING, one per crowned cup and
+   * Season slot. Raised by the crowned cup corrections job. Subject: the sport league, the
+   * re-settled Season slot and the cup; no Provider. A root admin resolves or waives it.
    */
   CUP_CHANGED_AFTER_CROWNING: 'CUP_CHANGED_AFTER_CROWNING',
+  /**
+   * Every slot a cup covers has finished, and a contest it counts is still not final two days after
+   * the last one ended (#2036): the cup cannot crown, and its championship year cannot close, until
+   * that contest goes final. WARNING, one per cup. Raised by the crowning job. Subject: the sport
+   * league and the cup; no Provider. The cup crowning resolves it; a root admin settles or cancels
+   * the contest.
+   */
+  CUP_WAITING_ON_CONTEST: 'CUP_WAITING_ON_CONTEST',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');

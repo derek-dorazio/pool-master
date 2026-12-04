@@ -1,10 +1,11 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { buildLeaguePointsRacePath } from '@/features/leagues/league-routing';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
 import { ErrorState, LoadingState, SectionCard, SectionEmpty, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
 import { CrownedCupBanners } from './crowned-cup-banners';
-import { CUPS_HELP, NO_CUPS_YET } from './cup-copy';
+
 import { PerpetualTrophies } from './perpetual-trophies';
 import { useChampionshipsRoute } from './use-championships-route';
 import { cupsOnShow, describeCupCrowning, describeCupStanding } from './cup-view';
@@ -45,15 +46,15 @@ function SeasonCups() {
   const title = `${year} cups`;
   if (!cups.length) {
     return (
-      <SectionCard help={CUPS_HELP} title={title}>
-        <SectionEmpty testId="trophy-case-empty">{NO_CUPS_YET}</SectionEmpty>
+      <SectionCard help={displayString('word.cupsHelp')} title={title}>
+        <SectionEmpty testId="trophy-case-empty">{displayString('word.noCupsYet')}</SectionEmpty>
       </SectionCard>
     );
   }
   return (
     <div className="space-y-4" data-testid="trophy-case">
       <CrownedCupBanners cups={cups} />
-      <SectionCard help={CUPS_HELP} title={title}>
+      <SectionCard help={displayString('word.cupsHelp')} title={title}>
         <SectionRows>
           {cups.map((cup) => (
             <SectionRow

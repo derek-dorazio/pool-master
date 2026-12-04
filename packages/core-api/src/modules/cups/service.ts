@@ -180,6 +180,15 @@ export interface CupCrowning {
   standings: CupStanding[];
 }
 
+/**
+ * What holds a cup from crowning once every slot it covers has finished (#2036): the counted
+ * contests not final yet, and the end of the last covered slot (null when an end is unknown).
+ */
+export interface CupCrowningHold {
+  contestIds: string[];
+  lastSlotEndsAt: Date | null;
+}
+
 /** Live contests' places as they stand, by entry and by contest id: each contest's own leaderboard, read together (#1315). */
 export interface CupLivePositions {
   livePositionsOfMany(contestIds: readonly string[]): Promise<Map<string, RankedContestEntry[]>>;
@@ -396,6 +405,19 @@ export class CupService {
         trophy: trophyForPlace(row.position, row.points),
       }));
     return { pointsProfileId: season.profile.id, standings };
+  }
+
+  /**
+   * The counted contests an open cup still waits on once every slot it covers has finished
+   * (#2036); null while a covered slot is still to finish, or when nothing holds it.
+   */
+  async crowningHoldOf(cup: Cup): Promise<CupCrowningHold | null> {
+    if (cup.status !== CupStatus.OPEN) return null;
+    const [listed, slots] = await Promise.all([this.listedCup(cup), this.deps.cups.findSeasonSlots([cup])]);
+    const covered = coveredSlots(listed, slots);
+    if (!covered.every((slot) => isSlotStatusSettled(slot.status))) return null;
+    const contestIds = listed.contests.filter((contest) => contest.status !== ContestStatus.COMPLETED).map((contest) => contest.id);
+    return contestIds.length === 0 ? null : { contestIds, lastSlotEndsAt: expectedCrowningOf(covered)?.at ?? null };
   }
 
   private async requireLeagueCup(leagueId: string, cupId: string): Promise<Cup> {

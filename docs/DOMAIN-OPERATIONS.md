@@ -1265,8 +1265,9 @@ Cup, or a Majors Cup. Each sports league's cups are its cup definitions (`SportL
 seeded by migration): what the cup covers (`ALL_SLOTS`, every real slot of the Season, or
 `LISTED_SLOTS`, the slot definitions it lists), which contest types it counts, and its name kind.
 A cup is keyed by league, Season and definition, made when the league creates a contest it counts
-(`createContest` calls `CupService.ensureCups` after the create), never set up or deleted by hand; it
-goes with its league. A contest counts in a cup when its setup's template counts in cups
+(`createContest` calls `CupService.ensureCups` after the create, and the crowning job for a contest
+gone final calls it again, so a cup a create missed is made before it is needed), never set up or
+deleted by hand; it goes with its league. A contest counts in a cup when its setup's template counts in cups
 (`ContestConfigTemplate.countsInCups`: one-slot tiered and budget setups), the definition lists its
 contest type, and the definition covers every slot the contest covers (`contestCountsInCup`). Every
 contest counts the same, x1: there are no cup weights, and a commissioner cannot leave a contest out
@@ -1298,7 +1299,11 @@ covers, of every league, guarded on `OPEN` so it lands once. A cup with nobody p
 with zero standings. The crowning write carries `CUP_CROWNED`'s follow-up, `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR`:
 a championship year closes only once every cup of the year has crowned. A root admin's Re-settle of a
 contest a crowned cup counts (`CONTEST_RESULTS_CORRECTED`) queues `FLAG_CROWNED_CUP_CORRECTION`, which
-raises a `CUP_CHANGED_AFTER_CROWNING` finding on the re-settled slot; the crowned standings stay.
+raises a `CUP_CHANGED_AFTER_CROWNING` finding naming the re-settled slot and the cup; the crowned
+standings stay. A cup whose covered slots have all finished but whose counted contest never goes
+final would hold its year open unseen: the slot's crowning job waits until two days after the last
+covered slot ends (`CUP_CROWNING_GRACE_MS`) and then raises `CUP_WAITING_ON_CONTEST` naming the cup,
+which resolves when the cup crowns. A finding about a cup names it by `cupId`, a typed subject column.
 
 | Operation | Role | Notes |
 |---|---|---|

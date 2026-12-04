@@ -8,6 +8,7 @@
 ALTER TYPE "PrismaBackgroundJobType" ADD VALUE 'CROWN_DUE_CUPS';
 ALTER TYPE "PrismaBackgroundJobType" ADD VALUE 'FLAG_CROWNED_CUP_CORRECTION';
 ALTER TYPE "PrismaProviderSyncFindingKind" ADD VALUE 'CUP_CHANGED_AFTER_CROWNING';
+ALTER TYPE "PrismaProviderSyncFindingKind" ADD VALUE 'CUP_WAITING_ON_CONTEST';
 
 -- CreateEnum
 CREATE TYPE "PrismaCupCoverage" AS ENUM ('ALL_SLOTS', 'LISTED_SLOTS');
@@ -160,3 +161,16 @@ CREATE UNIQUE INDEX "cups_league_id_sport_league_season_id_cup_definition_id_key
 
 -- AddForeignKey
 ALTER TABLE "cups" ADD CONSTRAINT "cups_definition_fkey" FOREIGN KEY ("sport_league_id", "cup_definition_id") REFERENCES "sport_league_cup_definitions"("sport_league_id", "id") ON DELETE RESTRICT ON UPDATE CASCADE;
+
+-- A finding about a cup names it by a typed column (#2036), scoped to the finding's sport league
+-- like its slot and participant, and the column joins the subject: two cups are two findings.
+CREATE UNIQUE INDEX "cups_sport_league_id_id_key" ON "cups"("sport_league_id", "id");
+-- The sport league's own index is now the leading column of the definition and finding keys.
+DROP INDEX "cups_sport_league_id_idx";
+ALTER TABLE "provider_sync_findings" ADD COLUMN "cup_id" UUID;
+ALTER TABLE "provider_sync_findings"
+  ADD CONSTRAINT "provider_sync_findings_cup_id_fkey"
+  FOREIGN KEY ("sport_league_id", "cup_id") REFERENCES "cups"("sport_league_id", "id") ON DELETE CASCADE ON UPDATE CASCADE;
+CREATE INDEX "provider_sync_findings_cup_id_idx" ON "provider_sync_findings"("cup_id");
+DROP INDEX "provider_sync_findings_subject_key";
+CREATE UNIQUE INDEX "provider_sync_findings_subject_key" ON "provider_sync_findings"("kind", "sport_league_id", "sport_event_id", "provider_id", "provider_value", "provider_season_type", "provider_place", "sync_kind", "participant_id", "season_slot_id", "cup_id") NULLS NOT DISTINCT;
