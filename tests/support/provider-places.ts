@@ -4,10 +4,10 @@
  */
 import { ProviderSeasonType, seasonPlace, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
 
-/** A regular-season week or round. */
-export const reg = (place: number): ProviderPlace => seasonPlace(ProviderSeasonType.REGULAR_SEASON, place);
-/** A postseason week or round. */
-export const post = (place: number): ProviderPlace => seasonPlace(ProviderSeasonType.POSTSEASON, place);
+/** A regular-season week or round; none for a daily-schedule league's game, which names no week. */
+export const reg = (place: number | null = null): ProviderPlace => seasonPlace(ProviderSeasonType.REGULAR_SEASON, place);
+/** A postseason week or round; none for a postseason game that names no round. */
+export const post = (place: number | null = null): ProviderPlace => seasonPlace(ProviderSeasonType.POSTSEASON, place);
 /** The play-in, placed by its season type alone. */
 export const playIn = (): ProviderPlace => seasonPlace(ProviderSeasonType.PLAY_IN);
 /** A vendor id (a tournament's). */

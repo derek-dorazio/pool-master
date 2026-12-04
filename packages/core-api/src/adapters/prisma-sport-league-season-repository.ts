@@ -19,7 +19,7 @@ import type {
   TestSeasonSlotCreate,
   TestSlotCreateResult,
 } from '@poolmaster/shared/db';
-import { SportEventStatus, type CompetitionFormat, type SlotNamePattern, type SportLeagueSeason, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { calendarWeek, SportEventStatus, type CalendarWeek, type CompetitionFormat, type SlotNamePattern, type SportLeagueSeason, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
@@ -208,8 +208,10 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         id: true,
         sportLeagueCompetitionSlotId: true,
         sportLeagueSeasonCompetitionId: true,
-        seasonCompetition: { select: { competition: { select: {
+        seasonCompetition: { select: { firstGameAt: true, competition: { select: {
           name: true,
+          // The league's time zone, which its calendar weeks break in (#2142).
+          sportLeague: { select: { timeZone: true } },
           eventGrouping: true,
           // A conference's competition places only its teams' games (#2052): the provider's feed
           // ids of the teams holding the conference this Season, in the same read.
@@ -235,8 +237,9 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
           select: {
             key: true,
             matchFormat: true,
+            weekNumber: true,
             providerMappings: {
-              where: { sportLeagueProviderMappingId, matchType: { in: [...PLACE_MATCH_TYPES, ...WINDOW_MATCH_TYPES] } },
+              where: { sportLeagueProviderMappingId, matchType: { in: [...PLACE_MATCH_TYPES, ...WINDOW_MATCH_TYPES, PrismaSlotProviderMatchType.CALENDAR_WEEK] } },
               select: SLOT_PROVIDER_PLACE_SELECT,
             },
             _count: { select: { templateSlots: { where: { template: { active: true } } } } },
@@ -273,6 +276,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         window: byWindow && row.windowStartsAt !== null && row.windowEndsAt !== null && row.windowStatus !== null
           ? { startsAt: row.windowStartsAt, endsAt: row.windowEndsAt, status: row.windowStatus }
           : null,
+        calendarWeek: calendarWeekOf(row),
       };
     });
   }
@@ -550,4 +554,20 @@ async function copyPlayInLinks(
     }];
   }));
   if (data.length > 0) await tx.sportLeagueSeasonCompetitionPlayInLink.createMany({ data, skipDuplicates: true });
+}
+
+/**
+ * A Season slot's week by the global calendar-week rule (#2142): for a slot its league mapping
+ * matches by CALENDAR_WEEK, once its competition's first game is read; null otherwise. The
+ * definition's week number says which week; a CALENDAR_WEEK slot with none has no week.
+ */
+function calendarWeekOf(row: {
+  seasonCompetition: { firstGameAt: Date | null; competition: { sportLeague: { timeZone: string } } };
+  definition: { weekNumber: number | null; providerMappings: ReadonlyArray<{ matchType: PrismaSlotProviderMatchType }> };
+}): CalendarWeek | null {
+  const { firstGameAt } = row.seasonCompetition;
+  const { weekNumber } = row.definition;
+  if (firstGameAt === null || weekNumber === null) return null;
+  if (!row.definition.providerMappings.some((mapping) => mapping.matchType === PrismaSlotProviderMatchType.CALENDAR_WEEK)) return null;
+  return calendarWeek(firstGameAt, row.seasonCompetition.competition.sportLeague.timeZone, weekNumber);
 }
