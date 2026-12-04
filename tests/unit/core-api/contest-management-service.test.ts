@@ -806,22 +806,6 @@ describe('ContestManagementService', () => {
       expect(reader.isSlotFieldDecided).not.toHaveBeenCalled();
     });
 
-    it('holds a field contest on the teams of the slot its event plays first, not of the slot its covered slots list first, since an unscheduled slot has no date to order by', async () => {
-      const reader = createSportEventReader({ slotFieldDecided: false, playsMatches: true, slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS });
-      const { service } = buildService({
-        reader,
-        coveredSlots: [
-          { seasonSlotId: 'conference-2027', slotDefinitionId: 'conference', sportEventId: '11111111-1111-1111-1111-111111111111', status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2027-01-24T18:00:00.000Z'), isTestData: false },
-          { seasonSlotId: 'wild-card-2027', slotDefinitionId: 'wild-card', sportEventId: '11111111-1111-1111-1111-111111111111', status: SeasonSlotStatus.SCHEDULED, startsAt: null, isTestData: false },
-        ],
-      });
-
-      const opened = await service.openContest('league-1', 'contest-1');
-
-      expect(opened.status).toBe(ContestStatus.OPEN);
-      expect(reader.isSlotFieldDecided).not.toHaveBeenCalled();
-    });
-
     it.each([
       ['starts at the event\'s first slot', true, 'wild-card'],
       ['is played as a field, not as games', false, 'divisional'],
@@ -958,18 +942,6 @@ describe('ContestManagementService', () => {
       await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'CONTEST_PICKS_NOT_TIERED', statusCode: 409 });
       expect(reader.isPlayerSetBuilt).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111', 'wild-card-2027');
       expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
-    });
-
-    it('tells the manage page a Clutch Card draft with no slot of its event to start at waits for player tiers, asking about no slot', async () => {
-      const reader = createSportEventReader({ playerSetBuilt: true, slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS });
-      const { service } = buildService({
-        contestType: ContestType.CLUTCH_CARD,
-        reader,
-        coveredSlots: [{ seasonSlotId: 'other-2027', slotDefinitionId: 'not-on-the-event', sportEventId: '11111111-1111-1111-1111-111111111111', status: SeasonSlotStatus.SCHEDULED, startsAt: new Date('2027-01-10T18:00:00.000Z'), isTestData: false }],
-      });
-
-      await expect(service.getContest('contest-1')).resolves.toMatchObject({ openBlockedBy: 'PICKS_NOT_TIERED' });
-      expect(reader.isPlayerSetBuilt).not.toHaveBeenCalled();
     });
 
     it('never asks whether a player set is built for a contest picking teams, which picks from the field set (#2030)', async () => {

@@ -1,7 +1,7 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ContestCreate, ContestRepository } from '@poolmaster/shared/db';
 import { entrySlotIdsOf, entrySlotOfCoveredSlot, firstCoveredSlotOfEvent, type Contest, type ContestEntryStatus, type ContestType } from '@poolmaster/shared/domain';
-import { COVERED_SLOT_ORDER, PrismaContestRepository } from '../../packages/core-api/src/adapters/prisma-contest-repository';
+import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder, PrismaContestRepository } from '../../packages/core-api/src/adapters/prisma-contest-repository';
 import { fixtureSeasonId, fixtureTourId, putEventInSlot } from './event-edition';
 import { seasonCompetitionFor } from './competitions';
 import { linkTestSlot } from './test-slots';
@@ -137,9 +137,9 @@ export async function coverEvents(prisma: Db, contestId: string, sportEventIds: 
 export async function entrySlotIdsOfRow(prisma: Db, contestId: string): Promise<string[]> {
   const contest = await prisma.contest.findUniqueOrThrow({
     where: { id: contestId },
-    select: { contestType: true, seasonSlots: { select: { id: true }, orderBy: COVERED_SLOT_ORDER } },
+    select: { contestType: true, seasonSlots: { select: { id: true, seasonSlot: { select: COVERED_SLOT_PLAY_ORDER_SELECT } }, orderBy: COVERED_SLOT_ORDER } },
   });
-  return entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: contest.seasonSlots.map((slot) => ({ contestSeasonSlotId: slot.id })) });
+  return entrySlotIdsOf({ contestType: contest.contestType, coveredSlots: inPlayOrder(contest.seasonSlots).map((slot) => ({ contestSeasonSlotId: slot.id })) });
 }
 
 /**

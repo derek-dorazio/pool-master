@@ -113,7 +113,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList } from '../../mappers/contest-management.mapper';
 import { eventOpening, type EventOpeningReason } from './contest-opening';
-import { ContestCutoffKind, contestCutoff, contestStartSlot, slotWaitsForFeedingGames, type ContestCutoff, type EventTiming } from '../contests/entry-window';
+import { ContestCutoffKind, contestCutoff, slotWaitsForFeedingGames, type ContestCutoff, type EventTiming } from '../contests/entry-window';
 import { errorMessage } from '../../core/error-message';
 
 interface CreateContestManagementContext {
@@ -902,12 +902,9 @@ export class ContestManagementService {
   ): Promise<ContestOpenRefusal | null> {
     const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff)));
     if (timings.some((timing) => hasSportEventStarted(timing, this.now()))) return ContestOpeningReason.EVENT_STARTED;
-    // The contest's first event is its first covered slot's (they are ordered by event start); its
-    // start slot on that event is the one the event plays first.
-    const sportEvent = sportEvents.find((each) => each.id === contest.coveredSlots.at(0)?.sportEventId);
-    const firstSlot = sportEvent === undefined ? undefined : contestStartSlot(contest.coveredSlots, sportEvent);
-    // A contest picking players with no start slot has no set to pick from yet.
-    if (tierSetKindOf(contest.contestType) === TierSetKind.PLAYER && sportEvent !== undefined && firstSlot === undefined) return ContestOpeningReason.PICKS_NOT_TIERED;
+    // Covered slots are in play order (#2287): the first is where the contest starts, on its first event.
+    const firstSlot = contest.coveredSlots.at(0);
+    const sportEvent = sportEvents.find((each) => each.id === firstSlot?.sportEventId);
     if (!isRosterContestType(contest.contestType) || firstSlot === undefined || sportEvent === undefined) return null;
     if (slotWaitsForFeedingGames(sportEvent, firstSlot.slotDefinitionId)
       && !await this.sportEventReader.isSlotFieldDecided(sportEvent.id, firstSlot.seasonSlotId)) return ContestOpeningReason.FIELD_NOT_DECIDED;
