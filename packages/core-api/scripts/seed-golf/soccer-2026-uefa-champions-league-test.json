@@ -13,13 +13,14 @@
       "PLAYERS",
       "FIELDS",
       "BRACKET",
-      "RESULTS"
+      "RESULTS",
+      "BOX_SCORES"
     ]
   },
   "testData": true,
   "provenance": {
-    "gatheredAt": "2026-10-21",
-    "gatheredBy": "load-sport-data, the 2025-26 UEFA Champions League knockout phase as played, from the knockout play-offs to the final. A two-legged tie is one match: its scores are the aggregate after both legs (extra time included), it is scheduled at the first leg's kickoff, and its home side hosted the first leg. No tie was level on aggregate. The league phase's top eight go straight into the Round of 16, named on the away side of their tie; the play-off winners fill the home side. The final, in Budapest, is the one neutral-site match, level after extra time and won on penalties, with its half-time score from the goal minutes; a tie has no half-time score. Kickoffs are the page's CET (to 28 March) and CEST times. Seeds and rankings are the league phase places. ESPN's scoreboards agree on the play-off first legs of 17 February and on the final's shoot-out. Odds to win are made up by seed.",
+    "gatheredAt": "2026-12-04",
+    "gatheredBy": "load-sport-data, the 2025-26 UEFA Champions League knockout phase as played, from the knockout play-offs to the final. A two-legged tie is one match: its scores are the aggregate after both legs (extra time included), it is scheduled at the first leg's kickoff, and its home side hosted the first leg. No tie was level on aggregate. The league phase's top eight go straight into the Round of 16, named on the away side of their tie; the play-off winners fill the home side. The final, in Budapest, is the one neutral-site match, level after extra time and won on penalties, with its half-time score from the goal minutes; a tie has no half-time score. Kickoffs are the page's CET (to 28 March) and CEST times. Seeds and rankings are the league phase places. ESPN's scoreboards agree on the play-off first legs of 17 February and on the final's shoot-out. Odds to win are made up by seed. Box scores (#2031): the final's goals, assists and shots on target (UEFA's attempts on target) are UEFA's own match statistics, cross-checked against ESPN's box score, which agrees on every line but one, where UEFA's record is kept: ESPN gives Leandro Trossard an assist for Kai Havertz's goal and UEFA none. Shoot-out kicks count for nothing, and a player with none of the three has no line. Feed ids: each team's and roster player's BALLDONTLIE id, read from the BALLDONTLIE Champions League teams and players endpoints on 2026-12-04 and matched by name (Inter Milan is Internazionale there, Qarabağ, Bodø/Glimt and Monaco are matched by their BALLDONTLIE names); nationalities from UEFA's line-ups.",
     "sources": [
       {
         "name": "2025-26 UEFA Champions League knockout phase (Wikipedia)",
@@ -36,6 +37,22 @@
       {
         "name": "ESPN Champions League scoreboard, 20260530",
         "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard?dates=20260530"
+      },
+      {
+        "name": "UEFA, Paris Saint-Germain v Arsenal final player statistics",
+        "url": "https://matchstats.uefa.com/v2/player-statistics/2047742"
+      },
+      {
+        "name": "UEFA, the five matches' line-ups (matchday squads, positions and nationalities; one per match id, as for the final)",
+        "url": "https://match.uefa.com/v5/matches/2047742/lineups"
+      },
+      {
+        "name": "ESPN, Paris Saint-Germain v Arsenal final box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/summary?event=401862897"
+      },
+      {
+        "name": "BALLDONTLIE Champions League teams and players",
+        "url": "https://api.balldontlie.io/ucl/v1/players"
       }
     ]
   },
@@ -45,147 +62,266 @@
       "players": [
         {
           "key": "ucl-arsenal",
+          "feedIds": {
+            "BALLDONTLIE": "2"
+          },
           "name": "Arsenal",
           "countryCode": "GB",
           "ranking": 1
         },
         {
           "key": "ucl-bayern-munich",
+          "feedIds": {
+            "BALLDONTLIE": "24"
+          },
           "name": "Bayern Munich",
           "countryCode": "DE",
           "ranking": 2
         },
         {
           "key": "ucl-liverpool",
+          "feedIds": {
+            "BALLDONTLIE": "12"
+          },
           "name": "Liverpool",
           "countryCode": "GB",
           "ranking": 3
         },
         {
           "key": "ucl-tottenham-hotspur",
+          "feedIds": {
+            "BALLDONTLIE": "18"
+          },
           "name": "Tottenham Hotspur",
           "countryCode": "GB",
           "ranking": 4
         },
         {
           "key": "ucl-barcelona",
+          "feedIds": {
+            "BALLDONTLIE": "42"
+          },
           "name": "Barcelona",
           "countryCode": "ES",
           "ranking": 5
         },
         {
           "key": "ucl-chelsea",
+          "feedIds": {
+            "BALLDONTLIE": "7"
+          },
           "name": "Chelsea",
           "countryCode": "GB",
           "ranking": 6
         },
         {
           "key": "ucl-sporting-cp",
+          "feedIds": {
+            "BALLDONTLIE": "109"
+          },
           "name": "Sporting CP",
           "countryCode": "PT",
           "ranking": 7
         },
         {
           "key": "ucl-manchester-city",
+          "feedIds": {
+            "BALLDONTLIE": "13"
+          },
           "name": "Manchester City",
           "countryCode": "GB",
           "ranking": 8
         },
         {
           "key": "ucl-real-madrid",
+          "feedIds": {
+            "BALLDONTLIE": "53"
+          },
           "name": "Real Madrid",
           "countryCode": "ES",
           "ranking": 9
         },
         {
           "key": "ucl-inter-milan",
+          "feedIds": {
+            "BALLDONTLIE": "95"
+          },
           "name": "Inter Milan",
           "countryCode": "IT",
           "ranking": 10
         },
         {
           "key": "ucl-paris-saint-germain",
+          "feedIds": {
+            "BALLDONTLIE": "73"
+          },
           "name": "Paris Saint-Germain",
           "countryCode": "FR",
           "ranking": 11
         },
         {
           "key": "ucl-newcastle-united",
+          "feedIds": {
+            "BALLDONTLIE": "15"
+          },
           "name": "Newcastle United",
           "countryCode": "GB",
           "ranking": 12
         },
         {
           "key": "ucl-juventus",
+          "feedIds": {
+            "BALLDONTLIE": "96"
+          },
           "name": "Juventus",
           "countryCode": "IT",
           "ranking": 13
         },
         {
           "key": "ucl-atletico-madrid",
+          "feedIds": {
+            "BALLDONTLIE": "41"
+          },
           "name": "Atlético Madrid",
           "countryCode": "ES",
           "ranking": 14
         },
         {
           "key": "ucl-atalanta",
+          "feedIds": {
+            "BALLDONTLIE": "80"
+          },
           "name": "Atalanta",
           "countryCode": "IT",
           "ranking": 15
         },
         {
           "key": "ucl-bayer-leverkusen",
+          "feedIds": {
+            "BALLDONTLIE": "23"
+          },
           "name": "Bayer Leverkusen",
           "countryCode": "DE",
           "ranking": 16
         },
         {
           "key": "ucl-borussia-dortmund",
+          "feedIds": {
+            "BALLDONTLIE": "25"
+          },
           "name": "Borussia Dortmund",
           "countryCode": "DE",
           "ranking": 17
         },
         {
           "key": "ucl-olympiacos",
+          "feedIds": {
+            "BALLDONTLIE": "103"
+          },
           "name": "Olympiacos",
           "countryCode": "GR",
           "ranking": 18
         },
         {
           "key": "ucl-club-brugge",
+          "feedIds": {
+            "BALLDONTLIE": "90"
+          },
           "name": "Club Brugge",
           "countryCode": "BE",
           "ranking": 19
         },
         {
           "key": "ucl-galatasaray",
+          "feedIds": {
+            "BALLDONTLIE": "94"
+          },
           "name": "Galatasaray",
           "countryCode": "TR",
           "ranking": 20
         },
         {
           "key": "ucl-monaco",
+          "feedIds": {
+            "BALLDONTLIE": "60"
+          },
           "name": "Monaco",
           "countryCode": "MC",
           "ranking": 21
         },
         {
           "key": "ucl-qarabag",
+          "feedIds": {
+            "BALLDONTLIE": "93"
+          },
           "name": "Qarabağ",
           "countryCode": "AZ",
           "ranking": 22
         },
         {
           "key": "ucl-bod-glimt",
+          "feedIds": {
+            "BALLDONTLIE": "87"
+          },
           "name": "Bodø/Glimt",
           "countryCode": "NO",
           "ranking": 23
         },
         {
           "key": "ucl-benfica",
+          "feedIds": {
+            "BALLDONTLIE": "86"
+          },
           "name": "Benfica",
           "countryCode": "PT",
           "ranking": 24
+        }
+      ],
+      "rosterPlayers": [
+        {
+          "key": "clp-achraf-hakimi",
+          "feedIds": {
+            "BALLDONTLIE": "2210"
+          },
+          "name": "Achraf Hakimi",
+          "countryCode": "MA",
+          "team": "ucl-paris-saint-germain"
+        },
+        {
+          "key": "clp-desire-doue",
+          "feedIds": {
+            "BALLDONTLIE": "2217"
+          },
+          "name": "Désiré Doué",
+          "countryCode": "FR",
+          "team": "ucl-paris-saint-germain"
+        },
+        {
+          "key": "clp-fabian-ruiz",
+          "feedIds": {
+            "BALLDONTLIE": "2214"
+          },
+          "name": "Fabián Ruiz",
+          "countryCode": "ES",
+          "team": "ucl-paris-saint-germain"
+        },
+        {
+          "key": "clp-kai-havertz",
+          "feedIds": {
+            "BALLDONTLIE": "50"
+          },
+          "name": "Kai Havertz",
+          "countryCode": "DE",
+          "team": "ucl-arsenal"
+        },
+        {
+          "key": "clp-ousmane-dembele",
+          "feedIds": {
+            "BALLDONTLIE": "2216"
+          },
+          "name": "Ousmane Dembélé",
+          "countryCode": "FR",
+          "team": "ucl-paris-saint-germain"
         }
       ],
       "events": [
@@ -1184,6 +1320,47 @@
                       "score": 0
                     }
                   ]
+                }
+              ]
+            }
+          ],
+          "boxScores": [
+            {
+              "roundNumber": 5,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "clp-achraf-hakimi",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-desire-doue",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-fabian-ruiz",
+                  "stats": {
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-kai-havertz",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_TARGET": 1
+                  }
+                },
+                {
+                  "player": "clp-ousmane-dembele",
+                  "stats": {
+                    "GOALS": 1,
+                    "SHOTS_ON_TARGET": 1
+                  }
                 }
               ]
             }

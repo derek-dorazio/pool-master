@@ -1,6 +1,8 @@
 import { SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { boxScoreWrites, type SiteBoxScoreGame, unpickableRosterPlayers } from '../../../packages/core-api/scripts/seed-golf/seed-golf-data';
-import type { SportDataEvent, SportDataRosterPlayer } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseSportDataFile, type SportDataEvent, type SportDataRosterPlayer } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
 
 // A test seed's box scores go in through the test box score route once each Game is decided
 // (#2031). The loader checks every line against the site's Games first, so a bad line writes none.
@@ -87,5 +89,22 @@ describe('unpickableRosterPlayers', () => {
       { key: 'darnold', name: 'Sam Darnold', reason: 'the roster has them on broncos' },
       { key: 'nix', name: 'Bo Nix', reason: 'no roster row in the event\'s Season' },
     ]);
+  });
+
+  it('reports the College Football Playoff file\'s five transferred players as not pickable when the current roster has them on teams outside the field, and no one else', () => {
+    const file = parseSportDataFile(JSON.parse(readFileSync(join(__dirname, '../../../packages/core-api/scripts/seed-golf/american-football-2025-cfp-test.json'), 'utf8')) as unknown);
+    const roster = file.sportLeagues[0].rosterPlayers ?? [];
+    const moved = new Set(['cfb-cayden-lee', 'cfb-jay-harris', 'cfb-joshisa-trader', 'cfb-roger-saleapaga-ii', 'cfb-winston-watkins-jr']);
+    const participantIds = new Map<string, string | null>([
+      ...roster.map((player) => [player.key, `p-${player.key}`] as const),
+      ...file.sportLeagues[0].players.map((team) => [team.key, `t-${team.key}`] as const),
+    ]);
+    const field = new Map(file.sportLeagues[0].players.map((team) => [`t-${team.key}`, `row-${team.key}`]));
+    // The roster sync puts a moved player on his new team, which is in no playoff field, so he has no row.
+    const rows = roster.filter((player) => !moved.has(player.key)).map((player) => playerRow(`p-${player.key}`, `row-${player.team}`));
+
+    expect(roster.filter((player) => moved.has(player.key))).toHaveLength(moved.size);
+    expect(unpickableRosterPlayers(roster, participantIds, field, rows).map((player) => [player.key, player.reason]))
+      .toEqual(roster.filter((player) => moved.has(player.key)).map((player) => [player.key, 'no roster row in the event\'s Season']));
   });
 });
