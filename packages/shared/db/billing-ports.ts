@@ -2,7 +2,10 @@ import type { ContestStatus, LeaguePaymentKind } from '../domain';
 
 /** A contest's expansion and entry count (#987), read together. */
 export interface ContestExpansionState {
-  /** The contest's highest expansion band, or null when it was never expanded. */
+  /**
+   * The contest's highest expansion band, or null when it was never expanded. It is the contest's
+   * entry cap only, never a price credit: a step up is credited `paidCents`.
+   */
   expandedTo: number | null;
   /** Every entry the contest holds, drafts included: what its cap counts. */
   entryCount: number;
