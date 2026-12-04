@@ -9,11 +9,12 @@ import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { championshipWeekendFixture } from './event-page-test-fixtures';
 import { StartPage } from './start-page';
 
-const { authState, getEventPageMock, listContestsMock, listLeaguesMock, listSportLeaguesUsedMock, mockLogger } = vi.hoisted(() => {
+const { authState, getEventPageAtSportAddressMock, getEventPageMock, listContestsMock, listLeaguesMock, listSportLeaguesUsedMock, mockLogger } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
   logger.child.mockImplementation(() => logger);
   return {
     authState: { isAuthenticated: true, isLoading: false, isRootAdmin: false, user: null },
+    getEventPageAtSportAddressMock: vi.fn(),
     getEventPageMock: vi.fn(),
     listContestsMock: vi.fn(),
     listLeaguesMock: vi.fn(),
@@ -23,7 +24,8 @@ const { authState, getEventPageMock, listContestsMock, listLeaguesMock, listSpor
 });
 
 bindApiMocks({
-  getEventPageAtSportAddress: getEventPageMock,
+  getEventPage: getEventPageMock,
+  getEventPageAtSportAddress: getEventPageAtSportAddressMock,
   listContests: listContestsMock,
   listLeagues: listLeaguesMock,
   listSportLeaguesUsed: listSportLeaguesUsedMock,
@@ -37,8 +39,8 @@ vi.mock('@/lib/logger', () => ({
   getLogger: () => mockLogger,
 }));
 
-const SQUARES = '/start?sport=football&page=championship-weekend&template=template-nfl-squares';
-const BRACKET = '/start?sport=football&page=championship-weekend&template=template-nfl-bracket-doubling';
+const SQUARES = '/start?sport=football&league=nfl&page=championship-weekend&template=template-nfl-squares';
+const BRACKET = '/start?sport=football&league=nfl&page=championship-weekend&template=template-nfl-bracket-doubling';
 
 function LocationProbe() {
   const location = useLocation();
@@ -68,6 +70,7 @@ function leagueRun(code: string, overrides: Parameters<typeof buildLeague>[0] = 
 
 function primeLeagues(leagues: ReturnType<typeof buildLeague>[], role: LeagueRole = LeagueRole.COMMISSIONER) {
   getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture() } });
+  getEventPageAtSportAddressMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture() } });
   listLeaguesMock.mockResolvedValue({
     data: listLeaguesData(leagues, leagues.map((league) => buildLeagueMembership({ id: `m-${league.id}`, leagueId: league.id, role }))),
   });
@@ -76,6 +79,7 @@ function primeLeagues(leagues: ReturnType<typeof buildLeague>[], role: LeagueRol
 
 afterEach(() => {
   getEventPageMock.mockReset();
+  getEventPageAtSportAddressMock.mockReset();
   listContestsMock.mockReset();
   listLeaguesMock.mockReset();
   listSportLeaguesUsedMock.mockReset();
@@ -102,13 +106,33 @@ describe('Start from an event page', () => {
     );
   });
 
+  it('reads the page at its full address, with its sport league, never the address from before the league was in it', async () => {
+    primeLeagues([leagueRun('OFFICE')]);
+
+    renderStart(SQUARES);
+
+    expect(await screen.findByText(/admin\/contests\/new/)).toBeInTheDocument();
+    expect(getEventPageMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' } }));
+    expect(getEventPageAtSportAddressMock).not.toHaveBeenCalled();
+  });
+
+  it('still starts from a link made before the league was in the address, reading the page by sport and page', async () => {
+    primeLeagues([leagueRun('OFFICE')]);
+
+    renderStart('/start?sport=football&page=championship-weekend&template=template-nfl-squares');
+
+    expect(await screen.findByText(/admin\/contests\/new/)).toBeInTheDocument();
+    expect(getEventPageAtSportAddressMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportUrlSegment: 'football', urlSegment: 'championship-weekend' } }));
+    expect(getEventPageMock).not.toHaveBeenCalled();
+  });
+
   it('takes the commissioner of one league to its home when the offer is not open yet', async () => {
     primeLeagues([leagueRun('OFFICE')]);
 
     renderStart(BRACKET);
 
     expect(await screen.findByText(/^\/league\/OFFICE\?/)).toHaveTextContent(
-      '/league/OFFICE?sport=football&page=championship-weekend&template=template-nfl-bracket-doubling',
+      '/league/OFFICE?sport=football&league=nfl&page=championship-weekend&template=template-nfl-bracket-doubling',
     );
   });
 
@@ -196,7 +220,7 @@ describe('Start from an event page', () => {
   it('says a setup no edition can take any more has started, and links back to the page', async () => {
     primeLeagues([leagueRun('OFFICE')]);
 
-    renderStart('/start?sport=football&page=championship-weekend&template=template-gone');
+    renderStart('/start?sport=football&league=nfl&page=championship-weekend&template=template-gone');
 
     expect(await screen.findByTestId('start-offer-gone')).toHaveTextContent('This one has started');
   });

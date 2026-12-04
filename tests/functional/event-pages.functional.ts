@@ -89,6 +89,7 @@ describe('SDK Functional: event pages (#1007)', () => {
   });
 
   it('answers 404 EVENT_PAGE_NOT_FOUND at the sport\'s old long address, now that football\'s pages live under /play/football', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the old address is the case under test.
     const response = await getEventPageAtSportAddress({ client: getSdkClient(), path: { sportUrlSegment: 'american-football', urlSegment: 'championship-weekend' } });
 
     expect(response.response?.status).toBe(404);
@@ -110,6 +111,7 @@ describe('SDK Functional: event pages (#1007)', () => {
   });
 
   it('answers the page at its address from before the league was in it, with its own path to move to', async () => {
+    // eslint-disable-next-line @typescript-eslint/no-deprecated -- the old address is the case under test.
     const response = await getEventPageAtSportAddress({ client: getSdkClient(), path: { sportUrlSegment: 'football', urlSegment: 'championship-weekend' } });
 
     expect(response.response?.status).toBe(200);

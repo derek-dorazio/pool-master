@@ -4,7 +4,7 @@ import { EventPageOfferState } from '@poolmaster/shared/domain';
 import { Notice, LinkButton } from '@/features/shared/ui';
 import { eventPageCopy, eventPageOfferCopy } from './event-page-copy';
 import { buildStartDestination, parseStartRequest } from './start-path';
-import { useEventPageAtSportAddressQuery } from './use-event-pages-query';
+import { useEventPageAtAnyAddressQuery } from './use-event-pages-query';
 
 /**
  * The card a league's home shows when an event page's start (#1008) lands there before the
@@ -14,7 +14,7 @@ import { useEventPageAtSportAddressQuery } from './use-event-pages-query';
 export function OpensSoonCard({ leagueCode }: { leagueCode: string }) {
   const location = useLocation();
   const request = useMemo(() => parseStartRequest(location.search), [location.search]);
-  const pageQuery = useEventPageAtSportAddressQuery(request?.sportUrlSegment, request?.urlSegment);
+  const pageQuery = useEventPageAtAnyAddressQuery(request ?? undefined);
   const page = pageQuery.data;
   const offer = page && request?.templateId
     ? page.offers.find((candidate) => candidate.template.id === request.templateId)

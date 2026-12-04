@@ -26,7 +26,7 @@ const READY_STEPS: readonly { title: string; body: string }[] = [
 ];
 
 function OfferCard({ copy, offer, page, testId }: { copy: EventPageCopy; offer: EventPageOfferDto; page: EventPageDto; testId: string }) {
-  const request: StartRequest = { sportUrlSegment: page.sportUrlSegment, urlSegment: page.urlSegment, templateId: offer.template.id };
+  const request: StartRequest = { sportUrlSegment: page.sportUrlSegment, sportLeagueUrlSegment: page.sportLeagueUrlSegment, urlSegment: page.urlSegment, templateId: offer.template.id };
   const offerCopy = eventPageOfferCopy(copy, offer);
   const isOpen = offer.state === EventPageOfferState.OPEN;
   return (
@@ -66,7 +66,7 @@ function EventPageContent({ page }: { page: EventPageDto }) {
   // poolmaster-allow-list-lookup: the sport's few upcoming event pages, shown as what comes next
   const nextUp = withPrimaryOffer((sportPagesQuery.data ?? []).filter((other) => other.id !== page.id))
     .find(({ primary: other }) => primary === undefined || other.nextSlot.startDate > primary.nextSlot.startDate);
-  const startRequest: StartRequest = { sportUrlSegment: page.sportUrlSegment, urlSegment: page.urlSegment, templateId: primary?.template.id ?? null };
+  const startRequest: StartRequest = { sportUrlSegment: page.sportUrlSegment, sportLeagueUrlSegment: page.sportLeagueUrlSegment, urlSegment: page.urlSegment, templateId: primary?.template.id ?? null };
   const hero = useRef<HTMLDivElement>(null);
 
   return (

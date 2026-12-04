@@ -26,14 +26,30 @@ export function useEventPageQuery(segments: EventPageSegments | undefined) {
   });
 }
 
+/** An address that may come from before the sport league was in it (#2466): then its league is null. */
+export type EventPageAnyAddress = Omit<EventPageSegments, 'sportLeagueUrlSegment'> & { sportLeagueUrlSegment: string | null };
+
 /**
- * One event page by its sport's URL segment and its own, which is unique site-wide: what a
- * `/start` query carries, and an address from before the league was in it (#2466).
+ * One event page by whatever address a link carries: its full address when the link names the
+ * sport league, else by sport and page, which is unique site-wide (a `/start` link from before
+ * #2466). A `/start` link made now names the league, so it never reads the old shape.
+ */
+export function useEventPageAtAnyAddressQuery(address: EventPageAnyAddress | undefined) {
+  const full = address?.sportLeagueUrlSegment ? { ...address, sportLeagueUrlSegment: address.sportLeagueUrlSegment } : undefined;
+  const fullQuery = useEventPageQuery(full);
+  const oldQuery = useEventPageAtSportAddressQuery(full ? undefined : address?.sportUrlSegment, full ? undefined : address?.urlSegment);
+  return full ? fullQuery : oldQuery;
+}
+
+/**
+ * One event page by its sport's URL segment and its own, which is unique site-wide: an address
+ * from before the league was in it (#2466).
  */
 export function useEventPageAtSportAddressQuery(sportUrlSegment: string | undefined, urlSegment: string | undefined) {
   return useQuery({
     queryKey: QueryKeys.eventPages.atSportAddress(sportUrlSegment ?? '', urlSegment ?? ''),
     queryFn: async (): Promise<EventPageDto> => {
+      // eslint-disable-next-line @typescript-eslint/no-deprecated -- the one reader of links made before #2466, which name no league.
       const response = await getEventPageAtSportAddress({ path: { sportUrlSegment: sportUrlSegment ?? '', urlSegment: urlSegment ?? '' } });
       if (!response.data?.eventPage) {
         throwApiError(response.error, 'Event page response is missing data.');

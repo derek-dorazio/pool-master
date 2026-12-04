@@ -106,7 +106,7 @@ describe('Event page', () => {
     listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
     renderPage();
 
-    const start = '/start?sport=football&page=championship-weekend&template=';
+    const start = '/start?sport=football&league=nfl&page=championship-weekend&template=';
     expect(await screen.findByTestId('event-page-start')).toHaveAttribute('href', `${start}template-nfl-bracket-doubling`);
     expect(screen.getByTestId('event-page-offer-nfl-bracket-doubling-start')).toHaveTextContent('Start your league now');
     expect(screen.getByTestId('event-page-offer-nfl-squares-start')).toHaveAttribute('href', `${start}template-nfl-squares`);

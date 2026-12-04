@@ -102609,6 +102609,7 @@
             "description": "The page's stored URL segment, unique site-wide, such as championship-weekend."
           }
         ],
+        "deprecated": true,
         "responses": {
           "200": {
             "description": "One event page.",

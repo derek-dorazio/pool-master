@@ -8,7 +8,7 @@ import { OpensSoonCard } from './opens-soon-card';
 
 const { getEventPageMock } = vi.hoisted(() => ({ getEventPageMock: vi.fn() }));
 
-bindApiMocks({ getEventPageAtSportAddress: getEventPageMock });
+bindApiMocks({ getEventPage: getEventPageMock });
 
 function renderCard(entry: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -21,7 +21,7 @@ function renderCard(entry: string) {
   );
 }
 
-const BRACKET = '/league/OFFICE?sport=football&page=championship-weekend&template=template-nfl-bracket-doubling';
+const BRACKET = '/league/OFFICE?sport=football&league=nfl&page=championship-weekend&template=template-nfl-bracket-doubling';
 
 afterEach(() => getEventPageMock.mockReset());
 

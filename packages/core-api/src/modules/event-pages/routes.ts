@@ -80,6 +80,8 @@ export function eventPagesModule(fastify: FastifyInstance): void {
       summary: 'Get an event page by its address before the league was in it',
       description: `One event page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its \`path\` is the address to move to. ${PAGE_READ} 404 EVENT_PAGE_NOT_FOUND when no page has that address. ${PUBLIC}`,
       operationId: 'getEventPageAtSportAddress',
+      // Kept for links shared before #2466; new code reads a page at its full address.
+      deprecated: true,
       params: SPORT_ADDRESS_PARAMS,
       response: { 200: schemaRef('EventPageResponse'), 404: schemaRef('ErrorEnvelope') },
     },

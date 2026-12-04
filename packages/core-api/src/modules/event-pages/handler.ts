@@ -58,6 +58,7 @@ export function createEventPageHandlers(service: EventPageService, caches: Event
 
   async function sendPage(reply: FastifyReply, lookup: EventPageLookup): Promise<void> {
     try {
+      // Only a cache key: nothing ever parses it back into segments.
       const key = [lookup.sportUrlSegment, lookup.sportLeagueUrlSegment ?? '', lookup.urlSegment].join('/');
       const page = await current(caches.pages, key, (view) => [view], () => service.getPage(lookup));
       keepPublicUntil(reply, eventPagesChangeAt([page]));
