@@ -1706,6 +1706,23 @@ export const ProviderSyncFindingKind = {
    * finds the game.
    */
   FIRST_GAME_NOT_FOUND: 'FIRST_GAME_NOT_FOUND',
+  /**
+   * A provider re-map (#2032, slice 28) finds a value the league's current provider maps that the
+   * provider league it will switch to does not: a position, conference, division, Season, slot or
+   * seed group code, a scored format, a session type, or a team. That row is data the migration
+   * adding the provider supplies, so the re-map raises it rather than deriving one. ERROR, so the
+   * switch waits for it. Subject: the league, the current Provider, and its value (the team's
+   * own row for a team); raised by the re-map job, which resolves it once the row exists.
+   */
+  REMAP_MAPPING_MISSING: 'REMAP_MAPPING_MISSING',
+  /**
+   * A provider re-map (#2032) finds no Game, or more than one, at the new provider for one of ours:
+   * the same two teams on the same day in the league's time zone (a doubleheader is two). Names
+   * and game numbers are never compared. ERROR, so the switch waits for it. Subject: the league,
+   * the event, the current Provider and its Game id; raised by the re-map job, which resolves it
+   * once a later run matches exactly one. A root admin who maps it by hand waives it.
+   */
+  REMAP_GAME_UNMATCHED: 'REMAP_GAME_UNMATCHED',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -2858,6 +2875,8 @@ export const BackgroundJobType = {
   CROWN_DUE_CUPS: 'CROWN_DUE_CUPS',
   /** Raises a finding when a root admin's Re-settle corrected a contest that counts in a crowned cup (#2036). */
   FLAG_CROWNED_CUP_CORRECTION: 'FLAG_CROWNED_CUP_CORRECTION',
+  /** Re-maps one sport league's provider-keyed rows onto a provider league it is mapped to but does not yet sync, before a switch (#2032). */
+  REMAP_PROVIDER: 'REMAP_PROVIDER',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

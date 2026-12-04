@@ -266,6 +266,7 @@ enum PrismaBackgroundJobType {
   BUILD_PLAYER_TIER_SETS
   CROWN_DUE_CUPS
   FLAG_CROWNED_CUP_CORRECTION
+  REMAP_PROVIDER
 }
 
 enum PrismaBackgroundJobStatus {
@@ -689,6 +690,8 @@ enum PrismaProviderSyncFindingKind {
   CUP_CHANGED_AFTER_CROWNING
   CUP_WAITING_ON_CONTEST
   FIRST_GAME_NOT_FOUND
+  REMAP_MAPPING_MISSING
+  REMAP_GAME_UNMATCHED
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.

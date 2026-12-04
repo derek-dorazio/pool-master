@@ -424,6 +424,8 @@ export const enUS = {
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
       CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
       FIRST_GAME_NOT_FOUND: 'First game not found',
+      REMAP_MAPPING_MISSING: 'Mapping missing at the new provider',
+      REMAP_GAME_UNMATCHED: 'Game not matched at the new provider',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
@@ -899,6 +901,7 @@ export const enUS = {
       BUILD_PLAYER_TIER_SETS: 'Player tiers',
       CROWN_DUE_CUPS: 'Cup crowning',
       FLAG_CROWNED_CUP_CORRECTION: 'Crowned cup correction check',
+      REMAP_PROVIDER: 'Provider re-mapping',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',
