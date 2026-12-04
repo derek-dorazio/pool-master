@@ -81,5 +81,6 @@ describe('member lists show other members by name only', () => {
     const owners = squads.flatMap((squad) => squad.members);
     expect(owners).toHaveLength(2);
     for (const owner of owners) expect(Object.keys(owner.user).sort()).toEqual(MEMBER_USER_KEYS);
+    expect(owners.map((owner) => String(owner.user['name'])).sort((a, b) => a.localeCompare(b))).toEqual(['Privacy Commissioner', 'Privacy Member']);
   });
 });
