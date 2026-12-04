@@ -20,7 +20,7 @@ import type {
 } from '@/lib/api';
 import { QueryClient } from '@tanstack/react-query';
 import { QueryKeys } from '@/lib/query-keys';
-import { SlotKind } from '@poolmaster/shared/domain';
+import { SlotKind, TierSetKind } from '@poolmaster/shared/domain';
 import { roundSlot } from '@/features/contests/test/round-slots';
 
 /** The Standard pricing profile's id, which `sportLeagueFixture` names. */
@@ -44,7 +44,7 @@ type TierSetDto = SportEventDto['tierSets'][number];
 
 /** One slot's tier set as the event read lists it (#2044): the tier-set slot of the fixture's slot by default. */
 export function tierSetFixture(overrides: Partial<TierSetDto> = {}): TierSetDto {
-  return { seasonSlotId: 'slot-1', isTierSetSlot: true, tiersLocked: false, tierCount: 6, pricing: null, tierLayout: null, ...overrides };
+  return { seasonSlotId: 'slot-1', setKind: TierSetKind.FIELD, isTierSetSlot: true, tiersLocked: false, tierCount: 6, pricing: null, tierLayout: null, tieredRosterChoices: null, ...overrides };
 }
 
 export function sportEventFixture(overrides: Partial<SportEventDto> = {}): SportEventDto {
@@ -71,9 +71,9 @@ export function sportEventFixture(overrides: Partial<SportEventDto> = {}): Sport
     readinessReasons: ['EVENT_NOT_RELEASED', 'FIELD_NOT_LOADED'],
     contestEligible: false,
     contestOpenings: [
-      { contestType: 'TIERED', opening: 'NOT_YET', reason: 'EVENT_NOT_RELEASED' },
-      { contestType: 'BUDGET_PICK', opening: 'NOT_YET', reason: 'EVENT_NOT_RELEASED' },
-      { contestType: 'RANDOM_DRAW', opening: 'NOT_YET', reason: 'EVENT_NOT_RELEASED' },
+      { contestType: 'TIERED', opening: 'NOT_YET', tierSetKind: 'FIELD', reason: 'EVENT_NOT_RELEASED' },
+      { contestType: 'BUDGET_PICK', opening: 'NOT_YET', tierSetKind: 'FIELD', reason: 'EVENT_NOT_RELEASED' },
+      { contestType: 'RANDOM_DRAW', opening: 'NOT_YET', tierSetKind: null, reason: 'EVENT_NOT_RELEASED' },
     ],
     tiersLocked: false,
     // The event's one slot holds its tier set, locked with the event's own tiers.

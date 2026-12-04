@@ -283,9 +283,10 @@ export const QueryKeys = {
         ['poolmaster', 'root-admin', 'manage-sport', 'season-slot', seasonSlotId, 'bracket-seats'] as const,
       field: (eventId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'field'] as const,
-      // The field's player rows (#2025), under the event so any event write refreshes them.
-      playerField: (eventId: QueryKeyId) =>
-        ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'player-field'] as const,
+      // The field's player rows (#2025), under the event so any event write refreshes them, each
+      // with its tier in one slot's player set when a slot is named (#2054).
+      playerField: (eventId: QueryKeyId, seasonSlotId: QueryKeyId = '') =>
+        ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'player-field', seasonSlotId] as const,
       // Every slot's tier set (#2044), which a field or tier write refreshes together.
       tierSets: (eventId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'tiers'] as const,

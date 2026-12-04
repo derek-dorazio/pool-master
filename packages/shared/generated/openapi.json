@@ -20050,6 +20050,15 @@
               "string",
               "null"
             ]
+          },
+          "tierNumber": {
+            "description": "The player's tier in the player set of the slot the read named (seasonSlotId, #2054), which a Clutch Card picks one player a tier from; null when no slot was named, the slot holds no player set, or the set placed the player in no tier.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -20059,7 +20068,8 @@
           "status",
           "teamSportEventParticipantId",
           "teamName",
-          "positionCode"
+          "positionCode",
+          "tierNumber"
         ],
         "additionalProperties": false,
         "description": "A player row of an event's field (#2025): the player, their team row and their position."
@@ -20111,6 +20121,15 @@
                     "string",
                     "null"
                   ]
+                },
+                "tierNumber": {
+                  "description": "The player's tier in the player set of the slot the read named (seasonSlotId, #2054), which a Clutch Card picks one player a tier from; null when no slot was named, the slot holds no player set, or the set placed the player in no tier.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
                 }
               },
               "required": [
@@ -20120,7 +20139,8 @@
                 "status",
                 "teamSportEventParticipantId",
                 "teamName",
-                "positionCode"
+                "positionCode",
+                "tierNumber"
               ],
               "additionalProperties": false,
               "description": "A player row of an event's field (#2025): the player, their team row and their position."
@@ -20133,6 +20153,18 @@
         ],
         "additionalProperties": false,
         "description": "An event's player rows."
+      },
+      "SportEventPlayerFieldQuery": {
+        "type": "object",
+        "properties": {
+          "seasonSlotId": {
+            "description": "A Season slot the event plays (#2054): each player row then carries its tier in that slot's player set. Without it, no row carries a tier.",
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "additionalProperties": false,
+        "description": "Which slot's player tiers a player field read carries (#2054)."
       },
       "SportLeagueParticipantOverviewDto": {
         "type": "object",
@@ -25035,6 +25067,18 @@
             ],
             "description": "OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself."
           },
+          "tierSetKind": {
+            "description": "Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "FIELD",
+              "PLAYER",
+              null
+            ]
+          },
           "reason": {
             "description": "Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.",
             "type": [
@@ -25056,6 +25100,7 @@
         "required": [
           "contestType",
           "opening",
+          "tierSetKind",
           "reason"
         ],
         "additionalProperties": false,
@@ -25140,13 +25185,21 @@
             "format": "uuid",
             "description": "The Season slot the event plays in this slot: the slot tier routes take it."
           },
+          "setKind": {
+            "type": "string",
+            "enum": [
+              "FIELD",
+              "PLAYER"
+            ],
+            "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query."
+          },
           "isTierSetSlot": {
             "type": "boolean",
-            "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released."
+            "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set."
           },
           "tiersLocked": {
             "type": "boolean",
-            "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED."
+            "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand."
           },
           "tierCount": {
             "type": "integer",
@@ -25332,18 +25385,57 @@
                 "additionalProperties": false
               }
             ]
+          },
+          "tieredRosterChoices": {
+            "description": "On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices.",
+            "type": [
+              "array",
+              "null"
+            ],
+            "items": {
+              "type": "object",
+              "properties": {
+                "picksPerTier": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "Picks an entry takes from each tier."
+                },
+                "rosterSize": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "The entry's roster at this picks per tier: the tier count times it."
+                },
+                "countedScoresDefault": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "The scores that count a tiered contest starts with at this picks per tier."
+                }
+              },
+              "required": [
+                "picksPerTier",
+                "rosterSize",
+                "countedScoresDefault"
+              ],
+              "additionalProperties": false,
+              "description": "One picks-per-tier value a tiered contest may take on an event's tiers, with the roster it makes (#2107)."
+            }
           }
         },
         "required": [
           "seasonSlotId",
+          "setKind",
           "isTierSetSlot",
           "tiersLocked",
           "tierCount",
           "pricing",
-          "tierLayout"
+          "tierLayout",
+          "tieredRosterChoices"
         ],
         "additionalProperties": false,
-        "description": "A slot's tier set (#2044)."
+        "description": "A slot's tier set (#2044), its team set or its player set (#2054)."
       },
       "SportEventDto": {
         "type": "object",
@@ -25699,6 +25791,18 @@
                   ],
                   "description": "OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself."
                 },
+                "tierSetKind": {
+                  "description": "Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "FIELD",
+                    "PLAYER",
+                    null
+                  ]
+                },
                 "reason": {
                   "description": "Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.",
                   "type": [
@@ -25720,6 +25824,7 @@
               "required": [
                 "contestType",
                 "opening",
+                "tierSetKind",
                 "reason"
               ],
               "additionalProperties": false,
@@ -25741,13 +25846,21 @@
                   "format": "uuid",
                   "description": "The Season slot the event plays in this slot: the slot tier routes take it."
                 },
+                "setKind": {
+                  "type": "string",
+                  "enum": [
+                    "FIELD",
+                    "PLAYER"
+                  ],
+                  "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query."
+                },
                 "isTierSetSlot": {
                   "type": "boolean",
-                  "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released."
+                  "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set."
                 },
                 "tiersLocked": {
                   "type": "boolean",
-                  "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED."
+                  "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand."
                 },
                 "tierCount": {
                   "type": "integer",
@@ -25933,18 +26046,57 @@
                       "additionalProperties": false
                     }
                   ]
+                },
+                "tieredRosterChoices": {
+                  "description": "On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices.",
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "picksPerTier": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "Picks an entry takes from each tier."
+                      },
+                      "rosterSize": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "The entry's roster at this picks per tier: the tier count times it."
+                      },
+                      "countedScoresDefault": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "The scores that count a tiered contest starts with at this picks per tier."
+                      }
+                    },
+                    "required": [
+                      "picksPerTier",
+                      "rosterSize",
+                      "countedScoresDefault"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One picks-per-tier value a tiered contest may take on an event's tiers, with the roster it makes (#2107)."
+                  }
                 }
               },
               "required": [
                 "seasonSlotId",
+                "setKind",
                 "isTierSetSlot",
                 "tiersLocked",
                 "tierCount",
                 "pricing",
-                "tierLayout"
+                "tierLayout",
+                "tieredRosterChoices"
               ],
               "additionalProperties": false,
-              "description": "A slot's tier set (#2044)."
+              "description": "A slot's tier set (#2044), its team set or its player set (#2054)."
             },
             "description": "Every slot of the event holding a tier set (#2044), in play order, its tier-set slot first: each slot a contest of a tiered or budget template of its league may start at (every slot a one-slot or from-slot template lists, the first a whole-event template lists), or its first slot alone when no such template lists any. A slot's tiers and prices are read and written through the slot tier routes (listEventSlotTiers). Empty for an event covering no slot."
           },
@@ -27205,6 +27357,18 @@
                         ],
                         "description": "OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself."
                       },
+                      "tierSetKind": {
+                        "description": "Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "FIELD",
+                          "PLAYER",
+                          null
+                        ]
+                      },
                       "reason": {
                         "description": "Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.",
                         "type": [
@@ -27226,6 +27390,7 @@
                     "required": [
                       "contestType",
                       "opening",
+                      "tierSetKind",
                       "reason"
                     ],
                     "additionalProperties": false,
@@ -27247,13 +27412,21 @@
                         "format": "uuid",
                         "description": "The Season slot the event plays in this slot: the slot tier routes take it."
                       },
+                      "setKind": {
+                        "type": "string",
+                        "enum": [
+                          "FIELD",
+                          "PLAYER"
+                        ],
+                        "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query."
+                      },
                       "isTierSetSlot": {
                         "type": "boolean",
-                        "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released."
+                        "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set."
                       },
                       "tiersLocked": {
                         "type": "boolean",
-                        "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED."
+                        "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand."
                       },
                       "tierCount": {
                         "type": "integer",
@@ -27439,18 +27612,57 @@
                             "additionalProperties": false
                           }
                         ]
+                      },
+                      "tieredRosterChoices": {
+                        "description": "On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices.",
+                        "type": [
+                          "array",
+                          "null"
+                        ],
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "picksPerTier": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "Picks an entry takes from each tier."
+                            },
+                            "rosterSize": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "The entry's roster at this picks per tier: the tier count times it."
+                            },
+                            "countedScoresDefault": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "The scores that count a tiered contest starts with at this picks per tier."
+                            }
+                          },
+                          "required": [
+                            "picksPerTier",
+                            "rosterSize",
+                            "countedScoresDefault"
+                          ],
+                          "additionalProperties": false,
+                          "description": "One picks-per-tier value a tiered contest may take on an event's tiers, with the roster it makes (#2107)."
+                        }
                       }
                     },
                     "required": [
                       "seasonSlotId",
+                      "setKind",
                       "isTierSetSlot",
                       "tiersLocked",
                       "tierCount",
                       "pricing",
-                      "tierLayout"
+                      "tierLayout",
+                      "tieredRosterChoices"
                     ],
                     "additionalProperties": false,
-                    "description": "A slot's tier set (#2044)."
+                    "description": "A slot's tier set (#2044), its team set or its player set (#2054)."
                   },
                   "description": "Every slot of the event holding a tier set (#2044), in play order, its tier-set slot first: each slot a contest of a tiered or budget template of its league may start at (every slot a one-slot or from-slot template lists, the first a whole-event template lists), or its first slot alone when no such template lists any. A slot's tiers and prices are read and written through the slot tier routes (listEventSlotTiers). Empty for an event covering no slot."
                 },
@@ -28666,6 +28878,18 @@
                       ],
                       "description": "OPEN: Create contest would take a contest of this contest type on the event now. NOT_YET: the event is not released or its field is not loaded. CLOSED: the event is under way or over and this contest type can no longer start on it. A knockout under way stays OPEN to squares, whose cutoff is its own game's kickoff; Create contest checks the chosen game itself."
                     },
+                    "tierSetKind": {
+                      "description": "Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "FIELD",
+                        "PLAYER",
+                        null
+                      ]
+                    },
                     "reason": {
                       "description": "Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.",
                       "type": [
@@ -28687,6 +28911,7 @@
                   "required": [
                     "contestType",
                     "opening",
+                    "tierSetKind",
                     "reason"
                   ],
                   "additionalProperties": false,
@@ -28708,13 +28933,21 @@
                       "format": "uuid",
                       "description": "The Season slot the event plays in this slot: the slot tier routes take it."
                     },
+                    "setKind": {
+                      "type": "string",
+                      "enum": [
+                        "FIELD",
+                        "PLAYER"
+                      ],
+                      "description": "Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query."
+                    },
                     "isTierSetSlot": {
                       "type": "boolean",
-                      "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released."
+                      "description": "Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set."
                     },
                     "tiersLocked": {
                       "type": "boolean",
-                      "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED."
+                      "description": "Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand."
                     },
                     "tierCount": {
                       "type": "integer",
@@ -28900,18 +29133,57 @@
                           "additionalProperties": false
                         }
                       ]
+                    },
+                    "tieredRosterChoices": {
+                      "description": "On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices.",
+                      "type": [
+                        "array",
+                        "null"
+                      ],
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "picksPerTier": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "Picks an entry takes from each tier."
+                          },
+                          "rosterSize": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "The entry's roster at this picks per tier: the tier count times it."
+                          },
+                          "countedScoresDefault": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 9007199254740991,
+                            "description": "The scores that count a tiered contest starts with at this picks per tier."
+                          }
+                        },
+                        "required": [
+                          "picksPerTier",
+                          "rosterSize",
+                          "countedScoresDefault"
+                        ],
+                        "additionalProperties": false,
+                        "description": "One picks-per-tier value a tiered contest may take on an event's tiers, with the roster it makes (#2107)."
+                      }
                     }
                   },
                   "required": [
                     "seasonSlotId",
+                    "setKind",
                     "isTierSetSlot",
                     "tiersLocked",
                     "tierCount",
                     "pricing",
-                    "tierLayout"
+                    "tierLayout",
+                    "tieredRosterChoices"
                   ],
                   "additionalProperties": false,
-                  "description": "A slot's tier set (#2044)."
+                  "description": "A slot's tier set (#2044), its team set or its player set (#2054)."
                 },
                 "description": "Every slot of the event holding a tier set (#2044), in play order, its tier-set slot first: each slot a contest of a tiered or budget template of its league may start at (every slot a one-slot or from-slot template lists, the first a whole-event template lists), or its first slot alone when no such template lists any. A slot's tiers and prices are read and written through the slot tier routes (listEventSlotTiers). Empty for an event covering no slot."
               },
@@ -30804,6 +31076,21 @@
         ],
         "additionalProperties": false,
         "description": "Pricing values to preview on a slot's active field before assigning them (#2107): the same five values autoAssignEventSlotPrices takes, without the profile they started from."
+      },
+      "SportEventSlotTierQuery": {
+        "type": "object",
+        "properties": {
+          "setKind": {
+            "description": "Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers.",
+            "type": "string",
+            "enum": [
+              "FIELD",
+              "PLAYER"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "description": "Which set of a slot a tier read takes (#2054)."
       },
       "SportEventPricePreviewResponse": {
         "type": "object",
@@ -35980,6 +36267,10 @@
             },
             "description": "The events the contest covers, in sequence order (#713), each with its inherited tiers."
           },
+          "picksByTier": {
+            "type": "boolean",
+            "description": "Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type."
+          },
           "name": {
             "type": "string",
             "description": "Contest display name."
@@ -36892,6 +37183,7 @@
           "id",
           "leagueId",
           "sportEvents",
+          "picksByTier",
           "name",
           "status",
           "configuration",
@@ -38101,6 +38393,10 @@
                 },
                 "description": "The events the contest covers, in sequence order (#713), each with its inherited tiers."
               },
+              "picksByTier": {
+                "type": "boolean",
+                "description": "Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type."
+              },
               "name": {
                 "type": "string",
                 "description": "Contest display name."
@@ -39013,6 +39309,7 @@
               "id",
               "leagueId",
               "sportEvents",
+              "picksByTier",
               "name",
               "status",
               "configuration",
@@ -46753,7 +47050,7 @@
               "FIELD",
               "MATCHUPS"
             ],
-            "description": "How a client lays out the board (#2020), set by the API from the shown event's scoring family: FIELD ranks the event's field by its scores; MATCHUPS shows each picked team's games."
+            "description": "How a client lays out the board (#2020), set by the API from the shown event's scoring family: FIELD ranks the event's field by its scores; MATCHUPS shows each picked team's games. A contest scored by composite total (a Clutch Card) picks players, so its board is FIELD whatever the event's family."
           },
           "scoringDefinitionId": {
             "type": "string",
@@ -98542,8 +98839,18 @@
         "tags": [
           "Events"
         ],
-        "description": "The players of the event's field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event's Season. Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 120 reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.",
+        "description": "The players of the event's field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event's Season. Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. With seasonSlotId, each row carries its tier in that slot's player set (#2054), the set a Clutch Card picks from. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 120 reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "seasonSlotId",
+            "required": false,
+            "description": "A Season slot the event plays (#2054): each player row then carries its tier in that slot's player set. Without it, no row carries a tier."
+          },
           {
             "schema": {
               "type": "string",
@@ -99062,6 +99369,19 @@
         ],
         "description": "The set of the slot the event plays in this Season slot (#2044): a slot holds one when a contest of a tiered or budget template may start there (each slot a one-slot or from-slot template lists, the first a whole-event template lists), or it is the event's first slot and no such template lists any. Who is in each tier is on each field row's valuation (listEventSlotParticipants).",
         "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "enum": [
+                "FIELD",
+                "PLAYER"
+              ]
+            },
+            "in": "query",
+            "name": "setKind",
+            "required": false,
+            "description": "Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers."
+          },
           {
             "schema": {
               "type": "string",

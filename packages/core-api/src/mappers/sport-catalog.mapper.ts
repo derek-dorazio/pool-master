@@ -160,6 +160,7 @@ export function mapSportEventPlayerFieldRowToDto(row: SportEventPlayerFieldRow):
     teamSportEventParticipantId: row.teamSportEventParticipantId,
     teamName: row.teamName,
     positionCode: row.positionCode,
+    tierNumber: row.tierNumber,
   };
 }
 
