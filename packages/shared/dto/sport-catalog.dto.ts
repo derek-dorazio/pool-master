@@ -261,6 +261,18 @@ export const SportLeagueSyncDtoSchema = z.object({
 }).describe('One of a sport league\'s syncs, as the League page\'s Syncs card shows it.');
 export type SportLeagueSyncDto = z.infer<typeof SportLeagueSyncDtoSchema>;
 
+export const SyncableProviderLeagueDtoSchema = z.object({
+  providerLeagueId: z.uuid().describe('The provider league, as `syncProviderLeagueId` takes it.'),
+  providerLeagueName: z.string().describe('The provider\'s own name for the league.'),
+  providerName: z.string().describe('Its provider\'s name.'),
+}).describe('A provider league the sport league may sync from.');
+export type SyncableProviderLeagueDto = z.infer<typeof SyncableProviderLeagueDtoSchema>;
+
+export const SyncableProviderLeagueListResponseSchema = z.object({
+  providerLeagues: z.array(SyncableProviderLeagueDtoSchema).describe('By provider name, then league name; empty when none fits.'),
+}).describe('The provider leagues a sport league may sync from: each plays its sport, and it and its provider are switched on and running.');
+export type SyncableProviderLeagueListResponse = z.infer<typeof SyncableProviderLeagueListResponseSchema>;
+
 export const SportLeagueSyncListResponseSchema = z.object({
   syncs: z.array(SportLeagueSyncDtoSchema).describe('One per sync kind, always all three: EVENTS, FIELD, SCORES.'),
 }).describe('A sport league\'s syncs.');
@@ -621,6 +633,8 @@ registerSchema('SportLeagueOverviewDto', SportLeagueOverviewDtoSchema);
 registerSchema('SportLeagueOverviewListResponse', SportLeagueOverviewListResponseSchema);
 registerSchema('SportLeagueSyncDto', SportLeagueSyncDtoSchema);
 registerSchema('SportLeagueSyncListResponse', SportLeagueSyncListResponseSchema);
+registerSchema('SyncableProviderLeague', SyncableProviderLeagueDtoSchema);
+registerSchema('SyncableProviderLeagueListResponse', SyncableProviderLeagueListResponseSchema);
 registerSchema('SportLeagueEventOverviewDto', SportLeagueEventOverviewDtoSchema);
 registerSchema('SportLeagueEventOverviewListResponse', SportLeagueEventOverviewListResponseSchema);
 registerSchema('SportEventFieldFeedRowDto', SportEventFieldFeedRowDtoSchema);

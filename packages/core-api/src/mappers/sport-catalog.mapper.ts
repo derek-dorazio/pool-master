@@ -45,9 +45,10 @@ import type {
   SportLeaguePositionDto,
   SportLeagueStructureResponse,
   SportLeagueSyncDto,
+  SyncableProviderLeagueDto,
   SeasonSlotWindowResponse,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
-import type { SportContestTypes, SportLeagueSummary } from '../modules/sport-catalog/sport-league-service';
+import type { SportContestTypes, SportLeagueSummary, SyncableProviderLeague } from '../modules/sport-catalog/sport-league-service';
 
 export function mapSportToDto(sport: SportConfig): SportDto {
   return {
@@ -133,6 +134,11 @@ export function mapSportLeagueIssueToDto(issue: SportLeagueIssue): SportLeagueIs
     default:
       return assertNever(issue);
   }
+}
+
+/** A provider league a sport league may sync from (#2064). */
+export function mapSyncableProviderLeagueToDto(league: SyncableProviderLeague): SyncableProviderLeagueDto {
+  return { providerLeagueId: league.providerLeagueId, providerLeagueName: league.providerLeagueName, providerName: league.providerName };
 }
 
 export function mapSportLeagueSyncToDto(sync: SportLeagueSync): SportLeagueSyncDto {

@@ -20,6 +20,7 @@ const {
   listPlatformRatingProfilesMock,
   listProvidersMock,
   listSportLeagueOverviewsMock,
+  listSyncableProviderLeaguesMock,
   listPlatformTierProfilesMock,
   mockLogger,
   queueProviderRemapMock,
@@ -35,6 +36,7 @@ const {
     listPlatformRatingProfilesMock: vi.fn(),
     listProvidersMock: vi.fn(),
     listSportLeagueOverviewsMock: vi.fn(),
+    listSyncableProviderLeaguesMock: vi.fn(),
     listPlatformTierProfilesMock: vi.fn(),
     mockLogger: logger,
     queueProviderRemapMock: vi.fn(),
@@ -50,6 +52,7 @@ bindApiMocks({
   listPlatformRatingProfiles: listPlatformRatingProfilesMock,
   listProviders: listProvidersMock,
   listSportLeagueOverviews: listSportLeagueOverviewsMock,
+  listSyncableProviderLeagues: listSyncableProviderLeaguesMock,
   listPlatformTierProfiles: listPlatformTierProfilesMock,
   queueProviderRemap: queueProviderRemapMock,
   updateSportLeague: updateSportLeagueMock,
@@ -123,12 +126,16 @@ function overviews(): SportLeagueOverviewDto[] {
   ];
 }
 
+const MLB_PROVIDER_LEAGUE = { providerLeagueId: '00000000-0000-4000-8000-0000000000c2', providerLeagueName: 'MLB', providerName: 'BALLDONTLIE' };
+
 function LocationProbe() {
   return <div data-testid="location">{useLocation().pathname}</div>;
 }
 
 function renderPage() {
   listProvidersMock.mockResolvedValue({ data: { providers: [providerSummaryFixture()] } });
+  // The API's list for a baseball league: BALLDONTLIE's MLB, the one provider league of its sport (#2064).
+  listSyncableProviderLeaguesMock.mockResolvedValue({ data: { providerLeagues: [MLB_PROVIDER_LEAGUE] } });
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -538,6 +545,23 @@ describe('RootAdminSportsPage', () => {
       path: { sportLeagueId: 'mlb' },
       body: { syncProviderLeagueId: '00000000-0000-4000-8000-0000000000c2' },
     })));
+  });
+
+  it('offers as providers exactly the provider leagues the API lists for the league, with no sport filter of its own', async () => {
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    getSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB' }) } });
+    listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
+    listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
+    renderPage();
+    listSyncableProviderLeaguesMock.mockResolvedValue({ data: { providerLeagues: [{ providerLeagueId: '00000000-0000-4000-8000-0000000000d1', providerLeagueName: 'Pro Baseball', providerName: 'Other Feed' }] } });
+
+    await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
+    await userEvent.click(await screen.findByTestId('root-admin-sport-league-settings-edit'));
+
+    const input = screen.getByTestId('root-admin-sport-league-settings-provider-input');
+    await within(input).findByRole('option', { name: 'Other Feed · Pro Baseball' });
+    expect(within(input).getAllByRole('option').map((option) => option.textContent)).toEqual(['No provider', 'Other Feed · Pro Baseball']);
+    expect(listSyncableProviderLeaguesMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'mlb' } }));
   });
 
   it('offers no re-mapping for a league no provider syncs, which has nothing to re-map', async () => {
