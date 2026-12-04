@@ -76,18 +76,18 @@ describe('parseContestResultFilter', () => {
   const standings = buildRunningChampionship().standings;
 
   it('reads a squad in the standings and a place from 1st to 10th from the link', () => {
-    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=10'), standings)).toEqual({ squadId: 'team-1', place: 10 });
-    expect(parseContestResultFilter(new URLSearchParams('squad=team-1'), standings)).toEqual({ squadId: 'team-1', place: null });
+    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=10'), standings, 10)).toEqual({ squadId: 'team-1', place: 10 });
+    expect(parseContestResultFilter(new URLSearchParams('squad=team-1'), standings, 10)).toEqual({ squadId: 'team-1', place: null });
   });
 
   it('drops a place outside the matrix or not a whole number, keeping the squad', () => {
-    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=11'), standings)).toEqual({ squadId: 'team-1', place: null });
-    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=1.5'), standings)).toEqual({ squadId: 'team-1', place: null });
+    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=11'), standings, 10)).toEqual({ squadId: 'team-1', place: null });
+    expect(parseContestResultFilter(new URLSearchParams('squad=team-1&place=1.5'), standings, 10)).toEqual({ squadId: 'team-1', place: null });
   });
 
   it('ignores a squad not in the standings, and a place without a squad', () => {
-    expect(parseContestResultFilter(new URLSearchParams('squad=team-9&place=1'), standings)).toBeNull();
-    expect(parseContestResultFilter(new URLSearchParams('place=1'), standings)).toBeNull();
+    expect(parseContestResultFilter(new URLSearchParams('squad=team-9&place=1'), standings, 10)).toBeNull();
+    expect(parseContestResultFilter(new URLSearchParams('place=1'), standings, 10)).toBeNull();
   });
 });
 

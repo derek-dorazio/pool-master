@@ -7,13 +7,11 @@
  * until they are rebuilt or removed.
  */
 
-import type { CupPointsTable } from './cup-points';
 import type {
   AuthProvider,
   UserStatus,
   ContestEntryStatus,
   ContestStatus,
-  CupPointsScale,
   CupStatus,
   CupTrophy,
   EmailMessageStatus,
@@ -84,10 +82,10 @@ export interface League extends DomainEntity {
   iconKey: LeagueIconKey;
   /** The league championship's name (#863), shown after its year: "2026 Derek's Pool Cup". */
   cupName: string;
-  /** The points table every cup and the championship score on (#841). STANDARD at creation. */
-  cupPointsScale: CupPointsScale;
-  /** CUSTOM's points for 1st, 2nd ...; empty for every other scale (a database check holds it). */
-  cupCustomPoints: number[];
+  /** The points profile every open cup and the open championship year score on (#2035). Standard at creation. */
+  platformPointsProfileId: string;
+  /** Which finishes the open championship year counts (#2035). All contests at creation. */
+  platformChampionshipProfileId: string;
   /** Whether the record book shows its Hall of Lame rows (#873). On at creation. */
   hallOfLameVisible: boolean;
   /** What the league may do (#943): ask the plan entitlements service, never compare plans. PREMIUM at creation. */
@@ -376,8 +374,8 @@ export interface Cup {
   status: CupStatus;
   /** When the commissioner crowned it; null while OPEN. */
   crownedAt: Date | null;
-  /** The league's points table as it stood at crowning, which a crowned cup keeps scoring on; null while OPEN. */
-  crownedPointsTable: CupPointsTable | null;
+  /** The league's points profile at crowning, which a crowned cup keeps scoring on (#2035); null while OPEN. */
+  crownedPointsProfileId: string | null;
   createdAt: Date;
 }
 
@@ -411,8 +409,6 @@ export interface ContestSquadFinish {
   /** Entries sharing the place, the squad's own included. */
   tiedCount: number;
   rankedEntryCount: number;
-  /** Tenths of a point. */
-  points: number;
 }
 
 /** A finish as read, with when its contest settled (`Contest.settledAt`), the one completion time. */

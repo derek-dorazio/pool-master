@@ -17,11 +17,13 @@ import {
   updateLeagueCupSettings,
   updateLeaguePlan,
 } from '@poolmaster/shared/generated/hey-api';
-import { CupPointsScale, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../support/points-profiles';
 import { ErrorEnvelopeSchema, SquadYearResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
+import { CLOSED_ON_DEFAULTS } from '../support/points-profiles';
 
 // Hiding features by plan end to end (#948): on Free, every championship, cup and history route
 // answers 403 PLAN_FEATURE_NOT_INCLUDED naming the feature it lacks, while contest results stay
@@ -59,14 +61,14 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
     const path = { id: league.id };
     const squadId = expectDefined(expectDefined((await listLeagueSquads({ client, path })).data).squads[0]).id;
     // Last year is closed, as the year close job leaves it (#2021): reading it needs PAST_YEARS.
-    await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: YEAR - 1, closedAt: new Date() } });
+    await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: YEAR - 1, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
     const moveTo = async (plan: LeaguePlan) => {
       expect((await updateLeaguePlan({ client, path, body: { plan } })).response?.status).toBe(200);
     };
     const cupSettings = (hallOfLameVisible: boolean) => updateLeagueCupSettings({
       client,
       path,
-      body: { cupName: 'Gate Cup', cupPointsScale: CupPointsScale.STANDARD, cupCustomPoints: [], hallOfLameVisible },
+      body: { cupName: 'Gate Cup', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible },
     });
     const views = async (as = client) => ({
       championshipYears: outcome(await listChampionshipYears({ client: as, path })),
