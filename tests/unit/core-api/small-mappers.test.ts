@@ -358,7 +358,7 @@ describe('toLeagueDto', () => {
   });
 
   it('sends the plan\'s features in the published order and its counts as given', () => {
-    const dto = toLeagueDto(league('Our pool'), entitlements, { memberCount: 4, activeContestCount: 2 });
+    const dto = toLeagueDto(league('Our pool'), entitlements, { memberCount: 4, activeContestCount: 2 }, AT);
 
     expect(dto.planEntitlements).toEqual({
       plan: LeaguePlan.PRO,
@@ -366,15 +366,19 @@ describe('toLeagueDto', () => {
       features: [PlanFeature.EMAIL_CONTEST_OPENED, PlanFeature.EMAIL_CONTEST_RESULTS],
       commissionerSelectable: true,
     });
-    expect(dto).toEqual(expect.objectContaining({ description: 'Our pool', memberCount: 4, activeContestCount: 2, planRenewsAt: ISO }));
+    expect(dto).toEqual(expect.objectContaining({ description: 'Our pool', memberCount: 4, activeContestCount: 2, planRenewsAt: ISO, giftEndsAt: ISO }));
+  });
+
+  it('sends giftEndsAt as null when no gift runs, even with a renewal date ahead', () => {
+    expect(toLeagueDto(league(undefined), entitlements, { memberCount: 0, activeContestCount: 0 }, null)).toEqual(expect.objectContaining({ planRenewsAt: ISO, giftEndsAt: null }));
   });
 
   it('sends a league with no description as null', () => {
-    expect(toLeagueDto(league(undefined), entitlements, { memberCount: 0, activeContestCount: 0 }).description).toBeNull();
+    expect(toLeagueDto(league(undefined), entitlements, { memberCount: 0, activeContestCount: 0 }, null).description).toBeNull();
   });
 
   it('sends the points and championship profiles the league is on, by id', () => {
-    const dto = toLeagueDto(league(undefined), entitlements, { memberCount: 0, activeContestCount: 0 });
+    const dto = toLeagueDto(league(undefined), entitlements, { memberCount: 0, activeContestCount: 0 }, null);
     expect([dto.platformPointsProfileId, dto.platformChampionshipProfileId]).toEqual([STANDARD_PROFILE.id, ALL_CONTESTS_PROFILE.id]);
   });
 });

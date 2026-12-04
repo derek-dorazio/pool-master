@@ -1,5 +1,5 @@
 import { LeaguePlan, LeaguePlanChangeReason } from '@poolmaster/shared/domain';
-import { LeaguePlanService, type LeaguePlanServiceDeps } from '../../../packages/core-api/src/modules/plans/league-plan-service';
+import { leagueGiftEndsAt, LeaguePlanService, PREVIEW_PLAN, type LeaguePlanServiceDeps } from '../../../packages/core-api/src/modules/plans/league-plan-service';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { LeagueNotFoundError, LeagueOperationError } from '../../../packages/core-api/src/modules/leagues/service';
@@ -215,45 +215,73 @@ describe('LeaguePlanService', () => {
     expect(world.planChanges).toHaveLength(1);
   });
 
-  it('puts a league the end of its gift moved to Free back on the plan it had when its gift is extended, logged as the root admin\'s change', async () => {
+  it('puts a league the end of its gift moved to Free back on the gift plan when its gift is extended, logged as the root admin\'s change', async () => {
     const { world, service, rootAdmin } = setup();
     const league = world.addLeague({ plan: LeaguePlan.PREMIUM, planRenewsAt: new Date('2026-10-24T14:00:00.000Z') });
     await service.moveEndedToFree(NOW);
 
     const updated = await service.extendRenewal(league.id, 3, rootAdmin.userId);
 
-    expect(updated.plan).toBe(LeaguePlan.PREMIUM);
+    expect(updated.plan).toBe(PREVIEW_PLAN);
     expect(world.planChanges.at(-1)).toEqual({
-      leagueId: league.id, fromPlan: LeaguePlan.FREE, toPlan: LeaguePlan.PREMIUM, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: rootAdmin.userId,
+      leagueId: league.id, fromPlan: LeaguePlan.FREE, toPlan: PREVIEW_PLAN, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: rootAdmin.userId,
     });
   });
 
-  it('leaves a league its commissioner moved to Free on Free when its gift is extended', async () => {
+  it('restores the gift plan, not Pro, when a gift is extended after it ended and the commissioner then chose Pro', async () => {
+    const { world, service, commissioner, rootAdmin } = setup();
+    const league = world.addLeague({ plan: LeaguePlan.PREMIUM, planRenewsAt: new Date('2026-10-24T14:00:00.000Z') });
+    await service.moveEndedToFree(NOW);
+    await service.changePlan(league.id, LeaguePlan.PRO, commissioner);
+
+    const updated = await service.extendRenewal(league.id, 3, rootAdmin.userId);
+
+    expect(updated.plan).toBe(PREVIEW_PLAN);
+    expect(world.planChanges.at(-1)).toEqual({
+      leagueId: league.id, fromPlan: LeaguePlan.PRO, toPlan: PREVIEW_PLAN, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: rootAdmin.userId,
+    });
+  });
+
+  it('moves a league its commissioner moved to Free up to the gift plan when a root admin extends its gift', async () => {
     const { world, service, commissioner, rootAdmin } = setup();
     const league = world.addLeague({ plan: LeaguePlan.PREMIUM });
     await service.changePlan(league.id, LeaguePlan.FREE, commissioner);
 
     const updated = await service.extendRenewal(league.id, 12, rootAdmin.userId);
 
-    expect(updated.plan).toBe(LeaguePlan.FREE);
-    expect(world.planChanges).toHaveLength(1);
+    expect(updated.plan).toBe(PREVIEW_PLAN);
   });
 
-  it('leaves a league on Free when a member chose Free after its date and their account was later deleted', async () => {
-    const { world, rootAdmin } = setup();
-    const league = world.addLeague({ plan: LeaguePlan.FREE, planRenewsAt: new Date('2026-10-01T00:00:00.000Z') });
-    const leagues: LeaguePlanServiceDeps['leagues'] = {
-      ...world.leagues,
-      findLastPlanChange: async () => ({
-        fromPlan: LeaguePlan.PREMIUM,
-        toPlan: LeaguePlan.FREE,
-        changeReason: LeaguePlanChangeReason.CHOSEN,
-      }),
-    };
-    const withDeletedChanger = new LeaguePlanService({ leagues, planEntitlements: planEntitlements(), now: () => NOW });
+  it('moves a league its commissioner moved to Free up to the gift plan when its gift is extended to a date sooner than its stored one, keeping the later date and logging no date move', async () => {
+    const { world, service, commissioner, rootAdmin } = setup();
+    const league = world.addLeague({ plan: LeaguePlan.PREMIUM, planRenewsAt: new Date('2027-06-01T00:00:00.000Z') });
+    await service.changePlan(league.id, LeaguePlan.FREE, commissioner);
 
-    const updated = await withDeletedChanger.extendRenewal(league.id, 3, rootAdmin.userId);
+    const updated = await service.extendRenewal(league.id, 3, rootAdmin.userId);
 
-    expect(updated.plan).toBe(LeaguePlan.FREE);
+    expect(updated.plan).toBe(PREVIEW_PLAN);
+    expect(updated.planRenewsAt).toEqual(new Date('2027-06-01T00:00:00.000Z'));
+    expect(world.planRenewalChanges).toEqual([]);
+    expect(world.planChanges.at(-1)).toEqual({
+      leagueId: league.id, fromPlan: LeaguePlan.FREE, toPlan: PREVIEW_PLAN, changeReason: LeaguePlanChangeReason.GIFT_RESTORED, changedById: rootAdmin.userId,
+    });
+  });
+
+  it('keeps a league above the gift plan on its own plan when its gift is extended, logging no plan change', async () => {
+    const { world, service, rootAdmin } = setup();
+    const league = world.addLeague({ plan: LeaguePlan.PLATINUM, planRenewsAt: new Date('2026-10-24T14:00:00.000Z') });
+
+    const updated = await service.extendRenewal(league.id, 3, rootAdmin.userId);
+
+    expect(updated.plan).toBe(LeaguePlan.PLATINUM);
+    expect(world.planChanges).toHaveLength(0);
+  });
+
+  it('answers a gift running only for a league on the gift plan whose renewal date is ahead: a Free league with a later date has none', () => {
+    const later = new Date('2027-04-24T00:00:00.000Z');
+
+    expect(leagueGiftEndsAt({ plan: PREVIEW_PLAN, planRenewsAt: later }, NOW)).toEqual(later);
+    expect(leagueGiftEndsAt({ plan: LeaguePlan.FREE, planRenewsAt: later }, NOW)).toBeNull();
+    expect(leagueGiftEndsAt({ plan: PREVIEW_PLAN, planRenewsAt: NOW }, NOW)).toBeNull();
   });
 });

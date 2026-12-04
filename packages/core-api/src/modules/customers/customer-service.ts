@@ -11,6 +11,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { CustomerLeagueCommissioner, CustomerLeagueFacts, CustomerReader } from '@poolmaster/shared/db';
 import type { CustomerCommissioner, CustomerLeague, CustomerUser } from '@poolmaster/shared/domain';
+import { leagueGiftEndsAt } from '../plans/league-plan-service';
 
 /** Reads the root admin's Customers grids, whole; it writes nothing. */
 export class CustomerService {
@@ -20,7 +21,7 @@ export class CustomerService {
     now?: () => Date;
   }) {}
 
-  /** Every league, by name, each with its commissioners, counts and Premium preview end. */
+  /** Every league, by name, each with its commissioners, counts and when its gifted plan ends. */
   async listLeagues(): Promise<CustomerLeague[]> {
     const facts = await this.deps.reader.readLeagueFacts();
     const leagues = customerLeagues(facts, this.deps.now?.() ?? new Date());
@@ -48,7 +49,7 @@ export function customerLeagues(facts: CustomerLeagueFacts, now: Date): Customer
     commissioners: commissionersByLeague.get(league.id) ?? [],
     memberCount: facts.memberCounts.get(league.id) ?? 0,
     activeContestCount: facts.activeContestCounts.get(league.id) ?? 0,
-    previewEndsAt: league.planRenewsAt > now ? league.planRenewsAt : null,
+    previewEndsAt: leagueGiftEndsAt(league, now),
     createdAt: league.createdAt,
   }));
 }

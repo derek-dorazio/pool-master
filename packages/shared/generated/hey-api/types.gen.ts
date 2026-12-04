@@ -3667,9 +3667,13 @@ export type LeagueDto = {
         commissionerSelectable: boolean;
     };
     /**
-     * When the league's gifted plan ends: six months after signup, unless a root admin extended it.
+     * The league's plan renewal date: six months after signup, unless a root admin extended it. Whether a gift still runs is giftEndsAt, not this date.
      */
     planRenewsAt: string;
+    /**
+     * When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
+     */
+    giftEndsAt: string | null;
     /**
      * Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league.
      */
@@ -3943,9 +3947,13 @@ export type LeagueResponse = {
             commissionerSelectable: boolean;
         };
         /**
-         * When the league's gifted plan ends: six months after signup, unless a root admin extended it.
+         * The league's plan renewal date: six months after signup, unless a root admin extended it. Whether a gift still runs is giftEndsAt, not this date.
          */
         planRenewsAt: string;
+        /**
+         * When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
+         */
+        giftEndsAt: string | null;
         /**
          * Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league.
          */
@@ -4048,9 +4056,13 @@ export type LeagueContextResponse = {
             commissionerSelectable: boolean;
         };
         /**
-         * When the league's gifted plan ends: six months after signup, unless a root admin extended it.
+         * The league's plan renewal date: six months after signup, unless a root admin extended it. Whether a gift still runs is giftEndsAt, not this date.
          */
         planRenewsAt: string;
+        /**
+         * When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
+         */
+        giftEndsAt: string | null;
         /**
          * Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league.
          */
@@ -4246,9 +4258,13 @@ export type LeagueListResponse = {
             commissionerSelectable: boolean;
         };
         /**
-         * When the league's gifted plan ends: six months after signup, unless a root admin extended it.
+         * The league's plan renewal date: six months after signup, unless a root admin extended it. Whether a gift still runs is giftEndsAt, not this date.
          */
         planRenewsAt: string;
+        /**
+         * When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
+         */
+        giftEndsAt: string | null;
         /**
          * Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league.
          */
@@ -38062,7 +38078,7 @@ export type CustomerLeagueDto = {
      */
     activeContestCount: number;
     /**
-     * When the league's gifted plan (the Premium preview) ends; null once it has ended. Extend it with extendLeaguePlanRenewal.
+     * When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs. Extend it with extendLeaguePlanRenewal.
      */
     previewEndsAt: string | null;
     /**
@@ -38115,7 +38131,7 @@ export type CustomerLeagueListResponse = {
          */
         activeContestCount: number;
         /**
-         * When the league's gifted plan (the Premium preview) ends; null once it has ended. Extend it with extendLeaguePlanRenewal.
+         * When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs. Extend it with extendLeaguePlanRenewal.
          */
         previewEndsAt: string | null;
         /**

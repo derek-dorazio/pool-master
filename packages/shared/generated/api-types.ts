@@ -654,7 +654,7 @@ export interface paths {
         put?: never;
         /**
          * Extend the league's gifted plan
-         * @description Root admin only (#986). Moves the league's renewal date out to `months` from now, logged with who made it, from which date and to which; a date already later is kept and nothing is logged. The plan itself does not change. Returns the league with its new `planRenewsAt`. 404 LEAGUE_NOT_FOUND for a missing league.
+         * @description Root admin only (#986). Moves the league's renewal date out to `months` from now, logged with who made it, from which date and to which; a date already later is kept and nothing is logged. A league below the gifted plan (`previewPlan` on listLeaguePlans) moves up to it, logged as a GIFT_RESTORED plan change (#2417); one at or above it keeps its plan. Returns the league with its new `planRenewsAt` and `giftEndsAt`. 404 LEAGUE_NOT_FOUND for a missing league.
          */
         post: operations["extendLeaguePlanRenewal"];
         delete?: never;
@@ -6792,9 +6792,14 @@ export interface components {
             };
             /**
              * Format: date-time
-             * @description When the league's gifted plan ends: six months after signup, unless a root admin extended it.
+             * @description The league's plan renewal date: six months after signup, unless a root admin extended it. Whether a gift still runs is giftEndsAt, not this date.
              */
             planRenewsAt: string;
+            /**
+             * Format: date-time
+             * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
+             */
+            giftEndsAt: string | null;
             /** @description Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league. */
             mutedSportLeagueIds: string[];
             /**
@@ -7003,9 +7008,14 @@ export interface components {
                 };
                 /**
                  * Format: date-time
-                 * @description When the league's gifted plan ends: six months after signup, unless a root admin extended it.
+                 * @description The league's plan renewal date: six months after signup, unless a root admin extended it. Whether a gift still runs is giftEndsAt, not this date.
                  */
                 planRenewsAt: string;
+                /**
+                 * Format: date-time
+                 * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
+                 */
+                giftEndsAt: string | null;
                 /** @description Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league. */
                 mutedSportLeagueIds: string[];
                 /**
@@ -7078,9 +7088,14 @@ export interface components {
                 };
                 /**
                  * Format: date-time
-                 * @description When the league's gifted plan ends: six months after signup, unless a root admin extended it.
+                 * @description The league's plan renewal date: six months after signup, unless a root admin extended it. Whether a gift still runs is giftEndsAt, not this date.
                  */
                 planRenewsAt: string;
+                /**
+                 * Format: date-time
+                 * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
+                 */
+                giftEndsAt: string | null;
                 /** @description Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league. */
                 mutedSportLeagueIds: string[];
                 /**
@@ -7235,9 +7250,14 @@ export interface components {
                 };
                 /**
                  * Format: date-time
-                 * @description When the league's gifted plan ends: six months after signup, unless a root admin extended it.
+                 * @description The league's plan renewal date: six months after signup, unless a root admin extended it. Whether a gift still runs is giftEndsAt, not this date.
                  */
                 planRenewsAt: string;
+                /**
+                 * Format: date-time
+                 * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
+                 */
+                giftEndsAt: string | null;
                 /** @description Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league. */
                 mutedSportLeagueIds: string[];
                 /**
@@ -32112,7 +32132,7 @@ export interface components {
             activeContestCount: number;
             /**
              * Format: date-time
-             * @description When the league's gifted plan (the Premium preview) ends; null once it has ended. Extend it with extendLeaguePlanRenewal.
+             * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs. Extend it with extendLeaguePlanRenewal.
              */
             previewEndsAt: string | null;
             /**
@@ -32150,7 +32170,7 @@ export interface components {
                 activeContestCount: number;
                 /**
                  * Format: date-time
-                 * @description When the league's gifted plan (the Premium preview) ends; null once it has ended. Extend it with extendLeaguePlanRenewal.
+                 * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs. Extend it with extendLeaguePlanRenewal.
                  */
                 previewEndsAt: string | null;
                 /**

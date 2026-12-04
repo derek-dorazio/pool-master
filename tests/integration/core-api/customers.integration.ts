@@ -34,7 +34,7 @@ function read(url: string, headers: Record<string, string>, remoteAddress = '10.
 }
 
 /** A league with `first` as its first commissioner, `later` as a second one who joined after. */
-async function seedLeague(name: string, planRenewsAt: Date) {
+async function seedLeague(name: string, planRenewsAt: Date, plan: 'FREE' | 'PRO' | 'PREMIUM' = 'PREMIUM') {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 6).toUpperCase();
   const first = await createTestUser({ firstName: 'Ana', lastName: `Owner${suffix}` });
@@ -42,7 +42,7 @@ async function seedLeague(name: string, planRenewsAt: Date) {
   const member = await createTestUser({ firstName: 'Cy', lastName: `Member${suffix}` });
   const former = await createTestUser({ firstName: 'Di', lastName: `Former${suffix}` });
   const league = await prisma.league.create({
-    data: { cupName: `${name} Cup`, leagueCode: `CS${suffix}`, name: `${name} ${suffix}`, plan: 'PRO', planRenewsAt },
+    data: { cupName: `${name} Cup`, leagueCode: `CS${suffix}`, name: `${name} ${suffix}`, plan, planRenewsAt },
   });
   await prisma.leagueMembership.createMany({
     data: [
@@ -63,9 +63,11 @@ async function seedLeague(name: string, planRenewsAt: Date) {
 }
 
 describe('GET /api/v1/customers/leagues', () => {
-  it('lists every league with all its active commissioners by last name, not by who joined first, its active members, open and live contests, and its preview end', async () => {
+  it('lists every league with all its active commissioners by last name, not by who joined first, its active members, open and live contests, and its preview end only while it is on the gifted plan', async () => {
     const running = await seedLeague('Running Preview', new Date(Date.now() + 90 * DAY));
     const ended = await seedLeague('Ended Preview', new Date(Date.now() - DAY));
+    // On Free with its date still ahead: no gift runs, whatever the date says.
+    const movedToFree = await seedLeague('Moved To Free', new Date(Date.now() + 90 * DAY), 'FREE');
     const rootAdmin = await createTestUser({ isRootAdmin: true });
 
     const response = await read('/api/v1/customers/leagues', rootAdmin.headers);
@@ -78,7 +80,7 @@ describe('GET /api/v1/customers/leagues', () => {
     expect(runningRow).toMatchObject({
       leagueCode: running.league.leagueCode,
       name: running.league.name,
-      plan: 'PRO',
+      plan: 'PREMIUM',
       isActive: true,
       commissioners: [
         { id: running.later.user.id, name: `Ben ${running.later.user.lastName}` },
@@ -89,6 +91,7 @@ describe('GET /api/v1/customers/leagues', () => {
       previewEndsAt: running.league.planRenewsAt.toISOString(),
     });
     expect(leagues.find((row) => row.id === ended.league.id)?.previewEndsAt).toBeNull();
+    expect(leagues.find((row) => row.id === movedToFree.league.id)?.previewEndsAt).toBeNull();
   });
 
   it('lists no commissioners for a league with no active commissioner', async () => {
