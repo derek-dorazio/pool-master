@@ -355,7 +355,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       releaseReadiness: sportEventServices.sportEvents,
     }),
     // A sweepstakes draw's receipts, queued by the draw for the sweep (#1171).
-    { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: createDrawReceipts(prisma, app.log, { email, appBaseUrl, planEntitlements }) },
+    { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: createDrawReceipts(prisma, app.log, { email, appBaseUrl, planEntitlements, domainEvents }) },
   ], { jobLock, logger: app.log });
   const providerSyncRuns = new PrismaProviderSyncRunRepository(prisma);
   // #1175: tables that grow without end are trimmed to their retention periods once a night.

@@ -144,7 +144,7 @@ function lifecycleSweep(now: Date) {
       memberJoined: createMemberJoinedNotices(prisma, { email, readConfig, appBaseUrl, logger }),
       releaseReadiness: createSportEventServices(prisma, logger, eventLifecycleService, domainEvents, integrationSyncFindings(prisma)).sportEvents,
     }),
-    { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: createDrawReceipts(prisma, logger, { email, appBaseUrl, planEntitlements }) },
+    { kind: DueNotificationKind.DRAW_RECEIPTS, notifications: createDrawReceipts(prisma, logger, { email, appBaseUrl, planEntitlements, domainEvents }) },
   ].map((due) => new DueNotificationsScheduler({ ...due, jobLock, logger, now: () => now }));
   /** The lifecycle sweep, then every kind's sweep, as their timers would run them. */
   const sweep = async (): Promise<void> => {
