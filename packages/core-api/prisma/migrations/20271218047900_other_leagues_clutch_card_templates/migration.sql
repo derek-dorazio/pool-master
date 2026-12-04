@@ -1,8 +1,8 @@
 -- The other leagues' Clutch Card templates (26.2d, #2030), on the NFL's
 -- pattern (26.2c). Each league gets the cards its playoff shape calls for (docs/CONTEST-TEMPLATE-GUIDELINES.md):
 --   * a single-game knockout (the CFP, men's and women's March Madness): the whole playoff, every
---     postseason slot but the play-in or First Four (its default); the final four (the semifinals
---     and the final); and the final alone;
+--     postseason slot but the play-in or First Four (its default); the semifinals alone; and the
+--     final alone (the owner, 2026-12-04: a semifinals card and a final card, no final-four card);
 --   * a series knockout (NBA, NHL, MLB, WNBA): the conference finals, LCS or semifinals (its
 --     default), and the finals, one slot each;
 --   * a soccer cup (World Cup, Champions League, MLS): the semifinals (conference finals in MLS;
@@ -31,27 +31,27 @@ INSERT INTO "other_clutch_cards" VALUES
   ('football', 'ncaamf', 'CFP', 'ncaamf-clutch-card-playoff', 'Clutch Card: playoff, 1 player per tier, best 4 count',
    'Pick 1 player from each tier of the playoff teams'' stars. Each scores their stats in every playoff game they play, and your best 4 count.',
    1, true, 'ALL_LISTED', ARRAY['ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']),
-  ('football', 'ncaamf', 'CFP', 'ncaamf-clutch-card-final-four', 'Clutch Card: final four, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the semifinalists'' stars. Each scores their stats in the semifinals and the national championship, and your best 4 count.',
-   2, false, 'ALL_LISTED', ARRAY['SEMIFINAL', 'FINAL']),
+  ('football', 'ncaamf', 'CFP', 'ncaamf-clutch-card-semifinals', 'Clutch Card: semifinals, 1 player per tier, best 4 count',
+   'Pick 1 player from each tier of the semifinalists'' stars. Each scores their stats in their semifinal, and your best 4 count.',
+   2, false, 'ONE_SLOT', ARRAY['SEMIFINAL']),
   ('football', 'ncaamf', 'CFP', 'ncaamf-clutch-card-championship', 'Clutch Card: title game, 1 player per tier, best 4 count',
    'Pick 1 player from each tier of the finalists'' stars. Each scores their stats in the game, and your best 4 count.',
    3, false, 'ONE_SLOT', ARRAY['FINAL']),
   ('basketball', 'ncaamb', 'POSTSEASON', 'ncaamb-clutch-card-tournament', 'Clutch Card: tournament, 1 player per tier, best 4 count',
    'Pick 1 player from each tier of the tournament teams'' stars. Each scores their stats in every tournament game they play, and your best 4 count.',
    1, true, 'ALL_LISTED', ARRAY['ROUND_OF_64', 'ROUND_OF_32', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']),
-  ('basketball', 'ncaamb', 'POSTSEASON', 'ncaamb-clutch-card-final-four', 'Clutch Card: Final Four, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the Final Four teams'' stars. Each scores their stats in the national semifinals and the championship, and your best 4 count.',
-   2, false, 'ALL_LISTED', ARRAY['SEMIFINAL', 'FINAL']),
+  ('basketball', 'ncaamb', 'POSTSEASON', 'ncaamb-clutch-card-semifinals', 'Clutch Card: semifinals, 1 player per tier, best 4 count',
+   'Pick 1 player from each tier of the Final Four teams'' stars. Each scores their stats in their national semifinal, and your best 4 count.',
+   2, false, 'ONE_SLOT', ARRAY['SEMIFINAL']),
   ('basketball', 'ncaamb', 'POSTSEASON', 'ncaamb-clutch-card-championship', 'Clutch Card: title game, 1 player per tier, best 4 count',
    'Pick 1 player from each tier of the finalists'' stars. Each scores their stats in the game, and your best 4 count.',
    3, false, 'ONE_SLOT', ARRAY['FINAL']),
   ('basketball', 'ncaawb', 'POSTSEASON', 'ncaawb-clutch-card-tournament', 'Clutch Card: tournament, 1 player per tier, best 4 count',
    'Pick 1 player from each tier of the tournament teams'' stars. Each scores their stats in every tournament game they play, and your best 4 count.',
    1, true, 'ALL_LISTED', ARRAY['ROUND_OF_64', 'ROUND_OF_32', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']),
-  ('basketball', 'ncaawb', 'POSTSEASON', 'ncaawb-clutch-card-final-four', 'Clutch Card: Final Four, 1 player per tier, best 4 count',
-   'Pick 1 player from each tier of the Final Four teams'' stars. Each scores their stats in the national semifinals and the championship, and your best 4 count.',
-   2, false, 'ALL_LISTED', ARRAY['SEMIFINAL', 'FINAL']),
+  ('basketball', 'ncaawb', 'POSTSEASON', 'ncaawb-clutch-card-semifinals', 'Clutch Card: semifinals, 1 player per tier, best 4 count',
+   'Pick 1 player from each tier of the Final Four teams'' stars. Each scores their stats in their national semifinal, and your best 4 count.',
+   2, false, 'ONE_SLOT', ARRAY['SEMIFINAL']),
   ('basketball', 'ncaawb', 'POSTSEASON', 'ncaawb-clutch-card-championship', 'Clutch Card: title game, 1 player per tier, best 4 count',
    'Pick 1 player from each tier of the finalists'' stars. Each scores their stats in the game, and your best 4 count.',
    3, false, 'ONE_SLOT', ARRAY['FINAL']),

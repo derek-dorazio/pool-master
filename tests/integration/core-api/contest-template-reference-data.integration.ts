@@ -880,19 +880,19 @@ describe('The seeded NFL league and its knockout templates', () => {
 // commissioner could create a contest from fails here instead of on the create page.
 /**
  * The other leagues' Clutch Cards (26.2d, #2030), by playoff shape (docs/CONTEST-TEMPLATE-GUIDELINES.md):
- * a single-game knockout gets the whole playoff (its default), the final four and the final; a series
+ * a single-game knockout gets the whole playoff (its default), the semifinals and the final; a series
  * knockout, read from its final's BEST_OF series format, the series before the final (its default)
  * and the final; a single-match tournament (a soccer cup) the semifinals (its default) and the final.
  */
 const CLUTCH_CARD_SHAPES: readonly { sport: Sport; league: string; cards: readonly (readonly [string, boolean, TemplateCoverageMode, readonly string[]])[] }[] = [
   { sport: Sport.FOOTBALL, league: 'ncaamf', cards: [
     ['ncaamf-clutch-card-playoff', true, TemplateCoverageMode.ALL_LISTED, ['FINAL', 'QUARTERFINAL', 'ROUND_OF_16', 'SEMIFINAL']],
-    ['ncaamf-clutch-card-final-four', false, TemplateCoverageMode.ALL_LISTED, ['FINAL', 'SEMIFINAL']],
+    ['ncaamf-clutch-card-semifinals', false, TemplateCoverageMode.ONE_SLOT, ['SEMIFINAL']],
     ['ncaamf-clutch-card-championship', false, TemplateCoverageMode.ONE_SLOT, ['FINAL']],
   ] },
   ...(['ncaamb', 'ncaawb'] as const).map((league) => ({ sport: Sport.BASKETBALL, league, cards: [
     [`${league}-clutch-card-tournament`, true, TemplateCoverageMode.ALL_LISTED, ['FINAL', 'QUARTERFINAL', 'ROUND_OF_16', 'ROUND_OF_32', 'ROUND_OF_64', 'SEMIFINAL']],
-    [`${league}-clutch-card-final-four`, false, TemplateCoverageMode.ALL_LISTED, ['FINAL', 'SEMIFINAL']],
+    [`${league}-clutch-card-semifinals`, false, TemplateCoverageMode.ONE_SLOT, ['SEMIFINAL']],
     [`${league}-clutch-card-championship`, false, TemplateCoverageMode.ONE_SLOT, ['FINAL']],
   ] as const })),
   ...([
