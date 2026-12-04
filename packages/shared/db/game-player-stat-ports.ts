@@ -47,8 +47,14 @@ export interface GamePlayerStatRow {
 }
 
 export interface GamePlayerStatRepository {
-  /** The Games, with their sides, their event's Season, the Provider's id for each and whether a settled player-pick contest covers it. One read. */
-  findStatGames(input: { sportLeagueId: string; providerCode: ProviderCode; sportEventRoundMatchGameIds: readonly string[] }): Promise<StatGame[]>;
+  /**
+   * The Games, with their sides, their event's Season, the Provider's id for each and whether a
+   * settled player-pick contest covers it. One read. With no provider (a test Game's box score,
+   * #2031), every Game's provider id is null.
+   */
+  findStatGames(input: { sportLeagueId: string; providerCode: ProviderCode | null; sportEventRoundMatchGameIds: readonly string[] }): Promise<StatGame[]>;
+  /** Which of these participants are the league's own (#2031). One read, however many. */
+  findLeagueParticipantIds(input: { sportLeagueId: string; participantIds: readonly string[] }): Promise<Set<string>>;
   /** The league's players these feed ids are mapped from, at the Provider. One read, however many players. */
   findStatPlayers(input: { sportLeagueId: string; providerCode: ProviderCode; playerExternalIds: readonly string[] }): Promise<Map<string, StatPlayer>>;
   /**

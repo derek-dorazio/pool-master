@@ -81,8 +81,8 @@ describe('GET /api/v1/customers/leagues', () => {
       plan: 'PRO',
       isActive: true,
       commissioners: [
-        { userId: running.later.user.id, name: `Ben ${running.later.user.lastName}` },
-        { userId: running.first.user.id, name: `Ana ${running.first.user.lastName}` },
+        { id: running.later.user.id, name: `Ben ${running.later.user.lastName}` },
+        { id: running.first.user.id, name: `Ana ${running.first.user.lastName}` },
       ],
       memberCount: 3,
       activeContestCount: 2,

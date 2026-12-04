@@ -12,6 +12,7 @@ import {
   buildLeagueMembership,
   buildLeagueSquad,
   buildLeagueSquadMember,
+  buildMemberUser,
   getLeagueByCodeData,
   listLeagueSquadsData,
 } from '@/features/leagues/test/fixtures';
@@ -62,7 +63,7 @@ function owner(userId: string, firstName: string, lastName: string, teamId: stri
     id: `membership-${userId}`,
     squadId: teamId,
     userId,
-    user: buildCurrentUser({ id: userId, firstName, lastName }),
+    user: buildMemberUser({ id: userId, name: `${firstName} ${lastName}` }),
   });
 }
 

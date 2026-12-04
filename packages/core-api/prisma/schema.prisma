@@ -3787,7 +3787,8 @@ model SportEventRoundMatchGameProviderMapping {
 /// a driver), else the side of the team the feed's line names on the player's first line, kept on
 /// every correction (#2340). The composite key keeps it one of the Game's own Match's sides, and the
 /// writer refuses a first line whose team plays neither side. The player is a participant of the
-/// league. A stat the feed does not send for a player has no row.
+/// league. A stat the feed does not send for a player has no row. A test event's Games take a root
+/// admin's lines instead (#2031), through the same writer; a real event's come from its feed alone.
 /// Definitive for: a player's box score stat in one Game.
 model SportEventRoundMatchGamePlayerStat {
   id                         String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -3799,14 +3800,14 @@ model SportEventRoundMatchGamePlayerStat {
   sportEventRoundMatchGameId String          @map("sport_event_round_match_game_id") @db.Uuid
   /// The side the player played for in the Game: their own, or their team's. Set on the player's
   /// first line in the Game and never recomputed, so a trade after the Game moves nothing (#2340).
-  /// Source: FEED (the team the box score line names, resolved to its side) | COMPUTED (the player's own side). Write: ONCE.
+  /// Source: FEED (the team the box score line names, resolved to its side) | ADMIN (test events only, #2031: the team the line names) | COMPUTED (the player's own side). Write: ONCE.
   sportEventRoundMatchSideId String          @map("sport_event_round_match_side_id") @db.Uuid
   /// The player, an individual participant of the league.
   /// Source: FK (Participant). Write: ONCE.
   participantId              String          @map("participant_id") @db.Uuid
-  /// Source: FEED (the box score's stat, mapped to a `SportStat`). Write: ONCE.
+  /// Source: FEED (the box score's stat, mapped to a `SportStat`) | ADMIN (test events only, #2031). Write: ONCE.
   stat                       PrismaSportStat
-  /// Source: FEED (the box score). Write: SYNCED.
+  /// Source: FEED (the box score) | ADMIN (test events only, #2031). Write: SYNCED.
   value                      Int
   createdAt                  DateTime        @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime        @updatedAt @map("updated_at") @db.Timestamptz
@@ -4199,14 +4200,14 @@ model SportLeagueProviderMapping {
 }
 
 /// One of a sport league's playing positions (#2001, plans/league-model-redesign.md §1): the NFL's
-/// QB or K. Timeless, one set per league, set by migration. Only a field-eligible position's
+/// QB or K, the NBA's G. Timeless, one set per league, set by migration. Only a field-eligible position's
 /// players are kept on a Season's roster; the roster sync drops the rest while reading.
 /// Definitive for: a sport league's playing position, whether it can be picked, and its baseline rating.
 model SportLeaguePosition {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId   String   @map("sport_league_id") @db.Uuid
-  /// The position's key within its league, capital letters, digits and underscores: QB. Screens
+  /// The position's key within its league, capital letters, digits and underscores: QB, or 1B. Screens
   /// read its words from the display strings by this code.
   /// Source: MIGRATION. Write: ONCE.
   code            String   @db.VarChar(20)
@@ -5089,6 +5090,13 @@ model SportLeagueSeasonCompetition {
   /// competition's champion is always the winner of its FINAL.
   /// Source: COMPUTED (`SeasonCompetitionStatusService`, from the FINAL slot's match). Write: UPDATED.
   championParticipantId    String?                       @map("champion_participant_id") @db.Uuid
+  /// The competition's first game, as its provider lists it (#2142, 26.4): the anchor of the one
+  /// global calendar-week rule's Week 1 (`calendarWeek`) for a competition whose slots map by
+  /// CALENDAR_WEEK. Read once, after the provider shows that game completed, so it is historical;
+  /// null until then, and on every other competition (a reference-data test). The rule's week dates
+  /// are computed from it on each read, never stored.
+  /// Source: FEED (the provider's earliest regular-season game of the competition). Write: ONCE.
+  firstGameAt              DateTime?                     @map("first_game_at") @db.Timestamptz
   createdAt                DateTime                      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
 

@@ -75,16 +75,16 @@ the caller. There is no unscoped user read for a member; that is `rootAdmin` by 
 
 ### What A4 and A6 together require of the edges
 
-A member reads peer users, but only through the league join. So a league-scoped read
-returns the user, and by §8 and working rule 3 the shape it returns is the **canonical
-`UserDto`** — not a name-only fragment assembled for a roster view.
+A member reads peer users, but only through the league join, and only who they are: the
+edges embed a **`MemberUserDto`**, the member's id and the API's one person name.
+`LeagueMembership` and `SquadMembership` carry the person, not just a `userId` the client must
+resolve with a second call it is not permitted to make unscoped.
 
-This resolves the embed-or-reference question for this cluster: **edges embed the canonical
-`UserDto`.** `LeagueMembership` and `SquadMembership` carry the person, not just a `userId`
-the client must resolve with a second call it is not permitted to make unscoped.
-
-Secrets are not a redaction concern here — `passwordHash` and `authId` are not on the
-canonical `UserDto` at all, for any caller.
+They once embedded the whole canonical `UserDto`, which sent every member's email, username,
+account status, root-admin flag and display settings to every other member (#2485). No screen
+shows a peer anything but their name, so a peer gets nothing else. The canonical `UserDto` is
+the caller's own account (`/auth/me`) and root-admin user surfaces. A field joins
+`MemberUserDto` only when a screen shows it to that viewer.
 
 ## A8. Viewer context is delivered once per league, never per row
 
@@ -488,7 +488,7 @@ are wider — see the league-scoped row.
 |---|---|---|
 | Register | `public` | — |
 | Read one | `self`, `rootAdmin` | A6 · `me` resolves to the caller |
-| **Read league peers** | `member` | **A4 + A6** · scoped through the `LeagueMembership` join; returns users sharing a league with the caller, as the canonical `UserDto` |
+| **Read league peers** | `member` | **A4 + A6** · scoped through the `LeagueMembership` join; returns users sharing a league with the caller, each as a `MemberUserDto` (id and name) |
 | List / search *(unscoped)* | `rootAdmin` | **A1** |
 | List every user for Customers | `rootAdmin` | **A1** · `listCustomerUsers`, `GET /customers/users` (#1882): every user, active or not, by last then first name, never paged or searched on the server (the Customers › Users grid filters on the client). Each row carries its role, status, the leagues it is an active member of, `joinedAt` and `lastSignInAt`. Two queries however many users; 60 reads a minute per address, then 429 `CUSTOMERS_RATE_LIMITED` |
 | Record a sign-in | system | `UserRepository.recordSignIn` (#1882) stamps `users.last_sign_in_at` whenever a session starts: sign-in, sign-up, or a session issued for the user. A refresh continues a session and does not stamp it |
@@ -511,9 +511,9 @@ only difference between the two callers, and it is an argument — which is why 
 implementation. Before #202 the `self` half lived in `account/service.ts` with the authority
 rule implicit in the route prefix, and the `rootAdmin` half did not exist.
 
-**A member reads peers' `User` data — name and email — through the league join, never
-unscoped.** The canonical `UserDto` travels on the `LeagueMembership` / `SquadMembership`
-edge. A6 restricts *writing* other users, not reading them.
+**A member reads peers' names through the league join, never unscoped, and never their
+email or settings.** A `MemberUserDto` (id and name) travels on the `LeagueMembership` /
+`SquadMembership` edge. A6 restricts *writing* other users, not reading them.
 
 ### League
 
@@ -542,7 +542,7 @@ Carries `role: COMMISSIONER \| MEMBER` and `status`. Unique on `(leagueId, userI
 | Operation | Role | Notes |
 |---|---|---|
 | Create | *(via invitation acceptance)* | Not a direct operation — see `LeagueInvitation` |
-| Read list for a league | `member`, `commissioner` | **A4** · takes a league; this is how members see each other. Embeds the canonical `UserDto` |
+| Read list for a league | `member`, `commissioner` | **A4** · takes a league; this is how members see each other. Embeds a `MemberUserDto` (id and name) |
 | Read one | `member`, `commissioner` | A4 |
 | Change role | `commissioner` | **A3** |
 | Remove | `commissioner`, `member:own` | Commissioner removes a member; a member leaves. **One operation, two callers** |
@@ -569,7 +569,7 @@ belongs to at most one squad per league.**
 | Operation | Role | Notes |
 |---|---|---|
 | Create | *(via invitation acceptance)* | See `SquadOwnerInvitation` |
-| Read list for a squad | `member`, `commissioner` | **A4** · embeds the canonical `UserDto` |
+| Read list for a squad | `member`, `commissioner` | **A4** · embeds a `MemberUserDto` (id and name) |
 | Remove | `member:own`, `commissioner` | **A5 + A7** · leaving your squad and being removed are **one operation** |
 | Replace | `commissioner` | **A7** · swap one owner for another; see `replacementForUserId` on the invitation |
 
@@ -773,7 +773,7 @@ or `DISQUALIFIED` once it is out (#2184).
 |---|---|---|
 | List for an event | `authenticated` | `listEventParticipants`. The field's competitors: a player row (#2025) is never listed. Embeds the canonical `Participant`, the valuation, the standing and each round, with their golf rows, and a race's result (`race`). One read serves the Event page's Field grid and the score corrections. The field is one repository call (`findFieldForEvent`, #1163): every row with all its relations, whatever the event's scoring family. Each API task keeps the field it read for 30 seconds (`EVENT_FIELD_CACHE_TTL_MS`), keyed by event, and this read and every contest leaderboard on the event share it; a non-GET request to an `/events/{eventId}` route, and ingestion's writes to an event, forget the event's field in that task, and a write to a participant (`/participants`) or a sport league's ranks (`/sport-leagues`) forgets every event's field in that task, since it reaches every event the participant or league is on; other tasks catch up within 30 seconds. Settlement, the emails and every write's answer read the field afresh. A write to one row (a golf score correction) answers with that row alone |
 | List player rows | `rootAdmin` | `listEventPlayerField`, `GET /events/:eventId/player-field` (#2025): the players of the field teams, active and withdrawn, each with its team row, the team's name and the player's position code in the event's Season (from the roster row; null when the roster no longer lists them), by team name then player name, never paged. The Field tab's Players view. A fixed number of reads. 404 `EVENT_NOT_FOUND` |
-| Add, edit, remove | `rootAdmin` | `addEventParticipants`, `updateEventParticipants` (price and `tierKey` included, until release: a `tierKey` moves the row last into that tier as a manual tier, after the highest place held there, in the same transaction as the rest of the save, 422 `UNKNOWN_TIER_KEY` for a tier the event lacks; 409 `SPORT_EVENT_TIERS_LOCKED` after; on a released bracket event a changed seed is 409 `SPORT_EVENT_SEEDS_LOCKED`, and a provider sync keeps the stored seed), `removeEventParticipant` — 409 `EVENT_PARTICIPANT_HAS_PICKS` once a contest entry picked it, 409 `EVENT_PARTICIPANT_IN_BRACKET` while a match names it |
+| Add, edit, remove | `rootAdmin` | `addEventParticipants`, `updateEventParticipants` (price and `tierKey` included, until release: a `tierKey` moves the row last into that tier as a manual tier, after the highest place held there, in the same transaction as the rest of the save, 422 `UNKNOWN_TIER_KEY` for a tier the event lacks; 409 `SPORT_EVENT_TIERS_LOCKED` after; on a released bracket event a changed seed is 409 `SPORT_EVENT_SEEDS_LOCKED`, and a provider sync keeps the stored seed), `removeEventParticipant` — 409 `EVENT_PARTICIPANT_HAS_PICKS` once a contest entry picked it, 409 `EVENT_PARTICIPANT_IN_BRACKET` while a match names it. On a draft, an add, a status change or a change of a seated event's teams also writes the field's player rows from the event Season's roster (`writePlayerFieldRows`, #2031), as the field sync does, when the league has an active player-pick template |
 | No upload | — | The field upload and the league's ranking upload are gone (#2008): rankings, seeds and odds come from the feed, and a hand correction goes through the grid save. Rows never match a participant by name (#2114). In the grid save, `ranking` and `seedNumber` are whole numbers from 1 to 2,147,483,647 (the 32-bit columns' limit); anything else is a 400 validation error (#437) |
 | Refresh from the provider | `rootAdmin` | `refreshEventParticipants` queues a provider sync (202), which writes each golfer's ranking from the provider's field onto the event participant (#384) |
 
@@ -807,6 +807,7 @@ test events through them. Reads, the previews and the reseed proposal stay open 
 | Edit a match | `rootAdmin` | `updateEventBracketMatch` by round and match number (`PATCH /events/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber`, #2161): time and site at any point, sides only until release (409 `SPORT_EVENT_BRACKET_LOCKED`). Its `spread` on side 1 (#720, #2184, half points from -99.5 to 99.5, null to clear) until release, and after it only while no entry has picked the game (409 `MATCH_SPREAD_LOCKED`) and never back to none (422 `MATCH_SPREAD_REQUIRED`). 404 `BRACKET_MATCH_NOT_FOUND`; 422 `BRACKET_INVALID` for a side problem |
 | Enter a result | `rootAdmin` | `recordEventMatchResult` by round and match number (`PUT /events/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber/result`, #699, #2161), for test data only: results on real events come only from the feed (ADR 0013), which writes through the same path (#2074); the match carries no result source, since the feed is the only one (#2184). The route clears, postpones and replaces nothing; those routes are gone (#2074). It takes the winner's side number and each side's score on `sides` (#2184), both scores or neither (a series' score is games won). In one write it completes the match, puts the winner on its side of the next match, and rewrites every team's standing from the bracket: champion `COMPLETE` and first, teams out in the same round sharing a place, a loser `ELIMINATED`. A standing stores no round: the API's `currentRound` is the latest of the participant's own rounds (a golfer's), and null for a team (#2047). A week of games that forms no bracket (one round, none linking anywhere) ranks no team instead: no place, `COMPLETE` once the team's game is played or cancelled, `ACTIVE` until then (#768). Only on a released event (409 `SPORT_EVENT_NOT_RELEASED` for a draft). 422 `MATCH_SIDES_NOT_SET` while a side waits for its team; where the game's slot cannot end level (`canEndTied` false; soccer's penalties), a bracket match level after extra time takes each side's `shootoutScore` and the winner's is the higher (#791); the match score stays the score after extra time (IFAB Law 10), so the tiebreaker and squares never see the shoot-out. 422 `MATCH_RESULT_INVALID` for one score without the other, the winner not scoring more, or shoot-out scores anywhere else (a week of games, a sport without shoot-outs, a score that is not level). A game of a week can end level (#792): no winner side and both scores, equal; a bracket match always has a winner (422 `MATCH_RESULT_INVALID`). A match in any sport may say how it ended early (`ending`, #704; omitted is `PLAYED`): after a `RETIREMENT` or `DEFAULT` both scores or neither, the winner's possibly the lower; a `WALKOVER` has no score and no period scores, and a period score is then refused (422 `MATCH_PERIOD_SCORE_INVALID`). A tie or a shoot-out never ends early (422 `MATCH_RESULT_INVALID`). The winner wins in full, and covers in a pool against the spread (#825). Changing the winner is 409 `SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED` once the next match has a result; fixing only the scores is always allowed |
 | Enter a period score | `rootAdmin` | `recordEventMatchPeriodScore`, `PUT /events/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber/periods/:periodNumber` (#772): both sides' score at the end of one period before the last (the first, second or third quarter in American football, the first half in men's college basketball: the period unit and count of the game's slot definition, #2047), as the scoreboard shows it, earlier periods included. The final score, overtime included, is the result's own. It can go in while the game is played and be corrected after it; re-sending replaces it. Squares pools read it (#711). 409 `SPORT_EVENT_NOT_RELEASED` for a draft; 409 `MATCH_CANCELLED` for a cancelled game; 422 `MATCH_PERIOD_INVALID` for a game whose slot keeps no score by period, or the last period or past it; 422 `MATCH_SIDES_NOT_SET` while a side waits for its team; 422 `MATCH_PERIOD_SCORE_INVALID` when a side's score is below its score at an earlier period's end or above a later one's or its final score. A final result below an entered period's score is 422 `MATCH_RESULT_INVALID` |
+| Enter a box score | `rootAdmin` | `writeEventGameBoxScore`, `PUT /events/:eventId/games/:gameId/box-score` (#2031), for test data only (409 `SPORT_EVENT_NOT_TEST_DATA` on a real event, whose box scores come only from the feed, ADR 0013): one Game's per-player stat lines, each a player, the team they played for in the Game and every stat of the line by `SportStat` code, a player's stored stats in the Game becoming exactly those sent. It writes through the one box score writer the feed's lines go through, so the Game's players are scored, and a change to a Game a settled player-pick contest covers raises the same `STATS_CHANGED_AFTER_SETTLEMENT` warning. Answers whether the Game's rows changed; sent again unchanged, nothing changes. Reads in a fixed number of statements, however many lines. 404 `BOX_SCORE_GAME_NOT_FOUND` for a Game not in the event; 422 `BOX_SCORE_PLAYER_NOT_IN_LEAGUE` for a player or team outside the event's sport league; 422 `BOX_SCORE_TEAM_NOT_IN_GAME` for a line whose team plays neither side of the Game, all or none. The test-data loader enters a file's box scores through it |
 | Cancel a game | `rootAdmin` | `cancelEventMatch`, `POST /events/:eventId/bracket/rounds/:roundNumber/matches/:matchNumber/cancel` (#715): a postponed game of a released week whose games form no bracket is `CANCELLED` and counts for nothing in any contest; the admin adds it to the week it moves to while that week is a draft. Cancelling a cancelled game changes nothing. 409 `SPORT_EVENT_NOT_RELEASED` for a draft, whose games are edited freely; 409 `MATCH_ALREADY_PLAYED` for a game with a result; 422 `MATCH_IN_BRACKET` for a game that links to another, is fed by one, or sits among games of several rounds |
 | Propose a reseeded round | `rootAdmin` | `proposeEventRoundMatchups`, `GET /events/:eventId/bracket/rounds/:roundNumber/reseed` (#722), saving nothing: in each region the best seed left hosts the worst, the second best the second worst, and a bye or a linked winner keeps its match and side. 422 `BRACKET_NOT_RESEEDED` when no round of the event is played in a `RESEEDED` slot or the round is not one after matches that link nowhere; 409 `SPORT_EVENT_NOT_RELEASED` for a draft; 409 `BRACKET_ROUND_NOT_FINISHED` while a match of the round before has no result; 409 `BRACKET_ROUND_ALREADY_PLAYED` once a match of the round has started; 422 `BRACKET_INVALID` when the teams left do not fill a region's matches |
 | Set a reseeded round | `rootAdmin` | `setEventRoundMatchups`, `PUT /events/:eventId/bracket/rounds/:roundNumber/matchups`: both sides of every match of the round, all or none, and again until the round starts. The refusals above, and 422 `BRACKET_INVALID` naming every problem: a match left out or set twice, a team not left in the round or placed twice, a team out of its region, a bye or linked winner moved |
@@ -1588,5 +1589,5 @@ only half the callers enforce is not a rule. Do not reintroduce them.
 Also settled by the access rules, recorded so they are not reopened: password **change**
 (`self`, requires the current one) and **reset** (`rootAdmin`, does not) are two operations
 distinguished by subject (A6); a commissioner performs any member operation on behalf of any
-member of their league (A7); edges embed the canonical `UserDto`, and a member reads peers
+member of their league (A7); edges embed a `MemberUserDto` (id and name), and a member reads peers
 through the league join.

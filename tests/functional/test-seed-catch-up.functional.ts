@@ -102,7 +102,7 @@ describe('SDK Functional: a test seed\'s results as its games are played', () =>
     const superBowlKickoff = Math.max(...unplayed.map(kickoff));
     const after = new Date(superBowlKickoff + MINUTE_MS);
     expect(await catchUpTestEvents(file, { getClient, now: after, mode: LoadMode.APPLY })).toEqual([
-      { sportLeague: 'NFL', subject: LoadSubject.EVENT, action: LoadAction.UPDATE, name: eventName, detail: '7 results entered; moved to Completed, settling its contests' },
+      { sportLeague: 'NFL', subject: LoadSubject.EVENT, action: LoadAction.UPDATE, name: eventName, detail: '7 results entered; 3 box scores entered; moved to Completed, settling its contests' },
     ]);
     expect((await readEvent()).status).toBe('COMPLETED');
     expect((await readMatches()).every((match) => match.status === MatchStatus.COMPLETED)).toBe(true);

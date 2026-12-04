@@ -27,7 +27,7 @@ function league(overrides: Partial<CustomerLeagueDto> = {}): CustomerLeagueDto {
     name: 'Office Pool',
     isActive: true,
     plan: 'PRO',
-    commissioners: [{ userId: 'user-1', name: 'Ana Diaz' }, { userId: 'user-2', name: 'Ben Ruiz' }],
+    commissioners: [{ id: 'user-1', name: 'Ana Diaz' }, { id: 'user-2', name: 'Ben Ruiz' }],
     memberCount: 12,
     activeContestCount: 3,
     previewEndsAt: '2027-04-24T12:00:00.000Z',

@@ -23,7 +23,7 @@ import { addRunSportLeague, buildLeagueWithCommissioner, buildRegisteredUser, pr
 import { disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { sportLeagueRowDefaults } from '../support/league-profiles';
-import { EVERY_GAME_PLAYED } from '../support/sport-test-seed';
+import { EVERY_GAME_PLAYED, tagBoxScores } from '../support/sport-test-seed';
 import { sportRowKeys } from '../support/sport-rows';
 import { sportPlay } from '../support/sport-play';
 import { syncLeagueTo } from '../support/league-sync';
@@ -373,6 +373,7 @@ describe('Loading the NFL playoffs test seed through the admin API', () => {
       for (const entry of event.field) entry.player = expectDefined(tagged(entry.player));
       for (const match of event.matches ?? []) match.sides = match.sides.map((side) => ({ ...side, player: tagged(side.player) }));
     }
+    tagBoxScores(nfl, (key) => expectDefined(tagged(key)));
     return file;
   }
 
@@ -397,7 +398,11 @@ describe('Loading the NFL playoffs test seed through the admin API', () => {
       })),
     });
     const applied = await loadSportData(nflSeed(), { getClient, now, mode: LoadMode.APPLY, resultsThrough: EVERY_GAME_PLAYED });
-    expect(counts(applied)).toEqual({ 'SPORT_LEAGUE SKIP': 1, 'PLAYER ADD': 14, 'EVENT ADD': 1, 'FIELD ADD': 1, 'BRACKET ADD': 1 });
+    // Every team, and each roster player a box score names (#2031) bound to its feed id; no player rows
+    // to pick from, as the league has no player-pick template, and the three box scores entered.
+    expect(counts(applied)).toEqual({
+      'SPORT_LEAGUE SKIP': 1, 'PLAYER ADD': 50, 'PLAYER UPDATE': 50, 'PLAYER CONFLICT': 1, 'EVENT ADD': 1, 'FIELD ADD': 1, 'BRACKET ADD': 1, 'BOX_SCORE ADD': 1,
+    });
     const event = expectDefined((await eventsOf(stored.id, 2026)).find((row) => row.name === playoffs));
     // The event plays round n in the file's nth round slot.
     const rounds = expectDefined((await listEventRounds({ client: admin.client, path: { eventId: event.id } })).data).rounds;

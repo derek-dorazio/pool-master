@@ -525,6 +525,69 @@ describe('sport data bracket', () => {
       'PGA TOUR, The RSM Classic: marks a seed, which only a sport played as a bracket has.',
     ]);
   });
+
+  /** The bracket test seed with box scores: two players of each first-round match, one on each side. */
+  function boxScoreTestSeed(): BracketFile & { sportLeagues: Array<{ rosterPlayers?: unknown[]; events: Array<{ boxScores?: Array<{ roundNumber: number; matchNumber: number; gameNumber: number; lines: Array<{ player: string; stats: Record<string, number> }> }> }> }> } {
+    const file = bracketTestSeed() as ReturnType<typeof boxScoreTestSeed>;
+    file.scope.contents = [...file.scope.contents, 'BOX_SCORES'];
+    const rosterPlayer = (key: string, team: string) => ({ key, feedIds: { BALLDONTLIE: key.length.toString() + key.charCodeAt(5).toString() }, name: key, countryCode: 'US', team });
+    file.sportLeagues[0].rosterPlayers = [
+      rosterPlayer('p-duke-1', 'ncaa-duke'), rosterPlayer('p-vermont-1', 'ncaa-vermont'), rosterPlayer('p-houston-1', 'ncaa-houston'),
+    ];
+    file.sportLeagues[0].events[0].boxScores = [
+      { roundNumber: 1, matchNumber: 1, gameNumber: 1, lines: [{ player: 'p-duke-1', stats: { POINTS: 21, REBOUNDS: 7 } }, { player: 'p-vermont-1', stats: { POINTS: 9 } }] },
+    ];
+    return file;
+  }
+
+  it('reads a test seed\'s box scores: each Game\'s lines by roster player, with stats by SportStat code', () => {
+    const file = boxScoreTestSeed();
+    const league = parseSportDataFile(file).sportLeagues[0];
+
+    expect(league.rosterPlayers?.map((player) => [player.key, player.team])).toEqual([['p-duke-1', 'ncaa-duke'], ['p-vermont-1', 'ncaa-vermont'], ['p-houston-1', 'ncaa-houston']]);
+    expect(league.events[0].boxScores?.[0].lines).toEqual([{ player: 'p-duke-1', stats: { POINTS: 21, REBOUNDS: 7 } }, { player: 'p-vermont-1', stats: { POINTS: 9 } }]);
+  });
+
+  it('refuses a box score line naming an unknown player key or an unknown stat code, before the site is read', () => {
+    const file = boxScoreTestSeed();
+    const [box] = file.sportLeagues[0].events[0].boxScores ?? [];
+    box.lines.push({ player: 'p-nobody', stats: { POINTS: 2 } });
+    expect(problemsOf(file)).toEqual(['NCAA Men, Tournament: the box score of round 1 match 1, game 1 names p-nobody, who is not one of the league\'s roster players.']);
+
+    const unknownStat = boxScoreTestSeed();
+    (unknownStat.sportLeagues[0].events[0].boxScores ?? [])[0].lines[0].stats = { DUNKS: 3 };
+    expect(problemsOf(unknownStat).join(' ')).toContain('sportLeagues.0.events.0.boxScores.0.lines.0.stats');
+  });
+
+  it('refuses a box score line whose player\'s team plays neither side of a match whose sides the file names', () => {
+    const file = boxScoreTestSeed();
+    (file.sportLeagues[0].events[0].boxScores ?? [])[0].lines.push({ player: 'p-houston-1', stats: { POINTS: 4 } });
+
+    expect(problemsOf(file)).toEqual(['NCAA Men, Tournament: the box score of round 1 match 1, game 1 names p-houston-1, whose team ncaa-houston plays neither side of the match.']);
+  });
+
+  it('refuses box scores the scope leaves out, BOX_SCORES without RESULTS, a match the event lacks, and one with no result', () => {
+    const leftOut = boxScoreTestSeed();
+    leftOut.scope.contents = leftOut.scope.contents.filter((content) => content !== 'BOX_SCORES');
+    expect(problemsOf(leftOut)).toEqual([
+      'NCAA Men: has roster players, but the scope\'s contents leave out BOX_SCORES.',
+      'NCAA Men, Tournament: has box scores, but the scope\'s contents leave out BOX_SCORES.',
+    ]);
+
+    const noResults = boxScoreTestSeed();
+    noResults.scope.contents = noResults.scope.contents.filter((content) => content !== 'RESULTS');
+    expect(problemsOf(noResults)).toContain('scope.contents has BOX_SCORES without RESULTS: box scores are test data, and a Game takes its box score after its result.');
+
+    const elsewhere = boxScoreTestSeed();
+    const event = elsewhere.sportLeagues[0].events[0];
+    (event.boxScores ?? [])[0].matchNumber = 7;
+    delete event.matches[2].result;
+    event.boxScores?.push({ roundNumber: 2, matchNumber: 1, gameNumber: 1, lines: [{ player: 'p-duke-1', stats: { POINTS: 2 } }] });
+    expect(problemsOf(elsewhere)).toEqual([
+      'NCAA Men, Tournament: the box score of round 1 match 7, game 1 is for a match the event does not have.',
+      'NCAA Men, Tournament: the box score of round 2 match 1, game 1 is for a match with no result, and a Game takes its box score after its result.',
+    ]);
+  });
 });
 
 describe('sport data test slate', () => {

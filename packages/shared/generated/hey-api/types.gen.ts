@@ -89,7 +89,7 @@ export type ServiceVersionResponse = {
 };
 
 /**
- * A user account. The canonical User shape, returned wherever a user is read — the authenticated caller, a league or squad peer, or a root-admin management row.
+ * A user account. The canonical User shape, returned for the authenticated caller and on root-admin management rows. A league or squad peer is a MemberUserDto.
  */
 export type UserDto = {
     /**
@@ -151,11 +151,25 @@ export type UserDto = {
 };
 
 /**
+ * Another member of a league or team: id and the name to show, and nothing from their account.
+ */
+export type MemberUserDto = {
+    /**
+     * Stable user identifier.
+     */
+    id: string;
+    /**
+     * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
+     */
+    name: string;
+};
+
+/**
  * Single-user response.
  */
 export type UserResponse = {
     /**
-     * A user account. The canonical User shape, returned wherever a user is read — the authenticated caller, a league or squad peer, or a root-admin management row.
+     * A user account. The canonical User shape, returned for the authenticated caller and on root-admin management rows. A league or squad peer is a MemberUserDto.
      */
     user: {
         /**
@@ -467,7 +481,7 @@ export type EmailChangeUndoRequest = {
  */
 export type AuthResponse = {
     /**
-     * A user account. The canonical User shape, returned wherever a user is read — the authenticated caller, a league or squad peer, or a root-admin management row.
+     * A user account. The canonical User shape, returned for the authenticated caller and on root-admin management rows. A league or squad peer is a MemberUserDto.
      */
     user: {
         /**
@@ -2217,7 +2231,7 @@ export type SquadMembershipDto = {
     leagueId: string;
     userId: string;
     /**
-     * The member, as the canonical UserDto.
+     * The member, by id and name only.
      */
     user: {
         /**
@@ -2225,57 +2239,9 @@ export type SquadMembershipDto = {
          */
         id: string;
         /**
-         * Primary email address for the user account.
-         */
-        email: string;
-        /**
-         * Unique login identifier for the account.
-         */
-        username: string;
-        /**
-         * First name shown in account and member-management surfaces.
-         */
-        firstName: string;
-        /**
-         * Last name shown in account and member-management surfaces.
-         */
-        lastName: string;
-        /**
-         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
-         */
-        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
-        /**
          * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
          */
         name: string;
-        /**
-         * Whether the user has platform-level root-admin access.
-         */
-        isRootAdmin: boolean;
-        /**
-         * Authentication provider used for the account when known.
-         */
-        authProvider?: 'email' | 'google' | 'apple';
-        /**
-         * IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.
-         */
-        timezone?: string;
-        /**
-         * BCP 47 locale the member's dates are formatted in, e.g. en-US.
-         */
-        locale?: string;
-        /**
-         * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
-         */
-        timeFormat?: '12H' | '24H';
-        /**
-         * Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.
-         */
-        colorScheme?: 'DEVICE' | 'LIGHT' | 'DARK';
-        /**
-         * Account creation timestamp in ISO 8601 format.
-         */
-        createdAt?: string;
     };
     /**
      * Squad membership status.
@@ -2304,7 +2270,7 @@ export type SquadOwnerDto = {
     leagueId: string;
     userId: string;
     /**
-     * The member, as the canonical UserDto.
+     * The member, by id and name only.
      */
     user: {
         /**
@@ -2312,57 +2278,9 @@ export type SquadOwnerDto = {
          */
         id: string;
         /**
-         * Primary email address for the user account.
-         */
-        email: string;
-        /**
-         * Unique login identifier for the account.
-         */
-        username: string;
-        /**
-         * First name shown in account and member-management surfaces.
-         */
-        firstName: string;
-        /**
-         * Last name shown in account and member-management surfaces.
-         */
-        lastName: string;
-        /**
-         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
-         */
-        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
-        /**
          * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
          */
         name: string;
-        /**
-         * Whether the user has platform-level root-admin access.
-         */
-        isRootAdmin: boolean;
-        /**
-         * Authentication provider used for the account when known.
-         */
-        authProvider?: 'email' | 'google' | 'apple';
-        /**
-         * IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.
-         */
-        timezone?: string;
-        /**
-         * BCP 47 locale the member's dates are formatted in, e.g. en-US.
-         */
-        locale?: string;
-        /**
-         * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
-         */
-        timeFormat?: '12H' | '24H';
-        /**
-         * Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.
-         */
-        colorScheme?: 'DEVICE' | 'LIGHT' | 'DARK';
-        /**
-         * Account creation timestamp in ISO 8601 format.
-         */
-        createdAt?: string;
     };
     /**
      * Squad membership status.
@@ -2426,7 +2344,7 @@ export type SquadDto = {
         leagueId: string;
         userId: string;
         /**
-         * The member, as the canonical UserDto.
+         * The member, by id and name only.
          */
         user: {
             /**
@@ -2434,57 +2352,9 @@ export type SquadDto = {
              */
             id: string;
             /**
-             * Primary email address for the user account.
-             */
-            email: string;
-            /**
-             * Unique login identifier for the account.
-             */
-            username: string;
-            /**
-             * First name shown in account and member-management surfaces.
-             */
-            firstName: string;
-            /**
-             * Last name shown in account and member-management surfaces.
-             */
-            lastName: string;
-            /**
-             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
-             */
-            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
-            /**
              * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
              */
             name: string;
-            /**
-             * Whether the user has platform-level root-admin access.
-             */
-            isRootAdmin: boolean;
-            /**
-             * Authentication provider used for the account when known.
-             */
-            authProvider?: 'email' | 'google' | 'apple';
-            /**
-             * IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.
-             */
-            timezone?: string;
-            /**
-             * BCP 47 locale the member's dates are formatted in, e.g. en-US.
-             */
-            locale?: string;
-            /**
-             * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
-             */
-            timeFormat?: '12H' | '24H';
-            /**
-             * Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.
-             */
-            colorScheme?: 'DEVICE' | 'LIGHT' | 'DARK';
-            /**
-             * Account creation timestamp in ISO 8601 format.
-             */
-            createdAt?: string;
         };
         /**
          * Squad membership status.
@@ -2553,7 +2423,7 @@ export type SquadResponse = {
             leagueId: string;
             userId: string;
             /**
-             * The member, as the canonical UserDto.
+             * The member, by id and name only.
              */
             user: {
                 /**
@@ -2561,57 +2431,9 @@ export type SquadResponse = {
                  */
                 id: string;
                 /**
-                 * Primary email address for the user account.
-                 */
-                email: string;
-                /**
-                 * Unique login identifier for the account.
-                 */
-                username: string;
-                /**
-                 * First name shown in account and member-management surfaces.
-                 */
-                firstName: string;
-                /**
-                 * Last name shown in account and member-management surfaces.
-                 */
-                lastName: string;
-                /**
-                 * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
-                 */
-                status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
-                /**
                  * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
                  */
                 name: string;
-                /**
-                 * Whether the user has platform-level root-admin access.
-                 */
-                isRootAdmin: boolean;
-                /**
-                 * Authentication provider used for the account when known.
-                 */
-                authProvider?: 'email' | 'google' | 'apple';
-                /**
-                 * IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.
-                 */
-                timezone?: string;
-                /**
-                 * BCP 47 locale the member's dates are formatted in, e.g. en-US.
-                 */
-                locale?: string;
-                /**
-                 * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
-                 */
-                timeFormat?: '12H' | '24H';
-                /**
-                 * Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.
-                 */
-                colorScheme?: 'DEVICE' | 'LIGHT' | 'DARK';
-                /**
-                 * Account creation timestamp in ISO 8601 format.
-                 */
-                createdAt?: string;
             };
             /**
              * Squad membership status.
@@ -2678,7 +2500,7 @@ export type SquadListResponse = {
             leagueId: string;
             userId: string;
             /**
-             * The member, as the canonical UserDto.
+             * The member, by id and name only.
              */
             user: {
                 /**
@@ -2686,57 +2508,9 @@ export type SquadListResponse = {
                  */
                 id: string;
                 /**
-                 * Primary email address for the user account.
-                 */
-                email: string;
-                /**
-                 * Unique login identifier for the account.
-                 */
-                username: string;
-                /**
-                 * First name shown in account and member-management surfaces.
-                 */
-                firstName: string;
-                /**
-                 * Last name shown in account and member-management surfaces.
-                 */
-                lastName: string;
-                /**
-                 * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
-                 */
-                status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
-                /**
                  * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
                  */
                 name: string;
-                /**
-                 * Whether the user has platform-level root-admin access.
-                 */
-                isRootAdmin: boolean;
-                /**
-                 * Authentication provider used for the account when known.
-                 */
-                authProvider?: 'email' | 'google' | 'apple';
-                /**
-                 * IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.
-                 */
-                timezone?: string;
-                /**
-                 * BCP 47 locale the member's dates are formatted in, e.g. en-US.
-                 */
-                locale?: string;
-                /**
-                 * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
-                 */
-                timeFormat?: '12H' | '24H';
-                /**
-                 * Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.
-                 */
-                colorScheme?: 'DEVICE' | 'LIGHT' | 'DARK';
-                /**
-                 * Account creation timestamp in ISO 8601 format.
-                 */
-                createdAt?: string;
             };
             /**
              * Squad membership status.
@@ -2775,7 +2549,7 @@ export type SquadMembershipResponse = {
         leagueId: string;
         userId: string;
         /**
-         * The member, as the canonical UserDto.
+         * The member, by id and name only.
          */
         user: {
             /**
@@ -2783,57 +2557,9 @@ export type SquadMembershipResponse = {
              */
             id: string;
             /**
-             * Primary email address for the user account.
-             */
-            email: string;
-            /**
-             * Unique login identifier for the account.
-             */
-            username: string;
-            /**
-             * First name shown in account and member-management surfaces.
-             */
-            firstName: string;
-            /**
-             * Last name shown in account and member-management surfaces.
-             */
-            lastName: string;
-            /**
-             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
-             */
-            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
-            /**
              * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
              */
             name: string;
-            /**
-             * Whether the user has platform-level root-admin access.
-             */
-            isRootAdmin: boolean;
-            /**
-             * Authentication provider used for the account when known.
-             */
-            authProvider?: 'email' | 'google' | 'apple';
-            /**
-             * IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.
-             */
-            timezone?: string;
-            /**
-             * BCP 47 locale the member's dates are formatted in, e.g. en-US.
-             */
-            locale?: string;
-            /**
-             * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
-             */
-            timeFormat?: '12H' | '24H';
-            /**
-             * Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.
-             */
-            colorScheme?: 'DEVICE' | 'LIGHT' | 'DARK';
-            /**
-             * Account creation timestamp in ISO 8601 format.
-             */
-            createdAt?: string;
         };
         /**
          * Squad membership status.
@@ -3991,7 +3717,7 @@ export type LeagueMembershipDto = {
      */
     updatedAt: string;
     /**
-     * The member, as the canonical UserDto.
+     * The member, by id and name only.
      */
     user: {
         /**
@@ -3999,57 +3725,9 @@ export type LeagueMembershipDto = {
          */
         id: string;
         /**
-         * Primary email address for the user account.
-         */
-        email: string;
-        /**
-         * Unique login identifier for the account.
-         */
-        username: string;
-        /**
-         * First name shown in account and member-management surfaces.
-         */
-        firstName: string;
-        /**
-         * Last name shown in account and member-management surfaces.
-         */
-        lastName: string;
-        /**
-         * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
-         */
-        status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
-        /**
          * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
          */
         name: string;
-        /**
-         * Whether the user has platform-level root-admin access.
-         */
-        isRootAdmin: boolean;
-        /**
-         * Authentication provider used for the account when known.
-         */
-        authProvider?: 'email' | 'google' | 'apple';
-        /**
-         * IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.
-         */
-        timezone?: string;
-        /**
-         * BCP 47 locale the member's dates are formatted in, e.g. en-US.
-         */
-        locale?: string;
-        /**
-         * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
-         */
-        timeFormat?: '12H' | '24H';
-        /**
-         * Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.
-         */
-        colorScheme?: 'DEVICE' | 'LIGHT' | 'DARK';
-        /**
-         * Account creation timestamp in ISO 8601 format.
-         */
-        createdAt?: string;
     };
 };
 
@@ -4419,7 +4097,7 @@ export type LeagueContextResponse = {
          */
         updatedAt: string;
         /**
-         * The member, as the canonical UserDto.
+         * The member, by id and name only.
          */
         user: {
             /**
@@ -4427,57 +4105,9 @@ export type LeagueContextResponse = {
              */
             id: string;
             /**
-             * Primary email address for the user account.
-             */
-            email: string;
-            /**
-             * Unique login identifier for the account.
-             */
-            username: string;
-            /**
-             * First name shown in account and member-management surfaces.
-             */
-            firstName: string;
-            /**
-             * Last name shown in account and member-management surfaces.
-             */
-            lastName: string;
-            /**
-             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
-             */
-            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
-            /**
              * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
              */
             name: string;
-            /**
-             * Whether the user has platform-level root-admin access.
-             */
-            isRootAdmin: boolean;
-            /**
-             * Authentication provider used for the account when known.
-             */
-            authProvider?: 'email' | 'google' | 'apple';
-            /**
-             * IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.
-             */
-            timezone?: string;
-            /**
-             * BCP 47 locale the member's dates are formatted in, e.g. en-US.
-             */
-            locale?: string;
-            /**
-             * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
-             */
-            timeFormat?: '12H' | '24H';
-            /**
-             * Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.
-             */
-            colorScheme?: 'DEVICE' | 'LIGHT' | 'DARK';
-            /**
-             * Account creation timestamp in ISO 8601 format.
-             */
-            createdAt?: string;
         };
     } | null;
     /**
@@ -4489,7 +4119,7 @@ export type LeagueContextResponse = {
         leagueId: string;
         userId: string;
         /**
-         * The member, as the canonical UserDto.
+         * The member, by id and name only.
          */
         user: {
             /**
@@ -4497,57 +4127,9 @@ export type LeagueContextResponse = {
              */
             id: string;
             /**
-             * Primary email address for the user account.
-             */
-            email: string;
-            /**
-             * Unique login identifier for the account.
-             */
-            username: string;
-            /**
-             * First name shown in account and member-management surfaces.
-             */
-            firstName: string;
-            /**
-             * Last name shown in account and member-management surfaces.
-             */
-            lastName: string;
-            /**
-             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
-             */
-            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
-            /**
              * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
              */
             name: string;
-            /**
-             * Whether the user has platform-level root-admin access.
-             */
-            isRootAdmin: boolean;
-            /**
-             * Authentication provider used for the account when known.
-             */
-            authProvider?: 'email' | 'google' | 'apple';
-            /**
-             * IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.
-             */
-            timezone?: string;
-            /**
-             * BCP 47 locale the member's dates are formatted in, e.g. en-US.
-             */
-            locale?: string;
-            /**
-             * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
-             */
-            timeFormat?: '12H' | '24H';
-            /**
-             * Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.
-             */
-            colorScheme?: 'DEVICE' | 'LIGHT' | 'DARK';
-            /**
-             * Account creation timestamp in ISO 8601 format.
-             */
-            createdAt?: string;
         };
         /**
          * Squad membership status.
@@ -4713,7 +4295,7 @@ export type LeagueListResponse = {
          */
         updatedAt: string;
         /**
-         * The member, as the canonical UserDto.
+         * The member, by id and name only.
          */
         user: {
             /**
@@ -4721,57 +4303,9 @@ export type LeagueListResponse = {
              */
             id: string;
             /**
-             * Primary email address for the user account.
-             */
-            email: string;
-            /**
-             * Unique login identifier for the account.
-             */
-            username: string;
-            /**
-             * First name shown in account and member-management surfaces.
-             */
-            firstName: string;
-            /**
-             * Last name shown in account and member-management surfaces.
-             */
-            lastName: string;
-            /**
-             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
-             */
-            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
-            /**
              * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
              */
             name: string;
-            /**
-             * Whether the user has platform-level root-admin access.
-             */
-            isRootAdmin: boolean;
-            /**
-             * Authentication provider used for the account when known.
-             */
-            authProvider?: 'email' | 'google' | 'apple';
-            /**
-             * IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.
-             */
-            timezone?: string;
-            /**
-             * BCP 47 locale the member's dates are formatted in, e.g. en-US.
-             */
-            locale?: string;
-            /**
-             * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
-             */
-            timeFormat?: '12H' | '24H';
-            /**
-             * Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.
-             */
-            colorScheme?: 'DEVICE' | 'LIGHT' | 'DARK';
-            /**
-             * Account creation timestamp in ISO 8601 format.
-             */
-            createdAt?: string;
         };
     }>;
 };
@@ -4814,7 +4348,7 @@ export type LeagueMembersResponse = {
          */
         updatedAt: string;
         /**
-         * The member, as the canonical UserDto.
+         * The member, by id and name only.
          */
         user: {
             /**
@@ -4822,57 +4356,9 @@ export type LeagueMembersResponse = {
              */
             id: string;
             /**
-             * Primary email address for the user account.
-             */
-            email: string;
-            /**
-             * Unique login identifier for the account.
-             */
-            username: string;
-            /**
-             * First name shown in account and member-management surfaces.
-             */
-            firstName: string;
-            /**
-             * Last name shown in account and member-management surfaces.
-             */
-            lastName: string;
-            /**
-             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
-             */
-            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
-            /**
              * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
              */
             name: string;
-            /**
-             * Whether the user has platform-level root-admin access.
-             */
-            isRootAdmin: boolean;
-            /**
-             * Authentication provider used for the account when known.
-             */
-            authProvider?: 'email' | 'google' | 'apple';
-            /**
-             * IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.
-             */
-            timezone?: string;
-            /**
-             * BCP 47 locale the member's dates are formatted in, e.g. en-US.
-             */
-            locale?: string;
-            /**
-             * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
-             */
-            timeFormat?: '12H' | '24H';
-            /**
-             * Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.
-             */
-            colorScheme?: 'DEVICE' | 'LIGHT' | 'DARK';
-            /**
-             * Account creation timestamp in ISO 8601 format.
-             */
-            createdAt?: string;
         };
     }>;
 };
@@ -4918,7 +4404,7 @@ export type LeagueMembershipResponse = {
          */
         updatedAt: string;
         /**
-         * The member, as the canonical UserDto.
+         * The member, by id and name only.
          */
         user: {
             /**
@@ -4926,57 +4412,9 @@ export type LeagueMembershipResponse = {
              */
             id: string;
             /**
-             * Primary email address for the user account.
-             */
-            email: string;
-            /**
-             * Unique login identifier for the account.
-             */
-            username: string;
-            /**
-             * First name shown in account and member-management surfaces.
-             */
-            firstName: string;
-            /**
-             * Last name shown in account and member-management surfaces.
-             */
-            lastName: string;
-            /**
-             * An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED.
-             */
-            status: 'ACTIVE' | 'INACTIVE' | 'SUSPENDED';
-            /**
              * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
              */
             name: string;
-            /**
-             * Whether the user has platform-level root-admin access.
-             */
-            isRootAdmin: boolean;
-            /**
-             * Authentication provider used for the account when known.
-             */
-            authProvider?: 'email' | 'google' | 'apple';
-            /**
-             * IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.
-             */
-            timezone?: string;
-            /**
-             * BCP 47 locale the member's dates are formatted in, e.g. en-US.
-             */
-            locale?: string;
-            /**
-             * 12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.
-             */
-            timeFormat?: '12H' | '24H';
-            /**
-             * Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.
-             */
-            colorScheme?: 'DEVICE' | 'LIGHT' | 'DARK';
-            /**
-             * Account creation timestamp in ISO 8601 format.
-             */
-            createdAt?: string;
         };
     };
 };
@@ -29088,6 +28526,49 @@ export type RaceResultPreviewResponse = {
 };
 
 /**
+ * A test Game's box score, or a correction to it: one line per player named. Players not named keep the rows they have.
+ */
+export type GameBoxScoreRequest = {
+    lines: Array<{
+        /**
+         * The player, one of the league's participants.
+         */
+        participantId: string;
+        /**
+         * The team the player played for in this Game: one of its two sides. A player with stat rows in the Game already keeps their side.
+         */
+        teamId: string;
+        /**
+         * Every stat of the line, each named once (400 BAD_REQUEST otherwise); a player's stored stats in the Game become exactly these.
+         */
+        stats: Array<{
+            /**
+             * The stat, as the league's box scores count it.
+             */
+            stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+            /**
+             * The player's total of the stat in the Game, stored exactly as sent; below zero where the stat can be, as rushing yards are for a run that lost ground.
+             */
+            value: number;
+        }>;
+    }>;
+};
+
+/**
+ * What a box score write did.
+ */
+export type GameBoxScoreResponse = {
+    /**
+     * Whether the Game's stat rows changed: false when every line matched what was stored.
+     */
+    changed: boolean;
+    /**
+     * Stat rows the Game holds after the write, when it changed; 0 when it did not.
+     */
+    rowsWritten: number;
+};
+
+/**
  * One of a slot's Games.
  */
 export type SlotTiebreakerGameDto = {
@@ -37676,17 +37157,6 @@ export type MapProviderSyncFindingParticipantRequest = {
 };
 
 /**
- * An active commissioner of the league. A league has no owner: every commissioner has the same powers.
- */
-export type CustomerCommissionerDto = {
-    userId: string;
-    /**
-     * The commissioner's name to show, worked out by the API.
-     */
-    name: string;
-};
-
-/**
  * One league on the root admin's Customers › Leagues grid.
  */
 export type CustomerLeagueDto = {
@@ -37705,12 +37175,15 @@ export type CustomerLeagueDto = {
      */
     plan: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
     /**
-     * The league's active commissioners, by last then first name. Empty when it has none.
+     * The league's active commissioners, each by id and name, by last then first name. A league has no owner: every commissioner has the same powers. Empty when it has none.
      */
     commissioners: Array<{
-        userId: string;
         /**
-         * The commissioner's name to show, worked out by the API.
+         * Stable user identifier.
+         */
+        id: string;
+        /**
+         * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
          */
         name: string;
     }>;
@@ -37755,12 +37228,15 @@ export type CustomerLeagueListResponse = {
          */
         plan: 'FREE' | 'PRO' | 'PREMIUM' | 'PLATINUM';
         /**
-         * The league's active commissioners, by last then first name. Empty when it has none.
+         * The league's active commissioners, each by id and name, by last then first name. A league has no owner: every commissioner has the same powers. Empty when it has none.
          */
         commissioners: Array<{
-            userId: string;
             /**
-             * The commissioner's name to show, worked out by the API.
+             * Stable user identifier.
+             */
+            id: string;
+            /**
+             * The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName.
              */
             name: string;
         }>;
@@ -44049,6 +43525,54 @@ export type ApplyEventRaceResultsResponses = {
 };
 
 export type ApplyEventRaceResultsResponse = ApplyEventRaceResultsResponses[keyof ApplyEventRaceResultsResponses];
+
+export type WriteEventGameBoxScoreData = {
+    body: GameBoxScoreRequest;
+    path: {
+        eventId: string;
+        gameId: string;
+    };
+    query?: never;
+    url: '/api/v1/events/{eventId}/games/{gameId}/box-score';
+};
+
+export type WriteEventGameBoxScoreErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+};
+
+export type WriteEventGameBoxScoreError = WriteEventGameBoxScoreErrors[keyof WriteEventGameBoxScoreErrors];
+
+export type WriteEventGameBoxScoreResponses = {
+    /**
+     * What a box score write did.
+     */
+    200: GameBoxScoreResponse;
+};
+
+export type WriteEventGameBoxScoreResponse = WriteEventGameBoxScoreResponses[keyof WriteEventGameBoxScoreResponses];
 
 export type GetEventBracketData = {
     body?: never;

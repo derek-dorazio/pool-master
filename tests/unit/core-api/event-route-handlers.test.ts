@@ -137,6 +137,7 @@ function fakes() {
       recordResult: fn([]), recordPeriodScore: fn([]), cancelMatch: fn([]),
     },
     periodEntries: { record: fn([]) },
+    testBoxScores: { write: fn({ changed: true, rowsWritten: 3 }) },
     bracket: {
       listBracket: fn([]),
       loadBracket: fn([]),
@@ -360,6 +361,28 @@ describe('the event overview', () => {
 
     await expect(callHandler(handlers.listEventPlayerField, stubRequest({ params, authUser: admin })))
       .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+  });
+});
+
+describe('a test event\'s box score', () => {
+  it('writes the lines onto the Game of a test event in its league, and checks the event is a test event first', async () => {
+    const { services, handlers } = fakes();
+    const body = { lines: [{ participantId: 'qb-1', teamId: 'team-1', stats: [{ stat: 'PASSING_TOUCHDOWNS', value: 2 }] }] };
+
+    const written = await callHandler(handlers.writeGameBoxScore, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body, authUser: admin }));
+
+    expect(services.sportEvents.requireTestEvent).toHaveBeenCalledWith(EVENT_ID);
+    expect(services.testBoxScores.write).toHaveBeenCalledWith({ sportLeagueId: sportEvent().sportLeagueId, sportEventId: EVENT_ID, sportEventRoundMatchGameId: 'game-1', body });
+    expect(written.body).toEqual({ changed: true, rowsWritten: 3 });
+  });
+
+  it('writes nothing when the event is no test event', async () => {
+    const { services, handlers } = fakes();
+    services.sportEvents.requireTestEvent.mockRejectedValueOnce(new SportEventError('Not a test event.', 'SPORT_EVENT_NOT_TEST_DATA', 409));
+
+    await expect(callHandler(handlers.writeGameBoxScore, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body: { lines: [] }, authUser: admin })))
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_TEST_DATA', statusCode: 409 });
+    expect(services.testBoxScores.write).not.toHaveBeenCalled();
   });
 });
 
