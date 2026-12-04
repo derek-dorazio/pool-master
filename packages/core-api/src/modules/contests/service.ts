@@ -1990,23 +1990,6 @@ export class ContestService {
   }
 
   /**
-   * The one resolver behind every entry operation (#291): the contest, and the caller's league
-   * and squad memberships in its league. **Only ACTIVE memberships are returned.** An inactive
-   * row is a relation that has ended — leaving a league keeps both rows as INACTIVE — and it
-   * confers nothing, so no caller can act on one by forgetting to check its status.
-   *
-   * `access` says what the operation does with them:
-   * - `'read'` — inactive rows confer nothing and nothing is refused here. League access for the
-   *   reads is the route's `requireMemberOfLeague` pre-check, which also carries the root-admin
-   *   bypass; a caller with no active squad simply owns nothing.
-   * - `'act'` — the operation acts for the caller's squad, so the caller must be an ACTIVE league
-   *   member (403 `LEAGUE_MEMBERSHIP_REQUIRED` absent, `LEAGUE_MEMBERSHIP_INACTIVE` ended), and a
-   *   squad membership that has ended is refused (`SQUAD_MEMBERSHIP_INACTIVE`). Having *no* squad
-   *   membership is left to the caller: creating an entry and changing one name it differently.
-   *   Entering and leaving are also gated at the route by `requireOwnSquad` (#458); changing an
-   *   entry by id is not, so these checks are its only ones.
-   */
-  /**
    * A leaderboard's contest as a poll needs it (#2089): its own row alone, which says whether a
    * stored board is current. The route's gate has checked the reader is a member of its league.
    */
@@ -2026,6 +2009,23 @@ export class ContestService {
     return contest;
   }
 
+  /**
+   * The one resolver behind every entry operation (#291): the contest, and the caller's league
+   * and squad memberships in its league. **Only ACTIVE memberships are returned.** An inactive
+   * row is a relation that has ended — leaving a league keeps both rows as INACTIVE — and it
+   * confers nothing, so no caller can act on one by forgetting to check its status.
+   *
+   * `access` says what the operation does with them:
+   * - `'read'` — inactive rows confer nothing and nothing is refused here. League access for the
+   *   reads is the route's `requireMemberOfLeague` pre-check, which also carries the root-admin
+   *   bypass; a caller with no active squad simply owns nothing.
+   * - `'act'` — the operation acts for the caller's squad, so the caller must be an ACTIVE league
+   *   member (403 `LEAGUE_MEMBERSHIP_REQUIRED` absent, `LEAGUE_MEMBERSHIP_INACTIVE` ended), and a
+   *   squad membership that has ended is refused (`SQUAD_MEMBERSHIP_INACTIVE`). Having *no* squad
+   *   membership is left to the caller: creating an entry and changing one name it differently.
+   *   Entering and leaving are also gated at the route by `requireOwnSquad` (#458); changing an
+   *   entry by id is not, so these checks are its only ones.
+   */
   private async getEntryContext(
     contestId: string,
     userId: string,

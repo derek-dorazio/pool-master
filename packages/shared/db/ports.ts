@@ -541,15 +541,15 @@ export interface PendingDrawReceipts {
 }
 
 /**
- * The one port for `Contest` (#247 merged the contest-management copy into it). `create` is
- * called by the one creation path, `ContestManagementService.createContest` (#245).
- */
-/**
  * A contest's own row, without its Season, sport or covered slots (#2089): what a leaderboard
  * poll needs to check the reader's league and whether its stored board is current.
  */
 export type ContestHead = Pick<Contest, 'id' | 'leagueId' | 'updatedAt'>;
 
+/**
+ * The one port for `Contest` (#247 merged the contest-management copy into it). `create` is
+ * called by the one creation path, `ContestManagementService.createContest` (#245).
+ */
 export interface ContestRepository {
   findById(id: string): Promise<Contest | null>;
   /** The contest's own row in one read, remembered for the request; null when there is none (#2089). */
