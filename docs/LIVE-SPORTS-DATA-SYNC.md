@@ -229,7 +229,19 @@ That week's earliest game, once completed, is written once; until then the read 
 weeks with no game the competition's weeks stay undated and a `FIRST_GAME_NOT_FOUND` WARNING is
 raised on its Week 1 Season slot, resolved by the read that finds the game. A week not yet begun is
 never asked for. `PlayerRatingService.windowSlotsNeeded` names the dated weeks with no event that
-a short rating window still needs, newest first (the events they get are slice 26.4c's).
+a short rating window still needs, newest first.
+
+**Rating-window events (#2030, 26.4).** Each run reads the newest of those weeks alone, one a run:
+that week's regular-season games (`getRegularSeasonGames`), added to the Season's slate as plays of
+the regular season with no week of their own, which the matcher places in the slot by its week. The
+import makes that slot an unreleased event (DRAFT) though no template lists it and its games have
+started: only a slot the rating window names waives those two, through `importProviderSeason`'s
+`ratingSlotIds`. It is named for its week as the NFL's are ("NBA Week 3"). A week of the previous
+Season is read by itself, with no slate of that Season, so nothing else of it is kept current or
+judged for findings. The next run names the next week while a window is still short. Such an event
+offers nothing: no template covers it, and its slot's games are over, so the automatic release and
+the still-in-draft notice (both read slots still to start) never reach it. Its Games, and so their
+box scores, come from the event's own feed (slice 26.4d).
 
 **Matching games to Season slots (#2005).** The adapter reduces each provider event's games to
 plays: one per place the provider names for them (`providerSlots`, each with its games'

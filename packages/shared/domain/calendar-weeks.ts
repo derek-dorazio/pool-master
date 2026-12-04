@@ -7,8 +7,9 @@
  * every reader computes them here.
  */
 
-/** A calendar week's instants: from local midnight on its Monday (inclusive) to the next Monday's (exclusive). */
+/** A calendar week: its number, and its instants from local midnight on its Monday (inclusive) to the next Monday's (exclusive). */
 export interface CalendarWeek {
+  weekNumber: number;
   startsAt: Date;
   endsAt: Date;
 }
@@ -54,5 +55,5 @@ function mondayOf(instant: Date, timeZone: string): number {
 export function calendarWeek(firstGameAt: Date, timeZone: string, weekNumber: number): CalendarWeek {
   if (!Number.isInteger(weekNumber) || weekNumber < 1) throw new RangeError(`A calendar week number starts at 1, not ${String(weekNumber)}.`);
   const monday = mondayOf(firstGameAt, timeZone) + (weekNumber - 1) * 7 * DAY_MS;
-  return { startsAt: localMidnight(monday, timeZone), endsAt: localMidnight(monday + 7 * DAY_MS, timeZone) };
+  return { weekNumber, startsAt: localMidnight(monday, timeZone), endsAt: localMidnight(monday + 7 * DAY_MS, timeZone) };
 }

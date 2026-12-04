@@ -79,8 +79,9 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
   const backgroundJobs = integrationBackgroundJobs(prisma);
   const leagueEventsSync = new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
-    seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => [] },
+    seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [] },
     firstGames: { readFirstGames: async () => [] },
+    ratingWindow: { windowSlotsNeeded: async () => [] },
     seasonTeams: integrationSeasonTeams(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings: integrationSyncFindings(prisma),

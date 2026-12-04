@@ -21,7 +21,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderSyncRunRepository, SportLeagueRepository, SportLeagueSeasonRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
+import type { ProviderSyncRunRepository, RatingWeekSlot, SportLeagueRepository, SportLeagueSeasonRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -51,6 +51,8 @@ import { syncLeagueEventsJob, type SyncLeagueEventsJobPayload } from './league-e
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { IngestionPersistence } from '../ingestion/persistence/ingestion-persistence';
 import type { ProviderParticipant } from '../ingestion/core/provider-interface';
+import type { PlayerRatingService } from '../player-ratings/player-rating-service';
+import { regularSeasonPlays, withRegularSeasonPlays } from './rating-window-weeks';
 import type { SeasonFirstGameRead } from './season-first-game-read';
 import type { CoveredEventUnlisted, ProviderSeasonImport, SportEventService } from './service';
 
@@ -71,9 +73,11 @@ const UNPLACED_NAME_KIND: Record<ProviderSeasonImport['unplacedNames'][number]['
 export interface LeagueEventsSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById' | 'findEventSynced'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
-  seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams'>;
+  seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames'>;
   /** The first games its calendar-week competitions date their weeks from (#2142), read before its Seasons. */
   firstGames: Pick<SeasonFirstGameRead, 'readFirstGames'>;
+  /** The calendar-week slots a short player rating window still needs Games from (#2030, 26.4): each gets an unreleased event. */
+  ratingWindow: Pick<PlayerRatingService, 'windowSlotsNeeded'>;
   /** Each read Season's team list, from the league's teams (#2182, 10h.2c.3). */
   seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted'>;
@@ -182,16 +186,27 @@ export class LeagueEventsSync {
       // Each calendar-week competition's first game, once it is played: the slot read below dates
       // its weeks from it (#2142).
       await this.options.firstGames.readFirstGames(sportLeague.id, selected.id);
+      // The newest week a short rating window still needs Games from (#2030, 26.4), one a run: its
+      // event is made now, and the next run names the next week while a window is still short.
+      const ratingWeek = readsCurrent ? await this.newestRatingWeek(sportLeague.id) : undefined;
       for (const [index, season] of seasons.entries()) {
         // A Season's reads can wait on the provider's rate limit, so each later Season starts on a
         // fresh lease; a try whose job another task has claimed stops here.
         if (index > 0 && !await context.renewLease()) throw new Error(`Another try took over ${sportLeague.name}'s events sync`);
-        synced.push(await this.syncSeason(sportLeague.id, { providerId, sportLeagueProviderMappingId: selected.id }, season, season.id === sportLeague.currentSeasonId ? teams : []));
+        const seasonRatingWeek = ratingWeek?.sportLeagueSeasonId === season.id ? ratingWeek : undefined;
+        synced.push(await this.syncSeason(sportLeague.id, { providerId, sportLeagueProviderMappingId: selected.id }, season, season.id === sportLeague.currentSeasonId ? teams : [], seasonRatingWeek));
         // poolmaster-allow-query-in-loop: the run's progress after each Season
         await this.options.syncRuns.update(run.id, {
           status: ProviderSyncRunStatus.IN_PROGRESS,
           ...progressOutcome(sportLeague, synced, seasons.length),
         });
+      }
+      // A week of a Season the run reads no slate of (the previous one): that week's games alone.
+      const ratingSeason = ratingWeek === undefined || seasons.some((season) => season.id === ratingWeek.sportLeagueSeasonId)
+        ? undefined
+        : leagueSeasons.find((season) => season.id === ratingWeek.sportLeagueSeasonId);
+      if (ratingWeek !== undefined && ratingSeason?.providerSeasonId != null) {
+        synced.push(await this.syncRatingWeek(sportLeague.id, { providerId, sportLeagueProviderMappingId: selected.id }, { ...ratingSeason, providerSeasonId: ratingSeason.providerSeasonId }, ratingWeek));
       }
     } catch (error) {
       await this.failRun(run, startedAt, synced, error);
@@ -300,12 +315,20 @@ export class LeagueEventsSync {
     provider: { providerId: string; sportLeagueProviderMappingId: string },
     season: SyncableSportLeagueSeason & { providerSeasonId: string },
     teams: readonly ProviderParticipant[],
+    ratingWeek: RatingWeekSlot | undefined,
   ): Promise<SeasonSync> {
     const { providerId, sportLeagueProviderMappingId } = provider;
     // The Season's teams first: its seats are set from them and its conference slots place by them.
     await this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerId });
-    const providerEvents = await this.options.seasonSchedule.listSeasonEvents(sportLeagueId, season.providerSeasonId);
-    const imported = await this.options.sportEvents.importProviderSeason({ sportLeagueId, sportLeagueSeasonId: season.id, providerId, sportLeagueProviderMappingId, providerEvents });
+    const [slate, weekPlays] = await Promise.all([
+      this.options.seasonSchedule.listSeasonEvents(sportLeagueId, season.providerSeasonId),
+      this.ratingWeekPlays(sportLeagueId, season.providerSeasonId, ratingWeek),
+    ]);
+    const providerEvents = withRegularSeasonPlays(slate, season.providerSeasonId, weekPlays);
+    const imported = await this.options.sportEvents.importProviderSeason({
+      sportLeagueId, sportLeagueSeasonId: season.id, providerId, sportLeagueProviderMappingId, providerEvents,
+      ...(ratingWeek !== undefined && { ratingSlotIds: new Set([ratingWeek.seasonSlotId]) }),
+    });
     if (imported.unmatched.length > 0) await this.options.findings.raiseOfSource(providerId, imported.unmatched.map((value) => ({
       kind: ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED,
       severity: ProviderSyncFindingSeverity.INFO,
@@ -359,6 +382,40 @@ export class LeagueEventsSync {
     const updated = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
     await this.checkCoveredEventsListed(sportLeagueId, providerId, season, providerEvents.length === 0, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
     return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated };
+  }
+
+  /**
+   * The newest calendar-week slot a short rating window names (#2030, 26.4), of the current or the
+   * previous Season; none while every window is full.
+   */
+  private async newestRatingWeek(sportLeagueId: string): Promise<RatingWeekSlot | undefined> {
+    // windowSlotsNeeded names its slots newest week first, and a run reads one.
+    const named = await this.options.ratingWindow.windowSlotsNeeded(sportLeagueId);
+    return named.at(0);
+  }
+
+  /** The regular-season games of a rating window's week, as plays of the Season's slate; none with no week. */
+  private async ratingWeekPlays(sportLeagueId: string, providerSeasonId: string, ratingWeek: RatingWeekSlot | undefined) {
+    if (ratingWeek === undefined) return [];
+    return regularSeasonPlays(await this.options.seasonSchedule.listRegularSeasonGames(sportLeagueId, providerSeasonId, ratingWeek.week));
+  }
+
+  /**
+   * A rating window's week of a Season whose slate the run does not read (the previous Season,
+   * #2030, 26.4): that week's regular-season games alone are imported, so its slot gets its
+   * unreleased event. Nothing else of the Season is read, kept current or judged for findings.
+   */
+  private async syncRatingWeek(
+    sportLeagueId: string,
+    provider: { providerId: string; sportLeagueProviderMappingId: string },
+    season: SyncableSportLeagueSeason & { providerSeasonId: string },
+    ratingWeek: RatingWeekSlot,
+  ): Promise<SeasonSync> {
+    const providerEvents = withRegularSeasonPlays([], season.providerSeasonId, await this.ratingWeekPlays(sportLeagueId, season.providerSeasonId, ratingWeek));
+    const imported = await this.options.sportEvents.importProviderSeason({
+      sportLeagueId, sportLeagueSeasonId: season.id, ...provider, providerEvents, ratingSlotIds: new Set([ratingWeek.seasonSlotId]),
+    });
+    return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated: [] };
   }
 
   /**
@@ -693,3 +750,4 @@ function seasonDetails(season: SeasonSync): Record<string, unknown> {
     skipped: season.skipped,
   };
 }
+

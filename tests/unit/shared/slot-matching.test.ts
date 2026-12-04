@@ -363,7 +363,7 @@ describe('placePlaysByBracket', () => {
 
 describe('matchProviderSlots by calendar week (#2142)', () => {
   const week = (seasonSlotId: string, from: string, to: string, conferenceTeams: ReadonlySet<string> | null = null): SyncSeasonSlot => ({
-    ...slot(seasonSlotId, null), calendarWeek: { startsAt: new Date(from), endsAt: new Date(to) }, conferenceTeams, eventGrouping: EventGrouping.EVENT_PER_SLOT,
+    ...slot(seasonSlotId, null), calendarWeek: { weekNumber: 1, startsAt: new Date(from), endsAt: new Date(to) }, conferenceTeams, eventGrouping: EventGrouping.EVENT_PER_SLOT,
   });
   const week1 = week('week-1', '2026-11-02T05:00:00Z', '2026-11-09T05:00:00Z');
   const week2 = week('week-2', '2026-11-09T05:00:00Z', '2026-11-16T05:00:00Z');

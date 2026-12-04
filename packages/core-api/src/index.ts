@@ -457,6 +457,13 @@ export function buildApp(options: BuildAppOptions = {}) {
     sportEvents: new PrismaSportEventRepository(prisma),
     findings: syncFindings,
   });
+  // Player ratings (#2028): the events sync asks them which weeks a short window still needs (#2030).
+  const playerRatings = new PlayerRatingService({
+    ratings: new PrismaPlayerRatingRepository(prisma),
+    domainEvents,
+    findings: syncFindings,
+    logger: app.log,
+  });
   // A sport league's events sync (#1819): the schedule and an admin's Sync now queue the same job.
   const seasonSchedule = new ProviderSeasonScheduleReader(prisma, registry);
   const leagueEventsSync = new LeagueEventsSync({
@@ -464,6 +471,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     seasonSchedule,
     firstGames: new SeasonFirstGameRead({ seasons: new PrismaSportLeagueSeasonRepository(prisma), schedule: seasonSchedule, findings: syncFindings, logger: app.log }),
+    ratingWindow: playerRatings,
     seasonTeams: ingestionPersistence,
     sportEvents: sportEventServices.sportEvents,
     findings: syncFindings,
@@ -544,12 +552,6 @@ export function buildApp(options: BuildAppOptions = {}) {
     scores: new PrismaGamePlayerScoreRepository(prisma),
     stats: new PrismaGamePlayerStatRepository(prisma),
     domainEvents,
-  });
-  const playerRatings = new PlayerRatingService({
-    ratings: new PrismaPlayerRatingRepository(prisma),
-    domainEvents,
-    findings: syncFindings,
-    logger: app.log,
   });
   // A league's player tier sets, built as each slot falls due (#2030).
   const playerTierSets = createPlayerTierSetService(prisma, app.log);
