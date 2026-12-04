@@ -422,6 +422,7 @@ export const enUS = {
       PERIOD_SCORES_DISAGREE: 'Period scores do not fit the game',
       CUP_CHANGED_AFTER_CROWNING: 'Crowned cup\'s contest corrected',
       CUP_WAITING_ON_CONTEST: 'Cup waiting on a contest',
+      FIRST_GAME_NOT_FOUND: 'First game not found',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',

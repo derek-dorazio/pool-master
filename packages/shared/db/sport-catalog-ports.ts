@@ -956,6 +956,19 @@ export interface SyncableSportLeagueSeason extends SportLeagueSeason {
   providerSeasonId: string | null;
 }
 
+/**
+ * A Season competition whose first game the first-game read (#2142, slice 26.4) still looks for:
+ * its Season's provider id and start, which the read asks forward from, and its Week 1 Season slot,
+ * the subject of its FIRST_GAME_NOT_FOUND finding.
+ */
+export interface FirstGameCompetition {
+  sportLeagueSeasonCompetitionId: string;
+  sportLeagueSeasonId: string;
+  providerSeasonId: string;
+  seasonStartsAt: Date;
+  weekOneSeasonSlotId: string;
+}
+
 /** One league's current Season and the Seasons the current-Season rule chooses from. */
 export interface SportLeagueCurrentSeasonFacts {
   sportLeagueId: string;
@@ -991,6 +1004,15 @@ export interface SportLeagueSeasonRepository {
    * has none), in date order. One read.
    */
   findForSync(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<SyncableSportLeagueSeason[]>;
+  /**
+   * The league's Season competitions whose first game is still to be read (#2142, slice 26.4): of
+   * its current Season and the one before it (the Seasons a rating window reads), each with a slot
+   * definition the provider mapping matches by CALENDAR_WEEK, no first game yet, and an id at the
+   * mapping for its Season. Two reads, however many.
+   */
+  findCompetitionsAwaitingFirstGame(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<FirstGameCompetition[]>;
+  /** Writes a Season competition's first game, once: false when one was already written. */
+  recordFirstGame(sportLeagueSeasonCompetitionId: string, firstGameAt: Date): Promise<boolean>;
   /** Every league's current Season and its Seasons, in a fixed number of reads however many leagues. */
   findCurrentSeasonFacts(): Promise<SportLeagueCurrentSeasonFacts[]>;
   /** Points each league named at its new current Season, in one transaction. */

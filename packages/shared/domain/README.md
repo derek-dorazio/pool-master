@@ -60,6 +60,7 @@ are covered by the `sports/` row, not one row each.
 | A tiered contest's roster size | `tiered-roster.ts` | `getTieredRosterSize` |
 | Which contest types pick players | `player-picks.ts` | `PLAYER_PICK_CONTEST_TYPES` |
 | A player's rating | `player-rating.ts` | `playerRating` |
+| The Seasons a rating window reaches (current and previous) | `player-rating.ts` | `ratingWindowSeasonIds` |
 | Contest rules per contest type, and their limits | `contest-rules.ts` | `ContestRulesSchema`, `survivorLivesOf` |
 | Contest rules in words (app and email alike) | `contest-rules-text.ts` | `formatContestRules` |
 | Contest scoring settings, score order and ranking | `contest-scoring.ts` | `knockoutRoundPoints`, `isParticipantScoring`, `contestScoringBounds`, `compareScores`, `rankSortedScores` |
