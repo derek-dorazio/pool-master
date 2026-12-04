@@ -125,6 +125,7 @@ import { ProviderSeasonScheduleReader } from './modules/events/provider-season-s
 import { SyncTick } from './modules/ingestion/sync-tick';
 import { EventSyncJobs } from './modules/ingestion/event-sync-jobs';
 import { PrismaSyncDueWorkReader } from './adapters/prisma-sync-due-work-reader';
+import { SeasonFirstGameRead } from './modules/events/season-first-game-read';
 import { LeagueEventsSync } from './modules/events/league-events-sync';
 import { LeagueRosterSync } from './modules/ingestion/roster/league-roster-sync';
 import { EventBoxScoreSync } from './modules/ingestion/stats/event-box-score-sync';
@@ -457,10 +458,12 @@ export function buildApp(options: BuildAppOptions = {}) {
     findings: syncFindings,
   });
   // A sport league's events sync (#1819): the schedule and an admin's Sync now queue the same job.
+  const seasonSchedule = new ProviderSeasonScheduleReader(prisma, registry);
   const leagueEventsSync = new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
-    seasonSchedule: new ProviderSeasonScheduleReader(prisma, registry),
+    seasonSchedule,
+    firstGames: new SeasonFirstGameRead({ seasons: new PrismaSportLeagueSeasonRepository(prisma), schedule: seasonSchedule, findings: syncFindings, logger: app.log }),
     seasonTeams: ingestionPersistence,
     sportEvents: sportEventServices.sportEvents,
     findings: syncFindings,

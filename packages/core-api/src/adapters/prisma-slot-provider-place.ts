@@ -5,7 +5,7 @@
  */
 
 import { PrismaSlotProviderMatchType, type PrismaClient, type PrismaProviderSeasonType } from '@prisma/client';
-import { compareByEnumOrder, ProviderSeasonTypeOrder, seasonPlace, vendorPlace, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
+import { calendarWeek, compareByEnumOrder, ProviderSeasonTypeOrder, seasonPlace, vendorPlace, type CalendarWeek, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
 
 /** The columns of a slot provider mapping row that name its place. */
 export const SLOT_PROVIDER_PLACE_SELECT = { matchType: true, providerValue: true, providerSeasonType: true, providerPlace: true } as const;
@@ -95,4 +95,20 @@ export async function readSeasonDateWindow(
     _max: { windowEndsAt: true },
   });
   return spanOfWindows([{ windowStartsAt: earliest.windowStartsAt, windowEndsAt: latest.windowEndsAt }]);
+}
+
+/**
+ * A Season slot's week by the global calendar-week rule (#2142): for a slot its league mapping
+ * matches by CALENDAR_WEEK, once its competition's first game is read; null otherwise. The
+ * definition's week number says which week; a CALENDAR_WEEK slot with none has no week.
+ */
+export function calendarWeekOf(row: {
+  seasonCompetition: { firstGameAt: Date | null; competition: { sportLeague: { timeZone: string } } };
+  definition: { weekNumber: number | null; providerMappings: ReadonlyArray<{ matchType: PrismaSlotProviderMatchType }> };
+}): CalendarWeek | null {
+  const { firstGameAt } = row.seasonCompetition;
+  const { weekNumber } = row.definition;
+  if (firstGameAt === null || weekNumber === null) return null;
+  if (!row.definition.providerMappings.some((mapping) => mapping.matchType === PrismaSlotProviderMatchType.CALENDAR_WEEK)) return null;
+  return calendarWeek(firstGameAt, row.seasonCompetition.competition.sportLeague.timeZone, weekNumber);
 }

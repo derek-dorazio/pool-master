@@ -60,3 +60,13 @@ export interface PlatformRatingProfile extends RatingProfileNumbers {
   /** Plain English for agents and root admins. */
   description: string;
 }
+
+/**
+ * The Seasons a rating window reaches (#2028, #2030): the current Season and the one before it,
+ * from the league's Seasons newest first (by championship year); none when the current Season is
+ * not among them. A window reaches across one Season boundary and no further.
+ */
+export function ratingWindowSeasonIds(seasonsNewestFirst: ReadonlyArray<{ id: string }>, currentSeasonId: string): string[] {
+  const current = seasonsNewestFirst.findIndex((season) => season.id === currentSeasonId);
+  return current === -1 ? [] : seasonsNewestFirst.slice(current, current + 2).map((season) => season.id);
+}

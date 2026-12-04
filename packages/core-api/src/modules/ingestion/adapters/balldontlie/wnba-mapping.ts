@@ -12,6 +12,7 @@
  */
 
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
+import { START_END_DATE_REQUEST } from './provider-slot-places';
 import { wnbaGameListSchema, wnbaStandingListSchema, wnbaTeamListSchema, type WnbaGame, type WnbaStanding, type WnbaTeam } from './wnba-contract';
 import { participantFeedId } from './participant-feed-id';
 import { type PlayoffGame, type PlayoffTeam } from './series-playoffs';
@@ -74,6 +75,7 @@ export function toWnbaSeeds(standings: readonly WnbaStanding[]): ReadonlyMap<str
 /** The WNBA's reads: a season's games, of which the reader keeps the playoffs, every current franchise, and the season's playoff seeds. */
 export function wnbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeaguePaths & { readonly standings: string }): PlayoffsSource {
   return {
+    dateRequest: START_END_DATE_REQUEST,
     async games(season, filter) {
       const games = await client.getAllPages(paths.games, { 'seasons[]': [season], ...filter }, wnbaGameListSchema);
       return games.map((game) => toWnbaPlayoffGame(game, paths.games));

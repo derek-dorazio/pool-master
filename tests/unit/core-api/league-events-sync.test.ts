@@ -129,6 +129,7 @@ function build(options: {
     sportLeagues,
     seasons,
     seasonSchedule,
+    firstGames: { readFirstGames: async () => [] },
     seasonTeams,
     sportEvents,
     findings,
