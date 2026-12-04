@@ -131,6 +131,8 @@ import { ChampionshipYearCloseService } from '../../packages/core-api/src/module
 import { SeasonFirstGameRead } from '../../packages/core-api/src/modules/events/season-first-game-read';
 import { LeagueEventsSync } from '../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/modules/events/provider-season-schedule-reader';
+import { ProviderRemapService } from '../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
+import { PrismaProviderRemapRepository } from '../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import { createSportEventServices } from '../../packages/core-api/src/modules/events/wiring';
 import { activityModule } from '../../packages/core-api/src/modules/activity/routes';
 import { syncFindingsModule } from '../../packages/core-api/src/modules/ingestion/findings/routes';
@@ -604,6 +606,14 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     ingestionService,
     providerRegistry,
     leagueEventsSync,
+    // A root admin's re-map onto another provider league (#2032), as index.ts wires it.
+    providerRemap: new ProviderRemapService({
+      remap: new PrismaProviderRemapRepository(prisma),
+      sportLeagues: new PrismaSportLeagueRepository(prisma),
+      schedule: new ProviderSeasonScheduleReader(prisma, providerRegistry),
+      findings: integrationSyncFindings(prisma, providerSettings),
+      jobs: backgroundJobs.queue,
+    }),
     activity,
     providerSettings: providerSettingsService,
   });

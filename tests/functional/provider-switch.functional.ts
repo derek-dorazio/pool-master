@@ -93,7 +93,7 @@ describe('SDK Functional: Provider switch', () => {
     await database.sportLeaguePositionProviderMapping.create({ data: { sportLeagueId: league.id, sportLeaguePositionId: kicker.id, sportLeagueProviderMappingId: league.currentMappingId, providerCode: 'K' } });
 
     const queued = await queueProviderRemap({ client: admin.client, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: league.nextProviderLeagueId } });
-    expect(queued.response.status).toBe(202);
+    expect(queued.response?.status).toBe(202);
     await awaitRemap(league.id);
     const [error] = await database.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, status: ProviderSyncFindingStatus.OPEN }, select: { id: true, kind: true, severity: true } });
 
@@ -103,8 +103,8 @@ describe('SDK Functional: Provider switch', () => {
 
     expect(error).toEqual(expect.objectContaining({ kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING, severity: ProviderSyncFindingSeverity.ERROR }));
     expectFunctionalError(refused, { status: 409, code: 'PROVIDER_SWITCH_NOT_READY' });
-    expect(resolved.response.status).toBe(200);
-    expect(switched.response.status).toBe(200);
+    expect(resolved.response?.status).toBe(200);
+    expect(switched.response?.status).toBe(200);
     const after = await database.sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { selectedProviderMappingId: true } });
     expect(after.selectedProviderMappingId).toBe(league.nextMappingId);
   });
@@ -143,7 +143,7 @@ describe('SDK Functional: Provider switch', () => {
 
     const mapped = await mapProviderSyncFindingParticipant({ client: admin.client, path: { findingId: unmatched.id }, body: { participantId: player.id } });
 
-    expect(mapped.response.status).toBe(200);
+    expect(mapped.response?.status).toBe(200);
     expect(await database.participantProviderMapping.findMany({ where: { participantId: player.id }, select: { providerId: true, externalId: true } }))
       .toEqual([{ providerId: provider.id, externalId: 'ncaaf-player-77' }]);
     expect(await database.providerSyncFinding.findUniqueOrThrow({ where: { id: unmatched.id }, select: { status: true } }))

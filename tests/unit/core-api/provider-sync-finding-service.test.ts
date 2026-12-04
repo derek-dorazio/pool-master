@@ -469,6 +469,28 @@ describe('ProviderSyncFindingService league resolves by source', () => {
   });
 });
 
+describe('ProviderSyncFindingService for a provider switch\'s re-map (#2032)', () => {
+  it('holds the given feed ids that have an open REMAP_PLAYER_UNMATCHED finding of the league against the Provider, asking for that kind only', async () => {
+    const table = inMemoryFindings();
+    const asked: unknown[] = [];
+    const { findings } = service({ repository: { ...table.repository, findOpenLeagueValues: async (filter) => { asked.push(filter); return new Set(['33']); } } });
+
+    const held = await findings.playersHeldForMapping({ sportLeagueId: 'nfl', providerId: PROVIDER.id, providerValues: ['33', '34'] });
+
+    expect([...held]).toEqual(['33']);
+    expect(asked).toEqual([{ kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED, sportLeagueId: 'nfl', providerId: PROVIDER.id, providerValues: ['33', '34'] }]);
+  });
+
+  it('resolves the league\'s open findings of the kind against the Provider that the run did not raise again, on any event or none', async () => {
+    const { findings, table } = service();
+    const runStartedAt = new Date(NOW.getTime() - 60_000);
+
+    await findings.resolveLeagueKindOfProviderNotSeenSince({ kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, sportLeagueId: 'nfl', providerId: PROVIDER.id, runStartedAt });
+
+    expect(table.resolved).toEqual([{ kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, sportLeagueId: 'nfl', providerId: PROVIDER.id, lastSeenBefore: runStartedAt }]);
+  });
+});
+
 describe('ProviderSyncFindingService after a Re-settle (18.B)', () => {
   it('resolves the slot\'s open findings of each kind a Re-settle corrects, and only those naming the slot last seen before it began', async () => {
     const { findings, table } = service();

@@ -75,7 +75,7 @@ function build(options: {
     raise: jest.fn(async (..._input: unknown[]) => undefined),
     resolveOfLeague: jest.fn(async (..._input: unknown[]) => 0),
     checkRunOutcome: jest.fn(async () => undefined),
-    playersHeldForMapping: jest.fn(async ({ providerValues }: { providerValues: readonly string[] }) => new Set(providerValues.filter((value) => (options.heldForMapping ?? []).includes(value)))),
+    playersHeldForMapping: jest.fn(async ({ providerValues }: { sportLeagueId: string; providerId: string; providerValues: readonly string[] }) => new Set(providerValues.filter((value) => (options.heldForMapping ?? []).includes(value)))),
   };
   const syncRuns = inMemorySyncRuns();
   const collect = jest.fn(async (..._input: unknown[]) => ({ jobs: [], queued: jest.fn() }));
