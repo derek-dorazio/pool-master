@@ -9,6 +9,7 @@ import {
   adminSlotStatusMoves,
   assertNever,
   getSportDefinition,
+  type SlotWindow,
   type SportConfig,
   type SportEventOverview,
   type SportLeagueEventOverview,
@@ -44,6 +45,7 @@ import type {
   SportLeaguePositionDto,
   SportLeagueStructureResponse,
   SportLeagueSyncDto,
+  SeasonSlotWindowResponse,
 } from '@poolmaster/shared/dto/sport-catalog.dto';
 import type { SportContestTypes, SportLeagueSummary } from '../modules/sport-catalog/sport-league-service';
 
@@ -378,6 +380,16 @@ export function mapSportLeagueSeasonSlotToDto(slot: SportLeagueSeasonSlot): Spor
     pairing: slot.pairing,
     isTestData: slot.isTestData,
     label: slot.label,
-    window: slot.window === null ? null : { startsAt: slot.window.startsAt.toISOString(), endsAt: slot.window.endsAt.toISOString(), status: slot.window.status },
+    window: slot.window === null ? null : toSlotWindowDto(slot.window),
   };
+}
+
+/** A Season slot's date window (#2012) as every read and the window write (#2149) answer it. */
+function toSlotWindowDto(window: SlotWindow): SeasonSlotWindowResponse['window'] {
+  return { startsAt: window.startsAt.toISOString(), endsAt: window.endsAt.toISOString(), status: window.status };
+}
+
+/** A Season slot's window after a root admin set it (#2149). */
+export function toSeasonSlotWindowResponse(seasonSlotId: string, window: SlotWindow): SeasonSlotWindowResponse {
+  return { seasonSlotId, window: toSlotWindowDto(window) };
 }

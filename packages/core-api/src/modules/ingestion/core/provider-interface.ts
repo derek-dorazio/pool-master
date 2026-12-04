@@ -89,6 +89,14 @@ export interface SportDataProvider {
    * are named as for `getRoster`; a league whose reader reads no regular season answers none, as a
    * provider with no `getRegularSeasonGames` does. Errors as the events read.
    */
+  /**
+   * Every game of one provider league's Season, of every season type (#2032): what a provider
+   * switch matches the league's Games against. The league and season are named as for `getRoster`;
+   * a provider with no `getSeasonGames` answers none, so a re-map onto it matches no Game. Errors
+   * as the events read.
+   */
+  getSeasonGames?(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderSeasonGame[]>;
+
   getRegularSeasonGames?(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderRegularSeasonGame[]>;
 
   /**
@@ -253,6 +261,17 @@ export interface ProviderOwnEvent extends SportEventCommon {
 }
 
 /**
+ * One game of a provider league's Season, for a provider switch's re-map (#2032): its id, the id of
+ * the event its events read lists it under, its start, and its two teams' ids at the provider.
+ */
+export interface ProviderSeasonGame {
+  providerGameId: string;
+  providerEventId: string;
+  startsAt: Date;
+  teams: readonly [home: string, away: string];
+}
+
+/**
  * A regular-season game (#2142, slice 26.4): the provider's id for it, when it starts, whether it
  * is completed, and its two teams by their feed ids (home first). The first-game read reads its
  * start; a rating window's week reads place it in its CALENDAR_WEEK slot.
@@ -398,6 +417,12 @@ export interface ProviderRosterPlayer {
   teamName: string | null;
   /** The provider's code for the player's position, mapped to a league position by its provider code rows; null when the feed sends none. */
   positionCode: string | null;
+  /**
+   * The player's ids at other providers, as this provider's player feed states them in a
+   * cross-reference field (#2032): what a provider switch's re-map matches our players by. Read
+   * as data, never worked out; omitted by a feed that states none.
+   */
+  crossReferenceIds?: ReadonlyArray<{ providerCode: ProviderCode; externalId: string }>;
 }
 
 export interface ProviderParticipant {

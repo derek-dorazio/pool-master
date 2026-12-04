@@ -16,7 +16,8 @@
  *   league's positions (the provider codes are inclusion only), and a player with none, or with an
  *   ineligible position, is left off the roster.
  * A player the feed names for the first time becomes an individual participant of the league with
- * its mapping; one it names differently is renamed. A player the feed no longer lists keeps their
+ * its mapping, unless a provider switch's re-map left him for a root admin to map (#2032): he is
+ * left off until that finding is mapped, resolved or waived; one it names differently is renamed. A player the feed no longer lists keeps their
  * row and is never deleted: the row's `lastSeenAt` says when they were last listed.
  *
  * Each try records one ROSTER sync run, COMPLETED with what it wrote or FAILED with why. A league
@@ -53,7 +54,7 @@ export interface LeagueRosterSyncOptions {
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: SportLeagueRosterRepository;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'raiseUnmappedParticipants' | 'checkRunOutcome'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'raiseUnmappedParticipants' | 'checkRunOutcome' | 'playersHeldForMapping'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
@@ -76,6 +77,8 @@ export interface RosterSyncCounts {
   teamUnmapped: number;
   /** Players left off: their team is mapped but has no row in the Season's team list. */
   teamNotInSeason: number;
+  /** Players left off: new to the league, but a provider switch's re-map left them for a root admin to map (#2032). */
+  heldForMapping: number;
 }
 
 /** Runs a sport league's roster sync job from its selected provider. */
@@ -170,6 +173,14 @@ export class LeagueRosterSync {
       playerExternalIds: placed.map((entry) => entry.player.externalId),
     });
 
+    // A player a provider switch's re-map could not match waits for a root admin's "map to" (#2032):
+    // a new participant for him now would make that a merge.
+    const held = await this.options.findings.playersHeldForMapping({
+      sportLeagueId: league.sportLeagueId,
+      providerId: ids.providerId,
+      providerValues: placed.flatMap((entry) => (ids.playerByExternalId.has(entry.player.externalId) ? [] : [entry.player.externalId])),
+    });
+    let heldForMapping = 0;
     const unmappedTeams = new Map<string, string>();
     const teamsNotInSeason = new Set<string>();
     let teamNotInSeason = 0;
@@ -195,6 +206,10 @@ export class LeagueRosterSync {
         continue;
       }
       const known = ids.playerByExternalId.get(player.externalId);
+      if (known === undefined && held.has(player.externalId)) {
+        heldForMapping += 1;
+        continue;
+      }
       const participantId = known?.participantId ?? randomUUID();
       if (known === undefined) newPlayers.push({ participantId, externalId: player.externalId, name: player.name });
       // poolmaster-allow-name-match: a rename check of the player found by their feed id, not a lookup
@@ -258,6 +273,7 @@ export class LeagueRosterSync {
       notEligible: players.length - placed.length,
       teamUnmapped,
       teamNotInSeason,
+      heldForMapping,
     };
   }
 
@@ -299,5 +315,5 @@ export class LeagueRosterSync {
 }
 
 function emptyCounts(): RosterSyncCounts {
-  return { listed: 0, rostered: 0, playersCreated: 0, rowsChanged: 0, notEligible: 0, teamUnmapped: 0, teamNotInSeason: 0 };
+  return { listed: 0, rostered: 0, playersCreated: 0, rowsChanged: 0, notEligible: 0, teamUnmapped: 0, teamNotInSeason: 0, heldForMapping: 0 };
 }

@@ -15,7 +15,7 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components this module's routes $ref (#192).
 import '@poolmaster/shared/dto/ingestion.dto';
 import '@poolmaster/shared/dto/activity.dto';
-import type { LeagueEventsSyncRequest } from '@poolmaster/shared/dto';
+import type { LeagueEventsSyncRequest, ProviderRemapRequest } from '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { requireRootAdmin } from '../../core/root-admin-guard';
 import type { ProviderRegistry } from './core/provider-registry';
@@ -26,12 +26,15 @@ import { requireAuthUser } from '../../plugins/auth-guard';
 import { toActivityJobDto } from '../../mappers';
 import type { LeagueEventsSync } from '../events/league-events-sync';
 import type { ActivityService } from '../activity/activity-service';
+import type { ProviderRemapService } from './remap/provider-remap-service';
 
 export interface IngestionModuleOptions {
   ingestionService: IngestionService;
   providerRegistry: ProviderRegistry;
   /** A sport league's events sync (#1819), for its Sync now. */
   leagueEventsSync: Pick<LeagueEventsSync, 'syncNow'>;
+  /** A sport league's re-map before a provider switch (#2032), for its Run re-mapping. */
+  providerRemap: Pick<ProviderRemapService, 'queue'>;
   /** Answers the queued job as its Activity row reads. */
   activity: Pick<ActivityService, 'present'>;
   /** The Providers page's edits (#1997). */
@@ -165,6 +168,34 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
       const job = await opts.leagueEventsSync.syncNow({
         sportLeagueId: request.params.sportLeagueId,
         sportLeagueSeasonId: request.body.sportLeagueSeasonId,
+        requestedByUserId: requireAuthUser(request).userId,
+      });
+      const [presented] = await opts.activity.present([job]);
+      return reply.code(202).send({ job: toActivityJobDto(presented) });
+    },
+  });
+
+  fastify.post('/sport-leagues/:sportLeagueId/provider-remap', {
+    schema: {
+      tags: ['Ingestion'],
+      summary: 'Re-map a sport league onto another provider league',
+      description: 'Queues the sport league\'s re-map onto another provider league it is mapped to (#2032), as a background job, and answers it at once (202). '
+        + 'The job checks the data rows the new provider league must have, matches the league\'s Games by their two teams and day, its players by the id the new provider states for them at the current one, and the games root admins confirmed on slots, and writes each match for the new provider league. '
+        + 'What it cannot match is a finding: an ERROR the provider switch waits on, or a WARNING on a new-provider player for "map to". Run it again after fixing; each run resolves what it no longer finds. When the same re-map is already waiting to run, answers that job. '
+        + '404 SPORT_LEAGUE_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; 422 PROVIDER_REMAP_NOT_A_SWITCH when the league syncs from no provider league, or from that one.',
+      operationId: 'queueProviderRemap',
+      params: {
+        type: 'object',
+        required: ['sportLeagueId'],
+        properties: { sportLeagueId: { type: 'string', format: 'uuid' } },
+      },
+      body: schemaRef('ProviderRemapRequest'),
+      response: { 202: schemaRef('ActivityJobResponse'), ...errors(404, 422) },
+    },
+    handler: async (request: FastifyRequest<{ Params: { sportLeagueId: string }; Body: ProviderRemapRequest }>, reply: FastifyReply) => {
+      const job = await opts.providerRemap.queue({
+        sportLeagueId: request.params.sportLeagueId,
+        syncProviderLeagueId: request.body.syncProviderLeagueId,
         requestedByUserId: requireAuthUser(request).userId,
       });
       const [presented] = await opts.activity.present([job]);
