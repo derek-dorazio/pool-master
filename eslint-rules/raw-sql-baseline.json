@@ -11,5 +11,6 @@
   "packages/core-api/src/adapters/prisma-participant-repository.ts": 2,
   "packages/core-api/src/adapters/prisma-platform-runtime-config-repository.ts": 1,
   "packages/core-api/src/adapters/prisma-sport-catalog-repositories.ts": 2,
+  "packages/core-api/src/adapters/root-admin-lock.ts": 1,
   "packages/core-api/src/core/job-lock.ts": 1
 }

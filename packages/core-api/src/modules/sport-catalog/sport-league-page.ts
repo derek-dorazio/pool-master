@@ -113,9 +113,12 @@ export class SportLeaguePageService {
     return seasons === null ? null : orderSportLeagueSeasons(seasons);
   }
 
-  /** The Event page's player rows (#2025), by team then player. Null when the event does not exist. */
-  async listEventPlayerField(sportEventId: string): Promise<SportEventPlayerFieldRow[] | null> {
-    return this.deps.reader.readEventPlayerField(sportEventId);
+  /**
+   * The Event page's player rows (#2025), by team then player, each with its tier in the player set
+   * of the slot played in `seasonSlotId` when one is named (#2054). Null when the event does not exist.
+   */
+  async listEventPlayerField(sportEventId: string, seasonSlotId?: string): Promise<SportEventPlayerFieldRow[] | null> {
+    return this.deps.reader.readEventPlayerField(sportEventId, seasonSlotId);
   }
 
   /** The Event page's header and sync rows (#1889). Null when the event does not exist. */

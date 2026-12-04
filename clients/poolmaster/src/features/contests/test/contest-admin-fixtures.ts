@@ -1,5 +1,5 @@
 import { withCoverage } from './covered-slots';
-import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, TierSetKind } from '@poolmaster/shared/domain';
 import { sportContestTypes, sportPlay } from '@/test/sport-play';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import type {
@@ -15,6 +15,18 @@ import type {
   SportEventDto,
 } from '@/lib/api';
 
+/** The set each contest type picks from, as the API's opening rows say it (#2054). */
+export const FIXTURE_TIER_SET_KIND: Record<ContestType, TierSetKind | null> = {
+  [ContestType.TIERED]: TierSetKind.FIELD,
+  [ContestType.BUDGET_PICK]: TierSetKind.FIELD,
+  [ContestType.RANDOM_DRAW]: null,
+  [ContestType.PICK_EM]: null,
+  [ContestType.BRACKET]: null,
+  [ContestType.SURVIVOR]: null,
+  [ContestType.SQUARES]: null,
+  [ContestType.CLUTCH_CARD]: TierSetKind.PLAYER,
+};
+
 /** Far enough ahead that "has not started" holds whatever day the suite runs. */
 export const FUTURE_START = '2099-04-09T12:40:00.000Z';
 
@@ -29,7 +41,7 @@ export function openingsBeforeStart(
 ): SportEventDto['contestOpenings'] {
   // The reason the API gives each: none when OPEN, the release wait when NOT_YET.
   const reason = opening === ContestOpening.OPEN ? null : opening === ContestOpening.NOT_YET ? ContestOpeningReason.EVENT_NOT_RELEASED : ContestOpeningReason.EVENT_STARTED;
-  return sportContestTypes(event.sport).map((contestType) => ({ contestType, opening, reason }));
+  return sportContestTypes(event.sport).map((contestType) => ({ contestType, opening, tierSetKind: FIXTURE_TIER_SET_KIND[contestType], reason }));
 }
 
 /**
@@ -42,6 +54,7 @@ export function openingsUnderWay(
   return sportContestTypes(event.sport).map((contestType) => ({
     contestType,
     opening: contestType === ContestType.SQUARES ? ContestOpening.OPEN : ContestOpening.CLOSED,
+    tierSetKind: FIXTURE_TIER_SET_KIND[contestType],
     reason: contestType === ContestType.SQUARES ? null : ContestOpeningReason.EVENT_STARTED,
   }));
 }
@@ -226,6 +239,7 @@ export function buildManagedContest(
     scoringBounds: SCORING_BOUNDS,
     salaryCap: null,
     openBlockedBy: null,
+    picksByTier: ([ContestType.TIERED, ContestType.CLUTCH_CARD] as ContestType[]).includes((overrides.configuration ?? { contestType: ContestType.TIERED }).contestType),
     ...overrides,
   };
 }

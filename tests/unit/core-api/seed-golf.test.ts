@@ -232,57 +232,124 @@ describe('american-football-2026-nfl-playoffs-test.json', () => {
   });
 });
 
-describe('basketball-2025-nba-playoffs-test.json', () => {
-  const file = readDataFile('basketball-2025-nba-playoffs-test.json');
+type DataLeague = ReturnType<typeof readDataFile>['sportLeagues'][number];
+type DataEvent = DataLeague['events'][number];
+type DataBoxScore = NonNullable<DataEvent['boxScores']>[number];
+
+/** A box score's points, summed by each line's team. */
+function pointsByTeam(league: DataLeague, box: DataBoxScore): Record<string, number> {
+  const teamOf = new Map((league.rosterPlayers ?? []).map((player) => [player.key, player.team]));
+  return box.lines.reduce<Record<string, number>>((totals, line) => {
+    const team = expectDefined(teamOf.get(line.player));
+    return { ...totals, [team]: (totals[team] ?? 0) + (line.stats.POINTS ?? 0) };
+  }, {});
+}
+
+/** The score of a box score's Game, by team: the series' first-round teams carried along its bracket. */
+function scoreByTeam(event: DataEvent, box: DataBoxScore): Record<string, number> {
+  const matches = event.matches ?? [];
+  const teamsOf = new Map<string, Map<number, string>>();
+  const place = (round: number, match: number) => `${String(round)} ${String(match)}`;
+  for (const match of [...matches].sort((left, right) => left.roundNumber - right.roundNumber)) {
+    const seated = teamsOf.get(place(match.roundNumber, match.matchNumber)) ?? new Map<number, string>();
+    for (const side of match.sides) if (side.player !== null) seated.set(side.sideNumber, side.player);
+    teamsOf.set(place(match.roundNumber, match.matchNumber), seated);
+    const winner = match.result?.winnerSideNumber;
+    if (match.advancesTo && winner !== null && winner !== undefined) {
+      const next = teamsOf.get(place(match.advancesTo.roundNumber, match.advancesTo.matchNumber)) ?? new Map<number, string>();
+      next.set(match.advancesTo.sideNumber, expectDefined(seated.get(winner)));
+      teamsOf.set(place(match.advancesTo.roundNumber, match.advancesTo.matchNumber), next);
+    }
+  }
+  const match = expectDefined(matches.find((each) => each.roundNumber === box.roundNumber && each.matchNumber === box.matchNumber));
+  const game = expectDefined(match.games?.find((each) => each.gameNumber === box.gameNumber));
+  const seated = expectDefined(teamsOf.get(place(box.roundNumber, box.matchNumber)));
+  return Object.fromEntries(game.sides.map((side) => [expectDefined(seated.get(side.sideNumber)), side.score]));
+}
+
+describe('basketball-2026-nba-playoffs-test.json', () => {
+  const file = readDataFile('basketball-2026-nba-playoffs-test.json');
   const [nba] = file.sportLeagues;
   const [playoffs] = nba.events;
   const matches = (playoffs.matches ?? []).map(homeAwayFileMatch);
 
-  it('is a test seed of one fixed four-round NBA playoffs bracket of 16 places, seeded 1 to 8 in each conference', () => {
+  it('is a test seed of one fixed four-round NBA playoffs bracket of 16 places, seeded 1 to 8 in each conference, with box scores', () => {
     expect(file.scope).toEqual({
       sport: Sport.BASKETBALL,
-      season: 2025,
+      season: 2026,
       sportLeagues: ['NBA'],
       ...sportPlay(Sport.BASKETBALL),
-      contents: [SportDataContent.SCHEDULE, SportDataContent.PLAYERS, SportDataContent.FIELDS, SportDataContent.BRACKET, SportDataContent.RESULTS],
+      contents: [SportDataContent.SCHEDULE, SportDataContent.PLAYERS, SportDataContent.FIELDS, SportDataContent.BRACKET, SportDataContent.RESULTS, SportDataContent.BOX_SCORES],
     });
     expect(playoffs.roundSlotKeys).toEqual(['ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']);
-    expect([playoffs.rounds, playoffs.startDate, playoffs.endDate]).toEqual([4, '2025-04-19', '2025-06-22']);
+    expect([playoffs.rounds, playoffs.startDate, playoffs.endDate]).toEqual([4, '2026-04-18', '2026-06-13']);
     expect(playoffs.field.map((entry) => entry.seed)).toEqual([1, 1, 2, 2, 3, 3, 4, 4, 5, 5, 6, 6, 7, 7, 8, 8]);
   });
 
   it('seeds the play-in tournament\'s winners 7 and 8 straight into the field, each once', () => {
     expect(playoffs.field.filter((entry) => entry.seed === 7 || entry.seed === 8).map((entry) => [entry.player, entry.seed])).toEqual([
-      ['nba-golden-state-warriors', 7],
-      ['nba-orlando-magic', 7],
-      ['nba-memphis-grizzlies', 8],
-      ['nba-miami-heat', 8],
+      ['nba-philadelphia-76ers', 7],
+      ['nba-portland-trail-blazers', 7],
+      ['nba-orlando-magic', 8],
+      ['nba-phoenix-suns', 8],
     ]);
     expect(new Set(playoffs.field.map((entry) => entry.player)).size).toBe(playoffs.field.length);
   });
 
-  it('plays each series as one game scored in games won, Oklahoma City beating Indiana 4-3 in the Finals', () => {
+  it('scores each series in games won from its Games, numbered from 1, New York beating San Antonio 4-1 in the Finals', () => {
     expect(matches.map((match) => match.roundNumber)).toEqual([1, 1, 1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4]);
     expect(matches.every((match) => match.result !== undefined && Math.max(expectDefined(match.result.homeScore), expectDefined(match.result.awayScore)) === 4)).toBe(true);
     expect(matches.filter((match) => match.roundNumber < 4).every((match) => match.seedGroup === 'EAST' || match.seedGroup === 'WEST')).toBe(true);
-    expect(matches[14]).toMatchObject({ advancesTo: null, isNeutralSite: false, result: { winner: 'HOME', homeScore: 4, awayScore: 3 } });
+    for (const match of playoffs.matches ?? []) {
+      const games = match.games ?? [];
+      expect(games.map((game) => game.gameNumber)).toEqual(games.map((_, index) => index + 1));
+      const won = (sideNumber: number) => games.filter((game) => {
+        const [mine, theirs] = [game.sides.find((side) => side.sideNumber === sideNumber), game.sides.find((side) => side.sideNumber !== sideNumber)];
+        return (mine?.score ?? 0) > (theirs?.score ?? 0);
+      }).length;
+      expect(match.result?.sides.map((side) => side.score)).toEqual(match.result?.sides.map((side) => won(side.sideNumber)));
+    }
+    expect(matches[14]).toMatchObject({ advancesTo: null, isNeutralSite: false, result: { winner: 'AWAY', homeScore: 1, awayScore: 4 } });
+  });
+
+  it('gives a box score for every Game of the conference finals and the Finals, each line a roster player with a counted stat', () => {
+    const boxScores = playoffs.boxScores ?? [];
+    expect(boxScores.map((box) => [box.roundNumber, box.matchNumber, box.gameNumber])).toEqual([
+      ...[1, 2, 3, 4, 5, 6, 7].map((game) => [3, 1, game]), ...[1, 2, 3, 4].map((game) => [3, 2, game]), ...[1, 2, 3, 4, 5].map((game) => [4, 1, game]),
+    ]);
+    const rostered = new Set((nba.rosterPlayers ?? []).map((player) => player.key));
+    expect(boxScores.every((box) => box.lines.every((line) => rostered.has(line.player) && Object.keys(line.stats).length > 0))).toBe(true);
+    expect(boxScores[15].lines.find((line) => line.player === 'nba-jalen-brunson')?.stats).toEqual({ POINTS: 45, REBOUNDS: 3, ASSISTS: 3 });
+    expect(boxScores.map((box) => pointsByTeam(nba, box))).toEqual(boxScores.map((box) => scoreByTeam(playoffs, box)));
   });
 });
 
-describe('basketball-2025-wnba-playoffs-test.json', () => {
-  const file = readDataFile('basketball-2025-wnba-playoffs-test.json');
-  const [playoffs] = file.sportLeagues[0].events;
+describe('basketball-2026-wnba-playoffs-test.json', () => {
+  const file = readDataFile('basketball-2026-wnba-playoffs-test.json');
+  const [wnba] = file.sportLeagues;
+  const [playoffs] = wnba.events;
   const matches = (playoffs.matches ?? []).map(homeAwayFileMatch);
 
-  it('is a test seed of one fixed three-round WNBA bracket of eight teams seeded 1 to 8, Las Vegas sweeping Phoenix 4-0 in the Finals', () => {
-    expect([file.scope.sport, file.scope.season, file.scope.sportLeagues]).toEqual([Sport.BASKETBALL, 2025, ['WNBA']]);
-    expect([playoffs.rounds, playoffs.startDate, playoffs.endDate]).toEqual([3, '2025-09-14', '2025-10-10']);
+  it('is a test seed of one fixed three-round WNBA bracket of eight teams seeded 1 to 8, Golden State beating Atlanta 4-3 in the Finals', () => {
+    expect([file.scope.sport, file.scope.season, file.scope.sportLeagues, file.scope.contents.at(-1)]).toEqual([Sport.BASKETBALL, 2026, ['WNBA'], SportDataContent.BOX_SCORES]);
+    expect([playoffs.rounds, playoffs.startDate, playoffs.endDate]).toEqual([3, '2026-09-27', '2026-10-31']);
     expect(playoffs.field.map((entry) => entry.seed)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
-    // Best of three, then best of five, then best of seven.
+    // Best of three, then best of five, then best of seven, each series carrying every Game played.
     expect(matches.map((match) => [match.roundNumber, Math.max(match.result?.homeScore ?? 0, match.result?.awayScore ?? 0)])).toEqual([
       [1, 2], [1, 2], [1, 2], [1, 2], [2, 3], [2, 3], [3, 4],
     ]);
-    expect(matches[6]).toMatchObject({ home: null, away: null, result: { winner: 'HOME', homeScore: 4, awayScore: 0 } });
+    expect((playoffs.matches ?? []).map((match) => match.games?.length)).toEqual([2, 2, 3, 3, 3, 3, 7]);
+    expect(matches[6]).toMatchObject({ home: null, away: null, result: { winner: 'HOME', homeScore: 4, awayScore: 3 } });
+  });
+
+  it('gives a box score for every Game of the semifinals and the Finals, each line a roster player with a counted stat', () => {
+    const boxScores = playoffs.boxScores ?? [];
+    expect(boxScores.map((box) => [box.roundNumber, box.matchNumber, box.gameNumber])).toEqual([
+      [2, 1, 1], [2, 1, 2], [2, 1, 3], [2, 2, 1], [2, 2, 2], [2, 2, 3], ...[1, 2, 3, 4, 5, 6, 7].map((game) => [3, 1, game]),
+    ]);
+    const rostered = new Set((wnba.rosterPlayers ?? []).map((player) => player.key));
+    expect(boxScores.every((box) => box.lines.every((line) => rostered.has(line.player) && Object.keys(line.stats).length > 0))).toBe(true);
+    expect(boxScores.map((box) => pointsByTeam(wnba, box))).toEqual(boxScores.map((box) => scoreByTeam(playoffs, box)));
   });
 });
 
@@ -442,14 +509,15 @@ describe('hockey-2026-ncaa-tournaments-test.json', () => {
   });
 });
 
-describe('baseball-2025-mlb-postseason-test.json', () => {
-  const file = readDataFile('baseball-2025-mlb-postseason-test.json');
-  const [postseason] = file.sportLeagues[0].events;
+describe('baseball-2026-mlb-postseason-test.json', () => {
+  const file = readDataFile('baseball-2026-mlb-postseason-test.json');
+  const [mlb] = file.sportLeagues;
+  const [postseason] = mlb.events;
   const matches = (postseason.matches ?? []).map(homeAwayFileMatch);
 
-  it('is a test seed of the 2025 MLB postseason, 12 teams seeded 1 to 6 in each league, the top two seeds waiting in the Division Series', () => {
-    expect([file.scope.sport, file.scope.season, file.scope.sportLeagues]).toEqual([Sport.BASEBALL, 2025, ['MLB']]);
-    expect(postseason.rounds).toBe(4);
+  it('is a test seed of the 2026 MLB postseason, 12 teams seeded 1 to 6 in each league, the top two seeds waiting in the Division Series', () => {
+    expect([file.scope.sport, file.scope.season, file.scope.sportLeagues, file.scope.contents.at(-1)]).toEqual([Sport.BASEBALL, 2026, ['MLB'], SportDataContent.BOX_SCORES]);
+    expect([postseason.rounds, postseason.startDate, postseason.endDate]).toEqual([4, '2026-09-29', '2026-10-28']);
     for (let seed = 1; seed <= 6; seed += 1) expect(postseason.field.filter((entry) => entry.seed === seed)).toHaveLength(2);
     expect(matches.map((match) => match.roundNumber)).toEqual([1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 4]);
     const seedOf = new Map(postseason.field.map((entry) => [entry.player, entry.seed]));
@@ -457,10 +525,34 @@ describe('baseball-2025-mlb-postseason-test.json', () => {
     expect(matches.filter((match) => match.roundNumber < 4).every((match) => match.seedGroup === 'AL' || match.seedGroup === 'NL')).toBe(true);
   });
 
-  it('plays each round as series scored in games won, the Dodgers beating Toronto 4-3 in the World Series', () => {
+  it('scores each series in games won from its Games, Milwaukee beating Tampa Bay 4-1 in the World Series', () => {
     const toWin = { 1: 2, 2: 3, 3: 4, 4: 4 } as Record<number, number>;
     expect(matches.every((match) => match.result !== undefined && Math.max(expectDefined(match.result.homeScore), expectDefined(match.result.awayScore)) === toWin[match.roundNumber])).toBe(true);
-    expect(matches[10]).toMatchObject({ home: null, away: null, advancesTo: null, result: { winner: 'AWAY', homeScore: 3, awayScore: 4 } });
+    expect((postseason.matches ?? []).map((match) => match.games?.length)).toEqual([2, 2, 3, 2, 5, 3, 4, 4, 6, 4, 5]);
+    // Side 1 is the National League's champion, Milwaukee, at home in Game 1.
+    expect(postseason.matches?.[10]).toMatchObject({
+      advancesTo: null,
+      sides: [{ sideNumber: 1, player: null, homeAway: 'HOME' }, { sideNumber: 2, player: null, homeAway: 'AWAY' }],
+      result: { winnerSideNumber: 1, sides: [{ sideNumber: 1, score: 4 }, { sideNumber: 2, score: 1 }] },
+    });
+  });
+
+  it('gives a box score for every Game of the League Championship Series and the World Series, each line a roster player with a counted stat, its runs adding up to the score', () => {
+    const boxScores = postseason.boxScores ?? [];
+    expect(boxScores.map((box) => [box.roundNumber, box.matchNumber, box.gameNumber])).toEqual([
+      ...[1, 2, 3, 4, 5, 6].map((game) => [3, 1, game]), ...[1, 2, 3, 4].map((game) => [3, 2, game]), ...[1, 2, 3, 4, 5].map((game) => [4, 1, game]),
+    ]);
+    const teamOf = new Map((mlb.rosterPlayers ?? []).map((player) => [player.key, player.team]));
+    expect(boxScores.every((box) => box.lines.every((line) => teamOf.has(line.player) && Object.keys(line.stats).length > 0))).toBe(true);
+    const [worldSeries] = (postseason.matches ?? []).filter((match) => match.roundNumber === 4);
+    const runsBy = (box: (typeof boxScores)[number]) => box.lines.reduce<Record<string, number>>((totals, line) => {
+      const team = expectDefined(teamOf.get(line.player));
+      return { ...totals, [team]: (totals[team] ?? 0) + (line.stats.RUNS ?? 0) };
+    }, {});
+    expect(boxScores.filter((box) => box.roundNumber === 4).map(runsBy)).toEqual((worldSeries.games ?? []).map((game) => ({
+      'mlb-milwaukee-brewers': game.sides.find((side) => side.sideNumber === 1)?.score,
+      'mlb-tampa-bay-rays': game.sides.find((side) => side.sideNumber === 2)?.score,
+    })));
   });
 });
 

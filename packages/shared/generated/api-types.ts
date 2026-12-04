@@ -2196,7 +2196,7 @@ export interface paths {
         };
         /**
          * List a sport event's player rows
-         * @description The players of the event's field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event's Season. Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 120 reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.
+         * @description The players of the event's field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event's Season. Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. With seasonSlotId, each row carries its tier in that slot's player set (#2054), the set a Clutch Card picks from. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 120 reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.
          */
         get: operations["listEventPlayerField"];
         put?: never;
@@ -11131,6 +11131,8 @@ export interface components {
             teamName: string;
             /** @description The player's position's code in the league (QB) in the event's Season, from their roster row; null when the roster no longer lists them. Screens read its words by this code. */
             positionCode: string | null;
+            /** @description The player's tier in the player set of the slot the read named (seasonSlotId, #2054), which a Clutch Card picks one player a tier from; null when no slot was named, the slot holds no player set, or the set placed the player in no tier. */
+            tierNumber: number | null;
         };
         /** @description An event's player rows. */
         SportEventPlayerFieldListResponse: {
@@ -11162,7 +11164,17 @@ export interface components {
                 teamName: string;
                 /** @description The player's position's code in the league (QB) in the event's Season, from their roster row; null when the roster no longer lists them. Screens read its words by this code. */
                 positionCode: string | null;
+                /** @description The player's tier in the player set of the slot the read named (seasonSlotId, #2054), which a Clutch Card picks one player a tier from; null when no slot was named, the slot holds no player set, or the set placed the player in no tier. */
+                tierNumber: number | null;
             }[];
+        };
+        /** @description Which slot's player tiers a player field read carries (#2054). */
+        SportEventPlayerFieldQuery: {
+            /**
+             * Format: uuid
+             * @description A Season slot the event plays (#2054): each player row then carries its tier in that slot's player set. Without it, no row carries a tier.
+             */
+            seasonSlotId?: string;
         };
         /** @description One participant on the League page's Participants grid. */
         SportLeagueParticipantOverviewDto: {
@@ -12868,6 +12880,11 @@ export interface components {
              */
             opening: "OPEN" | "NOT_YET" | "CLOSED";
             /**
+             * @description Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.
+             * @enum {string|null}
+             */
+            tierSetKind: "FIELD" | "PLAYER" | null;
+            /**
              * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
              * @enum {string|null}
              */
@@ -12900,16 +12917,21 @@ export interface components {
             /** @description The provider's own id for the event, as it sends it. */
             externalId: string;
         };
-        /** @description A slot's tier set (#2044). */
+        /** @description A slot's tier set (#2044), its team set or its player set (#2054). */
         SportEventTierSetDto: {
             /**
              * Format: uuid
              * @description The Season slot the event plays in this slot: the slot tier routes take it.
              */
             seasonSlotId: string;
-            /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. */
+            /**
+             * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+             * @enum {string}
+             */
+            setKind: "FIELD" | "PLAYER";
+            /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set. */
             isTierSetSlot: boolean;
-            /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. */
+            /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand. */
             tiersLocked: boolean;
             /** @description Tiers in the set. */
             tierCount: number;
@@ -12969,6 +12991,15 @@ export interface components {
                  */
                 platformTierProfileId: string;
             } | null);
+            /** @description On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices. */
+            tieredRosterChoices: {
+                /** @description Picks an entry takes from each tier. */
+                picksPerTier: number;
+                /** @description The entry's roster at this picks per tier: the tier count times it. */
+                rosterSize: number;
+                /** @description The scores that count a tiered contest starts with at this picks per tier. */
+                countedScoresDefault: number;
+            }[] | null;
         };
         /** @description A real-world event a contest can be run on — a golf tournament, a race, a match. */
         SportEventDto: {
@@ -13101,6 +13132,11 @@ export interface components {
                  */
                 opening: "OPEN" | "NOT_YET" | "CLOSED";
                 /**
+                 * @description Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.
+                 * @enum {string|null}
+                 */
+                tierSetKind: "FIELD" | "PLAYER" | null;
+                /**
                  * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
                  * @enum {string|null}
                  */
@@ -13115,9 +13151,14 @@ export interface components {
                  * @description The Season slot the event plays in this slot: the slot tier routes take it.
                  */
                 seasonSlotId: string;
-                /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. */
+                /**
+                 * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+                 * @enum {string}
+                 */
+                setKind: "FIELD" | "PLAYER";
+                /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set. */
                 isTierSetSlot: boolean;
-                /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. */
+                /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand. */
                 tiersLocked: boolean;
                 /** @description Tiers in the set. */
                 tierCount: number;
@@ -13177,6 +13218,15 @@ export interface components {
                      */
                     platformTierProfileId: string;
                 } | null);
+                /** @description On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices. */
+                tieredRosterChoices: {
+                    /** @description Picks an entry takes from each tier. */
+                    picksPerTier: number;
+                    /** @description The entry's roster at this picks per tier: the tier count times it. */
+                    rosterSize: number;
+                    /** @description The scores that count a tiered contest starts with at this picks per tier. */
+                    countedScoresDefault: number;
+                }[] | null;
             }[];
             /** @description The slot definitions of the Season slots the event covers, in play order (#2010): the templates covering one of them are offered on it. Empty until the sync gives it its slots. */
             slotDefinitionIds: string[];
@@ -13609,6 +13659,11 @@ export interface components {
                      */
                     opening: "OPEN" | "NOT_YET" | "CLOSED";
                     /**
+                     * @description Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.
+                     * @enum {string|null}
+                     */
+                    tierSetKind: "FIELD" | "PLAYER" | null;
+                    /**
                      * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
                      * @enum {string|null}
                      */
@@ -13623,9 +13678,14 @@ export interface components {
                      * @description The Season slot the event plays in this slot: the slot tier routes take it.
                      */
                     seasonSlotId: string;
-                    /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. */
+                    /**
+                     * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+                     * @enum {string}
+                     */
+                    setKind: "FIELD" | "PLAYER";
+                    /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set. */
                     isTierSetSlot: boolean;
-                    /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. */
+                    /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand. */
                     tiersLocked: boolean;
                     /** @description Tiers in the set. */
                     tierCount: number;
@@ -13685,6 +13745,15 @@ export interface components {
                          */
                         platformTierProfileId: string;
                     } | null);
+                    /** @description On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices. */
+                    tieredRosterChoices: {
+                        /** @description Picks an entry takes from each tier. */
+                        picksPerTier: number;
+                        /** @description The entry's roster at this picks per tier: the tier count times it. */
+                        rosterSize: number;
+                        /** @description The scores that count a tiered contest starts with at this picks per tier. */
+                        countedScoresDefault: number;
+                    }[] | null;
                 }[];
                 /** @description The slot definitions of the Season slots the event covers, in play order (#2010): the templates covering one of them are offered on it. Empty until the sync gives it its slots. */
                 slotDefinitionIds: string[];
@@ -14096,6 +14165,11 @@ export interface components {
                      */
                     opening: "OPEN" | "NOT_YET" | "CLOSED";
                     /**
+                     * @description Which of a slot's sets a contest of this type picks from (#2054): FIELD (a tiered or budget contest), PLAYER (a Clutch Card, from tierSets' player set of the slot it starts at), or null for a type that picks from no set.
+                     * @enum {string|null}
+                     */
+                    tierSetKind: "FIELD" | "PLAYER" | null;
+                    /**
                      * @description Why the row is NOT_YET or CLOSED, null when OPEN. NOT_YET: EVENT_NOT_RELEASED (a draft) or FIELD_NOT_LOADED (no field yet). CLOSED: EVENT_STARTED (the event is under way or over). The event list never reads further, so it never answers BRACKET_NOT_SET or NO_GAME_LEFT, which an event page's offer reads.
                      * @enum {string|null}
                      */
@@ -14110,9 +14184,14 @@ export interface components {
                      * @description The Season slot the event plays in this slot: the slot tier routes take it.
                      */
                     seasonSlotId: string;
-                    /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. */
+                    /**
+                     * @description Which set of the slot this is (#2054): FIELD, the teams or individuals a tiered or budget contest picks from, or PLAYER, the players a Clutch Card picks one a tier from. A slot may hold one of each. The slot tier read takes it as its setKind query.
+                     * @enum {string}
+                     */
+                    setKind: "FIELD" | "PLAYER";
+                    /** @description Whether this is the event's tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set. */
                     isTierSetSlot: boolean;
-                    /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. */
+                    /** @description Whether its tiers and prices are locked: the tier-set slot's at release, another slot's once it starts. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players' ratings and never edited by hand. */
                     tiersLocked: boolean;
                     /** @description Tiers in the set. */
                     tierCount: number;
@@ -14172,6 +14251,15 @@ export interface components {
                          */
                         platformTierProfileId: string;
                     } | null);
+                    /** @description On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier's size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event's tieredRosterChoices. */
+                    tieredRosterChoices: {
+                        /** @description Picks an entry takes from each tier. */
+                        picksPerTier: number;
+                        /** @description The entry's roster at this picks per tier: the tier count times it. */
+                        rosterSize: number;
+                        /** @description The scores that count a tiered contest starts with at this picks per tier. */
+                        countedScoresDefault: number;
+                    }[] | null;
                 }[];
                 /** @description The slot definitions of the Season slots the event covers, in play order (#2010): the templates covering one of them are offered on it. Empty until the sync gives it its slots. */
                 slotDefinitionIds: string[];
@@ -14832,6 +14920,14 @@ export interface components {
             floorSharePercent: number;
             /** @description How fast prices fall from the top: 1 is a straight line; higher keeps the top few expensive and drops the middle of the field towards the floor. */
             steepness: number;
+        };
+        /** @description Which set of a slot a tier read takes (#2054). */
+        SportEventSlotTierQuery: {
+            /**
+             * @description Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers.
+             * @enum {string}
+             */
+            setKind?: "FIELD" | "PLAYER";
         };
         /** @description What pricing a slot's active field with the values sent would charge its best and worst participant (#2107). Nothing is written. */
         SportEventPricePreviewResponse: {
@@ -16419,6 +16515,8 @@ export interface components {
                     countedScoresDefault: number;
                 }[];
             }[];
+            /** @description Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type. */
+            picksByTier: boolean;
             /** @description Contest display name. */
             name: string;
             /** @enum {string} */
@@ -17042,6 +17140,8 @@ export interface components {
                         countedScoresDefault: number;
                     }[];
                 }[];
+                /** @description Whether its entries pick by tier (#2054): a tiered contest or a Clutch Card, whose tiers sportEvents carry. False for any other contest type. */
+                picksByTier: boolean;
                 /** @description Contest display name. */
                 name: string;
                 /** @enum {string} */
@@ -19424,6 +19524,18 @@ export interface components {
                 points: number | null;
                 /** @description How many of the covered Games have scored them so far. */
                 gameCount: number;
+                /** @description The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played. */
+                stats: {
+                    /**
+                     * @description The stat, as the league's box scores count it.
+                     * @enum {string}
+                     */
+                    stat: "PASSING_TOUCHDOWNS" | "RUSHING_TOUCHDOWNS" | "RECEIVING_TOUCHDOWNS" | "RECEPTIONS" | "PASSING_YARDS" | "RUSHING_YARDS" | "RECEIVING_YARDS" | "POINTS" | "REBOUNDS" | "ASSISTS" | "GOALS" | "SHOTS_ON_GOAL" | "SHOTS_ON_TARGET" | "TOTAL_BASES" | "RUNS" | "RUNS_BATTED_IN" | "WALKS" | "STOLEN_BASES";
+                    /** @description Its stored values summed over the covered Games played so far. */
+                    value: number;
+                    /** @description The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`. */
+                    points: number;
+                }[];
             } | null;
         };
         /** @description One entry's standing in a contest leaderboard: its contest total, its result in each event, and its picks in the shown event. Each pick's score lives in its sport's block. */
@@ -19507,6 +19619,18 @@ export interface components {
                     points: number | null;
                     /** @description How many of the covered Games have scored them so far. */
                     gameCount: number;
+                    /** @description The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played. */
+                    stats: {
+                        /**
+                         * @description The stat, as the league's box scores count it.
+                         * @enum {string}
+                         */
+                        stat: "PASSING_TOUCHDOWNS" | "RUSHING_TOUCHDOWNS" | "RECEIVING_TOUCHDOWNS" | "RECEPTIONS" | "PASSING_YARDS" | "RUSHING_YARDS" | "RECEIVING_YARDS" | "POINTS" | "REBOUNDS" | "ASSISTS" | "GOALS" | "SHOTS_ON_GOAL" | "SHOTS_ON_TARGET" | "TOTAL_BASES" | "RUNS" | "RUNS_BATTED_IN" | "WALKS" | "STOLEN_BASES";
+                        /** @description Its stored values summed over the covered Games played so far. */
+                        value: number;
+                        /** @description The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`. */
+                        points: number;
+                    }[];
                 } | null;
             }[];
         };
@@ -19544,7 +19668,7 @@ export interface components {
              */
             scoringFamily: "STROKE_PLAY" | "FINISH_POSITION" | "HEAD_TO_HEAD";
             /**
-             * @description How a client lays out the board (#2020), set by the API from the shown event's scoring family: FIELD ranks the event's field by its scores; MATCHUPS shows each picked team's games.
+             * @description How a client lays out the board (#2020), set by the API from the shown event's scoring family: FIELD ranks the event's field by its scores; MATCHUPS shows each picked team's games. A contest scored by composite total (a Clutch Card) picks players, so its board is FIELD whatever the event's family.
              * @enum {string}
              */
             boardLayout: "FIELD" | "MATCHUPS";
@@ -19845,6 +19969,18 @@ export interface components {
                         points: number | null;
                         /** @description How many of the covered Games have scored them so far. */
                         gameCount: number;
+                        /** @description The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played. */
+                        stats: {
+                            /**
+                             * @description The stat, as the league's box scores count it.
+                             * @enum {string}
+                             */
+                            stat: "PASSING_TOUCHDOWNS" | "RUSHING_TOUCHDOWNS" | "RECEIVING_TOUCHDOWNS" | "RECEPTIONS" | "PASSING_YARDS" | "RUSHING_YARDS" | "RECEIVING_YARDS" | "POINTS" | "REBOUNDS" | "ASSISTS" | "GOALS" | "SHOTS_ON_GOAL" | "SHOTS_ON_TARGET" | "TOTAL_BASES" | "RUNS" | "RUNS_BATTED_IN" | "WALKS" | "STOLEN_BASES";
+                            /** @description Its stored values summed over the covered Games played so far. */
+                            value: number;
+                            /** @description The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`. */
+                            points: number;
+                        }[];
                     } | null;
                 }[];
             }[];
@@ -39351,7 +39487,10 @@ export interface operations {
     };
     listEventPlayerField: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description A Season slot the event plays (#2054): each player row then carries its tier in that slot's player set. Without it, no row carries a tier. */
+                seasonSlotId?: string;
+            };
             header?: never;
             path: {
                 eventId: string;
@@ -39747,7 +39886,10 @@ export interface operations {
     };
     listEventSlotTiers: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description Which of the slot's sets to read (#2054): FIELD (the default), its team or individual set, or PLAYER, the players a Clutch Card picks from. A slot holding no set of that kind reads no tiers. */
+                setKind?: "FIELD" | "PLAYER";
+            };
             header?: never;
             path: {
                 eventId: string;

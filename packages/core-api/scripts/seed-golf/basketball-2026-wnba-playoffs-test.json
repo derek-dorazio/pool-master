@@ -1,0 +1,3083 @@
+{
+  "schemaVersion": 1,
+  "scope": {
+    "sport": "BASKETBALL",
+    "season": 2026,
+    "sportLeagues": [
+      "WNBA"
+    ],
+    "participantType": "TEAM",
+    "scoringFamily": "HEAD_TO_HEAD",
+    "contents": [
+      "SCHEDULE",
+      "PLAYERS",
+      "FIELDS",
+      "BRACKET",
+      "RESULTS",
+      "BOX_SCORES"
+    ]
+  },
+  "testData": true,
+  "provenance": {
+    "gatheredAt": "2026-12-04",
+    "gatheredBy": "load-sport-data, the 2026 WNBA playoffs as played (the Golden State Valkyries beat the Atlanta Dream 4-3 in the Finals): seeds from Wikipedia's 2026 WNBA playoffs page; every game of every series, its tip-off, home side and score, from BALLDONTLIE's 2026 postseason games (leaving out the if-necessary games it lists unplayed at 0-0), which agree with Wikipedia's bracket on every series result. A series is one match, its score the games each side won, carrying every Game; Game 1's tip-off is the match's. Ranking is seed order; odds to win are made up. Box scores (#2031) for the semifinals and the Finals: each player's points, rebounds and assists from ESPN, cross-checked player by player against Basketball-Reference, which agree on every line; each team's points add up to BALLDONTLIE's score of every game. Only a player with a counted stat has a line. A player's country is her ESPN birth country (Jonquel Jones's Bahamas as BS), or Wikipedia's where ESPN gives none. Feed ids: each team's and box-score player's BALLDONTLIE id, read from the BALLDONTLIE WNBA games and players endpoints on 2026-12-04 and matched by name.",
+    "sources": [
+      {
+        "name": "Wikipedia, 2026 WNBA playoffs",
+        "url": "https://en.wikipedia.org/wiki/2026_WNBA_playoffs"
+      },
+      {
+        "name": "BALLDONTLIE WNBA games, 2026",
+        "url": "https://api.balldontlie.io/wnba/v1/games?seasons[]=2026"
+      },
+      {
+        "name": "BALLDONTLIE WNBA teams and players",
+        "url": "https://api.balldontlie.io/wnba/v1/players"
+      },
+      {
+        "name": "ESPN WNBA, Semifinals Game 1, New York at Atlanta box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918295"
+      },
+      {
+        "name": "ESPN WNBA, Semifinals Game 1, Las Vegas at Golden State box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918296"
+      },
+      {
+        "name": "ESPN WNBA, Semifinals Game 2, New York at Atlanta box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918297"
+      },
+      {
+        "name": "ESPN WNBA, Semifinals Game 2, Las Vegas at Golden State box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918298"
+      },
+      {
+        "name": "ESPN WNBA, Semifinals Game 3, Atlanta at New York box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918299"
+      },
+      {
+        "name": "ESPN WNBA, Semifinals Game 3, Golden State at Las Vegas box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918300"
+      },
+      {
+        "name": "ESPN WNBA, Finals Game 1, Atlanta at Golden State box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918305"
+      },
+      {
+        "name": "ESPN WNBA, Finals Game 2, Atlanta at Golden State box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918306"
+      },
+      {
+        "name": "ESPN WNBA, Finals Game 3, Golden State at Atlanta box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918307"
+      },
+      {
+        "name": "ESPN WNBA, Finals Game 4, Golden State at Atlanta box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918308"
+      },
+      {
+        "name": "ESPN WNBA, Finals Game 5, Atlanta at Golden State box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918309"
+      },
+      {
+        "name": "ESPN WNBA, Finals Game 6, Golden State at Atlanta box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918310"
+      },
+      {
+        "name": "ESPN WNBA, Finals Game 7, Atlanta at Golden State box score",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/basketball/wnba/summary?event=401918311"
+      },
+      {
+        "name": "Basketball-Reference, Semifinals Game 1, New York at Atlanta box score",
+        "url": "https://www.basketball-reference.com/wnba/boxscores/202610040ATL.html"
+      },
+      {
+        "name": "Basketball-Reference, Semifinals Game 1, Las Vegas at Golden State box score",
+        "url": "https://www.basketball-reference.com/wnba/boxscores/202610040GSV.html"
+      },
+      {
+        "name": "Basketball-Reference, Semifinals Game 2, New York at Atlanta box score",
+        "url": "https://www.basketball-reference.com/wnba/boxscores/202610070ATL.html"
+      },
+      {
+        "name": "Basketball-Reference, Semifinals Game 2, Las Vegas at Golden State box score",
+        "url": "https://www.basketball-reference.com/wnba/boxscores/202610070GSV.html"
+      },
+      {
+        "name": "Basketball-Reference, Semifinals Game 3, Atlanta at New York box score",
+        "url": "https://www.basketball-reference.com/wnba/boxscores/202610090NYL.html"
+      },
+      {
+        "name": "Basketball-Reference, Semifinals Game 3, Golden State at Las Vegas box score",
+        "url": "https://www.basketball-reference.com/wnba/boxscores/202610090LVA.html"
+      },
+      {
+        "name": "Basketball-Reference, Finals Game 1, Atlanta at Golden State box score",
+        "url": "https://www.basketball-reference.com/wnba/boxscores/202610170GSV.html"
+      },
+      {
+        "name": "Basketball-Reference, Finals Game 2, Atlanta at Golden State box score",
+        "url": "https://www.basketball-reference.com/wnba/boxscores/202610190GSV.html"
+      },
+      {
+        "name": "Basketball-Reference, Finals Game 3, Golden State at Atlanta box score",
+        "url": "https://www.basketball-reference.com/wnba/boxscores/202610210ATL.html"
+      },
+      {
+        "name": "Basketball-Reference, Finals Game 4, Golden State at Atlanta box score",
+        "url": "https://www.basketball-reference.com/wnba/boxscores/202610240ATL.html"
+      },
+      {
+        "name": "Basketball-Reference, Finals Game 5, Atlanta at Golden State box score",
+        "url": "https://www.basketball-reference.com/wnba/boxscores/202610260GSV.html"
+      },
+      {
+        "name": "Basketball-Reference, Finals Game 6, Golden State at Atlanta box score",
+        "url": "https://www.basketball-reference.com/wnba/boxscores/202610290ATL.html"
+      },
+      {
+        "name": "Basketball-Reference, Finals Game 7, Atlanta at Golden State box score",
+        "url": "https://www.basketball-reference.com/wnba/boxscores/202610310GSV.html"
+      },
+      {
+        "name": "ESPN WNBA athletes (position and birth country, seasons/<year>/athletes/<id>)",
+        "url": "https://sports.core.api.espn.com/v2/sports/basketball/leagues/wnba/seasons/2026/athletes/2998928"
+      },
+      {
+        "name": "Wikipedia, Pauline Astier (birthplace; ESPN gives none)",
+        "url": "https://en.wikipedia.org/wiki/Pauline_Astier"
+      },
+      {
+        "name": "Wikipedia, Marine Fauthoux (birthplace; ESPN gives none)",
+        "url": "https://en.wikipedia.org/wiki/Marine_Fauthoux"
+      },
+      {
+        "name": "Wikipedia, Raquel Carrera (birthplace; ESPN gives none)",
+        "url": "https://en.wikipedia.org/wiki/Raquel_Carrera"
+      },
+      {
+        "name": "Wikipedia, Janelle Salaün (birthplace; ESPN gives none)",
+        "url": "https://en.wikipedia.org/wiki/Janelle_Sala%C3%BCn"
+      },
+      {
+        "name": "Wikipedia, Justė Jocytė (birthplace; ESPN gives none)",
+        "url": "https://en.wikipedia.org/wiki/Just%C4%97_Jocyt%C4%97"
+      },
+      {
+        "name": "Wikipedia, Sika Koné (birthplace; ESPN gives none)",
+        "url": "https://en.wikipedia.org/wiki/Sika_Kon%C3%A9"
+      },
+      {
+        "name": "Wikipedia, Aminata Gueye (birthplace; ESPN gives none)",
+        "url": "https://en.wikipedia.org/wiki/Aminata_Gueye"
+      },
+      {
+        "name": "Wikipedia, Matilde Villa (birthplace; ESPN gives none)",
+        "url": "https://en.wikipedia.org/wiki/Matilde_Villa"
+      }
+    ]
+  },
+  "sportLeagues": [
+    {
+      "name": "WNBA",
+      "players": [
+        {
+          "key": "wnba-minnesota-lynx",
+          "feedIds": {
+            "BALLDONTLIE": "7"
+          },
+          "name": "Minnesota Lynx",
+          "countryCode": "US",
+          "conference": "WEST",
+          "ranking": 1
+        },
+        {
+          "key": "wnba-golden-state-valkyries",
+          "feedIds": {
+            "BALLDONTLIE": "13"
+          },
+          "name": "Golden State Valkyries",
+          "countryCode": "US",
+          "conference": "WEST",
+          "ranking": 2
+        },
+        {
+          "key": "wnba-las-vegas-aces",
+          "feedIds": {
+            "BALLDONTLIE": "8"
+          },
+          "name": "Las Vegas Aces",
+          "countryCode": "US",
+          "conference": "WEST",
+          "ranking": 3
+        },
+        {
+          "key": "wnba-atlanta-dream",
+          "feedIds": {
+            "BALLDONTLIE": "4"
+          },
+          "name": "Atlanta Dream",
+          "countryCode": "US",
+          "conference": "EAST",
+          "ranking": 4
+        },
+        {
+          "key": "wnba-washington-mystics",
+          "feedIds": {
+            "BALLDONTLIE": "5"
+          },
+          "name": "Washington Mystics",
+          "countryCode": "US",
+          "conference": "EAST",
+          "ranking": 5
+        },
+        {
+          "key": "wnba-indiana-fever",
+          "feedIds": {
+            "BALLDONTLIE": "3"
+          },
+          "name": "Indiana Fever",
+          "countryCode": "US",
+          "conference": "EAST",
+          "ranking": 6
+        },
+        {
+          "key": "wnba-dallas-wings",
+          "feedIds": {
+            "BALLDONTLIE": "11"
+          },
+          "name": "Dallas Wings",
+          "countryCode": "US",
+          "conference": "WEST",
+          "ranking": 7
+        },
+        {
+          "key": "wnba-new-york-liberty",
+          "feedIds": {
+            "BALLDONTLIE": "1"
+          },
+          "name": "New York Liberty",
+          "countryCode": "US",
+          "conference": "EAST",
+          "ranking": 8
+        }
+      ],
+      "rosterPlayers": [
+        {
+          "key": "wnba-a-ja-wilson",
+          "feedIds": {
+            "BALLDONTLIE": "535"
+          },
+          "name": "A'ja Wilson",
+          "countryCode": "US",
+          "team": "wnba-las-vegas-aces"
+        },
+        {
+          "key": "wnba-allisha-gray",
+          "feedIds": {
+            "BALLDONTLIE": "498"
+          },
+          "name": "Allisha Gray",
+          "countryCode": "US",
+          "team": "wnba-atlanta-dream"
+        },
+        {
+          "key": "wnba-aminata-gueye",
+          "feedIds": {
+            "BALLDONTLIE": "267772"
+          },
+          "name": "Aminata Gueye",
+          "countryCode": "FR",
+          "team": "wnba-golden-state-valkyries"
+        },
+        {
+          "key": "wnba-angel-reese",
+          "feedIds": {
+            "BALLDONTLIE": "721"
+          },
+          "name": "Angel Reese",
+          "countryCode": "US",
+          "team": "wnba-atlanta-dream"
+        },
+        {
+          "key": "wnba-breanna-stewart",
+          "feedIds": {
+            "BALLDONTLIE": "468"
+          },
+          "name": "Breanna Stewart",
+          "countryCode": "US",
+          "team": "wnba-new-york-liberty"
+        },
+        {
+          "key": "wnba-brianna-turner",
+          "feedIds": {
+            "BALLDONTLIE": "555"
+          },
+          "name": "Brianna Turner",
+          "countryCode": "US",
+          "team": "wnba-las-vegas-aces"
+        },
+        {
+          "key": "wnba-cecilia-zandalasini",
+          "feedIds": {
+            "BALLDONTLIE": "524"
+          },
+          "name": "Cecilia Zandalasini",
+          "countryCode": "IT",
+          "team": "wnba-golden-state-valkyries"
+        },
+        {
+          "key": "wnba-chelsea-gray",
+          "feedIds": {
+            "BALLDONTLIE": "410"
+          },
+          "name": "Chelsea Gray",
+          "countryCode": "US",
+          "team": "wnba-las-vegas-aces"
+        },
+        {
+          "key": "wnba-cheyenne-parker-tyus",
+          "feedIds": {
+            "BALLDONTLIE": "418"
+          },
+          "name": "Cheyenne Parker-Tyus",
+          "countryCode": "US",
+          "team": "wnba-las-vegas-aces"
+        },
+        {
+          "key": "wnba-dana-evans",
+          "feedIds": {
+            "BALLDONTLIE": "620"
+          },
+          "name": "Dana Evans",
+          "countryCode": "US",
+          "team": "wnba-las-vegas-aces"
+        },
+        {
+          "key": "wnba-dewanna-bonner",
+          "feedIds": {
+            "BALLDONTLIE": "242"
+          },
+          "name": "DeWanna Bonner",
+          "countryCode": "US",
+          "team": "wnba-atlanta-dream"
+        },
+        {
+          "key": "wnba-gabby-williams",
+          "feedIds": {
+            "BALLDONTLIE": "528"
+          },
+          "name": "Gabby Williams",
+          "countryCode": "US",
+          "team": "wnba-golden-state-valkyries"
+        },
+        {
+          "key": "wnba-han-xu",
+          "feedIds": {
+            "BALLDONTLIE": "566"
+          },
+          "name": "Han Xu",
+          "countryCode": "CN",
+          "team": "wnba-new-york-liberty"
+        },
+        {
+          "key": "wnba-isobel-borlase",
+          "feedIds": {
+            "BALLDONTLIE": "66980"
+          },
+          "name": "Isobel Borlase",
+          "countryCode": "AU",
+          "team": "wnba-atlanta-dream"
+        },
+        {
+          "key": "wnba-jackie-young",
+          "feedIds": {
+            "BALLDONTLIE": "570"
+          },
+          "name": "Jackie Young",
+          "countryCode": "US",
+          "team": "wnba-las-vegas-aces"
+        },
+        {
+          "key": "wnba-janelle-salaun",
+          "feedIds": {
+            "BALLDONTLIE": "770"
+          },
+          "name": "Janelle Salaun",
+          "countryCode": "FR",
+          "team": "wnba-golden-state-valkyries"
+        },
+        {
+          "key": "wnba-jewell-loyd",
+          "feedIds": {
+            "BALLDONTLIE": "437"
+          },
+          "name": "Jewell Loyd",
+          "countryCode": "US",
+          "team": "wnba-las-vegas-aces"
+        },
+        {
+          "key": "wnba-jonquel-jones",
+          "feedIds": {
+            "BALLDONTLIE": "465"
+          },
+          "name": "Jonquel Jones",
+          "countryCode": "BS",
+          "team": "wnba-new-york-liberty"
+        },
+        {
+          "key": "wnba-jordin-canada",
+          "feedIds": {
+            "BALLDONTLIE": "547"
+          },
+          "name": "Jordin Canada",
+          "countryCode": "US",
+          "team": "wnba-atlanta-dream"
+        },
+        {
+          "key": "wnba-juste-jocyte",
+          "feedIds": {
+            "BALLDONTLIE": "67148"
+          },
+          "name": "Juste Jocyte",
+          "countryCode": "US",
+          "team": "wnba-golden-state-valkyries"
+        },
+        {
+          "key": "wnba-justine-pissott",
+          "feedIds": {
+            "BALLDONTLIE": "66973"
+          },
+          "name": "Justine Pissott",
+          "countryCode": "US",
+          "team": "wnba-las-vegas-aces"
+        },
+        {
+          "key": "wnba-kaila-charles",
+          "feedIds": {
+            "BALLDONTLIE": "598"
+          },
+          "name": "Kaila Charles",
+          "countryCode": "US",
+          "team": "wnba-golden-state-valkyries"
+        },
+        {
+          "key": "wnba-kaitlyn-chen",
+          "feedIds": {
+            "BALLDONTLIE": "775"
+          },
+          "name": "Kaitlyn Chen",
+          "countryCode": "US",
+          "team": "wnba-golden-state-valkyries"
+        },
+        {
+          "key": "wnba-kalani-brown",
+          "feedIds": {
+            "BALLDONTLIE": "568"
+          },
+          "name": "Kalani Brown",
+          "countryCode": "US",
+          "team": "wnba-las-vegas-aces"
+        },
+        {
+          "key": "wnba-kayla-thornton",
+          "feedIds": {
+            "BALLDONTLIE": "406"
+          },
+          "name": "Kayla Thornton",
+          "countryCode": "US",
+          "team": "wnba-golden-state-valkyries"
+        },
+        {
+          "key": "wnba-kiah-stokes",
+          "feedIds": {
+            "BALLDONTLIE": "422"
+          },
+          "name": "Kiah Stokes",
+          "countryCode": "US",
+          "team": "wnba-golden-state-valkyries"
+        },
+        {
+          "key": "wnba-kierstan-bell",
+          "feedIds": {
+            "BALLDONTLIE": "636"
+          },
+          "name": "Kierstan Bell",
+          "countryCode": "US",
+          "team": "wnba-las-vegas-aces"
+        },
+        {
+          "key": "wnba-laeticia-amihere",
+          "feedIds": {
+            "BALLDONTLIE": "690"
+          },
+          "name": "Laeticia Amihere",
+          "countryCode": "CA",
+          "team": "wnba-golden-state-valkyries"
+        },
+        {
+          "key": "wnba-leonie-fiebich",
+          "feedIds": {
+            "BALLDONTLIE": "712"
+          },
+          "name": "Leonie Fiebich",
+          "countryCode": "DE",
+          "team": "wnba-new-york-liberty"
+        },
+        {
+          "key": "wnba-madina-okot",
+          "feedIds": {
+            "BALLDONTLIE": "66991"
+          },
+          "name": "Madina Okot",
+          "countryCode": "KE",
+          "team": "wnba-atlanta-dream"
+        },
+        {
+          "key": "wnba-mai-yamamoto",
+          "feedIds": {
+            "BALLDONTLIE": "188326"
+          },
+          "name": "Mai Yamamoto",
+          "countryCode": "JP",
+          "team": "wnba-las-vegas-aces"
+        },
+        {
+          "key": "wnba-marine-fauthoux",
+          "feedIds": {
+            "BALLDONTLIE": "74551"
+          },
+          "name": "Marine Fauthoux",
+          "countryCode": "FR",
+          "team": "wnba-new-york-liberty"
+        },
+        {
+          "key": "wnba-marine-johannes",
+          "feedIds": {
+            "BALLDONTLIE": "582"
+          },
+          "name": "Marine Johannes",
+          "countryCode": "FR",
+          "team": "wnba-new-york-liberty"
+        },
+        {
+          "key": "wnba-naz-hillmon",
+          "feedIds": {
+            "BALLDONTLIE": "658"
+          },
+          "name": "Naz Hillmon",
+          "countryCode": "US",
+          "team": "wnba-atlanta-dream"
+        },
+        {
+          "key": "wnba-pauline-astier",
+          "feedIds": {
+            "BALLDONTLIE": "66925"
+          },
+          "name": "Pauline Astier",
+          "countryCode": "FR",
+          "team": "wnba-new-york-liberty"
+        },
+        {
+          "key": "wnba-rebecca-allen",
+          "feedIds": {
+            "BALLDONTLIE": "424"
+          },
+          "name": "Rebecca Allen",
+          "countryCode": "AU",
+          "team": "wnba-new-york-liberty"
+        },
+        {
+          "key": "wnba-rebekah-gardner",
+          "feedIds": {
+            "BALLDONTLIE": "663"
+          },
+          "name": "Rebekah Gardner",
+          "countryCode": "US",
+          "team": "wnba-new-york-liberty"
+        },
+        {
+          "key": "wnba-rhyne-howard",
+          "feedIds": {
+            "BALLDONTLIE": "657"
+          },
+          "name": "Rhyne Howard",
+          "countryCode": "US",
+          "team": "wnba-atlanta-dream"
+        },
+        {
+          "key": "wnba-sabrina-ionescu",
+          "feedIds": {
+            "BALLDONTLIE": "591"
+          },
+          "name": "Sabrina Ionescu",
+          "countryCode": "US",
+          "team": "wnba-new-york-liberty"
+        },
+        {
+          "key": "wnba-sika-kone",
+          "feedIds": {
+            "BALLDONTLIE": "682"
+          },
+          "name": "Sika Kone",
+          "countryCode": "ML",
+          "team": "wnba-atlanta-dream"
+        },
+        {
+          "key": "wnba-stephanie-talbot",
+          "feedIds": {
+            "BALLDONTLIE": "502"
+          },
+          "name": "Stephanie Talbot",
+          "countryCode": "AU",
+          "team": "wnba-las-vegas-aces"
+        },
+        {
+          "key": "wnba-te-hina-paopao",
+          "feedIds": {
+            "BALLDONTLIE": "733"
+          },
+          "name": "Te-Hina Paopao",
+          "countryCode": "US",
+          "team": "wnba-atlanta-dream"
+        },
+        {
+          "key": "wnba-tiffany-hayes",
+          "feedIds": {
+            "BALLDONTLIE": "314"
+          },
+          "name": "Tiffany Hayes",
+          "countryCode": "US",
+          "team": "wnba-golden-state-valkyries"
+        },
+        {
+          "key": "wnba-veronica-burton",
+          "feedIds": {
+            "BALLDONTLIE": "659"
+          },
+          "name": "Veronica Burton",
+          "countryCode": "US",
+          "team": "wnba-golden-state-valkyries"
+        }
+      ],
+      "events": [
+        {
+          "key": "wnba-playoffs-2026",
+          "roundSlotKeys": [
+            "QUARTERFINAL",
+            "SEMIFINAL",
+            "FINAL"
+          ],
+          "name": "WNBA Playoffs",
+          "startDate": "2026-09-27",
+          "endDate": "2026-10-31",
+          "venue": null,
+          "location": "United States",
+          "rounds": 3,
+          "roundsPar": null,
+          "field": [
+            {
+              "player": "wnba-minnesota-lynx",
+              "ranking": 1,
+              "seed": 1,
+              "oddsToWin": 2.5
+            },
+            {
+              "player": "wnba-golden-state-valkyries",
+              "ranking": 2,
+              "seed": 2,
+              "oddsToWin": 3.5
+            },
+            {
+              "player": "wnba-las-vegas-aces",
+              "ranking": 3,
+              "seed": 3,
+              "oddsToWin": 5.0
+            },
+            {
+              "player": "wnba-atlanta-dream",
+              "ranking": 4,
+              "seed": 4,
+              "oddsToWin": 7.0
+            },
+            {
+              "player": "wnba-washington-mystics",
+              "ranking": 5,
+              "seed": 5,
+              "oddsToWin": 8.0
+            },
+            {
+              "player": "wnba-indiana-fever",
+              "ranking": 6,
+              "seed": 6,
+              "oddsToWin": 15.0
+            },
+            {
+              "player": "wnba-dallas-wings",
+              "ranking": 7,
+              "seed": 7,
+              "oddsToWin": 25.0
+            },
+            {
+              "player": "wnba-new-york-liberty",
+              "ranking": 8,
+              "seed": 8,
+              "oddsToWin": 40.0
+            }
+          ],
+          "matches": [
+            {
+              "matchNumber": 1,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wnba-new-york-liberty",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wnba-minnesota-lynx",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-09-27T18:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 1,
+                "sideNumber": 2
+              },
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-09-27T18:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 91,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 75,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-09-30T00:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 87,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 71,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wnba-washington-mystics",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wnba-atlanta-dream",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-09-27T23:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 1,
+                "sideNumber": 1
+              },
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-09-27T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 77,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 92,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-09-30T23:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 75,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 93,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 3,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wnba-indiana-fever",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wnba-las-vegas-aces",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-09-27T20:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 2,
+                "sideNumber": 1
+              },
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-09-27T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 85,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 102,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-09-29T22:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 99,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 89,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-10-02T01:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 83,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 94,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 4,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wnba-dallas-wings",
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wnba-golden-state-valkyries",
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-09-28T01:00:00Z",
+              "advancesTo": {
+                "roundNumber": 2,
+                "matchNumber": 2,
+                "sideNumber": 2
+              },
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-09-28T01:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 80,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 104,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-10-01T01:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 108,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 100,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-10-03T01:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 73,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 77,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "HOME"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "AWAY"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-10-04T18:00:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 1,
+                "sideNumber": 1
+              },
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-10-04T18:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 92,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 82,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-10-07T23:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 101,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 98,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-10-09T23:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 85,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 83,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-10-04T20:00:00Z",
+              "advancesTo": {
+                "roundNumber": 3,
+                "matchNumber": 1,
+                "sideNumber": 2
+              },
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-10-04T20:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 60,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 71,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-10-08T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 81,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 83,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-10-10T01:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 77,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 87,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": null,
+                  "homeAway": "AWAY"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": null,
+                  "homeAway": "HOME"
+                }
+              ],
+              "isNeutralSite": false,
+              "scheduledAt": "2026-10-17T19:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "games": [
+                {
+                  "gameNumber": 1,
+                  "scheduledAt": "2026-10-17T19:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 64,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 68,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 2,
+                  "scheduledAt": "2026-10-20T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 79,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 65,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 3,
+                  "scheduledAt": "2026-10-22T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 97,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 71,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 4,
+                  "scheduledAt": "2026-10-24T17:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 62,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 67,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 5,
+                  "scheduledAt": "2026-10-27T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 55,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 64,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 6,
+                  "scheduledAt": "2026-10-29T16:30:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 80,
+                      "homeAway": "HOME"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 69,
+                      "homeAway": "AWAY"
+                    }
+                  ]
+                },
+                {
+                  "gameNumber": 7,
+                  "scheduledAt": "2026-11-01T00:00:00Z",
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 63,
+                      "homeAway": "AWAY"
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 68,
+                      "homeAway": "HOME"
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "boxScores": [
+            {
+              "roundNumber": 2,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "wnba-allisha-gray",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-angel-reese",
+                  "stats": {
+                    "POINTS": 17,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-breanna-stewart",
+                  "stats": {
+                    "POINTS": 19,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-dewanna-bonner",
+                  "stats": {
+                    "POINTS": 23,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-han-xu",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-isobel-borlase",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-jonquel-jones",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 11,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "wnba-jordin-canada",
+                  "stats": {
+                    "POINTS": 25,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "wnba-leonie-fiebich",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-madina-okot",
+                  "stats": {
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "wnba-marine-fauthoux",
+                  "stats": {
+                    "REBOUNDS": 2,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-marine-johannes",
+                  "stats": {
+                    "POINTS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-naz-hillmon",
+                  "stats": {
+                    "REBOUNDS": 4,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "wnba-pauline-astier",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-rhyne-howard",
+                  "stats": {
+                    "POINTS": 16,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 8
+                  }
+                },
+                {
+                  "player": "wnba-sabrina-ionescu",
+                  "stats": {
+                    "POINTS": 27,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-te-hina-paopao",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 2,
+              "matchNumber": 1,
+              "gameNumber": 2,
+              "lines": [
+                {
+                  "player": "wnba-angel-reese",
+                  "stats": {
+                    "POINTS": 23,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-breanna-stewart",
+                  "stats": {
+                    "POINTS": 35,
+                    "REBOUNDS": 11,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "wnba-dewanna-bonner",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-isobel-borlase",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "wnba-jonquel-jones",
+                  "stats": {
+                    "POINTS": 21,
+                    "REBOUNDS": 8
+                  }
+                },
+                {
+                  "player": "wnba-jordin-canada",
+                  "stats": {
+                    "POINTS": 23,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 8
+                  }
+                },
+                {
+                  "player": "wnba-leonie-fiebich",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-marine-fauthoux",
+                  "stats": {
+                    "POINTS": 20,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "wnba-marine-johannes",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-naz-hillmon",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "wnba-pauline-astier",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-rebecca-allen",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-rebekah-gardner",
+                  "stats": {
+                    "POINTS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-rhyne-howard",
+                  "stats": {
+                    "POINTS": 18,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "wnba-sabrina-ionescu",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 7
+                  }
+                },
+                {
+                  "player": "wnba-te-hina-paopao",
+                  "stats": {
+                    "POINTS": 4
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 2,
+              "matchNumber": 1,
+              "gameNumber": 3,
+              "lines": [
+                {
+                  "player": "wnba-angel-reese",
+                  "stats": {
+                    "POINTS": 22,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-breanna-stewart",
+                  "stats": {
+                    "POINTS": 26,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "wnba-dewanna-bonner",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 13,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-han-xu",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "wnba-isobel-borlase",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-jonquel-jones",
+                  "stats": {
+                    "POINTS": 26,
+                    "REBOUNDS": 14,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-jordin-canada",
+                  "stats": {
+                    "POINTS": 19,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 11
+                  }
+                },
+                {
+                  "player": "wnba-leonie-fiebich",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-marine-fauthoux",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-marine-johannes",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-naz-hillmon",
+                  "stats": {
+                    "REBOUNDS": 4,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-rhyne-howard",
+                  "stats": {
+                    "POINTS": 21,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "wnba-sabrina-ionescu",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 3
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 2,
+              "matchNumber": 2,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "wnba-a-ja-wilson",
+                  "stats": {
+                    "POINTS": 24,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "wnba-aminata-gueye",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-brianna-turner",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-cecilia-zandalasini",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-chelsea-gray",
+                  "stats": {
+                    "POINTS": 16,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-gabby-williams",
+                  "stats": {
+                    "POINTS": 25,
+                    "REBOUNDS": 11,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "wnba-jackie-young",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "wnba-janelle-salaun",
+                  "stats": {
+                    "POINTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-jewell-loyd",
+                  "stats": {
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-justine-pissott",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kaila-charles",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kaitlyn-chen",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kalani-brown",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kayla-thornton",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 11,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kiah-stokes",
+                  "stats": {
+                    "REBOUNDS": 14,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-kierstan-bell",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "wnba-mai-yamamoto",
+                  "stats": {
+                    "POINTS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-tiffany-hayes",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-veronica-burton",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 2,
+              "matchNumber": 2,
+              "gameNumber": 2,
+              "lines": [
+                {
+                  "player": "wnba-a-ja-wilson",
+                  "stats": {
+                    "POINTS": 24,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-aminata-gueye",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-brianna-turner",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-cecilia-zandalasini",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "wnba-chelsea-gray",
+                  "stats": {
+                    "POINTS": 19,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "wnba-cheyenne-parker-tyus",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-dana-evans",
+                  "stats": {
+                    "POINTS": 5,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-gabby-williams",
+                  "stats": {
+                    "POINTS": 20,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-jackie-young",
+                  "stats": {
+                    "POINTS": 14,
+                    "ASSISTS": 8
+                  }
+                },
+                {
+                  "player": "wnba-janelle-salaun",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-justine-pissott",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kaila-charles",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-kaitlyn-chen",
+                  "stats": {
+                    "POINTS": 7
+                  }
+                },
+                {
+                  "player": "wnba-kalani-brown",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 8
+                  }
+                },
+                {
+                  "player": "wnba-kayla-thornton",
+                  "stats": {
+                    "POINTS": 16,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "wnba-kiah-stokes",
+                  "stats": {
+                    "REBOUNDS": 7,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-mai-yamamoto",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-stephanie-talbot",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "wnba-tiffany-hayes",
+                  "stats": {
+                    "POINTS": 21,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-veronica-burton",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 3
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 2,
+              "matchNumber": 2,
+              "gameNumber": 3,
+              "lines": [
+                {
+                  "player": "wnba-a-ja-wilson",
+                  "stats": {
+                    "POINTS": 21,
+                    "REBOUNDS": 10,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-aminata-gueye",
+                  "stats": {
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "wnba-brianna-turner",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-cecilia-zandalasini",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "wnba-chelsea-gray",
+                  "stats": {
+                    "POINTS": 17,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "wnba-cheyenne-parker-tyus",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-dana-evans",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-gabby-williams",
+                  "stats": {
+                    "POINTS": 16,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-jackie-young",
+                  "stats": {
+                    "POINTS": 18,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-janelle-salaun",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-jewell-loyd",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kaila-charles",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "wnba-kaitlyn-chen",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-kalani-brown",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 8
+                  }
+                },
+                {
+                  "player": "wnba-kayla-thornton",
+                  "stats": {
+                    "POINTS": 18,
+                    "REBOUNDS": 9
+                  }
+                },
+                {
+                  "player": "wnba-kiah-stokes",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 10,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-stephanie-talbot",
+                  "stats": {
+                    "REBOUNDS": 2,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-tiffany-hayes",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "wnba-veronica-burton",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 4
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 1,
+              "lines": [
+                {
+                  "player": "wnba-allisha-gray",
+                  "stats": {
+                    "POINTS": 19,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-angel-reese",
+                  "stats": {
+                    "POINTS": 14,
+                    "REBOUNDS": 12
+                  }
+                },
+                {
+                  "player": "wnba-cecilia-zandalasini",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-dewanna-bonner",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-gabby-williams",
+                  "stats": {
+                    "POINTS": 26,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-isobel-borlase",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-jordin-canada",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 7
+                  }
+                },
+                {
+                  "player": "wnba-kaila-charles",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 10,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-kaitlyn-chen",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kayla-thornton",
+                  "stats": {
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kiah-stokes",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-laeticia-amihere",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 5
+                  }
+                },
+                {
+                  "player": "wnba-naz-hillmon",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "wnba-rhyne-howard",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "wnba-tiffany-hayes",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "wnba-veronica-burton",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 3
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 2,
+              "lines": [
+                {
+                  "player": "wnba-allisha-gray",
+                  "stats": {
+                    "POINTS": 18,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-aminata-gueye",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-angel-reese",
+                  "stats": {
+                    "POINTS": 30,
+                    "REBOUNDS": 16,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-cecilia-zandalasini",
+                  "stats": {
+                    "POINTS": 5,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-dewanna-bonner",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "wnba-gabby-williams",
+                  "stats": {
+                    "POINTS": 14,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-isobel-borlase",
+                  "stats": {
+                    "POINTS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-janelle-salaun",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-jordin-canada",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 10
+                  }
+                },
+                {
+                  "player": "wnba-kaila-charles",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "wnba-kaitlyn-chen",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-kayla-thornton",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "wnba-kiah-stokes",
+                  "stats": {
+                    "REBOUNDS": 11
+                  }
+                },
+                {
+                  "player": "wnba-laeticia-amihere",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "wnba-naz-hillmon",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "wnba-rhyne-howard",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-tiffany-hayes",
+                  "stats": {
+                    "POINTS": 14,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-veronica-burton",
+                  "stats": {
+                    "POINTS": 11,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 2
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 3,
+              "lines": [
+                {
+                  "player": "wnba-allisha-gray",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "wnba-aminata-gueye",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "wnba-angel-reese",
+                  "stats": {
+                    "POINTS": 21,
+                    "REBOUNDS": 12,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-cecilia-zandalasini",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-dewanna-bonner",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "wnba-gabby-williams",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 8
+                  }
+                },
+                {
+                  "player": "wnba-isobel-borlase",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-janelle-salaun",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "wnba-jordin-canada",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 8
+                  }
+                },
+                {
+                  "player": "wnba-juste-jocyte",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kaila-charles",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kaitlyn-chen",
+                  "stats": {
+                    "POINTS": 2,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-kayla-thornton",
+                  "stats": {
+                    "REBOUNDS": 5
+                  }
+                },
+                {
+                  "player": "wnba-kiah-stokes",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 11,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-madina-okot",
+                  "stats": {
+                    "POINTS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-naz-hillmon",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "wnba-rhyne-howard",
+                  "stats": {
+                    "POINTS": 16,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "wnba-sika-kone",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-te-hina-paopao",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-tiffany-hayes",
+                  "stats": {
+                    "POINTS": 14,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-veronica-burton",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 4
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 4,
+              "lines": [
+                {
+                  "player": "wnba-allisha-gray",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 5
+                  }
+                },
+                {
+                  "player": "wnba-angel-reese",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-cecilia-zandalasini",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-dewanna-bonner",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "wnba-gabby-williams",
+                  "stats": {
+                    "POINTS": 17,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-isobel-borlase",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "wnba-janelle-salaun",
+                  "stats": {
+                    "POINTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-jordin-canada",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "wnba-kaila-charles",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kayla-thornton",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "wnba-kiah-stokes",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 16
+                  }
+                },
+                {
+                  "player": "wnba-naz-hillmon",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 9,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-rhyne-howard",
+                  "stats": {
+                    "POINTS": 19,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-tiffany-hayes",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 5
+                  }
+                },
+                {
+                  "player": "wnba-veronica-burton",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 5
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 5,
+              "lines": [
+                {
+                  "player": "wnba-allisha-gray",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-angel-reese",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 15,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "wnba-cecilia-zandalasini",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-dewanna-bonner",
+                  "stats": {
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "wnba-gabby-williams",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-isobel-borlase",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 4
+                  }
+                },
+                {
+                  "player": "wnba-jordin-canada",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "wnba-kaila-charles",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "wnba-kayla-thornton",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 3
+                  }
+                },
+                {
+                  "player": "wnba-kiah-stokes",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-naz-hillmon",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 11
+                  }
+                },
+                {
+                  "player": "wnba-rhyne-howard",
+                  "stats": {
+                    "POINTS": 20,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-tiffany-hayes",
+                  "stats": {
+                    "POINTS": 12,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-veronica-burton",
+                  "stats": {
+                    "POINTS": 13,
+                    "REBOUNDS": 8,
+                    "ASSISTS": 3
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 6,
+              "lines": [
+                {
+                  "player": "wnba-allisha-gray",
+                  "stats": {
+                    "POINTS": 23,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-angel-reese",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 14,
+                    "ASSISTS": 6
+                  }
+                },
+                {
+                  "player": "wnba-cecilia-zandalasini",
+                  "stats": {
+                    "POINTS": 9,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-dewanna-bonner",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-gabby-williams",
+                  "stats": {
+                    "POINTS": 26,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-isobel-borlase",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 1,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-jordin-canada",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-kaila-charles",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-kaitlyn-chen",
+                  "stats": {
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kayla-thornton",
+                  "stats": {
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kiah-stokes",
+                  "stats": {
+                    "REBOUNDS": 7
+                  }
+                },
+                {
+                  "player": "wnba-laeticia-amihere",
+                  "stats": {
+                    "POINTS": 5,
+                    "REBOUNDS": 10,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-naz-hillmon",
+                  "stats": {
+                    "POINTS": 7,
+                    "REBOUNDS": 5,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-rhyne-howard",
+                  "stats": {
+                    "POINTS": 21,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 4
+                  }
+                },
+                {
+                  "player": "wnba-tiffany-hayes",
+                  "stats": {
+                    "POINTS": 15,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-veronica-burton",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 4
+                  }
+                }
+              ]
+            },
+            {
+              "roundNumber": 3,
+              "matchNumber": 1,
+              "gameNumber": 7,
+              "lines": [
+                {
+                  "player": "wnba-allisha-gray",
+                  "stats": {
+                    "POINTS": 16,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-angel-reese",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 12,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-cecilia-zandalasini",
+                  "stats": {
+                    "POINTS": 2,
+                    "REBOUNDS": 1
+                  }
+                },
+                {
+                  "player": "wnba-dewanna-bonner",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 2,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-gabby-williams",
+                  "stats": {
+                    "POINTS": 30,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 2
+                  }
+                },
+                {
+                  "player": "wnba-isobel-borlase",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 2
+                  }
+                },
+                {
+                  "player": "wnba-jordin-canada",
+                  "stats": {
+                    "POINTS": 18,
+                    "REBOUNDS": 4,
+                    "ASSISTS": 5
+                  }
+                },
+                {
+                  "player": "wnba-kaila-charles",
+                  "stats": {
+                    "POINTS": 4,
+                    "REBOUNDS": 7,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kayla-thornton",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-kiah-stokes",
+                  "stats": {
+                    "POINTS": 8,
+                    "REBOUNDS": 13,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-naz-hillmon",
+                  "stats": {
+                    "POINTS": 3,
+                    "REBOUNDS": 3,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-rhyne-howard",
+                  "stats": {
+                    "POINTS": 6,
+                    "REBOUNDS": 6,
+                    "ASSISTS": 3
+                  }
+                },
+                {
+                  "player": "wnba-tiffany-hayes",
+                  "stats": {
+                    "POINTS": 11,
+                    "ASSISTS": 1
+                  }
+                },
+                {
+                  "player": "wnba-veronica-burton",
+                  "stats": {
+                    "POINTS": 10,
+                    "REBOUNDS": 10,
+                    "ASSISTS": 5
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

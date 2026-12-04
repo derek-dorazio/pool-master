@@ -105,15 +105,6 @@ export interface UserRepository {
   findHolderOtherThan(identifier: string, exceptUserId: string): Promise<User | null>;
 
   /**
-   * How many ACTIVE users hold `isRootAdmin`.
-   *
-   * Exists so the platform always keeps at least one active root admin, so administering it never depends on someone first reactivating an account.
-   * Inactive root admins do not count: counting them let the only active root admin disable
-   * or demote themselves while an inactive one remained.
-   */
-  countActiveRootAdmins(): Promise<number>;
-
-  /**
    * `credentials` is a second parameter rather than a field on `User` because the domain
    * `User` deliberately carries no `passwordHash` — it is a secret, and nothing that reads
    * a user should be handed one. Registration still has to set it, so the create operation

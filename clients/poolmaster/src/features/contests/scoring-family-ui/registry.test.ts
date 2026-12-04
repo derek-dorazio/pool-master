@@ -13,7 +13,9 @@ import type {
   SportEventParticipantDto,
 } from '@/lib/api';
 import { buildLeaderboardView } from '../contest-leaderboard';
-import { getScoringFamilyUi, SCORING_FAMILY_UI } from './registry';
+import { compositeTotalUi } from './composite-total';
+import { headToHeadUi } from './head-to-head';
+import { getLeaderboardUi, SCORING_FAMILY_UI } from './registry';
 import { strokePlayUi } from './stroke-play';
 
 const golf = sportLeagueDefinitionOf(Sport.GOLF, sportPlay(Sport.GOLF));
@@ -96,7 +98,14 @@ const golfLeaderboard: ContestLeaderboardResponse = {
 describe('SCORING_FAMILY_UI', () => {
   it('resolves golf to the stroke-play entry through its sport league scoring family', () => {
     expect(golf.scoringFamily).toBe(ScoringFamily.STROKE_PLAY);
-    expect(getScoringFamilyUi(golf)).toBe(strokePlayUi);
+    expect(getLeaderboardUi('STROKES_TO_PAR_TOTAL', golf)).toBe(strokePlayUi);
+  });
+
+  it('reads a composite-total contest by its own board whatever the event\'s family, and every other definition by its event\'s family', () => {
+    expect(getLeaderboardUi('COMPOSITE_TOTAL', golf)).toBe(compositeTotalUi);
+    expect(getLeaderboardUi('COMPOSITE_TOTAL', { scoringFamily: ScoringFamily.HEAD_TO_HEAD })).toBe(compositeTotalUi);
+    expect(getLeaderboardUi('KNOCKOUT_ROUND_POINTS', { scoringFamily: ScoringFamily.HEAD_TO_HEAD })).toBe(headToHeadUi);
+    expect(getLeaderboardUi('STROKES_TO_PAR_TOTAL', golf)).toBe(strokePlayUi);
   });
 
   it('has an entry for every scoring family, so no leaderboard resolves to nothing', () => {
@@ -139,5 +148,49 @@ describe('stroke-play leaderboard', () => {
     expect(strokePlayUi.leaderboard(golfLeaderboard, golf).footnote?.testId)
       .toBe('contest-leaderboard-unplayed-note');
     expect(strokePlayUi.leaderboard({ ...golfLeaderboard, entries: [] }, golf).footnote).toBeNull();
+  });
+});
+
+describe('composite-total leaderboard', () => {
+  const player: SportEventParticipantDto = { ...cutGolfer, id: 'sep-player', participant: { ...cutGolfer.participant, name: 'Jalen Hurts' } };
+  const scoredPick: ScoredContestEntryPickDto = { ...unplayedPick, sportEventParticipantId: 'sep-player', golf: null, composite: { points: 31, gameCount: 2, stats: [] } };
+  const clutchLeaderboard: ContestLeaderboardResponse = {
+    ...golfLeaderboard,
+    scoringFamily: 'HEAD_TO_HEAD',
+    scoringDefinitionId: 'COMPOSITE_TOTAL',
+    unplayedRoundToPar: null,
+    participants: [player],
+    entries: [{ ...entry, totalScore: 31, picks: [scoredPick] }],
+  };
+
+  it('heads one Games column after the total and shows a player\'s points and how many covered Games have scored them', () => {
+    const board = compositeTotalUi.leaderboard(clutchLeaderboard, golf);
+
+    const detail = board.pickDetail('entry-1', scoredPick, player);
+
+    expect(board.detailColumns.map((column) => column.label)).toEqual(['Games']);
+    expect(detail.total).toBe('31');
+    expect(detail.detailCells.map((cell) => cell.text)).toEqual(['2']);
+    expect(board.footnote).toBeNull();
+  });
+
+  it('shows a dash for a player no covered Game has scored yet, and for a pick with no composite score', () => {
+    const board = compositeTotalUi.leaderboard(clutchLeaderboard, golf);
+
+    const unscored = board.pickDetail('entry-1', { ...scoredPick, composite: { points: null, gameCount: 0, stats: [] } }, player);
+    const missing = board.pickDetail('entry-1', { ...scoredPick, composite: null }, player);
+
+    expect(unscored.total).toBeNull();
+    expect(unscored.detailCells[0].text).toBe('0');
+    expect(missing.total).toBeNull();
+    expect(missing.detailCells[0].text).toBeNull();
+  });
+
+  it('builds a Clutch Card\'s board from the players\' composite points rather than its event\'s family', () => {
+    const view = buildLeaderboardView(clutchLeaderboard);
+
+    expect(view.detailColumns.map((column) => column.label)).toEqual(['Games']);
+    expect(view.entries[0].total).toBe('31');
+    expect(view.entries[0].picks[0]).toMatchObject({ participantName: 'Jalen Hurts', total: '31' });
   });
 });

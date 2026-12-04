@@ -16,6 +16,7 @@ import {
   SlotKind,
   Sport,
   SportEventStatus,
+  SportStat,
 } from '@poolmaster/shared/domain';
 import { ContestConfigurationRequestSchema } from './contest-management.dto';
 import { SportEventParticipantDtoSchema } from './events.dto';
@@ -210,7 +211,12 @@ export type ScoredContestEntryPickKnockoutDto = z.infer<typeof ScoredContestEntr
 const ScoredContestEntryPickCompositeDtoSchema = z.object({
   points: z.number().int().nullable().describe('The player\'s points in this contest: their composite scores under the contest\'s scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.'),
   gameCount: z.number().int().min(0).describe('How many of the covered Games have scored them so far.'),
-}).describe('Composite-total extension of a scored pick (a Clutch Card\'s player): the player\'s points from the Games played.');
+  stats: z.array(z.object({
+    stat: z.enum(SportStat).describe('The stat, as the league\'s box scores count it.'),
+    value: z.number().int().describe('Its stored values summed over the covered Games played so far.'),
+    points: z.number().describe('The points those values earn under the contest\'s scoring profile, unrounded. Each Game\'s score rounds down once, so the line can sum to a little more than `points`.'),
+  })).describe('The player\'s stat line over the covered Games played so far: each stat the contest\'s scoring profile counts, from the stored box scores the points come from, in the profile\'s order. A stat the profile does not count is left out. Empty until a covered Game is played.'),
+}).describe('Composite-total extension of a scored pick (a Clutch Card\'s player): the player\'s points from the Games played, and the stat line they came from.');
 
 export const ScoredContestEntryPickDtoSchema = z.object({
   pickId: z.string().describe('ContestEntryPick row identifier.'),
@@ -266,7 +272,7 @@ export const ContestLeaderboardResponseSchema = z.object({
   ),
   participantType: z.enum(ParticipantType).describe('Who competes in the shown event, from its sport league. A client reads the event\'s definition from the sport and these two.'),
   scoringFamily: z.enum(ScoringFamily).describe('How the shown event is scored, from its sport league.'),
-  boardLayout: z.enum(BoardLayout).describe('How a client lays out the board (#2020), set by the API from the shown event\'s scoring family: FIELD ranks the event\'s field by its scores; MATCHUPS shows each picked team\'s games.'),
+  boardLayout: z.enum(BoardLayout).describe('How a client lays out the board (#2020), set by the API from the shown event\'s scoring family: FIELD ranks the event\'s field by its scores; MATCHUPS shows each picked team\'s games. A contest scored by composite total (a Clutch Card) picks players, so its board is FIELD whatever the event\'s family.'),
   scoringDefinitionId: ParticipantScoringDefinitionIdSchema.describe(
     'The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; the id keys the client\'s own PARTICIPANT_SCORING_DEFINITIONS to render scores and rounds.',
   ),

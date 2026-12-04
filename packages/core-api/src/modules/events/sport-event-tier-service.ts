@@ -149,15 +149,18 @@ export function requireTierSetSlot(sportEventId: string, slot: SportEventTierSlo
 }
 
 /**
- * Which of an event's sets a read takes (#2044): the slot played in a Season slot (a slot route),
- * or the one a contest picks from by what it covers (`contestTierSetSlot`). None is the event's
- * tier-set slot.
+ * Which of an event's sets a read takes (#2044): the slot played in a Season slot (a slot route,
+ * its team set or the player set it asks for, #2054), or the one a contest picks from by what it
+ * covers (`contestTierSetSlot`). None is the event's tier-set slot.
  */
-export type TierSetChoice = { seasonSlotId: string } | { coveredSlotDefinitionIds: readonly string[]; setKind: TierSetKind };
+export type TierSetChoice = { seasonSlotId: string; setKind?: TierSetKind } | { coveredSlotDefinitionIds: readonly string[]; setKind: TierSetKind };
 
-/** The kind of set `choice` reads (#2030): the kind a contest picks from, else the team (FIELD) set a slot route and the event's tier-set slot hold. */
+/**
+ * The kind of set `choice` reads (#2030): the kind a contest picks from, or the kind a slot route
+ * asks for (#2054); else the team (FIELD) set, which the event's tier-set slot holds.
+ */
 function setKindOf(choice: TierSetChoice | undefined): TierSetKind {
-  return choice !== undefined && 'setKind' in choice ? choice.setKind : TierSetKind.FIELD;
+  return choice?.setKind ?? TierSetKind.FIELD;
 }
 
 export interface SportEventTierServiceDeps {
@@ -200,12 +203,16 @@ export class SportEventTierService {
 
   /**
    * Each event's slots holding a tier set (#2044, `chooseTierSetSlots`), in play order (its
-   * tier-set slot is the one `isTierSetSlot` marks, `tierSetSlotOf`); an event covering no slot has
-   * none. One read however many events.
+   * tier-set slot is the one `isTierSetSlot` marks, `tierSetSlotOf`), and those holding a player
+   * set (#2030, #2054, `holdsPlayerSet`); an event covering no slot has none of either. One read
+   * however many events.
    */
-  async holdingSlots(sportEventIds: readonly string[]): Promise<Map<string, SportEventTierSlot[]>> {
+  async holdingSlots(sportEventIds: readonly string[]): Promise<Map<string, { field: SportEventTierSlot[]; player: SportEventTierSlot[] }>> {
     const slotsByEvent = await this.deps.tiers.findTierSlots(sportEventIds);
-    return new Map([...slotsByEvent].map(([sportEventId, slots]) => [sportEventId, slots.filter((slot) => slot.holdsTierSet)]));
+    return new Map([...slotsByEvent].map(([sportEventId, slots]) => [sportEventId, {
+      field: slots.filter((slot) => slot.holdsTierSet),
+      player: slots.filter((slot) => slot.holdsPlayerSet),
+    }]));
   }
 
   /**
@@ -242,18 +249,38 @@ export class SportEventTierService {
    */
   async tierSizesOfSlots(slots: readonly SportEventTierSlot[], setKind: TierSetKind, tierCounts?: ReadonlyMap<string, number>): Promise<Map<string, number[]>> {
     const slotIds = slots.map((slot) => slot.id);
-    const [counted, placed] = await Promise.all([
-      tierCounts ?? this.deps.tiers.findBySlots(slotIds, setKind).then((tiers) => new Map(slotIds.map((slotId) => [slotId, tiers.filter((tier) => tier.sportEventSlotId === slotId).length]))),
-      this.deps.tiers.countValuations(slotIds, setKind),
-    ]);
-    const filledBySlot = new Map<string, number[]>();
-    for (const tier of placed) {
-      filledBySlot.set(tier.sportEventSlotId, [...filledBySlot.get(tier.sportEventSlotId) ?? [], tier.count]);
-    }
-    return new Map(slotIds.map((slotId) => {
-      const filled = filledBySlot.get(slotId) ?? [];
-      const empty = Math.max(0, (counted.get(slotId) ?? 0) - filled.length);
-      return [slotId, [...filled.sort((left, right) => right - left), ...Array.from({ length: empty }, () => 0)]];
+    const counted: ReadonlyMap<string, number> = tierCounts ?? await this.deps.tiers.findBySlots(slotIds, setKind)
+      .then((tiers) => new Map(slotIds.map((slotId) => [slotId, tiers.filter((tier) => tier.sportEventSlotId === slotId).length])));
+    const sizes = await this.tierSizesOfSets([{ setKind, slotIds }], new Map([[setKind, counted]]));
+    return sizes.get(setKind) ?? new Map();
+  }
+
+  /**
+   * `tierSizesOfSlots` for sets of several kinds at once (#2054), with their tiers already counted
+   * (`tierCounts`, by set kind then slot): one grouped count of who is placed, however many slots
+   * and kinds. By set kind, then slot id.
+   */
+  async tierSizesOfSets(
+    sets: ReadonlyArray<{ setKind: TierSetKind; slotIds: readonly string[] }>,
+    tierCounts: ReadonlyMap<TierSetKind, ReadonlyMap<string, number>>,
+  ): Promise<Map<TierSetKind, Map<string, number[]>>> {
+    const asked = sets.filter((set) => set.slotIds.length > 0);
+    const placed = asked.length === 0 ? [] : await this.deps.tiers.countValuations(
+      [...new Set(asked.flatMap((set) => set.slotIds))],
+      asked.map((set) => set.setKind),
+    );
+    return new Map(sets.map(({ setKind, slotIds }) => {
+      const counted = tierCounts.get(setKind);
+      const filledBySlot = new Map<string, number[]>();
+      for (const tier of placed) {
+        if (tier.setKind !== setKind) continue;
+        filledBySlot.set(tier.sportEventSlotId, [...filledBySlot.get(tier.sportEventSlotId) ?? [], tier.count]);
+      }
+      return [setKind, new Map(slotIds.map((slotId) => {
+        const filled = filledBySlot.get(slotId) ?? [];
+        const empty = Math.max(0, (counted?.get(slotId) ?? 0) - filled.length);
+        return [slotId, [...filled.sort((left, right) => right - left), ...Array.from({ length: empty }, () => 0)]];
+      }))];
     }));
   }
 
@@ -449,7 +476,7 @@ export class SportEventTierService {
     }
     const [existing, counts, valuations] = await Promise.all([
       this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD),
-      this.deps.tiers.countValuations([slot.id], TierSetKind.FIELD),
+      this.deps.tiers.countValuations([slot.id], [TierSetKind.FIELD]),
       this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD),
     ]);
     const placedIn = new Map(counts.map((tier) => [tier.sportEventSlotTierId, tier.count]));

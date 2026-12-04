@@ -16,10 +16,8 @@ import {
   countUserDeleteDependencies,
   deleteUserCascade,
   hasUserDeleteDependencies,
-  isLastRootAdmin,
   revokeUserSessions,
 } from '../../../packages/core-api/src/modules/users/user-lifecycle';
-import { PrismaUserRepository } from '../../../packages/core-api/src/adapters';
 import { LeagueIconKey, LeaguePlan, LeaguePlanChangeReason, LeagueRole, LeagueMembershipStatus } from '@poolmaster/shared/domain';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 import { waitUntilBlockedBy } from '../contest-lock';
@@ -159,34 +157,6 @@ describe('shared user delete cascade (#202)', () => {
 
     expect(counts).toEqual({ leagueCount: 0, squadMembershipCount: 0, createdSquadCount: 0 });
     expect(hasUserDeleteDependencies(counts)).toBe(false);
-  });
-
-  // #202 — the lockout. Before this, neither self path carried the last-root-admin guard
-  // that both admin paths did, so the sole root admin could inactivate their own account
-  // and then delete it, leaving nobody able to administer the platform.
-  describe('last root admin', () => {
-    // The count branch is NOT asserted here on purpose. Integration suites share one
-    // database and leave root admins behind — there are already well over a dozen — so no
-    // test can arrange "exactly one root admin exists" without destroying other suites'
-    // fixtures. The count logic is unit-tested against a mocked client where it can be
-    // controlled; what this covers is the branch that holds regardless of the count.
-    it('never reports a non-root-admin as the last root admin', async () => {
-      const plainUser = await createTestUser({ lastName: 'Plain' });
-
-      await expect(
-        isLastRootAdmin(new PrismaUserRepository(getAppPrisma()), { ...plainUser.user, status: 'ACTIVE' }),
-      ).resolves.toBe(false);
-    });
-
-    it('does not report a root admin as the last one while others exist', async () => {
-      const first = await createTestUser({ lastName: 'AdminOne', isRootAdmin: true });
-      const second = await createTestUser({ lastName: 'AdminTwo', isRootAdmin: true });
-
-      const users = new PrismaUserRepository(getAppPrisma());
-
-      await expect(isLastRootAdmin(users, { ...first.user, status: 'ACTIVE' })).resolves.toBe(false);
-      await expect(isLastRootAdmin(users, { ...second.user, status: 'ACTIVE' })).resolves.toBe(false);
-    });
   });
 
   it('revokes only live sessions and reports how many', async () => {

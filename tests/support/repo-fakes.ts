@@ -126,7 +126,6 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
     findActiveByLeagues: many(),
     findByIdentifier: one(),
     findHolderOtherThan: one(),
-    countActiveRootAdmins: jest.fn().mockResolvedValue(0),
     create: echoCreate('user'),
     update: echoUpdate(),
     recordSignIn: jest.fn().mockResolvedValue(undefined),

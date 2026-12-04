@@ -240,7 +240,10 @@ A member moves their own account only between `ACTIVE` and `INACTIVE` (`POST /us
 and `/enable`); a root admin sets any of the three on any account (`PUT /users/:userId/status`).
 Leaving `ACTIVE` revokes the account's sessions in the same transaction (a member leaving keeps
 the session they did it from). Neither `INACTIVE` nor `SUSPENDED` counts toward the
-last-root-admin rule, and delete's precondition is "not `ACTIVE`". Who may make which move is
+last-root-admin rule, and delete's precondition is "not `ACTIVE`". That rule is
+`requireRootAdminLeft` in `users/user-lifecycle.ts`: every write that takes a root admin out of
+`ACTIVE` or out of the role checks it inside its own transaction, after locking the active root
+admins' rows in id order, so two root admins removing each other at once leave one (#2474). Who may make which move is
 `userStatusMoveAllowed` in `packages/shared/domain/user-status.ts`; which accounts count as active
 is `isActiveAccount` beside it.
 
@@ -695,7 +698,7 @@ rows summed: under the contest's own `platformScoringProfileId`, over every Game
 the Season slots it covers, read for the whole field in one statement
 (`GamePlayerScoreRepository.findCompositeTotals`). A player no covered Game has scored yet is
 unscored. The live leaderboard and settlement both score here (`scoreContestField`), and the
-leaderboard's pick block for it is `composite`: the player's points and the Games counted. Its
+leaderboard's pick block for it is `composite`: the player's points, the Games counted and their stat line: each stat the contest's profile weights, its stored box-score values of the same Games summed, in the profile's order, with the points it earns under its weight (`weightedStatPoints`, unrounded; a Game's score rounds down once, so the line can sum a little above the points). A stat the profile does not weight is left out, so the web app shows the line as given. It is read with the totals, one more statement however many players. Its board is laid out `FIELD` whatever the event's family, since it ranks players, not the event's teams. Its
 field is the event's player rows, valued in the player set of its first covered slot holding one,
 so its lineup size counts that set's tiers.
 
@@ -908,6 +911,16 @@ event is not played in, 409 `SLOT_HOLDS_NO_TIER_SET` for one holding no set. The
 set locks when the event is released; a later slot's stays editable until that slot starts, and
 covers the field still in going into it: everyone but the losers of decided matches in earlier
 slots (`knockedOutBefore`), so a team with a bye is in.
+
+A slot can also hold a player set (`setKind` PLAYER, a Clutch Card's, #2030), built from ratings
+and never edited by hand. The event read lists it in `tierSets` beside the slot's team set, with
+`setKind`, always locked, never the tier-set slot, and with its own `tieredRosterChoices` (null
+on a team set, whose choices are the event's). `listEventSlotTiers` reads a slot's player tiers
+with `?setKind=PLAYER` (team tiers by default); `listEventPlayerField` takes `?seasonSlotId=` and
+gives each player row its `tierNumber` in that slot's player set (null without a slot, or before
+the set is built). Each contest opening names the set its type picks from (`tierSetKind`, null
+for a type picking from no tiers), and the managed contest detail says whether it picks by tier
+(`picksByTier`), so the web reads both rather than deriving them (#2054).
 
 **One valuation per field row, shared by every contest on the event — deliberate (#249).**
 The row is keyed by the slot and `sportEventParticipantId` and tiers by `(sportEventSlotId,

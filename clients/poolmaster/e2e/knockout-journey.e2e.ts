@@ -19,8 +19,8 @@ import { AWAY_SIDE, HOME_SIDE, bracketLoadMatch, teamOn, type BracketReadMatch }
 import { tierSetSlotUrl } from './helpers/tier-set-slot';
 
 /**
- * #749 — the knockout journey, on the 2025 WNBA playoffs as they were played (series results
- * from `basketball-2025-wnba-playoffs-test.json`, the seeds spread over the league's seed lines): the root admin builds the playoffs on
+ * #749 — the knockout journey, on the 2025 WNBA playoffs as they were played (their series
+ * results, the seeds spread over the league's seed lines): the root admin builds the playoffs on
  * the shared Manage pages (a seeded league, the eight teams, the tournament, its field with seeds, tiers
  * from those seeds, prices), loads the bracket with one pairing still open, completes
  * that pairing on the bracket tab, and releases it (act 1); a new commissioner creates a

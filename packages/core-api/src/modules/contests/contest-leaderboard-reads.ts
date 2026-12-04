@@ -25,6 +25,7 @@ import {
 } from './contest-leaderboard-calculator';
 import { scoringFamilyForEvent, type FieldScoringEvent } from '../scoring-families';
 import type { ContestEntryStandingRow } from '../../mappers/contests.mapper';
+import { weightedStatPoints } from '../player-scores/composite-score';
 
 export interface ContestLeaderboardReadDeps {
   eventParticipants: Pick<SportEventParticipantService, 'listEventParticipants' | 'listEventPlayers'>;
@@ -89,7 +90,7 @@ export async function scoreContestField(
       sportEventParticipantId: row.entry.id,
       name: row.participant.name,
       score: total?.total ?? null,
-      detail: { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, gameCount: total?.gameCount ?? 0 },
+      detail: { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, gameCount: total?.gameCount ?? 0, stats: (total?.stats ?? []).map(({ weight, value }) => ({ stat: weight.stat, value, points: weightedStatPoints(weight, value) })) },
       asOf: total?.asOf ?? null,
     };
   });

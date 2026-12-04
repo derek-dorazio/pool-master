@@ -1,5 +1,5 @@
 import { slotLabel } from '@poolmaster/shared/display-strings';
-import { ProviderSyncKind } from '@poolmaster/shared/domain';
+import { ProviderSyncKind, TierSetKind } from '@poolmaster/shared/domain';
 import { useMemo, useState } from 'react';
 import { Button, FormField, PageTabs, QueryState, refetchFailed, Select, Tabs, TabsContent } from '@/features/shared/ui';
 import type { SportEventDto } from '@/lib/api';
@@ -21,20 +21,30 @@ type TierSet = SportEventDto['tierSets'][number];
  * a slot selector picks the set the grid shows, from the tier-set slot first. Until a set is
  * locked the Field section offers automatic tiers and prices for it; the tools that build a field
  * by hand show only where no sync runs (rules/ux-rules.md §12 item 16). An event whose field has
- * player rows (#2025) splits the section into Teams and Players.
+ * player rows (#2025) splits the section into Teams and Players. Each slot a Clutch Card can start
+ * at holds a player set too (#2054): the Players view shows each player's tier in one of them,
+ * with a selector of its own when there is more than one. A player set is built from ratings and
+ * is never edited by hand, so it offers no tools.
  */
 export function EventFieldTab() {
   const { event, isSynced, overview } = useEventPage();
   const [addOpen, setAddOpen] = useState(false);
   const [chosenSlotId, setChosenSlotId] = useState<string | null>(null);
-  const tierSet: TierSet | undefined = event.tierSets.find((set) => set.seasonSlotId === chosenSlotId) ?? event.tierSets.at(0);
+  const [chosenPlayerSlotId, setChosenPlayerSlotId] = useState<string | null>(null);
+  // Held here, so a read again for another slot's player tiers keeps the Players view open.
+  const [fieldView, setFieldView] = useState('teams');
+  const teamSets = event.tierSets.filter((set) => set.setKind === TierSetKind.FIELD);
+  const playerSets = event.tierSets.filter((set) => set.setKind === TierSetKind.PLAYER);
+  // The API lists the sets in play order, so with no slot chosen each view opens on its first slot's set.
+  const tierSet: TierSet | undefined = teamSets.find((set) => set.seasonSlotId === chosenSlotId) ?? teamSets.at(0);
+  const playerSet: TierSet | undefined = playerSets.find((set) => set.seasonSlotId === chosenPlayerSlotId) ?? playerSets.at(0);
   const seasonSlotId = tierSet?.seasonSlotId ?? '';
   // An event the sync has not placed in a slot yet has a field but no set: its field is read alone.
   const slotFieldQuery = useSportEventSlotFieldQuery(event.id, seasonSlotId);
   const eventFieldQuery = useSportEventFieldQuery(tierSet === undefined ? event.id : '');
   const fieldQuery = tierSet === undefined ? eventFieldQuery : slotFieldQuery;
   const tiersQuery = useSportEventSlotTiersQuery(event.id, seasonSlotId);
-  const playersQuery = useSportEventPlayerFieldQuery(event.id);
+  const playersQuery = useSportEventPlayerFieldQuery(event.id, playerSet?.seasonSlotId ?? '');
   const entries = useMemo(() => fieldQuery.data ?? [], [fieldQuery.data]);
   const existingParticipantIds = useMemo(() => new Set(entries.map((entry) => entry.participantId)), [entries]);
   const open = tierSet !== undefined && !tierSet.tiersLocked;
@@ -74,10 +84,10 @@ export function EventFieldTab() {
     <div className="space-y-6" data-testid="root-admin-event-field-tab">
       <EventSyncsCard event={event} kind={ProviderSyncKind.FIELD} overview={overview} />
 
-      {event.tierSets.length > 1 ? (
+      {teamSets.length > 1 ? (
         <FormField help="Each slot a tiered or budget contest can start at has its own tiers and prices." label="Tiers and prices for">
           <Select data-testid="root-admin-event-field-slot" onChange={(change) => setChosenSlotId(change.target.value)} value={seasonSlotId}>
-            {event.tierSets.map((set) => (
+            {teamSets.map((set) => (
               <option key={set.seasonSlotId} value={set.seasonSlotId}>{slotLabelOf(event, set)}</option>
             ))}
           </Select>
@@ -103,7 +113,7 @@ export function EventFieldTab() {
             />
           );
           return read.players.length === 0 ? teams : (
-            <Tabs className="flex flex-col gap-4" defaultValue="teams">
+            <Tabs className="flex flex-col gap-4" onValueChange={setFieldView} value={fieldView}>
               <PageTabs
                 aria-label="Field"
                 items={[
@@ -113,7 +123,24 @@ export function EventFieldTab() {
                 variant="state"
               />
               <TabsContent value="teams">{teams}</TabsContent>
-              <TabsContent value="players"><EventPlayerFieldCard players={read.players} /></TabsContent>
+              <TabsContent value="players">
+                <div className="space-y-4">
+                  {playerSets.length > 1 ? (
+                    <FormField help="Each slot a Clutch Card can start at has its own player tiers, built from the players' ratings." label="Player tiers for">
+                      <Select
+                        data-testid="root-admin-event-field-player-slot"
+                        onChange={(change) => setChosenPlayerSlotId(change.target.value)}
+                        value={playerSet?.seasonSlotId ?? ''}
+                      >
+                        {playerSets.map((set) => (
+                          <option key={set.seasonSlotId} value={set.seasonSlotId}>{slotLabelOf(event, set)}</option>
+                        ))}
+                      </Select>
+                    </FormField>
+                  ) : null}
+                  <EventPlayerFieldCard players={read.players} showTiers={playerSet !== undefined} />
+                </div>
+              </TabsContent>
             </Tabs>
           );
         }}
