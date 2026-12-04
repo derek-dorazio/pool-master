@@ -102,6 +102,7 @@
     "@hey-api/client-fetch": "^0.13.1",
     "@hey-api/openapi-ts": "^0.99.0",
     "@jest/globals": "^30.5.2",
+    "@jest/test-sequencer": "^30.5.2",
     "@tanstack/eslint-plugin-query": "^5.108.4",
     "@types/jest": "^30.0.0",
     "@types/node": "^26.6.11",
