@@ -59,6 +59,25 @@ describe('nightly cleanup scheduler', () => {
     );
   });
 
+  it('starts one timer however often it is started, stops it, and stopping again is harmless', () => {
+    jest.useFakeTimers();
+    try {
+      const logger = fakeLogger();
+      const scheduler = new NightlyCleanupScheduler({ steps: [], jobLock: heldHere(), logger });
+
+      scheduler.start();
+      scheduler.start();
+      expect(jest.getTimerCount()).toBe(1);
+      expect(logger.info).toHaveBeenCalledTimes(1);
+
+      scheduler.stop();
+      scheduler.stop();
+      expect(jest.getTimerCount()).toBe(0);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
   it('does not run outside the run hour', async () => {
     const step = recordingStep('refreshTokens', 1);
     const { scheduler } = schedulerAt([new Date(RUN_HOUR.getTime() - HOUR_MS), new Date(RUN_HOUR.getTime() + HOUR_MS)], [step]);

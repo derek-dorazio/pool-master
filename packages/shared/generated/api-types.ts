@@ -4425,6 +4425,8 @@ export interface components {
              * @enum {string}
              */
             status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+            /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+            name: string;
             /** @description Whether the user has platform-level root-admin access. */
             isRootAdmin: boolean;
             /**
@@ -4471,6 +4473,8 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                name: string;
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -4664,6 +4668,8 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                name: string;
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5730,6 +5736,8 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                name: string;
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5805,6 +5813,8 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                name: string;
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -5914,6 +5924,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                    name: string;
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -6026,6 +6038,8 @@ export interface components {
                          * @enum {string}
                          */
                         status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                        /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                        name: string;
                         /** @description Whether the user has platform-level root-admin access. */
                         isRootAdmin: boolean;
                         /**
@@ -6138,6 +6152,8 @@ export interface components {
                          * @enum {string}
                          */
                         status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                        /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                        name: string;
                         /** @description Whether the user has platform-level root-admin access. */
                         isRootAdmin: boolean;
                         /**
@@ -6222,6 +6238,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                    name: string;
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -6537,6 +6555,8 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                name: string;
                 /** @description Whether the user has platform-level root-admin access. */
                 isRootAdmin: boolean;
                 /**
@@ -6862,6 +6882,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                    name: string;
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -6917,6 +6939,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                    name: string;
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7094,6 +7118,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                    name: string;
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7174,6 +7200,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                    name: string;
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -7255,6 +7283,8 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "SUSPENDED";
+                    /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName. */
+                    name: string;
                     /** @description Whether the user has platform-level root-admin access. */
                     isRootAdmin: boolean;
                     /**
@@ -31675,6 +31705,8 @@ export interface components {
             userId: string;
             firstName: string;
             lastName: string;
+            /** @description The commissioner's name to show, worked out by the API. */
+            name: string;
         };
         /** @description One league on the root admin's Customers › Leagues grid. */
         CustomerLeagueDto: {
@@ -31696,6 +31728,8 @@ export interface components {
                 userId: string;
                 firstName: string;
                 lastName: string;
+                /** @description The commissioner's name to show, worked out by the API. */
+                name: string;
             } | null;
             /** @description Active members. */
             memberCount: number;
@@ -31734,6 +31768,8 @@ export interface components {
                     userId: string;
                     firstName: string;
                     lastName: string;
+                    /** @description The commissioner's name to show, worked out by the API. */
+                    name: string;
                 } | null;
                 /** @description Active members. */
                 memberCount: number;
@@ -31766,6 +31802,8 @@ export interface components {
             username: string;
             firstName: string;
             lastName: string;
+            /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). */
+            name: string;
             /** @description Root admin (true) or member (false). Change it with setUserRootAdmin. */
             isRootAdmin: boolean;
             /**
@@ -31801,6 +31839,8 @@ export interface components {
                 username: string;
                 firstName: string;
                 lastName: string;
+                /** @description The name to show for this person, worked out by the API (first and last name, else username, else email). */
+                name: string;
                 /** @description Root admin (true) or member (false). Change it with setUserRootAdmin. */
                 isRootAdmin: boolean;
                 /**

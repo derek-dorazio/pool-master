@@ -3,7 +3,6 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { InviteType } from '@poolmaster/shared/domain';
 import { useMemo, useState } from 'react';
 import type { LeagueInvitationDto, LeagueMembershipDto } from '@/lib/api';
-import { formatUserName } from '@/features/account/user-name';
 import {
   DataGrid,
   DateDisplay,
@@ -64,7 +63,7 @@ export function InvitesPageWaitingInvitesSection({
           isExpired: isExpiredInvitation(invitation),
           label: isEmail ? invitation.email ?? '' : 'Join link',
           link: buildInviteUrl(invitation.inviteCode),
-          sentBy: inviter ? formatUserName(inviter.user.firstName, inviter.user.lastName) : 'A former member',
+          sentBy: inviter ? inviter.user.name : 'A former member',
         };
       }),
     [invitations, membersByUserId],

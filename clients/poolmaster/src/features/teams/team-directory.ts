@@ -1,6 +1,5 @@
 import { SquadMembershipStatus } from '@poolmaster/shared/domain';
 import type { SquadDto } from '@/lib/api';
-import { formatUserName } from '@/features/account/user-name';
 
 export type TeamDirectoryRow = {
   team: SquadDto;
@@ -23,7 +22,7 @@ export function buildTeamDirectoryRows(teams: readonly SquadDto[]): TeamDirector
   return teams.map((team) => ({
     team,
     ownerNames: getActiveOwners(team)
-      .map((member) => formatUserName(member.user.firstName, member.user.lastName))
+      .map((member) => member.user.name)
       .join(', '),
   }));
 }

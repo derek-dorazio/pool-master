@@ -4,22 +4,10 @@ import {
   buildCreateContestUrl,
   buildEntryUrl,
   formatStandingPlace,
-  formatUserName,
 } from '../../../packages/core-api/src/modules/email';
 
-// The words and links every system email builds from (#845): a reader's name, a Create contest
-// link, and a place as a sentence reads it.
-
-const user = (firstName: string, lastName: string, username: string) => ({ firstName, lastName, username, email: 'riley@example.com' });
-
-describe('formatUserName', () => {
-  it('reads the full name, else a first or last name alone, else the username, else the address', () => {
-    expect(formatUserName(user('Riley', 'Quinn', 'rq'))).toBe('Riley Quinn');
-    expect(formatUserName(user(' ', 'Quinn', 'rq'))).toBe('Quinn');
-    expect(formatUserName(user('', '', 'rq'))).toBe('rq');
-    expect(formatUserName(user('', '', ''))).toBe('riley@example.com');
-  });
-});
+// The words and links every system email builds from (#845): a Create contest link, and a place as
+// a sentence reads it. A reader's name is formatPersonName's (shared domain).
 
 describe('buildCreateContestUrl', () => {
   it('starts Create contest on a template and an event when given, and plain when not', () => {

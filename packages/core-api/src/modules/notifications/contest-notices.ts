@@ -17,6 +17,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestEntryRepository, ContestRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
 import {
+  formatPersonName,
   ContestEntryStatus,
   ContestStatus,
   EmailMessageStatus,
@@ -44,7 +45,6 @@ import {
   buildEmailContestFormat,
   buildEmailEventHeader,
   buildContestEntryUrl,
-  formatUserName,
   type ContestEmailEvent,
   type ContestEventChange,
   type ContestResultsOutcome,
@@ -54,7 +54,7 @@ import {
   type SystemEmailTemplateKey,
 } from '../email';
 import { describeEventFormat, shareSummaryReads, summarizeContest, type ContestSummaryDeps } from './contest-summary';
-import { activeLeagueMembers, activeLeagueMembersWithRoles, type LeagueMemberDeps } from './league-members';
+import { activeLeagueMembers, activeLeagueMembersWithRoles, commissionersAndEntrants, isCommissionerOrEntrant, type LeagueMemberDeps } from './league-members';
 import {
   contestEventChangedEmailsJob,
   contestReopenedAbout,
@@ -149,7 +149,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       refs: { contestId: contest.id },
       data: {
-        userName: formatUserName(user),
+        userName: formatPersonName(user),
         leagueName: league.name,
         contestName: contest.name,
         event: buildEmailEventHeader(this.deps.appBaseUrl, summary.firstEvent, summary.sportLeagueName),
@@ -193,7 +193,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       refs: { contestId: contest.id },
       data: {
-        userName: formatUserName(user),
+        userName: formatPersonName(user),
         leagueName: league.name,
         contestName: contest.name,
         // A season contest's events are all in one sport league, the first event's.
@@ -229,7 +229,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       about: contest.id,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       refs: { contestId: contest.id },
-      data: { userName: formatUserName(user), leagueName: league.name, contestName: contest.name, outcome, leaderboardUrl },
+      data: { userName: formatPersonName(user), leagueName: league.name, contestName: contest.name, outcome, leaderboardUrl },
     });
 
     if (final.entries.length === 0) {
@@ -242,9 +242,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
         kind: ContestResultsKind.NO_SCORES,
         cancelledEvents: allCancelled ? sportEvents.map((sportEvent) => sportEvent.name) : [],
       };
-      const recipients = members
-        .filter(({ user, role }) => role === LeagueRole.COMMISSIONER || entrants.has(user.id))
-        .map(({ user }) => user);
+      const recipients = commissionersAndEntrants(members, entrants).map(({ user }) => user);
       return this.queueEach('CONTEST_RESULTS', recipients, (user) => resultsFor(user, outcome));
     }
 
@@ -347,7 +345,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       about: `${contest.id}:${about}`,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       refs: { contestId: contest.id },
-      data: { userName: formatUserName(user), leagueName: league.name, contestName: contest.name, event, change: told.change, contestUrl },
+      data: { userName: formatPersonName(user), leagueName: league.name, contestName: contest.name, event, change: told.change, contestUrl },
     }));
   }
 
@@ -370,7 +368,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
           change: change.kind === ContestEventChangeKind.CANCELLED
             ? { kind: change.kind }
             : { kind: change.kind, previousStart: new Date(change.previousStart), newStart: sportEvent.startDate, picksOpen: areEventPicksOpen(contest, sportEvent, now) },
-          recipient: (userId, role) => role === LeagueRole.COMMISSIONER || entrants.has(userId),
+          recipient: (userId, role) => isCommissionerOrEntrant(userId, role, entrants),
         };
       }
       case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED: {
@@ -411,7 +409,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       about,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       refs: { contestId: contest.id },
-      data: { userName: formatUserName(user), leagueName: league.name, contestName: contest.name, event, closesAt, contestUrl },
+      data: { userName: formatPersonName(user), leagueName: league.name, contestName: contest.name, event, closesAt, contestUrl },
     }));
   }
 
@@ -436,7 +434,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       about: resettleJobId,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       refs: { contestId: contest.id },
-      data: { userName: formatUserName(user), leagueName: league.name, contestName: contest.name, slotName, leaderboardUrl },
+      data: { userName: formatPersonName(user), leagueName: league.name, contestName: contest.name, slotName, leaderboardUrl },
     }));
   }
 
