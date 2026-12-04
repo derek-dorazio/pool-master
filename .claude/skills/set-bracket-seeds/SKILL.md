@@ -125,6 +125,10 @@ Each game is placed only on the slot a root admin confirms it on; until then it 
 the Season's `GAMES_UNPLACED` finding. A CFP game, or a conference tournament's (the men's ACC,
 Big 12, Big East, Big Ten and SEC), needs no confirming: its seats place it, so seat the tournament
 from the conference's published bracket, and set its rounds' windows from its published schedule.
+Every conference round's window must end before the First Four starts, so an NCAA Tournament game
+never falls in one; the migration's tentative windows end the morning after Selection Sunday.
+Confirm them before each tournament's first game (early March, the week before Selection Sunday): a round dated a day off holds the wrong
+round's games, and its seats then refuse them.
 
 **After the release that brought explicit placement deploys, confirm every bowls and title-games
 slot of the current Season before its first game.** That deploy deleted the games the sync had

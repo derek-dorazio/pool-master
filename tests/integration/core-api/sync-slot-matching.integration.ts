@@ -789,6 +789,47 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     expect(unplaced).toHaveLength(1);
   });
 
+  /** Seats each tournament's conference teams on its event, as a root admin seats them. */
+  async function seat(sportLeagueId: string, slotIds: Map<string, string>, teamsOf: ReadonlyArray<readonly ['ACC' | 'SEC', readonly string[]]>) {
+    for (const [key, feedIds] of teamsOf) {
+      const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId, slots: { some: { sportLeagueSeasonCompetitionSlotId: slotIds.get(key) } } }, select: { id: true } });
+      const teams = await getPrisma().participantProviderMapping.findMany({ where: { sportLeagueId, externalId: { in: [...feedIds] } }, select: { participantId: true } });
+      await getPrisma().sportEventParticipant.createMany({ data: teams.map((team, index) => ({ sportEventId: event.id, participantId: team.participantId, seedNumber: index + 1 })) });
+    }
+  }
+
+  it('raises no GAMES_UNPLACED for a game in a tournament\'s days between two teams of a conference with no tournament here, another conference\'s tournament game (#2155)', async () => {
+    const { league, slotIds } = await conferenceTournaments({ ACC: ['duke', 'unc'], SEC: ['auburn', 'florida'] }, false);
+    const sync = buildSync({ events: [seasonSlate([
+      kickoff('2027-03-12T23:00:00Z', ['duke', 'unc'], ['acc-game']),
+      kickoff('2027-03-12T20:00:00Z', ['san-diego-state', 'utah-state'], ['mountain-west-game']),
+    ])] });
+    await runSync(sync, league.id);
+    await seat(league.id, slotIds, [['ACC', ['duke', 'unc']]]);
+    // The first sync, before the seats, rightly found the ACC game unplaced; the sync after them is the one read.
+    await getPrisma().providerSyncFinding.deleteMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.GAMES_UNPLACED } });
+
+    await runSync(sync, league.id);
+
+    expect(await slotOf(slotIds.get('ACC'))).toMatchObject({ startsAt: new Date('2027-03-12T23:00:00Z'), endsAt: new Date('2027-03-12T23:00:00Z') });
+    await expect(getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.GAMES_UNPLACED } })).resolves.toEqual([]);
+  });
+
+  it('places no NCAA Tournament game read from the feed\'s games on a conference tournament\'s round, though both its teams are seated there: every conference window ends before the First Four (#2155)', async () => {
+    const { league, slotIds } = await conferenceTournaments({ ACC: ['duke', 'unc'], SEC: [] }, false);
+    const sync = buildSync({ events: [seasonSlate([
+      kickoff('2027-03-12T23:00:00Z', ['duke', 'unc'], ['acc-game']),
+      // A First Four game the day after the conference windows end, between the same seated teams.
+      kickoff('2027-03-17T23:40:00Z', ['duke', 'unc'], ['first-four-game']),
+    ])] });
+    await runSync(sync, league.id);
+    await seat(league.id, slotIds, [['ACC', ['duke', 'unc']]]);
+
+    await runSync(sync, league.id);
+
+    expect(await slotOf(slotIds.get('ACC'))).toMatchObject({ startsAt: new Date('2027-03-12T23:00:00Z'), endsAt: new Date('2027-03-12T23:00:00Z') });
+  });
+
   it('reads a tournament event\'s games by the span of its windowed rounds, and the Season\'s slate by the span of all of them (#2155)', async () => {
     const { league, sportLeagueProviderMappingId, slotIds } = await conferenceTournaments({ ACC: ['duke', 'unc'], SEC: [] }, false);
     await runSync(buildSync({ events: [seasonSlate([kickoff('2027-03-12T23:00:00Z', ['duke', 'unc'], ['acc-game'])])] }), league.id);

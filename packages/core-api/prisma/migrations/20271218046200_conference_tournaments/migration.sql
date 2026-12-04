@@ -231,6 +231,8 @@ WHERE c."sport_league_id" = '4d18eb42-0049-425e-a8f2-2122324123fc'
 -- 2026-27's windows, best guesses from each tournament's usual days until a root admin sets them from
 -- the published schedule: one US day per round, from 10:00 UTC to 10:00 UTC the next day, so no two
 -- rounds of a tournament overlap. Selection Sunday is March 14, 2027.
+-- Data rule: every conference round's window ends before the First Four (here Mar 15, 10:00 UTC), so
+-- no NCAA Tournament game the feed's games read carries is ever placed in a conference round.
 UPDATE "sport_league_season_competition_slots" AS s
 SET "window_starts_at" = v.starts_at::timestamptz, "window_ends_at" = v.starts_at::timestamptz + interval '1 day',
   "window_status" = 'TENTATIVE', "updated_at" = now()
