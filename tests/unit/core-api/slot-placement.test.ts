@@ -6,7 +6,8 @@ import { placedByWindowUnder, windowsPlacedUnder } from '../../../packages/core-
 // already set on such slots that a root admin's new window must not overlap.
 
 const SELECTED = 'mapping-selected';
-const byWindow = [{ sportLeagueProviderMappingId: SELECTED, matchType: PrismaSlotProviderMatchType.DATE_WINDOW }];
+type Mapping = { sportLeagueProviderMappingId: string; matchType: PrismaSlotProviderMatchType };
+const byWindow: Mapping[] = [{ sportLeagueProviderMappingId: SELECTED, matchType: PrismaSlotProviderMatchType.DATE_WINDOW }];
 const START = new Date('2027-12-18T00:00:00Z');
 const END = new Date('2027-12-21T00:00:00Z');
 
