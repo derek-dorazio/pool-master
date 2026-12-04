@@ -416,6 +416,11 @@ odds of 2001 to 2004 on purpose. Load it with `mode` `apply` like any file. Beca
   pool picks that seat until the game is played.
 - **Every game's result entered as it is played**, round by round. Michigan beat UConn 69-63 for the
   men's title; UCLA beat South Carolina 79-51 for the women's.
+- **Box scores** (#2031) for the men's national semifinals and National Championship: each player's
+  points, rebounds and assists, from ESPN's box scores cross-checked against CBS Sports. The men's
+  68 teams and 37 box score players carry their BALLDONTLIE ids; three players have since
+  transferred, so the loader reports them as not pickable in the test event. The women's
+  tournament has none.
 
 Test a contest on either as for the NFL seed above. Running the file again tops it up as above.
 
