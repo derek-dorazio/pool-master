@@ -1248,18 +1248,19 @@ export class SportEventService {
       const tierSetSlot = tierSetSlotOf(holdingSlots.get(event.id)?.field ?? []);
       return tierSetSlot === undefined ? [] : [[event.id, tierSetSlot]];
     }));
+    const fieldSlotIds = [...holdingSlots.values()].flatMap((holding) => holding.field.map((slot) => slot.id));
     const playerSlotIds = [...holdingSlots.values()].flatMap((holding) => holding.player.map((slot) => slot.id));
-    const [tiers, playerTiers] = await Promise.all([
-      this.deps.sportEvents.countTiers([...holdingSlots.values()].flatMap((holding) => holding.field.map((slot) => slot.id)), TierSetKind.FIELD),
-      // Read only where a slot holds a player set: a league offering no Clutch Card reads nothing more.
-      playerSlotIds.length === 0 ? new Map<string, number>() : this.deps.sportEvents.countTiers(playerSlotIds, TierSetKind.PLAYER),
-    ]);
+    // Both kinds of set are counted in one read, and sized in one more: a player set costs no extra statement.
+    const counts = await this.deps.sportEvents.countTiers([...new Set([...fieldSlotIds, ...playerSlotIds])], [TierSetKind.FIELD, TierSetKind.PLAYER]);
+    const tiers = counts.get(TierSetKind.FIELD) ?? new Map<string, number>();
+    const playerTiers = counts.get(TierSetKind.PLAYER) ?? new Map<string, number>();
     // The tier-set slot is one of the holding slots, so its tiers are already counted; so are the player sets'.
-    const playerSlots = [...holdingSlots.values()].flatMap((holding) => holding.player);
-    const [tierSizes, playerTierSizes] = await Promise.all([
-      this.deps.tiers.tierSizesOfSlots([...tierSetSlots.values()], TierSetKind.FIELD, tiers),
-      playerSlots.length === 0 ? new Map<string, number[]>() : this.deps.tiers.tierSizesOfSlots(playerSlots, TierSetKind.PLAYER, playerTiers),
-    ]);
+    const sizes = await this.deps.tiers.tierSizesOfSets([
+      { setKind: TierSetKind.FIELD, slotIds: [...tierSetSlots.values()].map((slot) => slot.id) },
+      { setKind: TierSetKind.PLAYER, slotIds: playerSlotIds },
+    ], counts);
+    const tierSizes = sizes.get(TierSetKind.FIELD) ?? new Map<string, number[]>();
+    const playerTierSizes = sizes.get(TierSetKind.PLAYER) ?? new Map<string, number[]>();
     return events.map((event) => {
       const holding = holdingSlots.get(event.id) ?? { field: [], player: [] };
       const tierSetSlot = tierSetSlots.get(event.id) ?? null;

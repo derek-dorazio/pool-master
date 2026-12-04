@@ -343,8 +343,11 @@ export interface SportEventRepository {
    * any remain in its first slot's set (#93).
    */
   countUnpricedActiveParticipants(slots: readonly ValuedSlot[]): Promise<Map<string, number>>;
-  /** Tiers in each event slot's set of `setKind` (#2044, #2054), per slot id, for each slot asked about (0 where none). */
-  countTiers(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<Map<string, number>>;
+  /**
+   * Tiers in each event slot's set of each kind asked (#2044, #2054): by set kind, then slot id,
+   * for every kind and slot asked about (0 where none), in one grouped read however many.
+   */
+  countTiers(sportEventSlotIds: readonly string[], setKinds: readonly TierSetKind[]): Promise<Map<TierSetKind, Map<string, number>>>;
   /**
    * The Season slots each event covers (#2004), in play order, for each id asked about (empty
    * where none), in a fixed number of reads however many events. Callers rely on play order:
@@ -582,8 +585,8 @@ export interface SportEventSlotTierRepository {
    * is given.
    */
   replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[], reassignTo?: string): Promise<void>;
-  /** Valuations placed in each tier of these slots' sets of `setKind`, with the tier's slot, in one grouped read; a tier with none is left out. */
-  countValuations(sportEventSlotIds: readonly string[], setKind: TierSetKind): Promise<TierPlacementCount[]>;
+  /** Valuations placed in each tier of these slots' sets of the kinds asked, with the tier's slot and set kind, in one grouped read; a tier with none is left out. */
+  countValuations(sportEventSlotIds: readonly string[], setKinds: readonly TierSetKind[]): Promise<TierPlacementCount[]>;
 }
 
 export type SportEventSlotTierDefinition = Pick<SportEventSlotTier, 'tierKey' | 'tierNumber'>;
@@ -591,6 +594,7 @@ export type SportEventSlotTierDefinition = Pick<SportEventSlotTier, 'tierKey' | 
 /** How many of a slot's field one of its tiers holds. */
 export interface TierPlacementCount {
   sportEventSlotId: string;
+  setKind: TierSetKind;
   sportEventSlotTierId: string;
   count: number;
 }

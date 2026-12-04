@@ -792,7 +792,7 @@ export class InMemorySportEvents {
         && !this.valuationRows.some((valuation) => valuation.sportEventSlotId === slot.id && valuation.sportEventParticipantId === row.id && valuation.price !== null)
       )).length])),
       // The fake keeps team (FIELD) sets only, as its tier reads do.
-      countTiers: async (ids, setKind) => count(ids, (id) => (setKind === TierSetKind.FIELD ? this.tierRows.filter((row) => row.sportEventSlotId === id).length : 0)),
+      countTiers: async (ids, setKinds) => new Map(setKinds.map((setKind) => [setKind, count(ids, (id) => (setKind === TierSetKind.FIELD ? this.tierRows.filter((row) => row.sportEventSlotId === id).length : 0))] as const)),
       findEmptyTierNumbers: async (ids) => new Map(ids.map((id) => [id, this.tierRows
         .filter((tier) => tier.sportEventSlotId === id && !this.valuationRows.some((valuation) => (
           valuation.sportEventSlotTierId === tier.id
@@ -999,9 +999,10 @@ export class InMemorySportEvents {
         }
         this.tierRows = this.tierRows.filter((row) => !removed.has(row.id));
       },
-      countValuations: async (sportEventSlotIds) => this.tierRows
-        .filter((row) => sportEventSlotIds.includes(row.sportEventSlotId))
-        .map((tier) => ({ sportEventSlotId: tier.sportEventSlotId, sportEventSlotTierId: tier.id, count: this.valuationRows.filter((valuation) => valuation.sportEventSlotTierId === tier.id).length }))
+      // The fake keeps team (FIELD) sets only.
+      countValuations: async (sportEventSlotIds, setKinds) => this.tierRows
+        .filter((row) => setKinds.includes(TierSetKind.FIELD) && sportEventSlotIds.includes(row.sportEventSlotId))
+        .map((tier) => ({ sportEventSlotId: tier.sportEventSlotId, setKind: TierSetKind.FIELD, sportEventSlotTierId: tier.id, count: this.valuationRows.filter((valuation) => valuation.sportEventSlotTierId === tier.id).length }))
         .filter(({ count }) => count > 0),
     };
   }

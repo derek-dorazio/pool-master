@@ -202,7 +202,10 @@ describe('SportEventRepository — writes', () => {
     await createTierRows(tiers, tieredSlot.id, TIERS);
     const fixture = await createContestFixture(withTiers.id);
 
-    expect(await events.countTiers([tieredSlot.id, bareSlot.id], TierSetKind.FIELD)).toEqual(new Map([[tieredSlot.id, 2], [bareSlot.id, 0]]));
+    expect(await events.countTiers([tieredSlot.id, bareSlot.id], [TierSetKind.FIELD, TierSetKind.PLAYER])).toEqual(new Map([
+      [TierSetKind.FIELD, new Map([[tieredSlot.id, 2], [bareSlot.id, 0]])],
+      [TierSetKind.PLAYER, new Map([[tieredSlot.id, 0], [bareSlot.id, 0]])],
+    ]));
     expect(await events.countContests([withTiers.id, bare.id])).toEqual(new Map([[withTiers.id, 1], [bare.id, 0]]));
     expect(fixture.contestId).toBeDefined();
   });
@@ -482,7 +485,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     expect(after.map((tier) => [tier.tierKey, tier.tierNumber])).toEqual([['tier-2', 1], ['tier-1', 2]]);
     const [valuation] = await valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
     expect(valuation).toMatchObject({ sportEventSlotTierId: after[0].id, tierOrderIndex: null });
-    expect(await tiers.countValuations([(await slotOf(event)).id], TierSetKind.FIELD)).toEqual([{ sportEventSlotId: (await slotOf(event)).id, sportEventSlotTierId: after[0].id, count: 1 }]);
+    expect(await tiers.countValuations([(await slotOf(event)).id], [TierSetKind.FIELD])).toEqual([{ sportEventSlotId: (await slotOf(event)).id, setKind: TierSetKind.FIELD, sportEventSlotTierId: after[0].id, count: 1 }]);
   });
 
   it('moves a removed tier\'s valuations to a tier added in the same save', async () => {
@@ -538,15 +541,15 @@ describe('SportEventSlotTierRepository and valuations', () => {
     ]);
 
     const countedSlot = await slotOf(event);
-    const { result, statements } = await recordStatements(() => tiers.countValuations([countedSlot.id], TierSetKind.FIELD));
+    const { result, statements } = await recordStatements(() => tiers.countValuations([countedSlot.id], [TierSetKind.FIELD]));
 
-    expect(result).toEqual([{ sportEventSlotId: countedSlot.id, sportEventSlotTierId: tier1.id, count: 2 }]);
+    expect(result).toEqual([{ sportEventSlotId: countedSlot.id, setKind: TierSetKind.FIELD, sportEventSlotTierId: tier1.id, count: 2 }]);
     const otherSlot = await slotOf(other);
-    await expect(tiers.countValuations([countedSlot.id, otherSlot.id], TierSetKind.FIELD)).resolves.toEqual(expect.arrayContaining([
-      { sportEventSlotId: countedSlot.id, sportEventSlotTierId: tier1.id, count: 2 },
-      { sportEventSlotId: otherSlot.id, sportEventSlotTierId: otherTier1.id, count: 1 },
+    await expect(tiers.countValuations([countedSlot.id, otherSlot.id], [TierSetKind.FIELD])).resolves.toEqual(expect.arrayContaining([
+      { sportEventSlotId: countedSlot.id, setKind: TierSetKind.FIELD, sportEventSlotTierId: tier1.id, count: 2 },
+      { sportEventSlotId: otherSlot.id, setKind: TierSetKind.FIELD, sportEventSlotTierId: otherTier1.id, count: 1 },
     ]));
-    await expect(tiers.countValuations([], TierSetKind.FIELD)).resolves.toEqual([]);
+    await expect(tiers.countValuations([], [TierSetKind.FIELD])).resolves.toEqual([]);
     expect(statements).toHaveLength(1);
     expect(statements.map((statement) => statementShape(statement.sql)).join('\n'))
       .not.toContain('FROM "public"."sport_event_slot_participant_valuations" WHERE 1=1');

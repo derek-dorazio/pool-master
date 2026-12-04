@@ -249,18 +249,38 @@ export class SportEventTierService {
    */
   async tierSizesOfSlots(slots: readonly SportEventTierSlot[], setKind: TierSetKind, tierCounts?: ReadonlyMap<string, number>): Promise<Map<string, number[]>> {
     const slotIds = slots.map((slot) => slot.id);
-    const [counted, placed] = await Promise.all([
-      tierCounts ?? this.deps.tiers.findBySlots(slotIds, setKind).then((tiers) => new Map(slotIds.map((slotId) => [slotId, tiers.filter((tier) => tier.sportEventSlotId === slotId).length]))),
-      this.deps.tiers.countValuations(slotIds, setKind),
-    ]);
-    const filledBySlot = new Map<string, number[]>();
-    for (const tier of placed) {
-      filledBySlot.set(tier.sportEventSlotId, [...filledBySlot.get(tier.sportEventSlotId) ?? [], tier.count]);
-    }
-    return new Map(slotIds.map((slotId) => {
-      const filled = filledBySlot.get(slotId) ?? [];
-      const empty = Math.max(0, (counted.get(slotId) ?? 0) - filled.length);
-      return [slotId, [...filled.sort((left, right) => right - left), ...Array.from({ length: empty }, () => 0)]];
+    const counted: ReadonlyMap<string, number> = tierCounts ?? await this.deps.tiers.findBySlots(slotIds, setKind)
+      .then((tiers) => new Map(slotIds.map((slotId) => [slotId, tiers.filter((tier) => tier.sportEventSlotId === slotId).length])));
+    const sizes = await this.tierSizesOfSets([{ setKind, slotIds }], new Map([[setKind, counted]]));
+    return sizes.get(setKind) ?? new Map();
+  }
+
+  /**
+   * `tierSizesOfSlots` for sets of several kinds at once (#2054), with their tiers already counted
+   * (`tierCounts`, by set kind then slot): one grouped count of who is placed, however many slots
+   * and kinds. By set kind, then slot id.
+   */
+  async tierSizesOfSets(
+    sets: ReadonlyArray<{ setKind: TierSetKind; slotIds: readonly string[] }>,
+    tierCounts: ReadonlyMap<TierSetKind, ReadonlyMap<string, number>>,
+  ): Promise<Map<TierSetKind, Map<string, number[]>>> {
+    const asked = sets.filter((set) => set.slotIds.length > 0);
+    const placed = asked.length === 0 ? [] : await this.deps.tiers.countValuations(
+      [...new Set(asked.flatMap((set) => set.slotIds))],
+      asked.map((set) => set.setKind),
+    );
+    return new Map(sets.map(({ setKind, slotIds }) => {
+      const counted = tierCounts.get(setKind);
+      const filledBySlot = new Map<string, number[]>();
+      for (const tier of placed) {
+        if (tier.setKind !== setKind) continue;
+        filledBySlot.set(tier.sportEventSlotId, [...filledBySlot.get(tier.sportEventSlotId) ?? [], tier.count]);
+      }
+      return [setKind, new Map(slotIds.map((slotId) => {
+        const filled = filledBySlot.get(slotId) ?? [];
+        const empty = Math.max(0, (counted?.get(slotId) ?? 0) - filled.length);
+        return [slotId, [...filled.sort((left, right) => right - left), ...Array.from({ length: empty }, () => 0)]];
+      }))];
     }));
   }
 
@@ -456,7 +476,7 @@ export class SportEventTierService {
     }
     const [existing, counts, valuations] = await Promise.all([
       this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD),
-      this.deps.tiers.countValuations([slot.id], TierSetKind.FIELD),
+      this.deps.tiers.countValuations([slot.id], [TierSetKind.FIELD]),
       this.deps.valuations.findBySlot(slot.id, TierSetKind.FIELD),
     ]);
     const placedIn = new Map(counts.map((tier) => [tier.sportEventSlotTierId, tier.count]));
