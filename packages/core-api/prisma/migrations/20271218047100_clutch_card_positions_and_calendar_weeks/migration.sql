@@ -1,4 +1,7 @@
--- Clutch Card positions (#2030, slice 26.4): every league with a Clutch Card template gets its
+-- Clutch Card positions (#2030, slice 26.4), the calendar-week anchor and the NCAA basketball
+-- regular seasons (#2142).
+--
+-- 1. Positions: every league with a Clutch Card template gets its
 -- playing positions, Derek's approved baselines (2026-12-03) and BALLDONTLIE's position codes.
 --
 -- Leagues by id: NCAAF 37b259d2-…, NBA 09f45f12-…, WNBA 15d608a9-…, NCAA men's basketball
@@ -97,3 +100,50 @@ JOIN "sport_league_positions" pos ON pos."sport_league_id" = c.sport_league_id::
 JOIN "sport_league_provider_mappings" m ON m."sport_league_id" = pos."sport_league_id"
 JOIN "provider_leagues" pl ON pl."id" = m."provider_league_id"
   AND pl."provider_id" = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11';
+
+-- The calendar-week anchor (#2142): a Season competition's first game, as the provider lists it,
+-- read once after that game is completed. The one global week rule dates its CALENDAR_WEEK slots
+-- from it; nothing stores the week dates.
+ALTER TABLE "sport_league_season_competitions" ADD COLUMN "first_game_at" TIMESTAMPTZ;
+
+-- NCAA men's (4d18eb42-…) and women's (ec248e1f-…) basketball regular seasons, as the NBA's, NHL's,
+-- MLB's and WNBA's are: one WEEK slot definition per calendar week of the REGULAR competition, its
+-- Season slot in every Season, and a CALENDAR_WEEK mapping on the league's BALLDONTLIE mapping. No
+-- template lists them (no regular-season contests outside football, Derek 2026-11-26): their events
+-- exist only for player ratings' windows (#2030, 26.4).
+--
+-- 18 weeks: Week 1 is the week of the first Monday in November, when the season opens, so Week 18
+-- ends between Mar 1 and Mar 13, before the conference tournaments' windows and the NCAA
+-- Tournament. The last regular week must end before the league's first postseason or conference
+-- tournament window (a reference-data test). The women's `/games` marks no postseason, so for its
+-- games that bound is the only thing that keeps a tournament game out of a week.
+INSERT INTO "sport_league_competition_slots" (
+  "sport_league_id", "sport_league_competition_id", "key", "slot_kind", "week_number", "name", "awards_trophy",
+  "squares_eligible", "series_format", "series_games", "pairing", "match_format", "can_end_tied", "period_unit",
+  "period_count", "is_neutral_site", "updated_at")
+SELECT c."sport_league_id", c."id", 'WEEK_' || w.n, 'WEEK', w.n, NULL, false, false, 'SINGLE_GAME', 1, 'FIXED', 'HEAD_TO_HEAD',
+  false, l.period_unit::"PrismaPeriodUnit", l.period_count, false, now()
+FROM (VALUES
+  ('4d18eb42-0049-425e-a8f2-2122324123fc', 'HALF', 2),
+  ('ec248e1f-4468-4ecf-a9cf-51e02eebbf46', 'QUARTER', 4)
+) AS l(sport_league_id, period_unit, period_count)
+JOIN "sport_league_competitions" c ON c."sport_league_id" = l.sport_league_id::uuid AND c."code" = 'REGULAR'
+CROSS JOIN generate_series(1, 18) AS w(n);
+
+INSERT INTO "sport_league_season_competition_slots" (
+  "sport_league_id", "sport_league_season_id", "sport_league_season_competition_id", "sport_league_competition_slot_id",
+  "status", "series_format", "series_games", "pairing", "is_test_data", "updated_at")
+SELECT s."sport_league_id", sc."sport_league_season_id", sc."id", s."id", 'SCHEDULED', s."series_format", s."series_games", s."pairing", false, now()
+FROM "sport_league_competition_slots" s
+JOIN "sport_league_season_competitions" sc ON sc."sport_league_competition_id" = s."sport_league_competition_id"
+WHERE s."sport_league_id" IN ('4d18eb42-0049-425e-a8f2-2122324123fc', 'ec248e1f-4468-4ecf-a9cf-51e02eebbf46')
+  AND s."slot_kind" = 'WEEK';
+
+INSERT INTO "sport_league_competition_slot_provider_mappings" (
+  "sport_league_id", "sport_league_competition_slot_id", "sport_league_provider_mapping_id", "match_type", "updated_at")
+SELECT s."sport_league_id", s."id", m."id", 'CALENDAR_WEEK', now()
+FROM "sport_league_competition_slots" s
+JOIN "sport_league_provider_mappings" m ON m."sport_league_id" = s."sport_league_id"
+JOIN "provider_leagues" pl ON pl."id" = m."provider_league_id" AND pl."provider_id" = '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11'
+WHERE s."sport_league_id" IN ('4d18eb42-0049-425e-a8f2-2122324123fc', 'ec248e1f-4468-4ecf-a9cf-51e02eebbf46')
+  AND s."slot_kind" = 'WEEK';
