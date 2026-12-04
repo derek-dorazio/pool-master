@@ -89,6 +89,14 @@ export interface SportDataProvider {
    * are named as for `getRoster`; a league whose reader reads no regular season answers none, as a
    * provider with no `getRegularSeasonGames` does. Errors as the events read.
    */
+  /**
+   * Every game of one provider league's Season, of every season type (#2032): what a provider
+   * switch matches the league's Games against. The league and season are named as for `getRoster`;
+   * a provider with no `getSeasonGames` answers none, so a re-map onto it matches no Game. Errors
+   * as the events read.
+   */
+  getSeasonGames?(sport: Sport, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderSeasonGame[]>;
+
   getRegularSeasonGames?(sport: Sport, span: ProviderDateSpan, options: Required<Pick<ProviderEventListOptions, 'providerLeagueCode' | 'providerSeasonId'>>): Promise<ProviderRegularSeasonGame[]>;
 
   /**
@@ -257,6 +265,17 @@ export interface ProviderOwnEvent extends SportEventCommon {
  * is completed, and its two teams by their feed ids (home first). The first-game read reads its
  * start; a rating window's week reads place it in its CALENDAR_WEEK slot.
  */
+/**
+ * One game of a provider league's Season, for a provider switch's re-map (#2032): its id, the id of
+ * the event its events read lists it under, its start, and its two teams' ids at the provider.
+ */
+export interface ProviderSeasonGame {
+  providerGameId: string;
+  providerEventId: string;
+  startsAt: Date;
+  teams: readonly [home: string, away: string];
+}
+
 export interface ProviderRegularSeasonGame {
   providerGameId: string;
   startsAt: Date;
