@@ -541,7 +541,6 @@ export class PrismaSportEventRepository implements SportEventRepository {
         ...(updates.startDate !== undefined && { startDate: updates.startDate }),
         ...(updates.endDate !== undefined && { endDate: updates.endDate }),
         ...(updates.autoLifecycleEnabled !== undefined && { autoLifecycleEnabled: updates.autoLifecycleEnabled }),
-        ...(updates.status !== undefined && { status: updates.status }),
       },
       include: SPORT_EVENT_INCLUDE,
     });

@@ -1010,10 +1010,10 @@ A public page for one event a fan would name, Championship Weekend at
 curated grouping: the page names one slot definition of one sport league (#2010, #2050), and its
 `EventPageOffer` rows carry only the page and a contest template of that league (the template
 holds the coverage), with a sort order and one
-primary offer, whose edition heads the page (at most one per page, by a partial unique index). Unique on `(sport, urlSegment)`; the URL segment is
-stored and checked by the table against `isUrlSegment` (#2042). Its address is
-`/play/<the sport's urlSegment>/<its urlSegment>`: the sport's segment is the `sports` row's,
-read through the page's foreign key to its sport, and the API returns the whole `path`. Migration-seeded reference data like the
+primary offer, whose edition heads the page (at most one per page, by a partial unique index). The URL segment is
+unique site-wide (#2414), stored and checked by the table against `isUrlSegment` (#2042). Its address is
+`/play/<the sport's urlSegment>/<its urlSegment>`: the page's sport is its sport league's, and the
+sport's segment is read through the page's sport league to its `sports` row; the API returns the whole `path`. Migration-seeded reference data like the
 templates: there is no write operation. A retired page has `isActive` false and an optional
 `redirectToPageId`.
 

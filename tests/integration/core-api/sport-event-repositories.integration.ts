@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, CompetitionFormat, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import {
   PrismaFieldGameRepository,
@@ -43,6 +43,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
 import { newScoringConfigurationId, newScoringConfigurationIds } from '../../support/scoring-configuration';
+import { moveEventStatus } from '../../support/sport-event-status';
 
 // The event-core write ports and the FIELD Game port (#236, #2008) against real Postgres:
 // what each write leaves in the tables, that "all or none" is all or none, and that
@@ -231,9 +232,9 @@ describe('SportEventRepository — writes', () => {
     const { events } = repos();
     const scheduled = await createEvent('Scheduled');
     const inProgress = await createEvent('In Progress');
-    await events.update(inProgress.id, { status: 'IN_PROGRESS' });
+    await moveEventStatus(events, inProgress.id, SportEventStatus.IN_PROGRESS);
     const completed = await createEvent('Completed');
-    await events.update(completed.id, { status: 'COMPLETED' });
+    await moveEventStatus(events, completed.id, SportEventStatus.COMPLETED);
     const manualOverride = await createEvent('Manual Override');
     await events.update(manualOverride.id, { autoLifecycleEnabled: false });
     const linked = await createEvent('Linked');
