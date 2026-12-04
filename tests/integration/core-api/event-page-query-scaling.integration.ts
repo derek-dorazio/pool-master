@@ -96,7 +96,7 @@ async function seedPage(offers: number, displayOrder: number, first = 0) {
   const sportLeagueCompetitionSlotId = await keyedSlotDefinitionId(prisma, sportLeagueId, `${SYNCED_SLOT_KEY_PREFIX}SCALING_${suffix}`.toUpperCase(), { squaresEligible: true });
   await putEventInSlot(prisma, event.id, sportLeagueCompetitionSlotId);
   const page = await prisma.eventPage.create({
-    data: { sport: Sport.FOOTBALL, urlSegment: `${URL_SEGMENT_PREFIX}-${suffix}`, displayOrder, sportLeagueId, sportLeagueCompetitionSlotId },
+    data: { urlSegment: `${URL_SEGMENT_PREFIX}-${suffix}`, displayOrder, sportLeagueId, sportLeagueCompetitionSlotId },
   });
   for (let sortOrder = 1; sortOrder <= offers; sortOrder += 1) {
     const { templateId } = kinds[(first + sortOrder - 1) % kinds.length];
