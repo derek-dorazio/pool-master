@@ -150,7 +150,7 @@ describe('ProviderGameSlateService', () => {
     const gameOne = expectDefined(first.games.find((each) => each.gameNumber === 1));
     await store.gameRepo().applySync({
       providerCode: 'BALLDONTLIE',
-      created: [{ id: 'game-two', sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: gameOne.isNeutralSite }],
+      created: [{ id: 'game-two', sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: gameOne.isNeutralSite, scheduledDate: null }],
       mapped: [], moved: [], scores: [], periods: [],
     });
 

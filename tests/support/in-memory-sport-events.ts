@@ -1178,13 +1178,16 @@ export class InMemorySportEvents {
         for (const game of created) {
           const match = this.matchRows.find((row) => row.id === game.sportEventRoundMatchId);
           if (!match) throw new Error('unknown match');
-          this.putGame(match, stamp({ ...game, scheduledDate: null, status: MatchStatus.SCHEDULED, completedAt: null, movedToGameId: null, lastProviderNotificationAt: null, sideResults: [] }));
+          this.putGame(match, stamp({ ...game, status: MatchStatus.SCHEDULED, completedAt: null, movedToGameId: null, lastProviderNotificationAt: null, sideResults: [] }));
         }
         const ids = new Set(maps.map((each) => each.externalId));
         const games = new Set(maps.map((each) => each.sportEventRoundMatchGameId));
         this.gameMappings = [
           ...this.gameMappings.filter((mapping) => mapping.providerCode !== providerCode || (!ids.has(mapping.externalId) && !games.has(mapping.sportEventRoundMatchGameId))),
-          ...maps.map((each) => ({ ...each, providerCode })),
+          ...maps.map((each) => {
+            if (providerCode === null) throw new Error('A Game sync that maps provider ids names its provider.');
+            return { ...each, providerCode };
+          }),
         ];
         for (const { id, movedToGameId } of moved) {
           const { match, game } = this.requireGame(id);

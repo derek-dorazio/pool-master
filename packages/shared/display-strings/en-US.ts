@@ -1413,6 +1413,7 @@ export const enUS = {
     SYSTEM_EMAIL_RATE_LIMITED: 'Too many emails. Wait a minute and try again.',
     TEST_PARTICIPANT_FEED_ID: 'A test participant never has a feed id.',
     TEST_PARTICIPANT_NOT_ON_TEST_SLOT: 'A test participant can only join the field of a test event.',
+    TEST_SERIES_GAME_INVALID: 'That game of the series cannot be written this way.',
     TEST_SLOT_ENDS_BEFORE_START: 'A test slot must end after it starts.',
     TEST_SLOT_LABEL_TAKEN: 'This Season already has a test slot with that label for that slot.',
     TIEBREAKER_GAME_NOT_ELIGIBLE: 'That game cannot be the tiebreaker: it is cancelled, moved or has no start time yet.',

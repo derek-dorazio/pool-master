@@ -1,0 +1,90 @@
+/**
+ * A test event's series Games (#2031, slice 27.2b): a root admin's write of one Game of a best-of
+ * series or a two-legged tie on a test event, the way test data gives a series its Games. A test
+ * event's match gets its Game 1 when its bracket loads, and the match result route completes the
+ * whole match, so Games 2 onward had no writer but the feed's. Each Game goes through the feed's
+ * own Game write (`SportEventRoundMatchGameRepository.applySync`), with no provider id, and says
+ * what a fed Game says: a Game made changes its event's Games, and a decided Game is decided for
+ * the boards and contests that wait on it. One writer per Game: a single-game match's Game 1 is
+ * the match result route's, so this write refuses it; and the series' result stays that route's,
+ * never worked out from the Games. A real event's Games come from its feed alone (ADR 0013): the
+ * route checks first that the event is a test event (`SportEventService.requireTestEvent`).
+ */
+import { randomUUID } from 'node:crypto';
+import { MatchStatus } from '@poolmaster/shared/domain';
+import type { SportEventRoundMatchGameRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
+import type { TestSeriesGameRequest, TestSeriesGameResponse } from '@poolmaster/shared/dto';
+import { combineJobsForWrite } from '../background-jobs/background-job-queue';
+import { DomainEventType, type DomainEvents } from '../domain-events';
+import { SportEventError } from './errors';
+
+interface TestSeriesGameServiceDeps {
+  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
+  games: Pick<SportEventRoundMatchGameRepository, 'applySync'>;
+  domainEvents: Pick<DomainEvents, 'collect'>;
+  now?: () => Date;
+}
+
+export class TestSeriesGameService {
+  constructor(private readonly deps: TestSeriesGameServiceDeps) {}
+
+  /**
+   * Creates the series' Game of `gameNumber`, or corrects it, with the time, status and scores
+   * sent. 404 BRACKET_MATCH_NOT_FOUND for a match not in the event; 422 TEST_SERIES_GAME_INVALID
+   * for a single-game match, a game number past the slot's series length, a Game whose one before
+   * it is not there yet, a completion time sent with any status but COMPLETED or missing with it,
+   * a side that is not the match's, or a new time for a Game already made.
+   */
+  async write(input: { sportEventId: string; roundNumber: number; matchNumber: number; gameNumber: number; body: TestSeriesGameRequest }): Promise<TestSeriesGameResponse> {
+    const { sportEventId, roundNumber, matchNumber, gameNumber, body } = input;
+    const match = (await this.deps.matches.findBySportEvent(sportEventId)).find((each) => each.roundNumber === roundNumber && each.matchNumber === matchNumber);
+    if (match === undefined) throw new SportEventError(`Event ${sportEventId} has no match ${String(matchNumber)} in round ${String(roundNumber)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    const refuse = (why: string) => new SportEventError(`Game ${String(gameNumber)} of round ${String(roundNumber)} match ${String(matchNumber)}: ${why}`, 'TEST_SERIES_GAME_INVALID', 422);
+    const { seriesGames } = match.slot;
+    if (seriesGames === 1) throw refuse('the match is a single game, whose result route writes its Game 1.');
+    if (gameNumber > seriesGames) throw refuse(`the series is at most ${String(seriesGames)} games.`);
+    const stored = match.games.find((game) => game.gameNumber === gameNumber);
+    const before = match.games.find((game) => game.gameNumber === gameNumber - 1);
+    if (stored === undefined && before === undefined) throw refuse(`game ${String(gameNumber - 1)} is not there yet.`);
+    const completed = body.status === MatchStatus.COMPLETED;
+    if (completed !== (body.completedAt !== null)) throw refuse('a completion time goes with a COMPLETED Game, and only with one.');
+    const sideNumbers = new Set(match.sides.map((side) => side.sideNumber));
+    if (new Set(body.sides.map((side) => side.sideNumber)).size !== body.sides.length || body.sides.some((side) => !sideNumbers.has(side.sideNumber))) {
+      throw refuse('each of the match\'s sides goes once.');
+    }
+    const scheduledDate = new Date(body.scheduledAt);
+    if (stored !== undefined && stored.scheduledDate?.getTime() !== scheduledDate.getTime()) throw refuse('its time was set when it was made.');
+
+    // A new Game plays in its match's slot, at its match's site, as the Game before it, as the feed's do.
+    const gameId = stored?.id ?? randomUUID();
+    const created = stored === undefined && before !== undefined
+      ? [{ id: gameId, sportEventId, sportEventRoundMatchId: match.id, sportEventSlotId: before.sportEventSlotId, gameNumber, isNeutralSite: before.isNeutralSite, scheduledDate }]
+      : [];
+    const decidedAt = this.deps.now?.() ?? new Date();
+    const followUps = combineJobsForWrite(...await Promise.all([
+      ...(created.length > 0 ? [this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_GAMES_CHANGED, sportEventId })] : []),
+      ...(completed
+        ? [
+          this.deps.domainEvents.collect({ type: DomainEventType.GAME_DECIDED, sportEventId, sportEventRoundMatchId: match.id, decidedAt }),
+          this.deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt }),
+        ]
+        : []),
+    ]));
+    await this.deps.games.applySync({
+      providerCode: null,
+      created,
+      mapped: [],
+      moved: [],
+      scores: [{
+        id: gameId,
+        sportEventRoundMatchId: match.id,
+        status: body.status,
+        completedAt: body.completedAt === null ? null : new Date(body.completedAt),
+        sides: body.sides.map(({ sideNumber, score, homeAway }) => ({ sideNumber, score, homeAway, shootoutScore: null })),
+      }],
+      periods: [],
+    }, followUps.jobs);
+    followUps.queued();
+    return { sportEventRoundMatchGameId: gameId, created: stored === undefined };
+  }
+}
