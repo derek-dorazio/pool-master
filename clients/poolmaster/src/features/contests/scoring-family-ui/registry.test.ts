@@ -117,26 +117,26 @@ describe('SCORING_FAMILY_UI', () => {
 
 describe('stroke-play leaderboard', () => {
   it('heads golf\'s columns after the total with Thr, then R1, R2 for each round on the board', () => {
-    const board = strokePlayUi.leaderboard(golfLeaderboard, golf);
+    const board = strokePlayUi.leaderboard(golfLeaderboard, Sport.GOLF);
 
     expect(board.detailColumns.map((column) => column.label)).toEqual(['Thr', 'R1', 'R2']);
   });
 
   it('reads each round column\'s heading from the display strings\' short form for a numbered round', () => {
-    const board = strokePlayUi.leaderboard(golfLeaderboard, golf);
+    const board = strokePlayUi.leaderboard(golfLeaderboard, Sport.GOLF);
 
     expect(board.detailColumns.slice(1).map((column) => column.label)).toEqual([1, 2].map((n) => displayString('word.roundNumber', { n }, undefined, { form: 'short' })));
   });
 
   it('formats the entry and pick totals against par through the scoring definition', () => {
-    const board = strokePlayUi.leaderboard(golfLeaderboard, golf);
+    const board = strokePlayUi.leaderboard(golfLeaderboard, Sport.GOLF);
 
     expect(buildLeaderboardView(golfLeaderboard).entries[0].total).toBe('+16');
     expect(board.pickDetail('entry-1', unplayedPick, cutGolfer).total).toBe('+16');
   });
 
   it('shows the contest\'s unplayed-round score against par in an unplayed round and names that round by its number, as its column header does', () => {
-    const board = strokePlayUi.leaderboard(golfLeaderboard, golf);
+    const board = strokePlayUi.leaderboard(golfLeaderboard, Sport.GOLF);
 
     const [, firstRound] = board.pickDetail('entry-1', unplayedPick, cutGolfer).detailCells;
 
@@ -145,9 +145,9 @@ describe('stroke-play leaderboard', () => {
   });
 
   it('explains the unplayed rounds in a footnote only when a pick on the board has an unplayed round', () => {
-    expect(strokePlayUi.leaderboard(golfLeaderboard, golf).footnote?.testId)
+    expect(strokePlayUi.leaderboard(golfLeaderboard, Sport.GOLF).footnote?.testId)
       .toBe('contest-leaderboard-unplayed-note');
-    expect(strokePlayUi.leaderboard({ ...golfLeaderboard, entries: [] }, golf).footnote).toBeNull();
+    expect(strokePlayUi.leaderboard({ ...golfLeaderboard, entries: [] }, Sport.GOLF).footnote).toBeNull();
   });
 });
 
@@ -164,7 +164,7 @@ describe('composite-total leaderboard', () => {
   };
 
   it('heads one Games column after the total and shows a player\'s points and how many covered Games have scored them', () => {
-    const board = compositeTotalUi.leaderboard(clutchLeaderboard, golf);
+    const board = compositeTotalUi.leaderboard(clutchLeaderboard, Sport.GOLF);
 
     const detail = board.pickDetail('entry-1', scoredPick, player);
 
@@ -175,7 +175,7 @@ describe('composite-total leaderboard', () => {
   });
 
   it('shows a dash for a player no covered Game has scored yet, and for a pick with no composite score', () => {
-    const board = compositeTotalUi.leaderboard(clutchLeaderboard, golf);
+    const board = compositeTotalUi.leaderboard(clutchLeaderboard, Sport.GOLF);
 
     const unscored = board.pickDetail('entry-1', { ...scoredPick, composite: { points: null, gameCount: 0, stats: [] } }, player);
     const missing = board.pickDetail('entry-1', { ...scoredPick, composite: null }, player);
@@ -187,7 +187,7 @@ describe('composite-total leaderboard', () => {
   });
 
   it('gives a player\'s stat line under the name in the profile\'s order, each value with its points to a tenth, and none before a covered Game is played', () => {
-    const board = compositeTotalUi.leaderboard(clutchLeaderboard, golf);
+    const board = compositeTotalUi.leaderboard(clutchLeaderboard, Sport.GOLF);
     const stats = [{ stat: 'PASSING_TOUCHDOWNS', value: 2, points: 12 }, { stat: 'PASSING_YARDS', value: 290, points: 11.6000001 }] as const;
 
     const played = board.pickDetail('entry-1', { ...scoredPick, composite: { points: 23, gameCount: 1, stats: [...stats] } }, player);

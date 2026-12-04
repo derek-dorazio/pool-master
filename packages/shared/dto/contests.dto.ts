@@ -268,13 +268,13 @@ export const ContestLeaderboardResponseSchema = z.object({
   contestId: z.string().describe('Contest whose leaderboard was requested.'),
   sportEventId: z.string().describe('The event whose field and picks are shown: the one asked for, else the contest\'s latest event whose picks are revealed.'),
   sport: z.enum(Sport).describe(
-    'Sport of the event the contest runs on. A client resolves it through the shared sport registry to the scoring family and vocabulary it renders the leaderboard with.',
+    'Sport of the event the contest runs on. A client reads the sport\'s words ("golfer", "round") by it.',
   ),
   participantType: z.enum(ParticipantType).describe('Who competes in the shown event, from its sport league. A client reads the event\'s definition from the sport and these two.'),
   scoringFamily: z.enum(ScoringFamily).describe('How the shown event is scored, from its sport league.'),
   boardLayout: z.enum(BoardLayout).describe('How a client lays out the board (#2020), set by the API from the shown event\'s scoring family: FIELD ranks the event\'s field by its scores; MATCHUPS shows each picked team\'s games. A contest scored by composite total (a Clutch Card) picks players, so its board is FIELD whatever the event\'s family.'),
   scoringDefinitionId: ParticipantScoringDefinitionIdSchema.describe(
-    'The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; the id keys the client\'s own PARTICIPANT_SCORING_DEFINITIONS to render scores and rounds.',
+    'The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; a client passes the id to the shared score formatters to render scores and rounds.',
   ),
   countingRule: ContestCountingRuleDtoSchema,
   upsetBonus: z.boolean().describe('Whether the contest scores an upset bonus (#1748): a knockout contest whose bonus rule is on, so a client shows each pick\'s bonus in its own column even before any team has earned one. False for every other contest.'),

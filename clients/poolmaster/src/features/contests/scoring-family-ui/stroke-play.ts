@@ -1,14 +1,15 @@
 /**
  * Stroke play's leaderboard (golf): THR, then one column per round, with every score rendered
- * through stroke play's participant scoring definition. `PARTICIPANT_SCORING_DEFINITIONS` owns
- * how a score reads — `format` for a total, `formatRound` for the strokes-once-complete /
- * to-par-while-in-progress round rule (#248) — and this module calls those; it never
- * reimplements them. What an unplayed round scores (#478) is the contest's setting, read off the
+ * through the contest's participant scoring definition, the response's `scoringDefinitionId`.
+ * The shared formatters own how a score reads (`formatParticipantScore` for a total,
+ * `formatParticipantRoundScore` for the strokes-once-complete / to-par-while-in-progress round
+ * rule, #248), and this module calls those; it never reimplements them. What an unplayed round scores (#478) is the contest's setting, read off the
  * leaderboard response.
  */
 
 import {
-  PARTICIPANT_SCORING_DEFINITIONS,
+  formatParticipantRoundScore,
+  formatParticipantScore,
   ParticipantStandingStatus,
 } from '@poolmaster/shared/domain';
 import { displayString, enumLabel, sportWord, type SportWordSource } from '@poolmaster/shared/display-strings';
@@ -54,8 +55,8 @@ export function formatThru(participant: SportEventParticipantDto, sport: SportWo
 
 export const strokePlayUi: ScoringFamilyUi = {
   leaderboard(response, sport) {
-    // Stroke play has one scoring definition: golf's total relative to par.
-    const definition = PARTICIPANT_SCORING_DEFINITIONS.STROKES_TO_PAR_TOTAL;
+    // The contest's scoring definition, as the API names it.
+    const { scoringDefinitionId } = response;
     // A withdrawn golfer's unplayed rounds can fall on rounds nobody has played yet, so those get
     // columns too.
     const unplayedRoundNumbers = response.entries.flatMap((entry) =>
@@ -67,7 +68,7 @@ export const strokePlayUi: ScoringFamilyUi = {
       ...unplayedRoundNumbers,
     ])].sort((left, right) => left - right);
     // What each unplayed round counts as, against par: the contest's setting (#478).
-    const unplayedCell = response.unplayedRoundToPar === null ? null : definition.format(response.unplayedRoundToPar);
+    const unplayedCell = response.unplayedRoundToPar === null ? null : formatParticipantScore(scoringDefinitionId, response.unplayedRoundToPar);
 
     return {
       detailColumns: [
@@ -112,7 +113,7 @@ export const strokePlayUi: ScoringFamilyUi = {
           return {
             ...cell,
             text: round?.golf
-              ? definition.formatRound({
+              ? formatParticipantRoundScore(scoringDefinitionId, {
                 status: round.status,
                 strokes: round.golf.strokes,
                 scoreToPar: round.golf.scoreToPar,
@@ -121,7 +122,7 @@ export const strokePlayUi: ScoringFamilyUi = {
           };
         });
         return {
-          total: contestScore === null ? null : definition.format(contestScore),
+          total: contestScore === null ? null : formatParticipantScore(scoringDefinitionId, contestScore),
           detailCells: [
             {
               key: 'thru',

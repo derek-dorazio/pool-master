@@ -1,4 +1,4 @@
-import { ContestFormat, ContestStatus, type ContestScoringRequest, eventSportDefinition, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
+import { ContestFormat, ContestStatus, type ContestScoringRequest, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
 import { Lock } from 'lucide-react';
@@ -109,7 +109,7 @@ function EditContestForm({
   const tierCount = firstEvent?.effectiveTiers.length ?? 0;
   // The API's bounds on the rules (#2107): the contest's limits and its first event's tiers' choices.
   const bounds: ContestRulesBounds = { limits: managedContest.rulesLimits, tieredRosterChoices: firstEvent?.tieredRosterChoices ?? [] };
-  const { participant } = sportVocabulary(eventSportDefinition(event));
+  const { participant } = sportVocabulary(event);
   const { contestType } = configuration;
   // The cap the API reads from the contest's first covered slot (#2050); null for any other contest.
   const { salaryCap } = managedContest;
@@ -284,7 +284,7 @@ function EditContestForm({
             }}
             scoresPicks={contest.contestFormat === ContestFormat.PREDICTION}
             values={values}
-            vocabulary={sportVocabulary(eventSportDefinition(event))}
+            vocabulary={sportVocabulary(event)}
           />
         ) : null}
       </FormSection>

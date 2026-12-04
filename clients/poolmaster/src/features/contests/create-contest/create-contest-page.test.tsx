@@ -732,6 +732,20 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(screen.getByTestId('contest-sport-GOLF')).toBeInTheDocument();
   });
 
+  it('starts on the first sport on offer in the order the API lists the sports, not on a sport the web picks', async () => {
+    primeCommonMocks();
+    const sports = everySportContestTypes();
+    listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: ACTIVE_LEAGUE_IN_EVERY_SPORT, sports: [
+      ...sports.filter((entry) => entry.sport === 'FOOTBALL'),
+      ...sports.filter((entry) => entry.sport !== 'FOOTBALL'),
+    ] } });
+    renderCreateContestPage();
+
+    const sportsAsked = () => (listEventsMock.mock.calls as Array<[{ query: { sport: string } }]>).map(([options]) => options.query.sport);
+    await waitFor(() => expect(sportsAsked()).toContain('FOOTBALL'));
+    expect(sportsAsked()).not.toContain('GOLF');
+  });
+
   it('offers only the formats the chosen event\'s own league offers, never one only another league of the sport offers', async () => {
     const nbaTiered = { ...basketballPresets()[0], id: '80300000-0000-4000-8000-000000000009', sportLeagueId: 'nba', contestType: 'TIERED', contestFormat: 'ROSTER', templateKey: 'nba-tiered', name: 'NBA TIERED', configuration: { contestType: 'TIERED', maxEntriesPerSquad: 1, picksPerTier: 1, countedScores: 2 } };
     primeBasketballMocks(

@@ -19663,7 +19663,7 @@ export interface components {
             /** @description The event whose field and picks are shown: the one asked for, else the contest's latest event whose picks are revealed. */
             sportEventId: string;
             /**
-             * @description Sport of the event the contest runs on. A client resolves it through the shared sport registry to the scoring family and vocabulary it renders the leaderboard with.
+             * @description Sport of the event the contest runs on. A client reads the sport's words ("golfer", "round") by it.
              * @enum {string}
              */
             sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
@@ -19683,7 +19683,7 @@ export interface components {
              */
             boardLayout: "FIELD" | "MATCHUPS";
             /**
-             * @description The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; the id keys the client's own PARTICIPANT_SCORING_DEFINITIONS to render scores and rounds.
+             * @description The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; a client passes the id to the shared score formatters to render scores and rounds.
              * @enum {string}
              */
             scoringDefinitionId: "STROKES_TO_PAR_TOTAL" | "FINISH_POSITION_POINTS" | "KNOCKOUT_ROUND_POINTS" | "COMPOSITE_TOTAL";
@@ -27470,6 +27470,8 @@ export interface components {
             contestStatus: "DRAFT" | "OPEN" | "ACTIVE" | "COMPLETED";
             /** @description How many boxes one entry may claim. */
             maxSquaresPerEntry: number;
+            /** @description How many rows the grid has, and how many columns: one for each last digit. A client draws the grid from it. */
+            gridSize: number;
             /** @description The periods the game is played in, its slot's (four quarters, or two halves in men's college basketball): a scoring moment ends each period, the last being the final score. */
             periods: {
                 /**

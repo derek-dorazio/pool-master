@@ -47052,7 +47052,7 @@
               "SOCCER",
               "TENNIS"
             ],
-            "description": "Sport of the event the contest runs on. A client resolves it through the shared sport registry to the scoring family and vocabulary it renders the leaderboard with."
+            "description": "Sport of the event the contest runs on. A client reads the sport's words (\"golfer\", \"round\") by it."
           },
           "participantType": {
             "type": "string",
@@ -47087,7 +47087,7 @@
               "KNOCKOUT_ROUND_POINTS",
               "COMPOSITE_TOTAL"
             ],
-            "description": "The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; the id keys the client's own PARTICIPANT_SCORING_DEFINITIONS to render scores and rounds."
+            "description": "The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; a client passes the id to the shared score formatters to render scores and rounds."
           },
           "countingRule": {
             "type": "object",
@@ -70265,6 +70265,12 @@
             "maximum": 100,
             "description": "How many boxes one entry may claim."
           },
+          "gridSize": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "How many rows the grid has, and how many columns: one for each last digit. A client draws the grid from it."
+          },
           "periods": {
             "type": "object",
             "properties": {
@@ -71073,6 +71079,7 @@
           "contestId",
           "contestStatus",
           "maxSquaresPerEntry",
+          "gridSize",
           "periods",
           "game",
           "sportEventRoundMatchGameId",

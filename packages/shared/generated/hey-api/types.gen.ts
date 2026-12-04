@@ -20605,7 +20605,7 @@ export type ContestLeaderboardResponse = {
      */
     sportEventId: string;
     /**
-     * Sport of the event the contest runs on. A client resolves it through the shared sport registry to the scoring family and vocabulary it renders the leaderboard with.
+     * Sport of the event the contest runs on. A client reads the sport's words ("golfer", "round") by it.
      */
     sport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS';
     /**
@@ -20621,7 +20621,7 @@ export type ContestLeaderboardResponse = {
      */
     boardLayout: 'FIELD' | 'MATCHUPS';
     /**
-     * The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; the id keys the client's own PARTICIPANT_SCORING_DEFINITIONS to render scores and rounds.
+     * The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; a client passes the id to the shared score formatters to render scores and rounds.
      */
     scoringDefinitionId: 'STROKES_TO_PAR_TOTAL' | 'FINISH_POSITION_POINTS' | 'KNOCKOUT_ROUND_POINTS' | 'COMPOSITE_TOTAL';
     /**
@@ -31498,6 +31498,10 @@ export type SquaresBoardResponse = {
      * How many boxes one entry may claim.
      */
     maxSquaresPerEntry: number;
+    /**
+     * How many rows the grid has, and how many columns: one for each last digit. A client draws the grid from it.
+     */
+    gridSize: number;
     /**
      * The periods the game is played in, its slot's (four quarters, or two halves in men's college basketball): a scoring moment ends each period, the last being the final score.
      */

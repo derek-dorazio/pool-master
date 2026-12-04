@@ -4,6 +4,7 @@ import {
   ContestRulesRequestSchema,
   ContestScoringSettingsSchema,
   FinishPositionPointsSettingsSchema,
+  formatParticipantRoundScore,
   KnockoutRoundPointsSettingsSchema,
   PARTICIPANT_SCORING_DEFINITIONS,
   PARTICIPANT_SCORING_SETTINGS_SCHEMAS,
@@ -50,6 +51,14 @@ describe('participant scoring definitions', () => {
     it('renders a round that ended short of its last hole (a withdrawal or a disqualification) against par', () => {
       expect(formatRound({ status: 'DID_NOT_FINISH', strokes: 40, scoreToPar: 1 })).toBe('+1');
       expect(formatRound({ status: 'DISQUALIFIED', strokes: 78, scoreToPar: 6 })).toBe('+6');
+    });
+  });
+
+  describe('formatParticipantRoundScore', () => {
+    it('reads a round by the definition the API names: golf\'s total as strokes once finished, and null for a definition with no round score', () => {
+      expect(formatParticipantRoundScore('STROKES_TO_PAR_TOTAL', { status: 'FINISHED', strokes: 69, scoreToPar: -3 })).toBe('69');
+      expect(formatParticipantRoundScore('STROKES_TO_PAR_TOTAL', { status: null, strokes: 47, scoreToPar: -2 })).toBe('-2');
+      expect(formatParticipantRoundScore('FINISH_POSITION_POINTS', { status: 'FINISHED', strokes: 0, scoreToPar: 0 })).toBeNull();
     });
   });
 });

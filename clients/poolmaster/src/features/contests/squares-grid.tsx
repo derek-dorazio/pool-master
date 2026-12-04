@@ -15,7 +15,7 @@ import {
   TableHeaderCell,
 } from '@/features/shared/ui';
 import {
-  SQUARES_POSITIONS,
+  squaresPositions,
   boxesByPlace,
   squaresBoxKey,
   squaresMomentTag,
@@ -28,7 +28,7 @@ export type SquaresBoxAction = 'claim' | 'clear' | null;
 /** What the grid draws from the board read. */
 export type SquaresGridBoard = Pick<
   SquaresBoardResponse,
-  'rowTeamName' | 'boxes' | 'digits' | 'entries' | 'liveBox' | 'columnTeamName' | 'periods' | 'winners'
+  'rowTeamName' | 'boxes' | 'gridSize' | 'digits' | 'entries' | 'liveBox' | 'columnTeamName' | 'periods' | 'winners'
 >;
 
 /**
@@ -61,6 +61,7 @@ export function SquaresGrid({
   const boxes = boxesByPlace(board.boxes);
   const winningPeriods = winningPeriodsByPlace(board.winners);
   const live = board.liveBox;
+  const positions = squaresPositions(board.gridSize);
   // From every entry of the contest, not only those holding a box, so a code never changes as others claim.
   const initials = formatEntryInitials(board.entries.map((entry) => ({ id: entry.contestEntryId, name: entry.entryName })));
   const homeTeam = board.columnTeamName ?? 'Home team';
@@ -79,18 +80,18 @@ export function SquaresGrid({
         <colgroup>
           <col className="w-5" />
           <col className="w-5 sm:w-7" />
-          {SQUARES_POSITIONS.map((columnIndex) => <col key={columnIndex} />)}
+          {positions.map((columnIndex) => <col key={columnIndex} />)}
         </colgroup>
         <TableHead tone="plain">
           <tr>
             <td aria-hidden colSpan={2} />
-            <TableHeaderCell className="p-0" colSpan={SQUARES_POSITIONS.length} scope="colgroup">
+            <TableHeaderCell className="p-0" colSpan={positions.length} scope="colgroup">
               <BoardBand name={homeTeam} side="top" testId="squares-home-team" />
             </TableHeaderCell>
           </tr>
           <tr>
             <td aria-hidden colSpan={2} />
-            {SQUARES_POSITIONS.map((columnIndex) => (
+            {positions.map((columnIndex) => (
               <TableHeaderCell
                 align="center"
                 className={boardAxisClassName(live?.columnIndex === columnIndex)}
@@ -103,10 +104,10 @@ export function SquaresGrid({
           </tr>
         </TableHead>
         <TableBody>
-          {SQUARES_POSITIONS.map((rowIndex) => (
+          {positions.map((rowIndex) => (
             <tr key={rowIndex}>
               {rowIndex === 0 ? (
-                <TableHeaderCell className="relative p-0" rowSpan={SQUARES_POSITIONS.length} scope="rowgroup">
+                <TableHeaderCell className="relative p-0" rowSpan={positions.length} scope="rowgroup">
                   <BoardBand name={awayTeam} side="left" testId="squares-away-team" />
                 </TableHeaderCell>
               ) : null}
@@ -118,7 +119,7 @@ export function SquaresGrid({
               >
                 {digit(board.digits?.rowDigits, rowIndex)}
               </TableHeaderCell>
-              {SQUARES_POSITIONS.map((columnIndex) => {
+              {positions.map((columnIndex) => {
                 const key = squaresBoxKey(rowIndex, columnIndex);
                 const box = boxes.get(key) ?? null;
                 const action = actionFor(box);

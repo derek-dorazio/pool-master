@@ -13,7 +13,7 @@ import {
   MatchStatus,
   formatParticipantScore,
   ParticipantStandingStatus,
-  type SportDefinition,
+  type Sport,
   sportVocabulary,
   SportEventParticipantStatus,
 } from '@poolmaster/shared/domain';
@@ -65,7 +65,7 @@ function describeResult(game: TeamGame, nameOf: (id: string | null) => string): 
 export function formatKnockoutStatus(
   pick: ScoredContestEntryPickDto,
   participant: SportEventParticipantDto,
-  sport: SportDefinition,
+  sport: Sport,
   context?: LeaderboardContext,
 ): Pick<LeaderboardDetailCell, 'text' | 'chip'> {
   if (participant.status !== SportEventParticipantStatus.ACTIVE) {

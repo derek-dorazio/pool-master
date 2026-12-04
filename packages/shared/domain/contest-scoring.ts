@@ -118,6 +118,14 @@ export function formatParticipantScore(definitionId: ParticipantScoringDefinitio
 }
 
 /**
+ * One round's score as a definition with a per-round rule reads it (`formatRound`, #248), or null
+ * for a definition that shows no round scores.
+ */
+export function formatParticipantRoundScore(definitionId: ParticipantScoringDefinitionId, round: ParticipantRoundScore): string | null {
+  return PARTICIPANT_SCORING_DEFINITIONS[definitionId].formatRound?.(round) ?? null;
+}
+
+/**
  * The limits of each setting a commissioner may change (#2018), one place for the server's checks
  * and for what the API tells a form: the web holds no scoring numbers of its own.
  */

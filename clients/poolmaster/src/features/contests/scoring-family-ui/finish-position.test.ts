@@ -113,12 +113,12 @@ describe('finish-position leaderboard', () => {
   });
 
   it('heads one Finish column after the total', () => {
-    const board = finishPositionUi.leaderboard(raceLeaderboard([runner({})]), horseRacing);
+    const board = finishPositionUi.leaderboard(raceLeaderboard([runner({})]), Sport.HORSE_RACING);
     expect(board.detailColumns.map((column) => [column.key, column.label])).toEqual([['finish', 'Finish']]);
   });
 
   it('shows the entry total and the pick\'s points as plain points, and a dash while unscored', () => {
-    const board = finishPositionUi.leaderboard(raceLeaderboard([runner({})]), horseRacing);
+    const board = finishPositionUi.leaderboard(raceLeaderboard([runner({})]), Sport.HORSE_RACING);
     // One entry unscored beside a scored one: a board where nobody is scored ties everyone at 0.
     const unscored = { ...raceLeaderboard([runner({})]), entries: [{ ...entry, totalScore: null }, { ...entry, entryId: 'entry-2', totalScore: 8 }] };
 
@@ -129,15 +129,15 @@ describe('finish-position leaderboard', () => {
   });
 
   it('puts the runner\'s place in the pick\'s Finish cell under a test id naming the entry and pick', () => {
-    const board = finishPositionUi.leaderboard(raceLeaderboard([runner({})]), horseRacing);
+    const board = finishPositionUi.leaderboard(raceLeaderboard([runner({})]), Sport.HORSE_RACING);
     const [cell] = board.pickDetail('entry-1', pick, runner({ finishPosition: 2 })).detailCells;
     expect([cell.testId, cell.text]).toEqual(['contest-leaderboard-pick-finish-entry-1-pick-1', '2']);
   });
 
   it('explains provisional places in a footnote only while a result on the board is not official', () => {
-    expect(finishPositionUi.leaderboard(raceLeaderboard([runner({ isOfficial: false })]), horseRacing).footnote?.testId)
+    expect(finishPositionUi.leaderboard(raceLeaderboard([runner({ isOfficial: false })]), Sport.HORSE_RACING).footnote?.testId)
       .toBe('contest-leaderboard-provisional-note');
-    expect(finishPositionUi.leaderboard(raceLeaderboard([runner({}), runner(null)]), horseRacing).footnote).toBeNull();
+    expect(finishPositionUi.leaderboard(raceLeaderboard([runner({}), runner(null)]), Sport.HORSE_RACING).footnote).toBeNull();
   });
 });
 
@@ -146,7 +146,7 @@ describe('formatFinish', () => {
     const tied = runner({ finishPosition: 2 }, {
       standing: { id: 'standing-1', position: 2, displayPosition: 'T2', status: 'COMPLETE', asOf: null, currentRound: null, golf: null },
     });
-    expect(formatFinish(tied, horseRacing)).toBe('T2');
+    expect(formatFinish(tied, Sport.HORSE_RACING)).toBe('T2');
   });
 
   it.each([
@@ -154,15 +154,15 @@ describe('formatFinish', () => {
     [GameSideStatus.DISQUALIFIED, 'DQ'],
     [GameSideStatus.DID_NOT_START, 'DNS'],
   ])('shows a %s result as %s', (resultStatus, label) => {
-    expect(formatFinish(runner({ resultStatus, finishPosition: null }), horseRacing)).toBe(label);
+    expect(formatFinish(runner({ resultStatus, finishPosition: null }), Sport.HORSE_RACING)).toBe(label);
   });
 
   it('shows a scratched runner with no result in the sport\'s word, Scratched', () => {
-    expect(formatFinish(runner(null, { status: 'WITHDRAWN' }), horseRacing)).toBe('Scratched');
+    expect(formatFinish(runner(null, { status: 'WITHDRAWN' }), Sport.HORSE_RACING)).toBe('Scratched');
   });
 
   it('shows nothing for a runner with no result yet, or a finisher not yet placed', () => {
-    expect(formatFinish(runner(null), horseRacing)).toBeNull();
-    expect(formatFinish(runner({ finishPosition: null, isOfficial: false }), horseRacing)).toBeNull();
+    expect(formatFinish(runner(null), Sport.HORSE_RACING)).toBeNull();
+    expect(formatFinish(runner({ finishPosition: null, isOfficial: false }), Sport.HORSE_RACING)).toBeNull();
   });
 });

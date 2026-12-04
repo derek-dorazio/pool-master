@@ -23,6 +23,7 @@ const winner = (periodNumber: number, homeScore: number, awayScore: number): Squ
 };
 
 const BEFORE_DRAW: SquaresGridBoard = {
+  gridSize: 10,
   rowTeamName: 'Chiefs',
   columnTeamName: 'Eagles',
   boxes: BOXES,

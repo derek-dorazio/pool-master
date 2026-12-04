@@ -6,19 +6,16 @@ import { useSearchParams } from 'react-router';
 import {
   ContestFormat,
   ContestOpening,
-  eventSportDefinition,
-  getSportDefinition,
   PlanCap,
   ContestType,
   type Sport,
   sportVocabulary,
-  SUPPORTED_SPORTS,
 } from '@poolmaster/shared/domain';
 import { listContestConfigTemplates, type ContestConfigTemplateDto, type LeagueDto, type SportEventDto } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { useAuth } from '@/features/auth/auth-context';
-import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
+import { useSportContestTypesQuery, useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { useSportLeaguesUsed } from '@/features/plans/use-sport-leagues-used';
 import {
   DEFAULT_CONTEST_RULES,
@@ -61,7 +58,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       contestName: '',
       selectedTemplateId: '',
       contestType: ContestType.TIERED,
-      sport: SUPPORTED_SPORTS[0],
+      sport: null,
       sportEventId: '',
       sportEventRoundMatchGameId: '',
       startingSlotId: '',
@@ -70,7 +67,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     },
   });
   const values = form.watch();
-  const { selectedTemplateId, contestType, sport, sportEventId, sportEventRoundMatchGameId, startingSlotId } = values;
+  const { selectedTemplateId, contestType, sport: chosenSport, sportEventId, sportEventRoundMatchGameId, startingSlotId } = values;
   const [isNameEdited, setIsNameEdited] = useState(false);
   // The sport, sport league and slot definitions whose default preset was applied last: their
   // default is applied when their presets arrive and again on switching back to them; while they
@@ -103,14 +100,19 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const requestedStartingSlotId = searchParams.get('slot');
   const requestedEventChosen = useRef(false);
 
-  const eventsQuery = useQuery(sportEventsQueryOptions(sport, auth.isAuthenticated));
-  // The sports a contest can be made in: each with a sport league still on. A sport whose every
-  // league is switched off (#1812) is not offered; its events are not either.
+  // The sports a contest can be made in, in the API's display order: each with a sport league
+  // still on. A sport whose every league is switched off (#1812) is not offered; its events are not
+  // either.
   const sportLeaguesQuery = useSportLeaguesQuery();
+  const sportsQuery = useSportContestTypesQuery();
   const offeredSports = useMemo(
-    () => SUPPORTED_SPORTS.filter((candidate) => (sportLeaguesQuery.data ?? []).some((sportLeague) => sportLeague.sport === candidate && sportLeague.isActive)),
-    [sportLeaguesQuery.data],
+    () => (sportsQuery.data ?? []).map((entry) => entry.sport)
+      .filter((candidate) => (sportLeaguesQuery.data ?? []).some((sportLeague) => sportLeague.sport === candidate && sportLeague.isActive)),
+    [sportLeaguesQuery.data, sportsQuery.data],
   );
+  // The chosen sport, else the first on offer; null while none is.
+  const sport = chosenSport ?? offeredSports.at(0) ?? null;
+  const eventsQuery = useQuery(sportEventsQueryOptions(sport, auth.isAuthenticated));
   // What the league can make a contest of (#2020): the API's offerings, each a template plus the
   // Season slots it would cover. Only those on the chosen sport's events that can open now are offered.
   const offeringsQuery = useContestOfferingsQuery(league?.id);
@@ -165,9 +167,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     [contestEvents, lockedEventIds],
   );
   const selectedEvent = selectableEvents.find((event) => event.id === sportEventId) ?? null;
-  // The chosen event's definition, its sport's until one is chosen.
-  const sportDefinition = selectedEvent ? eventSportDefinition(selectedEvent) : getSportDefinition(sport);
-  const { participant } = sportVocabulary(sportDefinition);
+  const { participant } = sportVocabulary(sport);
   // The events with an offering of a requested template that can open now, in the requested sport
   // league when the link names one.
   const requestedEvents = useMemo(() => {
@@ -473,6 +473,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     offeredContestTypes,
     offeringsQuery,
     offeredSports,
+    sport,
     parsedScoring,
     presets,
     scoringBounds,
@@ -492,7 +493,6 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     selectedOffering,
     setFormValues,
     setIsNameEdited,
-    sportDefinition,
     sportLeagueCap,
     sportLeaguesUsed,
     squaresGames,

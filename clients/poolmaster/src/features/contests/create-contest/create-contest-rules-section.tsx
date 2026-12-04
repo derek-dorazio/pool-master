@@ -1,5 +1,4 @@
-import { sportVocabulary } from '@poolmaster/shared/domain';
-import type { SportDefinition } from '@poolmaster/shared/domain';
+import { type Sport, sportVocabulary } from '@poolmaster/shared/domain';
 import type { ReactElement } from 'react';
 import { FormSection, InlineError } from '@/features/shared/ui';
 import { ContestRulesFields } from '../contest-rules-fields';
@@ -21,7 +20,7 @@ export function CreateContestRulesSection({
   scoringBounds,
   scoringError,
   scoresPicks,
-  sportDefinition,
+  sport,
   tierCount,
   values,
 }: {
@@ -37,7 +36,8 @@ export function CreateContestRulesSection({
   scoringError: string | null;
   /** Whether the contest type scores an entry's picks, as the API says (`contestFormat`). */
   scoresPicks: boolean;
-  sportDefinition: SportDefinition;
+  /** The contest's sport, or null while none is on offer. */
+  sport: Sport | null;
   tierCount: number;
   values: CreateContestFormValues;
 }) {
@@ -51,7 +51,7 @@ export function CreateContestRulesSection({
       <ContestRulesFields
         bounds={bounds}
         onChange={onChange}
-        participant={sportVocabulary(sportDefinition).participant}
+        participant={sportVocabulary(sport).participant}
         salaryCap={salaryCap}
         contestType={values.contestType}
         tierCount={tierCount}
@@ -64,7 +64,7 @@ export function CreateContestRulesSection({
           onChange={onChange}
           scoresPicks={scoresPicks}
           values={values}
-          vocabulary={sportVocabulary(sportDefinition)}
+          vocabulary={sportVocabulary(sport)}
         />
       ) : null}
       {scoringError !== null ? <InlineError testId="contest-scoring-error">{scoringError}</InlineError> : null}
