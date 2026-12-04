@@ -1,4 +1,4 @@
-import { formatContestTypeName, ContestType, type SportDefinition, sportVocabulary } from '@poolmaster/shared/domain';
+import { formatContestTypeName, ContestType, type Sport, sportVocabulary } from '@poolmaster/shared/domain';
 import { displayString } from '@poolmaster/shared/display-strings';
 import type { ContestConfigTemplateDto, ContestOfferingDto } from '@/lib/api';
 import { ChoiceCard, ChoiceCardText, FormSection, Text, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
@@ -76,7 +76,7 @@ export function CreateContestFormatSection({
   selectedTemplateId,
   contestType,
   offeredContestTypes,
-  sportDefinition,
+  sport,
   templateOfferings,
 }: {
   /** The chosen event has no prices yet, so a budget contest cannot run on it. */
@@ -91,11 +91,11 @@ export function CreateContestFormatSection({
   contestType: ContestType;
   /** The formats that can open on the chosen event, from the league's offerings (#2020). */
   offeredContestTypes: readonly ContestType[];
-  sportDefinition: SportDefinition;
+  sport: Sport | null;
   /** The chosen preset's offerings on the event: one for each slot it can start at. */
   templateOfferings: readonly CoveredOffering[];
 }) {
-  const { participant } = sportVocabulary(sportDefinition);
+  const { participant } = sportVocabulary(sport);
   return (
     <FormSection
       help="The format is how members pick. A preset fills in its usual rules; you can change any of them in the next step."

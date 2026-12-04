@@ -587,10 +587,11 @@ describe('sportContestTypesOf', () => {
     expect(offers).toEqual([{
       sport: Sport.FOOTBALL,
       contestTypes: [ContestType.TIERED, ContestType.SQUARES, ContestType.BRACKET, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.SURVIVOR],
+      isOffered: true,
     }]);
   });
 
-  it('lists the sports in their display order, and leaves a switched-off league\'s types out, a sport whose every league is off offering none', () => {
+  it('lists the sports in their display order, and leaves a switched-off league\'s types out, a sport whose every league is off offering none and not on offer', () => {
     const offers = sportContestTypesOf([
       summary({ id: 'pga', sport: Sport.GOLF, sportDisplayOrder: 5, name: 'PGA TOUR', contestTypes: [ContestType.TIERED] }),
       summary({ id: 'nfl', name: 'NFL', contestTypes: [ContestType.TIERED, ContestType.PICK_EM] }),
@@ -599,9 +600,9 @@ describe('sportContestTypesOf', () => {
     ]);
 
     expect(offers).toEqual([
-      { sport: Sport.FOOTBALL, contestTypes: [ContestType.TIERED, ContestType.PICK_EM] },
-      { sport: Sport.GOLF, contestTypes: [ContestType.TIERED] },
-      { sport: Sport.CYCLING, contestTypes: [] },
+      { sport: Sport.FOOTBALL, contestTypes: [ContestType.TIERED, ContestType.PICK_EM], isOffered: true },
+      { sport: Sport.GOLF, contestTypes: [ContestType.TIERED], isOffered: true },
+      { sport: Sport.CYCLING, contestTypes: [], isOffered: false },
     ]);
   });
 });

@@ -85,6 +85,7 @@ export const SquaresBoardResponseSchema = z.object({
   contestId: z.uuid(),
   contestStatus: z.enum(ContestStatus),
   maxSquaresPerEntry: z.number().int().min(1).max(SQUARES_PER_ENTRY_MAX).describe('How many boxes one entry may claim.'),
+  gridSize: z.number().int().min(1).describe('How many rows the grid has, and how many columns: one for each last digit. A client draws the grid from it.'),
   periods: SlotPeriodsDtoSchema.describe('The periods the game is played in, its slot\'s (four quarters, or two halves in men\'s college basketball): a scoring moment ends each period, the last being the final score.'),
   game: SportEventRoundMatchDtoSchema.describe('The match the contest\'s Game is a Game of, with its sides and every Game.'),
   sportEventRoundMatchGameId: z.uuid().describe('The Game the contest is played on: one of `game.games`.'),

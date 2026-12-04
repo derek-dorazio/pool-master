@@ -52,16 +52,11 @@
   ],
   "buildEventPagePath": 1,
   "ContestStatusOrderForHomeCurrent": 1,
-  "countParticipants": 2,
   "DEFAULT_DISPLAY_LOCALE": 1,
   "DEFAULT_DISPLAY_TIME_ZONE": 2,
   "englishLocaleFor": 1,
-  "eventSportDefinition": 4,
-  "getSportDefinition": 2,
   "hasSportEventStarted": 1,
   "isUrlSegment": 2,
   "OFFERABLE_SPORT_EVENT_STATUSES": 1,
-  "SQUARES_GRID_SIZE": 1,
-  "SUPPORTED_SPORTS": 1,
   "toCents": 1
 }

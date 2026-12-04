@@ -63,7 +63,7 @@ export function mapSportToDto(sport: SportConfig): SportDto {
 
 /** A sport's offered contest types (#2020), as the sport-league list answers them. */
 export function mapSportContestTypesToDto(offer: SportContestTypes): SportLeagueListResponse['sports'][number] {
-  return { sport: offer.sport, contestTypes: [...offer.contestTypes] };
+  return { sport: offer.sport, contestTypes: [...offer.contestTypes], isOffered: offer.isOffered };
 }
 
 export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagueDto {

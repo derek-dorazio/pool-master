@@ -10,6 +10,7 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  withBackgroundJobsFailing,
 } from '../helpers';
 import { ContestEntryStatus, ParticipantType } from '@poolmaster/shared/domain';
 import {
@@ -21,6 +22,7 @@ import { holdEntryLock, waitUntilBlockedBy } from '../contest-lock';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { contestOnEvents } from '../../support/contest-rows';
+import { contestRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -363,5 +365,69 @@ describe('ContestEntryPickService settling an entry\'s status under its lock (#1
     await expect(submit()).resolves.toEqual({ picksChanged: false, status: ContestEntryStatus.SUBMITTED, submittedAt: at, statusChanged: true });
     expect(await eventRow(fixture)).toMatchObject({ status: ContestEntryStatus.SUBMITTED, submittedAt: at });
     await expect(submit()).resolves.toEqual({ picksChanged: false, status: ContestEntryStatus.SUBMITTED, submittedAt: at, statusChanged: false });
+  });
+});
+
+describe('ContestEntryPickService writing a status move\'s follow-ups with it (#1969)', () => {
+  const eventRow = (fixture: FormatFixture) => getPrisma().contestEntrySlot.findUniqueOrThrow({
+    where: { contestEntryId_contestSeasonSlotId: { contestEntryId: fixture.entryId, contestSeasonSlotId: fixture.contestSeasonSlotId } },
+  });
+  const rebuildJobs = (contestId: string) => getPrisma().backgroundJob.findMany({
+    where: { dedupeKey: contestRebuildJob(contestId).dedupeKey },
+    select: { type: true, status: true },
+  });
+  const asDraft = (fixture: FormatFixture) => getPrisma().contestEntrySlot.update({
+    where: { contestEntryId_contestSeasonSlotId: { contestEntryId: fixture.entryId, contestSeasonSlotId: fixture.contestSeasonSlotId } },
+    data: { status: ContestEntryStatus.DRAFT, submittedAt: null },
+  });
+  const submitWith = (service: ContestEntryPickService, fixture: FormatFixture) => service.settleEntryEvent({
+    entryId: fixture.entryId,
+    sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId,
+    at: new Date('2026-06-02T08:00:00.000Z'),
+    settle: ({ status }) => (status === ContestEntryStatus.SUBMITTED ? null : ContestEntryStatus.SUBMITTED),
+    jobs: [contestRebuildJob(fixture.contestId)],
+  });
+
+  it('writes the contest\'s leaderboard rebuild with a submit, and none for a submit that changes nothing', async () => {
+    const service = new ContestEntryPickService(getAppPrisma());
+    const fixture = await seedFixture();
+    await asDraft(fixture);
+
+    await submitWith(service, fixture);
+    await expect(rebuildJobs(fixture.contestId)).resolves.toEqual([{ type: 'REBUILD_LEADERBOARDS', status: 'QUEUED' }]);
+
+    await getPrisma().backgroundJob.deleteMany({ where: { dedupeKey: contestRebuildJob(fixture.contestId).dedupeKey } });
+    await expect(submitWith(service, fixture)).resolves.toMatchObject({ statusChanged: false });
+    await expect(rebuildJobs(fixture.contestId)).resolves.toEqual([]);
+  });
+
+  it('leaves the entry a draft when the submit\'s rebuild job cannot be written, so a submit never lands without its rebuild', async () => {
+    const service = new ContestEntryPickService(getAppPrisma());
+    const fixture = await seedFixture();
+    await asDraft(fixture);
+
+    await expect(withBackgroundJobsFailing('REBUILD_LEADERBOARDS', () => submitWith(service, fixture))).rejects.toThrow();
+
+    expect(await eventRow(fixture)).toMatchObject({ status: ContestEntryStatus.DRAFT, submittedAt: null });
+  });
+
+  it('writes the contest\'s leaderboard rebuild with a pick change that sends a submitted entry back to draft, and none with a change that keeps its status', async () => {
+    const service = new ContestEntryPickService(getAppPrisma());
+    const fixture = await seedFixture();
+    const change = (fieldId: string, settle: () => ContestEntryStatus | null) => service.changeEntryPick({
+      entryId: fixture.entryId,
+      sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId,
+      at: new Date('2026-06-01T12:00:00.000Z'),
+      decide: () => add(fieldId),
+      settle,
+      jobs: [contestRebuildJob(fixture.contestId)],
+    });
+
+    await change(fixture.fieldIds[0], () => null);
+    await expect(rebuildJobs(fixture.contestId)).resolves.toEqual([]);
+
+    await change(fixture.fieldIds[1], () => ContestEntryStatus.DRAFT);
+    await expect(rebuildJobs(fixture.contestId)).resolves.toEqual([{ type: 'REBUILD_LEADERBOARDS', status: 'QUEUED' }]);
+    expect(await eventRow(fixture)).toMatchObject({ status: ContestEntryStatus.DRAFT });
   });
 });

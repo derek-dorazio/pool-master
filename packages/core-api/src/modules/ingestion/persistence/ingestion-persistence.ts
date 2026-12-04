@@ -36,7 +36,7 @@ import { PublicReadPath } from '../../../core/public-cache';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { writeSeasonTeams } from './season-teams';
 import { writePlayerFieldRows } from './player-field-rows';
-import { FIELD_ROWS } from '../../../adapters/field-rows';
+import { FIELD_ROWS, forgettingFieldRows } from '../../../adapters/field-rows';
 
 interface PersistenceDiagnosticsResult<T> {
   count: number;
@@ -483,7 +483,7 @@ export class IngestionPersistence {
     if (toCreate.length > 0 || toUpdate.length > 0 || unlisted.length > 0) {
       // The field changed, so what follows it (the boards' rebuild, #1466) is written with it.
       const rebuild = await this.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
-      const [created] = await this.prisma.$transaction([
+      const [created] = await forgettingFieldRows(() => this.prisma.$transaction([
         this.prisma.sportEventParticipant.createManyAndReturn({
           data: toCreate.map((plan) => ({ sportEventId, participantId: plan.participantId, ...plan.data })),
           select: { id: true, participantId: true },
@@ -498,7 +498,7 @@ export class IngestionPersistence {
           data: { status: SportEventParticipantStatus.WITHDRAWN },
         })]),
         ...(rebuild.jobs.length > 0 || followUps.jobs.length > 0 ? [backgroundJobsInsert(this.prisma, [...rebuild.jobs, ...followUps.jobs])] : []),
-      ]);
+      ]));
       rebuild.queued();
       createdIdByParticipantId = new Map(created.map((row) => [row.participantId, row.id]));
     } else {

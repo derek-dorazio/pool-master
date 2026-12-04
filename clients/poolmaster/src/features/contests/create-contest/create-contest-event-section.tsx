@@ -1,14 +1,11 @@
 import {
-  countParticipants,
   formatContestTypeName,
-  getSportDefinition,
   pluralize,
   ContestType,
   type Sport,
-  type SportDefinition,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
-import { displayString } from '@poolmaster/shared/display-strings';
+import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
 import { Link } from 'react-router';
 import type { SportEventDto } from '@/lib/api';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
@@ -32,7 +29,7 @@ import { SquaresGamePicker } from '../squares-game-picker';
 import type { useSquaresGameChoices } from '../use-squares-game-choices';
 
 /** How the events on offer are chosen and when entries close, by format: behind the (?). */
-function eventSectionHelp(contestType: ContestType, sport: SportDefinition) {
+function eventSectionHelp(contestType: ContestType, sport: Sport | null) {
   const { event, eventStart } = sportVocabulary(sport);
   if (contestType === ContestType.BRACKET) {
     return `Released events that haven't started, and ${event.many} under way for a second-chance bracket. Entries close at the ${eventStart}, or at a second-chance bracket's first game.`;
@@ -50,8 +47,8 @@ function eventSectionHelp(contestType: ContestType, sport: SportDefinition) {
  * The sport a contest is for, one choice per sport with a sport league still on, named by its
  * definition. Only shown when there is more than one to choose from.
  */
-function SportPicker({ onChange, sports, value }: { onChange: (sport: Sport) => void; sports: readonly Sport[]; value: Sport }) {
-  if (sports.length < 2) {
+function SportPicker({ onChange, sports, value }: { onChange: (sport: Sport) => void; sports: readonly Sport[]; value: Sport | null }) {
+  if (sports.length < 2 || value === null) {
     return null;
   }
   return (
@@ -66,7 +63,7 @@ function SportPicker({ onChange, sports, value }: { onChange: (sport: Sport) => 
           }
         }}
         options={sports.map((sport) => ({
-          label: getSportDefinition(sport).name,
+          label: enumLabel('Sport', sport),
           testId: `contest-sport-${sport}`,
           value: sport,
         }))}
@@ -104,9 +101,10 @@ function EventChoices({
   nextSlotNames: ReadonlyMap<string, string | null>;
   onSelect: (eventId: string) => void;
   selectedEventId: string;
-  sport: SportDefinition;
+  sport: Sport | null;
 }) {
   const displayPreferences = useDisplayPreferences();
+  const { participant } = sportVocabulary(sport);
   return (
     <div aria-label="Event" className="grid gap-2" role="radiogroup">
       {events.map((event) => {
@@ -125,7 +123,7 @@ function EventChoices({
               <Text className="block" variant="caption">
                 {event.contestEligible ? 'Starts' : 'Started'} {formatDateTimeDisplay(event.startDate, displayPreferences)}
                 {' · '}
-                {countParticipants(event.participantCount, sportVocabulary(sport).participant)}
+                {pluralize(event.participantCount, participant.one, participant.many)}
                 {' · '}
                 {pluralize(event.tierCount, 'tier')}
               </Text>
@@ -159,7 +157,6 @@ export function CreateContestEventSection({
   selectedEvent,
   contestType,
   sport,
-  sportDefinition,
   sportEventId,
   sportEventRoundMatchGameId,
   sportLeagueCap,
@@ -181,8 +178,8 @@ export function CreateContestEventSection({
   offeredSports: readonly Sport[];
   selectedEvent: SportEventDto | null;
   contestType: ContestType;
-  sport: Sport;
-  sportDefinition: SportDefinition;
+  /** The contest's sport, or null while none is on offer. */
+  sport: Sport | null;
   sportEventId: string;
   sportEventRoundMatchGameId: string;
   /** The plan's sports leagues a year (#947), or null when it has no cap. */
@@ -192,14 +189,16 @@ export function CreateContestEventSection({
   squaresGames: ReturnType<typeof useSquaresGameChoices>;
 }) {
   const { locale } = useDisplayPreferences();
+  // "golf events", or plain "events" while no sport is on offer.
+  const sportEvents = sport === null ? 'events' : `${enumLabel('Sport', sport).toLowerCase()} events`;
   return (
-    <FormSection help={eventSectionHelp(contestType, sportDefinition)} step={1} testId="create-contest-event" title="Event">
+    <FormSection help={eventSectionHelp(contestType, sport)} step={1} testId="create-contest-event" title="Event">
       <SportPicker onChange={onSelectSport} sports={offeredSports} value={sport} />
       {eventsQuery.isLoading ? (
         <LoadingState body="Loading events..." rows={3} testId="create-contest-events-loading" />
       ) : eventsQuery.isError ? (
         <ErrorState
-          body={`We couldn't load ${sportDefinition.name.toLowerCase()} events.`}
+          body={`We couldn't load ${sportEvents}.`}
           onRetry={() => void eventsQuery.refetch()}
           testId="create-contest-events-error"
         />
@@ -207,11 +206,11 @@ export function CreateContestEventSection({
         // No released, unstarted event with a field: nothing to build a contest on yet (#431).
         <Notice
           data-testid="create-contest-no-events"
-          title={`No ${sportDefinition.name.toLowerCase()} events are currently available for contest setup.`}
+          title={`No ${sportEvents} are currently available for contest setup.`}
           tone="warning"
         >
           An event appears here once an admin releases it for contests, until it starts. Check back when
-          the next {sportVocabulary(sportDefinition).event.one} is released.
+          the next {sportVocabulary(sport).event.one} is released.
         </Notice>
       ) : (
         <EventChoices
@@ -221,7 +220,7 @@ export function CreateContestEventSection({
           nextSlotNames={nextSlotNames}
           onSelect={onChooseEvent}
           selectedEventId={sportEventId}
-          sport={sportDefinition}
+          sport={sport}
         />
       )}
       {selectedEvent ? (

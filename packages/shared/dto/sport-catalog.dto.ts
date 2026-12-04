@@ -132,6 +132,7 @@ export type SportLeagueParticipantListQuery = z.infer<typeof SportLeagueParticip
 const SportContestTypesDtoSchema = z.object({
   sport: z.enum(Sport).describe('The sport.'),
   contestTypes: z.array(z.enum(ContestType)).describe('The contest types its listed active sport leagues offer, in the order screens list them: the leagues in their display order, each league\'s types in its own template order, each type once. Empty when none of them offers one, or every one is switched off.'),
+  isOffered: z.boolean().describe('Whether a contest can be made in the sport now: one of its listed sport leagues is on. Create contest offers only these sports, in this order.'),
 }).describe('What a contest in a sport can be (#2020): computed by the API from its sport leagues\' active templates, never by a screen.');
 
 export const SportLeagueListResponseSchema = z.object({

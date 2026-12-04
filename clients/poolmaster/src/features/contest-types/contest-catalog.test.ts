@@ -213,7 +213,7 @@ describe('the contest types catalog', () => {
     ], [
       sportLeagueFixture({ id: NFL, sport: 'FOOTBALL', name: 'NFL', displayOrder: 10, contestTypes: ['TIERED', 'SURVIVOR'] }),
       sportLeagueFixture({ id: CFP, sport: 'FOOTBALL', name: 'NCAA Men\'s Football', displayOrder: 20, contestTypes: ['BRACKET'] }),
-    ], [{ sport: 'FOOTBALL', contestTypes: ['TIERED', 'SURVIVOR', 'BRACKET'] }]);
+    ], [{ sport: 'FOOTBALL', contestTypes: ['TIERED', 'SURVIVOR', 'BRACKET'], isOffered: true }]);
 
     expect(catalog.map(({ sport, groups }) => [sport, groups.map(({ contestType }) => contestType)]))
       .toEqual([['FOOTBALL', ['TIERED', 'SURVIVOR', 'BRACKET']]]);
