@@ -11,6 +11,7 @@ import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/e
 import { SportEventService } from '../../../packages/core-api/src/modules/events/service';
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { TestBoxScoreService } from '../../../packages/core-api/src/modules/events/test-box-score-service';
+import { TestSeriesGameService } from '../../../packages/core-api/src/modules/events/test-series-game-service';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import { SportEventContestService } from '../../../packages/core-api/src/modules/events/sport-event-contest-service';
@@ -1547,6 +1548,7 @@ describe('PATCH /events/:eventId handler passes tellMembers on to the event serv
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),
         testBoxScores: stubInstance(TestBoxScoreService, {}),
+        testSeriesGames: stubInstance(TestSeriesGameService, {}),
       },
       ingestion: stubInstance(IngestionService, {}),
       eventOverviews: stubInstance(SportLeaguePageService, {}),
@@ -1622,6 +1624,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         sportLeagues: stubInstance(SportLeagueService, {}),
         providerGames: stubInstance(ProviderGameSlateService, {}),
         testBoxScores: stubInstance(TestBoxScoreService, {}),
+        testSeriesGames: stubInstance(TestSeriesGameService, {}),
       },
       ingestion: stubInstance(IngestionService, {}),
       eventOverviews: stubInstance(SportLeaguePageService, {}),

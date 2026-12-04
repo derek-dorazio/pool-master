@@ -115,9 +115,9 @@ describe('composite total scoring', () => {
     { entry: { id: 'sep-wr', status: 'ACTIVE' }, participant: { id: 'p-wr', name: 'Wes Rowe' }, standing: null, fieldResults: [] },
   ] as unknown as Parameters<typeof toParticipantScores>[0];
 
-  it('scores each player their summed Game scores from one read, and leaves a player with none unscored', async () => {
+  it('scores each player their summed Game scores and stat line from one read, each stat with its unrounded points under its weight, and leaves a player with none unscored with an empty line', async () => {
     const asOf = new Date('2027-01-10T23:00:00.000Z');
-    const findCompositeTotals = jest.fn().mockResolvedValue([{ participantId: 'p-qb', total: 31, gameCount: 1, asOf }]);
+    const findCompositeTotals = jest.fn().mockResolvedValue([{ participantId: 'p-qb', total: 31, gameCount: 1, asOf, stats: [{ weight: { stat: 'PASSING_TOUCHDOWNS', points: 6, perUnits: 1 }, value: 2 }, { weight: { stat: 'PASSING_YARDS', points: 1, perUnits: 10 }, value: 295 }] }]);
 
     const scores = await scoreContestField({ compositeTotals: { findCompositeTotals } }, {
       contestId: 'contest-1', sportEventId: 'event-1', field: players, event: scoringEvent({ roundCount: 1 }), scoring: COMPOSITE, coverage: { slotDefinitionIds: ['def-wild-card'] },
@@ -126,8 +126,8 @@ describe('composite total scoring', () => {
     expect(findCompositeTotals).toHaveBeenCalledTimes(1);
     expect(findCompositeTotals).toHaveBeenCalledWith({ contestId: 'contest-1', sportEventId: 'event-1', participantIds: ['p-qb', 'p-wr'] });
     expect(scores).toEqual([
-      { sportEventParticipantId: 'sep-qb', name: 'Quinn Barr', score: 31, asOf, detail: { scoringDefinition: 'COMPOSITE_TOTAL', gameCount: 1 } },
-      { sportEventParticipantId: 'sep-wr', name: 'Wes Rowe', score: null, asOf: null, detail: { scoringDefinition: 'COMPOSITE_TOTAL', gameCount: 0 } },
+      { sportEventParticipantId: 'sep-qb', name: 'Quinn Barr', score: 31, asOf, detail: { scoringDefinition: 'COMPOSITE_TOTAL', gameCount: 1, stats: [{ stat: 'PASSING_TOUCHDOWNS', value: 2, points: 12 }, { stat: 'PASSING_YARDS', value: 295, points: 29.5 }] } },
+      { sportEventParticipantId: 'sep-wr', name: 'Wes Rowe', score: null, asOf: null, detail: { scoringDefinition: 'COMPOSITE_TOTAL', gameCount: 0, stats: [] } },
     ]);
   });
 

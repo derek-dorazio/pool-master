@@ -20225,6 +20225,23 @@ export type ScoredContestEntryPickDto = {
          * How many of the covered Games have scored them so far.
          */
         gameCount: number;
+        /**
+         * The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played.
+         */
+        stats: Array<{
+            /**
+             * The stat, as the league's box scores count it.
+             */
+            stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+            /**
+             * Its stored values summed over the covered Games played so far.
+             */
+            value: number;
+            /**
+             * The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`.
+             */
+            points: number;
+        }>;
     } | null;
 };
 
@@ -20380,6 +20397,23 @@ export type ContestEntryStandingDto = {
              * How many of the covered Games have scored them so far.
              */
             gameCount: number;
+            /**
+             * The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played.
+             */
+            stats: Array<{
+                /**
+                 * The stat, as the league's box scores count it.
+                 */
+                stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+                /**
+                 * Its stored values summed over the covered Games played so far.
+                 */
+                value: number;
+                /**
+                 * The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`.
+                 */
+                points: number;
+            }>;
         } | null;
     }>;
 };
@@ -20850,6 +20884,23 @@ export type ContestLeaderboardResponse = {
                  * How many of the covered Games have scored them so far.
                  */
                 gameCount: number;
+                /**
+                 * The player's stat line over the covered Games played so far: each stat the contest's scoring profile counts, from the stored box scores the points come from, in the profile's order. A stat the profile does not count is left out. Empty until a covered Game is played.
+                 */
+                stats: Array<{
+                    /**
+                     * The stat, as the league's box scores count it.
+                     */
+                    stat: 'PASSING_TOUCHDOWNS' | 'RUSHING_TOUCHDOWNS' | 'RECEIVING_TOUCHDOWNS' | 'RECEPTIONS' | 'PASSING_YARDS' | 'RUSHING_YARDS' | 'RECEIVING_YARDS' | 'POINTS' | 'REBOUNDS' | 'ASSISTS' | 'GOALS' | 'SHOTS_ON_GOAL' | 'SHOTS_ON_TARGET' | 'TOTAL_BASES' | 'RUNS' | 'RUNS_BATTED_IN' | 'WALKS' | 'STOLEN_BASES';
+                    /**
+                     * Its stored values summed over the covered Games played so far.
+                     */
+                    value: number;
+                    /**
+                     * The points those values earn under the contest's scoring profile, unrounded. Each Game's score rounds down once, so the line can sum to a little more than `points`.
+                     */
+                    points: number;
+                }>;
             } | null;
         }>;
     }>;
@@ -29224,6 +29275,55 @@ export type GameBoxScoreResponse = {
      * Stat rows the Game holds after the write, when it changed; 0 when it did not.
      */
     rowsWritten: number;
+};
+
+/**
+ * A test series' Game, or a correction to it.
+ */
+export type TestSeriesGameRequest = {
+    /**
+     * When the Game starts. Set when the Game is made; a later write sends the same time.
+     */
+    scheduledAt: string;
+    /**
+     * The Game's status, as sent: never worked out from the scores.
+     */
+    status: 'SCHEDULED' | 'IN_PROGRESS' | 'COMPLETED' | 'CANCELLED' | 'POSTPONED';
+    /**
+     * When a COMPLETED Game finished; null for any other status.
+     */
+    completedAt: string | null;
+    /**
+     * Both sides' results, each side once (422 TEST_SERIES_GAME_INVALID otherwise).
+     */
+    sides: Array<{
+        /**
+         * The match's side: 1 or 2.
+         */
+        sideNumber: number;
+        /**
+         * The side's score in the Game, overtime included; null before it starts.
+         */
+        score: number | null;
+        /**
+         * Where the side played this Game: HOME, AWAY, or NONE at a neutral site.
+         */
+        homeAway: 'HOME' | 'AWAY' | 'NONE';
+    }>;
+};
+
+/**
+ * What a test series Game write did.
+ */
+export type TestSeriesGameResponse = {
+    /**
+     * The Game written.
+     */
+    sportEventRoundMatchGameId: string;
+    /**
+     * Whether the write made the Game: false when it corrected one already there.
+     */
+    created: boolean;
 };
 
 /**
@@ -45116,6 +45216,56 @@ export type RecordEventMatchResultResponses = {
 };
 
 export type RecordEventMatchResultResponse = RecordEventMatchResultResponses[keyof RecordEventMatchResultResponses];
+
+export type WriteTestSeriesGameData = {
+    body: TestSeriesGameRequest;
+    path: {
+        eventId: string;
+        roundNumber: number;
+        matchNumber: number;
+        gameNumber: number;
+    };
+    query?: never;
+    url: '/api/v1/events/{eventId}/bracket/rounds/{roundNumber}/matches/{matchNumber}/games/{gameNumber}';
+};
+
+export type WriteTestSeriesGameErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+};
+
+export type WriteTestSeriesGameError = WriteTestSeriesGameErrors[keyof WriteTestSeriesGameErrors];
+
+export type WriteTestSeriesGameResponses = {
+    /**
+     * What a test series Game write did.
+     */
+    200: TestSeriesGameResponse;
+};
+
+export type WriteTestSeriesGameResponse = WriteTestSeriesGameResponses[keyof WriteTestSeriesGameResponses];
 
 export type RecordEventMatchPeriodScoreData = {
     body: RecordSportEventMatchPeriodScoreRequest;

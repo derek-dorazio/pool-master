@@ -5,6 +5,7 @@
  */
 import { sportPlay } from '../../support/sport-play';
 import type {
+  CompositeTotal,
   ContestEntrySlotStandingRepository,
   ContestEntrySlotStandingResult,
   ContestEntryRepository,
@@ -106,7 +107,7 @@ function world({
   configurationReadFails?: boolean;
   coveredSlots?: readonly ContestCoveredSlot[];
   /** The players' summed Game scores a composite total reads; the field's rows stand in for the event's player rows. */
-  compositeTotals?: ReadonlyArray<{ participantId: string; total: number; gameCount: number; asOf: Date }>;
+  compositeTotals?: ReadonlyArray<CompositeTotal>;
 } = {}) {
   // Each major is four rounds of par 72, the par read off the golfers' finished rounds.
   const course = { roundCount: 4, slotDefinitions: [] as SportEvent['slotDefinitions'] };
@@ -312,8 +313,8 @@ describe('ContestSettlementService.settleContest — a field contest on one even
       configJson: { contestType: 'CLUTCH_CARD', picksPerTier: 1, countedScores: 1 },
       scoring: { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} },
       compositeTotals: [
-        { participantId: 'participant-sep-m1', total: 12, gameCount: 1, asOf: T },
-        { participantId: 'participant-sep-m2', total: 31, gameCount: 2, asOf: T },
+        { participantId: 'participant-sep-m1', total: 12, gameCount: 1, asOf: T, stats: [] },
+        { participantId: 'participant-sep-m2', total: 31, gameCount: 2, asOf: T, stats: [] },
       ],
     });
     w.finish(SLOT);

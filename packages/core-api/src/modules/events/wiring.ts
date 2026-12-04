@@ -12,6 +12,7 @@ import { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer
 import { writePlayerFieldRows } from '../ingestion/persistence/player-field-rows';
 import { PrismaGamePlayerStatRepository } from '../../adapters/prisma-game-player-stat-repository';
 import { TestBoxScoreService } from './test-box-score-service';
+import { TestSeriesGameService } from './test-series-game-service';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   PrismaContestConfigurationRepository,
@@ -187,6 +188,8 @@ export interface SportEventServices {
   seats: BracketSeatService;
   /** A test event's box scores (#2031), through the feed's one box score writer. */
   testBoxScores: TestBoxScoreService;
+  /** A test event's series Games (#2031), through the feed's own Game write. */
+  testSeriesGames: TestSeriesGameService;
 }
 
 export function createMatchResultService(
@@ -360,6 +363,7 @@ export function createSportEventServices(
     }),
     sportLeagues: buildSportLeagueService(prisma, logger, providers),
     testBoxScores: createTestBoxScoreService(prisma, domainEvents, findings),
+    testSeriesGames: new TestSeriesGameService({ matches: new PrismaSportEventRoundMatchRepository(prisma), games: new PrismaSportEventRoundMatchGameRepository(prisma), domainEvents }),
   };
 }
 
