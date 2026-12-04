@@ -455,6 +455,19 @@ const SlotWindowDtoSchema = z.object({
   status: z.enum(SlotWindowStatus).describe('TENTATIVE: a best guess, until the sync places a game in it and it becomes CONFIRMED.'),
 }).describe('The dates a provider that names no place for its games has them placed by (DATE_WINDOW), kept apart from the dates its Games give.');
 
+const SetSeasonSlotWindowRequestSchema = z.object({
+  startsAt: DateTimeSchema.describe('The window\'s first moment, inclusive: from the league\'s published schedule for this Season.'),
+  endsAt: DateTimeSchema.describe('The window\'s end, exclusive; after `startsAt` (422 SEASON_SLOT_WINDOW_INVALID otherwise).'),
+  status: z.enum(SlotWindowStatus).describe('CONFIRMED for the published dates; TENTATIVE for a best guess, which the sync confirms once it places a game between two of the slot\'s seeds in it.'),
+}).describe('A Season slot\'s date window (#2149): all three parts, written together.');
+export type SetSeasonSlotWindowRequest = z.infer<typeof SetSeasonSlotWindowRequestSchema>;
+
+export const SeasonSlotWindowResponseSchema = z.object({
+  seasonSlotId: z.uuid().describe('The Season slot (SportLeagueSeasonSlotDto.id).'),
+  window: SlotWindowDtoSchema.describe('Its window as now set.'),
+}).describe('A Season slot\'s date window after a root admin set it.');
+export type SeasonSlotWindowResponse = z.infer<typeof SeasonSlotWindowResponseSchema>;
+
 export const SportLeagueSeasonSlotDtoSchema = z.object({
   id: z.uuid(),
   slotDefinitionId: z.uuid().describe('The slot definition it plays (SportLeagueSlotDefinitionDto).'),
@@ -632,6 +645,8 @@ registerSchema('SportLeaguePhaseDefinitionDto', SportLeaguePhaseDefinitionDtoSch
 registerSchema('SportLeagueStructureResponse', SportLeagueStructureResponseSchema);
 registerSchema('SportLeagueSeasonProviderMappingDto', SportLeagueSeasonProviderMappingDtoSchema);
 registerSchema('SlotWindowDto', SlotWindowDtoSchema);
+registerSchema('SetSeasonSlotWindowRequest', SetSeasonSlotWindowRequestSchema);
+registerSchema('SeasonSlotWindowResponse', SeasonSlotWindowResponseSchema);
 registerSchema('SportLeagueSeasonSlotDto', SportLeagueSeasonSlotDtoSchema);
 registerSchema('SportLeagueSeasonCompetitionSlotDto', SportLeagueSeasonCompetitionSlotDtoSchema);
 registerSchema('CreateTestSlotRequest', CreateTestSlotRequestSchema);

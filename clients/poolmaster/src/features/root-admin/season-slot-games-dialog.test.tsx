@@ -61,7 +61,7 @@ function renderSection(slots: Slot[]) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter><LeagueStructureSeasonSlotsSection seasons={[seasonWith(slots)]} sportLeagueId="league-1" /></MemoryRouter>
+      <MemoryRouter><LeagueStructureSeasonSlotsSection seasons={[seasonWith(slots)]} sportLeagueId="league-1" timeZone="America/New_York" /></MemoryRouter>
     </QueryClientProvider>,
   );
 }

@@ -3,10 +3,10 @@
  * participants and structure, each in a fixed number of grouped reads however many runs, events,
  * participants and slots it has.
  */
-import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@prisma/client';
+import type { Prisma, PrismaClient } from '@prisma/client';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { FIELD_ROWS } from './field-rows';
-import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames } from './slot-confirmed-games';
+import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames, placesByWindow, WINDOW_PLACED_MATCH_TYPES } from './slot-placement';
 import type {
   SportEventPageFacts,
   SportEventPlayerFieldRow,
@@ -194,7 +194,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
               ...SEASON_SLOT_SELECT.definition.select,
               // The provider mappings that place the slot's games by date window (#2012) or by confirmation (#2349).
               providerMappings: {
-                where: { matchType: { in: [PrismaSlotProviderMatchType.DATE_WINDOW, ...CONFIRMED_GAMES_MATCH_TYPES] } },
+                where: { matchType: { in: [...WINDOW_PLACED_MATCH_TYPES, ...CONFIRMED_GAMES_MATCH_TYPES] } },
                 select: { sportLeagueProviderMappingId: true, matchType: true },
               },
             },
@@ -218,7 +218,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
         ...toSeasonSlot({ ...slot, definition }),
         sportEventId: eventSlot?.sportEventId ?? null,
         bracketSeatCount: seatCountOf.get(slot.id) ?? 0,
-        placedByWindow: selected.some((mapping) => mapping.matchType === PrismaSlotProviderMatchType.DATE_WINDOW),
+        placedByWindow: selected.some((mapping) => placesByWindow(mapping.matchType)),
         placedByConfirmedGames: selected.some((mapping) => placesByConfirmedGames(mapping.matchType)),
       });
       slotsByCompetition.set(sportLeagueSeasonCompetitionId, list);
