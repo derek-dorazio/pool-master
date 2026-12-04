@@ -47,6 +47,10 @@ import {
   type SportEventParticipant,
   type TieredContestRules,
   currentCoveredSlot,
+  contestSetChoice,
+  tierSetKindOf,
+  TierSetKind,
+  isPicksByTierRules,
 } from '@poolmaster/shared/domain';
 import type {
   ContestConfigurationRepository,
@@ -750,14 +754,15 @@ export class SelectionService {
     const [configuration, entries, field] = await Promise.all([
       this.deps.configurations.findByContest(contestId),
       this.deps.entries.findByContest(contestId),
-      this.deps.field.findBySportEvent(sportEventId),
+      // A contest picking players picks from the event's player rows, which the field leaves out (#2030).
+      tierSetKindOf(contest.contestType) === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEventId) : this.deps.field.findBySportEvent(sportEventId),
     ]);
 
     const squadIds = Array.from(new Set(entries.map((entry) => entry.squadId)));
     const [squadMemberships, { selectionParticipants, tierGroups, valuations, salaryCap }] = await Promise.all([
       this.deps.squadMemberships.findBySquads(squadIds),
       // The set the contest picks from: the first slot it covers holding one (#2044).
-      this.readEventField(sportEvent, field, { coveredSlotDefinitionIds: contestRoundCoverage(contest).slotDefinitionIds }),
+      this.readEventField(sportEvent, field, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds)),
     ]);
 
     return {
@@ -1004,13 +1009,15 @@ function buildSelectionGroups(
 }
 
 /**
- * The event's tiers as a tiered contest picks from them: each tier in play with its picks. Any
- * other rules, and a configuration without typed settings, take no picks per tier: the roster is
- * 0, and the room refuses picks with SELECTION_CONFIG_INVALID rather than guessing a number.
+ * The set's tiers as a contest picking by tier takes them (a tiered contest from its field set, a
+ * Clutch Card from its player set, #2030): each tier in play with its picks. Any other rules, and
+ * a configuration without typed settings, take no picks per tier: the roster is 0, and the room
+ * refuses picks with SELECTION_CONFIG_INVALID rather than guessing a number.
  */
 function selectionTiersOf(configuration: EngineRules, tierGroups: readonly SportEventTierGroup[]): SelectionTierConfig[] {
-  return configuration?.configJson?.contestType === ContestType.TIERED
-    ? buildSelectionTiers(tierGroups, configuration.configJson.picksPerTier)
+  const rules = configuration?.configJson;
+  return rules != null && isPicksByTierRules(rules)
+    ? buildSelectionTiers(tierGroups, rules.picksPerTier)
     : buildSelectionTiers(tierGroups, 0);
 }
 

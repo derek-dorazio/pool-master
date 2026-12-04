@@ -111,6 +111,13 @@ describe('contest rules form', () => {
     expect(parseContestRules({ ...valid, countedScores: '0' }, ContestType.TIERED, NO_TIERS, GOLFER).error).toBe('Scores that count must be a positive whole number.');
   });
 
+  it('turns a Clutch Card\'s fields into its own configuration and names players, not the event\'s participants, in its errors', () => {
+    expect(parseContestRules(valid, ContestType.CLUTCH_CARD, SIX_TIERS, GOLFER).configuration)
+      .toEqual({ contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 2 });
+    expect(parseContestRules({ ...valid, countedScores: '7' }, ContestType.CLUTCH_CARD, SIX_TIERS, GOLFER).error)
+      .toBe('Scores that count must be between 1 and the 6 players picked.');
+  });
+
   it('checks a count only for a whole number until a setup brings the API\'s limits', () => {
     const unbounded: ContestRulesBounds = { limits: null, tieredRosterChoices: [] };
     expect(parseContestRules({ ...valid, rosterSize: '13', countedScores: '4' }, ContestType.BUDGET_PICK, unbounded, GOLFER).error).toBeNull();

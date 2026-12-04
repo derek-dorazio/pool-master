@@ -1,7 +1,7 @@
 import { legacyMatch } from '../../support/match-sides';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
-import { SlotKind, Sport, SportEventStatus, type SportLeagueSeasonSlot, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { SlotKind, Sport, SportEventStatus, type SportLeagueSeasonSlot, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import { SportEventParticipantService } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
@@ -242,7 +242,7 @@ describe('SportEventParticipantService — changing the field', () => {
       const context = setup();
       const { store, sport, event } = context;
       await store.addTiers(event.id, [{ tierKey: 'tier-1', tierNumber: 1 }, { tierKey: 'tier-2', tierNumber: 2 }]);
-      const [tier1, tier2] = await store.tierRepo().findBySlot(store.tierSetSlotOf(event.id).id);
+      const [tier1, tier2] = await store.tierRepo().findBySlot(store.tierSetSlotOf(event.id).id, TierSetKind.FIELD);
       const add = (name: string) => store.addToField(event.id, store.addParticipant(sport.id, name).id);
       return { ...context, tier1, tier2, add };
     }

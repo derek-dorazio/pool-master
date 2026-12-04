@@ -130,7 +130,8 @@ export function resolveLineupSize(
       return configJson.rosterSize;
     case ContestType.RANDOM_DRAW:
       return configJson.picksPerEntry;
-    case ContestType.TIERED: {
+    case ContestType.TIERED:
+    case ContestType.CLUTCH_CARD: {
       const tierCount = new Set(field.flatMap((row) => (row.valuation?.sportEventSlotTierId ? [row.valuation.sportEventSlotTierId] : []))).size;
       return tierCount === 0 ? null : getTieredRosterSize(tierCount, configJson.picksPerTier);
     }

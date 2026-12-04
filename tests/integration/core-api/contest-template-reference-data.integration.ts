@@ -206,6 +206,7 @@ describe('Seeded contest templates and their sport leagues', () => {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
       switch (rules.contestType) {
         case ContestType.TIERED:
+        case ContestType.CLUTCH_CARD:
           return [template.templateKey, rules.picksPerTier, rules.countedScores];
         case ContestType.BUDGET_PICK:
           return [template.templateKey, rules.rosterSize, rules.countedScores];
@@ -373,6 +374,7 @@ describe('Seeded cycling tours and their Top 10 templates', () => {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
       switch (rules.contestType) {
         case ContestType.TIERED:
+        case ContestType.CLUTCH_CARD:
           return [template.templateKey, rules.picksPerTier, rules.countedScores];
         case ContestType.BUDGET_PICK:
           return [template.templateKey, rules.rosterSize, rules.countedScores];
@@ -457,6 +459,7 @@ describe('Seeded running series and their Top 10 templates', () => {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
       switch (rules.contestType) {
         case ContestType.TIERED:
+        case ContestType.CLUTCH_CARD:
           return [template.templateKey, rules.picksPerTier, rules.countedScores];
         case ContestType.BUDGET_PICK:
           return [template.templateKey, rules.rosterSize, rules.countedScores];
@@ -854,7 +857,7 @@ describe('Every seeded contest template, whatever its sport', () => {
     return getPrisma().contestConfigTemplate.findMany({
       where: { active: true },
       include: {
-        sportLeague: { include: { platformTierProfile: { include: { _count: { select: { ranges: true } } } }, sport: true } },
+        sportLeague: { include: { platformTierProfile: { include: { _count: { select: { ranges: true } } } }, playerPlatformTierProfile: true, sport: true } },
         slots: { select: { sportLeagueCompetitionSlotId: true } },
       },
       orderBy: [{ sportLeague: { sport: { sport: 'asc' } } }, { templateKey: 'asc' }],
@@ -894,6 +897,9 @@ describe('Every seeded contest template, whatever its sport', () => {
       const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
       const held = (() => {
         switch (rules.contestType) {
+          // A Clutch Card picks from its league's player tier set (#2030); a league offering it names a RATING-first profile of equal groups.
+          case ContestType.CLUTCH_CARD:
+            return getTieredRosterSize(template.sportLeague.playerPlatformTierProfile?.tierCount ?? 0, rules.picksPerTier);
           case ContestType.TIERED:
             return getTieredRosterSize(
               // A RANGES profile has one tier per range and no tier count (#2160).

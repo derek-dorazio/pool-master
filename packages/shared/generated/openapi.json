@@ -24988,6 +24988,7 @@
               "FIELD_NOT_LOADED",
               "FIELD_NOT_DECIDED",
               "BRACKET_NOT_SET",
+              "PICKS_NOT_TIERED",
               "EVENT_STARTED",
               "NO_GAME_LEFT",
               null
@@ -25651,6 +25652,7 @@
                     "FIELD_NOT_LOADED",
                     "FIELD_NOT_DECIDED",
                     "BRACKET_NOT_SET",
+                    "PICKS_NOT_TIERED",
                     "EVENT_STARTED",
                     "NO_GAME_LEFT",
                     null
@@ -27156,6 +27158,7 @@
                           "FIELD_NOT_LOADED",
                           "FIELD_NOT_DECIDED",
                           "BRACKET_NOT_SET",
+                          "PICKS_NOT_TIERED",
                           "EVENT_STARTED",
                           "NO_GAME_LEFT",
                           null
@@ -28616,6 +28619,7 @@
                         "FIELD_NOT_LOADED",
                         "FIELD_NOT_DECIDED",
                         "BRACKET_NOT_SET",
+                        "PICKS_NOT_TIERED",
                         "EVENT_STARTED",
                         "NO_GAME_LEFT",
                         null
@@ -33484,6 +33488,232 @@
               "contestType": {
                 "type": "string",
                 "enum": [
+                  "CLUTCH_CARD"
+                ]
+              },
+              "picksPerTier": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."
+              },
+              "countedScores": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
+              },
+              "maxEntriesPerSquad": {
+                "description": "Maximum entries a Squad may create. Null means unlimited.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "scoring": {
+                "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
+                "anyOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "STROKES_TO_PAR_TOTAL"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "unplayedRoundToPar": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 20,
+                            "description": "What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule."
+                          }
+                        },
+                        "required": [
+                          "unplayedRoundToPar"
+                        ],
+                        "additionalProperties": false,
+                        "description": "To-par total settings: what an unplayed round scores against par."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "FINISH_POSITION_POINTS"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "places": {
+                            "minItems": 1,
+                            "maxItems": 50,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "place": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 50,
+                                  "description": "The finishing place, 1 the winner."
+                                },
+                                "points": {
+                                  "type": "integer",
+                                  "minimum": 0,
+                                  "maximum": 1000,
+                                  "description": "What that place scores."
+                                }
+                              },
+                              "required": [
+                                "place",
+                                "points"
+                              ],
+                              "additionalProperties": false,
+                              "description": "The points one finishing place scores."
+                            },
+                            "description": "What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1."
+                          },
+                          "didNotFinishPoints": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 1000,
+                            "description": "What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0."
+                          }
+                        },
+                        "required": [
+                          "places",
+                          "didNotFinishPoints"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Finish-position points settings: what each place scores and the \"did not finish\" value."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "KNOCKOUT_ROUND_POINTS"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "pointsPerWin": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "What a win in the contest's first covered round scores."
+                          },
+                          "roundMultiplier": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 4,
+                            "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
+                          },
+                          "upsetBonusPerSeed": {
+                            "type": "integer",
+                            "minimum": 0,
+                            "maximum": 100,
+                            "description": "What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed."
+                          }
+                        },
+                        "required": [
+                          "pointsPerWin",
+                          "roundMultiplier",
+                          "upsetBonusPerSeed"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "scoringDefinition": {
+                        "type": "string",
+                        "enum": [
+                          "CORRECT_PICK"
+                        ]
+                      },
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "pointsPerWin": {
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 1000,
+                            "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                          },
+                          "pickBasis": {
+                            "type": "string",
+                            "enum": [
+                              "STRAIGHT_UP",
+                              "AGAINST_THE_SPREAD"
+                            ],
+                            "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                          }
+                        },
+                        "required": [
+                          "pointsPerWin",
+                          "pickBasis"
+                        ],
+                        "additionalProperties": false,
+                        "description": "Pick'em settings: what a correct pick scores and what it names."
+                      }
+                    },
+                    "required": [
+                      "scoringDefinition",
+                      "settings"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A pick'em's scoring: correct picks, with what one scores and names."
+                  }
+                ]
+              }
+            },
+            "required": [
+              "contestType",
+              "picksPerTier",
+              "countedScores"
+            ],
+            "additionalProperties": false,
+            "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+          },
+          {
+            "type": "object",
+            "properties": {
+              "contestType": {
+                "type": "string",
+                "enum": [
                   "PICK_EM"
                 ]
               },
@@ -34491,6 +34721,7 @@
               "FIELD_NOT_LOADED",
               "FIELD_NOT_DECIDED",
               "BRACKET_NOT_SET",
+              "PICKS_NOT_TIERED",
               "EVENT_STARTED",
               "NO_GAME_LEFT",
               null
@@ -34861,6 +35092,7 @@
                     "FIELD_NOT_LOADED",
                     "FIELD_NOT_DECIDED",
                     "BRACKET_NOT_SET",
+                    "PICKS_NOT_TIERED",
                     "EVENT_STARTED",
                     "NO_GAME_LEFT",
                     null
@@ -35639,6 +35871,55 @@
                   "contestType": {
                     "type": "string",
                     "enum": [
+                      "CLUTCH_CARD"
+                    ]
+                  },
+                  "picksPerTier": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."
+                  },
+                  "countedScores": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
+                  },
+                  "id": {
+                    "type": "string",
+                    "description": "Contest-configuration identifier."
+                  },
+                  "contestId": {
+                    "type": "string",
+                    "description": "Contest that owns the configuration."
+                  },
+                  "maxEntriesPerSquad": {
+                    "description": "Maximum entries a Squad may create. Null means unlimited.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "contestType",
+                  "picksPerTier",
+                  "countedScores",
+                  "id",
+                  "contestId"
+                ],
+                "additionalProperties": false,
+                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "contestType": {
+                    "type": "string",
+                    "enum": [
                       "PICK_EM"
                     ]
                   },
@@ -36241,7 +36522,7 @@
             "maximum": 9007199254740991
           },
           "openBlockedBy": {
-            "description": "Why \"Open to league\" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.",
+            "description": "Why \"Open to league\" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.",
             "type": [
               "string",
               "null"
@@ -36249,6 +36530,7 @@
             "enum": [
               "EVENT_STARTED",
               "FIELD_NOT_DECIDED",
+              "PICKS_NOT_TIERED",
               null
             ]
           },
@@ -36705,6 +36987,45 @@
                 ],
                 "additionalProperties": false,
                 "description": "Random-draw rules: the commissioner's draw deals every entry the same number of the field at random."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "contestType": {
+                    "type": "string",
+                    "enum": [
+                      "CLUTCH_CARD"
+                    ]
+                  },
+                  "picksPerTier": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."
+                  },
+                  "countedScores": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
+                  },
+                  "maxEntriesPerSquad": {
+                    "description": "Maximum entries a Squad may create. Null means unlimited.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                },
+                "required": [
+                  "contestType",
+                  "picksPerTier",
+                  "countedScores"
+                ],
+                "additionalProperties": false,
+                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
               },
               {
                 "type": "object",
@@ -37627,6 +37948,55 @@
                       "contestType": {
                         "type": "string",
                         "enum": [
+                          "CLUTCH_CARD"
+                        ]
+                      },
+                      "picksPerTier": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."
+                      },
+                      "countedScores": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
+                      },
+                      "id": {
+                        "type": "string",
+                        "description": "Contest-configuration identifier."
+                      },
+                      "contestId": {
+                        "type": "string",
+                        "description": "Contest that owns the configuration."
+                      },
+                      "maxEntriesPerSquad": {
+                        "description": "Maximum entries a Squad may create. Null means unlimited.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "contestType",
+                      "picksPerTier",
+                      "countedScores",
+                      "id",
+                      "contestId"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "contestType": {
+                        "type": "string",
+                        "enum": [
                           "PICK_EM"
                         ]
                       },
@@ -38229,7 +38599,7 @@
                 "maximum": 9007199254740991
               },
               "openBlockedBy": {
-                "description": "Why \"Open to league\" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide. Null when Open would succeed, and for a contest that is no longer a draft.",
+                "description": "Why \"Open to league\" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.",
                 "type": [
                   "string",
                   "null"
@@ -38237,6 +38607,7 @@
                 "enum": [
                   "EVENT_STARTED",
                   "FIELD_NOT_DECIDED",
+                  "PICKS_NOT_TIERED",
                   null
                 ]
               },
@@ -38636,6 +39007,45 @@
                       ],
                       "additionalProperties": false,
                       "description": "Random-draw rules: the commissioner's draw deals every entry the same number of the field at random."
+                    },
+                    {
+                      "type": "object",
+                      "properties": {
+                        "contestType": {
+                          "type": "string",
+                          "enum": [
+                            "CLUTCH_CARD"
+                          ]
+                        },
+                        "picksPerTier": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."
+                        },
+                        "countedScores": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 9007199254740991,
+                          "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
+                        },
+                        "maxEntriesPerSquad": {
+                          "description": "Maximum entries a Squad may create. Null means unlimited.",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        }
+                      },
+                      "required": [
+                        "contestType",
+                        "picksPerTier",
+                        "countedScores"
+                      ],
+                      "additionalProperties": false,
+                      "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
                     },
                     {
                       "type": "object",
@@ -39977,6 +40387,232 @@
                   "contestType": {
                     "type": "string",
                     "enum": [
+                      "CLUTCH_CARD"
+                    ]
+                  },
+                  "picksPerTier": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."
+                  },
+                  "countedScores": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
+                  },
+                  "maxEntriesPerSquad": {
+                    "description": "Maximum entries a Squad may create. Null means unlimited.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "scoring": {
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "STROKES_TO_PAR_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "unplayedRoundToPar": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 20,
+                                "description": "What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule."
+                              }
+                            },
+                            "required": [
+                              "unplayedRoundToPar"
+                            ],
+                            "additionalProperties": false,
+                            "description": "To-par total settings: what an unplayed round scores against par."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "FINISH_POSITION_POINTS"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "places": {
+                                "minItems": 1,
+                                "maxItems": 50,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "place": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 50,
+                                      "description": "The finishing place, 1 the winner."
+                                    },
+                                    "points": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 1000,
+                                      "description": "What that place scores."
+                                    }
+                                  },
+                                  "required": [
+                                    "place",
+                                    "points"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "The points one finishing place scores."
+                                },
+                                "description": "What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1."
+                              },
+                              "didNotFinishPoints": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000,
+                                "description": "What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0."
+                              }
+                            },
+                            "required": [
+                              "places",
+                              "didNotFinishPoints"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Finish-position points settings: what each place scores and the \"did not finish\" value."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "KNOCKOUT_ROUND_POINTS"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a win in the contest's first covered round scores."
+                              },
+                              "roundMultiplier": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 4,
+                                "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
+                              },
+                              "upsetBonusPerSeed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "description": "What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "roundMultiplier",
+                              "upsetBonusPerSeed"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "contestType",
+                  "picksPerTier",
+                  "countedScores"
+                ],
+                "additionalProperties": false,
+                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "contestType": {
+                    "type": "string",
+                    "enum": [
                       "PICK_EM"
                     ]
                   },
@@ -41159,6 +41795,45 @@
                     ],
                     "additionalProperties": false,
                     "description": "Random-draw rules: the commissioner's draw deals every entry the same number of the field at random."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "contestType": {
+                        "type": "string",
+                        "enum": [
+                          "CLUTCH_CARD"
+                        ]
+                      },
+                      "picksPerTier": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."
+                      },
+                      "countedScores": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
+                      },
+                      "maxEntriesPerSquad": {
+                        "description": "Maximum entries a Squad may create. Null means unlimited.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "contestType",
+                      "picksPerTier",
+                      "countedScores"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
                   },
                   {
                     "type": "object",
@@ -42500,6 +43175,232 @@
                 ],
                 "additionalProperties": false,
                 "description": "Random-draw rules: the commissioner's draw deals every entry the same number of the field at random."
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "contestType": {
+                    "type": "string",
+                    "enum": [
+                      "CLUTCH_CARD"
+                    ]
+                  },
+                  "picksPerTier": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."
+                  },
+                  "countedScores": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991,
+                    "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
+                  },
+                  "maxEntriesPerSquad": {
+                    "description": "Maximum entries a Squad may create. Null means unlimited.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
+                  "scoring": {
+                    "description": "The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.",
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "STROKES_TO_PAR_TOTAL"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "unplayedRoundToPar": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 20,
+                                "description": "What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule."
+                              }
+                            },
+                            "required": [
+                              "unplayedRoundToPar"
+                            ],
+                            "additionalProperties": false,
+                            "description": "To-par total settings: what an unplayed round scores against par."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "FINISH_POSITION_POINTS"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "places": {
+                                "minItems": 1,
+                                "maxItems": 50,
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "place": {
+                                      "type": "integer",
+                                      "minimum": 1,
+                                      "maximum": 50,
+                                      "description": "The finishing place, 1 the winner."
+                                    },
+                                    "points": {
+                                      "type": "integer",
+                                      "minimum": 0,
+                                      "maximum": 1000,
+                                      "description": "What that place scores."
+                                    }
+                                  },
+                                  "required": [
+                                    "place",
+                                    "points"
+                                  ],
+                                  "additionalProperties": false,
+                                  "description": "The points one finishing place scores."
+                                },
+                                "description": "What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1."
+                              },
+                              "didNotFinishPoints": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 1000,
+                                "description": "What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0."
+                              }
+                            },
+                            "required": [
+                              "places",
+                              "didNotFinishPoints"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Finish-position points settings: what each place scores and the \"did not finish\" value."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "KNOCKOUT_ROUND_POINTS"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a win in the contest's first covered round scores."
+                              },
+                              "roundMultiplier": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 4,
+                                "description": "What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same."
+                              },
+                              "upsetBonusPerSeed": {
+                                "type": "integer",
+                                "minimum": 0,
+                                "maximum": 100,
+                                "description": "What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "roundMultiplier",
+                              "upsetBonusPerSeed"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "scoringDefinition": {
+                            "type": "string",
+                            "enum": [
+                              "CORRECT_PICK"
+                            ]
+                          },
+                          "settings": {
+                            "type": "object",
+                            "properties": {
+                              "pointsPerWin": {
+                                "type": "integer",
+                                "minimum": 1,
+                                "maximum": 1000,
+                                "description": "What a correct pick scores; in a confidence pool, times the pick's confidence."
+                              },
+                              "pickBasis": {
+                                "type": "string",
+                                "enum": [
+                                  "STRAIGHT_UP",
+                                  "AGAINST_THE_SPREAD"
+                                ],
+                                "description": "STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED)."
+                              }
+                            },
+                            "required": [
+                              "pointsPerWin",
+                              "pickBasis"
+                            ],
+                            "additionalProperties": false,
+                            "description": "Pick'em settings: what a correct pick scores and what it names."
+                          }
+                        },
+                        "required": [
+                          "scoringDefinition",
+                          "settings"
+                        ],
+                        "additionalProperties": false,
+                        "description": "A pick'em's scoring: correct picks, with what one scores and names."
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "contestType",
+                  "picksPerTier",
+                  "countedScores"
+                ],
+                "additionalProperties": false,
+                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
               },
               {
                 "type": "object",
@@ -68907,6 +69808,45 @@
                       "contestType": {
                         "type": "string",
                         "enum": [
+                          "CLUTCH_CARD"
+                        ]
+                      },
+                      "picksPerTier": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."
+                      },
+                      "countedScores": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
+                      },
+                      "maxEntriesPerSquad": {
+                        "description": "Maximum entries a Squad may create. Null means unlimited.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      }
+                    },
+                    "required": [
+                      "contestType",
+                      "picksPerTier",
+                      "countedScores"
+                    ],
+                    "additionalProperties": false,
+                    "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "contestType": {
+                        "type": "string",
+                        "enum": [
                           "PICK_EM"
                         ]
                       },
@@ -69546,6 +70486,7 @@
               "FIELD_NOT_LOADED",
               "FIELD_NOT_DECIDED",
               "BRACKET_NOT_SET",
+              "PICKS_NOT_TIERED",
               "EVENT_STARTED",
               "NO_GAME_LEFT",
               null
@@ -70037,6 +70978,45 @@
                           ],
                           "additionalProperties": false,
                           "description": "Random-draw rules: the commissioner's draw deals every entry the same number of the field at random."
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "contestType": {
+                              "type": "string",
+                              "enum": [
+                                "CLUTCH_CARD"
+                              ]
+                            },
+                            "picksPerTier": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."
+                            },
+                            "countedScores": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
+                            },
+                            "maxEntriesPerSquad": {
+                              "description": "Maximum entries a Squad may create. Null means unlimited.",
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            }
+                          },
+                          "required": [
+                            "contestType",
+                            "picksPerTier",
+                            "countedScores"
+                          ],
+                          "additionalProperties": false,
+                          "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
                         },
                         {
                           "type": "object",
@@ -70683,6 +71663,7 @@
                     "FIELD_NOT_LOADED",
                     "FIELD_NOT_DECIDED",
                     "BRACKET_NOT_SET",
+                    "PICKS_NOT_TIERED",
                     "EVENT_STARTED",
                     "NO_GAME_LEFT",
                     null
@@ -71199,6 +72180,45 @@
                               ],
                               "additionalProperties": false,
                               "description": "Random-draw rules: the commissioner's draw deals every entry the same number of the field at random."
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "contestType": {
+                                  "type": "string",
+                                  "enum": [
+                                    "CLUTCH_CARD"
+                                  ]
+                                },
+                                "picksPerTier": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."
+                                },
+                                "countedScores": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991,
+                                  "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
+                                },
+                                "maxEntriesPerSquad": {
+                                  "description": "Maximum entries a Squad may create. Null means unlimited.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                }
+                              },
+                              "required": [
+                                "contestType",
+                                "picksPerTier",
+                                "countedScores"
+                              ],
+                              "additionalProperties": false,
+                              "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
                             },
                             {
                               "type": "object",
@@ -71845,6 +72865,7 @@
                         "FIELD_NOT_LOADED",
                         "FIELD_NOT_DECIDED",
                         "BRACKET_NOT_SET",
+                        "PICKS_NOT_TIERED",
                         "EVENT_STARTED",
                         "NO_GAME_LEFT",
                         null
@@ -72398,6 +73419,45 @@
                                 ],
                                 "additionalProperties": false,
                                 "description": "Random-draw rules: the commissioner's draw deals every entry the same number of the field at random."
+                              },
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "contestType": {
+                                    "type": "string",
+                                    "enum": [
+                                      "CLUTCH_CARD"
+                                    ]
+                                  },
+                                  "picksPerTier": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this."
+                                  },
+                                  "countedScores": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991,
+                                    "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
+                                  },
+                                  "maxEntriesPerSquad": {
+                                    "description": "Maximum entries a Squad may create. Null means unlimited.",
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ],
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  }
+                                },
+                                "required": [
+                                  "contestType",
+                                  "picksPerTier",
+                                  "countedScores"
+                                ],
+                                "additionalProperties": false,
+                                "description": "Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores his box-score stats in every covered game."
                               },
                               {
                                 "type": "object",
@@ -73044,6 +74104,7 @@
                           "FIELD_NOT_LOADED",
                           "FIELD_NOT_DECIDED",
                           "BRACKET_NOT_SET",
+                          "PICKS_NOT_TIERED",
                           "EVENT_STARTED",
                           "NO_GAME_LEFT",
                           null

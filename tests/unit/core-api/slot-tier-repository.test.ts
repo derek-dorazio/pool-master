@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import { PrismaSportEventSlotTierRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
+import { TierSetKind } from '@poolmaster/shared/domain';
 
 // The slot tier repository's request-scoped reads (#2107): a contest's rules check and its reply
 // ask for the same slots' tiers, so the read is made once per request and a tier write forgets it;
@@ -14,7 +15,7 @@ function tierRow(id: string, sportEventSlotId: string, tierNumber: number) {
 }
 
 function fakePrisma() {
-  const findMany = jest.fn(({ where }: { where: { sportEventSlotId: { in: string[] } } }) => Promise.resolve([
+  const findMany = jest.fn(({ where }: { where: { sportEventSlotId: { in: string[] }; setKind?: string } }) => Promise.resolve([
     tierRow('t1', 'slot-a', 1),
     tierRow('t2', 'slot-a', 2),
     tierRow('t3', 'slot-b', 1),
@@ -38,8 +39,8 @@ describe('PrismaSportEventSlotTierRepository — request-scoped tier reads', () 
     const repository = new PrismaSportEventSlotTierRepository(prisma);
 
     const [first, second] = await runWithReadMemo(async () => [
-      await repository.findBySlots(['slot-a']),
-      await repository.findBySlots(['slot-a', 'slot-b']),
+      await repository.findBySlots(['slot-a'], TierSetKind.FIELD),
+      await repository.findBySlots(['slot-a', 'slot-b'], TierSetKind.FIELD),
     ]);
 
     expect(first.map((tier) => tier.id)).toEqual(['t1', 't2']);
@@ -48,14 +49,29 @@ describe('PrismaSportEventSlotTierRepository — request-scoped tier reads', () 
     expect(findMany.mock.calls[1]?.[0]).toMatchObject({ where: { sportEventSlotId: { in: ['slot-b'] } } });
   });
 
+  it('remembers a slot\'s team tiers and its player tiers apart, reading each kind by its own set, and forgets both on a tier write', async () => {
+    const { prisma, findMany } = fakePrisma();
+    const repository = new PrismaSportEventSlotTierRepository(prisma);
+
+    await runWithReadMemo(async () => {
+      await repository.findBySlots(['slot-a'], TierSetKind.FIELD);
+      await repository.findBySlots(['slot-a'], TierSetKind.PLAYER);
+      await repository.findBySlots(['slot-a'], TierSetKind.PLAYER);
+      await repository.createMany([{ sportEventSlotId: 'slot-a', tierKey: 'tier-3', tierNumber: 3 }]);
+      await repository.findBySlots(['slot-a'], TierSetKind.PLAYER);
+    });
+
+    expect(findMany.mock.calls.map(([query]) => query.where.setKind)).toEqual([TierSetKind.FIELD, TierSetKind.PLAYER, TierSetKind.PLAYER]);
+  });
+
   it('reads the tiers again after a tier write in the same request, so a request never answers tiers it changed', async () => {
     const { prisma, findMany } = fakePrisma();
     const repository = new PrismaSportEventSlotTierRepository(prisma);
 
     await runWithReadMemo(async () => {
-      await repository.findBySlots(['slot-a']);
+      await repository.findBySlots(['slot-a'], TierSetKind.FIELD);
       await repository.createMany([{ sportEventSlotId: 'slot-a', tierKey: 'tier-3', tierNumber: 3 }]);
-      await repository.findBySlots(['slot-a']);
+      await repository.findBySlots(['slot-a'], TierSetKind.FIELD);
     });
 
     expect(findMany).toHaveBeenCalledTimes(2);
@@ -65,8 +81,8 @@ describe('PrismaSportEventSlotTierRepository — request-scoped tier reads', () 
     const { prisma, findMany, createMany, groupBy } = fakePrisma();
     const repository = new PrismaSportEventSlotTierRepository(prisma);
 
-    await expect(repository.findBySlots([])).resolves.toEqual([]);
-    await expect(repository.countValuations([])).resolves.toEqual([]);
+    await expect(repository.findBySlots([], TierSetKind.FIELD)).resolves.toEqual([]);
+    await expect(repository.countValuations([], TierSetKind.FIELD)).resolves.toEqual([]);
     await repository.createMany([]);
 
     expect([findMany, createMany, groupBy].map((call) => call.mock.calls.length)).toEqual([0, 0, 0]);
@@ -76,7 +92,7 @@ describe('PrismaSportEventSlotTierRepository — request-scoped tier reads', () 
     const { prisma } = fakePrisma();
     const repository = new PrismaSportEventSlotTierRepository(prisma);
 
-    await expect(repository.countValuations(['slot-a'])).resolves.toEqual([
+    await expect(repository.countValuations(['slot-a'], TierSetKind.FIELD)).resolves.toEqual([
       { sportEventSlotId: 'slot-a', sportEventSlotTierId: 't1', count: 4 },
     ]);
   });

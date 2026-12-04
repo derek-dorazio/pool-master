@@ -75,6 +75,7 @@ import {
   samePlace,
   SlotProviderMatchType,
   type ProviderPlace,
+  TierSetKind,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
@@ -1236,7 +1237,7 @@ export class SportEventService {
     }));
     const tiers = await this.deps.sportEvents.countTiers([...holdingSlots.values()].flat().map((slot) => slot.id));
     // The tier-set slot is one of the holding slots, so its tiers are already counted.
-    const tierSizes = await this.deps.tiers.tierSizesOfSlots([...tierSetSlots.values()], tiers);
+    const tierSizes = await this.deps.tiers.tierSizesOfSlots([...tierSetSlots.values()], TierSetKind.FIELD, tiers);
     return events.map((event) => {
       const holding = holdingSlots.get(event.id) ?? [];
       const tierSetSlot = tierSetSlots.get(event.id) ?? null;
