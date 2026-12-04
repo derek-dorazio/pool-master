@@ -93,7 +93,7 @@ export function CreateContestPage() {
       if (parsed.error !== null) {
         throw new Error(parsed.error);
       }
-      const scoring = scoringSettingsUiFor(submitted.scoringDefinition).parse(submitted);
+      const scoring = scoringSettingsUiFor(template.scoring).parse(submitted);
       if (scoring.error !== null) {
         throw new Error(scoring.error);
       }

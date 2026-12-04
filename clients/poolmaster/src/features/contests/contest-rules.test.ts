@@ -164,9 +164,9 @@ describe('pick\'em rules', () => {
   it('reads a pool scored against the spread as picking the team that covers, with a game on the spread scoring nothing', () => {
     const againstTheSpread = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 1, pickBasis: GamePickBasis.AGAINST_THE_SPREAD } } as const;
     expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }, 0, TEAM, null, againstTheSpread))
-      .toBe('Pick the team that covers the spread in every game. A game that lands exactly on the spread scores nothing.');
+      .toBe('Pick the team that covers the spread in every game. A game that lands exactly on the spread scores nothing. A correct pick scores 1 point.');
     expect(formatContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE }, 0, TEAM, null, againstTheSpread))
-      .toBe('Pick the team that covers the spread in every game, then rank each week’s picks by confidence. A game that lands exactly on the spread scores nothing.');
+      .toBe('Pick the team that covers the spread in every game, then rank each week’s picks by confidence. A game that lands exactly on the spread scores nothing. A correct pick scores its confidence rank in points.');
   });
 
   it('turns the mode field into pick\'em rules with no roster size or scores that count', () => {
