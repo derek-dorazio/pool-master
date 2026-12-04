@@ -923,11 +923,13 @@ export const enUS = {
       PER_EVENT: 'An email for each event',
       WEEKLY_DIGEST: 'Weekly digest',
     },
-    CupPointsScale: {
-      STANDARD: 'Standard',
-      TOP_TEN: 'Top ten',
+    PointsProfileKind: {
+      TABLE: 'Points by place',
       FIELD_BEATEN: 'Field beaten',
-      CUSTOM: 'Custom',
+    },
+    ChampionshipCounting: {
+      ALL_FINISHES: 'All contests',
+      CUP_CONTESTS: 'Cup contests',
     },
     CupContestCount: {
       COUNTED: 'Counted',
@@ -1056,6 +1058,7 @@ export const enUS = {
     BRACKET_SEAT_FED_BY_PLAY_IN: 'That seat takes its play-in game\'s winner, so it can\'t hold a team of its own.',
     BRACKET_SEATS_SET_IN_FUTURE: 'The bracket cannot have been announced in the future.',
     BRACKET_SEED_GROUP_UNKNOWN: 'That region or conference is not one of this competition\'s.',
+    CHAMPIONSHIP_PROFILE_NOT_FOUND: 'That choice of which contests count is not one we offer.',
     CHAMPIONSHIP_YEAR_CLOSED: 'That championship year is over: its contests\' results stand, and no contest can be added to it.',
     CLIENT_LOG_BATCH_TOO_LARGE: 'Too many log entries were sent at once.',
     CLIENT_LOG_RATE_LIMITED: 'Too many log entries. Wait a minute and try again.',
@@ -1234,6 +1237,7 @@ export const enUS = {
     PLAY_IN_LINK_SLOT_NOT_PLAY_IN: 'Only a play-in round\'s games can be linked.',
     PLAY_IN_LINK_TARGET_INVALID: 'Each link needs one place: a seat, or a game and side. A loser can only go to a game.',
     PLAY_IN_LINK_TARGET_TAKEN: 'Two links lead to the same place.',
+    POINTS_PROFILE_NOT_ALLOWED: 'Pick one of the platform points tables or your league\'s own custom points.',
     PREDICTION_CLEAR_AFTER_FIRST_KICKOFF: 'The first game has started: this pick can be changed but not cleared.',
     PREDICTION_CONFIDENCE_INVALID: 'Each confidence value is used once.',
     PREDICTION_ENTRY_ELIMINATED: 'This entry is out, so it picks no more.',
@@ -1934,6 +1938,30 @@ export const enUS = {
     STANDARD: {
       name: 'Standard',
       description: 'A player\'s average over their team\'s last few games, their worst game dropped.',
+    },
+  },
+  pointsProfile: {
+    STANDARD: {
+      name: 'Standard',
+      description: '100 for 1st, 80 for 2nd, 65 for 3rd, down to 7 for 20th, then 5 for every place after.',
+    },
+    TOP_TEN: {
+      name: 'Top ten',
+      description: '25, 18, 15, 12, 10, 8, 6, 4, 2 and 1 for 1st to 10th. Nothing after 10th.',
+    },
+    FIELD_BEATEN: {
+      name: 'Field beaten',
+      description: 'One point for every entry finished behind, plus one for finishing. Bigger fields are worth more.',
+    },
+  },
+  championshipProfile: {
+    ALL_CONTESTS: {
+      name: 'All contests',
+      description: 'Every contest the league finishes counts toward the championship.',
+    },
+    CUP_CONTESTS: {
+      name: 'Cup contests',
+      description: 'Only contests that count in a sports league cup count toward the championship.',
     },
   },
 } as const satisfies DisplayStringsModule;

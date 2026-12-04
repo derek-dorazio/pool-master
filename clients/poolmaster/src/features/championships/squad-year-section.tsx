@@ -70,6 +70,8 @@ export function SquadYearSection({
                   filter={filter}
                   focusSquadId={mySquadId}
                   onFilter={(next) => setPlace(next.place)}
+                  // The API sends one count per place of the finish matrix.
+                  places={championship.standing.finishes.length}
                   rows={[championship.standing]}
                   searchable={false}
                 />
