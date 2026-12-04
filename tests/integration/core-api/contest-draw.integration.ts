@@ -366,6 +366,17 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     expect((await getPrisma().contestDraw.findUniqueOrThrow({ where: { contestId: fixture.contestId } })).receiptsPendingContestSeasonSlotId).toBeNull();
   });
 
+  it('writes one leaderboard rebuild for the contest when a draw submits every entry, not one per entry (#1969)', async () => {
+    const fixture = await seedOwnedDraw();
+    const { selections } = wiring();
+
+    await selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId });
+
+    expect(fixture.ownerIds.length).toBeGreaterThan(1);
+    await expect(getPrisma().backgroundJob.findMany({ where: { dedupeKey: contestRebuildJob(fixture.contestId).dedupeKey }, select: { type: true, status: true } }))
+      .resolves.toEqual([{ type: 'REBUILD_LEADERBOARDS', status: 'QUEUED' }]);
+  });
+
   it('answers the draw without queuing any receipt, then the sweep queues each entry owner one receipt, and a second sweep queues none', async () => {
     const fixture = await seedOwnedDraw();
     const { selections, drawReceipts } = wiring();
