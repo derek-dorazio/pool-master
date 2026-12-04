@@ -96,6 +96,7 @@ function inMemoryFindings(rows: ProviderSyncFinding[] = []) {
       .map((row) => row.providerValue ?? '')),
     countOpen: async () => 0,
     findOpenLeagueValues: async () => new Set<string>(),
+    resolveOpenBelowError: async () => 0,
     resolveOpen: async (filter) => { resolved.push(filter); return 0; },
     escalateOpen: async (filter, severity) => { escalated.push({ filter, severity }); return 0; },
     waiveOpen: async (filter, change) => { waived.push({ filter, change }); return 0; },

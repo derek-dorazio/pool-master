@@ -19,10 +19,10 @@ export interface ProviderRemapServiceDeps {
 /** What one re-map run found. */
 export interface ProviderRemapResult {
   changedCount: number;
-  result: { missingMappings: number; gamesMapped: number; gamesUnmatched: number; eventsUnmapped: number; playersMapped: number; playersUnmatched: number };
+  result: { missingMappings: number; gamesMapped: number; gamesUnmatched: number; eventsUnmapped: number; slotGamesConfirmed: number; slotGamesUnmatched: number; playersMapped: number; playersUnmatched: number };
 }
 
-const NOTHING: ProviderRemapResult = { changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, playersMapped: 0, playersUnmatched: 0 } };
+const NOTHING: ProviderRemapResult = { changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0 } };
 
 /** Why a Game found no single game at the new provider, as its finding says it. */
 function unmatchedReason(unmatched: RemapGameUnmatched): string {
@@ -55,7 +55,7 @@ export class ProviderRemapService {
     }
     const at = `${to.providerName} ${to.providerLeagueCode}`;
     const raises: ProviderSyncFindingRaise[] = [];
-    const raise = (kind: ProviderSyncFindingKind, subject: Pick<ProviderSyncFindingRaise, 'sportEventId' | 'providerValue' | 'providerSeasonPlace' | 'participantId'>, name: string) => raises.push({
+    const raise = (kind: ProviderSyncFindingKind, subject: Pick<ProviderSyncFindingRaise, 'sportEventId' | 'providerValue' | 'providerSeasonPlace' | 'participantId' | 'seasonSlotId'>, name: string) => raises.push({
       kind,
       severity: ProviderSyncFindingSeverity.ERROR,
       sportLeagueId: payload.sportLeagueId,
@@ -74,6 +74,13 @@ export class ProviderRemapService {
     const games = sameProvider ? { mapped: 0, unmatched: [] } : await this.remapGames(from, to);
     for (const unmatched of games.unmatched) {
       raise(ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, { sportEventId: unmatched.game.sportEventId, providerValue: unmatched.game.currentExternalId, providerSeasonPlace: null, participantId: null }, `Game ${unmatched.game.currentExternalId} (${unmatchedReason(unmatched)})`);
+    }
+    // M3: a game a root admin confirmed on a slot is confirmed for the new mapping as the same game.
+    const confirmed = await this.deps.remap.findConfirmedSlotGamesToRemap(from, to);
+    const reconfirmed = confirmed.flatMap((game) => (game.externalIdAtTarget === null ? [] : [{ seasonSlotId: game.seasonSlotId, externalId: game.externalIdAtTarget }]));
+    if (reconfirmed.length > 0) await this.deps.remap.writeConfirmedSlotGames(to, reconfirmed);
+    for (const game of confirmed.filter((each) => each.externalIdAtTarget === null)) {
+      raise(ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, { sportEventId: null, providerValue: game.currentExternalId, providerSeasonPlace: null, participantId: null, seasonSlotId: game.seasonSlotId }, `Confirmed slot game ${game.currentExternalId} (its Game is not matched)`);
     }
     const unmappedEvents = sameProvider ? [] : await this.deps.remap.findEventsUnmappedAt(from, to);
     for (const event of unmappedEvents) {
@@ -112,11 +119,13 @@ export class ProviderRemapService {
       gamesMapped: games.mapped,
       gamesUnmatched: games.unmatched.length,
       eventsUnmapped: unmappedEvents.length,
+      slotGamesConfirmed: reconfirmed.length,
+      slotGamesUnmatched: confirmed.length - reconfirmed.length,
       playersMapped: players.mapped,
       playersUnmatched: players.theirsUnmatched.length,
     };
     this.deps.logger?.info({ action: 'ingestion.remap.checked', ...payload, ...result }, 'Re-mapped a sport league onto another provider league');
-    return { changedCount: games.mapped + players.mapped, result };
+    return { changedCount: games.mapped + reconfirmed.length + players.mapped, result };
   }
 
   /**

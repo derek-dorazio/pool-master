@@ -1723,7 +1723,9 @@ export const ProviderSyncFindingKind = {
    * the same two teams on the same day in the league's time zone (a doubleheader is two). Names
    * and game numbers are never compared. ERROR, so the switch waits for it. Subject: the league,
    * the event, the current Provider and its Game id; raised by the re-map job, which resolves it
-   * once a later run matches exactly one. A root admin who maps it by hand waives it.
+   * once a later run matches exactly one. A root admin who maps it by hand waives it. A game a
+   * root admin confirmed on a Season slot whose Game is not matched raises it too, naming the slot
+   * and no event, and the admin confirms the slot's game again for the new provider league.
    */
   REMAP_GAME_UNMATCHED: 'REMAP_GAME_UNMATCHED',
   /**

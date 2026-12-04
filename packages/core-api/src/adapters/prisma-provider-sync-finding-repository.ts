@@ -13,7 +13,7 @@ import {
   type ProviderSyncFindingKind,
   type ProviderSyncFindingOpened,
   type ProviderSyncFindingRaise,
-  type ProviderSyncFindingSeverity,
+  ProviderSyncFindingSeverity,
   type ProviderSyncFindingStatusChange,
   type ProviderSyncFindingSubject,
   type ProviderSeasonPlace,
@@ -66,6 +66,14 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
       select: { providerValue: true },
     });
     return new Set(rows.flatMap((row) => (row.providerValue === null ? [] : [row.providerValue])));
+  }
+
+  async resolveOpenBelowError(filter: { sportLeagueId: string; providerId: string }, resolvedAt: Date): Promise<number> {
+    const { count } = await this.prisma.providerSyncFinding.updateMany({
+      where: { sportLeagueId: filter.sportLeagueId, providerId: filter.providerId, status: ProviderSyncFindingStatus.OPEN, severity: { in: [ProviderSyncFindingSeverity.WARNING, ProviderSyncFindingSeverity.INFO] } },
+      data: { status: ProviderSyncFindingStatus.RESOLVED, statusChangedAt: resolvedAt, statusChangedByUserId: null },
+    });
+    return count;
   }
 
   async countOpen(filter: { sportLeagueId: string; severity: ProviderSyncFindingSeverity }): Promise<number> {

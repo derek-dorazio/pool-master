@@ -83,7 +83,7 @@ export function sportContestTypesOf(sportLeagues: readonly SportLeagueSummary[])
  * reads that league (the app's `ProviderRegistry`, by Provider code, #2073).
  */
 export interface SportDataProviderLookup {
-  findLeague(providerLeagueId: string): { provider: Pick<ProviderSettings, 'code' | 'name' | 'isEnabled'>; league: Pick<ProviderLeagueSettings, 'sport' | 'isEnabled' | 'code'> } | undefined;
+  findLeague(providerLeagueId: string): { provider: Pick<ProviderSettings, 'id' | 'code' | 'name' | 'isEnabled'>; league: Pick<ProviderLeagueSettings, 'sport' | 'isEnabled' | 'code'> } | undefined;
   /** Whether the Provider's adapter is running here and reads its league with this code. */
   readsLeague(providerCode: ProviderCode, providerLeagueCode: string): boolean;
 }
@@ -106,7 +106,8 @@ export interface SportLeagueServiceDeps {
   platformScoringProfiles: Pick<PlatformScoringProfileRepository, 'exists'>;
   platformRatingProfiles: Pick<PlatformRatingProfileRepository, 'exists'>;
   /** The open ERROR findings that hold a provider switch back (#2032). */
-  findings: Pick<ProviderSyncFindingRepository, 'countOpen'>;
+  findings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
+  now?: () => Date;
   logger?: FastifyBaseLogger;
 }
 
@@ -212,7 +213,7 @@ export class SportLeagueService {
   ): Promise<SportLeagueSummary> {
     const sportLeague = await this.requireSportLeague(sportLeagueId);
     await this.assertEventSyncFits(sportLeague, updates);
-    await this.assertSwitchReady(sportLeague, updates);
+    const switchedAwayFrom = await this.assertSwitchReady(sportLeague, updates);
     await this.assertProfilesFit(sportLeagueId, updates);
     await this.assertScoringProfileExists(updates.platformScoringProfileId);
     await this.assertRatingProfileExists(updates.platformRatingProfileId);
@@ -228,6 +229,12 @@ export class SportLeagueService {
       platformRatingProfileId: updates.platformRatingProfileId,
       playerPlatformTierProfileId: updates.playerPlatformTierProfileId,
     });
+    if (switchedAwayFrom !== null) {
+      // Nothing syncs the old feed for the league any more (#2032): its warnings and notices close.
+      // Its errors cannot be open, since the switch waits on every one.
+      const closed = await this.deps.findings.resolveOpenBelowError({ sportLeagueId, providerId: switchedAwayFrom }, this.deps.now?.() ?? new Date());
+      this.deps.logger?.info({ sportLeagueId, syncProviderLeagueId: updates.syncProviderLeagueId, closedFindings: closed }, 'Switched a sport league\'s provider league');
+    }
     if (updates.platformTierProfileId !== undefined && updates.platformTierProfileId !== sportLeague.platformTierProfileId) {
       this.deps.logger?.info({ sportLeagueId, platformTierProfileId: updates.platformTierProfileId }, 'Set sport league tier profile');
     }
@@ -257,10 +264,11 @@ export class SportLeagueService {
    * (#2032): add the new mapping, run re-mapping, clear what it raises, then select. Turning the
    * sync on for the first time, or off, is no switch.
    */
-  private async assertSwitchReady(sportLeague: SportLeague, updates: Pick<SportLeagueUpdate, 'syncProviderLeagueId'>): Promise<void> {
+  /** Refuses a switch while an ERROR is open; returns the Provider row switched away from, or null for no switch. */
+  private async assertSwitchReady(sportLeague: SportLeague, updates: Pick<SportLeagueUpdate, 'syncProviderLeagueId'>): Promise<string | null> {
     const current = sportLeague.selectedProviderMapping?.providerLeagueId ?? null;
     const next = updates.syncProviderLeagueId;
-    if (next === undefined || next === null || current === null || next === current) return;
+    if (next === undefined || next === null || current === null || next === current) return null;
     const openErrors = await this.deps.findings.countOpen({ sportLeagueId: sportLeague.id, severity: ProviderSyncFindingSeverity.ERROR });
     if (openErrors > 0) {
       throw new SportCatalogError(
@@ -269,6 +277,7 @@ export class SportLeagueService {
         409,
       );
     }
+    return this.deps.providers.findLeague(current)?.provider.id ?? null;
   }
 
   /** A provider league a sport league syncs from must exist, play the league's sport, and be running here. */

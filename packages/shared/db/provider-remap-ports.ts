@@ -78,6 +78,18 @@ export interface RemapPlayers {
   externalIdsMappedAtTarget: string[];
 }
 
+/** A game a root admin confirmed on a Season slot for the current provider league (#2032, M3). */
+export interface RemapConfirmedSlotGame {
+  seasonSlotId: string;
+  /** The current provider's id for the game. */
+  currentExternalId: string;
+  /**
+   * The new provider's id for the same game: the id the re-map's Game match wrote for our Game the
+   * current id names; null when there is no such Game, or it is not matched.
+   */
+  externalIdAtTarget: string | null;
+}
+
 /** The provider-keyed rows a provider switch re-maps (#2032, slice 28). */
 export interface ProviderRemapRepository {
   /** A sport league's provider league mapping, with its provider; null when the league has none by that id. */
@@ -103,6 +115,14 @@ export interface ProviderRemapRepository {
   findPlayersToRemap(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapPlayers>;
   /** Writes the players' ids at `to` in one statement; a row already there is kept. */
   writePlayerMappings(to: RemapProviderMapping, players: ReadonlyArray<{ participantId: string; externalId: string }>): Promise<void>;
+  /**
+   * The games root admins confirmed on the league's Season slots for `from` that `to` has no
+   * confirmed row for yet. Read after the Games are re-mapped. Within one provider a game keeps its
+   * id. A fixed number of reads.
+   */
+  findConfirmedSlotGamesToRemap(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapConfirmedSlotGame[]>;
+  /** Confirms the games on their slots for `to`, as the system, in one statement; a row already there is kept. */
+  writeConfirmedSlotGames(to: RemapProviderMapping, games: ReadonlyArray<{ seasonSlotId: string; externalId: string }>): Promise<void>;
   /** Writes the Games' and events' ids at `to`, in one transaction; a row already there is kept. */
   writeGameMappings(to: RemapProviderMapping, write: RemapGameMappingWrite): Promise<void>;
 }
