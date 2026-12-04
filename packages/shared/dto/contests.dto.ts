@@ -187,21 +187,24 @@ export type ContestEntryDto = z.infer<typeof ContestEntryDtoSchema>;
  * `ContestEntryStanding` in persistence. The event's field is published as the event's own
  * canonical `SportEventParticipantDto` rows, not a second leaderboard-shaped copy of them: round
  * scores, race results, standings and their extensions come from there, and a client renders
- * them through `PARTICIPANT_SCORING_DEFINITIONS[scoringDefinitionId]`.
+ * them as the texts the API gives with each score.
  */
 export const ScoredContestEntryPickGolfDtoSchema = z.object({
   scoreToPar: z.number().int().nullable().describe('The golfer\'s score in this contest against par: their event total, with every round they did not play scored as the leaderboard\'s unplayedRoundToPar. Differs from the event standing\'s eventScoreToPar only when unplayedRoundNumbers is non-empty. Null while unscored.'),
+  scoreToParText: z.string().nullable().describe('scoreToPar as golf\'s to-par scoring shows it ("E", "+3", "-2"), so a client shows it as given. Null while unscored.'),
   unplayedRoundNumbers: z.array(z.number().int().min(1)).describe('Rounds scored as the leaderboard\'s unplayedRoundToPar because the golfer did not play them: cut, withdrawn, removed from the field, or no score once the field moved past the round. Empty when none.'),
 }).describe('Golf extension of a scored pick: the golfer\'s contest score and the rounds in it scored as 80 strokes.');
 export type ScoredContestEntryPickGolfDto = z.infer<typeof ScoredContestEntryPickGolfDtoSchema>;
 
 export const ScoredContestEntryPickRaceDtoSchema = z.object({
   points: z.number().int().nullable().describe('The runner\'s points in this contest: the contest\'s points table at its finishing place (0 beyond the table), or its "did not finish" points when it did not finish, was disqualified, did not start or was scratched. Null until the race result is official.'),
+  pointsText: z.string().nullable().describe('points as the leaderboard\'s scoring definition shows it (#2122), the text a client shows as the pick\'s total. Null when points is null.'),
 }).describe('Finish-position extension of a scored pick: the runner\'s points from the contest\'s points table.');
 export type ScoredContestEntryPickRaceDto = z.infer<typeof ScoredContestEntryPickRaceDtoSchema>;
 
 export const ScoredContestEntryPickKnockoutDtoSchema = z.object({
   points: z.number().int().nullable().describe('The team\'s points in this contest: each round it won a match in scores that round\'s value, plus the upset bonus when the contest has one on. A bye counts as a win: a team placed straight into a later round scores each skipped round\'s value once that round is decided, with no upset bonus. Null until the bracket has a result.'),
+  pointsText: z.string().nullable().describe('points as the leaderboard\'s scoring definition shows it (#2122), the text a client shows as the pick\'s total. Null when points is null.'),
   wins: z.number().int().min(0).describe('Matches the team has won, each bye whose skipped round is decided counted as a win.'),
   upsetBonusPoints: z.number().int().min(0).describe('The part of the points that is upset bonus; 0 when the bonus is off.'),
   isAlive: z.boolean().describe('False once the team has lost a match.'),
@@ -210,6 +213,7 @@ export type ScoredContestEntryPickKnockoutDto = z.infer<typeof ScoredContestEntr
 
 const ScoredContestEntryPickCompositeDtoSchema = z.object({
   points: z.number().int().nullable().describe('The player\'s points in this contest: their composite scores under the contest\'s scoring profile, summed over the covered Games their team has played. Null until a covered Game scores them.'),
+  pointsText: z.string().nullable().describe('points as the leaderboard\'s scoring definition shows it (#2122), the text a client shows as the pick\'s total. Null when points is null.'),
   gameCount: z.number().int().min(0).describe('How many of the covered Games have scored them so far.'),
   stats: z.array(z.object({
     stat: z.enum(SportStat).describe('The stat, as the league\'s box scores count it.'),
@@ -235,6 +239,7 @@ export type ScoredContestEntryPickDto = z.infer<typeof ScoredContestEntryPickDto
 export const ContestEntryEventResultDtoSchema = z.object({
   sportEventId: z.string().describe('The event.'),
   totalScore: z.number().int().nullable().describe('The entry\'s score in the event: the sum of its counting picks\' contest scores there, or, for an event it missed, a missed lineup\'s score (golf: 80 strokes a round for each counted pick). Null until a pick is scored.'),
+  totalScoreText: z.string().nullable().describe('totalScore as the leaderboard\'s scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.'),
   position: z.number().int().nullable().describe('The entry\'s rank in the event, 1 best; null while unscored. Once the event is settled, an entry that missed it ranks too, scored as a missed lineup (#714).'),
   displayPosition: z.string().nullable().describe('Position as shown, "T" prefixed for a tie.'),
 }).describe('An entry\'s result in one event of its contest (#713): one week\'s score, one major\'s.');
@@ -252,6 +257,7 @@ export const ContestEntryStandingDtoSchema = z.object({
   countingPickLimit: z.number().int().min(0).describe('How many picks count toward the shown event\'s score under the counting rule: its N.'),
   scoredPickCount: z.number().int().min(0).describe('How many of the entry\'s picks in the shown event currently have an event standing.'),
   totalScore: z.number().int().nullable().describe('The entry\'s contest total, in the unit of the response\'s scoring definition (a golf to-par total, a race\'s points): the sum of its scores in the events it submitted (#713). In a one-event contest, that event\'s score. Null until a pick is scored.'),
+  totalScoreText: z.string().nullable().describe('totalScore as the leaderboard\'s scoring definition shows it ("+3" to par, "25" points). Null until a pick is scored.'),
   events: z.array(ContestEntryEventResultDtoSchema).describe('The entry\'s score and place in each event it submitted whose picks are revealed, in the contest\'s event order.'),
   picks: z.array(ScoredContestEntryPickDtoSchema).describe('The entry\'s picks in the shown event, counting picks first; empty when it did not submit that event.'),
 }).describe('One entry\'s standing in a contest leaderboard: its contest total, its result in each event, and its picks in the shown event. Each pick\'s score lives in its sport\'s block.');
@@ -274,11 +280,13 @@ export const ContestLeaderboardResponseSchema = z.object({
   scoringFamily: z.enum(ScoringFamily).describe('How the shown event is scored, from its sport league.'),
   boardLayout: z.enum(BoardLayout).describe('How a client lays out the board (#2020), set by the API from the shown event\'s scoring family: FIELD ranks the event\'s field by its scores; MATCHUPS shows each picked team\'s games. A contest scored by composite total (a Clutch Card) picks players, so its board is FIELD whatever the event\'s family.'),
   scoringDefinitionId: ParticipantScoringDefinitionIdSchema.describe(
-    'The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free; the id keys the client\'s own PARTICIPANT_SCORING_DEFINITIONS to render scores and rounds.',
+    'The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free, and every score comes with its text as this definition shows it.',
   ),
+  levelScoreText: z.string().describe('A score of 0 as the scoring definition shows it ("E" to par, "0" points): what a live board shows for every entry while none has a score yet.'),
   countingRule: ContestCountingRuleDtoSchema,
   upsetBonus: z.boolean().describe('Whether the contest scores an upset bonus (#1748): a knockout contest whose bonus rule is on, so a client shows each pick\'s bonus in its own column even before any team has earned one. False for every other contest.'),
   unplayedRoundToPar: z.number().int().nullable().describe('What each round a golfer did not play adds to their contest score, in strokes over par: the contest\'s setting, so a client states it in its footnote and shows an unplayed round as this to-par. Null for a contest not scored by golf\'s to-par total.'),
+  unplayedRoundToParText: z.string().nullable().describe('unplayedRoundToPar as golf\'s to-par scoring shows it ("+8"). Null when unplayedRoundToPar is.'),
   currentRound: z.object({
     roundNumber: z.number().int().min(1).describe('The round the shown event\'s field is on: the highest round any participant is still playing, else the highest any has finished.'),
     isComplete: z.boolean().describe('Whether that round has finished: no participant is still playing it.'),
