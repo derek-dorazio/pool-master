@@ -3,7 +3,7 @@
  * that fails read again by the next contest, and each answer the contest's own to change.
  */
 import { legacyMatch } from '../../support/match-sides';
-import type { SportEvent, SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { TierSetKind, type SportEvent, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
   readEventMatchesOnce,
   readEventsOnce,
@@ -112,17 +112,17 @@ describe('readTiersOnce', () => {
       tiers.getEffectiveTiersForSportEvent('event-1'),
       tiers.getEffectiveTiersForSportEvent('event-1', { seasonSlotId: 'slot-2' }),
       tiers.getEffectiveTiersForSportEvent('event-1', { seasonSlotId: 'slot-2' }),
-      tiers.getEffectiveTiersForSportEvent('event-1', { coveredSlotDefinitionIds: ['def-b', 'def-a'] }),
-      tiers.getEffectiveTiersForSportEvent('event-1', { coveredSlotDefinitionIds: ['def-a', 'def-b'] }),
-      tiers.getEffectiveTiersForSportEvent('event-1', { coveredSlotDefinitionIds: ['def-c'] }),
+      tiers.getEffectiveTiersForSportEvent('event-1', { coveredSlotDefinitionIds: ['def-b', 'def-a'], setKind: TierSetKind.FIELD }),
+      tiers.getEffectiveTiersForSportEvent('event-1', { coveredSlotDefinitionIds: ['def-a', 'def-b'], setKind: TierSetKind.FIELD }),
+      tiers.getEffectiveTiersForSportEvent('event-1', { coveredSlotDefinitionIds: ['def-c'], setKind: TierSetKind.FIELD }),
       tiers.getEffectiveTiersForSportEvent('event-2'),
     ]);
 
     expect(load.mock.calls).toEqual([
       ['event-1', undefined],
       ['event-1', { seasonSlotId: 'slot-2' }],
-      ['event-1', { coveredSlotDefinitionIds: ['def-b', 'def-a'] }],
-      ['event-1', { coveredSlotDefinitionIds: ['def-c'] }],
+      ['event-1', { coveredSlotDefinitionIds: ['def-b', 'def-a'], setKind: TierSetKind.FIELD }],
+      ['event-1', { coveredSlotDefinitionIds: ['def-c'], setKind: TierSetKind.FIELD }],
       ['event-2', undefined],
     ]);
   });
@@ -132,17 +132,17 @@ describe('readTiersOnce', () => {
     const tiers = readTiersOnce({ getEffectiveTiersForSportEvent: jest.fn(), salaryCaps: load });
 
     const [first] = await Promise.all([
-      tiers.salaryCaps(['event-1', 'event-2'], { coveredSlotDefinitionIds: ['def-a'] }),
-      tiers.salaryCaps(['event-2', 'event-1'], { coveredSlotDefinitionIds: ['def-a'] }),
-      tiers.salaryCaps(['event-1'], { coveredSlotDefinitionIds: ['def-a'] }),
-      tiers.salaryCaps(['event-1', 'event-2'], { coveredSlotDefinitionIds: ['def-b'] }),
+      tiers.salaryCaps(['event-1', 'event-2'], { coveredSlotDefinitionIds: ['def-a'], setKind: TierSetKind.FIELD }),
+      tiers.salaryCaps(['event-2', 'event-1'], { coveredSlotDefinitionIds: ['def-a'], setKind: TierSetKind.FIELD }),
+      tiers.salaryCaps(['event-1'], { coveredSlotDefinitionIds: ['def-a'], setKind: TierSetKind.FIELD }),
+      tiers.salaryCaps(['event-1', 'event-2'], { coveredSlotDefinitionIds: ['def-b'], setKind: TierSetKind.FIELD }),
     ]);
 
     expect(first.get('event-1')).toBe(50_000);
     expect(load.mock.calls).toEqual([
-      [['event-1', 'event-2'], { coveredSlotDefinitionIds: ['def-a'] }],
-      [['event-1'], { coveredSlotDefinitionIds: ['def-a'] }],
-      [['event-1', 'event-2'], { coveredSlotDefinitionIds: ['def-b'] }],
+      [['event-1', 'event-2'], { coveredSlotDefinitionIds: ['def-a'], setKind: TierSetKind.FIELD }],
+      [['event-1'], { coveredSlotDefinitionIds: ['def-a'], setKind: TierSetKind.FIELD }],
+      [['event-1', 'event-2'], { coveredSlotDefinitionIds: ['def-b'], setKind: TierSetKind.FIELD }],
     ]);
   });
 });

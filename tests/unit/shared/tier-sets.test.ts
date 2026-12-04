@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import { choosePlayerSetSlots, duePlayerSetSlots, chooseTierSetSlot, chooseTierSetSlots, contestTierSetSlot, isTierSetEditable, SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode, tierSetContestTypes, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { choosePlayerSetSlots, contestPlayerSetSlot, contestSetChoice, tierSetKindOf, duePlayerSetSlots, chooseTierSetSlot, chooseTierSetSlots, contestTierSetSlot, isTierSetEditable, SeasonSlotStatus, ContestType, SportEventStatus, TemplateCoverageMode, tierSetContestTypes, TierSetKind, tierSetSlotOf, type TierSetTemplateListing } from '@poolmaster/shared/domain';
 
 const oneSlot = { templateId: 'tiered-one-slot', coverageMode: TemplateCoverageMode.ONE_SLOT };
 const allListed = { templateId: 'tiered-whole-playoffs', coverageMode: TemplateCoverageMode.ALL_LISTED };
@@ -186,5 +186,29 @@ describe('duePlayerSetSlots', () => {
     const slots = [playerSetSlot('wild-card', SeasonSlotStatus.SCHEDULED)];
 
     expect([SportEventStatus.DRAFT, SportEventStatus.COMPLETED, SportEventStatus.CANCELLED].map((status) => duePlayerSetSlots({ status }, slots, new Set(), null))).toEqual([[], [], []]);
+  });
+});
+
+describe('tierSetKindOf and contestSetChoice', () => {
+  it('reads a Clutch Card from its player set, a tiered or budget contest from its team set, and a contest type that picks from no set from the team set, the event\'s own', () => {
+    expect([ContestType.CLUTCH_CARD, ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.PICK_EM].map(tierSetKindOf)).toEqual([TierSetKind.PLAYER, TierSetKind.FIELD, TierSetKind.FIELD, null]);
+    expect([contestSetChoice(ContestType.CLUTCH_CARD, ['final']), contestSetChoice(ContestType.PICK_EM, ['final'])]).toEqual([
+      { coveredSlotDefinitionIds: ['final'], setKind: TierSetKind.PLAYER },
+      { coveredSlotDefinitionIds: ['final'], setKind: TierSetKind.FIELD },
+    ]);
+  });
+});
+
+describe('contestPlayerSetSlot', () => {
+  const playerSlot = (slotDefinitionId: string, holdsPlayerSet: boolean) => ({ slotDefinitionId, holdsPlayerSet });
+
+  it('picks the first covered slot in play order that holds a player set, past a covered slot that holds none', () => {
+    const slots = [playerSlot('wild-card', false), playerSlot('divisional', true), playerSlot('conference', true)];
+
+    expect(contestPlayerSetSlot(slots, ['wild-card', 'divisional', 'conference'])).toBe(slots[1]);
+  });
+
+  it('picks no slot when no covered slot holds a player set: unlike a team set, there is no fallback', () => {
+    expect(contestPlayerSetSlot([playerSlot('wild-card', true), playerSlot('final', false)], ['final'])).toBeUndefined();
   });
 });

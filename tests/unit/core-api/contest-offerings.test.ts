@@ -337,6 +337,7 @@ describe('ContestOfferingsReader', () => {
         findByIds: jest.fn(async (_sportEventIds: readonly string[]) => events as unknown as Awaited<ReturnType<ContestCreateSportEventReader['findByIds']>>),
         findSlots: jest.fn(async () => new Map(events.map((each) => [each.id, seasonSlots.filter((row) => row.sportEventId === each.id).map((row) => row.slot)]))),
       },
+      clutchCardOffering: { findOfferingLeagueIds: jest.fn(async (ids: readonly string[]) => new Set(ids)) },
       now,
     };
     return { deps, offerings: new ContestOfferingsReader(deps) };

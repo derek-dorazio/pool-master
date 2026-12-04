@@ -82,7 +82,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
     },
     findSlotDefinitions: async (sportLeagueId, ids) => (definitions[sportLeagueId] ?? []).filter((definition) => ids.includes(definition.id)),
   };
-  return { store, service: new ContestConfigTemplateService(repository) };
+  return { store, service: new ContestConfigTemplateService(repository, { findOfferingLeagueIds: async (ids) => new Set(ids) }) };
 }
 
 describe('ContestConfigTemplateService.listTemplates', () => {

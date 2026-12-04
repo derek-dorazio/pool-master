@@ -104,6 +104,6 @@ export function readTiersOnce(
 /** Which set a tier read asks for, as a memo key. */
 function tierSetKey(choice: TierSetChoice | undefined): string {
   if (choice !== undefined && 'seasonSlotId' in choice) return `slot ${choice.seasonSlotId}`;
-  if (choice !== undefined && 'coveredSlotDefinitionIds' in choice) return `covering ${[...choice.coveredSlotDefinitionIds].sort().join(',')}`;
+  if (choice !== undefined && 'coveredSlotDefinitionIds' in choice) return `${choice.setKind} covering ${[...choice.coveredSlotDefinitionIds].sort().join(',')}`;
   return 'tier-set slot';
 }

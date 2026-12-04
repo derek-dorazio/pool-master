@@ -1,4 +1,4 @@
-import { FieldOrderBasis, MatchSide, MatchStatus, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, SportEventParticipantStatus, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { FieldOrderBasis, MatchSide, MatchStatus, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, SportEventParticipantStatus, TemplateCoverageMode, TierSetKind } from '@poolmaster/shared/domain';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
@@ -330,7 +330,7 @@ describe('SportEventTierService — assignment', () => {
     const findBySlots = jest.spyOn(tiers, 'findBySlots');
     const counted = new SportEventTierService({ sportEvents: store.sportEventRepo(), tiers, valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
 
-    const sizes = await counted.tierSizesOfSlots([raceSlot, unplacedSlot], new Map([[raceSlot.id, 3], [unplacedSlot.id, 2]]));
+    const sizes = await counted.tierSizesOfSlots([raceSlot, unplacedSlot], TierSetKind.FIELD, new Map([[raceSlot.id, 3], [unplacedSlot.id, 2]]));
 
     expect(Object.fromEntries(sizes)).toEqual({ [raceSlot.id]: [3, 2, 0], [unplacedSlot.id]: [0, 0] });
     expect(findBySlots).not.toHaveBeenCalled();
@@ -948,7 +948,7 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
     const { store, event, service, roundOf32 } = await knockout();
     await service.autoAssignTiers({ sportEventId: event.id, seasonSlotId: roundOf32 });
 
-    const { valuations } = await service.getEffectiveTiersAndValuations(event.id, undefined, { coveredSlotDefinitionIds: ['def-play-in', 'def-r32'] });
+    const { valuations } = await service.getEffectiveTiersAndValuations(event.id, undefined, { coveredSlotDefinitionIds: ['def-play-in', 'def-r32'], setKind: TierSetKind.FIELD });
 
     expect([valuations.length, (await service.getEffectiveValuationsForSportEvent(event.id)).length, store.valuationRows.length]).toEqual([12, 0, 12]);
   });

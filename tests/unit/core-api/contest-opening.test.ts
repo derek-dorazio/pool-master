@@ -41,11 +41,14 @@ function reader(sportEvent: ContestCreateSportEventState | null, options: {
   squaresKickoff?: Date | null;
   /** Whether every team of the asked Season slot is known; true by default. */
   slotFieldDecided?: boolean;
+  /** Whether the asked slot holds its player tier set; true by default. */
+  playerSetBuilt?: boolean;
 } = {}): ContestOpeningReader {
   return {
     findById: jest.fn().mockResolvedValue(sportEvent),
     findBracketProblem: jest.fn().mockResolvedValue(options.bracketProblem ?? null),
     isSlotFieldDecided: jest.fn().mockResolvedValue(options.slotFieldDecided ?? true),
+    isPlayerSetBuilt: jest.fn().mockResolvedValue(options.playerSetBuilt ?? true),
     nextSquaresKickoff: jest.fn().mockResolvedValue(options.squaresKickoff === undefined ? LATER : options.squaresKickoff),
   };
 }
@@ -159,6 +162,30 @@ describe('contestOpening holds a field contest for the teams of the slot it star
     expect((await contestOpening(atFirst, 'event-1', { contestType: ContestType.TIERED, ...atWildCard }, NOW)).opening).toBe(ContestOpening.OPEN);
     expect((await contestOpening(asOneField, 'event-1', { contestType: ContestType.TIERED, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
     expect([atFirst.isSlotFieldDecided, asOneField.isSlotFieldDecided].map((ask) => jest.mocked(ask).mock.calls.length)).toEqual([0, 0]);
+  });
+});
+
+describe('contestOpening for a contest picking players (#2030)', () => {
+  const AT_DIVISIONAL = { startSlot: { seasonSlotId: 'divisional-2027', slotDefinitionId: 'divisional' } };
+  const playoffs = () => event({ slotDefinitionIds: ['wild-card', 'divisional', 'conference'] });
+
+  it('is NOT_YET for a Clutch Card until the slot it starts at holds its player tier set, and asks about that slot', async () => {
+    const ask = reader(playoffs(), { playerSetBuilt: false });
+    const window = await contestOpening(ask, 'event-1', { contestType: ContestType.CLUTCH_CARD, ...AT_DIVISIONAL }, NOW);
+
+    expect([window.opening, window.reason, window.closesAt]).toEqual([ContestOpening.NOT_YET, ContestOpeningReason.PICKS_NOT_TIERED, LATER]);
+    expect(ask.isPlayerSetBuilt).toHaveBeenCalledWith('event-1', 'divisional-2027');
+  });
+
+  it('opens a Clutch Card once its player set is built, waiting first for the slot\'s teams; and asks a team-pick contest nothing of player sets', async () => {
+    const built = reader(playoffs(), { playerSetBuilt: true });
+    const undecided = reader(playoffs(), { slotFieldDecided: false, playerSetBuilt: false });
+    const tiered = reader(playoffs(), { playerSetBuilt: false });
+
+    expect((await contestOpening(built, 'event-1', { contestType: ContestType.CLUTCH_CARD, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
+    expect((await contestOpening(undecided, 'event-1', { contestType: ContestType.CLUTCH_CARD, ...AT_DIVISIONAL }, NOW)).reason).toBe(ContestOpeningReason.FIELD_NOT_DECIDED);
+    expect((await contestOpening(tiered, 'event-1', { contestType: ContestType.TIERED, ...AT_DIVISIONAL }, NOW)).opening).toBe(ContestOpening.OPEN);
+    expect(tiered.isPlayerSetBuilt).not.toHaveBeenCalled();
   });
 });
 

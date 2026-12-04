@@ -168,7 +168,7 @@ describe('Player tier sets (#2030)', () => {
     expect(await getPrisma().sportEventSlotTier.count({ where: { slot: { sportEventId: { in: [unprofiled.event.id, drafted.event.id] } }, setKind: TierSetKind.PLAYER } })).toBe(0);
   });
 
-  it('holds a team set and a player set on one slot side by side, its team readers seeing only the team set, and refuses a player valuation in a team tier', async () => {
+  it('holds a team set and a player set on one slot side by side, each read by its kind alone, and refuses a player valuation in a team tier', async () => {
     const playoff = await clutchPlayoff({ teams: 2, playersPerTeam: 2 });
     await getPrisma().sportEventSlotTier.createMany({ data: [1, 2].map((tierNumber) => ({ sportEventSlotId: playoff.semifinalSlotId, setKind: TierSetKind.FIELD, tierKey: `tier-${String(tierNumber)}`, tierNumber })) });
     await createPlayerTierSetService(getAppPrisma()).buildDue(playoff.league.id, null);
@@ -176,11 +176,14 @@ describe('Player tier sets (#2030)', () => {
 
     expect(await getPrisma().sportEventSlotTier.groupBy({ by: ['setKind'], where: { sportEventSlotId: playoff.semifinalSlotId, tierNumber: 1 }, _count: { _all: true } }))
       .toEqual(expect.arrayContaining([{ setKind: TierSetKind.FIELD, _count: { _all: 1 } }, { setKind: TierSetKind.PLAYER, _count: { _all: 1 } }]));
-    const [teamTiers, teamValuations] = await Promise.all([
-      new PrismaSportEventSlotTierRepository(getAppPrisma()).findBySlot(playoff.semifinalSlotId),
-      new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma()).findBySlot(playoff.semifinalSlotId),
+    const [tiers, valuations] = [new PrismaSportEventSlotTierRepository(getAppPrisma()), new PrismaSportEventSlotParticipantValuationRepository(getAppPrisma())];
+    const [teamTiers, teamValuations, playerTiers, playerValuations] = await Promise.all([
+      tiers.findBySlot(playoff.semifinalSlotId, TierSetKind.FIELD),
+      valuations.findBySlot(playoff.semifinalSlotId, TierSetKind.FIELD),
+      tiers.findBySlot(playoff.semifinalSlotId, TierSetKind.PLAYER),
+      valuations.findBySlot(playoff.semifinalSlotId, TierSetKind.PLAYER),
     ]);
-    expect([teamTiers.map((tier) => tier.tierNumber), teamValuations]).toEqual([[1, 2], []]);
+    expect([teamTiers.map((tier) => tier.tierNumber), teamValuations.length, playerTiers.length, playerValuations.length]).toEqual([[1, 2], 0, 1, 4]);
     await expect(getPrisma().sportEventSlotParticipantValuation.update({
       where: { sportEventSlotId_sportEventParticipantId: { sportEventSlotId: playoff.semifinalSlotId, sportEventParticipantId: playoff.playerRows[0]?.id ?? '' } },
       data: { sportEventSlotTierId: teamTier.id },
