@@ -25,6 +25,7 @@ export * from './events.dto';
 export * from './sport-catalog.dto';
 export * from './golf-scores.dto';
 export * from './race-results.dto';
+export * from './game-box-score.dto';
 export * from './bracket.dto';
 export * from './slot-tiebreaker.dto';
 export * from './slot-resettle.dto';

@@ -67,7 +67,7 @@ export interface EventsModuleOptions {
   /** A root admin's Re-settle of a slot (18.B), on the app's one settlement and findings. */
   slotResettles: Pick<SlotResettleService, 'preview' | 'resettle'>;
   /** The app's findings, for the event services the module builds when none are passed. */
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource'>;
 }
 
 const TAGS = ['Events'];
@@ -587,6 +587,22 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.applyRaceResults,
+  });
+
+  fastify.put('/:eventId/games/:gameId/box-score', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Write a test Game\'s box score',
+      description: `${TEST_EVENT_ONLY} ` + 'Writes each player\'s stat line for one Game of a test event (#2031), through the one box score writer the feed\'s lines go through: each player\'s stored stats in the Game become exactly the line sent, players not named keep theirs, and the Game\'s players are scored again. '
+        + 'A line goes on the side its player plays, else the side the player\'s rows in the Game are already on, else its team\'s side. A change to a Game a settled contest picking players covers raises STATS_CHANGED_AFTER_SETTLEMENT for a root admin. '
+        + 'All or none: 404 BOX_SCORE_GAME_NOT_FOUND for a Game not in the event; 422 BOX_SCORE_PLAYER_NOT_IN_LEAGUE for a player or team not in the event\'s league; 422 BOX_SCORE_TEAM_NOT_IN_GAME for a line whose team is not a side of the Game. Root admin only.',
+      operationId: 'writeEventGameBoxScore',
+      params: { type: 'object', required: ['eventId', 'gameId'], properties: { eventId: uuid, gameId: uuid } },
+      body: schemaRef('GameBoxScoreRequest'),
+      response: { 200: schemaRef('GameBoxScoreResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.writeGameBoxScore,
   });
 
   // --- Bracket: an event's matches, for a sport that plays a bracket (#698) ---------------
