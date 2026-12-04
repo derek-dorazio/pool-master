@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, tierLabel } from '@poolmaster/shared/display-strings';
 import { SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { createColumnHelper } from '@tanstack/react-table';
 import { DataGrid, SectionCard, StatusBadge, Text } from '@/features/shared/ui';
@@ -29,16 +29,27 @@ const PLAYER_COLUMNS = [
   }),
 ];
 
+/** The tier a player is in in the chosen slot's player set (#2054). */
+const TIER_COLUMN = columnHelper.accessor((row) => (row.tierNumber === null ? null : tierLabel(row.tierNumber)), {
+  id: 'tier',
+  header: 'Tier',
+  meta: { info: 'The player\'s tier in the chosen slot\'s player set, which a Clutch Card picks one player a tier from. Blank for a player the set placed in no tier, or before the set is built.', type: { kind: 'enum' } },
+});
+
+const PLAYER_COLUMNS_WITH_TIERS = [...PLAYER_COLUMNS, TIER_COLUMN];
+
 /**
  * The Field tab's Players view (#2025): the players of the field teams, in a sport league that
  * offers a Clutch Card, with their team and position, read-only. The team column filters by team.
+ * Where the event holds a player set (`showTiers`), each player's tier in the chosen slot's set
+ * shows too (#2054).
  */
-export function EventPlayerFieldCard({ players }: { players: SportEventPlayerFieldRowDto[] }) {
+export function EventPlayerFieldCard({ players, showTiers }: { players: SportEventPlayerFieldRowDto[]; showTiers: boolean }) {
   const activeCount = players.filter((player) => player.status === SportEventParticipantStatus.ACTIVE).length;
   return (
     <SectionCard headingLevel={3} testId="root-admin-event-player-field" title={`Players (${String(activeCount)})`}>
       <DataGrid
-        columns={PLAYER_COLUMNS}
+        columns={showTiers ? PLAYER_COLUMNS_WITH_TIERS : PLAYER_COLUMNS}
         data={players}
         emptyMessage="No players in the field yet."
         getRowId={(row) => row.sportEventParticipantId}
