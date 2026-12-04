@@ -118,7 +118,7 @@ function SeasonSlotGamesForm({
           </ul>
         )}
         {slot.games.length === 0 ? (
-          <Text data-testid={`${testId}-empty`} tone="muted">The provider lists no games without a place for this Season.</Text>
+          <Text data-testid={`${testId}-empty`} tone="muted">The provider lists no games without a place for this season.</Text>
         ) : (
           <ul className="grid gap-2">
             {slot.games.map((game) => (
