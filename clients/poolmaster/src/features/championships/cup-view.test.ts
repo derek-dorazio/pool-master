@@ -2,17 +2,17 @@ import { describe, expect, it } from 'vitest';
 import {
   buildRaceSeries,
   cupLeaders,
-  cupProgress,
+  cupOfOldLink,
   cupsOnShow,
   describeCupContest,
+  describeCupCrowning,
   describeCupStanding,
   describeMovement,
   describeProjection,
   formatProjectedStanding,
   hasLiveContest,
-  isCupSeasonOver,
-  isReadyToCrown,
   nextContestToCount,
+  recentlyCrownedCups,
 } from './cup-view';
 import { buildCup, buildCupContest, buildCupStanding, buildRunningCup, buildRunningCupProjection } from './test/fixtures';
 
@@ -24,28 +24,42 @@ describe('cup view', () => {
     expect(describeMovement(null)).toMatchObject({ label: '–', description: 'No movement yet' });
   });
 
-  it('says a counted contest was won by its winners, and why the others do not count yet or at all', () => {
+  it('says a counted contest was won by its winners, and why the others have not counted yet', () => {
     expect(describeCupContest(buildCupContest({
       winners: [{ squadId: 'a', squadName: 'Eagles' }, { squadId: 'b', squadName: 'Birdies' }, { squadId: 'c', squadName: 'Bogeys' }],
     }))).toEqual({ label: 'Final', tone: 'final', note: 'Won by Eagles, Birdies and Bogeys' });
-    expect(describeCupContest(buildCupContest({ count: 'NOT_COUNTED' }))).toMatchObject({ label: 'Not counted' });
     expect(describeCupContest(buildCupContest({ count: 'NO_RESULT' }))).toMatchObject({ label: 'No result' });
     expect(describeCupContest(buildCupContest({ count: 'NOT_FINAL', status: 'ACTIVE' }))).toMatchObject({ label: 'Live', tone: 'live' });
     expect(describeCupContest(buildCupContest({ count: 'NOT_FINAL', status: 'OPEN' }))).toMatchObject({ label: 'Open', tone: 'active' });
   });
 
-  it('shows a cup once two of its contests have counted, not for one, nor for contests final without counting', () => {
-    const counted = buildCupContest();
-    const notCounted = buildCupContest({ count: 'NOT_COUNTED' });
-    const two = buildCup({ id: 'two', contests: [counted, counted] });
-    expect(cupsOnShow([
-      buildCup({ id: 'one', contests: [counted, notCounted, buildCupContest({ count: 'NO_RESULT' })] }),
-      two,
-    ])).toEqual([two]);
+  it('shows the cups the API says are shown, and announces only the ones it says were crowned in the last few days', () => {
+    const shown = buildCup({ id: 'shown' });
+    const crowned = buildCup({ id: 'crowned', status: 'CROWNED', crownedAt: '2026-09-01T00:00:00.000Z', isRecentlyCrowned: true });
+    const hidden = buildCup({ id: 'hidden', isShown: false });
+
+    expect(cupsOnShow([shown, hidden, crowned])).toEqual([shown, crowned]);
+    expect(recentlyCrownedCups([shown, crowned, hidden])).toEqual([crowned]);
   });
 
-  it('counts every final contest toward a cup\'s progress, counted or not, out of all it lists', () => {
-    expect(cupProgress(buildRunningCup())).toEqual({ final: 3, total: 4 });
+  it('opens an old sports league link on that sports league\'s Season Cup, else its first cup, and nothing for a sports league with none', () => {
+    const majors = buildCup({ id: 'majors', nameKind: 'MAJORS' });
+    const season = buildCup({ id: 'season' });
+    const atp = buildCup({ id: 'atp-slams', sportLeagueId: 'sport-league-atp', nameKind: 'GRAND_SLAM' });
+
+    expect(cupOfOldLink([majors, season, atp], 'sport-league-pga')?.id).toBe('season');
+    expect(cupOfOldLink([majors, atp], 'sport-league-atp')?.id).toBe('atp-slams');
+    expect(cupOfOldLink([majors], 'sport-league-nfl')).toBeUndefined();
+  });
+
+  it('says when a cup crowns: after its last event while open, crowning now once over, the date once crowned, and nothing while its last end is unknown', () => {
+    const preferences = { locale: 'en-US', timeZone: 'UTC', hour12: undefined };
+
+    expect(describeCupCrowning(buildCup(), preferences)).toMatch(/^Crowned after the Tour Championship \(.+\)$/);
+    expect(describeCupCrowning(buildCup({ expectedCrowningEventName: null }), preferences)).toMatch(/^Crowned \S/);
+    expect(describeCupCrowning(buildCup({ isOver: true }), preferences)).toBe('Crowning now');
+    expect(describeCupCrowning(buildCup({ status: 'CROWNED', crownedAt: '2026-09-01T12:00:00.000Z', isOver: true, expectedCrowningAt: null }), preferences)).toMatch(/^Crowned \S/);
+    expect(describeCupCrowning(buildCup({ expectedCrowningAt: null }), preferences)).toBeNull();
   });
 
   it('names no leader while every squad is still at 0, and every squad sharing 1st once points are in', () => {
@@ -84,16 +98,6 @@ describe('cup view', () => {
     expect(describeCupStanding(shared, { squadId: null, isViewer: true })).toBe('Eagles and Birdies share the cup');
   });
 
-  it('is ready to crown once a contest has counted and none still to count is open or live, and never once crowned', () => {
-    const counted = buildCupContest({ contestId: 'final' });
-    const ready = buildCup({ contests: [counted, buildCupContest({ contestId: 'side', count: 'NOT_COUNTED', status: 'ACTIVE' })] });
-
-    expect(isReadyToCrown(ready)).toBe(true);
-    expect(isReadyToCrown(buildCup({ contests: [counted, buildCupContest({ contestId: 'live', status: 'ACTIVE', count: 'NOT_FINAL' })] }))).toBe(false);
-    expect(isReadyToCrown(buildCup({ contests: [buildCupContest({ count: 'NO_RESULT' })] }))).toBe(false);
-    expect(isReadyToCrown({ ...ready, status: 'CROWNED' })).toBe(false);
-  });
-
   it('marks a contest the cup was crowned before as changing nothing', () => {
     expect(describeCupContest(buildCupContest({ count: 'AFTER_CROWNING' }))).toEqual({
       label: 'After crowning',
@@ -120,11 +124,11 @@ describe('cup view', () => {
     ]);
   });
 
-  it('has a projection only for an open cup with a counted contest live, not one whose live contest is not counted or a crowned one', () => {
-    const notCountedLive = buildCup({ contests: [buildCupContest({ status: 'ACTIVE', count: 'NOT_COUNTED', completedAt: null })] });
+  it('has a projection only for an open cup with a contest live, not one whose contests are all final or a crowned one', () => {
+    const allFinal = buildCup({ contests: [buildCupContest()] });
     const crowned = buildCup({ ...buildRunningCup(), status: 'CROWNED', crownedAt: '2026-09-01T00:00:00.000Z' });
 
-    expect([hasLiveContest(buildRunningCup()), hasLiveContest(notCountedLive), hasLiveContest(crowned)]).toEqual([true, false, false]);
+    expect([hasLiveContest(buildRunningCup()), hasLiveContest(allFinal), hasLiveContest(crowned)]).toEqual([true, false, false]);
   });
 
   it('shows a projected place with its points, and names every live contest the projection counts', () => {
@@ -138,14 +142,4 @@ describe('cup view', () => {
     })).toBe('The greyed column shows where each team would stand if Tour Championship Tiers and Wyndham Budget ended now.');
   });
 
-  it('ends a cup\'s season once the league closes its year and no contest of it is open or live, but not while one still is, nor while the year is open', () => {
-    const finals = [buildCupContest()];
-    const stillLive = [...finals, buildCupContest({ contestId: 'super-bowl', status: 'ACTIVE', count: 'NOT_FINAL', completedAt: null })];
-
-    expect([
-      isCupSeasonOver(buildCup({ seasonYear: 2025, contests: finals }), true),
-      isCupSeasonOver(buildCup({ seasonYear: 2025, contests: stillLive }), true),
-      isCupSeasonOver(buildCup({ seasonYear: 2026, contests: finals }), false),
-    ]).toEqual([true, false, false]);
-  });
 });

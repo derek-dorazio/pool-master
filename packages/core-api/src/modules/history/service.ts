@@ -24,7 +24,7 @@ import {
 } from '@poolmaster/shared/domain';
 
 import { ChampionshipLeagueNotFoundError, type ChampionshipService, type ChampionshipStandingView, type ChampionshipYearView } from '../championship/service';
-import type { CupService, CupStandingView, CupView } from '../cups/service';
+import { compareCupViews, type CupService, type CupStandingView, type CupView } from '../cups/service';
 import { buildPerpetualTrophies, type PerpetualPlate, type PerpetualTrophy } from './perpetual-trophies';
 import { rankRecords, type RecordStand } from './records';
 
@@ -225,7 +225,9 @@ export class HistoryService {
         year,
         isOver: closed.has(year),
         champions: byName(championsByYear.get(year) ?? []),
+        // A cup shows from its first counted contest (#2036).
         cups: (cupsBySeason.get(year) ?? [])
+          .filter((view) => view.isShown)
           .map((view) => ({
             view,
             contestsCounted: view.contests.filter((contest) => contest.count === CupContestCount.COUNTED).length,
@@ -233,7 +235,7 @@ export class HistoryService {
               ? view.standings.filter((row) => row.trophy === CupTrophy.CHAMPION).map((row) => row.squad)
               : view.standings.filter((row) => row.position === 1 && row.points > 0).map((row) => row.squad)),
           }))
-          .sort((left, right) => left.view.sportLeagueName.localeCompare(right.view.sportLeagueName)),
+          .sort((left, right) => compareCupViews(left.view, right.view)),
       }));
 
     const championships = years.filter((row) => row.isOver).flatMap((row) => row.champions);
@@ -514,6 +516,7 @@ function squadYearFrom(squad: Squad, year: number, championship: ChampionshipYea
   const standing = championship.standings.find((row) => row.squad.id === squadId);
   const leaderPoints = championship.standings.at(0)?.points ?? 0;
   const squadCups = cups
+    .filter((view) => view.isShown)
     .flatMap((view): SquadCupView[] => {
       const row = view.standings.find((candidate) => candidate.squad.id === squadId);
       return row === undefined ? [] : [{
@@ -522,7 +525,7 @@ function squadYearFrom(squad: Squad, year: number, championship: ChampionshipYea
         standing: row,
       }];
     })
-    .sort((left, right) => left.view.sportLeagueName.localeCompare(right.view.sportLeagueName));
+    .sort((left, right) => compareCupViews(left.view, right.view));
   return {
     squad,
     year,

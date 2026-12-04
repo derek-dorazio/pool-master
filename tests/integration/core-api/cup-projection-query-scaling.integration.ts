@@ -5,7 +5,8 @@
  *
  * Each case seeds one league whose open cup counts `rows` live contests of one contest type,
  * each on an event of its own under way, with both teams entered: each contest type builds its
- * leaderboard from reads of its own. In every contest the first team is ahead and the second
+ * leaderboard from reads of its own. A cup counts only tiered and budget contests (#2036), so
+ * those are the cases here; the batched read of every contest type is checked below it. In every contest the first team is ahead and the second
  * behind, so the batched boards are checked against the places each contest gives.
  * `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
@@ -17,7 +18,7 @@ import { PrismaContestEntryRoundMatchPredictionRepository } from '../../../packa
 import { createContestService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { expectDefined } from '../../support/expect-defined';
 import { writePicks } from '../../support/prediction-writes';
-import { cleanupTestData, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, ensureSeasonCupDefinition, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { expectConstantQueries } from '../query-scaling';
@@ -56,7 +57,7 @@ async function seedLiveCup(contests: number, seedContest: LiveContestSeed) {
   const live: LiveContest[] = [];
   for (let index = 0; index < contests; index += 1) live.push(await seedContest(seeded, index));
   const { sportLeagueId, seasonYear } = expectDefined(live[0]);
-  const cup = await getPrisma().cup.create({ data: { leagueId: seeded.league.id, sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(getPrisma(), sportLeagueId, seasonYear) } });
+  const cup = await getPrisma().cup.create({ data: { leagueId: seeded.league.id, sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(getPrisma(), sportLeagueId, seasonYear), cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId) } });
   return { ...seeded, cup };
 }
 
@@ -81,6 +82,15 @@ const ROSTER_RULES = {
  * has a lineup: the first team the leading two golfers, the second the trailing two, submitted or,
  * in a sweepstakes, dealt by its draw. Nothing has settled, so it scores live.
  */
+/**
+ * A roster contest's setup: one that counts in cups (#2036) where its contest type has one, as a
+ * one-slot tiered or budget setup does, else the fixture's own.
+ */
+async function rosterTemplateId(contestId: string, contestType: RosterType): Promise<string> {
+  const counting = await getPrisma().contestConfigTemplate.findFirst({ where: { contestType, countsInCups: true }, orderBy: { id: 'asc' }, select: { id: true } });
+  return counting?.id ?? contestTemplateId(getPrisma(), contestId);
+}
+
 function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: boolean } = {}): LiveContestSeed {
   return async (seeded, index) => {
     const prisma = getPrisma();
@@ -109,7 +119,7 @@ function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: b
       data: {
         scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
         contestId: contest.id,
-        templateId: await contestTemplateId(prisma, contest.id),
+        templateId: await rosterTemplateId(contest.id, contestType),
         configJson: ROSTER_RULES[contestType],
       },
     });
@@ -270,21 +280,8 @@ describe("a cup's projection costs the same statements for 2 live contests as fo
     await expectConstantQueries(projectionCase(liveRosterContest(ContestType.BUDGET_PICK)));
   });
 
-  it('GET a cup projection over live sweepstakes roster contests: the same statements for 2 contests as for 20 (#1315)', async () => {
-    await expectConstantQueries(projectionCase(liveRosterContest(ContestType.RANDOM_DRAW)));
-  });
 
-  it("GET a cup projection over live pick'em pools: the same statements for 2 contests as for 20 (#1315)", async () => {
-    await expectConstantQueries(projectionCase(livePredictionContest(ContestType.PICK_EM)));
-  });
 
-  it('GET a cup projection over live survivor pools: the same statements for 2 contests as for 20 (#1315)', async () => {
-    await expectConstantQueries(projectionCase(livePredictionContest(ContestType.SURVIVOR)));
-  });
-
-  it('GET a cup projection over live brackets: the same statements for 2 contests as for 20 (#1315)', async () => {
-    await expectConstantQueries(projectionCase(liveBracketContest));
-  });
 });
 
 describe('live positions read together (#1315)', () => {

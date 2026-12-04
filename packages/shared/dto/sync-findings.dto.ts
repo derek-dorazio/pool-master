@@ -4,6 +4,7 @@
  */
 import { z } from 'zod';
 import {
+  CupName,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -43,6 +44,13 @@ export const ProviderSyncFindingDtoSchema = z.object({
     slotKind: z.enum(SlotKind).describe('What kind of slot it is, for the word a screen shows when it has no name.'),
     weekNumber: z.number().int().nullable().describe('For a WEEK slot, its week; null otherwise.'),
   }).nullable().describe('Our own Season slot it is about, for a kind that names one: a slot or its games changed after it completed, a result or a box score changed after settlement (the slot a Re-settle settles again), or a tiebreaker game replaced; null for every other kind.'),
+  cup: z.object({
+    id: z.uuid(),
+    leagueName: z.string().describe('The name of the league whose cup it is.'),
+    seasonYear: z.number().int().describe('The championship year of the cup\'s Season.'),
+    nameKind: z.enum(CupName).describe('Which name the cup goes by, as the cup screens word it.'),
+    properName: z.string().nullable().describe('A NAMED cup\'s own name; null for every other name kind.'),
+  }).nullable().describe('Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.'),
   waiveNote: z.string().nullable().describe('Why it was waived; set only while WAIVED.'),
   firstSeenAt: DateTimeSchema.describe('When the sync first raised it.'),
   lastSeenAt: DateTimeSchema.describe('When the sync last raised it.'),
