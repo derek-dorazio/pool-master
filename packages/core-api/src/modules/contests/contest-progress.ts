@@ -34,7 +34,8 @@ function countedSlots(contest: ProgressContest) {
 /**
  * The one covered slot whose games a live contest's progress counts, or null: a prediction
  * contest of one slot (a week's pick'em) counts that slot's games. A squares contest is its one
- * Game, not its slot's games, so it counts none here.
+ * Game, not its slot's games: its board covers a single Game, so counting the slot's other games
+ * would show progress through games the board has no stake in, and one Game is never a count.
  */
 export function slotCountedByGames(contest: ProgressContest): Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId'> | null {
   if (contest.status !== ContestStatus.ACTIVE || contest.contestType === ContestType.SQUARES || !isPredictionContestType(contest.contestType)) return null;
