@@ -1,8 +1,9 @@
 import { LeagueIconKey, LeagueRole, TeamIconKey } from '@poolmaster/shared/domain';
-import type { UserDto, GenerateInviteLinkResponse, InvitationPreviewResponse, LeagueContextResponse, LeagueDto, LeagueInvitationDto, LeagueListResponse, LeagueMembershipDto, LeagueMembershipResponse, LeagueResponse, SquadDto, SquadListResponse, SquadResponse, SuccessResponse } from '@/lib/api';
+import type { UserDto, MemberUserDto, GenerateInviteLinkResponse, InvitationPreviewResponse, LeagueContextResponse, LeagueDto, LeagueInvitationDto, LeagueListResponse, LeagueMembershipDto, LeagueMembershipResponse, LeagueResponse, SquadDto, SquadListResponse, SquadResponse, SuccessResponse } from '@/lib/api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 
 export type CurrentUser = UserDto;
+export type MemberUser = MemberUserDto;
 export type LeagueSquadMember = NonNullable<SquadDto['members']>[number];
 export type InvitationPreview = InvitationPreviewResponse['invitation'];
 export type AcceptedLeagueMembership = LeagueMembershipDto;
@@ -144,7 +145,7 @@ const baseSquadMember: LeagueSquadMemberFixture = {
   squadId: 'team-1',
   leagueId: 'league-1',
   userId: 'user-1',
-  user: baseCurrentUser,
+  user: { id: baseCurrentUser.id, name: baseCurrentUser.name },
   leagueRole: LeagueRole.MEMBER,
   status: 'ACTIVE',
   joinedAt: '2026-04-15T00:00:00.000Z',
@@ -179,7 +180,7 @@ const baseAcceptedMembership: AcceptedLeagueMembershipFixture = {
   id: 'membership-1',
   leagueId: 'league-1',
   userId: 'user-1',
-  user: baseCurrentUser,
+  user: { id: baseCurrentUser.id, name: baseCurrentUser.name },
   role: LeagueRole.MEMBER,
   status: 'ACTIVE',
   joinedAt: '2026-04-16T00:00:00.000Z',
@@ -226,6 +227,11 @@ export function buildLeagueMembership(
     role: LeagueRole.COMMISSIONER,
     ...overrides,
   };
+}
+
+/** Another member as a member list carries them: id and name only, never their account. */
+export function buildMemberUser(overrides: Partial<MemberUser> = {}): MemberUser {
+  return { id: baseCurrentUser.id, name: baseCurrentUser.name, ...overrides };
 }
 
 /** A user as the API sends it: its `name` follows the first and last name given, as the API's would. */

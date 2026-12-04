@@ -126,6 +126,7 @@ import {
   PrismaUserRepository,
 } from '../../packages/core-api/src/adapters';
 import { ChampionshipYearCloseService } from '../../packages/core-api/src/modules/championship/year-close-service';
+import { SeasonFirstGameRead } from '../../packages/core-api/src/modules/events/season-first-game-read';
 import { LeagueEventsSync } from '../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { createSportEventServices } from '../../packages/core-api/src/modules/events/wiring';
@@ -482,6 +483,11 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     seasonSchedule: new ProviderSeasonScheduleReader(prisma, providerRegistry),
+    firstGames: new SeasonFirstGameRead({
+      seasons: new PrismaSportLeagueSeasonRepository(prisma),
+      schedule: new ProviderSeasonScheduleReader(prisma, providerRegistry),
+      findings: integrationSyncFindings(prisma, providerSettings),
+    }),
     sportEvents: createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), providers).sportEvents,
     findings: integrationSyncFindings(prisma, providerSettings),
     seasonTeams: integrationSeasonTeams(prisma, integrationSyncFindings(prisma, providerSettings)),

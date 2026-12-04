@@ -251,7 +251,26 @@
           "isRootAdmin"
         ],
         "additionalProperties": false,
-        "description": "A user account. The canonical User shape, returned wherever a user is read — the authenticated caller, a league or squad peer, or a root-admin management row."
+        "description": "A user account. The canonical User shape, returned for the authenticated caller and on root-admin management rows. A league or squad peer is a MemberUserDto."
+      },
+      "MemberUserDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Stable user identifier."
+          },
+          "name": {
+            "type": "string",
+            "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
+          }
+        },
+        "required": [
+          "id",
+          "name"
+        ],
+        "additionalProperties": false,
+        "description": "Another member of a league or team: id and the name to show, and nothing from their account."
       },
       "UserResponse": {
         "type": "object",
@@ -347,7 +366,7 @@
               "isRootAdmin"
             ],
             "additionalProperties": false,
-            "description": "A user account. The canonical User shape, returned wherever a user is read — the authenticated caller, a league or squad peer, or a root-admin management row."
+            "description": "A user account. The canonical User shape, returned for the authenticated caller and on root-admin management rows. A league or squad peer is a MemberUserDto."
           }
         },
         "required": [
@@ -899,7 +918,7 @@
               "isRootAdmin"
             ],
             "additionalProperties": false,
-            "description": "A user account. The canonical User shape, returned wherever a user is read — the authenticated caller, a league or squad peer, or a root-admin management row."
+            "description": "A user account. The canonical User shape, returned for the authenticated caller and on root-admin management rows. A league or squad peer is a MemberUserDto."
           },
           "tokens": {
             "type": "object",
@@ -4093,91 +4112,17 @@
                 "type": "string",
                 "description": "Stable user identifier."
               },
-              "email": {
-                "type": "string",
-                "description": "Primary email address for the user account."
-              },
-              "username": {
-                "type": "string",
-                "description": "Unique login identifier for the account."
-              },
-              "firstName": {
-                "type": "string",
-                "description": "First name shown in account and member-management surfaces."
-              },
-              "lastName": {
-                "type": "string",
-                "description": "Last name shown in account and member-management surfaces."
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "ACTIVE",
-                  "INACTIVE",
-                  "SUSPENDED"
-                ],
-                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
-              },
               "name": {
                 "type": "string",
                 "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
-              },
-              "isRootAdmin": {
-                "type": "boolean",
-                "description": "Whether the user has platform-level root-admin access."
-              },
-              "authProvider": {
-                "description": "Authentication provider used for the account when known.",
-                "type": "string",
-                "enum": [
-                  "email",
-                  "google",
-                  "apple"
-                ]
-              },
-              "timezone": {
-                "description": "IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.",
-                "type": "string"
-              },
-              "locale": {
-                "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
-                "type": "string"
-              },
-              "timeFormat": {
-                "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
-                "type": "string",
-                "enum": [
-                  "12H",
-                  "24H"
-                ]
-              },
-              "colorScheme": {
-                "description": "Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.",
-                "type": "string",
-                "enum": [
-                  "DEVICE",
-                  "LIGHT",
-                  "DARK"
-                ]
-              },
-              "createdAt": {
-                "description": "Account creation timestamp in ISO 8601 format.",
-                "type": "string",
-                "format": "date-time"
               }
             },
             "required": [
               "id",
-              "email",
-              "username",
-              "firstName",
-              "lastName",
-              "status",
-              "name",
-              "isRootAdmin"
+              "name"
             ],
             "additionalProperties": false,
-            "description": "The member, as the canonical UserDto."
+            "description": "The member, by id and name only."
           },
           "status": {
             "type": "string",
@@ -4243,91 +4188,17 @@
                 "type": "string",
                 "description": "Stable user identifier."
               },
-              "email": {
-                "type": "string",
-                "description": "Primary email address for the user account."
-              },
-              "username": {
-                "type": "string",
-                "description": "Unique login identifier for the account."
-              },
-              "firstName": {
-                "type": "string",
-                "description": "First name shown in account and member-management surfaces."
-              },
-              "lastName": {
-                "type": "string",
-                "description": "Last name shown in account and member-management surfaces."
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "ACTIVE",
-                  "INACTIVE",
-                  "SUSPENDED"
-                ],
-                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
-              },
               "name": {
                 "type": "string",
                 "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
-              },
-              "isRootAdmin": {
-                "type": "boolean",
-                "description": "Whether the user has platform-level root-admin access."
-              },
-              "authProvider": {
-                "description": "Authentication provider used for the account when known.",
-                "type": "string",
-                "enum": [
-                  "email",
-                  "google",
-                  "apple"
-                ]
-              },
-              "timezone": {
-                "description": "IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.",
-                "type": "string"
-              },
-              "locale": {
-                "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
-                "type": "string"
-              },
-              "timeFormat": {
-                "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
-                "type": "string",
-                "enum": [
-                  "12H",
-                  "24H"
-                ]
-              },
-              "colorScheme": {
-                "description": "Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.",
-                "type": "string",
-                "enum": [
-                  "DEVICE",
-                  "LIGHT",
-                  "DARK"
-                ]
-              },
-              "createdAt": {
-                "description": "Account creation timestamp in ISO 8601 format.",
-                "type": "string",
-                "format": "date-time"
               }
             },
             "required": [
               "id",
-              "email",
-              "username",
-              "firstName",
-              "lastName",
-              "status",
-              "name",
-              "isRootAdmin"
+              "name"
             ],
             "additionalProperties": false,
-            "description": "The member, as the canonical UserDto."
+            "description": "The member, by id and name only."
           },
           "status": {
             "type": "string",
@@ -4553,91 +4424,17 @@
                       "type": "string",
                       "description": "Stable user identifier."
                     },
-                    "email": {
-                      "type": "string",
-                      "description": "Primary email address for the user account."
-                    },
-                    "username": {
-                      "type": "string",
-                      "description": "Unique login identifier for the account."
-                    },
-                    "firstName": {
-                      "type": "string",
-                      "description": "First name shown in account and member-management surfaces."
-                    },
-                    "lastName": {
-                      "type": "string",
-                      "description": "Last name shown in account and member-management surfaces."
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "ACTIVE",
-                        "INACTIVE",
-                        "SUSPENDED"
-                      ],
-                      "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
-                    },
                     "name": {
                       "type": "string",
                       "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
-                    },
-                    "isRootAdmin": {
-                      "type": "boolean",
-                      "description": "Whether the user has platform-level root-admin access."
-                    },
-                    "authProvider": {
-                      "description": "Authentication provider used for the account when known.",
-                      "type": "string",
-                      "enum": [
-                        "email",
-                        "google",
-                        "apple"
-                      ]
-                    },
-                    "timezone": {
-                      "description": "IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.",
-                      "type": "string"
-                    },
-                    "locale": {
-                      "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
-                      "type": "string"
-                    },
-                    "timeFormat": {
-                      "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
-                      "type": "string",
-                      "enum": [
-                        "12H",
-                        "24H"
-                      ]
-                    },
-                    "colorScheme": {
-                      "description": "Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.",
-                      "type": "string",
-                      "enum": [
-                        "DEVICE",
-                        "LIGHT",
-                        "DARK"
-                      ]
-                    },
-                    "createdAt": {
-                      "description": "Account creation timestamp in ISO 8601 format.",
-                      "type": "string",
-                      "format": "date-time"
                     }
                   },
                   "required": [
                     "id",
-                    "email",
-                    "username",
-                    "firstName",
-                    "lastName",
-                    "status",
-                    "name",
-                    "isRootAdmin"
+                    "name"
                   ],
                   "additionalProperties": false,
-                  "description": "The member, as the canonical UserDto."
+                  "description": "The member, by id and name only."
                 },
                 "status": {
                   "type": "string",
@@ -4884,91 +4681,17 @@
                           "type": "string",
                           "description": "Stable user identifier."
                         },
-                        "email": {
-                          "type": "string",
-                          "description": "Primary email address for the user account."
-                        },
-                        "username": {
-                          "type": "string",
-                          "description": "Unique login identifier for the account."
-                        },
-                        "firstName": {
-                          "type": "string",
-                          "description": "First name shown in account and member-management surfaces."
-                        },
-                        "lastName": {
-                          "type": "string",
-                          "description": "Last name shown in account and member-management surfaces."
-                        },
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "ACTIVE",
-                            "INACTIVE",
-                            "SUSPENDED"
-                          ],
-                          "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
-                        },
                         "name": {
                           "type": "string",
                           "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
-                        },
-                        "isRootAdmin": {
-                          "type": "boolean",
-                          "description": "Whether the user has platform-level root-admin access."
-                        },
-                        "authProvider": {
-                          "description": "Authentication provider used for the account when known.",
-                          "type": "string",
-                          "enum": [
-                            "email",
-                            "google",
-                            "apple"
-                          ]
-                        },
-                        "timezone": {
-                          "description": "IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.",
-                          "type": "string"
-                        },
-                        "locale": {
-                          "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
-                          "type": "string"
-                        },
-                        "timeFormat": {
-                          "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
-                          "type": "string",
-                          "enum": [
-                            "12H",
-                            "24H"
-                          ]
-                        },
-                        "colorScheme": {
-                          "description": "Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.",
-                          "type": "string",
-                          "enum": [
-                            "DEVICE",
-                            "LIGHT",
-                            "DARK"
-                          ]
-                        },
-                        "createdAt": {
-                          "description": "Account creation timestamp in ISO 8601 format.",
-                          "type": "string",
-                          "format": "date-time"
                         }
                       },
                       "required": [
                         "id",
-                        "email",
-                        "username",
-                        "firstName",
-                        "lastName",
-                        "status",
-                        "name",
-                        "isRootAdmin"
+                        "name"
                       ],
                       "additionalProperties": false,
-                      "description": "The member, as the canonical UserDto."
+                      "description": "The member, by id and name only."
                     },
                     "status": {
                       "type": "string",
@@ -5224,91 +4947,17 @@
                             "type": "string",
                             "description": "Stable user identifier."
                           },
-                          "email": {
-                            "type": "string",
-                            "description": "Primary email address for the user account."
-                          },
-                          "username": {
-                            "type": "string",
-                            "description": "Unique login identifier for the account."
-                          },
-                          "firstName": {
-                            "type": "string",
-                            "description": "First name shown in account and member-management surfaces."
-                          },
-                          "lastName": {
-                            "type": "string",
-                            "description": "Last name shown in account and member-management surfaces."
-                          },
-                          "status": {
-                            "type": "string",
-                            "enum": [
-                              "ACTIVE",
-                              "INACTIVE",
-                              "SUSPENDED"
-                            ],
-                            "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
-                          },
                           "name": {
                             "type": "string",
                             "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
-                          },
-                          "isRootAdmin": {
-                            "type": "boolean",
-                            "description": "Whether the user has platform-level root-admin access."
-                          },
-                          "authProvider": {
-                            "description": "Authentication provider used for the account when known.",
-                            "type": "string",
-                            "enum": [
-                              "email",
-                              "google",
-                              "apple"
-                            ]
-                          },
-                          "timezone": {
-                            "description": "IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.",
-                            "type": "string"
-                          },
-                          "locale": {
-                            "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
-                            "type": "string"
-                          },
-                          "timeFormat": {
-                            "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
-                            "type": "string",
-                            "enum": [
-                              "12H",
-                              "24H"
-                            ]
-                          },
-                          "colorScheme": {
-                            "description": "Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.",
-                            "type": "string",
-                            "enum": [
-                              "DEVICE",
-                              "LIGHT",
-                              "DARK"
-                            ]
-                          },
-                          "createdAt": {
-                            "description": "Account creation timestamp in ISO 8601 format.",
-                            "type": "string",
-                            "format": "date-time"
                           }
                         },
                         "required": [
                           "id",
-                          "email",
-                          "username",
-                          "firstName",
-                          "lastName",
-                          "status",
-                          "name",
-                          "isRootAdmin"
+                          "name"
                         ],
                         "additionalProperties": false,
-                        "description": "The member, as the canonical UserDto."
+                        "description": "The member, by id and name only."
                       },
                       "status": {
                         "type": "string",
@@ -5416,91 +5065,17 @@
                     "type": "string",
                     "description": "Stable user identifier."
                   },
-                  "email": {
-                    "type": "string",
-                    "description": "Primary email address for the user account."
-                  },
-                  "username": {
-                    "type": "string",
-                    "description": "Unique login identifier for the account."
-                  },
-                  "firstName": {
-                    "type": "string",
-                    "description": "First name shown in account and member-management surfaces."
-                  },
-                  "lastName": {
-                    "type": "string",
-                    "description": "Last name shown in account and member-management surfaces."
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "ACTIVE",
-                      "INACTIVE",
-                      "SUSPENDED"
-                    ],
-                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
-                  },
                   "name": {
                     "type": "string",
                     "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
-                  },
-                  "isRootAdmin": {
-                    "type": "boolean",
-                    "description": "Whether the user has platform-level root-admin access."
-                  },
-                  "authProvider": {
-                    "description": "Authentication provider used for the account when known.",
-                    "type": "string",
-                    "enum": [
-                      "email",
-                      "google",
-                      "apple"
-                    ]
-                  },
-                  "timezone": {
-                    "description": "IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.",
-                    "type": "string"
-                  },
-                  "locale": {
-                    "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
-                    "type": "string"
-                  },
-                  "timeFormat": {
-                    "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
-                    "type": "string",
-                    "enum": [
-                      "12H",
-                      "24H"
-                    ]
-                  },
-                  "colorScheme": {
-                    "description": "Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.",
-                    "type": "string",
-                    "enum": [
-                      "DEVICE",
-                      "LIGHT",
-                      "DARK"
-                    ]
-                  },
-                  "createdAt": {
-                    "description": "Account creation timestamp in ISO 8601 format.",
-                    "type": "string",
-                    "format": "date-time"
                   }
                 },
                 "required": [
                   "id",
-                  "email",
-                  "username",
-                  "firstName",
-                  "lastName",
-                  "status",
-                  "name",
-                  "isRootAdmin"
+                  "name"
                 ],
                 "additionalProperties": false,
-                "description": "The member, as the canonical UserDto."
+                "description": "The member, by id and name only."
               },
               "status": {
                 "type": "string",
@@ -8795,91 +8370,17 @@
                 "type": "string",
                 "description": "Stable user identifier."
               },
-              "email": {
-                "type": "string",
-                "description": "Primary email address for the user account."
-              },
-              "username": {
-                "type": "string",
-                "description": "Unique login identifier for the account."
-              },
-              "firstName": {
-                "type": "string",
-                "description": "First name shown in account and member-management surfaces."
-              },
-              "lastName": {
-                "type": "string",
-                "description": "Last name shown in account and member-management surfaces."
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "ACTIVE",
-                  "INACTIVE",
-                  "SUSPENDED"
-                ],
-                "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
-              },
               "name": {
                 "type": "string",
                 "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
-              },
-              "isRootAdmin": {
-                "type": "boolean",
-                "description": "Whether the user has platform-level root-admin access."
-              },
-              "authProvider": {
-                "description": "Authentication provider used for the account when known.",
-                "type": "string",
-                "enum": [
-                  "email",
-                  "google",
-                  "apple"
-                ]
-              },
-              "timezone": {
-                "description": "IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.",
-                "type": "string"
-              },
-              "locale": {
-                "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
-                "type": "string"
-              },
-              "timeFormat": {
-                "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
-                "type": "string",
-                "enum": [
-                  "12H",
-                  "24H"
-                ]
-              },
-              "colorScheme": {
-                "description": "Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.",
-                "type": "string",
-                "enum": [
-                  "DEVICE",
-                  "LIGHT",
-                  "DARK"
-                ]
-              },
-              "createdAt": {
-                "description": "Account creation timestamp in ISO 8601 format.",
-                "type": "string",
-                "format": "date-time"
               }
             },
             "required": [
               "id",
-              "email",
-              "username",
-              "firstName",
-              "lastName",
-              "status",
-              "name",
-              "isRootAdmin"
+              "name"
             ],
             "additionalProperties": false,
-            "description": "The member, as the canonical UserDto."
+            "description": "The member, by id and name only."
           }
         },
         "required": [
@@ -9624,91 +9125,17 @@
                     "type": "string",
                     "description": "Stable user identifier."
                   },
-                  "email": {
-                    "type": "string",
-                    "description": "Primary email address for the user account."
-                  },
-                  "username": {
-                    "type": "string",
-                    "description": "Unique login identifier for the account."
-                  },
-                  "firstName": {
-                    "type": "string",
-                    "description": "First name shown in account and member-management surfaces."
-                  },
-                  "lastName": {
-                    "type": "string",
-                    "description": "Last name shown in account and member-management surfaces."
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "ACTIVE",
-                      "INACTIVE",
-                      "SUSPENDED"
-                    ],
-                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
-                  },
                   "name": {
                     "type": "string",
                     "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
-                  },
-                  "isRootAdmin": {
-                    "type": "boolean",
-                    "description": "Whether the user has platform-level root-admin access."
-                  },
-                  "authProvider": {
-                    "description": "Authentication provider used for the account when known.",
-                    "type": "string",
-                    "enum": [
-                      "email",
-                      "google",
-                      "apple"
-                    ]
-                  },
-                  "timezone": {
-                    "description": "IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.",
-                    "type": "string"
-                  },
-                  "locale": {
-                    "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
-                    "type": "string"
-                  },
-                  "timeFormat": {
-                    "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
-                    "type": "string",
-                    "enum": [
-                      "12H",
-                      "24H"
-                    ]
-                  },
-                  "colorScheme": {
-                    "description": "Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.",
-                    "type": "string",
-                    "enum": [
-                      "DEVICE",
-                      "LIGHT",
-                      "DARK"
-                    ]
-                  },
-                  "createdAt": {
-                    "description": "Account creation timestamp in ISO 8601 format.",
-                    "type": "string",
-                    "format": "date-time"
                   }
                 },
                 "required": [
                   "id",
-                  "email",
-                  "username",
-                  "firstName",
-                  "lastName",
-                  "status",
-                  "name",
-                  "isRootAdmin"
+                  "name"
                 ],
                 "additionalProperties": false,
-                "description": "The member, as the canonical UserDto."
+                "description": "The member, by id and name only."
               }
             },
             "required": [
@@ -9754,91 +9181,17 @@
                     "type": "string",
                     "description": "Stable user identifier."
                   },
-                  "email": {
-                    "type": "string",
-                    "description": "Primary email address for the user account."
-                  },
-                  "username": {
-                    "type": "string",
-                    "description": "Unique login identifier for the account."
-                  },
-                  "firstName": {
-                    "type": "string",
-                    "description": "First name shown in account and member-management surfaces."
-                  },
-                  "lastName": {
-                    "type": "string",
-                    "description": "Last name shown in account and member-management surfaces."
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "ACTIVE",
-                      "INACTIVE",
-                      "SUSPENDED"
-                    ],
-                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
-                  },
                   "name": {
                     "type": "string",
                     "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
-                  },
-                  "isRootAdmin": {
-                    "type": "boolean",
-                    "description": "Whether the user has platform-level root-admin access."
-                  },
-                  "authProvider": {
-                    "description": "Authentication provider used for the account when known.",
-                    "type": "string",
-                    "enum": [
-                      "email",
-                      "google",
-                      "apple"
-                    ]
-                  },
-                  "timezone": {
-                    "description": "IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.",
-                    "type": "string"
-                  },
-                  "locale": {
-                    "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
-                    "type": "string"
-                  },
-                  "timeFormat": {
-                    "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
-                    "type": "string",
-                    "enum": [
-                      "12H",
-                      "24H"
-                    ]
-                  },
-                  "colorScheme": {
-                    "description": "Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.",
-                    "type": "string",
-                    "enum": [
-                      "DEVICE",
-                      "LIGHT",
-                      "DARK"
-                    ]
-                  },
-                  "createdAt": {
-                    "description": "Account creation timestamp in ISO 8601 format.",
-                    "type": "string",
-                    "format": "date-time"
                   }
                 },
                 "required": [
                   "id",
-                  "email",
-                  "username",
-                  "firstName",
-                  "lastName",
-                  "status",
-                  "name",
-                  "isRootAdmin"
+                  "name"
                 ],
                 "additionalProperties": false,
-                "description": "The member, as the canonical UserDto."
+                "description": "The member, by id and name only."
               },
               "status": {
                 "type": "string",
@@ -10171,91 +9524,17 @@
                       "type": "string",
                       "description": "Stable user identifier."
                     },
-                    "email": {
-                      "type": "string",
-                      "description": "Primary email address for the user account."
-                    },
-                    "username": {
-                      "type": "string",
-                      "description": "Unique login identifier for the account."
-                    },
-                    "firstName": {
-                      "type": "string",
-                      "description": "First name shown in account and member-management surfaces."
-                    },
-                    "lastName": {
-                      "type": "string",
-                      "description": "Last name shown in account and member-management surfaces."
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "ACTIVE",
-                        "INACTIVE",
-                        "SUSPENDED"
-                      ],
-                      "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
-                    },
                     "name": {
                       "type": "string",
                       "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
-                    },
-                    "isRootAdmin": {
-                      "type": "boolean",
-                      "description": "Whether the user has platform-level root-admin access."
-                    },
-                    "authProvider": {
-                      "description": "Authentication provider used for the account when known.",
-                      "type": "string",
-                      "enum": [
-                        "email",
-                        "google",
-                        "apple"
-                      ]
-                    },
-                    "timezone": {
-                      "description": "IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.",
-                      "type": "string"
-                    },
-                    "locale": {
-                      "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
-                      "type": "string"
-                    },
-                    "timeFormat": {
-                      "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
-                      "type": "string",
-                      "enum": [
-                        "12H",
-                        "24H"
-                      ]
-                    },
-                    "colorScheme": {
-                      "description": "Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.",
-                      "type": "string",
-                      "enum": [
-                        "DEVICE",
-                        "LIGHT",
-                        "DARK"
-                      ]
-                    },
-                    "createdAt": {
-                      "description": "Account creation timestamp in ISO 8601 format.",
-                      "type": "string",
-                      "format": "date-time"
                     }
                   },
                   "required": [
                     "id",
-                    "email",
-                    "username",
-                    "firstName",
-                    "lastName",
-                    "status",
-                    "name",
-                    "isRootAdmin"
+                    "name"
                   ],
                   "additionalProperties": false,
-                  "description": "The member, as the canonical UserDto."
+                  "description": "The member, by id and name only."
                 }
               },
               "required": [
@@ -10340,91 +9619,17 @@
                       "type": "string",
                       "description": "Stable user identifier."
                     },
-                    "email": {
-                      "type": "string",
-                      "description": "Primary email address for the user account."
-                    },
-                    "username": {
-                      "type": "string",
-                      "description": "Unique login identifier for the account."
-                    },
-                    "firstName": {
-                      "type": "string",
-                      "description": "First name shown in account and member-management surfaces."
-                    },
-                    "lastName": {
-                      "type": "string",
-                      "description": "Last name shown in account and member-management surfaces."
-                    },
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "ACTIVE",
-                        "INACTIVE",
-                        "SUSPENDED"
-                      ],
-                      "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
-                    },
                     "name": {
                       "type": "string",
                       "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
-                    },
-                    "isRootAdmin": {
-                      "type": "boolean",
-                      "description": "Whether the user has platform-level root-admin access."
-                    },
-                    "authProvider": {
-                      "description": "Authentication provider used for the account when known.",
-                      "type": "string",
-                      "enum": [
-                        "email",
-                        "google",
-                        "apple"
-                      ]
-                    },
-                    "timezone": {
-                      "description": "IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.",
-                      "type": "string"
-                    },
-                    "locale": {
-                      "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
-                      "type": "string"
-                    },
-                    "timeFormat": {
-                      "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
-                      "type": "string",
-                      "enum": [
-                        "12H",
-                        "24H"
-                      ]
-                    },
-                    "colorScheme": {
-                      "description": "Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.",
-                      "type": "string",
-                      "enum": [
-                        "DEVICE",
-                        "LIGHT",
-                        "DARK"
-                      ]
-                    },
-                    "createdAt": {
-                      "description": "Account creation timestamp in ISO 8601 format.",
-                      "type": "string",
-                      "format": "date-time"
                     }
                   },
                   "required": [
                     "id",
-                    "email",
-                    "username",
-                    "firstName",
-                    "lastName",
-                    "status",
-                    "name",
-                    "isRootAdmin"
+                    "name"
                   ],
                   "additionalProperties": false,
-                  "description": "The member, as the canonical UserDto."
+                  "description": "The member, by id and name only."
                 }
               },
               "required": [
@@ -10505,91 +9710,17 @@
                     "type": "string",
                     "description": "Stable user identifier."
                   },
-                  "email": {
-                    "type": "string",
-                    "description": "Primary email address for the user account."
-                  },
-                  "username": {
-                    "type": "string",
-                    "description": "Unique login identifier for the account."
-                  },
-                  "firstName": {
-                    "type": "string",
-                    "description": "First name shown in account and member-management surfaces."
-                  },
-                  "lastName": {
-                    "type": "string",
-                    "description": "Last name shown in account and member-management surfaces."
-                  },
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "ACTIVE",
-                      "INACTIVE",
-                      "SUSPENDED"
-                    ],
-                    "description": "An account's standing: ACTIVE; INACTIVE, the member left the site (hidden from views, still signs in to come back or delete the account); SUSPENDED, locked out by a root admin (sessions revoked, sign-in and session refresh refused). A member moves only between ACTIVE and INACTIVE; only a root admin sets or clears SUSPENDED."
-                  },
                   "name": {
                     "type": "string",
                     "description": "The name to show for this person, worked out by the API (first and last name, else username, else email). Show it as given; never format a name from firstName and lastName."
-                  },
-                  "isRootAdmin": {
-                    "type": "boolean",
-                    "description": "Whether the user has platform-level root-admin access."
-                  },
-                  "authProvider": {
-                    "description": "Authentication provider used for the account when known.",
-                    "type": "string",
-                    "enum": [
-                      "email",
-                      "google",
-                      "apple"
-                    ]
-                  },
-                  "timezone": {
-                    "description": "IANA time zone the member sees dates and times in, picked at signup. Absent means US Eastern.",
-                    "type": "string"
-                  },
-                  "locale": {
-                    "description": "BCP 47 locale the member's dates are formatted in, e.g. en-US.",
-                    "type": "string"
-                  },
-                  "timeFormat": {
-                    "description": "12-hour or 24-hour clock for the times the member sees. Absent means the locale's own.",
-                    "type": "string",
-                    "enum": [
-                      "12H",
-                      "24H"
-                    ]
-                  },
-                  "colorScheme": {
-                    "description": "Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.",
-                    "type": "string",
-                    "enum": [
-                      "DEVICE",
-                      "LIGHT",
-                      "DARK"
-                    ]
-                  },
-                  "createdAt": {
-                    "description": "Account creation timestamp in ISO 8601 format.",
-                    "type": "string",
-                    "format": "date-time"
                   }
                 },
                 "required": [
                   "id",
-                  "email",
-                  "username",
-                  "firstName",
-                  "lastName",
-                  "status",
-                  "name",
-                  "isRootAdmin"
+                  "name"
                 ],
                 "additionalProperties": false,
-                "description": "The member, as the canonical UserDto."
+                "description": "The member, by id and name only."
               }
             },
             "required": [
@@ -84506,7 +83637,8 @@
               "ROSTER_TEAM_NOT_IN_SEASON",
               "PERIOD_SCORES_DISAGREE",
               "CUP_CHANGED_AFTER_CROWNING",
-              "CUP_WAITING_ON_CONTEST"
+              "CUP_WAITING_ON_CONTEST",
+              "FIRST_GAME_NOT_FOUND"
             ],
             "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
           },
@@ -85107,7 +84239,8 @@
                     "ROSTER_TEAM_NOT_IN_SEASON",
                     "PERIOD_SCORES_DISAGREE",
                     "CUP_CHANGED_AFTER_CROWNING",
-                    "CUP_WAITING_ON_CONTEST"
+                    "CUP_WAITING_ON_CONTEST",
+                    "FIRST_GAME_NOT_FOUND"
                   ],
                   "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                 },
@@ -85561,7 +84694,8 @@
                   "ROSTER_TEAM_NOT_IN_SEASON",
                   "PERIOD_SCORES_DISAGREE",
                   "CUP_CHANGED_AFTER_CROWNING",
-                  "CUP_WAITING_ON_CONTEST"
+                  "CUP_WAITING_ON_CONTEST",
+                  "FIRST_GAME_NOT_FOUND"
                 ],
                 "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
               },

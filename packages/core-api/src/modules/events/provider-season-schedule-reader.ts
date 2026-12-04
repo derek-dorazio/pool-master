@@ -10,9 +10,9 @@ import type { PrismaClient } from '@prisma/client';
 import { SELECTED_PROVIDER_MAPPING_INCLUDE, toSelectedProviderMapping } from '../../adapters/prisma-sport-catalog-repositories';
 import { readMappedSeasonTypes, readSeasonDateWindow } from '../../adapters/prisma-slot-provider-place';
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
-import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
+import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderGameStart, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
-import { ParticipantType, type CompetitionFormat, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { ParticipantType, type CompetitionFormat, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 
 export class ProviderSeasonScheduleError extends Error {
   constructor(
@@ -111,6 +111,25 @@ export class ProviderSeasonScheduleReader {
     const { provider, mapping } = this.providerFor({ name: sportLeague.name, selectedProviderMapping: toSelectedProviderMapping(sportLeague.selectedProviderMapping) });
     if (provider.getRoster === undefined) return [];
     return provider.getRoster(sportLeague.sport.sport, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
+  }
+
+  /**
+   * The league's regular-season games starting in a span of one Season (#2142, slice 26.4), for
+   * the first-game read: each game's start and whether it is completed, from the provider league its
+   * selected mapping names, asked for by the provider's own id for the Season. None from a provider
+   * that reads no regular season. Errors as `listSeasonEvents`.
+   */
+  async listRegularSeasonGames(sportLeagueId: string, providerSeasonId: string, span: ProviderDateSpan): Promise<ProviderGameStart[]> {
+    const sportLeague = await this.prisma.sportLeague.findUnique({
+      where: { id: sportLeagueId },
+      include: { sport: true, ...SELECTED_PROVIDER_MAPPING_INCLUDE },
+    });
+    if (!sportLeague) {
+      throw new ProviderSeasonScheduleError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+    }
+    const { provider, mapping } = this.providerFor({ name: sportLeague.name, selectedProviderMapping: toSelectedProviderMapping(sportLeague.selectedProviderMapping) });
+    if (provider.getRegularSeasonGames === undefined) return [];
+    return provider.getRegularSeasonGames(sportLeague.sport.sport, span, { providerLeagueCode: mapping.providerLeagueCode, providerSeasonId }).catch(asScheduleError);
   }
 
   /**

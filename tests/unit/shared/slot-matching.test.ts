@@ -4,7 +4,7 @@ import { post, reg, vendor } from '../../support/provider-places';
 // The one matcher of a provider's codes and dates to Season slots (league model slices 8 and 13, #2005, #2012).
 
 const slot = (seasonSlotId: string, providerPlace: ProviderPlace | null, dates: Partial<Pick<SyncSeasonSlot, 'startsAt' | 'endsAt' | 'window' | 'status'>> = {}): SyncSeasonSlot => ({
-  seasonSlotId, status: dates.status ?? SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, providerPlace, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, endsAt: dates.endsAt ?? null, window: dates.window ?? null, conferenceTeams: null, confirmedGameIds: new Set(),
+  seasonSlotId, status: dates.status ?? SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, providerPlace, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, endsAt: dates.endsAt ?? null, window: dates.window ?? null, conferenceTeams: null, confirmedGameIds: new Set(), calendarWeek: null,
 });
 const windowed = (seasonSlotId: string, from: string, to: string, status: SlotWindowStatus = SlotWindowStatus.CONFIRMED) =>
   slot(seasonSlotId, null, { window: { startsAt: new Date(from), endsAt: new Date(to), status } });
@@ -358,5 +358,79 @@ describe('placePlaysByBracket', () => {
     const noTeams = { place: null, startsAt: new Date('2027-05-01T00:00:00Z'), endsAt: new Date('2027-05-01T00:00:00Z') };
 
     expect(placePlaysByBracket([coded, noTeams, series(['t1', 't8'])], holders, [slot('windowed', null)])).toEqual([series(['t1', 't8']), coded, noTeams]);
+  });
+});
+
+describe('matchProviderSlots by calendar week (#2142)', () => {
+  const week = (seasonSlotId: string, from: string, to: string, conferenceTeams: ReadonlySet<string> | null = null): SyncSeasonSlot => ({
+    ...slot(seasonSlotId, null), calendarWeek: { startsAt: new Date(from), endsAt: new Date(to) }, conferenceTeams, eventGrouping: EventGrouping.EVENT_PER_SLOT,
+  });
+  const week1 = week('week-1', '2026-11-02T05:00:00Z', '2026-11-09T05:00:00Z');
+  const week2 = week('week-2', '2026-11-09T05:00:00Z', '2026-11-16T05:00:00Z');
+  const regular = (tipOff: string, teams: readonly string[] = ['duke', 'army']) => ({ ...play(reg()), startsAt: new Date(tipOff), endsAt: new Date(tipOff), teams });
+
+  it('places each regular-season game the feed names no week for in the week holding its start, from inclusive and to exclusive, each week its games as one play', () => {
+    const opener = regular('2026-11-03T00:00:00Z');
+    const lastOfWeek1 = regular('2026-11-09T04:59:59Z');
+    const firstOfWeek2 = regular('2026-11-09T05:00:00Z');
+
+    const matches = matchProviderSlots([opener, lastOfWeek1, firstOfWeek2], [week1, week2]);
+
+    expect(matches.matched.map(({ slot: each, play: span, games }) => [each.seasonSlotId, span.startsAt, span.endsAt, games.length])).toEqual([
+      ['week-1', opener.startsAt, lastOfWeek1.startsAt, 2],
+      ['week-2', firstOfWeek2.startsAt, firstOfWeek2.startsAt, 1],
+    ]);
+    expect(matches.unmatched).toEqual([]);
+  });
+
+  it('places a game with no place in its week only when no date window holds it, so a conference tournament window wins', () => {
+    const tournamentRound = { ...windowed('acc-first-round', '2026-11-04T10:00:00Z', '2026-11-05T10:00:00Z'), conferenceTeams: new Set(['duke', 'unc']) };
+    const seatedTournamentGame = game('2026-11-04T20:00:00Z', ['duke', 'unc']);
+    const regularGame = game('2026-11-06T20:00:00Z', ['duke', 'army']);
+
+    const matches = matchProviderSlots([seatedTournamentGame, regularGame], [tournamentRound, week1], () => new Set(['duke', 'unc']));
+
+    expect(matches.matched.map(({ slot: each, games }) => [each.seasonSlotId, games.length])).toEqual([['acc-first-round', 1], ['week-1', 1]]);
+  });
+
+  it('lands an unseated game on a postseason day in no week, because the last week ends before the postseason, and leaves it unplaced', () => {
+    const unseated = game('2027-03-18T23:00:00Z', ['seed-x', 'seed-y']);
+
+    const matches = matchProviderSlots([unseated], [week1, week2, windowed('first-four', '2027-03-17T10:00:00Z', '2027-03-19T10:00:00Z')]);
+
+    expect(matches.matched.map(({ slot: each, games }) => [each.seasonSlotId, games.length])).toEqual([['first-four', 0]]);
+    expect(matches.unplaced).toEqual([unseated]);
+  });
+
+  it('dates no game into a week on a day a date window holds, even when the week reaches into the window and no window seats the game, reporting it instead', () => {
+    // A late opener pushes the last week into a conference tournament's days before its field is seated.
+    const lateWeek = week('week-18', '2027-03-08T04:00:00Z', '2027-03-15T04:00:00Z');
+    const tournamentRound = { ...windowed('acc-first-round', '2027-03-10T10:00:00Z', '2027-03-11T10:00:00Z'), conferenceTeams: new Set(['duke', 'unc']) };
+    const unseated = game('2027-03-10T20:00:00Z', ['duke', 'unc']);
+    const markedRegular = regular('2027-03-10T22:00:00Z', ['duke', 'unc']);
+    const regularGame = regular('2027-03-12T20:00:00Z');
+
+    const matches = matchProviderSlots([unseated, markedRegular, regularGame], [tournamentRound, lateWeek]);
+
+    expect(matches.matched.map(({ slot: each, games }) => [each.seasonSlotId, games])).toEqual([['acc-first-round', []], ['week-18', [regularGame]]]);
+    expect(matches.unplaced).toEqual([unseated]);
+    expect(matches.unmatched).toEqual([markedRegular]);
+  });
+
+  it('places nothing by week in a slot with no week yet, and leaves a regular-season game outside every week unmatched', () => {
+    const undated = slot('week-3', null);
+    const lateGame = regular('2026-12-01T00:00:00Z');
+
+    const matches = matchProviderSlots([lateGame], [week1, undated]);
+
+    expect(matches.matched).toEqual([]);
+    expect(matches.unmatched).toEqual([lateGame]);
+  });
+
+  it('places by week only a regular-season place with no week of its own: a feed\'s numbered week goes by its mapping, a postseason game is never dated into a week', () => {
+    const numbered = { ...play(reg(5)), startsAt: new Date('2026-11-03T00:00:00Z'), endsAt: new Date('2026-11-03T00:00:00Z') };
+    const postseason = { ...play(post()), startsAt: new Date('2026-11-03T00:00:00Z'), endsAt: new Date('2026-11-03T00:00:00Z') };
+
+    expect(matchProviderSlots([numbered, postseason], [week1]).unmatched).toEqual([numbered, postseason]);
   });
 });

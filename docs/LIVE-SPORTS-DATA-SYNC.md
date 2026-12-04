@@ -217,6 +217,20 @@ not read (no enabled league row of the sport has it, or the adapter has no reade
 nothing: the job raises one `PROVIDER_LEAGUE_UNKNOWN` ERROR finding per league and provider and
 fails for good until the mapping or the league row is fixed.
 
+**First games of calendar-week competitions (#2142, slice 26.4).** A Season competition whose
+weeks its mapping matches by `CALENDAR_WEEK` (the NBA's, WNBA's, NHL's, MLB's and NCAA
+basketball's regular seasons) dates them by the one global week rule (`calendarWeek`) from its first
+game, `sport_league_season_competitions.first_game_at`, which the feed gives and nothing infers.
+Before reading its Seasons, each run reads it for the competitions of the league's current and
+previous Season (the Seasons a rating window reads) that lack it (`SeasonFirstGameRead`): forward
+from the Season's start, one request a week (`getRegularSeasonGames`, the regular season's season
+type alone and each league's own date parameters), stopping at the first week holding any game.
+That week's earliest game, once completed, is written once; until then the read waits. After eight
+weeks with no game the competition's weeks stay undated and a `FIRST_GAME_NOT_FOUND` WARNING is
+raised on its Week 1 Season slot, resolved by the read that finds the game. A week not yet begun is
+never asked for. `PlayerRatingService.windowSlotsNeeded` names the dated weeks with no event that
+a short rating window still needs, newest first (the events they get are slice 26.4c's).
+
 **Matching games to Season slots (#2005).** The adapter reduces each provider event's games to
 plays: one per place the provider names for them (`providerSlots`, each with its games'
 earliest and latest start). A place is the provider's own, never ours, and typed, never a string

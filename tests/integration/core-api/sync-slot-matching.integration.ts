@@ -100,6 +100,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
   return new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => slate.events, listLeagueTeams: async () => [] } : slate,
+    firstGames: { readFirstGames: async () => [] },
     seasonTeams: integrationSeasonTeams(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings: integrationSyncFindings(prisma),

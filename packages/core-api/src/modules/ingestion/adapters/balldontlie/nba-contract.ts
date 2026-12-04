@@ -16,6 +16,9 @@ import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema } from './competition-status';
 
+/** The `season_type` the regular season is read with (#2142). */
+export const NBA_REGULAR_SEASON_TYPE = 'regular';
+
 /** The `season_type` the playoffs are read with. */
 export const NBA_PLAYOFFS_SEASON_TYPE = 'playoffs';
 

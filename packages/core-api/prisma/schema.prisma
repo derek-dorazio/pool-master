@@ -686,6 +686,7 @@ enum PrismaProviderSyncFindingKind {
   PERIOD_SCORES_DISAGREE
   CUP_CHANGED_AFTER_CROWNING
   CUP_WAITING_ON_CONTEST
+  FIRST_GAME_NOT_FOUND
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -4200,14 +4201,14 @@ model SportLeagueProviderMapping {
 }
 
 /// One of a sport league's playing positions (#2001, plans/league-model-redesign.md §1): the NFL's
-/// QB or K. Timeless, one set per league, set by migration. Only a field-eligible position's
+/// QB or K, the NBA's G. Timeless, one set per league, set by migration. Only a field-eligible position's
 /// players are kept on a Season's roster; the roster sync drops the rest while reading.
 /// Definitive for: a sport league's playing position, whether it can be picked, and its baseline rating.
 model SportLeaguePosition {
   id              String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId   String   @map("sport_league_id") @db.Uuid
-  /// The position's key within its league, capital letters, digits and underscores: QB. Screens
+  /// The position's key within its league, capital letters, digits and underscores: QB, or 1B. Screens
   /// read its words from the display strings by this code.
   /// Source: MIGRATION. Write: ONCE.
   code            String   @db.VarChar(20)
@@ -5090,6 +5091,13 @@ model SportLeagueSeasonCompetition {
   /// competition's champion is always the winner of its FINAL.
   /// Source: COMPUTED (`SeasonCompetitionStatusService`, from the FINAL slot's match). Write: UPDATED.
   championParticipantId    String?                       @map("champion_participant_id") @db.Uuid
+  /// The competition's first game, as its provider lists it (#2142, 26.4): the anchor of the one
+  /// global calendar-week rule's Week 1 (`calendarWeek`) for a competition whose slots map by
+  /// CALENDAR_WEEK. Read once, after the provider shows that game completed, so it is historical;
+  /// null until then, and on every other competition (a reference-data test). The rule's week dates
+  /// are computed from it on each read, never stored.
+  /// Source: FEED (the provider's earliest regular-season game of the competition). Write: ONCE.
+  firstGameAt              DateTime?                     @map("first_game_at") @db.Timestamptz
   createdAt                DateTime                      @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -5599,7 +5607,8 @@ model ProviderSyncFinding {
   /// Source: FK (Participant). Write: ONCE.
   participantId         String?                           @map("participant_id") @db.Uuid
   /// Our own Season slot the finding is about: TIEBREAKER_GAME_REPLACED,
-  /// SLOT_CHANGED_AFTER_COMPLETED (#2347) and SLOT_HAS_NO_GAMES (#2383). Part of the subject; null
+  /// SLOT_CHANGED_AFTER_COMPLETED (#2347), SLOT_HAS_NO_GAMES (#2383) and FIRST_GAME_NOT_FOUND (the
+  /// competition's Week 1 slot, #2142). Part of the subject; null
   /// for every kind that does not declare it.
   /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   seasonSlotId          String?                           @map("season_slot_id") @db.Uuid

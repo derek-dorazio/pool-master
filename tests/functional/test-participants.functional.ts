@@ -119,7 +119,7 @@ describe('SDK Functional: test participants', () => {
     const league = expectDefined((await getLeagueByCode({ client: a, path: { leagueCode: testLeagueCode(file.scope.sport, sportLeague.name) } })).data).league;
     expect(league.name).toBe(`${sportLeague.name} Horse racing test pool`);
     const members = expectDefined((await listLeagueMembers({ client: a, path: { id: league.id } })).data).members;
-    expect(members.map((member) => member.user.username).sort()).toEqual([admin.username, ...players.map((player) => player.username)].sort());
+    expect(members.map((member) => member.user.name).sort()).toEqual(['Pool Steward', ...players.map((player) => `${player.firstName} ${player.lastName}`)].sort());
 
     // The seed's three races are all upcoming, so each gets a contest, up to the cap.
     const contests = expectDefined((await listContests({ client: a, path: { id: league.id } })).data).contests;

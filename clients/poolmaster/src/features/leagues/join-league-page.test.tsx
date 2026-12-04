@@ -16,6 +16,7 @@ import {
   buildLeague,
   buildLeagueSquad,
   buildLeagueSquadMember,
+  buildMemberUser,
   getInvitationPreviewData,
   getLeagueByCodeData,
   getLeagueSquadFrom,
@@ -208,7 +209,7 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
         updatedAt: '2026-04-16T00:00:00.000Z',
         members: [
           buildLeagueSquadMember({
-            user: buildCurrentUser({ firstName: 'Derek', lastName: 'Dorazio' }),
+            user: buildMemberUser({ name: 'Derek Dorazio' }),
             joinedAt: '2026-04-16T00:00:00.000Z',
             createdAt: '2026-04-16T00:00:00.000Z',
             updatedAt: '2026-04-16T00:00:00.000Z',

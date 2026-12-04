@@ -8,8 +8,11 @@
  * league member roster, the squad roster and every root-admin user surface all return the
  * same object and had no reason to import it from the authentication module.
  *
- * One object, one shape, one module. Every DTO module that returns a user references this
- * schema rather than restating any part of it.
+ * One module. Every DTO module that returns a user references a schema here rather than
+ * restating any part of it. There are two shapes, split by whose account it is: `UserDto` for
+ * the caller's own account and root-admin surfaces, and `MemberUserDto` (id and name) for
+ * another member in a league or team member list, which must not see that member's email or
+ * settings.
  *
  * **No viewer context lives here.** Access rule A8: the requester's relationship to what they
  * are reading travels once per league, not as fields on the entity. `UserDetailResponse`'s
@@ -50,8 +53,19 @@ export const UserDtoSchema = z.object({
     .optional()
     .describe('Appearance the member chose: follow the device, light or dark. Absent means no choice yet; the website then follows the device.'),
   createdAt: z.iso.datetime().optional().describe('Account creation timestamp in ISO 8601 format.'),
-}).describe('A user account. The canonical User shape, returned wherever a user is read — the authenticated caller, a league or squad peer, or a root-admin management row.');
+}).describe('A user account. The canonical User shape, returned for the authenticated caller and on root-admin management rows. A league or squad peer is a MemberUserDto.');
 export type UserDto = z.infer<typeof UserDtoSchema>;
+
+/**
+ * Another member, as a league or team member list shows them: who they are and the name to
+ * show. A member list never carries another member's email or account settings; a member's own
+ * account is the `UserDto` on `/auth/me`.
+ */
+export const MemberUserDtoSchema = z.object({
+  id: z.string().describe('Stable user identifier.'),
+  name: UserDtoSchema.shape.name,
+}).describe('Another member of a league or team: id and the name to show, and nothing from their account.');
+export type MemberUserDto = z.infer<typeof MemberUserDtoSchema>;
 
 export const UserResponseSchema = z.object({
   user: UserDtoSchema,
@@ -160,6 +174,7 @@ export type RevokeUserSessionsResponse = z.infer<typeof RevokeUserSessionsRespon
 
 // --- Published contract (#192) -------------------------------------------------
 registerSchema('UserDto', UserDtoSchema);
+registerSchema('MemberUserDto', MemberUserDtoSchema);
 registerSchema('UserResponse', UserResponseSchema);
 registerSchema('UserProfileUpdateRequest', UserProfileUpdateRequestSchema);
 registerSchema('UserUsernameUpdateRequest', UserUsernameUpdateRequestSchema);
