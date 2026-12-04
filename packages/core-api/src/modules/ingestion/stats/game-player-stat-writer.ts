@@ -1,5 +1,5 @@
 /**
- * The box score writer (#2026, plans/league-model-redesign.md §5): the one writer of a Game's
+ * The box score writer (#2026): the one writer of a Game's
  * player stat rows (`SportEventRoundMatchGamePlayerStat`). It takes a league's box score lines for
  * some of its Games and keeps each Game's rows to what the feed last sent.
  *

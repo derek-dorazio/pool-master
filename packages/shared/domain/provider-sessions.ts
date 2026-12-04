@@ -1,6 +1,6 @@
 /**
  * The sessions a provider lists for a field event, and which of them the event plays as Rounds
- * (#2045, plans/league-model-redesign.md §3). A Formula 1 weekend has practice, qualifying, a
+ * (#2045). A Formula 1 weekend has practice, qualifying, a
  * sprint and the race; pools run only on the race. Which sessions are played is mapping data,
  * never code: the league's session type provider mappings name the types it plays. Inclusion
  * only, so a session of a type no mapping names is not synced.

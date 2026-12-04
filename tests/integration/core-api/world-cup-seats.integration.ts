@@ -20,6 +20,23 @@ const WORLD_CUP = '1015d5a8-22d1-482d-ba6a-d41c672e32b8';
 const season2026 = async () => (await getPrisma().sportLeagueSeason.findUniqueOrThrow({ where: { sportLeagueId_championshipYear: { sportLeagueId: WORLD_CUP, championshipYear: 2026 } }, select: { id: true } })).id;
 const GROUPS = 'ABCDEFGHIJKL'.split('');
 
+/**
+ * FIFA's published 2026 round of 32 (matches 73 to 88), each match by the group winner or runner-up
+ * on its first side: a group winner facing a third-placed team is named by that winner alone.
+ */
+const FIFA_ROUND_OF_32: ReadonlyMap<string, number> = new Map([
+  ['GROUP_E 1', 74], ['GROUP_I 1', 77], ['GROUP_A 2', 73], ['GROUP_F 1', 75], ['GROUP_K 2', 83], ['GROUP_H 1', 84], ['GROUP_D 1', 81], ['GROUP_G 1', 82],
+  ['GROUP_C 1', 76], ['GROUP_E 2', 78], ['GROUP_A 1', 79], ['GROUP_L 1', 80], ['GROUP_J 1', 86], ['GROUP_D 2', 88], ['GROUP_B 1', 85], ['GROUP_K 1', 87],
+]);
+
+/** FIFA's published knockout schedule for 2026: each later match and the two matches whose winners meet in it. */
+const FIFA_FEEDERS: ReadonlyMap<number, readonly [number, number]> = new Map([
+  [89, [74, 77]], [90, [73, 75]], [91, [76, 78]], [92, [79, 80]], [93, [83, 84]], [94, [81, 82]], [95, [86, 88]], [96, [85, 87]],
+  [97, [89, 90]], [98, [93, 94]], [99, [91, 92]], [100, [95, 96]],
+  [101, [97, 98]], [102, [99, 100]],
+  [104, [101, 102]],
+]);
+
 let providerSeeds: { externalId: string; seed: number; groupValue: string | null }[] = [];
 const getPlayoffSeeds = jest.fn((_sport: Sport, _options: { providerLeagueCode: string; providerSeasonId: string }) => Promise.resolve(providerSeeds));
 
@@ -93,6 +110,35 @@ describe('the World Cup\'s round-of-32 seats (migration 043800)', () => {
     const kindOf = new Map(slots.map((slot) => [slot.id, slot.slotKind]));
     expect([SlotKind.ROUND_OF_32, SlotKind.ROUND_OF_16, SlotKind.QUARTERFINAL, SlotKind.SEMIFINAL, SlotKind.FINAL].map((kind) => matches.filter((match) => kindOf.get(match.slotId) === kind).length))
       .toEqual([16, 8, 4, 2, 1]);
+  });
+
+  it('gives FIFA\'s published pairings from the round of 16 to the final under the generic rule', async () => {
+    const { slots, codeOf } = await postseason();
+    const { matches } = bracketFromSeats(
+      slots.map((slot) => ({ slotId: slot.id, slotKind: slot.slotKind, pairing: slot.pairing })),
+      slots.flatMap((slot) => slot.bracketSeats.map(({ id, ...seat }) => ({ ...seat, seatId: id, slotId: slot.id, participantId: null, teamSetAt: null }))),
+    );
+    const roundOf32Slot = slots.find((slot) => slot.slotKind === SlotKind.ROUND_OF_32);
+    const fifaOf = new Map<string, number>();
+    for (const seat of roundOf32Slot?.bracketSeats.filter((each) => each.startingSideNumber === 1) ?? []) {
+      fifaOf.set(`${roundOf32Slot?.id ?? ''}#${String(seat.matchNumber)}`, FIFA_ROUND_OF_32.get(`${String(codeOf(seat.seedGroupId))} ${String(seat.seed)}`) ?? 0);
+    }
+    expect(new Set(fifaOf.values())).toEqual(new Set(FIFA_ROUND_OF_32.values()));
+
+    // Each later match as FIFA numbers it: the FIFA match its two feeders' winners meet in.
+    for (const kind of [SlotKind.ROUND_OF_16, SlotKind.QUARTERFINAL, SlotKind.SEMIFINAL, SlotKind.FINAL]) {
+      const slot = slots.find((each) => each.slotKind === kind);
+      for (const match of matches.filter((each) => each.slotId === slot?.id)) {
+        const feeders = matches.filter((each) => each.advancesTo?.slotId === match.slotId && each.advancesTo.matchNumber === match.matchNumber)
+          .sort((left, right) => (left.advancesTo?.sideNumber ?? 0) - (right.advancesTo?.sideNumber ?? 0))
+          .map((each) => fifaOf.get(`${each.slotId}#${String(each.matchNumber)}`));
+        const fifa = [...FIFA_FEEDERS].find(([, pair]) => pair[0] === feeders[0] && pair[1] === feeders[1]);
+        expect(fifa).toBeDefined();
+        fifaOf.set(`${match.slotId}#${String(match.matchNumber)}`, fifa?.[0] ?? 0);
+      }
+    }
+    const final = slots.find((slot) => slot.slotKind === SlotKind.FINAL);
+    expect(fifaOf.get(`${final?.id ?? ''}#1`)).toBe(104);
   });
 
   it('gives every Season\'s round of 32 a copy of each seat, its group as the definition\'s, with no team yet', async () => {

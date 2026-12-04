@@ -1,13 +1,10 @@
 /**
  * The sync tick's reads and writes against real Postgres (#2009): the slots each synced league
  * plays next, the linked events whose Games are due or in play, each subject's latest job, and the
- * tick's one write, at a fixed few statements however many leagues and events there are. The
- * migration retiring the old event sync jobs is run from its file. No mocks.
+ * tick's one write, at a fixed few statements however many leagues and events there are. No mocks.
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
 import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
@@ -34,7 +31,6 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo } from '../../support/league-sync';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { uncachedStatement } from '../../support/put-back-sql';
 import { createContestRow } from '../../support/contest-rows';
 import { playerPickTemplate } from '../../support/player-pick-template';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
@@ -616,78 +612,6 @@ describe('the covered Season slots past their end with no Games (#2383)', () => 
       },
       call: (reader) => reader.findCoveredSlotsWithoutGames({ leagues, now: NOW }),
       rowsShown: (slots) => slots.length,
-    });
-  });
-});
-
-describe('the migration retiring the old event sync jobs', () => {
-  const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218029600_event_sync_jobs/migration.sql');
-  const OLD_TYPES = [
-    'MANUAL_EVENT_SYNC', 'PROVIDER_EVENT_SYNC', 'CONTEST_STARTED_EMAILS', 'CONTEST_SETTLED_EMAILS', 'CONTEST_EVENT_CHANGED_EMAILS',
-    'SETTLE_SPORT_EVENT_CONTESTS', 'SETTLE_GAME_CONTESTS', 'REBUILD_LEADERBOARDS', 'CONTEST_REOPENED_EMAILS', 'SYNC_LEAGUE_EVENTS',
-    'RELEASE_SPORT_EVENT', 'SYNC_EVENT_GAMES_AND_TIERS', 'ACTIVATE_EVENT_CONTESTS', 'FOLLOW_POSTPONED_EVENT_CONTESTS',
-    'RESOLVE_MAPPED_PARTICIPANT_FINDINGS', 'REFRESH_SLOT_TIEBREAKERS',
-  ];
-  class Rollback extends Error {}
-
-  function migrationStatements(): string[] {
-    return readFileSync(MIGRATION, 'utf8')
-      .split(/;\s*\n/)
-      .map((statement) => statement.replace(/^\s*--.*$/gm, '').trim())
-      .filter((statement) => statement.length > 0);
-  }
-
-  it("deletes the retired types' jobs, queued or finished, and keeps every other job", async () => {
-    let kept: string[] = [];
-    await expect(getPrisma().$transaction(async (tx) => {
-      // The job type as it was before the migration.
-      await tx.$executeRawUnsafe('ALTER TYPE "PrismaBackgroundJobType" RENAME TO "PrismaBackgroundJobType_current"');
-      await tx.$executeRawUnsafe(`CREATE TYPE "PrismaBackgroundJobType" AS ENUM (${OLD_TYPES.map((type) => `'${type}'`).join(', ')})`);
-      await tx.$executeRawUnsafe('ALTER TABLE "background_jobs" ALTER COLUMN "type" TYPE "PrismaBackgroundJobType" USING ("type"::text::"PrismaBackgroundJobType")');
-      await tx.$executeRawUnsafe('DROP TYPE "PrismaBackgroundJobType_current"');
-      for (const [type, status] of [['MANUAL_EVENT_SYNC', 'QUEUED'], ['PROVIDER_EVENT_SYNC', 'SUCCEEDED'], ['SYNC_LEAGUE_EVENTS', 'QUEUED']] as const) {
-        // poolmaster-allow-query-in-loop: three fixture jobs, one of each kind the migration tells apart
-        await tx.$executeRaw`${uncachedStatement()} INSERT INTO "background_jobs" ("type", "payload", "status", "trigger", "completed_at") VALUES (${type}::"PrismaBackgroundJobType", '{}'::jsonb, ${status}::"PrismaBackgroundJobStatus", 'SYSTEM'::"PrismaJobTrigger", ${status === 'SUCCEEDED' ? NOW : null})`;
-      }
-      for (const statement of migrationStatements()) {
-        // poolmaster-allow-query-in-loop: the migration's own statements, in order
-        await tx.$executeRawUnsafe(statement);
-      }
-      kept = (await tx.$queryRaw<Array<{ type: string }>>`${uncachedStatement()} SELECT "type"::text AS "type" FROM "background_jobs"`).map((row) => row.type);
-      throw new Rollback();
-    })).rejects.toBeInstanceOf(Rollback);
-
-    expect(kept).toEqual(['SYNC_LEAGUE_EVENTS']);
-  });
-});
-
-describe('the migration giving each sync kind an interval per Season state', () => {
-  const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218030000_sync_intervals_by_season_state/migration.sql');
-  class Rollback extends Error {}
-
-  it("makes a saved schedule's intervals the in-season ones, keeps each switch, runs the events and field syncs daily off season, keeps live scores' interval, and drops the field's look-ahead days", async () => {
-    let migrated: unknown;
-    await expect(getPrisma().$transaction(async (tx) => {
-      await tx.platformRuntimeConfig.deleteMany({ where: { configKey: 'INGESTION_SCHEDULE_CONFIG' } });
-      await tx.platformRuntimeConfig.create({
-        data: {
-          configKey: 'INGESTION_SCHEDULE_CONFIG',
-          configJson: {
-            EVENTS: { enabled: false, intervalMinutes: 120 },
-            FIELD: { intervalMinutes: 360, lookaheadDays: 14 },
-            SCORES: { enabled: true, intervalSeconds: 60 },
-          },
-        },
-      });
-      await tx.$executeRawUnsafe(readFileSync(MIGRATION, 'utf8'));
-      migrated = (await tx.platformRuntimeConfig.findUniqueOrThrow({ where: { configKey: 'INGESTION_SCHEDULE_CONFIG' } })).configJson;
-      throw new Rollback();
-    })).rejects.toBeInstanceOf(Rollback);
-
-    expect(migrated).toEqual({
-      EVENTS: { enabled: false, intervals: { IN_SEASON: { intervalMinutes: 120 }, OFFSEASON: { intervalMinutes: 1440 } } },
-      FIELD: { intervals: { IN_SEASON: { intervalMinutes: 360 }, OFFSEASON: { intervalMinutes: 1440 } } },
-      SCORES: { enabled: true, intervals: { IN_SEASON: { intervalSeconds: 60 }, OFFSEASON: { intervalSeconds: 60 } } },
     });
   });
 });

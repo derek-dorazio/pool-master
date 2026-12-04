@@ -34,7 +34,7 @@ function uniqueCode(): string {
   return `TEST_${randomUUID().slice(0, 8).toUpperCase().replaceAll('-', '_')}`;
 }
 
-/** The id the baseline gave the "6 tiers of 5" profile, which migration 20271218003500 deletes. */
+/** The id an earlier baseline gave the "6 tiers of 5" profile, which a later migration deleted. */
 const OLD_STAT_POOL_PLATFORM_TIER_PROFILE_ID = '3ab96023-4255-43c1-ab20-f4c79ae926ec';
 
 const STANDARD_VALUES = { salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };

@@ -1,5 +1,5 @@
 /**
- * A sport league's structure (#2002, plans/league-model-redesign.md §1): its timeless phase and
+ * A sport league's structure (#2002): its timeless phase and
  * slot definitions and how each provider's games match a slot. Set by migration; the League
  * page's Structure tab reads it, and later slices hang Seasons, events and contest coverage on
  * the slot definitions.

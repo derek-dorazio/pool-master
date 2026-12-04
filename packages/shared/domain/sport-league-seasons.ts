@@ -1,5 +1,5 @@
 /**
- * A sport league's Seasons (#2003, plans/league-model-redesign.md §2): each one real Season with
+ * A sport league's Seasons (#2003): each one real Season with
  * its name, championship year and date span, set by the migration that adds it and never worked
  * out from a clock. A Season has a phase for each of the league's phase definitions and a slot for
  * each definition of a synced phase (TOURNAMENT slots are added when the first tournament

@@ -1,7 +1,5 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   BackgroundJobType,
   HomeAway,
@@ -56,7 +54,6 @@ afterAll(async () => {
 beforeEach(() => cleanupTestData());
 
 const KICKOFF = new Date('2027-01-10T18:00:00.000Z');
-const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271218044330_season_competition_status/migration.sql');
 
 /**
  * A football league's 2027 Season with a PLAYOFFS competition in its postseason (its slots made by
@@ -398,52 +395,5 @@ describe('a Season competition\'s champion (#2158)', () => {
     const { event } = await bracketEvent(fixture, [semi]);
 
     await expect(statuses().refreshCompetitions({ of: SeasonCompetitionRefreshOf.EVENT_FINALS, sportEventId: event.id })).resolves.toEqual({ changedCount: 0 });
-  });
-});
-
-describe('the migration that first fills the statuses (#2158)', () => {
-  /** The migration's last statement: one refresh per Season with a real slot. */
-  const queueStatement = () => expectDefined(readFileSync(MIGRATION, 'utf8')
-    .split(/;\s*\n/)
-    .map((statement) => statement.replace(/^\s*--.*$/gm, '').trim())
-    .filter((statement) => statement.startsWith('INSERT INTO "background_jobs"'))
-    .at(-1), 'the migration\'s job insert');
-
-  it('queues one refresh per Season with a real slot, none for a Season with only test slots, and running it lands every competition and phase where its slots say', async () => {
-    const fixture = await season();
-    const semi = await fixture.slot(SlotKind.SEMIFINAL);
-    const final = await fixture.slot(SlotKind.FINAL);
-    const week = await fixture.slot(SlotKind.WEEK, { in: fixture.regular });
-    const { matches } = await bracketEvent(fixture, [final]);
-    await decide(expectDefined(matches[0], 'final').id, 2);
-    await Promise.all([setSlot(semi, SeasonSlotStatus.COMPLETED), setSlot(final, SeasonSlotStatus.COMPLETED), setSlot(week, SeasonSlotStatus.IN_PROGRESS)]);
-    const testOnly = await season();
-    await testOnly.slot(SlotKind.FINAL, { isTestData: true });
-    const prisma = getPrisma();
-    await prisma.backgroundJob.deleteMany({ where: { type: BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS } });
-
-    await prisma.$executeRawUnsafe(queueStatement());
-
-    const jobs = await prisma.backgroundJob.findMany({
-      where: { type: BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS, sportLeagueId: { in: [fixture.sportLeagueId, testOnly.sportLeagueId] } },
-      select: { payload: true, dedupeKey: true, sportLeagueId: true },
-    });
-    expect(jobs).toEqual([{
-      payload: { of: 'SEASON', sportLeagueId: fixture.sportLeagueId, sportLeagueSeasonId: fixture.sportLeagueSeasonId },
-      dedupeKey: `REFRESH_SEASON_COMPETITION_STATUS:SEASON:${fixture.sportLeagueSeasonId}`,
-      sportLeagueId: fixture.sportLeagueId,
-    }]);
-
-    const job = expectDefined(jobs[0], 'the Season\'s refresh');
-    await statuses().refreshCompetitions(job.payload as { of: 'SEASON'; sportLeagueId: string; sportLeagueSeasonId: string });
-    const phaseIds = await Promise.all([fixture.phaseOf(fixture.playoffs), fixture.phaseOf(fixture.regular.id)]);
-    for (const phaseId of phaseIds) {
-      // poolmaster-allow-query-in-loop: the fixture's two phases, each refreshed as its queued job would
-      await statuses().refreshPhase(phaseId);
-    }
-
-    expect(await competitionRow(fixture.playoffs)).toEqual({ status: SeasonCompetitionStatus.COMPLETED, championParticipantId: expectDefined(matches[0], 'final').sides[1] });
-    expect(await competitionRow(fixture.regular.id)).toEqual({ status: SeasonCompetitionStatus.IN_PROGRESS, championParticipantId: null });
-    expect(await Promise.all(phaseIds.map(phaseStatus))).toEqual([SeasonCompetitionStatus.COMPLETED, SeasonCompetitionStatus.IN_PROGRESS]);
   });
 });

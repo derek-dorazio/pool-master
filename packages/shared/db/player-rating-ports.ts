@@ -1,5 +1,5 @@
 /**
- * What the player rating job reads and writes (#2028, plans/league-model-redesign.md §5): a
+ * What the player rating job reads and writes (#2028): a
  * league's rating settings, its current Season's roster rows, its teams' completed Games with their
  * box score state and composite scores, and the rating stored on each roster row. Plus the rating
  * profiles the root admin reads and edits.

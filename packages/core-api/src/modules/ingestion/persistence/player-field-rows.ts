@@ -1,5 +1,5 @@
 /**
- * The players of an event's field (#2025 part C, plans/league-model-redesign.md): a row per
+ * The players of an event's field (#2025 part C): a row per
  * rostered player of each field team, pointing at the team's row, in a league that offers a
  * contest picking players. The field sync writes them after the team rows of a draft event, from
  * the event Season's roster rows, which the roster sync keeps. Team rows and every field check,

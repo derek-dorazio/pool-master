@@ -127,7 +127,7 @@ export const ProviderPlayoffSeedsOrder = explicitOrder<ProviderPlayoffSeeds>({
 });
 
 /**
- * The phases a sport league's Season can have (#2002, plans/league-model-redesign.md §1). The
+ * The phases a sport league's Season can have (#2002). The
  * order below is the phases' only order.
  */
 export const LeaguePhase = {
@@ -3304,7 +3304,7 @@ export const PlatformTierProfileLastTierOrder = explicitOrder<PlatformTierProfil
 });
 
 /**
- * A player's stat in one Game's box score (#2026, plans/league-model-redesign.md §5): one shared
+ * A player's stat in one Game's box score (#2026): one shared
  * enum across every sport, so a stat row's code is one Postgres enum. Each sport has the codes its
  * composites count (#2027); a provider's adapter names which of its box score fields is which.
  */
