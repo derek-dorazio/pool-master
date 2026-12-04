@@ -2995,7 +2995,7 @@ export interface paths {
         head?: never;
         /**
          * Update a sport league
-         * @description The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running. autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). Root admin only.
+         * @description The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running. autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only.
          */
         patch: operations["updateSportLeague"];
         trace?: never;
@@ -10183,6 +10183,11 @@ export interface components {
             platformScoringProfileId: string | null;
             /**
              * Format: uuid
+             * @description The tier profile the sport league's player sets are laid out by (PlatformTierProfileDto, #2030): the stars a Clutch Card picks from, ordered by rating first. Null for a league that offers no player-pick contest.
+             */
+            playerPlatformTierProfileId: string | null;
+            /**
+             * Format: uuid
              * @description The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team's latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.
              */
             platformRatingProfileId: string | null;
@@ -10325,6 +10330,11 @@ export interface components {
                 platformScoringProfileId: string | null;
                 /**
                  * Format: uuid
+                 * @description The tier profile the sport league's player sets are laid out by (PlatformTierProfileDto, #2030): the stars a Clutch Card picks from, ordered by rating first. Null for a league that offers no player-pick contest.
+                 */
+                playerPlatformTierProfileId: string | null;
+                /**
+                 * Format: uuid
                  * @description The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team's latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.
                  */
                 platformRatingProfileId: string | null;
@@ -10463,6 +10473,11 @@ export interface components {
                 platformScoringProfileId: string | null;
                 /**
                  * Format: uuid
+                 * @description The tier profile the sport league's player sets are laid out by (PlatformTierProfileDto, #2030): the stars a Clutch Card picks from, ordered by rating first. Null for a league that offers no player-pick contest.
+                 */
+                playerPlatformTierProfileId: string | null;
+                /**
+                 * Format: uuid
                  * @description The rating profile the sport league names (PlatformRatingProfileDto): each roster player is rated by it from their team's latest completed Games, and player tiers and prices order by the rating. Null for a league whose players are never rated.
                  */
                 platformRatingProfileId: string | null;
@@ -10520,6 +10535,11 @@ export interface components {
              * @description Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. Games scored already keep their scores; the next box score write scores by the new profile.
              */
             platformScoringProfileId?: string | null;
+            /**
+             * Format: uuid
+             * @description Names another player tier profile, or none with null. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist; 422 PLAYER_TIER_PROFILE_NOT_BY_RATING for one whose first source is not RATING. A player set built already is kept; the next one is laid out by the new profile.
+             */
+            playerPlatformTierProfileId?: string | null;
             /**
              * Format: uuid
              * @description Names another rating profile, or none with null. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for one that does not exist. Ratings stored already stay until the next rating run, which the next completed slot or a player field build starts.
@@ -31161,7 +31181,7 @@ export interface components {
              * @description The job's handler. Its kind follows from it.
              * @enum {string}
              */
-            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES";
+            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS";
             /**
              * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
              * @enum {string}
@@ -31285,7 +31305,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
@@ -31381,7 +31401,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
@@ -36919,7 +36939,7 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
-            /** @description SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED — an event contests cannot be built on yet. CONTEST_FIRST_GAME_STARTED or CONTEST_SQUARES_GAME_STARTED — its cutoff has passed: the event has started, or the squares game has kicked off. CONTEST_EVENTS_LEAGUE_MISMATCH — an event from another sport league. CONTEST_EVENTS_SEASON_MISMATCH — an event of another Season than the contest's, fixed at creation. CONTEST_COVERAGE_NO_LISTED_SLOT, CONTEST_COVERAGE_SLOT_NOT_CHOSEN or CONTEST_COVERAGE_SLOT_NOT_COVERABLE — the events and starting slot do not give the template a slot to cover, as at create. CONTEST_DRAW_SINGLE_EVENT, CONTEST_BRACKET_SINGLE_EVENT or CONTEST_SQUARES_SINGLE_EVENT — a one-event contest given more. CONTEST_TIER_FIELD_OUT_OF_RANGE — the rules do not fit the new event. CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED or CONTEST_EVENT_SPREAD_MISSING — a week that cannot be picked under the pick'em rules. */
+            /** @description SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED — an event contests cannot be built on yet. CONTEST_FIRST_GAME_STARTED or CONTEST_SQUARES_GAME_STARTED — its cutoff has passed: the event has started, or the squares game has kicked off. CONTEST_EVENTS_LEAGUE_MISMATCH — an event from another sport league. CONTEST_EVENTS_SEASON_MISMATCH — an event of another Season than the contest's, fixed at creation. CONTEST_COVERAGE_NO_LISTED_SLOT, CONTEST_COVERAGE_SLOT_NOT_CHOSEN or CONTEST_COVERAGE_SLOT_NOT_COVERABLE — the events and starting slot do not give the template a slot to cover, as at create. CONTEST_DRAW_SINGLE_EVENT, CONTEST_BRACKET_SINGLE_EVENT, CONTEST_SQUARES_SINGLE_EVENT or CONTEST_CLUTCH_CARD_SINGLE_EVENT — a one-event contest given more. CONTEST_TIER_FIELD_OUT_OF_RANGE — the rules do not fit the new event. CONTEST_EVENT_HAS_NO_GAMES, CONTEST_EVENT_GAME_UNDECIDED or CONTEST_EVENT_SPREAD_MISSING — a week that cannot be picked under the pick'em rules. */
             422: {
                 headers: {
                     [name: string]: unknown;

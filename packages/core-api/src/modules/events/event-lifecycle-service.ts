@@ -198,7 +198,7 @@ export class EventLifecycleService {
     // one that lands always has its jobs.
     const followUps = await this.domainEvents.collect({
       type: DomainEventType.SPORT_EVENT_STATUS_CHANGED,
-      sportEvent: { id: before.id, startDate: before.startDate },
+      sportEvent: { id: before.id, sportLeagueId: before.sportLeagueId, startDate: before.startDate },
       from: fromStatus,
       to: input.toStatus,
     });

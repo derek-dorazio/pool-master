@@ -73,6 +73,11 @@ export interface SportLeague extends DomainEntity {
    */
   platformRatingProfileId: string | null;
   /**
+   * The tier profile its events' player tier sets are laid out by (#2030): a Clutch Card's stars,
+   * in rating order. Null for a league that offers no contest picking players from a tier set.
+   */
+  playerPlatformTierProfileId: string | null;
+  /**
    * What screens call it, when not what its sport calls a sport league (#834: the NCAA's tennis
    * championships are leagues, not tours); null takes the sport's. Read through
    * `sportLeagueNounOf`. Reference data, set where the league is seeded.
@@ -202,6 +207,11 @@ export interface SportEventTierSlot {
    * released with the event, so built while the event is a draft.
    */
   isTierSetSlot: boolean;
+  /**
+   * Whether the slot holds a player tier set (#2030, `choosePlayerSetSlots`): a contest of a
+   * template that picks players from one may start there. Built once the slot before it completes.
+   */
+  holdsPlayerSet: boolean;
   /** The layout the set was last auto-tiered with; null until it first is. */
   tierLayout: SlotTierLayout | null;
   /** The values the set was last priced with, and the profile they started from; null until it is priced. */

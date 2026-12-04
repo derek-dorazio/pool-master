@@ -157,7 +157,7 @@ export function findTierLayoutProblem(values: TierProfileValues): string | null 
  * and never by position, so two 1 seeds are both in tier 1. A value in no range, or none at all,
  * is in no tier. `tierCount` is how many tiers the event has: a range beyond them goes in its last.
  */
-export function placeInRanges(
+function placeInRanges(
   ranges: readonly TierRange[],
   tierCount: number,
   values: ReadonlyArray<number | null | undefined>,
@@ -184,7 +184,7 @@ export type TierSpread = 'FIXED_SIZE' | 'EVEN';
  * (22 on four tiers is 6/6/5/5), with no cap, so no tier is left empty unless the field is
  * smaller than the tier count.
  */
-export function placeInTiers(
+function placeInTiers(
   layout: EqualGroupsLayout,
   tierCount: number,
   fieldSize: number,
@@ -207,6 +207,23 @@ export function placeInTiers(
     spread: 'FIXED_SIZE',
     tierSize,
   };
+}
+
+/**
+ * Each place in an ordered field's tier by a profile's layout (#2160): RANGES by each place's value
+ * of the profile's first source (`placeInRanges`), EQUAL_GROUPS in order (`placeInTiers`). The one
+ * choice between the two, for team and player sets alike (#2030).
+ */
+export function placeByLayout(
+  layout: TierLayout,
+  tierCount: number,
+  firstSourceValues: ReadonlyArray<number | null | undefined>,
+  requestedTierSize?: number,
+): { tierIndexes: Array<number | null>; spread: TierSpread; tierSize: number | null } {
+  if (layout.type === TierProfileType.RANGES) {
+    return { tierIndexes: placeInRanges(layout.ranges, tierCount, firstSourceValues), spread: 'FIXED_SIZE', tierSize: null };
+  }
+  return placeInTiers(layout, tierCount, firstSourceValues.length, requestedTierSize);
 }
 
 /**

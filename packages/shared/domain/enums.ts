@@ -2141,6 +2141,22 @@ export const ValuationSourceOrder = explicitOrder<ValuationSource>({
 });
 
 /**
+ * Which rows a slot's tier set places (#2030): FIELD the event's field rows (its teams, or its
+ * individuals in golf, tennis and racing), PLAYER the player rows of its teams (a Clutch Card's
+ * stars). A slot holds at most one set of each kind.
+ */
+export const TierSetKind = {
+  FIELD: 'FIELD',
+  PLAYER: 'PLAYER',
+} as const;
+export type TierSetKind = (typeof TierSetKind)[keyof typeof TierSetKind];
+/** The order the values are declared in. */
+export const TierSetKindOrder = explicitOrder<TierSetKind>({
+  [TierSetKind.FIELD]: 0,
+  [TierSetKind.PLAYER]: 1,
+});
+
+/**
  * Who last set a field row's tier or price, as the root admin's Field grid shows it: automatic
  * tiering and pricing, or a root admin's correction (read from the row's ValuationSource).
  */
@@ -2807,6 +2823,8 @@ export const BackgroundJobType = {
   VOID_UNPLAYED_GAME_PICKS: 'VOID_UNPLAYED_GAME_PICKS',
   /** Reads the box scores a sport league's rating windows are missing, one event at a time, giving way to its provider's due syncs (#2029). */
   BACKFILL_RATING_BOX_SCORES: 'BACKFILL_RATING_BOX_SCORES',
+  /** Builds the player tier sets of one sport league's released events whose slot before has completed (#2030), once each. */
+  BUILD_PLAYER_TIER_SETS: 'BUILD_PLAYER_TIER_SETS',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */
