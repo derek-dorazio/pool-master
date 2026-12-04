@@ -102,6 +102,15 @@ export function choosePlayerSetSlots<Slot extends PlayerSetSlotChoice>(slotsInPl
 }
 
 /**
+ * Whether an event has been released (#431): any status past DRAFT. Its tier-set slot's set was
+ * released with it, so the set is locked (`isTierSetEditable`) and the slot is kept
+ * (`tierSetChoice`).
+ */
+function isEventReleased(event: { status: SportEventStatus }): boolean {
+  return event.status !== SportEventStatus.DRAFT;
+}
+
+/**
  * The event's tier-set slot, and whether it is a kept one (#2226, #2248). The templates choose the
  * first slot they give a set (`listedTierSetSlots`), or the first slot when they list none. While
  * the chosen slot has no set of its own, a slot whose set was built is kept instead:
@@ -116,9 +125,8 @@ export function choosePlayerSetSlots<Slot extends PlayerSetSlotChoice>(slotsInPl
 function tierSetChoice<Slot extends TierSetSlotChoice>(slotsInPlayOrder: readonly Slot[], event: { status: SportEventStatus }): { slot: Slot | undefined; kept: boolean; listed: Slot[] } {
   const listed = listedTierSetSlots(slotsInPlayOrder);
   const chosen = listed.at(0) ?? slotsInPlayOrder.at(0);
-  const released = event.status !== SportEventStatus.DRAFT;
   const kept = chosen?.storesSet === false
-    ? slotsInPlayOrder.find((slot) => slot.storesSet && (released || !listed.includes(slot)))
+    ? slotsInPlayOrder.find((slot) => slot.storesSet && (isEventReleased(event) || !listed.includes(slot)))
     : undefined;
   return kept === undefined ? { slot: chosen, kept: false, listed } : { slot: kept, kept: true, listed };
 }
@@ -155,7 +163,7 @@ export function chooseTierSetSlot<Slot extends TierSetSlotChoice>(slotsInPlayOrd
  * event is a draft, since it is released with it; another slot until that slot starts. The one lock rule.
  */
 export function isTierSetEditable(event: { status: SportEventStatus }, slot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'seasonSlotStatus'>): boolean {
-  return slot.isTierSetSlot ? event.status === SportEventStatus.DRAFT : slot.seasonSlotStatus === SeasonSlotStatus.SCHEDULED;
+  return slot.isTierSetSlot ? !isEventReleased(event) : slot.seasonSlotStatus === SeasonSlotStatus.SCHEDULED;
 }
 
 /**
