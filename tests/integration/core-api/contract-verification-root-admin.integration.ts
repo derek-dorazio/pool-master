@@ -1212,7 +1212,6 @@ describe('Contract verification (root admin)', () => {
         name: `Avery Hart ${Date.now()}`,
         participantType: 'INDIVIDUAL',
         status: 'ACTIVE',
-        injuryStatus: { status: 'HEALTHY' },
       },
     });
     const app = await buildIngestionApp(new OperationalContractProvider());

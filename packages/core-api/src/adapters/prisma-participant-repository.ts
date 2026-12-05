@@ -9,7 +9,7 @@ import type {
   ParticipantRepository,
   ParticipantSearchFilters,
 } from '@poolmaster/shared/db';
-import { ParticipantType, type BackgroundJobRequest, type Participant, type InjuryStatus, type ParticipantStatus } from '@poolmaster/shared/domain';
+import { ParticipantType, type BackgroundJobRequest, type Participant, type ParticipantStatus } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 
 export class PrismaParticipantRepository implements ParticipantRepository {
@@ -164,8 +164,6 @@ export class PrismaParticipantRepository implements ParticipantRepository {
         ...(updates.nationality !== undefined && { nationality: updates.nationality }),
         ...(updates.status !== undefined && { status: updates.status }),
         ...(updates.ranking !== undefined && { ranking: updates.ranking }),
-        // eslint-disable-next-line @typescript-eslint/no-unnecessary-type-assertion -- needed: Prisma's JSON input type has an index signature this interface lacks; the rule misreads it inside the conditional spread.
-        ...(updates.injuryStatus !== undefined && { injuryStatus: updates.injuryStatus as object }),
       },
     });
     return mapToParticipant(row);
@@ -199,7 +197,6 @@ export function mapToParticipant(row: {
   nationality: string | null;
   abbreviation: string | null;
   status: ParticipantStatus;
-  injuryStatus: unknown;
   isTestData: boolean;
   createdAt: Date;
   updatedAt: Date;
@@ -216,25 +213,9 @@ export function mapToParticipant(row: {
     nationality: row.nationality ?? undefined,
     abbreviation: row.abbreviation ?? undefined,
     status: row.status,
-    injuryStatus: toInjuryStatus(row.injuryStatus),
     isTestData: row.isTestData,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
-  };
-}
-
-// The JSON column holds the injury dates as ISO strings; the domain type holds Dates.
-type StoredInjuryStatus = Omit<InjuryStatus, 'expectedReturn' | 'updatedAt'> & {
-  expectedReturn?: string;
-  updatedAt?: string;
-};
-
-function toInjuryStatus(value: unknown): InjuryStatus {
-  const { expectedReturn, updatedAt, ...fields } = (value ?? { status: 'HEALTHY' }) as StoredInjuryStatus;
-  return {
-    ...fields,
-    ...(expectedReturn !== undefined && { expectedReturn: new Date(expectedReturn) }),
-    ...(updatedAt !== undefined && { updatedAt: new Date(updatedAt) }),
   };
 }
 
@@ -250,7 +231,6 @@ function toParticipantCreateData(participant: Omit<Participant, 'id' | 'createdA
     nationality: participant.nationality,
     abbreviation: participant.abbreviation,
     status: participant.status,
-    injuryStatus: participant.injuryStatus as object,
     isTestData: participant.isTestData,
   };
 }

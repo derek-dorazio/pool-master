@@ -141,7 +141,6 @@ export type {
   ContestEntry,
   ContestEntrySlotStatus,
   DomainEntity,
-  InjuryStatus,
   IntermediatePrize,
   League,
   EmailMessage,

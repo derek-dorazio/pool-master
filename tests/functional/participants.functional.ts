@@ -122,7 +122,7 @@ describe('SDK Functional: Participants', () => {
     await expect(getFunctionalPrisma().participant.count({ where: { id: test.data?.participant.id } })).resolves.toBe(1);
   });
 
-  it('saves a participant update\'s injury status, returning the injury dates as sent', async () => {
+  it('ignores an injury status a client still sends on a participant update, saving the rest and answering no injury status', async () => {
     const sportLeagueId = await golfTourId();
     const admin = await buildRegisteredUser({ displayName: 'Participant Update Root Admin' });
     await promoteToRootAdmin(admin);
@@ -137,14 +137,12 @@ describe('SDK Functional: Participants', () => {
     const updated = await updateParticipant({
       client: admin.client,
       path: { id: participantId },
-      body: {
-        injuryStatus: { status: 'OUT', detail: 'Wrist', expectedReturn: '2026-11-01T00:00:00.000Z' },
-      },
+      // A client built before #2121 still sends the retired field.
+      body: { shortName: 'F. Injury', injuryStatus: { status: 'OUT' } } as never,
     });
 
     expect(updated.response?.status).toBe(200);
-    expect(updated.data?.participant).toMatchObject({
-      injuryStatus: { status: 'OUT', detail: 'Wrist', expectedReturn: '2026-11-01T00:00:00.000Z' },
-    });
+    expect(updated.data?.participant).toMatchObject({ shortName: 'F. Injury' });
+    expect(updated.data?.participant).not.toHaveProperty('injuryStatus');
   });
 });

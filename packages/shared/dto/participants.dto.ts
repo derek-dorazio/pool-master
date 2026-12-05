@@ -4,7 +4,6 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import {
-  InjuryStatusCode,
   ParticipantStatus,
   ParticipantType,
 } from '../domain/enums';
@@ -14,25 +13,6 @@ import { DateTimeSchema, StringRecordSchema } from './common.dto';
 const ParticipantStatusDtoSchema = z.enum(ParticipantStatus);
 
 // --- Response Sub-schemas ---
-
-export const ParticipantInjuryStatusDtoSchema = z.object({
-  status: z
-    .enum([
-      InjuryStatusCode.HEALTHY,
-      InjuryStatusCode.QUESTIONABLE,
-      InjuryStatusCode.DOUBTFUL,
-      InjuryStatusCode.OUT,
-      InjuryStatusCode.WITHDRAWN,
-      InjuryStatusCode.SUSPENDED,
-      InjuryStatusCode.SCRATCHED,
-    ])
-    .describe('Current injury or availability status code.'),
-  detail: z.string().optional().describe('Optional injury-status detail or summary.'),
-  expectedReturn: DateTimeSchema.optional().describe('Expected return timestamp when known.'),
-  updatedAt: DateTimeSchema.optional().describe('When the injury-status record was last updated.'),
-  source: z.string().optional().describe('Source that provided the injury-status update.'),
-}).describe('Normalized participant injury or availability state.');
-export type ParticipantInjuryStatusDto = z.infer<typeof ParticipantInjuryStatusDtoSchema>;
 
 export const ParticipantDtoSchema = z.object({
   id: z.string().describe('Participant identifier.'),
@@ -49,7 +29,6 @@ export const ParticipantDtoSchema = z.object({
   nationality: z.string().optional().describe('Participant nationality or country code when known.'),
   abbreviation: z.string().nullable().optional().describe('A team\'s abbreviation as its feed sends it (KC); null for a player and for a team its feed gives none. A player\'s team and position are their roster row\'s.'),
   status: ParticipantStatusDtoSchema.describe('Current participant lifecycle or availability status.'),
-  injuryStatus: ParticipantInjuryStatusDtoSchema,
   // Kept so a stored leaderboard keeps its shape across a deploy (rules/service-rules.md *Response Rules*).
   externalIds: StringRecordSchema.describe('Deprecated (#2040): always empty. A participant\'s feed ids are its provider mappings.'),
   createdAt: DateTimeSchema.describe('When the participant record was created.'),
@@ -102,7 +81,6 @@ export const UpdateParticipantRequestSchema = z.object({
   nationality: z.string().max(10).optional().describe('Participant nationality or country code.'),
   status: ParticipantStatusDtoSchema.optional().describe('Participant lifecycle or availability status.'),
   ranking: z.number().int().nullable().optional().describe('Rank in the sport league; null unranks.'),
-  injuryStatus: ParticipantInjuryStatusDtoSchema.optional(),
 }).describe('Fields to change on a participant. Omitted fields keep their current values.');
 export type UpdateParticipantRequest = z.infer<typeof UpdateParticipantRequestSchema>;
 

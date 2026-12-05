@@ -438,7 +438,6 @@ describe('ParticipantRepository — search and matching', () => {
       nationality: 'SWE',
       abbreviation: 'ABG',
       status: 'ACTIVE',
-      injuryStatus: { status: 'HEALTHY' },
     });
     const updated = await participants.update(created.id, { name: 'Ludvig Åberg', status: 'INACTIVE' });
 
@@ -449,7 +448,6 @@ describe('ParticipantRepository — search and matching', () => {
       ranking: 12,
       nationality: 'SWE',
       abbreviation: 'ABG',
-      injuryStatus: { status: 'HEALTHY' },
     }));
     await expect(participants.findById(created.id)).resolves.toEqual(updated);
     await expect(participants.findById(randomUUID())).resolves.toBeNull();
@@ -466,14 +464,12 @@ describe('ParticipantRepository — search and matching', () => {
     expect((await participants.search('  ', { sportLeagueId: league })).map((participant) => participant.id)).toEqual([active.id, retired.id]);
   });
 
-  it('updates every field it is given, reading the injury dates back as dates', async () => {
+  it('updates every field it is given and reads the participant back as saved', async () => {
     const sport = await golfSport();
     const participants = new PrismaParticipantRepository(getAppPrisma());
     const created = await participants.create({
-      sportLeagueId: await participantLeagueId(getPrisma(), sport.id), ranking: null, name: 'Old Name', participantType: 'INDIVIDUAL', status: 'ACTIVE', injuryStatus: { status: 'HEALTHY' }, isTestData: false,
+      sportLeagueId: await participantLeagueId(getPrisma(), sport.id), ranking: null, name: 'Old Name', participantType: 'INDIVIDUAL', status: 'ACTIVE', isTestData: false,
     });
-    const expectedReturn = new Date('2026-06-01T00:00:00.000Z');
-    const injuryUpdatedAt = new Date('2026-05-20T00:00:00.000Z');
 
     const updated = await participants.update(created.id, {
       name: 'New Name',
@@ -482,13 +478,11 @@ describe('ParticipantRepository — search and matching', () => {
       shortName: 'N. Name',
       nationality: 'USA',
       status: 'INACTIVE',
-      injuryStatus: { status: 'OUT', detail: 'Wrist', expectedReturn, updatedAt: injuryUpdatedAt, source: 'feed' },
     });
 
     expect(updated).toEqual(expect.objectContaining({
       name: 'New Name', firstName: 'New', lastName: 'Name', shortName: 'N. Name', nationality: 'USA',
       status: 'INACTIVE',
-      injuryStatus: { status: 'OUT', detail: 'Wrist', expectedReturn, updatedAt: injuryUpdatedAt, source: 'feed' },
     }));
     await expect(participants.findById(created.id)).resolves.toEqual(updated);
   });

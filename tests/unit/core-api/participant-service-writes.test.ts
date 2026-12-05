@@ -1,6 +1,6 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { expect } from '@jest/globals';
-import { ParticipantStatus, InjuryStatusCode } from '@poolmaster/shared/domain';
+import { ParticipantStatus } from '@poolmaster/shared/domain';
 import type { ParticipantRepository } from '@poolmaster/shared/db';
 import {
   ParticipantNotFoundError,
@@ -22,7 +22,6 @@ function buildParticipant(overrides: Record<string, unknown> = {}) {
     shortName: 'Scheffler',
     nationality: 'USA',
     status: ParticipantStatus.ACTIVE,
-    injuryStatus: { status: InjuryStatusCode.HEALTHY },
     createdAt: new Date('2026-04-10T12:00:00.000Z'),
     updatedAt: new Date('2026-04-10T12:00:00.000Z'),
     ...overrides,
@@ -46,7 +45,6 @@ describe('participant service', () => {
     expect(participantRepo.create).toHaveBeenCalledWith(
       expect.objectContaining({
         status: ParticipantStatus.ACTIVE,
-        injuryStatus: { status: InjuryStatusCode.HEALTHY },
       }),
     );
     expect(participant.status).toBe(ParticipantStatus.ACTIVE);
