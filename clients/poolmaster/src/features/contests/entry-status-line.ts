@@ -1,5 +1,5 @@
 import { ContestEntryStatus } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 
 /**
  * Where an entry stands, in the one line under its name on a pick screen (#1769): "Not submitted ·
@@ -9,7 +9,7 @@ import { enumLabel } from '@poolmaster/shared/display-strings';
 export function entryStatusLine({
   closes,
   isOpen,
-  locks = `change until ${closes}`,
+  locks = displayString('page.contests.statusChangeUntil', { closes }),
   status,
 }: {
   closes: string;
@@ -21,12 +21,12 @@ export function entryStatusLine({
   status: ContestEntryStatus | null;
 }): string {
   if (status === null) {
-    return 'Hidden until the event starts';
+    return displayString('page.contests.statusHidden');
   }
   if (!isOpen) {
     return enumLabel('ContestEntryStatus', status);
   }
-  return status === ContestEntryStatus.SUBMITTED ? `Submitted · ${locks}` : `Not submitted · submit by ${closes}`;
+  return status === ContestEntryStatus.SUBMITTED ? displayString('page.contests.statusSubmittedLocks', { locks }) : displayString('page.contests.statusNotSubmitted', { closes });
 }
 
 /**
@@ -37,7 +37,7 @@ export function entryFinishStatus({
   closes,
   hint,
   isSubmitted,
-  locks = `change until ${closes}`,
+  locks = displayString('page.contests.statusChangeUntil', { closes }),
 }: {
   closes: string;
   hint: string | null;
@@ -46,7 +46,7 @@ export function entryFinishStatus({
   locks?: string;
 }): string {
   if (isSubmitted) {
-    return `✓ Submitted · ${locks}`;
+    return displayString('page.contests.statusFinishSubmitted', { locks });
   }
-  return hint ?? `Submit by ${closes}`;
+  return hint ?? displayString('page.contests.statusSubmitBy', { closes });
 }

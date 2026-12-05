@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Check } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button, cn, Text } from '@/features/shared/ui';
@@ -44,8 +45,8 @@ export function PickOption({
       variant={isPicked ? 'subtle' : 'secondary'}
     >
       {children}
-      {isPicked ? <Check aria-label="Your pick" size={16} /> : null}
-      {isUsed && !isPicked ? <Text tone="muted" variant="caption">{`Used · ${usedIn}`}</Text> : null}
+      {isPicked ? <Check aria-label={displayString('page.contests.optionYourPick')} size={16} /> : null}
+      {isUsed && !isPicked ? <Text tone="muted" variant="caption">{displayString('page.contests.optionUsed', { where: usedIn })}</Text> : null}
     </Button>
   );
 }
@@ -65,7 +66,7 @@ export function PickedLine({ children, isPicked, testId }: { children: ReactNode
       data-testid={testId}
     >
       {children}
-      {isPicked ? <Check aria-label="Picked" size={16} /> : null}
+      {isPicked ? <Check aria-label={displayString('page.contests.optionPicked')} size={16} /> : null}
     </div>
   );
 }

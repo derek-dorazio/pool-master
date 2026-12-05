@@ -4,7 +4,7 @@ import { useNavigate, useParams } from 'react-router';
 import { getSelectionState, selectContestPick, submitContestEntry, unselectContestPick, updateContestEntry, type SelectionStateResponse } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { ContestEntryStatus, ContestType } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { getLogger } from '@/lib/logger';
 import { ErrorState, formatDateTimeDisplay, LoadingState, Notice, refetchFailed, StatStrip, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
@@ -395,7 +395,7 @@ export function RosterContestEntryPage() {
   });
 
   if (contestQuery.isLoading || selectionStateQuery.isLoading || entryQuery.isLoading) {
-    return <LoadingState body="Loading contest entry..." />;
+    return <LoadingState body={displayString('page.contests.rosterLoading')} />;
   }
 
   if (
@@ -407,7 +407,7 @@ export function RosterContestEntryPage() {
   ) {
     return (
       <ErrorState
-        body="We couldn't load this contest entry."
+        body={displayString('page.contests.rosterLoadFailed')}
         onRetry={refetchFailed(contestQuery, selectionStateQuery, entryQuery)}
       />
     );
@@ -493,43 +493,43 @@ export function RosterContestEntryPage() {
   }
 
   // When picks close, in the words the status line and the card use.
-  const closes = schedule?.startsAt ? formatDateTimeDisplay(schedule.startsAt, displayPreferences) : `the ${contestEventStart(contest.sport)}`;
+  const closes = schedule?.startsAt ? formatDateTimeDisplay(schedule.startsAt, displayPreferences) : displayString('page.contests.entryTheEventStart', { eventStart: contestEventStart(contest.sport) });
   const drawnAt = contest.drawnAt ?? selectionState.drawnAt ?? null;
   const drawnAtText = drawnAt ? formatDateTimeDisplay(drawnAt, displayPreferences) : null;
   const statusLine = isRandomDraw
-    ? drawnAtText ? `Drawn ${drawnAtText}` : 'Waiting for the draw'
+    ? drawnAtText ? displayString('page.contests.rosterDrawnAt', { when: drawnAtText }) : displayString('page.contests.rosterWaitingForDraw')
     : entryStatusLine({ closes, isOpen: isMyEntry && isEditable, status: picksHidden ? null : entryStatus });
   // What still blocks Submit, in the order the entry would fix it.
   const submitHint = !lineupComplete
-    ? 'Pick a full lineup to submit.'
-    : submitBlockedReason ?? (tiebreaker !== null && detailsEditable && !hasSelectedTiebreaker ? 'Choose your tiebreaker to submit.' : null);
+    ? displayString('page.contests.rosterPickFullLineup')
+    : submitBlockedReason ?? (tiebreaker !== null && detailsEditable && !hasSelectedTiebreaker ? displayString('page.contests.rosterChooseTiebreaker') : null);
   // Picks come first, then the entry's name, its tiebreaker and the one Submit for all of it.
   const showFinish = isMyEntry && (isRandomDraw ? detailsEditable : detailsEditable || isEditable || tiebreaker !== null);
 
   const errorText = (error: Error | null, fallback: string) => (error
     ? extractErrorMessage(error, { fallback })
     : null);
-  const finishError = (submitEntryMutation.isError ? errorText(submitEntryMutation.error, 'We could not submit this entry right now.') : null)
-    ?? (saveEntryDetailsMutation.isError ? errorText(saveEntryDetailsMutation.error, 'We could not save this entry right now.') : null);
+  const finishError = (submitEntryMutation.isError ? errorText(submitEntryMutation.error, displayString('page.contests.rosterSubmitFailed')) : null)
+    ?? (saveEntryDetailsMutation.isError ? errorText(saveEntryDetailsMutation.error, displayString('page.contests.rosterSaveFailed')) : null);
   const isFinishing = saveEntryDetailsMutation.isPending || submitEntryMutation.isPending;
   const finishAction = isRandomDraw
     ? editedEntryName !== null && entryNameDraft.trim() !== (selectionState.selectedEntryName ?? '') ? {
       disabled: !entryNameDraft.trim() || isFinishing,
       isBusy: isFinishing,
-      label: 'Save',
+      label: displayString('page.contests.entrySave'),
       onClick: () => void saveEntryDetails(),
       testId: 'contest-entry-save',
     } : null
     : isEditable && !isSubmitted ? {
       disabled: finalSubmitDisabled,
       isBusy: isFinishing,
-      label: 'Submit',
+      label: displayString('page.contests.rosterSubmit'),
       onClick: () => void submitEntry(),
       testId: 'contest-entry-submit',
     } : detailsEditable && isDraftChanged ? {
       disabled: !entryNameDraft.trim() || isFinishing,
       isBusy: isFinishing,
-      label: 'Save',
+      label: displayString('page.contests.entrySave'),
       onClick: () => void saveEntryDetails(),
       testId: 'contest-entry-save',
     } : null;
@@ -541,9 +541,9 @@ export function RosterContestEntryPage() {
       leagueCode={leagueCode}
       phaseLabel={getContestPhaseLabel(contest, isEditable)}
       status={picksHidden ? null : entryStatus}
-      statusFacts={[{ id: 'entries-close', label: 'Entries', value: isEditable ? 'Close when the event starts' : 'Closed' }]}
+      statusFacts={[{ id: 'entries-close', label: displayString('page.contests.rosterEntries'), value: isEditable ? displayString('page.contests.rosterCloseAtStart') : displayString('page.contests.rosterClosed') }]}
       statusLine={statusLine}
-      title={selectedEntry?.name ?? entrySummary?.name ?? 'Contest entry'}
+      title={selectedEntry?.name ?? entrySummary?.name ?? displayString('page.contests.rosterContestEntry')}
     >
 
       <ContestEventSwitcher
@@ -577,9 +577,9 @@ export function RosterContestEntryPage() {
         groupToggleRefs={groupToggleRefs}
         howToPlay={isEditable && isMyEntry && !isRandomDraw ? {
           help: isBudget
-            ? `Tap ${participantNoun.many} to add them to your lineup, keeping the total under the salary cap. Picks save as you tap and lock when the event starts.`
-            : `Open each tier and tap the ${participantNoun.many} you want, up to the tier's picks. Picks save as you tap and lock when the event starts.`,
-          link: { label: 'How to play', to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) },
+            ? displayString('page.contests.rosterBudgetHelp', { participants: participantNoun.many })
+            : displayString('page.contests.rosterTieredHelp', { participants: participantNoun.many }),
+          link: { label: displayString('page.contests.entryHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) },
         } : null}
         isBudget={isBudget}
         isBusy={pickChangeMutation.isPending}
@@ -589,7 +589,7 @@ export function RosterContestEntryPage() {
         noun={participantNoun}
         onExpandGroup={setExpandedGroupId}
         onPick={(change) => pickChangeMutation.mutateAsync(change)}
-        pickError={pickChangeMutation.isError ? errorText(pickChangeMutation.error, 'We could not save this entry right now.') : null}
+        pickError={pickChangeMutation.isError ? errorText(pickChangeMutation.error, displayString('page.contests.rosterSaveFailed')) : null}
         pickedAtById={buildPickedAtById(selectionState, entryId)}
         picksHidden={picksHidden}
         selectionGroups={selectionGroups}
@@ -598,7 +598,7 @@ export function RosterContestEntryPage() {
 
       {isMyEntry ? null : (
         <Notice>
-          {entrySummary ? `This entry belongs to ${entrySummary.squadName}.` : 'This entry belongs to someone else.'}
+          {entrySummary ? displayString('page.contests.rosterBelongsTo', { team: entrySummary.squadName }) : displayString('page.contests.rosterBelongsToSomeone')}
         </Notice>
       )}
 
@@ -609,11 +609,11 @@ export function RosterContestEntryPage() {
           errorTestId="contest-entry-submit-error"
           name={detailsEditable ? { disabled: isFinishing, onChange: setEntryNameDraft, testId: 'contest-entry-name-input', value: entryNameDraft } : null}
           status={isRandomDraw
-            ? 'Nothing to submit: the draw picks for you'
+            ? displayString('page.contests.rosterDrawPicksForYou')
             : isEditable ? entryFinishStatus({ closes, hint: submitHint, isSubmitted }) : enumLabel('ContestEntryStatus', entryStatus)}
           statusTestId="contest-entry-finish-status"
           testId="contest-entry-finish"
-          title={isRandomDraw ? 'Entry name' : 'Name and submit'}
+          nameOnly={isRandomDraw}
         >
           {tiebreaker && !isRandomDraw && detailsEditable ? (
             <TiebreakerField
@@ -626,8 +626,8 @@ export function RosterContestEntryPage() {
           {tiebreaker && !isRandomDraw && !detailsEditable ? (
             <Text as="p" data-testid="contest-entry-readonly-tiebreaker" variant="meta">
               {selectionState.tiebreakerValue === null || selectionState.tiebreakerValue === undefined
-                ? 'No tiebreaker was saved.'
-                : `Tiebreaker: ${tiebreaker.describe(selectionState.tiebreakerValue)}`}
+                ? displayString('page.contests.entryNoTiebreaker')
+                : displayString('page.contests.rosterTiebreaker', { value: tiebreaker.describe(selectionState.tiebreakerValue) })}
             </Text>
           ) : null}
         </EntryFinishCard>

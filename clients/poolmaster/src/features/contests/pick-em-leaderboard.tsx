@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { Check, X } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -44,10 +45,10 @@ function WeekCell({ entry, week }: { entry: PickEmRow; week: PickEmWeek }) {
   }
   return (
     <span className="inline-flex items-center gap-1 whitespace-nowrap" data-testid={testId}>
-      <DetailsPeek icon={view.text} label={`${week.name} for ${entry.entryName}`} testId={`${testId}-peek`} trigger="text">
+      <DetailsPeek icon={view.text} label={displayString('page.contests.lbWeekFor', { week: week.name, entry: entry.entryName })} testId={`${testId}-peek`} trigger="text">
         <PeekCard facts={view.peek.facts} title={view.peek.title} />
       </DetailsPeek>
-      {view.medal ? <span aria-label="Top three this week" data-testid={`${testId}-medal`} role="img">{view.medal}</span> : null}
+      {view.medal ? <span aria-label={displayString('page.contests.lbTopThree')} data-testid={`${testId}-medal`} role="img">{view.medal}</span> : null}
     </span>
   );
 }
@@ -67,9 +68,9 @@ function PickCell({ label, pick, testId }: { label: string; pick: Pick<PickEmBoa
       weight="medium"
     >
       <span className="max-w-20 truncate sm:max-w-none">{label}</span>
-      {pick.outcome === PickOutcome.CORRECT ? <Check aria-label="Right" size={14} strokeWidth={3} /> : null}
-      {pick.outcome === PickOutcome.BUSTED ? <X aria-label="Missed" size={14} strokeWidth={3} /> : null}
-      {pick.outcome === PickOutcome.PUSH ? <Text tone="muted" variant="caption">push</Text> : null}
+      {pick.outcome === PickOutcome.CORRECT ? <Check aria-label={displayString('page.contests.lbRight')} size={14} strokeWidth={3} /> : null}
+      {pick.outcome === PickOutcome.BUSTED ? <X aria-label={displayString('page.contests.lbMissed')} size={14} strokeWidth={3} /> : null}
+      {pick.outcome === PickOutcome.PUSH ? <Text tone="muted" variant="caption">{displayString('page.contests.lbPush')}</Text> : null}
     </Text>
   );
 }
@@ -163,7 +164,7 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
       isUnscored={board.entries.length > 0 && board.entries.every((entry) => entry.weeks.every((week) => !week.correctPickCount))}
       leagueCode={leagueCode}
       notes={isUnderWay ? null : (
-        <p data-testid="pick-em-leaderboard-not-started">Points show from the first kickoff. Entries are listed once they submit a week.</p>
+        <p data-testid="pick-em-leaderboard-not-started">{displayString('page.contests.lbPickEmNotStarted')}</p>
       )}
       summary={(
         <span data-testid="pick-em-leaderboard-mode">{formatPickEmRulesName(board)}</span>
@@ -174,8 +175,8 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDto }) {
         currentWeek={{ id: board.currentWeekId, isLive: Boolean(currentWeek?.started && !currentWeek.settled) }}
         data={board.entries}
         details={currentWeekId ? details : undefined}
-        emptyMessage="No entry has submitted a week yet."
-        summaryColumns={[totalColumn<PickEmRow>(TEST_ID, { format: formatPoints, header: 'Season', id: 'total', value: (row) => row.totalPoints })]}
+        emptyMessage={displayString('page.contests.lbNoWeekSubmitted')}
+        summaryColumns={[totalColumn<PickEmRow>(TEST_ID, { format: formatPoints, header: displayString('page.contests.lbSeason'), id: 'total', value: (row) => row.totalPoints })]}
         testIdPrefix={TEST_ID}
         trailing={<YourBestNote entries={board.entries} mySquadId={mySquadId} points={(entry) => entry.totalPoints} testId="pick-em-leaderboard-my-best" />}
         weekCell={(entry, week) => <WeekCell entry={entry} week={week} />}

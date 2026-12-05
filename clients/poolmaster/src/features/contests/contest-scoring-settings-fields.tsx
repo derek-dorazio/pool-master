@@ -1,14 +1,16 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { FormField, Input } from '@/features/shared/ui';
 import type { ScoringSettingsFieldsProps } from './contest-scoring-settings';
 
 /** A finish-position contest's points for each place and its "did not finish" value (#622, #2018). */
 export function FinishPositionPointsFields({ bounds, onChange, values, vocabulary }: ScoringSettingsFieldsProps) {
-  const example = vocabulary.topPlaces !== undefined ? `: 5, 3, 1 is ${vocabulary.topPlaces}` : '';
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <FormField
-        helperText={`Points by finishing place, winner first${example}. A place beyond them scores 0.`}
-        label="Points for each place"
+        helperText={vocabulary.topPlaces !== undefined
+          ? displayString('page.contests.scoringPlacePointsHelpExample', { topPlaces: vocabulary.topPlaces })
+          : displayString('page.contests.scoringPlacePointsHelp')}
+        label={displayString('page.contests.scoringPlacePoints')}
       >
         <Input
           data-testid="contest-scoring-place-points"
@@ -19,8 +21,8 @@ export function FinishPositionPointsFields({ bounds, onChange, values, vocabular
         />
       </FormField>
       <FormField
-        helperText={`What a ${vocabulary.participant.one} scores when it does not finish, is disqualified or does not start.`}
-        label="Points for not finishing"
+        helperText={displayString('page.contests.scoringDidNotFinishHelp', { participant: vocabulary.participant.one })}
+        label={displayString('page.contests.scoringDidNotFinish')}
       >
         <Input
           data-testid="contest-scoring-did-not-finish-points"
@@ -47,9 +49,9 @@ export function KnockoutRoundPointsFields({ bounds, onChange, scoresPicks, value
     <div className="grid gap-4 md:grid-cols-3">
       <FormField
         helperText={scoresPicks
-          ? `What a correct pick scores in the first ${round}.`
-          : `What a picked ${team} earns the entry for a win in the first ${round}. A bye counts as a win.`}
-        label={scoresPicks ? 'Points for a correct pick' : 'Points for a win'}
+          ? displayString('page.contests.scoringCorrectPickFirstRound', { round })
+          : displayString('page.contests.scoringWinFirstRound', { team, round })}
+        label={scoresPicks ? displayString('page.contests.scoringPointsCorrectPick') : displayString('page.contests.scoringPointsWin')}
       >
         <Input
           data-testid="contest-scoring-points-per-win"
@@ -61,8 +63,8 @@ export function KnockoutRoundPointsFields({ bounds, onChange, scoresPicks, value
         />
       </FormField>
       <FormField
-        helperText={`Each ${round} after the first multiplies the points by this: 1 keeps them the same, 2 doubles them.`}
-        label="Round multiplier"
+        helperText={displayString('page.contests.scoringRoundMultiplierHelp', { round })}
+        label={displayString('page.contests.scoringRoundMultiplier')}
       >
         <Input
           data-testid="contest-scoring-round-multiplier"
@@ -75,9 +77,9 @@ export function KnockoutRoundPointsFields({ bounds, onChange, scoresPicks, value
       </FormField>
       <FormField
         helperText={scoresPicks
-          ? `A correct pick of the worse seed adds this for each seed of difference; 0 is no bonus. An unseeded ${team} counts as the field's worst seed.`
-          : `A win by the worse seed adds this for each seed of difference; 0 is no bonus. An unseeded ${team} counts as the field's worst seed.`}
-        label="Upset bonus per seed"
+          ? displayString('page.contests.scoringUpsetPickHelp', { team })
+          : displayString('page.contests.scoringUpsetWinHelp', { team })}
+        label={displayString('page.contests.scoringUpsetBonus')}
       >
         <Input
           data-testid="contest-scoring-upset-bonus-per-seed"
@@ -97,8 +99,8 @@ export function CorrectPickPointsFields({ bounds, onChange, values }: ScoringSet
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <FormField
-        helperText="What each correct pick scores. In a confidence pool, it is multiplied by the pick's confidence."
-        label="Points for a correct pick"
+        helperText={displayString('page.contests.scoringCorrectPickHelp')}
+        label={displayString('page.contests.scoringPointsCorrectPick')}
       >
         <Input
           data-testid="contest-scoring-points-per-correct-pick"

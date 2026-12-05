@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { HomeAway, MatchStatus, SportEventStatus, SurvivorWeekOutcome, pluralize } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, SportEventStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type { SurvivorLeaderboardResponse } from '@/lib/api';
 
 /**
@@ -37,15 +37,15 @@ export function survivorStatusLabel(
 ): string {
   if (entry.alive) {
     if (entry.livesLost > 0) {
-      return `In · ${pluralize(entry.livesLeft, 'life', 'lives')} left`;
+      return displayString('page.contests.survInLivesLeft', { lives: displayString('page.contests.survLives', { count: entry.livesLeft }) });
     }
-    return entry.livesLeft > 1 ? `In · ${pluralize(entry.livesLeft, 'life', 'lives')}` : 'In';
+    return entry.livesLeft > 1 ? displayString('page.contests.survInLives', { lives: displayString('page.contests.survLives', { count: entry.livesLeft }) }) : displayString('page.contests.survIn');
   }
   if (entry.eliminatedInWeek === null) {
-    return 'Out';
+    return displayString('page.contests.survOut');
   }
   const week = weeks.find((candidate) => candidate.weekNumber === entry.eliminatedInWeek);
-  return `Out · ${week ? weekName(week) : displayString('word.weekNumber', { n: entry.eliminatedInWeek })}`;
+  return displayString('page.contests.survOutWeek', { week: week ? weekName(week) : displayString('word.weekNumber', { n: entry.eliminatedInWeek }) });
 }
 
 /** A pick's team as the board writes it: its code ("KC"), or its name where it has none. */
@@ -96,7 +96,7 @@ function survivorGameJoiner(homeAway: HomeAway): string {
 export function survivorGameLine(pick: SurvivorPick): string {
   const team = teamLabel(pick);
   if (team === null) {
-    return isLost(pick.outcome) ? 'No pick' : 'Hidden until kickoff';
+    return isLost(pick.outcome) ? displayString('page.contests.survNoPick') : displayString('page.contests.survHidden');
   }
   if (!pick.game) {
     return team;
@@ -108,7 +108,7 @@ export function survivorGameLine(pick: SurvivorPick): string {
 
 /** What a lost week left the entry: its lives left, or out. */
 function afterLoss(livesLeft: number | null): string {
-  return livesLeft !== null && livesLeft > 0 ? `${pluralize(livesLeft, 'life', 'lives')} left` : 'Out';
+  return livesLeft !== null && livesLeft > 0 ? displayString('page.contests.survLivesLeft', { lives: displayString('page.contests.survLives', { count: livesLeft }) }) : displayString('page.contests.survOut');
 }
 
 /**
@@ -118,26 +118,26 @@ function afterLoss(livesLeft: number | null): string {
 export function survivorResultLine(pick: SurvivorPick, livesLeft: number | null, formatKickoff: (startsAt: string) => string): string {
   const { game } = pick;
   if (teamLabel(pick) === null) {
-    return isLost(pick.outcome) ? `✗ No pick · ${afterLoss(livesLeft)}` : 'Hidden until kickoff';
+    return isLost(pick.outcome) ? displayString('page.contests.survNoPickAfter', { after: afterLoss(livesLeft) }) : displayString('page.contests.survHidden');
   }
   if (!game) {
     return '';
   }
   if (game.status === MatchStatus.CANCELLED) {
-    return 'Cancelled · counts as survived';
+    return displayString('page.contests.survCancelled');
   }
   if (game.status === MatchStatus.IN_PROGRESS) {
-    return 'Playing now';
+    return displayString('page.contests.survPlayingNow');
   }
   if (game.status !== MatchStatus.COMPLETED) {
-    return game.scheduledDate === null ? 'Time to be set' : formatKickoff(game.scheduledDate);
+    return game.scheduledDate === null ? displayString('page.contests.survTimeToBeSet') : formatKickoff(game.scheduledDate);
   }
   const score = game.teamScore !== null && game.opponentScore !== null ? ` ${game.teamScore}${SCORE_DASH}${game.opponentScore}` : '';
   if (pick.outcome === SurvivorWeekOutcome.SURVIVED) {
-    return `✓ Won${score}`;
+    return displayString('page.contests.survWon', { score });
   }
   const tied = game.teamScore !== null && game.teamScore === game.opponentScore;
-  return `✗ ${tied ? 'Tied' : 'Lost'}${score} · ${afterLoss(livesLeft)}`;
+  return tied ? displayString('page.contests.survTied', { score, after: afterLoss(livesLeft) }) : displayString('page.contests.survLost', { score, after: afterLoss(livesLeft) });
 }
 
 /** One week of an opened entry: the week, its pick, and for a lost week the lives it left. */

@@ -8,7 +8,6 @@ import {
   CheckList,
   LinkButton,
   Notice,
-  formatCount,
   formatDateTimeDisplay,
   formatNumber,
   useDisplayPreferences,
@@ -61,9 +60,9 @@ function NotOpenCard({
           />
         </>
       )}
-      help={`Only commissioners can see it until it's open. Once it's open, members can enter until the ${sportVocabulary(event.sport).eventStart}, and these settings can't change.`}
+      help={displayString('page.contests.statusNotOpenHelp', { eventStart: sportVocabulary(event.sport).eventStart })}
       status={contest.status}
-      title={isReady ? 'Ready to open to the league' : 'Not ready to open yet'}
+      title={isReady ? displayString('page.contests.statusReady') : displayString('page.contests.statusNotReady')}
     >
       <CheckList
         items={checks.map((check) => ({
@@ -108,17 +107,17 @@ function OpenCard({
     <LifecyclePanel
       actions={<ViewInLeagueLink contestId={contest.id} leagueCode={leagueCode} />}
       help={contest.startsAt
-        ? `Entries close at the ${sportVocabulary(event.sport).eventStart}, ${formatDateTimeDisplay(contest.startsAt, displayPreferences)}. The contest goes live then and is final when the event ends.`
-        : `Entries close at the ${sportVocabulary(event.sport).eventStart}. The contest goes live then and is final when the event ends.`}
+        ? displayString('page.contests.statusOpenHelpAt', { eventStart: sportVocabulary(event.sport).eventStart, startsAt: formatDateTimeDisplay(contest.startsAt, displayPreferences) })
+        : displayString('page.contests.statusOpenHelp', { eventStart: sportVocabulary(event.sport).eventStart })}
       stats={entered
         ? [
-          { label: 'Entries', testId: 'contest-stat-entries', value: formatNumber(entered.submittedEntryCount, locale) },
-          { label: 'Yet to enter', testId: 'contest-stat-teams-to-go', value: formatNumber(Math.max(teamCount - entered.teamCount, 0), locale) },
-          { label: 'Until close', testId: 'contest-stat-until-close', value: contest.startsAt ? formatTimeUntil(contest.startsAt) : displayString('word.notScheduled') },
+          { label: displayString('page.contests.statusEntries'), testId: 'contest-stat-entries', value: formatNumber(entered.submittedEntryCount, locale) },
+          { label: displayString('page.contests.statusYetToEnter'), testId: 'contest-stat-teams-to-go', value: formatNumber(Math.max(teamCount - entered.teamCount, 0), locale) },
+          { label: displayString('page.contests.statusUntilClose'), testId: 'contest-stat-until-close', value: contest.startsAt ? formatTimeUntil(contest.startsAt) : displayString('word.notScheduled') },
         ]
         : undefined}
       status={contest.status}
-      title={entered ? `${formatNumber(entered.teamCount, locale)} of ${formatNumber(teamCount, locale)} members have entered` : 'Members can enter now'}
+      title={entered ? displayString('page.contests.statusMembersEntered', { entered: formatNumber(entered.teamCount, locale), total: formatNumber(teamCount, locale) }) : displayString('page.contests.statusMembersCanEnter')}
     />
   );
 }
@@ -126,7 +125,7 @@ function OpenCard({
 function ViewInLeagueLink({ contestId, leagueCode }: { contestId: string; leagueCode: string }) {
   return (
     <LinkButton data-testid="contest-view-in-league" to={buildLeagueContestPath(leagueCode, contestId)} variant="inverse">
-      View in league
+      {displayString('page.contests.statusViewInLeague')}
     </LinkButton>
   );
 }
@@ -153,19 +152,19 @@ function DrawOpenCard({
   const { eventStart, participant } = sportVocabulary(event.sport);
   // The contest's start is the API's, from its first covered game (#2015); none until that game is scheduled.
   const startsAt = contest.startsAt ? formatDateTimeDisplay(contest.startsAt, displayPreferences) : displayString('word.notScheduledYet');
-  const untilStart = { label: 'Until it starts', testId: 'contest-stat-until-close', value: contest.startsAt ? formatTimeUntil(contest.startsAt) : displayString('word.notScheduled') };
+  const untilStart = { label: displayString('page.contests.statusUntilStarts'), testId: 'contest-stat-until-close', value: contest.startsAt ? formatTimeUntil(contest.startsAt) : displayString('word.notScheduled') };
 
   if (drawnAt) {
     return (
       <LifecyclePanel
         actions={<ViewInLeagueLink contestId={contest.id} leagueCode={leagueCode} />}
-        help={`Every entry has its ${participant.many}, and everyone in the league can see who drew whom. Entries are closed, and the contest goes live at the ${eventStart}, ${startsAt}.`}
+        help={displayString('page.contests.statusDrawnHelp', { participants: participant.many, eventStart, startsAt })}
         stats={[
-          { label: 'Drawn', testId: 'contest-draw-ran', value: formatDateTimeDisplay(drawnAt, displayPreferences) },
+          { label: displayString('page.contests.statusDrawn'), testId: 'contest-draw-ran', value: formatDateTimeDisplay(drawnAt, displayPreferences) },
           untilStart,
         ]}
         status={contest.status}
-        title="The draw has run"
+        title={displayString('page.contests.statusDrawHasRun')}
       />
     );
   }
@@ -186,16 +185,16 @@ function DrawOpenCard({
           <ViewInLeagueLink contestId={contest.id} leagueCode={leagueCode} />
         </>
       )}
-      help={`Run the draw once everyone has entered, before the ${eventStart}, ${startsAt}. It deals each entry its ${participant.many} at random, enters every entry and closes entries.`}
+      help={displayString('page.contests.statusDrawHelp', { eventStart, startsAt, participants: participant.many })}
       stats={entryCount === undefined
         ? undefined
-        : [{ label: 'Entries', testId: 'contest-stat-entries', value: formatNumber(entryCount, displayPreferences.locale) }, untilStart]}
+        : [{ label: displayString('page.contests.statusEntries'), testId: 'contest-stat-entries', value: formatNumber(entryCount, displayPreferences.locale) }, untilStart]}
       status={contest.status}
-      title={entryCount === undefined ? 'Members can enter now' : `${formatCount(entryCount, 'entry', displayPreferences.locale, 'entries')} waiting for the draw`}
+      title={entryCount === undefined ? displayString('page.contests.statusMembersCanEnter') : displayString('page.contests.statusWaitingForDraw', { count: entryCount })}
     >
       {drawState.isError ? (
         <Notice data-testid="contest-draw-state-error" tone="danger">
-          We couldn&apos;t check whether the draw has run. Try again in a moment.
+          {displayString('page.contests.statusDrawStateFailed')}
         </Notice>
       ) : null}
     </LifecyclePanel>
@@ -218,17 +217,17 @@ function PlayedCard({
     <LifecyclePanel
       actions={(
         <LinkButton data-testid="contest-status-leaderboard" to={buildLeagueContestPath(leagueCode, contest.id)} variant="inverse">
-          {isFinal ? 'See the results' : 'Full leaderboard'}
+          {isFinal ? displayString('page.contests.statusSeeResults') : displayString('page.contests.statusFullLeaderboard')}
         </LinkButton>
       )}
       stats={entered
         ? [
-          { label: 'Entries', testId: 'contest-stat-entries', value: formatNumber(entered.submittedEntryCount, locale) },
-          { label: 'Entered', testId: 'contest-stat-teams', value: formatNumber(entered.teamCount, locale) },
+          { label: displayString('page.contests.statusEntries'), testId: 'contest-stat-entries', value: formatNumber(entered.submittedEntryCount, locale) },
+          { label: displayString('page.contests.statusEntered'), testId: 'contest-stat-teams', value: formatNumber(entered.teamCount, locale) },
         ]
         : undefined}
       status={contest.status}
-      title={isFinal ? 'The event is over and the standings are final' : 'The event is under way'}
+      title={isFinal ? displayString('page.contests.statusFinal') : displayString('page.contests.statusUnderWay')}
     />
   );
 }

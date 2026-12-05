@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { deleteContest } from '@/lib/api';
 import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
@@ -39,7 +40,7 @@ export function DeleteContestDialog({
     onSuccess: () => {
       logger.info({ action: 'contest.delete.succeeded', data: { leagueCode, contestId } }, 'Deleted contest');
       onOpenChange(false);
-      showToast({ title: `${contestName} deleted`, tone: 'success' });
+      showToast({ title: displayString('page.contests.deleteToast', { contest: contestName }), tone: 'success' });
       onDeleted?.();
     },
     invalidates: [QueryKeys.contests.list({ leagueId }), QueryKeys.managedContests.all],
@@ -62,22 +63,22 @@ export function DeleteContestDialog({
 
   return (
     <ConfirmDialog
-      confirmLabel="Delete contest"
+      confirmLabel={displayString('page.contests.deleteConfirm')}
       error={deleteContestMutation.isError
         ? extractErrorMessage(deleteContestMutation.error, {
-          fallback: 'We could not delete that contest. Please try again.',
+          fallback: displayString('page.contests.deleteFailed'),
         })
         : null}
-      description={`${contestName} will be removed for good. Members never saw it.`}
+      description={displayString('page.contests.deleteDescription', { contest: contestName })}
       isPending={deleteContestMutation.isPending}
       onCancel={closeDialog}
       onConfirm={() => void deleteContestMutation.mutateAsync().catch(() => undefined)}
       // Opened from outside the dialog, so the one change it reports is a close (Escape).
       onOpenChange={closeDialog}
       open={open}
-      pendingLabel="Deleting..."
+      pendingLabel={displayString('page.contests.deleteDeleting')}
       testId="contest-delete-dialog"
-      title="Delete this contest?"
+      title={displayString('page.contests.deleteTitle')}
       tone="danger"
     />
   );

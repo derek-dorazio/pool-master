@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ReactNode } from 'react';
 import type { ContestEntryStatus } from '@poolmaster/shared/domain';
 import { Navigate, useLocation } from 'react-router';
@@ -88,14 +89,14 @@ export function ContestPageFrame({
     isEntryPage
       ? { href: buildLeagueContestPath(leagueCode, contest.id), label: contest.name }
       : { label: contest.name },
-    ...(isEntryPage ? [{ label: entryName || 'Entry' }] : []),
+    ...(isEntryPage ? [{ label: entryName || displayString('page.contests.headerEntry') }] : []),
   ];
 
   return (
     <section className="space-y-6" data-testid={testId}>
       <PageHeader
         actions={actions}
-        breadcrumbLabel="Contest breadcrumbs"
+        breadcrumbLabel={displayString('page.contests.headerBreadcrumbs')}
         breadcrumbs={trail}
         description={notes}
         meta={(
@@ -161,7 +162,7 @@ export function ContestEntryFrame({
   testId?: string;
   title: string;
 }) {
-  const facts = rules.length > 0 ? [{ id: 'rules', label: 'Rules', value: rules.join(' · ') }, ...statusFacts] : statusFacts;
+  const facts = rules.length > 0 ? [{ id: 'rules', label: displayString('page.contests.headerRules'), value: rules.join(' · ') }, ...statusFacts] : statusFacts;
   return (
     <ContestPageFrame
       contest={contest}

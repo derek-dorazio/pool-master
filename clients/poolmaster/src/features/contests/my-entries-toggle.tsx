@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Switch, Text } from '@/features/shared/ui';
 
 /**
@@ -9,8 +10,8 @@ import { Switch, Text } from '@/features/shared/ui';
 export function MyEntriesToggle({ checked, onCheckedChange }: { checked: boolean; onCheckedChange: (checked: boolean) => void }) {
   return (
     <span className="flex items-center gap-2">
-      <Switch checked={checked} label="My entries" onCheckedChange={onCheckedChange} testId="contest-leaderboard-my-entries" />
-      <Text aria-hidden as="span" size="xs" variant="label">My entries</Text>
+      <Switch checked={checked} label={displayString('page.contests.myEntries')} onCheckedChange={onCheckedChange} testId="contest-leaderboard-my-entries" />
+      <Text aria-hidden as="span" size="xs" variant="label">{displayString('page.contests.myEntries')}</Text>
     </span>
   );
 }

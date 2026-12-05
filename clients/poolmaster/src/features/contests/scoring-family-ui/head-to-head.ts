@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 /**
  * Head to head's leaderboard (knockout brackets, #699, #1748): after the total, a Wins column, an
  * Upset column when the contest scores an upset bonus, and a Status chip saying whether the team
@@ -51,8 +52,9 @@ function teamGames(games: readonly SportEventRoundMatchDto[], teamId: string): T
 
 /** "beat Gonzaga 81–76", "lost to Arizona 70–74". */
 function describeResult(game: TeamGame, nameOf: (id: string | null) => string): string {
-  const verb = game.won ? 'beat' : 'lost to';
-  return [verb, nameOf(game.opponentId), game.score].filter((part) => part !== null).join(' ');
+  const opponent = nameOf(game.opponentId);
+  const verb = game.won ? displayString('page.contests.h2hBeat', { opponent }) : displayString('page.contests.h2hLostTo', { opponent });
+  return [verb, game.score].filter((part) => part !== null).join(' ');
 }
 
 /**
@@ -70,18 +72,18 @@ export function formatKnockoutStatus(
     return { text: sportVocabulary(sport).withdrawn, chip: 'neutral' };
   }
   if (participant.standing?.status === ParticipantStandingStatus.COMPLETE) {
-    return { text: 'Champion', chip: 'success' };
+    return { text: displayString('page.contests.h2hChampion'), chip: 'success' };
   }
   const knockout = pick.knockout;
   if (!knockout) {
     return { text: null };
   }
   if (knockout.isAlive) {
-    return { text: 'In', chip: 'success' };
+    return { text: displayString('page.contests.h2hIn'), chip: 'success' };
   }
   const lost = teamGames(context?.games ?? [], participant.id)
     .find((game) => game.match.status === MatchStatus.COMPLETED && !game.won);
-  return { text: lost && context ? `Out · ${context.roundName(lost.match.roundNumber)}` : 'Out', chip: 'neutral' };
+  return { text: lost && context ? displayString('page.contests.h2hOutRound', { round: context.roundName(lost.match.roundNumber) }) : displayString('page.contests.h2hOut'), chip: 'neutral' };
 }
 
 export const headToHeadUi: ScoringFamilyUi = {
@@ -90,13 +92,13 @@ export const headToHeadUi: ScoringFamilyUi = {
     const showsBonus = response.upsetBonus;
     // Opponents go by their short name where the field has one, so a result fits a phone row.
     const names = new Map(response.participants.map((row) => [row.id, row.participant.shortName ?? row.participant.name]));
-    const nameOf = (id: string | null) => (id === null ? 'TBD' : names.get(id) ?? 'TBD');
+    const nameOf = (id: string | null) => (id === null ? displayString('page.contests.h2hTbd') : names.get(id) ?? displayString('page.contests.h2hTbd'));
     const detailColumns: LeaderboardDetailColumn[] = [
-      { key: 'wins', label: 'Wins', testId: 'contest-leaderboard-wins-header', width: 'minmax(48px,0.3fr)' },
+      { key: 'wins', label: displayString('page.contests.h2hWins'), testId: 'contest-leaderboard-wins-header', width: 'minmax(48px,0.3fr)' },
       ...(showsBonus
-        ? [{ key: 'upset-bonus', label: 'Upset', testId: 'contest-leaderboard-upset-bonus-header', width: 'minmax(56px,0.3fr)' }]
+        ? [{ key: 'upset-bonus', label: displayString('page.contests.h2hUpset'), testId: 'contest-leaderboard-upset-bonus-header', width: 'minmax(56px,0.3fr)' }]
         : []),
-      { key: 'status', label: 'Status', testId: 'contest-leaderboard-status-header', width: 'minmax(128px,0.6fr)' },
+      { key: 'status', label: displayString('page.contests.h2hStatus'), testId: 'contest-leaderboard-status-header', width: 'minmax(128px,0.6fr)' },
     ];
     return {
       detailColumns,
@@ -115,9 +117,12 @@ export const headToHeadUi: ScoringFamilyUi = {
           ...played.map((game) => ({ label: context.roundName(game.match.roundNumber), value: describeResult(game, nameOf) })),
           ...(next ? [{
             label: context.roundName(next.match.roundNumber),
-            value: `vs ${nameOf(next.opponentId)} · ${next.match.status === MatchStatus.IN_PROGRESS
-              ? 'playing now'
-              : next.match.scheduledDate === null ? 'time to be set' : context.formatStart(next.match.scheduledDate)}`,
+            value: displayString('page.contests.h2hNext', {
+              opponent: nameOf(next.opponentId),
+              when: next.match.status === MatchStatus.IN_PROGRESS
+                ? displayString('page.contests.h2hPlayingNow')
+                : next.match.scheduledDate === null ? displayString('page.contests.h2hTimeToBeSet') : context.formatStart(next.match.scheduledDate),
+            }),
           }] : []),
         ] : [];
         const winsText = knockout && points !== null ? String(knockout.wins) : null;

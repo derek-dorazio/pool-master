@@ -8,24 +8,24 @@ const DAY_MS = 24 * HOUR_MS;
 export function formatTimeUntil(target: string, now: Date = new Date()) {
   const remaining = new Date(target).getTime() - now.getTime();
   if (remaining <= 0) {
-    return 'Closed';
+    return displayString('page.contests.readyClosed');
   }
   const days = Math.floor(remaining / DAY_MS);
   const hours = Math.floor((remaining % DAY_MS) / HOUR_MS);
   const minutes = Math.floor((remaining % HOUR_MS) / 60_000);
   if (days > 0) {
-    return `${days}d ${hours}h`;
+    return displayString('page.contests.readyDaysHours', { days, hours });
   }
-  return hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+  return hours > 0 ? displayString('page.contests.readyHoursMinutes', { hours, minutes }) : displayString('page.contests.readyMinutes', { minutes });
 }
 
 /** "in 6 days", "tomorrow", "today": when an event starts, in whole days from now. */
 export function formatStartsIn(startDate: string, now: Date = new Date()) {
   const days = Math.ceil((new Date(startDate).getTime() - now.getTime()) / DAY_MS);
   if (days <= 0) {
-    return 'today';
+    return displayString('page.contests.readyToday');
   }
-  return days === 1 ? 'tomorrow' : `in ${days} days`;
+  return days === 1 ? displayString('page.contests.readyTomorrow') : displayString('page.contests.readyInDays', { days });
 }
 
 export type ContestReadinessCheck = { id: string; isMet: boolean; label: string };
@@ -48,27 +48,27 @@ export function getContestReadinessChecks(
   const hasField = !event.readinessReasons.includes('FIELD_NOT_LOADED');
   // The field's size is the API's count of its rows (#2047); the word is the sport's own.
   const golfers = `${String(event.participantCount)} ${sportWord(event.sport, 'participant', { count: event.participantCount })}`;
-  const tiers = `${event.tierCount} tier${event.tierCount === 1 ? '' : 's'}`;
+  const tiers = displayString('page.contests.readyTiers', { count: event.tierCount });
 
   return [
     {
       id: 'released',
       isMet: isReleased,
-      label: isReleased ? 'Event released' : 'Event not released yet',
+      label: isReleased ? displayString('page.contests.readyEventReleased') : displayString('page.contests.readyEventNotReleased'),
     },
     {
       id: 'field',
       isMet: hasField,
       label: !hasField
-        ? `No ${sportWord(event.sport, 'participant', { count: 0 })} loaded yet`
-        : event.tierCount > 0 ? `${golfers} in ${tiers}` : golfers,
+        ? displayString('page.contests.readyNoField', { participants: sportWord(event.sport, 'participant', { count: 0 }) })
+        : event.tierCount > 0 ? displayString('page.contests.readyFieldInTiers', { field: golfers, tiers }) : golfers,
     },
     {
       id: 'can-open',
       isMet: contest.openBlockedBy === null,
       label: contest.openBlockedBy !== null
         ? enumLabel('ContestOpeningReason', contest.openBlockedBy)
-        : contest.startsAt ? `Entries close ${formatStartsIn(contest.startsAt, now)}` : displayString('word.entriesCloseAtFirstGame'),
+        : contest.startsAt ? displayString('page.contests.readyEntriesClose', { when: formatStartsIn(contest.startsAt, now) }) : displayString('word.entriesCloseAtFirstGame'),
     },
   ];
 }

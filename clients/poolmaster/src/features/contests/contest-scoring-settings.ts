@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import {
   CorrectPickSettingsSchema,
   FinishPositionPointsSettingsSchema,
@@ -116,7 +117,7 @@ const finishPositionPointsUi: ScoringSettingsUi = {
   parse: (values) => {
     const points = parsePointsList(values.placePoints);
     if (points === null) {
-      return { scoring: null, error: 'Enter the points for each place as whole numbers, winner first, such as 5, 3, 1.' };
+      return { scoring: null, error: displayString('page.contests.scoringPlacesFormat') };
     }
     // The shared schema is the server's own check: its message is the one the form shows.
     const parsed = FinishPositionPointsSettingsSchema.safeParse({
@@ -128,8 +129,8 @@ const finishPositionPointsUi: ScoringSettingsUi = {
       return {
         scoring: null,
         error: issue?.path.at(0) === 'didNotFinishPoints'
-          ? 'Points for not finishing must be a whole number in range.'
-          : issue?.message ?? 'The points for each place are not valid.',
+          ? displayString('page.contests.scoringDnfRange')
+          : issue?.message ?? displayString('page.contests.scoringPlacesInvalid'),
       };
     }
     return {
@@ -138,15 +139,15 @@ const finishPositionPointsUi: ScoringSettingsUi = {
     };
   },
   describe: (scoring) => (scoring?.scoringDefinition === ScoringDefinition.FINISH_POSITION_POINTS
-    ? `Points by finishing place: ${scoring.settings.places.map(({ points }) => points).join(', ')}.`
+    ? displayString('page.contests.scoringByPlace', { points: scoring.settings.places.map(({ points }) => points).join(', ') })
     : null),
 };
 
 /** What the form says of a knockout setting the shared schema refused. */
-const KNOCKOUT_SETTING_ERRORS: Readonly<Record<string, string>> = {
-  pointsPerWin: 'Points for a win must be a whole number in range.',
-  roundMultiplier: 'The round multiplier must be a whole number in range.',
-  upsetBonusPerSeed: 'The upset bonus per seed must be a whole number in range: 0 is no bonus.',
+const KNOCKOUT_SETTING_ERRORS: Readonly<Record<string, () => string>> = {
+  pointsPerWin: () => displayString('page.contests.scoringWinRange'),
+  roundMultiplier: () => displayString('page.contests.scoringMultiplierRange'),
+  upsetBonusPerSeed: () => displayString('page.contests.scoringUpsetRange'),
 };
 
 const knockoutRoundPointsUi: ScoringSettingsUi = {
@@ -170,7 +171,7 @@ const knockoutRoundPointsUi: ScoringSettingsUi = {
       const field = parsed.error.issues.at(0)?.path.at(0);
       return {
         scoring: null,
-        error: typeof field === 'string' && field in KNOCKOUT_SETTING_ERRORS ? KNOCKOUT_SETTING_ERRORS[field] : 'The round points are not valid.',
+        error: typeof field === 'string' && field in KNOCKOUT_SETTING_ERRORS ? KNOCKOUT_SETTING_ERRORS[field]() : displayString('page.contests.scoringRoundsInvalid'),
       };
     }
     return {
@@ -198,7 +199,7 @@ function correctPickUi(pickBasis: GamePickBasis): ScoringSettingsUi {
       // The shared schema is the server's own check, with the API's bounds.
       const parsed = CorrectPickSettingsSchema.safeParse({ pointsPerWin: parseNumber(values.pointsPerWin), pickBasis });
       if (!parsed.success) {
-        return { scoring: null, error: 'Points for a correct pick must be a whole number in range.' };
+        return { scoring: null, error: displayString('page.contests.scoringCorrectPickRange') };
       }
       return {
         scoring: { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: parsed.data },

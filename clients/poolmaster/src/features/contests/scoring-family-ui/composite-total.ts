@@ -8,7 +8,7 @@
  * the points it earned, to a tenth. Nothing is sorted, filtered or added up here.
  */
 
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { ScoredContestEntryPickDto } from '@/lib/api';
 import type { LeaderboardDetailColumn, ScoringFamilyUi } from './types';
 
@@ -28,7 +28,7 @@ function compositeStatLine(stats: readonly CompositeStat[]): string | undefined 
 export const compositeTotalUi: ScoringFamilyUi = {
   leaderboard() {
     const detailColumns: LeaderboardDetailColumn[] = [
-      { key: 'games', label: 'Games', testId: 'contest-leaderboard-games-header', width: 'minmax(56px,0.3fr)' },
+      { key: 'games', label: displayString('page.contests.compositeGames'), testId: 'contest-leaderboard-games-header', width: 'minmax(56px,0.3fr)' },
     ];
     return {
       detailColumns,

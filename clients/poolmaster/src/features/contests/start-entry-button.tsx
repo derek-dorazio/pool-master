@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useNavigate } from 'react-router';
 import { enterContest } from '@/lib/api';
 import { extractErrorMessage, throwApiError } from '@/lib/errors';
@@ -7,7 +8,7 @@ import { Button, Notice } from '@/features/shared/ui';
 import { entryWriteKeys } from './use-contest-entries';
 
 function refusal(error: Error | null) {
-  return extractErrorMessage(error, { fallback: 'We could not start an entry right now.' });
+  return extractErrorMessage(error, { fallback: displayString('page.contests.startEntryFailed') });
 }
 
 /**

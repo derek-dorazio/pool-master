@@ -1,10 +1,9 @@
 import { CircleCheck, CircleDashed, EyeOff } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { ContestEntryStatus } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { DetailsPeek, formatDateTimeDisplay, Icon, PeekCard, useDisplayPreferences, type PeekFact } from '@/features/shared/ui';
 
-const HIDDEN_STATUS_LABEL = 'Hidden until the event starts';
 
 const STATUS_ICONS: Record<ContestEntryStatus, ReactNode> = {
   [ContestEntryStatus.DRAFT]: <CircleDashed aria-hidden className="size-6 [color:var(--status-warning-text)]" />,
@@ -36,20 +35,20 @@ export function EntryStatusPeek({
   status: ContestEntryStatus | null;
 }) {
   const displayPreferences = useDisplayPreferences();
-  const statusLabel = status ? enumLabel('ContestEntryStatus', status) : HIDDEN_STATUS_LABEL;
+  const statusLabel = status ? enumLabel('ContestEntryStatus', status) : displayString('page.contests.statusHidden');
   // The card leads with the status and the contest's phase; the entry's name is right above it.
   // Short labels keep each date on one line on a phone.
   const lines: EntryStatusFact[] = [
     ...facts,
-    { id: 'created', label: 'Created', value: formatDateTimeDisplay(entry?.createdAt, displayPreferences) },
-    { id: 'last-updated', label: 'Updated', value: formatDateTimeDisplay(entry?.updatedAt, displayPreferences) },
+    { id: 'created', label: displayString('page.contests.statusCreated'), value: formatDateTimeDisplay(entry?.createdAt, displayPreferences) },
+    { id: 'last-updated', label: displayString('page.contests.statusUpdated'), value: formatDateTimeDisplay(entry?.updatedAt, displayPreferences) },
   ];
   const peekFacts: PeekFact[] = lines.map((line) => ({ label: line.label, testId: `${STATUS_TEST_ID}-${line.id}`, value: line.value }));
 
   return (
     <DetailsPeek
       icon={status ? STATUS_ICONS[status] : <Icon icon={EyeOff} size={24} tone="muted" />}
-      label={`Entry status: ${statusLabel}`}
+      label={displayString('page.contests.statusPeekLabel', { status: statusLabel })}
       testId={STATUS_TEST_ID}
     >
       <PeekCard

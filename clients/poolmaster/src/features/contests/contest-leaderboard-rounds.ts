@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 /**
  * The leaderboard's rounds. Every sport's event has rounds, so these are shared by the generic
  * view and by a scoring family's own columns; how a round is named comes from the sport
@@ -19,7 +20,7 @@ export function formatCurrentRoundLabel(
   if (round === null) {
     return null;
   }
-  return `${roundName(round.roundNumber)} — ${round.isComplete ? 'Complete' : 'In Progress'}`;
+  return round.isComplete ? displayString('page.contests.roundsComplete', { round: roundName(round.roundNumber) }) : displayString('page.contests.roundsInProgress', { round: roundName(round.roundNumber) });
 }
 
 /**

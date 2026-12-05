@@ -35,7 +35,7 @@ function formatPlace(cell: Pick<PickEmBoardEntryWeek, 'position' | 'tied'>): str
   if (cell.position === null) {
     return null;
   }
-  return `${cell.tied ? 'T' : ''}${formatOrdinal(cell.position)}`;
+  return cell.tied ? displayString('page.contests.pickEmBoardTiedPlace', { place: formatOrdinal(cell.position) }) : formatOrdinal(cell.position);
 }
 
 /**
@@ -61,11 +61,11 @@ export function pickEmWeekCell(week: PickEmBoardWeek, cell: PickEmBoardEntryWeek
     peek: {
       title: week.name,
       facts: [
-        { label: 'Right', value: `${String(cell.correctPickCount)} of ${String(week.gameCount)}` },
-        ...(place ? [{ label: 'Place', value: `${place} of ${String(week.placedEntryCount)}` }] : []),
+        { label: displayString('page.contests.pickEmBoardRight'), value: displayString('page.contests.pickEmBoardOf', { n: cell.correctPickCount, total: week.gameCount }) },
+        ...(place ? [{ label: displayString('page.contests.pickEmBoardPlace'), value: displayString('page.contests.pickEmBoardOf', { n: place, total: week.placedEntryCount }) }] : []),
         {
-          label: 'Missed',
-          value: cell.missedPicks.length > 0 ? cell.missedPicks.map((miss) => miss.teamName).join(', ') : 'None',
+          label: displayString('page.contests.pickEmBoardMissed'),
+          value: cell.missedPicks.length > 0 ? cell.missedPicks.map((miss) => miss.teamName).join(', ') : displayString('page.contests.pickEmBoardNone'),
         },
       ],
     },
@@ -110,13 +110,13 @@ function gameProgress(match: SportEventRoundMatchDto, teamName: (fieldRowId: str
     }
     const { first, second } = billedSides(match);
     if (isTied(match) && first?.score != null && second?.score != null) {
-      return `Tie ${String(second.score)}${SCORE_DASH}${String(first.score)}`;
+      return displayString('page.contests.pickEmBoardTie', { score: `${String(second.score)}${SCORE_DASH}${String(first.score)}` });
     }
   }
   if (match.status === MatchStatus.IN_PROGRESS) {
-    return 'Playing now';
+    return displayString('page.contests.pickEmBoardPlayingNow');
   }
-  return match.scheduledDate === null ? 'Time to be set' : formatKickoff(match.scheduledDate);
+  return match.scheduledDate === null ? displayString('page.contests.pickEmBoardTimeToBeSet') : formatKickoff(match.scheduledDate);
 }
 
 /** The field's teams by field row, by short name where a team has one, so a game fits a phone row. */
@@ -134,7 +134,7 @@ const UNKNOWN_TEAM = '—';
 export function teamNameIn(names: ReadonlyMap<string, string>, onMissing?: (fieldRowId: string) => void) {
   return (fieldRowId: string | null): string => {
     if (fieldRowId === null) {
-      return 'To be decided';
+      return displayString('page.contests.pickEmBoardToBeDecided');
     }
     const name = names.get(fieldRowId);
     if (name === undefined) {

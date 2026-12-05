@@ -19,7 +19,6 @@ import {
   Notice,
   SegmentedControl,
   Text,
-  formatCount,
   formatDateTimeDisplay,
   formatNumber,
   useDisplayPreferences,
@@ -32,15 +31,15 @@ import type { useSquaresGameChoices } from '../use-squares-game-choices';
 function eventSectionHelp(contestType: ContestType, sport: Sport | null) {
   const { event, eventStart } = sportVocabulary(sport);
   if (contestType === ContestType.BRACKET) {
-    return `Released events that haven't started, and ${event.many} under way for a second-chance bracket. Entries close at the ${eventStart}, or at a second-chance bracket's first game.`;
+    return displayString('page.contests.createEventHelpBracket', { events: event.many, eventStart });
   }
   if (contestType === ContestType.PICK_EM || contestType === ContestType.SURVIVOR) {
-    return 'Released weeks that haven\'t started. Choose the first week of the contest; you add the rest of the season from its Events page. Each week closes at its first kickoff.';
+    return displayString('page.contests.createEventHelpWeekly');
   }
   if (contestType === ContestType.SQUARES) {
-    return `Released ${event.many} with a game still to kick off. Choose the game the grid is played on; boxes close at its kickoff.`;
+    return displayString('page.contests.createEventHelpSquares', { events: event.many });
   }
-  return `Released events that haven't started. Entries close at the ${eventStart}.`;
+  return displayString('page.contests.createEventHelp', { eventStart });
 }
 
 /**
@@ -53,9 +52,9 @@ function SportPicker({ onChange, sports, value }: { onChange: (sport: Sport) => 
   }
   return (
     <div className="flex flex-wrap items-center gap-3" data-testid="contest-sport">
-      <Text variant="meta">Sport</Text>
+      <Text variant="meta">{displayString('page.contests.createSport')}</Text>
       <SegmentedControl
-        aria-label="Sport"
+        aria-label={displayString('page.contests.createSport')}
         onChange={(next) => {
           const sport = sports.find((candidate) => candidate === next);
           if (sport) {
@@ -106,7 +105,7 @@ function EventChoices({
   const displayPreferences = useDisplayPreferences();
   const { participant } = sportVocabulary(sport);
   return (
-    <div aria-label="Event" className="grid gap-2" role="radiogroup">
+    <div aria-label={displayString('page.contests.createEvent')} className="grid gap-2" role="radiogroup">
       {events.map((event) => {
         const isLocked = lockedEventIds.includes(event.id);
         return (
@@ -121,17 +120,17 @@ function EventChoices({
               <Text size="inherit" tone="inherit" weight="semibold">{eventNameLabel(event)}</Text>
               {event.venue ? <Text variant="caption">{` · ${event.venue}`}</Text> : null}
               <Text className="block" variant="caption">
-                {event.contestEligible ? 'Starts' : 'Started'} {formatDateTimeDisplay(event.startDate, displayPreferences)}
+                {event.contestEligible ? displayString('page.contests.createStarts') : displayString('page.contests.createStarted')} {formatDateTimeDisplay(event.startDate, displayPreferences)}
                 {' · '}
                 {pluralize(event.participantCount, participant.one, participant.many)}
                 {' · '}
-                {pluralize(event.tierCount, 'tier')}
+                {displayString('page.contests.createTierCount', { count: event.tierCount })}
               </Text>
               <Text className="block" data-testid={`contest-event-${event.id}-formats`} variant="caption">
                 {(eventFormats.get(event.id) ?? []).map(formatContestTypeName).join(' · ')}
               </Text>
             </span>
-            <Chip>{isLocked ? 'Not in your plan' : event.contestEligible ? formatStartsIn(event.startDate) : underWayLabel(nextSlotNames.get(event.id))}</Chip>
+            <Chip>{isLocked ? displayString('page.contests.createNotInPlan') : event.contestEligible ? formatStartsIn(event.startDate) : underWayLabel(nextSlotNames.get(event.id))}</Chip>
           </ChoiceCard>
         );
       })}
@@ -190,15 +189,15 @@ export function CreateContestEventSection({
 }) {
   const { locale } = useDisplayPreferences();
   // "golf events", or plain "events" while no sport is on offer.
-  const sportEvents = sport === null ? 'events' : `${enumLabel('Sport', sport).toLowerCase()} events`;
+  const sportEvents = sport === null ? displayString('page.contests.createEvents') : displayString('page.contests.createSportEvents', { sport: enumLabel('Sport', sport).toLowerCase() });
   return (
-    <FormSection help={eventSectionHelp(contestType, sport)} step={1} testId="create-contest-event" title="Event">
+    <FormSection help={eventSectionHelp(contestType, sport)} step={1} testId="create-contest-event" title={displayString('page.contests.createEvent')}>
       <SportPicker onChange={onSelectSport} sports={offeredSports} value={sport} />
       {eventsQuery.isLoading ? (
-        <LoadingState body="Loading events..." rows={3} testId="create-contest-events-loading" />
+        <LoadingState body={displayString('page.contests.createLoadingEvents')} rows={3} testId="create-contest-events-loading" />
       ) : eventsQuery.isError ? (
         <ErrorState
-          body={`We couldn't load ${sportEvents}.`}
+          body={displayString('page.contests.createLoadEventsFailed', { events: sportEvents })}
           onRetry={() => void eventsQuery.refetch()}
           testId="create-contest-events-error"
         />
@@ -206,11 +205,10 @@ export function CreateContestEventSection({
         // No released, unstarted event with a field: nothing to build a contest on yet (#431).
         <Notice
           data-testid="create-contest-no-events"
-          title={`No ${sportEvents} are currently available for contest setup.`}
+          title={displayString('page.contests.createNoEvents', { events: sportEvents })}
           tone="warning"
         >
-          An event appears here once an admin releases it for contests, until it starts. Check back when
-          the next {sportVocabulary(sport).event.one} is released.
+          {displayString('page.contests.createNoEventsHelp', { event: sportVocabulary(sport).event.one })}
         </Notice>
       ) : (
         <EventChoices
@@ -225,21 +223,20 @@ export function CreateContestEventSection({
       )}
       {selectedEvent ? (
         <Text as="p" data-testid="create-contest-championship-year" variant="meta">
-          {`${describeCountsToward(selectedEvent.championshipYear)}.`}
+          {displayString('page.contests.createCountsToward', { countsToward: describeCountsToward(selectedEvent.championshipYear) })}
         </Text>
       ) : null}
       {sportLeagueCap !== null && selectedEvent ? (
         <Text as="p" data-testid="create-contest-sport-leagues-used" variant="meta">
-          {`Sports leagues in ${selectedEvent.championshipYear}: ${formatNumber(sportLeaguesUsedThisYear, locale)} of ${formatNumber(sportLeagueCap, locale)}.`}
+          {displayString('page.contests.createSportLeaguesUsed', { year: selectedEvent.championshipYear, used: formatNumber(sportLeaguesUsedThisYear, locale), cap: formatNumber(sportLeagueCap, locale) })}
         </Text>
       ) : null}
       {sportLeagueCap !== null && lockedEventIds.length ? (
         <Notice data-testid="create-contest-sport-leagues-locked">
-          Your plan allows {formatCount(sportLeagueCap, 'sports league', locale)} a year, so events in other sports
-          leagues are locked for a year whose contests already use {sportLeagueCap === 1 ? 'it' : 'them all'}.
+          {displayString('page.contests.createSportLeaguesLocked', { count: sportLeagueCap })}
           {' '}
           <Link className="underline" data-testid="create-contest-plan-link" to={buildLeagueAdminPlanPath(leagueCode)}>
-            Change plan
+            {displayString('page.contests.createChangePlan')}
           </Link>
         </Notice>
       ) : null}

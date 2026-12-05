@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { MatchStatus, type SportEventStatus } from '@poolmaster/shared/domain';
 import { Chip } from '@/features/shared/ui';
 
@@ -9,10 +10,10 @@ import { Chip } from '@/features/shared/ui';
  */
 export function EventScheduleChip({ status, testId }: { status: SportEventStatus | MatchStatus; testId: string }) {
   if (status === MatchStatus.POSTPONED) {
-    return <Chip data-testid={testId} tone="warning">Postponed</Chip>;
+    return <Chip data-testid={testId} tone="warning">{displayString('page.contests.schedulePostponed')}</Chip>;
   }
   if (status === MatchStatus.CANCELLED) {
-    return <Chip data-testid={testId} tone="neutral">Cancelled</Chip>;
+    return <Chip data-testid={testId} tone="neutral">{displayString('page.contests.scheduleCancelled')}</Chip>;
   }
   return null;
 }

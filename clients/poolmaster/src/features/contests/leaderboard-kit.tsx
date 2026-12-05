@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 import { ContestFormat, ContestStatus } from '@poolmaster/shared/domain';
@@ -8,7 +9,7 @@ import { ContestPageFrame } from './contest-header';
 import { ContestStatusBadge } from './contest-status-badge';
 import { describeFinalStandings, type FinalRow } from './final-standings';
 import { contestSchedule } from './use-contest-schedule';
-import { SETTLED_NOTE, type BoardRow } from './leaderboard-columns';
+import { settledNote as defaultSettledNote, type BoardRow } from './leaderboard-columns';
 import { MyEntriesToggle } from './my-entries-toggle';
 import { useLinkedEntry } from './use-linked-entry';
 import { narrowToMyEntries, useMyEntriesFilter } from './use-my-entries-filter';
@@ -28,7 +29,7 @@ import { narrowToMyEntries, useMyEntriesFilter } from './use-my-entries-filter';
  */
 export function LeaderboardSection({ children, trailing }: { children: ReactNode; trailing?: ReactNode }) {
   return (
-    <SectionCard bare testId="contest-leaderboard-card" title="Standings" trailing={trailing}>
+    <SectionCard bare testId="contest-leaderboard-card" title={displayString('page.contests.lbStandings')} trailing={trailing}>
       {children}
     </SectionCard>
   );
@@ -79,7 +80,7 @@ export function ScoreboardGrid<Row extends BoardRow>({
         getRowId={(row) => row.entryId}
         landOnRowId={linkedEntry.entryId}
         rowTestId={(row) => `${rowTestIdPrefix}-${row.entryId}`}
-        search={{ label: 'Find an entry', placeholder: 'Find an entry', testId: 'contest-leaderboard-search' }}
+        search={{ label: displayString('page.contests.boardFindEntry'), placeholder: displayString('page.contests.boardFindEntry'), testId: 'contest-leaderboard-search' }}
         showColumnFilters={false}
         // Flipping the filter starts the board again from its first page, as the lineup board does.
         tableTestId={tableTestId}
@@ -108,7 +109,7 @@ export function LeaderboardFrame({
   isUnscored = false,
   leagueCode,
   notes,
-  settledNote = SETTLED_NOTE,
+  settledNote = defaultSettledNote(),
   summary,
 }: {
   children: ReactNode;
@@ -120,7 +121,7 @@ export function LeaderboardFrame({
   leagueCode: string;
   /** The board's own lines under the title, such as the viewer's best place. */
   notes?: ReactNode;
-  /** The settled words: `SETTLED_NOTE` unless the board has words of its own, or null where a note of its own stands instead. */
+  /** The settled words: `defaultSettledNote()` unless the board has words of its own, or null where a note of its own stands instead. */
   settledNote?: ReactNode;
   summary?: ReactNode;
 }) {
@@ -131,7 +132,9 @@ export function LeaderboardFrame({
   const firstStart = contest.status === ContestStatus.ACTIVE && isUnscored ? contestSchedule(contest)?.startsAt : undefined;
   const firstStartChip = firstStart ? (
     <Chip data-testid="contest-leaderboard-first-start" tone="info">
-      {`${contest.contestFormat === ContestFormat.PREDICTION ? 'First game' : 'Scoring starts'} ${formatDateTimeDisplay(firstStart, displayPreferences)}`}
+      {contest.contestFormat === ContestFormat.PREDICTION
+        ? displayString('page.contests.lbFirstGame', { when: formatDateTimeDisplay(firstStart, displayPreferences) })
+        : displayString('page.contests.lbScoringStarts', { when: formatDateTimeDisplay(firstStart, displayPreferences) })}
     </Chip>
   ) : null;
   return (
@@ -143,8 +146,8 @@ export function LeaderboardFrame({
       status={isFinal && settledNote ? (
         <span className="inline-flex items-center gap-1">
           <ContestStatusBadge status={contest.status} />
-          <DetailsPeek label="About the final result" testId="contest-leaderboard-settled-note">
-            <PeekCard subtitle={settledNote} facts={[]} testId="contest-leaderboard-settled-note-card" title="Final result" />
+          <DetailsPeek label={displayString('page.contests.lbAboutFinal')} testId="contest-leaderboard-settled-note">
+            <PeekCard subtitle={settledNote} facts={[]} testId="contest-leaderboard-settled-note-card" title={displayString('page.contests.lbFinalResult')} />
           </DetailsPeek>
         </span>
       ) : undefined}
@@ -179,5 +182,5 @@ export function YourBestNote<Row extends BoardRow>({
   if (!myBest) {
     return null;
   }
-  return <Text data-testid={testId} variant="meta">{`Your best: ${myBest.displayPosition} · ${myBest.entryName}, ${formatPoints(points(myBest))}`}</Text>;
+  return <Text data-testid={testId} variant="meta">{displayString('page.contests.lbYourBest', { place: myBest.displayPosition ?? '', entry: myBest.entryName, points: formatPoints(points(myBest)) })}</Text>;
 }

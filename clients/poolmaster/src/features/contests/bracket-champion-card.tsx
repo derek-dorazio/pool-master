@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { X } from 'lucide-react';
 import { Text, Tile, TrophyMark } from '@/features/shared/ui';
 import type { BracketChampion } from './bracket-view-model';
@@ -17,7 +18,7 @@ export function BracketChampionCard({ champion, isOwnEntry }: { champion: Bracke
       padding="sm"
     >
       <TrophyMark isOut={champion.isOut} />
-      <Text variant="label">{isOwnEntry ? 'Your champion' : 'Champion'}</Text>
+      <Text variant="label">{isOwnEntry ? displayString('page.contests.championYours') : displayString('page.contests.champion')}</Text>
       <Text
         className={champion.isOut ? 'inline-flex items-center gap-1 line-through' : undefined}
         data-testid="bracket-champion-name"
@@ -25,7 +26,7 @@ export function BracketChampionCard({ champion, isOwnEntry }: { champion: Bracke
         tone={champion.isOut ? 'danger' : 'default'}
         variant="display"
       >
-        {champion.isOut ? <X aria-label="Out" size={16} strokeWidth={3} /> : null}
+        {champion.isOut ? <X aria-label={displayString('page.contests.championOut')} size={16} strokeWidth={3} /> : null}
         {champion.team.name}
       </Text>
     </Tile>

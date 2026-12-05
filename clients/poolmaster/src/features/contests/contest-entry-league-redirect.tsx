@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Navigate, useParams } from 'react-router';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import { useLeagueContextById } from '@/features/leagues/use-league-context';
@@ -17,14 +18,14 @@ export function ContestEntryLeagueRedirect() {
   if (contestQuery.isError || leagueQuery.isError) {
     return (
       <ErrorState
-        body="We couldn't load this contest entry."
+        body={displayString('page.contests.entryLoadFailed')}
         onRetry={refetchFailed(contestQuery, leagueQuery)}
         testId="contest-entry-redirect-error"
       />
     );
   }
   if (!league) {
-    return <LoadingState body="Loading contest entry..." />;
+    return <LoadingState body={displayString('page.contests.entryLoading')} />;
   }
   return <Navigate replace to={buildLeagueContestEntryPath(league.leagueCode, contestId, entryId)} />;
 }

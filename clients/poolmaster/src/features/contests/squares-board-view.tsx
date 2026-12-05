@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { ContestStatus } from '@poolmaster/shared/domain';
@@ -126,12 +127,12 @@ export function SquaresBoardView({
   });
 
   if (boardQuery.isLoading) {
-    return <LoadingState body="Loading the squares grid..." />;
+    return <LoadingState body={displayString('page.contests.squaresLoading')} />;
   }
   if (boardQuery.isError || !boardQuery.data) {
     return (
       <ErrorState
-        body="We couldn't load this grid."
+        body={displayString('page.contests.squaresLoadFailed')}
         onRetry={() => void boardQuery.refetch()}
         testId="squares-board-error"
       />
@@ -153,8 +154,8 @@ export function SquaresBoardView({
   const boxCountOf = (contestEntryId: string) => board.boxes.filter((box) => box.contestEntryId === contestEntryId).length;
   const myBoxCount = claimingEntryId === null ? 0 : boxCountOf(claimingEntryId);
   const isOver = board.contestStatus === ContestStatus.COMPLETED || squaresBoardGame(board)?.isFinal === true;
-  const homeTeam = board.columnTeamName ?? 'Home team';
-  const awayTeam = board.rowTeamName ?? 'Away team';
+  const homeTeam = board.columnTeamName ?? displayString('page.contests.squaresHomeTeam');
+  const awayTeam = board.rowTeamName ?? displayString('page.contests.squaresAwayTeam');
   // A winning box's entry's team, for the winner's (i) (#1564).
   const squadIdByEntryId = new Map(board.entries.map((entry) => [entry.contestEntryId, entry.squadId]));
   const winnerSquadId = (contestEntryId: string | null) => (contestEntryId === null ? undefined : squadIdByEntryId.get(contestEntryId));
@@ -175,24 +176,24 @@ export function SquaresBoardView({
     boxMutation.mutate({ rowIndex, columnIndex, action, contestEntryId: claimingEntryId });
   };
   const boxError = boxMutation.error
-    ? extractErrorMessage(boxMutation.error, { fallback: 'We could not change that box. Please try again.' })
+    ? extractErrorMessage(boxMutation.error, { fallback: displayString('page.contests.squaresBoxFailed') })
     : null;
 
   return (
     <div className="space-y-6" data-testid="squares-board">
       {board.digits ? (
         <TabbedCard
-          aria-label="Score and winners"
+          aria-label={displayString('page.contests.squaresScoreAndWinners')}
           onValueChange={(value) => setChosenTab(value === 'winners' ? 'winners' : 'score')}
           tabs={[
             {
-              label: 'Score',
+              label: displayString('page.contests.squaresScore'),
               value: 'score',
               testId: 'squares-tab-score',
               content: <SquaresScoreTable rowTeamName={awayTeam} columnTeamName={homeTeam} periodNames={squaresPeriodNames(board.periods)} score={board.scoreLines} />,
             },
             {
-              label: 'Winners',
+              label: displayString('page.contests.squaresWinners'),
               value: 'winners',
               testId: 'squares-tab-winners',
               content: (
@@ -219,22 +220,22 @@ export function SquaresBoardView({
         padded
         testId="squares-grid-section"
         help={board.claimsOpen
-          ? 'Tap an open box to claim it, or one of yours to give it back. Once the numbers are drawn, boxes can no longer change.'
-          : 'Each period is won by the box at the last digit of each team\'s score at its end.'}
-        title={board.claimsOpen ? 'Claim your boxes' : 'The board'}
+          ? displayString('page.contests.squaresClaimHelp')
+          : displayString('page.contests.squaresBoardHelp')}
+        title={board.claimsOpen ? displayString('page.contests.squaresClaimYourBoxes') : displayString('page.contests.squaresTheBoard')}
         trailing={board.drawOpen && canManage ? (
           <Button data-testid="squares-draw" onClick={() => setIsDrawConfirmOpen(true)} size="sm">
-            Draw numbers
+            {displayString('page.contests.squaresDrawNumbers')}
           </Button>
         ) : undefined}
       >
         {board.claimsOpen && claimingEntryId === null ? (
-          <Text as="p" data-testid="squares-claim-help" variant="meta">Enter the contest to claim boxes.</Text>
+          <Text as="p" data-testid="squares-claim-help" variant="meta">{displayString('page.contests.squaresEnterToClaim')}</Text>
         ) : null}
 
         <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
           {canManage && board.claimsOpen && board.entries.length > 0 ? (
-            <FormField label="Claim for">
+            <FormField label={displayString('page.contests.squaresClaimFor')}>
               <Select
                 data-testid="squares-claim-for"
                 onChange={(event) => setClaimForEntryId(event.target.value)}
@@ -276,9 +277,9 @@ export function SquaresBoardView({
       </SectionCard>
 
       <ConfirmDialog
-        confirmLabel="Draw numbers"
+        confirmLabel={displayString('page.contests.squaresDrawNumbers')}
         confirmTestId="squares-draw-confirm"
-        description="The draw shuffles 0 to 9 along each side of the grid. It's final: it can't be undone or run again, and no box can be claimed or cleared afterwards. Empty boxes stay empty."
+        description={displayString('page.contests.squaresDrawDescription')}
         isPending={drawMutation.isPending}
         onCancel={() => {
           if (!drawMutation.isPending) {
@@ -294,13 +295,13 @@ export function SquaresBoardView({
           }
         }}
         open={isDrawConfirmOpen}
-        pendingLabel="Drawing..."
+        pendingLabel={displayString('page.contests.squaresDrawing')}
         testId="squares-draw-dialog"
-        title="Draw the numbers?"
+        title={displayString('page.contests.squaresDrawTitle')}
       >
         {drawMutation.isError ? (
           <Notice data-testid="squares-draw-error" tone="danger">
-            {extractErrorMessage(drawMutation.error, { fallback: 'We could not draw the numbers. Please try again.' })}
+            {extractErrorMessage(drawMutation.error, { fallback: displayString('page.contests.squaresDrawFailed') })}
           </Notice>
         ) : null}
       </ConfirmDialog>

@@ -1,4 +1,4 @@
-import { eventNameLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ContestType, type ContestScoring, type Sport, type SportNoun } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
@@ -37,7 +37,7 @@ import { RosterContestEntryLineupSection } from './roster-contest-entry-lineup-s
 /** The event a preview draws: its field, tiers, prices and games are the ones members pick from. */
 export type PickPreviewEvent = Pick<SportEventDto, 'id' | 'participantCount' | 'name' | 'weekName' | 'pricing' | 'sport' | 'sportLeagueId'>;
 
-const PREVIEW_ERROR = 'We could not draw the picks page. Please try again.';
+const previewError = () => displayString('page.contests.previewFailed');
 
 /** A trial tap's answer replaces the screen without a loading flash: the last screen stays until it lands. */
 const previewQueryDefaults = { placeholderData: keepPreviousData, retry: false, staleTime: Infinity } as const;
@@ -54,8 +54,8 @@ async function previewData<T>(call: Promise<{ data?: T; error?: unknown }>): Pro
 /** The dialog before a preview's first answer: drawing it, or why it could not be drawn. */
 function PreviewPending({ query }: { query: { error: Error | null; isError: boolean; refetch: () => Promise<unknown> } }) {
   return query.isError
-    ? <ErrorState body={extractErrorMessage(query.error, { fallback: PREVIEW_ERROR })} onRetry={() => void query.refetch()} testId="pick-preview-error" />
-    : <LoadingState body="Drawing the picks page..." testId="pick-preview-loading" />;
+    ? <ErrorState body={extractErrorMessage(query.error, { fallback: previewError() })} onRetry={() => void query.refetch()} testId="pick-preview-error" />
+    : <LoadingState body={displayString('page.contests.previewDrawing')} testId="pick-preview-loading" />;
 }
 
 /**
@@ -117,7 +117,7 @@ function RosterPickPreview({
         }
         return Promise.resolve();
       }}
-      pickError={previewQuery.isError ? extractErrorMessage(previewQuery.error, { fallback: PREVIEW_ERROR }) : null}
+      pickError={previewQuery.isError ? extractErrorMessage(previewQuery.error, { fallback: previewError() }) : null}
       pickedAtById={trialPickedAtById(trialIds)}
       picksHidden={false}
       selectionGroups={selectionGroups}
@@ -162,7 +162,7 @@ function GamePickPreview({
   const isBusy = previewQuery.isFetching;
   const tiebreaker = tiebreakerLabel(week, contestScoreUnit(event.sport));
   const error = previewQuery.isError
-    ? <Notice tone="danger">{extractErrorMessage(previewQuery.error, { fallback: PREVIEW_ERROR })}</Notice>
+    ? <Notice tone="danger">{extractErrorMessage(previewQuery.error, { fallback: previewError() })}</Notice>
     : null;
   if (preview.contestType === ContestType.BRACKET) {
     return (
@@ -242,8 +242,8 @@ export function PickPreviewAction({
   const [isOpen, setIsOpen] = useState(false);
   const previewRules = configuration ? previewRulesFor(configuration, scoring) : null;
   const reason = pickPreviewUnavailableReason({ event, participant, rulesError, contestType, tierCount })
-    ?? (previewRules === null ? 'Finish the rules to preview the picks page.' : null);
-  const shownName = contestName.trim() || 'Untitled contest';
+    ?? (previewRules === null ? displayString('page.contests.previewFinishRules') : null);
+  const shownName = contestName.trim() || displayString('page.contests.previewUntitled');
   const title = event === null || shownName.toLowerCase().includes(eventNameLabel(event).trim().toLowerCase())
     ? shownName
     : `${shownName} · ${eventNameLabel(event)}`;
@@ -256,16 +256,16 @@ export function PickPreviewAction({
         type="button"
         variant={surface === 'inverse' ? 'inverse' : 'secondary'}
       >
-        Preview contest entry
+        {displayString('page.contests.previewOpen')}
       </Button>
       {reason === null ? null : (
-        <HelpTip label="Why the preview is off" surface={surface} testId="pick-preview-unavailable">{reason}</HelpTip>
+        <HelpTip label={displayString('page.contests.previewWhyOff')} surface={surface} testId="pick-preview-unavailable">{reason}</HelpTip>
       )}
       {event !== null && previewRules !== null ? (
         <ReadOnlyDetailModal
           detailContent={(
             <div className="space-y-4">
-              <Notice data-testid="pick-preview-ribbon">Preview · this is what members pick from. Nothing is saved.</Notice>
+              <Notice data-testid="pick-preview-ribbon">{displayString('page.contests.previewRibbon')}</Notice>
               {previewRules.kind === 'roster' ? (
                 <RosterPickPreview
                   leagueId={leagueId}

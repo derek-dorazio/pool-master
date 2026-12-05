@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { pluralize, type SportNoun } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import { runContestDraw } from '@/lib/api';
@@ -72,26 +73,26 @@ export function RunDrawAction({
   return (
     <>
       <Button data-testid="contest-run-draw" onClick={() => setIsConfirmOpen(true)}>
-        Run draw
+        {displayString('page.contests.drawRun')}
       </Button>
       <ConfirmDialog
-        confirmLabel="Run draw"
+        confirmLabel={displayString('page.contests.drawRun')}
         confirmTestId="contest-run-draw-confirm"
-        description={`The draw deals each of the ${pluralize(entryCount, 'entry', 'entries')} ${pluralize(picksPerEntry, noun.one, noun.many)} at random and enters them. It’s final: it can’t be undone or run again. Entries close, so no one can enter or leave afterwards, and everyone in the league sees who drew whom.`}
+        description={displayString('page.contests.drawDescription', { entries: displayString('page.contests.drawEntries', { count: entryCount }), picks: pluralize(picksPerEntry, noun.one, noun.many) })}
         isPending={runDrawMutation.isPending}
         onCancel={closeDialog}
         onConfirm={() => void runDrawMutation.mutateAsync().catch(() => undefined)}
         // Opened by its own button, so the one change the dialog reports is a close (Escape).
         onOpenChange={closeDialog}
         open={isConfirmOpen}
-        pendingLabel="Drawing..."
+        pendingLabel={displayString('page.contests.drawDrawing')}
         testId="contest-run-draw-dialog"
-        title="Run the draw?"
+        title={displayString('page.contests.drawTitle')}
       >
         {runDrawMutation.isError ? (
           <Notice data-testid="contest-run-draw-error" tone="danger">
             {extractErrorMessage(runDrawMutation.error, {
-              fallback: 'We could not run the draw. Please try again.',
+              fallback: displayString('page.contests.drawFailed'),
             })}
           </Notice>
         ) : null}

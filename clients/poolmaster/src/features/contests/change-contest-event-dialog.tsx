@@ -1,4 +1,4 @@
-import { eventNameLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useMemo, useState } from 'react';
 import { listEvents, setContestCoverage, type SportEventDto } from '@/lib/api';
@@ -66,7 +66,7 @@ export function ChangeContestEventDialog({
       logger.info({ action: 'contest.event.change.succeeded', data: { leagueCode, contestId, sportEventId } }, 'Changed contest event');
       setChosenId('');
       onOpenChange(false);
-      showToast({ title: 'Event changed', tone: 'success' });
+      showToast({ title: displayString('page.contests.changeEventDone'), tone: 'success' });
     },
     invalidates: [
       QueryKeys.contests.list({ leagueId }),
@@ -93,12 +93,12 @@ export function ChangeContestEventDialog({
 
   return (
     <ConfirmDialog
-      confirmLabel="Change event"
-      description={`This contest covers ${eventNameLabel(currentEvent)} now. You can change it until you open the contest to the league.`}
+      confirmLabel={displayString('page.contests.changeEvent')}
+      description={displayString('page.contests.changeEventDescription', { event: eventNameLabel(currentEvent) })}
       error={changeMutation.isError
         ? extractErrorMessage(changeMutation.error, {
           context: ['contestEvents', 'contestSetup'],
-          fallback: 'We could not change the event. Please try again.',
+          fallback: displayString('page.contests.changeEventFailed'),
         })
         : null}
       isConfirmDisabled={chosenId === ''}
@@ -108,19 +108,19 @@ export function ChangeContestEventDialog({
       // Opened from outside the dialog, so the one change it reports is a close (Escape).
       onOpenChange={closeDialog}
       open={open}
-      pendingLabel="Changing..."
+      pendingLabel={displayString('page.contests.changeEventChanging')}
       testId="contest-change-event-dialog"
-      title="Change event"
+      title={displayString('page.contests.changeEvent')}
     >
-      <QueryState loading="Loading this season's events" query={eventsQuery} testId="contest-change-event-events">
+      <QueryState loading={displayString('page.contests.changeEventLoading')} query={eventsQuery} testId="contest-change-event-events">
         {(events) => (
-          <FormField help="Only an event that is released, has its field loaded and has not started can take a contest." label="Event">
+          <FormField help={displayString('page.contests.changeEventHelp')} label={displayString('page.contests.changeEventLabel')}>
             <Select
               data-testid="contest-change-event-select"
               onChange={(event) => setChosenId(event.target.value)}
               value={chosenId}
             >
-              <option value="">Choose an event</option>
+              <option value="">{displayString('page.contests.changeEventChoose')}</option>
               {[...events]
                 .sort((left, right) => Date.parse(left.startDate) - Date.parse(right.startDate) || left.id.localeCompare(right.id))
                 .map((sportEvent) => (

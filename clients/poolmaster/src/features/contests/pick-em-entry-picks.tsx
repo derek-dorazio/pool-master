@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import type { ContestDto } from '@/lib/api';
 import { Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
@@ -41,8 +42,8 @@ export function PickEmEntryPicks({
   return (
     <div className="divide-y divide-border" data-testid={`contest-entry-picks-${entryId}`}>
       <div className="grid gap-2 px-4 py-2" style={{ gridTemplateColumns: GRID_COLUMNS }}>
-        <Text variant="label">Game</Text>
-        <Text className="text-right" variant="label">Your pick</Text>
+        <Text variant="label">{displayString('page.contests.picksGame')}</Text>
+        <Text className="text-right" variant="label">{displayString('page.contests.picksYourPick')}</Text>
       </div>
       {games.map((game) => {
         const pick = picks.get(game.id);

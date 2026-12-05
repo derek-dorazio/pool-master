@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ReactNode, RefObject } from 'react';
 import type { SelectionStateResponse } from '@/lib/api';
 import type { Sport, SportNoun } from '@poolmaster/shared/domain';
@@ -66,8 +67,8 @@ export function RosterContestEntryLineupSection({
 }) {
   const many = noun.many;
   const title = drawState
-    ? `${drawState.drawnAt ? 'Dealt ' : ''}${drawState.drawnAt ? many : many.charAt(0).toUpperCase() + many.slice(1)}`
-    : isEditable ? 'Build your lineup' : 'Saved lineup detail';
+    ? drawState.drawnAt ? displayString('page.contests.rosterDealt', { participants: many }) : many.charAt(0).toUpperCase() + many.slice(1)
+    : isEditable ? displayString('page.contests.rosterBuild') : displayString('page.contests.rosterSaved');
 
   return (
     <SectionCard
@@ -85,7 +86,7 @@ export function RosterContestEntryLineupSection({
         <div className="space-y-5">
           {picksHidden ? (
             <Notice data-testid="contest-entry-picks-hidden">
-              This entry&apos;s picks stay hidden until the event starts.
+              {displayString('page.contests.rosterPicksHidden')}
             </Notice>
           ) : null}
           {isBudget ? selectionGroups.map((group) => (isEditable ? (

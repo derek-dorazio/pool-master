@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { PickEmMode, ContestType, ScoringDefinition, type ContestScoring, type SportNoun } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import type {
@@ -99,25 +100,25 @@ export function pickPreviewUnavailableReason({
   tierCount: number;
 }): string | null {
   if (contestType === ContestType.RANDOM_DRAW) {
-    return `Members pick nothing in a sweepstakes: the draw deals each entry its ${participant.many}.`;
+    return displayString('page.contests.previewSweepstake', { participants: participant.many });
   }
   if (contestType === ContestType.SQUARES) {
-    return 'Squares has no picks page: members claim boxes on the game\'s grid.';
+    return displayString('page.contests.previewSquares');
   }
   if (event === null) {
-    return 'Choose an event to preview its picks page.';
+    return displayString('page.contests.previewChooseEvent');
   }
   if (rulesError !== null) {
-    return 'Finish the rules to preview the picks page.';
+    return displayString('page.contests.previewFinishRules');
   }
   if (event.participantCount === 0) {
-    return `This event's ${participant.many} aren't loaded yet, so there is nothing to pick from.`;
+    return displayString('page.contests.previewFieldNotLoaded', { participants: participant.many });
   }
   if (contestType === ContestType.TIERED && tierCount === 0) {
-    return `This event's tiers aren't set yet, so its ${participant.many} can't be shown by tier.`;
+    return displayString('page.contests.previewTiersNotSet', { participants: participant.many });
   }
   if (contestType === ContestType.BUDGET_PICK && event.pricing === null) {
-    return `This event's ${participant.many} aren't priced yet.`;
+    return displayString('page.contests.previewNotPriced', { participants: participant.many });
   }
   return null;
 }

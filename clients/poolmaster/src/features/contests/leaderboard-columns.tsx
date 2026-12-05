@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
@@ -10,7 +11,9 @@ import { Text, cn } from '@/features/shared/ui';
 /** The columns every contest leaderboard shares (#1277), each test id under the board's prefix. */
 
 /** What a board says once its contest settles, unless it has words of its own. */
-export const SETTLED_NOTE = 'Final result: these standings are frozen at settlement.';
+export function settledNote(): string {
+  return displayString('page.contests.lbSettledNote');
+}
 
 /** A board row: one entry, placed, and the squad it belongs to where the board names one. */
 export type BoardRow = Pick<ContestEntryStandingDto, 'displayPosition' | 'entryId' | 'entryName'>
@@ -20,7 +23,7 @@ export type BoardRow = Pick<ContestEntryStandingDto, 'displayPosition' | 'entryI
 export function placeColumn<Row extends BoardRow>(testIdPrefix: string): ColumnDef<Row> {
   return {
     id: 'place',
-    header: 'Place',
+    header: displayString('page.contests.lbPlace'),
     accessorFn: (row) => row.position ?? row.displayPosition,
     cell: ({ row }) => (
       <Text data-testid={`${testIdPrefix}-place-${row.original.entryId}`} size="inherit" weight="semibold">
@@ -67,7 +70,7 @@ export function entryColumn<Row extends BoardRow>(
 ): ColumnDef<Row> {
   return {
     id: 'entry',
-    header: 'Entry',
+    header: displayString('page.contests.lbEntry'),
     accessorFn: (row) => [row.entryName, row.squadName].filter(Boolean).join(' '),
     cell: ({ row }) => {
       const name = (
