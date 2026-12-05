@@ -1352,8 +1352,9 @@ export const ProviderSyncFindingKind = {
   WEBHOOK_SECRET_MISSING: 'WEBHOOK_SECRET_MISSING',
   /**
    * The league's events sync has no Season to read from its selected Provider (#2003): its last
-   * Season mapped to the Provider has ended and no later one is mapped. Seasons are added by
-   * migration, so nothing of the next Season syncs until one lands. Subject: league and Provider.
+   * Season mapped to the Provider has ended and no later one is mapped. A root admin adds the next
+   * Season (#1995, createSportLeagueSeason); the sync resolves this once a mapped Season covers
+   * today. Subject: league and Provider.
    */
   SEASON_MISSING: 'SEASON_MISSING',
   /**

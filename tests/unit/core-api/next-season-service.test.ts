@@ -1,0 +1,172 @@
+import type { NextSeasonCreate, NextSeasonFacts, NextSeasonFactsSeason, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { FastifyBaseLogger } from 'fastify';
+import { NextSeasonService, type NextSeasonInput } from '../../../packages/core-api/src/modules/sport-catalog/next-season-service';
+import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events/domain-event';
+import { SportCatalogError } from '../../../packages/core-api/src/modules/sport-catalog/errors';
+
+// The next Season a root admin adds (#1995): what the form is prefilled with, which entries are
+// refused before anything is written, and that the write carries the follow-up sync, the current
+// Season when the new one is already under way, and an audit line naming the admin.
+
+const LEAGUE_ID = 'league-1';
+const MAPPING_ID = 'mapping-1';
+
+function season(championshipYear: number, overrides: Partial<NextSeasonFactsSeason> = {}): NextSeasonFactsSeason {
+  return {
+    id: `season-${String(championshipYear)}`,
+    name: String(championshipYear),
+    championshipYear,
+    startsAt: new Date(Date.UTC(championshipYear, 5, 11)),
+    endsAt: new Date(Date.UTC(championshipYear, 6, 19)),
+    providerSeasonId: String(championshipYear),
+    ...overrides,
+  };
+}
+
+function build(options: { seasons?: NextSeasonFactsSeason[]; selectedProviderMappingId?: string | null; found?: boolean; outcome?: 'CREATED' | 'CONFLICT'; now?: Date; currentSeasonId?: string | null } = {}) {
+  const seasons = options.seasons ?? [season(2026), season(2022)];
+  const facts: NextSeasonFacts = {
+    sportLeagueId: LEAGUE_ID,
+    sportLeagueName: 'FIFA World Cup',
+    selectedProviderMappingId: options.selectedProviderMappingId === undefined ? MAPPING_ID : options.selectedProviderMappingId,
+    seasons,
+  };
+  const writes: Array<{ input: NextSeasonCreate; jobs: readonly unknown[] }> = [];
+  const repo = {
+    findNextSeasonFacts: jest.fn(async () => (options.found === false ? null : facts)),
+    findCurrentSeasonFacts: jest.fn(async () => [{
+      sportLeagueId: LEAGUE_ID,
+      currentSeasonId: options.currentSeasonId === undefined ? seasons[0]?.id ?? null : options.currentSeasonId,
+      seasons: seasons.map((each) => ({ id: each.id, startsAt: each.startsAt, endsAt: each.endsAt, hasSyncedEvent: true })),
+    }]),
+    createNextSeason: jest.fn(async (input: NextSeasonCreate, jobs: readonly unknown[]) => {
+      writes.push({ input, jobs });
+      return options.outcome ?? 'CREATED';
+    }),
+  } satisfies Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFacts' | 'createNextSeason'>;
+  const queued = jest.fn();
+  const job = { type: 'SYNC_LEAGUE_EVENTS' };
+  const domainEvents = { collect: jest.fn(async () => ({ jobs: [job], queued })) };
+  const logger = { info: jest.fn() } as unknown as FastifyBaseLogger;
+  const service = new NextSeasonService({
+    seasons: repo,
+    domainEvents: domainEvents as never,
+    logger,
+    now: () => options.now ?? new Date('2026-12-05T12:00:00Z'),
+  });
+  return { service, repo, writes, domainEvents, queued, job, logger };
+}
+
+const NEXT: NextSeasonInput = {
+  name: '2030',
+  championshipYear: 2030,
+  startsAt: new Date('2030-06-13T00:00:00Z'),
+  endsAt: new Date('2030-07-21T00:00:00Z'),
+  providerSeasonId: '2030',
+};
+
+async function refusal(promise: Promise<unknown>): Promise<{ code: string; statusCode: number }> {
+  const error = await promise.then(() => null, (thrown: unknown) => thrown);
+  expect(error).toBeInstanceOf(SportCatalogError);
+  const { code, statusCode } = error as SportCatalogError;
+  return { code, statusCode };
+}
+
+describe('NextSeasonService.propose', () => {
+  it('moves the latest Season\'s championship year and dates on by the gap between the last two (4 for a World Cup), and shows its name and provider id only for reference', async () => {
+    const { service } = build();
+
+    expect(await service.propose(LEAGUE_ID)).toEqual({
+      previousName: '2026',
+      previousProviderSeasonId: '2026',
+      championshipYear: 2030,
+      startsAt: new Date(Date.UTC(2030, 5, 11)),
+      endsAt: new Date(Date.UTC(2030, 6, 19)),
+    });
+  });
+
+  it('proposes nothing for a league with one Season, since there is no gap to move by', async () => {
+    const { service } = build({ seasons: [season(2026, { name: '2025-26' })] });
+
+    expect(await service.propose(LEAGUE_ID)).toEqual({ previousName: '2025-26', previousProviderSeasonId: '2026', championshipYear: null, startsAt: null, endsAt: null });
+  });
+
+  it('proposes nothing and names nothing for a league with no Season', async () => {
+    const { service } = build({ seasons: [] });
+
+    expect(await service.propose(LEAGUE_ID)).toEqual({ previousName: null, previousProviderSeasonId: null, championshipYear: null, startsAt: null, endsAt: null });
+  });
+
+  it('answers 404 SPORT_LEAGUE_NOT_FOUND for a league that does not exist', async () => {
+    const { service } = build({ found: false });
+
+    expect(await refusal(service.propose(LEAGUE_ID))).toEqual({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+  });
+});
+
+describe('NextSeasonService.create', () => {
+  it('writes the entered Season at the selected mapping with its events sync in the same write, wakes the sync only after it, and logs the admin who added it', async () => {
+    const { service, writes, domainEvents, queued, job, logger, repo } = build();
+
+    const id = await service.create(LEAGUE_ID, NEXT, 'admin-1');
+
+    expect(domainEvents.collect).toHaveBeenCalledWith({ type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId: LEAGUE_ID, sportLeagueSeasonId: id });
+    expect(writes).toEqual([{ input: { id, sportLeagueId: LEAGUE_ID, sportLeagueProviderMappingId: MAPPING_ID, ...NEXT }, jobs: [job] }]);
+    expect(queued.mock.invocationCallOrder[0]).toBeGreaterThan(repo.createNextSeason.mock.invocationCallOrder[0]);
+    expect(logger.info).toHaveBeenCalledWith(
+      expect.objectContaining({ action: 'sportLeagues.season.created', sportLeagueId: LEAGUE_ID, sportLeagueSeasonId: id, userId: 'admin-1', championshipYear: 2030, providerSeasonId: '2030' }),
+      expect.any(String),
+    );
+  });
+
+  it('makes the new Season current in the same write when it is already under way, rather than waiting for the nightly recompute', async () => {
+    const { service, writes } = build({ now: new Date('2030-06-20T00:00:00Z') });
+
+    const id = await service.create(LEAGUE_ID, NEXT, 'admin-1');
+
+    expect(writes[0]?.input.currentSeasonId).toBe(id);
+  });
+
+  it('leaves the current Season alone when the new one has not started', async () => {
+    const { service, writes } = build();
+
+    await service.create(LEAGUE_ID, NEXT, 'admin-1');
+
+    expect(writes[0]?.input).not.toHaveProperty('currentSeasonId');
+  });
+
+  it.each([
+    ['a championship year not after the latest', { championshipYear: 2026 }, 'SEASON_NOT_AFTER_LATEST', 422],
+    ['a start not after the latest Season\'s', { startsAt: new Date(Date.UTC(2026, 5, 11)) }, 'SEASON_NOT_AFTER_LATEST', 422],
+    ['an end at its start', { endsAt: NEXT.startsAt }, 'SEASON_DATES_INVALID', 422],
+    ['a provider id another Season has', { providerSeasonId: '2022' }, 'PROVIDER_SEASON_ID_TAKEN', 409],
+  ])('refuses %s and writes nothing', async (_case, change, code, statusCode) => {
+    const { service, repo, domainEvents } = build();
+
+    expect(await refusal(service.create(LEAGUE_ID, { ...NEXT, ...change }, 'admin-1'))).toEqual({ code, statusCode });
+    expect(repo.createNextSeason).not.toHaveBeenCalled();
+    expect(domainEvents.collect).not.toHaveBeenCalled();
+  });
+
+  it('refuses a league with no feed with 422 SPORT_LEAGUE_NOT_SYNCED, since a Season is read only through its provider', async () => {
+    const { service, repo } = build({ selectedProviderMappingId: null });
+
+    expect(await refusal(service.create(LEAGUE_ID, NEXT, 'admin-1'))).toEqual({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
+    expect(repo.createNextSeason).not.toHaveBeenCalled();
+  });
+
+  it('answers 409 SEASON_EXISTS when a Season written meanwhile took its year or provider id, and wakes no sync', async () => {
+    const { service, queued } = build({ outcome: 'CONFLICT' });
+
+    expect(await refusal(service.create(LEAGUE_ID, NEXT, 'admin-1'))).toEqual({ code: 'SEASON_EXISTS', statusCode: 409 });
+    expect(queued).not.toHaveBeenCalled();
+  });
+
+  it('adds the first Season of a synced league with none, with nothing to come after', async () => {
+    const { service, writes } = build({ seasons: [] });
+
+    await service.create(LEAGUE_ID, NEXT, 'admin-1');
+
+    expect(writes).toHaveLength(1);
+  });
+});

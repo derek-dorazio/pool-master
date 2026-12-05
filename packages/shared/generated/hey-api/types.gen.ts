@@ -10417,6 +10417,68 @@ export type CreateTestSlotRequest = {
 };
 
 /**
+ * A root admin adds the league's next Season (#1995). Its phases, competitions, slots, bracket seats and play-in links are copied from the league's definitions.
+ */
+export type CreateSportLeagueSeasonRequest = {
+    /**
+     * What screens call it ("2028-29", "2028"), as the league names it: typed by the admin, never built from another Season's.
+     */
+    name: string;
+    /**
+     * The year it is named for (its title year, the later year of a season over New Year): 422 SEASON_NOT_AFTER_LATEST unless after the latest Season's.
+     */
+    championshipYear: number;
+    /**
+     * When it starts: 422 SEASON_NOT_AFTER_LATEST unless after the latest Season's start.
+     */
+    startsAt: string;
+    /**
+     * When it ends: 422 SEASON_DATES_INVALID unless after startsAt.
+     */
+    endsAt: string;
+    /**
+     * The selected provider's id for the Season, as its feed names it: 409 PROVIDER_SEASON_ID_TAKEN when another Season has it.
+     */
+    providerSeasonId: string;
+};
+
+/**
+ * What the next Season's form starts from (#1995): a prefill the admin checks against the league's published schedule and confirms, never a value written unconfirmed.
+ */
+export type NextSportLeagueSeasonProposalResponse = {
+    /**
+     * The latest Season's name, for reference; null when it has none. The admin types the new name.
+     */
+    previousName: string | null;
+    /**
+     * The latest Season's id at the selected provider, for reference; null when it has none.
+     */
+    previousProviderSeasonId: string | null;
+    /**
+     * The latest Season's championship year moved on by the gap between the last two Seasons; null with fewer than two Seasons.
+     */
+    championshipYear: number | null;
+    /**
+     * The latest Season's start moved on by the same number of years; null with fewer than two Seasons.
+     */
+    startsAt: string | null;
+    /**
+     * The latest Season's end moved on by the same number of years; null with fewer than two Seasons.
+     */
+    endsAt: string | null;
+};
+
+/**
+ * The Season a root admin added (#1995).
+ */
+export type CreatedSportLeagueSeasonResponse = {
+    /**
+     * The new Season; listSportLeagueSeasons lists it with its phases, competitions and slots.
+     */
+    sportLeagueSeasonId: string;
+};
+
+/**
  * One Season slot.
  */
 export type SportLeagueSeasonSlotResponse = {
@@ -47739,6 +47801,96 @@ export type ListSportLeagueSeasonsResponses = {
 };
 
 export type ListSportLeagueSeasonsResponse = ListSportLeagueSeasonsResponses[keyof ListSportLeagueSeasonsResponses];
+
+export type CreateSportLeagueSeasonData = {
+    body: CreateSportLeagueSeasonRequest;
+    path: {
+        sportLeagueId: string;
+    };
+    query?: never;
+    url: '/api/v1/sport-leagues/{sportLeagueId}/seasons';
+};
+
+export type CreateSportLeagueSeasonErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    422: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type CreateSportLeagueSeasonError = CreateSportLeagueSeasonErrors[keyof CreateSportLeagueSeasonErrors];
+
+export type CreateSportLeagueSeasonResponses = {
+    /**
+     * The Season a root admin added (#1995).
+     */
+    201: CreatedSportLeagueSeasonResponse;
+};
+
+export type CreateSportLeagueSeasonResponse = CreateSportLeagueSeasonResponses[keyof CreateSportLeagueSeasonResponses];
+
+export type GetNextSportLeagueSeasonProposalData = {
+    body?: never;
+    path: {
+        sportLeagueId: string;
+    };
+    query?: never;
+    url: '/api/v1/sport-leagues/{sportLeagueId}/seasons/next-proposal';
+};
+
+export type GetNextSportLeagueSeasonProposalErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type GetNextSportLeagueSeasonProposalError = GetNextSportLeagueSeasonProposalErrors[keyof GetNextSportLeagueSeasonProposalErrors];
+
+export type GetNextSportLeagueSeasonProposalResponses = {
+    /**
+     * What the next Season's form starts from (#1995): a prefill the admin checks against the league's published schedule and confirms, never a value written unconfirmed.
+     */
+    200: NextSportLeagueSeasonProposalResponse;
+};
+
+export type GetNextSportLeagueSeasonProposalResponse = GetNextSportLeagueSeasonProposalResponses[keyof GetNextSportLeagueSeasonProposalResponses];
 
 export type ListSportLeagueEventOverviewsData = {
     body?: never;

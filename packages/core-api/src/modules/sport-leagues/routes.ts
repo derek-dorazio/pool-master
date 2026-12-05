@@ -26,6 +26,9 @@ import { buildSportLeagueHandlers } from './handler';
 import type { SportDataProviderLookup } from '../sport-catalog/sport-league-service';
 import { PrismaSportLeaguePageReader } from '../../adapters/prisma-sport-league-page-reader';
 import { SportLeaguePageService } from '../sport-catalog/sport-league-page';
+import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
+import { NextSeasonService } from '../sport-catalog/next-season-service';
+import type { DomainEvents } from '../domain-events/domain-events';
 
 const TAGS = ['Sport leagues'];
 
@@ -47,6 +50,8 @@ export interface SportLeaguesModuleOptions {
   /** The League page's syncs read (#1865): which providers' webhooks drive their live scores. */
   /** The providers whose webhooks are on now. */
   webhookProviderIds: () => readonly string[];
+  /** A new Season queues its events sync through these (#1995). */
+  domainEvents: Pick<DomainEvents, 'collect'>;
 }
 
 export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesModuleOptions): void {
@@ -58,7 +63,12 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     reader: new PrismaSportLeaguePageReader(getAppPrisma(fastify)),
     webhookProviderIds: opts.webhookProviderIds,
   });
-  const handler = buildSportLeagueHandlers(sportLeagues, lists, overviews, page);
+  const nextSeasons = new NextSeasonService({
+    seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma(fastify)),
+    domainEvents: opts.domainEvents,
+    logger: fastify.log,
+  });
+  const handler = buildSportLeagueHandlers(sportLeagues, lists, overviews, page, nextSeasons);
   const write = { onRequest: requireRootAdmin };
 
   // A ranking write changes the participants every event of the sport league shows on its field
@@ -260,7 +270,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       tags: TAGS,
       summary: 'List a sport league\'s Seasons with their provider ids, phases, competitions and slots',
       description: 'Every Season of the sport league (#2003), latest first, each with whether it is current, each provider\'s id for it, '
-        + 'and its phases with their status, each phase\'s competitions with their status and champion (#2153), and each competition\'s slots in play order, test slots included. Seasons are added by migration, so there is no write. '
+        + 'and its phases with their status, each phase\'s competitions with their status and champion (#2153), and each competition\'s slots in play order, test slots included. A root admin adds the next Season (createSportLeagueSeason). '
         + 'What the Structure tab lists and every Season picker offers, labelled by name. Read from a fixed number of queries, however many Seasons and slots. '
         + 'Any signed-in user may read it.',
       operationId: 'listSportLeagueSeasons',
@@ -268,6 +278,40 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       response: { 200: schemaRef('SportLeagueSeasonListResponse'), ...errors(401, 404) },
     },
     handler: handler.listSeasons,
+  });
+
+  fastify.get('/:sportLeagueId/seasons/next-proposal', {
+    onRequest: requireRootAdmin,
+    schema: {
+      tags: TAGS,
+      summary: 'Get the values the next Season\'s form starts from',
+      description: 'What the Create next Season form starts from (#1995): the latest Season\'s championship year and dates moved on by the gap between the last two Seasons, '
+        + 'and the latest Season\'s name and provider season id for reference only: the admin types the new name and id. '
+        + 'With fewer than two Seasons nothing is proposed, and every value is null. 404 SPORT_LEAGUE_NOT_FOUND. Root admin only.',
+      operationId: 'getNextSportLeagueSeasonProposal',
+      params: SPORT_LEAGUE_PARAMS,
+      response: { 200: schemaRef('NextSportLeagueSeasonProposalResponse'), ...errors(401, 403, 404) },
+    },
+    handler: handler.getNextSeasonProposal,
+  });
+
+  fastify.post('/:sportLeagueId/seasons', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Add a sport league\'s next Season',
+      description: 'Adds the Season after the league\'s latest (#1995), from the facts the admin enters: its name, championship year, dates and its id at the league\'s selected provider. '
+        + 'Everything else is copied from the league\'s definitions in one write: its phases, competitions, a slot for every slot definition the selected provider does not place by name, '
+        + 'its bracket seats and play-in links. The same write queues the events sync for the new Season, and makes it current when it is already under way. '
+        + '404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league with no feed, SEASON_DATES_INVALID when it does not end after it starts, '
+        + 'SEASON_NOT_AFTER_LATEST when its championship year or start is not after the latest Season\'s; 409 PROVIDER_SEASON_ID_TAKEN when another Season has that provider id, '
+        + 'SEASON_EXISTS when a Season added meanwhile took its championship year or provider id. Root admin only.',
+      operationId: 'createSportLeagueSeason',
+      params: SPORT_LEAGUE_PARAMS,
+      body: schemaRef('CreateSportLeagueSeasonRequest'),
+      response: { 201: schemaRef('CreatedSportLeagueSeasonResponse'), ...errors(400, 401, 403, 404, 409, 422) },
+    },
+    handler: handler.createSeason,
   });
 
   fastify.get('/:sportLeagueId/events/overview', {
