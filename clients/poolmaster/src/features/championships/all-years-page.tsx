@@ -1,6 +1,6 @@
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { useEffect, useMemo } from 'react';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { useParams } from 'react-router';
 import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
 import {
@@ -56,7 +56,7 @@ export function AllYearsPage() {
     }
   }, [leagueCode, leagueQuery.error, leagueQuery.isError, logger]);
 
-  const leagueContext = useLeagueContextGuard(leagueQuery, { loadingBody: 'Loading league history...' });
+  const leagueContext = useLeagueContextGuard(leagueQuery, { loadingBody: displayString('page.championships.allYearsLoadingLeagueHistory') });
   if (leagueContext.state === 'blocked') {
     return leagueContext.element;
   }
@@ -67,23 +67,23 @@ export function AllYearsPage() {
 
   return (
     <section className="space-y-6" data-testid="all-years-page">
-      <ChampionshipsHeader currentYear={calendarQuery.data?.currentYear ?? null} leagueCode={leagueCode} tab="allYears" title="All years" />
+      <ChampionshipsHeader currentYear={calendarQuery.data?.currentYear ?? null} leagueCode={leagueCode} tab="allYears" title={displayString('page.championships.allYearsAllYears')} />
       {!hasSummary ? (
         <>
           <PlanLockedNotice feature={PlanFeature.ALL_TIME_SUMMARY} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />
           {recordBook}
         </>
       ) : summaryQuery.isError ? (
-        <ErrorState body="We couldn't load the league's history." onRetry={() => void summaryQuery.refetch()} testId="all-years-error" />
+        <ErrorState body={displayString('page.championships.allYearsWeCouldnT')} onRetry={() => void summaryQuery.refetch()} testId="all-years-error" />
       ) : !summaryQuery.data ? (
-        <LoadingState body="Loading league history..." />
+        <LoadingState body={displayString('page.championships.allYearsLoadingLeagueHistory')} />
       ) : (
         <>
           <MetricGrid>
             {summaryQuery.data.tiles.map((tile) => (
               <div data-testid={`all-years-tile-${tile.tile}`} key={tile.tile}>
                 <MetricTile
-                  helperText={tile.squads.length ? joinNames(tile.squads.map((squad) => squad.squadName)) : 'Nobody yet'}
+                  helperText={tile.squads.length ? joinNames(tile.squads.map((squad) => squad.squadName)) : displayString('page.championships.allYearsNobodyYet')}
                   label={enumLabel('SummaryTile', tile.tile)}
                   value={tile.count}
                 />
@@ -97,7 +97,7 @@ export function AllYearsPage() {
             <div className="space-y-5" data-testid="all-years-list">
               {years.map((year) => (
                 <SectionCard
-                  footer={{ label: 'Championship', testId: `all-years-year-link-${year.year}`, to: buildLeagueChampionshipsPath(leagueCode, year.year) }}
+                  footer={{ label: displayString('page.championships.yearChampionship'), testId: `all-years-year-link-${year.year}`, to: buildLeagueChampionshipsPath(leagueCode, year.year) }}
                   key={year.year}
                   testId={`all-years-year-${year.year}`}
                   title={historyYearTitle(year)}
@@ -116,14 +116,14 @@ export function AllYearsPage() {
                       ))}
                     </SectionRows>
                   ) : (
-                    <SectionEmpty>No cups this year.</SectionEmpty>
+                    <SectionEmpty>{displayString('page.championships.allYearsNoCupsThis')}</SectionEmpty>
                   )}
                 </SectionCard>
               ))}
             </div>
           ) : (
-            <SectionCard help="Each year's champions show here once contests go final." title="Every year">
-              <SectionEmpty testId="all-years-empty">Nothing has counted yet.</SectionEmpty>
+            <SectionCard help={displayString('page.championships.allYearsEachYearS')} title={displayString('page.championships.allYearsEveryYear')}>
+              <SectionEmpty testId="all-years-empty">{displayString('page.championships.allYearsNothingHasCounted')}</SectionEmpty>
             </SectionCard>
           )}
         </>

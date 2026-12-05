@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useNavigate } from 'react-router';
 import { type SquadDto, deleteLeagueSquad, inactivateLeagueSquad } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
@@ -32,7 +33,7 @@ export function useMyTeamLifecycle({
     mutationFn: async () => {
       const squadId = selectedTeam?.id;
       if (!squadId) {
-        throw new Error('There is nothing to inactivate yet.');
+        throw new Error(displayString('page.teams.lifecycleNothingToInactivate'));
       }
 
       const response = await inactivateLeagueSquad({
@@ -48,8 +49,8 @@ export function useMyTeamLifecycle({
     onSuccess: (team) => {
       setActiveDialog(null);
       showToast({
-        title: `${team.name} is now inactive`,
-        description: 'Its owners were removed from this league.',
+        title: displayString('page.teams.lifecycleNowInactive', { team: team.name }),
+        description: displayString('page.teams.lifecycleOwnersRemoved'),
         tone: 'success',
       });
       resetOwnerForms();
@@ -69,7 +70,7 @@ export function useMyTeamLifecycle({
     mutationFn: async () => {
       const squadId = selectedTeam?.id;
       if (!squadId) {
-        throw new Error('There is nothing to delete yet.');
+        throw new Error(displayString('page.teams.lifecycleNothingToDelete'));
       }
 
       const response = await deleteLeagueSquad({

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { QueryKey } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
 import { InviteType } from '@poolmaster/shared/domain';
@@ -61,9 +62,9 @@ export function InvitesPageWaitingInvitesSection({
           invitation,
           isEmail,
           isExpired: isExpiredInvitation(invitation),
-          label: isEmail ? invitation.email ?? '' : 'Join link',
+          label: isEmail ? invitation.email ?? '' : displayString('page.teams.invitePeopleJoinLink'),
           link: buildInviteUrl(invitation.inviteCode),
-          sentBy: inviter ? inviter.user.name : 'A former member',
+          sentBy: inviter ? inviter.user.name : displayString('page.teams.waitingInvitesAFormerMember'),
         };
       }),
     [invitations, membersByUserId],
@@ -78,7 +79,7 @@ export function InvitesPageWaitingInvitesSection({
     {
       id: 'invited',
       meta: { type: { kind: 'text' } },
-      header: 'Invited',
+      header: displayString('page.teams.waitingInvitesInvited'),
       accessorFn: (row) => row.label,
       cell: ({ row }) => {
         const { invitation, isEmail, label } = row.original;
@@ -86,7 +87,7 @@ export function InvitesPageWaitingInvitesSection({
           <div className="min-w-0 space-y-1">
             <Text as="div" size="inherit" variant="strong">{label}</Text>
             {isEmail ? null : (
-              <Text as="div" variant="caption">{String(invitation.currentUses)} joined</Text>
+              <Text as="div" variant="caption">{displayString('page.teams.waitingJoined', { n: invitation.currentUses })}</Text>
             )}
             {invitation.emailStatus ? (
               <Text
@@ -104,19 +105,19 @@ export function InvitesPageWaitingInvitesSection({
     },
     {
       id: 'status',
-      header: 'Status',
+      header: displayString('page.teams.waitingInvitesStatus'),
       enableSorting: false,
       enableGlobalFilter: false,
       cell: ({ row }) => (
         <StatusBadge data-testid={`league-invitation-status-${row.original.invitation.id}`} tone={row.original.isExpired ? 'neutral' : 'active'}>
-          {row.original.isExpired ? 'Expired' : 'Pending'}
+          {row.original.isExpired ? displayString('page.teams.waitingInvitesExpired') : displayString('page.teams.waitingInvitesPending')}
         </StatusBadge>
       ),
     },
     {
       id: 'sentBy',
       meta: { type: { kind: 'text' } },
-      header: 'Sent by',
+      header: displayString('page.teams.waitingInvitesSentBy'),
       enableGlobalFilter: false,
       accessorFn: (row) => row.sentBy,
       cell: ({ row }) => (
@@ -130,7 +131,7 @@ export function InvitesPageWaitingInvitesSection({
     },
     {
       id: 'expires',
-      header: 'Expires',
+      header: displayString('page.teams.waitingInvitesExpires'),
       enableGlobalFilter: false,
       accessorFn: (row) => row.invitation.expiresAt ?? '',
       meta: { type: { kind: 'date', direction: 'future', blank: 'Never' } },
@@ -140,22 +141,22 @@ export function InvitesPageWaitingInvitesSection({
   return (
     <SectionCard
       bare
-      help="Accepted invites leave this list; the new member shows on Members."
+      help={displayString('page.teams.waitingInvitesAcceptedInvitesLeave')}
       testId="league-waiting-invites"
-      title="Waiting on an answer"
+      title={displayString('page.teams.waitingInvitesWaitingOnAn')}
     >
       {isLoading ? (
-        <LoadingState body="Loading invites..." rows={2} size="plain" testId="league-invitations-loading" />
+        <LoadingState body={displayString('page.teams.waitingInvitesLoadingInvites')} rows={2} size="plain" testId="league-invitations-loading" />
       ) : isError ? (
-        <ErrorState body="We couldn't load pending invites right now." onRetry={onRetry} size="plain" testId="league-invitations-error" />
+        <ErrorState body={displayString('page.teams.waitingInvitesWeCouldnT')} onRetry={onRetry} size="plain" testId="league-invitations-error" />
       ) : (
         <DataGrid
           urlKey="invites"
           columns={columns}
           data={visibleRows}
           emptyMessage={rows.length
-            ? (filter === 'expired' ? 'No expired invites.' : 'No pending invites.')
-            : 'No invites are waiting on an answer.'}
+            ? (filter === 'expired' ? displayString('page.teams.waitingInvitesNoExpiredInvites') : displayString('page.teams.waitingInvitesNoPendingInvites'))
+            : displayString('page.teams.waitingInvitesNoInvitesAre')}
           getRowId={(row) => row.invitation.id}
           rowActions={(row) => (
             <InvitesPageRowActions
@@ -166,19 +167,19 @@ export function InvitesPageWaitingInvitesSection({
             />
           )}
           rowTestId={(row) => `league-invitation-${row.invitation.id}`}
-          search={{ label: 'Find an email', testId: 'league-invites-search' }}
+          search={{ label: displayString('page.teams.waitingInvitesFindAnEmail'), testId: 'league-invites-search' }}
           showColumnFilters={false}
           tableTestId="league-invitations-table"
           views={{
-            label: 'Invites to show',
+            label: displayString('page.teams.waitingInvitesInvitesToShow'),
             onChange: (value) => {
               if (isInviteFilter(value)) {
                 setFilter(value);
               }
             },
             options: [
-              { count: rows.length - expiredCount, label: 'Pending', testId: 'league-invites-pending', value: 'pending' },
-              { count: expiredCount, label: 'Expired', testId: 'league-invites-expired', value: 'expired' },
+              { count: rows.length - expiredCount, label: displayString('page.teams.waitingInvitesPending'), testId: 'league-invites-pending', value: 'pending' },
+              { count: expiredCount, label: displayString('page.teams.waitingInvitesExpired'), testId: 'league-invites-expired', value: 'expired' },
             ],
             value: filter,
           }}

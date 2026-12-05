@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useMemo, useState } from 'react';
 import type { SquadDto } from '@/lib/api';
 import { buildLeagueChampionshipsPath, buildLeagueCupSquadPath } from '@/features/leagues/league-routing';
@@ -41,13 +42,13 @@ export function SquadYearSection({
   return (
     <div className="space-y-4" data-testid="squad-year">
       {squadYearQuery.isError ? (
-        <ErrorState body="We couldn't load this team's year." onRetry={() => void squadYearQuery.refetch()} testId="squad-year-error" />
+        <ErrorState body={displayString('page.championships.yearWeCouldnT')} onRetry={() => void squadYearQuery.refetch()} testId="squad-year-error" />
       ) : !squadYearQuery.data ? (
-        <LoadingState body="Loading this team's year..." />
+        <LoadingState body={displayString('page.championships.historyLoadingThisTeam')} />
       ) : (
         <>
           {championship ? (
-            <SectionCard headingLevel={3} title="Championship">
+            <SectionCard headingLevel={3} title={displayString('page.championships.yearChampionship')}>
               <SectionRows>
                 <SectionRow
                   facts={<span data-testid="squad-year-championship-standing">{describeSquadChampionship(championship, locale)}</span>}
@@ -61,7 +62,7 @@ export function SquadYearSection({
                 <MetricGrid className="grid-cols-3 sm:grid-cols-6">
                   {SQUAD_MEDAL_TILES.map((tile) => (
                     <div data-testid={`squad-year-tile-${tile.key}`} key={tile.key}>
-                      <MetricTile label={tile.label} value={tile.count(championship.standing)} />
+                      <MetricTile label={tile.label()} value={tile.count(championship.standing)} />
                     </div>
                   ))}
                 </MetricGrid>
@@ -80,7 +81,7 @@ export function SquadYearSection({
           ) : null}
 
           {cups.length ? (
-            <SectionCard headingLevel={3} title="Cups">
+            <SectionCard headingLevel={3} title={displayString('page.championships.yearCups')}>
               <SectionRows testId="squad-year-cups">
                 {cups.map((cup) => (
                   <SectionRow
@@ -103,18 +104,18 @@ export function SquadYearSection({
         titleTestId="squad-year-contests-heading"
         trailing={place === null ? null : (
           <Button data-testid="squad-year-contests-clear" onClick={() => setPlace(null)} size="sm" type="button" variant="subtle">
-            Show every contest
+            {displayString('page.championships.yearShowEveryContest')}
           </Button>
         )}
       >
         {contestsQuery.isError ? (
-          <ErrorState body="We couldn't load this team's contests." onRetry={() => void contestsQuery.refetch()} size="inline" testId="squad-year-contests-error" />
+          <ErrorState body={displayString('page.championships.yearWeCouldnT2')} onRetry={() => void contestsQuery.refetch()} size="inline" testId="squad-year-contests-error" />
         ) : !contestsQuery.data ? (
-          <LoadingState rows={3} body="Loading this team's contests..." size="inline" />
+          <LoadingState rows={3} body={displayString('page.championships.yearLoadingThisTeam')} size="inline" />
         ) : (
           <ChampionshipContestList
             contests={contestsQuery.data}
-            emptyBody={isOver ? `${squad.name} didn't place in a counted contest in ${year}.` : `${squad.name} hasn't placed in a counted contest in ${year} yet.`}
+            emptyBody={isOver ? displayString('page.championships.yearNotPlaced', { team: squad.name, year }) : displayString('page.championships.yearNotPlacedYet', { team: squad.name, year })}
             leagueCode={leagueCode}
             testIdPrefix="squad-year-contest"
           />

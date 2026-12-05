@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ContestEntryStatus, ContestStatus } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { ContestDto, ContestEntryDto, ContestEntryPlaceDto } from '@/lib/api';
 import { entryCurrentSlotStatus } from '@/features/contests/contest-events';
 import { areContestEntriesOpen } from '@/features/contests/contest-status';
@@ -36,11 +36,11 @@ export function YourEntriesSection({ leagueCode, leagueId, now }: { leagueCode: 
   const contests = orderCurrentContests(contestsQuery.data ?? [], { showDrafts: false });
 
   return (
-    <SectionCard testId="my-team-your-entries" title="Your entries">
+    <SectionCard testId="my-team-your-entries" title={displayString('page.teams.yourEntriesYourEntries')}>
       {contestsQuery.isError || myEntries.isError ? (
-        <ErrorState body="We couldn't load your entries." onRetry={() => void contestsQuery.refetch()} size="inline" testId="my-team-your-entries-error" />
+        <ErrorState body={displayString('page.teams.yourEntriesWeCouldnT')} onRetry={() => void contestsQuery.refetch()} size="inline" testId="my-team-your-entries-error" />
       ) : contestsQuery.isLoading || myEntries.isLoading ? (
-        <LoadingState body="Loading your entries..." rows={2} size="inline" />
+        <LoadingState body={displayString('page.teams.yourEntriesLoadingYourEntries')} rows={2} size="inline" />
       ) : (
         <EntryRows
           contests={contests}
@@ -70,7 +70,7 @@ function EntryRows({
   const { locale } = useDisplayPreferences();
   const rows = contests.flatMap((contest) => (entriesByContestId.get(contest.id) ?? []).map((entry) => ({ contest, entry })));
   if (!rows.length) {
-    return <SectionEmpty testId="my-team-your-entries-none">You have no entries in a current contest.</SectionEmpty>;
+    return <SectionEmpty testId="my-team-your-entries-none">{displayString('page.teams.yourEntriesYouHaveNo')}</SectionEmpty>;
   }
 
   return (
@@ -83,9 +83,9 @@ function EntryRows({
         const place = placeByEntryId.get(entry.id);
         let facts: ReactNode;
         if (contest.status === ContestStatus.ACTIVE) {
-          facts = place ? `Live · ${formatPlace(place)} of ${formatNumber(contest.entryCount ?? 0, locale)}` : 'Live';
+          facts = place ? displayString('page.teams.entriesLivePlace', { place: formatPlace(place), n: formatNumber(contest.entryCount ?? 0, locale) }) : displayString('page.teams.yourEntriesLive');
         } else if (isOpen && startsAt) {
-          facts = <>{enumLabel('ContestEntryStatus', status)} · closes <DateDisplay timeStyle={null} tone="inherit" value={startsAt} /></>;
+          facts = <>{enumLabel('ContestEntryStatus', status)} · {displayString('page.teams.entriesCloses')} <DateDisplay timeStyle={null} tone="inherit" value={startsAt} /></>;
         } else {
           facts = enumLabel('ContestEntryStatus', status);
         }
@@ -93,7 +93,7 @@ function EntryRows({
           <SectionRow
             actions={isOpen ? (
               <LinkButton data-testid={`${testId}-edit-picks`} size="sm" to={buildLeagueContestEntryPath(leagueCode, contest.id, entry.id)}>
-                {status === ContestEntryStatus.SUBMITTED ? 'Edit picks' : 'Finish your picks'}
+                {status === ContestEntryStatus.SUBMITTED ? displayString('page.teams.yourEntriesEditPicks') : displayString('page.teams.yourEntriesFinishYourPicks')}
               </LinkButton>
             ) : undefined}
             facts={<span data-testid={`${testId}-status`}>{facts}</span>}

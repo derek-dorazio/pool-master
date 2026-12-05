@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { cn, formatCupPoints, Text, useDisplayPreferences } from '@/features/shared/ui';
 import type { RaceSeries } from './cup-view';
 
@@ -28,7 +29,7 @@ export function CupRaceChart({ focusSquadId, series }: { focusSquadId: string | 
   const { locale } = useDisplayPreferences();
   const steps = Math.max(0, ...series.map((line) => line.points.length - 1));
   if (steps === 0) {
-    return <Text as="p" variant="meta">The chart starts once a contest has counted.</Text>;
+    return <Text as="p" variant="meta">{displayString('page.championships.cupRaceTheChartStarts')}</Text>;
   }
   const max = Math.max(1, ...series.flatMap((line) => line.points));
   const summary = series
@@ -38,7 +39,7 @@ export function CupRaceChart({ focusSquadId, series }: { focusSquadId: string | 
   return (
     <figure className="space-y-3" data-testid="cup-race-chart">
       <svg
-        aria-label={`Points after each counted contest. ${summary}.`}
+        aria-label={displayString('page.championships.chartLabel', { summary })}
         className="h-auto w-full"
         role="img"
         viewBox={`0 0 ${WIDTH} ${HEIGHT}`}

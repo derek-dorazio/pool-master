@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useState } from 'react';
 import { useParams } from 'react-router';
 import {
@@ -7,23 +8,19 @@ import {
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import {
   Button,
-  EmptyState,
-  ErrorState,
   LinkButton,
-  LoadingState,
   Notice,
   PageHeader,
-  PendingPage,
   SectionCard,
   SectionRow,
   SectionRows,
 } from '@/features/shared/ui';
-import { hasErrorCode } from '@/lib/errors';
 import { MyTeamLifecycleDialogs, MyTeamLifecycleNotices } from './my-team-lifecycle';
 import { TeamAvatar } from './team-avatar';
 import type { ActiveTeamDialog } from './my-team-shared';
 import { formatOwnerCount } from './team-directory';
 import { getTeamIconOption } from './team-icon-catalog';
+import { teamLoadState } from './team-load-state';
 import { useLeagueSquadQuery } from './use-league-squad-query';
 import { useMyTeamLifecycle } from './use-my-team-lifecycle';
 import { TeamOwnersSection } from './team-owners-section';
@@ -53,21 +50,9 @@ export function ManageTeamPage() {
   if (!league) {
     return null;
   }
-  if (teamQuery.isLoading) {
-    return <PendingPage spacing={8} testId="manage-team-pending"><LoadingState body="Loading this member..." testId="manage-team-loading" /></PendingPage>;
-  }
-  if (teamQuery.isError && !hasErrorCode(teamQuery.error, 'SQUAD_NOT_FOUND')) {
-    return <PendingPage spacing={8} testId="manage-team-pending"><ErrorState body="We couldn't load this member." onRetry={() => void teamQuery.refetch()} title="Member unavailable" /></PendingPage>;
-  }
-  if (!team) {
-    return (
-      <EmptyState
-        action={<LinkButton to={teamsPath} variant="secondary">All members</LinkButton>}
-        body="They may have left or been removed."
-        testId="manage-team-not-found"
-        title="This member isn't in this league"
-      />
-    );
+  const loadState = teamLoadState({ allMembersPath: teamsPath, query: teamQuery, testId: 'manage-team' });
+  if (loadState || !team) {
+    return loadState;
   }
 
   const isInactiveLeague = !league.isActive;
@@ -78,19 +63,19 @@ export function ManageTeamPage() {
   return (
     <section className="space-y-8" data-testid="manage-team-page">
       <PageHeader
-        avatar={<TeamAvatar iconKey={team.iconKey} label={`${team.name} icon`} size="md" />}
-        meta={`${formatOwnerCount(team)} · ${isInactiveTeam ? 'Inactive' : 'Active'}`}
+        avatar={<TeamAvatar iconKey={team.iconKey} label={displayString('page.teams.teamIcon', { team: team.name })} size="md" />}
+        meta={`${formatOwnerCount(team)} · ${isInactiveTeam ? displayString('page.teams.teamNameInactive') : displayString('page.teams.manageTeamActive')}`}
         title={team.name}
         testId="manage-team-identity"
       />
 
       {isInactiveLeague ? (
         <Notice data-testid="manage-team-league-inactive" tone="warning">
-          This league is inactive, so this page is read-only.
+          {displayString('page.teams.manageTeamThisLeagueIs')}
         </Notice>
       ) : isInactiveTeam ? (
         <Notice data-testid="manage-team-inactive" tone="warning">
-          {team.name} is inactive. Inviting a former owner back restores it.
+          {displayString('page.teams.manageTeamInactive', { team: team.name })}
         </Notice>
       ) : null}
 
@@ -103,11 +88,11 @@ export function ManageTeamPage() {
             to={buildLeagueAdminTeamEditPath(leagueCode, team.id)}
             variant="secondary"
           >
-            Edit
+            {displayString('page.teams.manageTeamEdit')}
           </LinkButton>
         )}
         testId="manage-team-general"
-        title="Name and icon"
+        title={displayString('page.teams.manageTeamNameAndIcon')}
       >
         <SectionRows>
           <SectionRow layout="setting" name="Name" value={team.name} />
@@ -140,13 +125,13 @@ export function ManageTeamPage() {
                   onClick={() => setActiveDialog('delete')}
                   variant="danger"
                 >
-                  Delete {team.name}
+                  {displayString('page.teams.manageTeamDelete', { team: team.name })}
                 </Button>
               )}
               facts={viewer.isRootAdmin
-                ? `Removes ${team.name} for good.`
-                : `Only a root admin can delete ${team.name}.`}
-              name={`Delete ${team.name}`}
+                ? displayString('page.teams.manageTeamRemovesForGood', { team: team.name })
+                : displayString('page.teams.manageTeamOnlyRootDeletes', { team: team.name })}
+              name={displayString('page.teams.manageTeamDelete', { team: team.name })}
             />
           ) : (
             <SectionRow
@@ -158,10 +143,10 @@ export function ManageTeamPage() {
                   onClick={() => setActiveDialog('inactivate')}
                   variant="danger"
                 >
-                  Inactivate {team.name}
+                  {displayString('page.teams.manageTeamInactivate', { team: team.name })}
                 </Button>
               )}
-              facts="Its owners leave the league. Their accounts and other leagues are untouched."
+              facts={displayString('page.teams.manageTeamInactivateFacts')}
               name={`Inactivate ${team.name}`}
             />
           )}

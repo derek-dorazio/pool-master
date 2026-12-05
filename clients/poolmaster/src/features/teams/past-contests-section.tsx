@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useSearchParams } from 'react-router';
 import { ChampionshipContestList } from '@/features/championships/championship-contest-list';
 import { SquadFinishShown } from '@/features/championships/championship-view';
@@ -55,27 +56,27 @@ export function PastContestsSection({
 
   return (
     <SectionCard
-      footer={showAll || !hasMore ? undefined : { label: 'All', testId: 'my-team-past-contests-all', to: buildLeagueTeamPastContestsPath(leagueCode) }}
+      footer={showAll || !hasMore ? undefined : { label: displayString('page.teams.pastContestsAll'), testId: 'my-team-past-contests-all', to: buildLeagueTeamPastContestsPath(leagueCode) }}
       testId="my-team-past-contests"
-      title="Past contests"
+      title={displayString('page.teams.pastContestsPastContests')}
       trailing={showAll && year !== null && years.length > 1 ? (
         <YearPicker onChange={chooseYear} testId="my-team-past-contests-year" value={year} years={years} />
       ) : null}
     >
       {yearsQuery.isError ? (
-        <ErrorState body="We couldn't load your past contests." onRetry={() => void yearsQuery.refetch()} size="inline" testId="my-team-past-contests-error" />
+        <ErrorState body={displayString('page.teams.pastContestsWeCouldnT')} onRetry={() => void yearsQuery.refetch()} size="inline" testId="my-team-past-contests-error" />
       ) : yearsQuery.isLoading ? (
-        <LoadingState body="Loading your past contests..." rows={3} size="inline" />
+        <LoadingState body={displayString('page.teams.pastContestsLoadingYourPast')} rows={3} size="inline" />
       ) : year === null ? (
-        <SectionEmpty testId="my-team-past-contests-none">No finished contests yet.</SectionEmpty>
+        <SectionEmpty testId="my-team-past-contests-none">{displayString('page.teams.pastContestsNoFinishedContests')}</SectionEmpty>
       ) : resultsQuery.isError ? (
-        <ErrorState body={`We couldn't load the contests finished in ${String(year)}.`} onRetry={() => void resultsQuery.refetch()} size="inline" testId="my-team-past-contests-error" />
+        <ErrorState body={displayString('page.teams.pastLoadYearFailed', { year })} onRetry={() => void resultsQuery.refetch()} size="inline" testId="my-team-past-contests-error" />
       ) : !resultsQuery.data ? (
-        <LoadingState body="Loading your past contests..." rows={3} size="inline" />
+        <LoadingState body={displayString('page.teams.pastContestsLoadingYourPast')} rows={3} size="inline" />
       ) : (
         <ChampionshipContestList
           contests={shown}
-          emptyBody={`Your team didn't enter a contest in ${String(year)}.`}
+          emptyBody={displayString('page.teams.pastNoneInYear', { year })}
           finishShown={SquadFinishShown.PLACE}
           focusContestId={searchParams.get(PAST_CONTESTS_PARAMS.focus)}
           leagueCode={leagueCode}

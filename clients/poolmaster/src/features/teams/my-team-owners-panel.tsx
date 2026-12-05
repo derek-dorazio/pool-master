@@ -1,10 +1,10 @@
 import { InvitationState, LeagueRole } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { SquadDto, TeamOwnerInvitationDto } from '@/lib/api';
 import { Notice, Button, Heading, Input, StatusBadge, Text, Tile } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { TeamOwnerActionMenu } from './team-owner-action-menu';
-import { type TeamMember, TEAM_PAGE_FALLBACK_ERROR } from './my-team-shared';
+import { type TeamMember, teamPageFallbackError } from './my-team-shared';
 import type { MyTeamOwners } from './use-my-team-owners';
 
 /** Co-owner invites, the active owner list, pending invites, and replace owner. */
@@ -48,17 +48,17 @@ export function MyTeamOwnersPanel({
   return (
     <div className="space-y-5" data-testid="my-team-owners-panel">
       <Tile>
-        <Heading level={4} variant="label">Add co-owner</Heading>
+        <Heading level={4} variant="label">{displayString('page.teams.ownersAddCoOwner')}</Heading>
         <Text as="p" className="mt-2" variant="meta">
-          Invite another person to co-own {selectedTeam.name}. People already in this league can&apos;t be invited.
+          {displayString('page.teams.ownersAddIntro', { team: selectedTeam.name })}
         </Text>
         <div className="mt-4 flex gap-3">
           <Input
-            aria-label="Co-owner email"
+            aria-label={displayString('page.teams.ownersCoOwnerEmail')}
             data-testid="my-team-owner-email"
             disabled={isInactiveLeague || isInactiveTeam || isBusy}
             onChange={(event) => setCoOwnerEmail(event.target.value)}
-            placeholder="owner@example.com"
+            placeholder={displayString('page.teams.ownersOwnerExampleCom')}
             type="email"
             value={coOwnerEmail}
           />
@@ -68,18 +68,18 @@ export function MyTeamOwnersPanel({
             onClick={() =>
               void createOwnerInvitationMutation.mutateAsync(coOwnerEmail.trim()).catch(() => undefined)}
           >
-            Invite
+            {displayString('page.teams.ownersInvite')}
           </Button>
         </div>
         {createOwnerInvitationMutation.isError ? (
-          <Notice className="mt-3" tone="danger">{extractErrorMessage(createOwnerInvitationMutation.error, { fallback: TEAM_PAGE_FALLBACK_ERROR })}</Notice>
+          <Notice className="mt-3" tone="danger">{extractErrorMessage(createOwnerInvitationMutation.error, { fallback: teamPageFallbackError() })}</Notice>
         ) : null}
       </Tile>
 
       <div className="space-y-3">
         {activeMembers.length === 0 ? (
           <Text as="p" variant="meta">
-            {selectedTeam.name} does not have any active owners yet.
+            {displayString('page.teams.ownersNoActive', { team: selectedTeam.name })}
           </Text>
         ) : (
           activeMembers.map((member: TeamMember) => (
@@ -93,10 +93,10 @@ export function MyTeamOwnersPanel({
                   <Text data-testid={`my-team-member-name-${member.userId}`} size="inherit" variant="strong">
                     {member.user.name}
                   </Text>
-                  <StatusBadge>Active owner</StatusBadge>
+                  <StatusBadge>{displayString('page.teams.ownersActiveOwner')}</StatusBadge>
                   {member.leagueRole ? (
                     <StatusBadge>
-                      {member.leagueRole === LeagueRole.COMMISSIONER ? 'Commissioner' : 'Member'}
+                      {member.leagueRole === LeagueRole.COMMISSIONER ? displayString('page.teams.manageTeamsCommissioner') : displayString('page.teams.ownersMember')}
                     </StatusBadge>
                   ) : null}
                 </div>
@@ -123,7 +123,7 @@ export function MyTeamOwnersPanel({
                     size="sm"
                     variant="secondary"
                   >
-                    Replace owner
+                    {displayString('page.teams.ownersReplaceOwner')}
                   </Button>
                 ) : null}
               </div>
@@ -134,7 +134,7 @@ export function MyTeamOwnersPanel({
 
       {teamOwnerInvitations.length ? (
         <Tile>
-          <Heading level={4} variant="label">Pending owner invites</Heading>
+          <Heading level={4} variant="label">{displayString('page.teams.ownersPendingOwnerInvites')}</Heading>
           <div className="mt-4 space-y-3">
             {teamOwnerInvitations.map((invitation) => (
               <Tile
@@ -146,7 +146,7 @@ export function MyTeamOwnersPanel({
                   <Text as="div" size="inherit" variant="strong">{invitation.email}</Text>
                   <Text as="div" variant="meta">
                     {enumLabel('InvitationState', invitation.status)}
-                    {invitation.replacementForUserId ? ' · Replacement invite' : ''}
+                    {invitation.replacementForUserId ? displayString('page.teams.ownersReplacementInvite') : ''}
                   </Text>
                 </div>
                 {invitation.status === InvitationState.PENDING ? (
@@ -158,7 +158,7 @@ export function MyTeamOwnersPanel({
                     size="sm"
                     variant="secondary"
                   >
-                    Revoke
+                    {displayString('page.teams.ownersRevoke')}
                   </Button>
                 ) : null}
               </Tile>
@@ -169,17 +169,17 @@ export function MyTeamOwnersPanel({
 
       {replaceTargetUserId ? (
         <Tile>
-          <Heading level={4} variant="label">Replace owner</Heading>
+          <Heading level={4} variant="label">{displayString('page.teams.ownersReplaceOwner')}</Heading>
           <Text as="p" className="mt-2" variant="meta">
-            Replacing an owner removes them from {selectedTeam.name} and the league, and invites the replacement email to take their place.
+            {displayString('page.teams.ownersReplaceIntro', { team: selectedTeam.name })}
           </Text>
           <div className="mt-4 flex gap-3">
             <Input
-              aria-label="Replacement owner email"
+              aria-label={displayString('page.teams.ownersReplacementOwnerEmail')}
               data-testid="my-team-replace-email"
               disabled={isInactiveLeague || isInactiveTeam || isBusy}
               onChange={(event) => setReplaceEmail(event.target.value)}
-              placeholder="replacement@example.com"
+              placeholder={displayString('page.teams.ownersReplacementExampleCom')}
               type="email"
               value={replaceEmail}
             />
@@ -192,7 +192,7 @@ export function MyTeamOwnersPanel({
                   email: replaceEmail.trim(),
                 }).catch(() => undefined)}
             >
-              Replace
+              {displayString('page.teams.ownersReplace')}
             </Button>
             <Button
               data-testid="my-team-replace-cancel"
@@ -202,17 +202,17 @@ export function MyTeamOwnersPanel({
               }}
               variant="secondary"
             >
-              Cancel
+              {displayString('page.teams.ownersCancel')}
             </Button>
           </div>
           {replaceOwnerMutation.isError ? (
-            <Notice className="mt-3" tone="danger">{extractErrorMessage(replaceOwnerMutation.error, { fallback: TEAM_PAGE_FALLBACK_ERROR })}</Notice>
+            <Notice className="mt-3" tone="danger">{extractErrorMessage(replaceOwnerMutation.error, { fallback: teamPageFallbackError() })}</Notice>
           ) : null}
         </Tile>
       ) : null}
 
       {revokeOwnerInvitationMutation.isError ? (
-        <Notice tone="danger">{extractErrorMessage(revokeOwnerInvitationMutation.error, { fallback: TEAM_PAGE_FALLBACK_ERROR })}</Notice>
+        <Notice tone="danger">{extractErrorMessage(revokeOwnerInvitationMutation.error, { fallback: teamPageFallbackError() })}</Notice>
       ) : null}
     </div>
   );
