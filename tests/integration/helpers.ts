@@ -28,6 +28,7 @@ import { describeUnindexedScans, indexCheck } from './index-check';
 // Plugins and modules from core-api
 import { healthPlugin } from '../../packages/core-api/src/plugins/health';
 import { authGuard } from '../../packages/core-api/src/plugins/auth-guard';
+import { rootAdminRateLimitPlugin } from '../../packages/core-api/src/plugins/root-admin-rate-limit';
 import { etagPlugin } from '../../packages/core-api/src/plugins/etag-support';
 import { requestReadMemo } from '../../packages/core-api/src/plugins/request-read-memo';
 import { requestJobStart } from '../../packages/core-api/src/plugins/request-job-start';
@@ -421,6 +422,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(healthPlugin);
   testApp.register(etagPlugin);
   testApp.register(authGuard);
+  testApp.register(rootAdminRateLimitPlugin);
   testApp.setErrorHandler(globalErrorHandler);
 
   // The ingestion, platform and mail services index.ts builds, without the background scheduler.

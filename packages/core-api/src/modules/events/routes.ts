@@ -14,9 +14,7 @@ import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-l
 import { PrismaProviderSyncFindingRepository } from '../../adapters/prisma-provider-sync-finding-repository';
 import { SeasonSlotGamesService } from './season-slot-games-service';
 import { SeasonSlotWindowService } from './season-slot-window-service';
-import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
-import type { ApiErrorCode } from '@poolmaster/shared/dto/api-error-codes';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
@@ -92,30 +90,8 @@ const ROUND_PARAMS = {
 };
 const NO_CONTENT = { 204: { type: 'null' } };
 
-/**
- * Reads one address may make a minute on each root-admin-only event read (#1889). The Event page
- * makes a handful; a script hammering a route does not stay inside it. Per process, as the other
- * per-address limits.
- */
-export const EVENT_ADMIN_READS_PER_MINUTE = 120;
-const ADMIN_READ_LIMIT = { rateLimit: { max: EVENT_ADMIN_READS_PER_MINUTE, timeWindow: 60_000 } };
-
-/** An address over its reads for the minute on a root-admin-only event read. */
-export class EventAdminRateLimitError extends Error {
-  readonly statusCode = 429;
-  readonly code: ApiErrorCode = 'EVENT_ADMIN_RATE_LIMITED';
-
-  constructor() {
-    super('Too many event reads from this address; try again in a minute.');
-    this.name = 'EventAdminRateLimitError';
-  }
-}
-
-export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions): Promise<void> {
+export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  // Only the routes that ask for a limit get one (`config.rateLimit`); keyed by `request.ip`.
-  // Awaited, so its route hook is in place before the routes below are declared.
-  await fastify.register(rateLimit, { global: false, errorResponseBuilder: () => new EventAdminRateLimitError() });
 
   const prisma = getAppPrisma(fastify);
   const eventLifecycle = opts.eventLifecycleService;
@@ -292,13 +268,11 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
     schema: {
       tags: TAGS,
       summary: 'List the contests on a sport event',
-      description: 'Every customer contest run on the event, across every league, newest first and never paged, with its league, contest template, status and entry count. The root admin\'s Event page reads it; one read however many contests. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. '
-        + `More than ${EVENT_ADMIN_READS_PER_MINUTE} reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.`,
+      description: 'Every customer contest run on the event, across every league, newest first and never paged, with its league, contest template, status and entry count. The root admin\'s Event page reads it; one read however many contests. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event.',
       operationId: 'listEventContests',
       params: EVENT_PARAMS,
       response: { 200: schemaRef('SportEventContestListResponse'), ...errors(401, 403, 404, 429) },
     },
-    config: ADMIN_READ_LIMIT,
     handler: handler.listEventContests,
   });
 
@@ -310,12 +284,11 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       description: 'The root admin\'s Event page header and sync rows (#1889), by the League page\'s rules applied to one event: its field and scores syncs from its own latest runs, '
         + 'its sync health, its issues (SYNC, RELEASE), its release mode and date, the value its active field is ordered by for tiers and prices, '
         + 'and each field row\'s feed id and when a sync last saw it. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. '
-        + `404 EVENT_NOT_FOUND for an unknown event. More than ${EVENT_ADMIN_READS_PER_MINUTE} reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.`,
+        + '404 EVENT_NOT_FOUND for an unknown event.',
       operationId: 'getEventOverview',
       params: EVENT_PARAMS,
       response: { 200: schemaRef('SportEventOverviewResponse'), ...errors(401, 403, 404, 429) },
     },
-    config: ADMIN_READ_LIMIT,
     handler: handler.getEventOverview,
   });
 
@@ -329,13 +302,12 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
       description: 'The players of the event\'s field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event\'s Season. '
         + 'Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. '
         + 'With seasonSlotId, each row carries its tier in that slot\'s player set (#2054), the set a Clutch Card picks from. '
-        + `A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than ${EVENT_ADMIN_READS_PER_MINUTE} reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.`,
+        + 'A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event.',
       operationId: 'listEventPlayerField',
       params: EVENT_PARAMS,
       querystring: schemaRef('SportEventPlayerFieldQuery'),
       response: { 200: schemaRef('SportEventPlayerFieldListResponse'), ...errors(401, 403, 404, 429) },
     },
-    config: ADMIN_READ_LIMIT,
     handler: handler.listEventPlayerField,
   });
 

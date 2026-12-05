@@ -47,6 +47,7 @@ import { dirname, isAbsolute, relative, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { fileURLToPath } from 'node:url';
 import { createClient, createConfig, type Client } from '@poolmaster/shared/generated/hey-api/client';
+import { fetchWaitingOutRateLimit } from './rate-limited-fetch';
 import { getVersion, loginUser } from '@poolmaster/shared/generated/hey-api';
 import { formatLoadReport, LoadAction, LoadMode, type LoadRow, LoadSubject, withoutRepeatedRows } from './load-report';
 import { catchUpTestEvents, loadSportData, selectTestSeedEventsOnSite } from './seed-golf';
@@ -80,7 +81,8 @@ async function signIn(baseUrl: string, identifier: string, password: string): Pr
     throw new Error(`Sign-in as ${identifier} failed (HTTP ${status}).`);
   }
   const { accessToken } = login.data.tokens;
-  const client = createClient(createConfig({ baseUrl }));
+  // A 429 from the root admin rate limit waits and sends again (#1834).
+  const client = createClient(createConfig({ baseUrl, fetch: fetchWaitingOutRateLimit() }));
   client.interceptors.request.use((request: Request) => {
     request.headers.set('Authorization', `Bearer ${accessToken}`);
     return request;

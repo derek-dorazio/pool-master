@@ -13,7 +13,7 @@
  * runs afterwards and applies its own checks (the CSRF check on cookie sessions).
  */
 
-import type { FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { JobTrigger } from '@poolmaster/shared/domain';
 import { readRequestAccessToken, verifyAccessToken, type AuthUser } from '../plugins/auth-guard';
 import { actsAs } from '../plugins/request-job-start';
@@ -43,4 +43,17 @@ export async function requireRootAdmin(request: FastifyRequest, reply: FastifyRe
     'Rejected a root-admin route from a caller without the claim',
   );
   await sendError(reply, 403, 'ROOT_ADMIN_ACCESS_REQUIRED', 'Root-admin access is required');
+}
+
+/** The decorator `restrictToRootAdmin` sets on a module whose every route is root admin only. */
+export const ROOT_ADMIN_ONLY = 'rootAdminOnly';
+
+/**
+ * Guards every route of a module with `requireRootAdmin`, and marks the module so the root admin
+ * rate limit (`plugins/root-admin-rate-limit.ts`) limits each of them. Call it before the module
+ * declares a route.
+ */
+export function restrictToRootAdmin(fastify: FastifyInstance): void {
+  fastify.addHook('onRequest', requireRootAdmin);
+  fastify.decorate(ROOT_ADMIN_ONLY, true);
 }

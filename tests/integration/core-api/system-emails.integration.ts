@@ -13,7 +13,6 @@ import {
   type SystemEmailDto,
 } from '@poolmaster/shared/dto';
 import { EmailMessageStatus, EmailSkipReason, type EmailTemplateKey } from '@poolmaster/shared/domain';
-import { SYSTEM_EMAIL_REQUESTS_PER_MINUTE } from '../../../packages/core-api/src/modules/email';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
 import {
   cleanupTestData,
@@ -261,22 +260,4 @@ describe('POST send me a system email\'s latest send', () => {
 });
 
 describe('system email route rate limit', () => {
-  it('answers reads up to the minute\'s limit, then 429 SYSTEM_EMAIL_RATE_LIMITED for that address only', async () => {
-    const read = (remoteAddress: string) => getApp().inject({
-      method: 'GET',
-      url: '/api/v1/platform/emails/',
-      headers: rootAdmin.headers,
-      remoteAddress,
-    });
-
-    for (let index = 0; index < SYSTEM_EMAIL_REQUESTS_PER_MINUTE; index += 1) {
-      // A request at a time, as the page makes them.
-      expect((await read('10.0.3.7')).statusCode).toBe(200);
-    }
-
-    const over = await read('10.0.3.7');
-    expect(over.statusCode).toBe(429);
-    expect(ErrorEnvelopeSchema.parse(over.json())).toMatchObject({ error: { code: 'SYSTEM_EMAIL_RATE_LIMITED' } });
-    expect((await read('10.0.3.8')).statusCode).toBe(200);
-  });
 });
