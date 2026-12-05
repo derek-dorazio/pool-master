@@ -116,6 +116,18 @@ function DetailEditDemo() {
 /** Settings open as facts with Close and Edit; Edit swaps in the form with Cancel and Save. */
 export const DetailEdit: StoryObj = { render: () => <DetailEditDemo /> };
 
+/** An open dialog in view mode whose buttons do nothing: what the view-only stories share. */
+const VIEW_ONLY = {
+  mode: "view",
+  onCancel: () => undefined,
+  onCancelEdit: () => undefined,
+  onEdit: () => undefined,
+  onOpenChange: () => undefined,
+  onSave: () => undefined,
+  open: true,
+  saveLabel: "Save",
+} as const;
+
 /** A view with buttons of its own between Close and Edit, such as an email's Preview and Send me this email. */
 export const DetailEditWithViewActions: StoryObj = {
   render: () => (
@@ -124,14 +136,7 @@ export const DetailEditWithViewActions: StoryObj = {
         { id: "audience", label: "Audience", value: "Members" },
         { id: "status", label: "Status", value: "On" },
       ]}
-      mode="view"
-      onCancel={() => undefined}
-      onCancelEdit={() => undefined}
-      onEdit={() => undefined}
-      onOpenChange={() => undefined}
-      onSave={() => undefined}
-      open
-      saveLabel="Save"
+      {...VIEW_ONLY}
       title="Final results"
       viewActions={(
         <>
@@ -157,14 +162,7 @@ export const DetailEditWithActions: StoryObj = {
         { id: "email", label: "Email", value: "ana@example.com" },
         { id: "role", label: "Role", value: "Member" },
       ]}
-      mode="view"
-      onCancel={() => undefined}
-      onCancelEdit={() => undefined}
-      onEdit={() => undefined}
-      onOpenChange={() => undefined}
-      onSave={() => undefined}
-      open
-      saveLabel="Save"
+      {...VIEW_ONLY}
       title="Ana Ruiz"
     >
       {null}

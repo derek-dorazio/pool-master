@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, X } from 'lucide-react';
+import { TierRowButtons } from './tier-row-buttons';
 import { useController, useFieldArray, useForm, useWatch } from 'react-hook-form';
 import {
   explicitOrderValues,
@@ -86,15 +86,7 @@ export function PlatformTierProfileEditor(dialog: ProfileEditorProps<PlatformTie
                 <FormField className="flex-1" error={errors.ranges?.[index]?.toValue?.message} label="to" helperText={index === rangeRows.fields.length - 1 ? 'Blank: and everyone after' : undefined}>
                   <Input data-testid={`root-admin-tier-profile-editor-range-to-${String(index)}`} step="1" type="number" {...form.register(`ranges.${index}.toValue`, { setValueAs: nullableNumber, onChange: clearError })} />
                 </FormField>
-                <Button aria-label={`Move tier ${String(index + 1)} up`} disabled={index === 0} onClick={() => rangeRows.move(index, index - 1)} size="xs" type="button" variant="icon">
-                  <ArrowUp aria-hidden size={14} />
-                </Button>
-                <Button aria-label={`Move tier ${String(index + 1)} down`} disabled={index === rangeRows.fields.length - 1} onClick={() => rangeRows.move(index, index + 1)} size="xs" type="button" variant="icon">
-                  <ArrowDown aria-hidden size={14} />
-                </Button>
-                <Button aria-label={`Remove tier ${String(index + 1)}`} data-testid={`root-admin-tier-profile-editor-range-remove-${String(index)}`} disabled={rangeRows.fields.length === 1} onClick={() => rangeRows.remove(index)} size="xs" type="button" variant="icon">
-                  <X aria-hidden size={14} />
-                </Button>
+                <TierRowButtons count={rangeRows.fields.length} index={index} move={(from, to) => rangeRows.move(from, to)} remove={(at) => rangeRows.remove(at)} testId="root-admin-tier-profile-editor-range" />
               </div>
             ))}
             <div>
