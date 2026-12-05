@@ -17,6 +17,7 @@ import {
   ContestStatus,
   isMatchUnplayed,
   MatchStatus,
+  PeriodKind,
   ContestType,
   type SportEventRoundMatch,
   type ContestEntrySquare,
@@ -68,7 +69,7 @@ export class InMemorySquares {
     };
   }
 
-  /** As the Prisma read: open or live squares contests with no digits whose game is under way or kicks off by `kickoffBy`, or whose board is full. */
+  /** As the Prisma read: open or live squares contests with no digits whose game is under way or kicks off by `kickoffBy`, or whose board is full, while the draw is open (game not over or cancelled, first period not scored). */
   private findDueForAutoDraw(kickoffBy: Date): string[] {
     return [...this.world.contests.values()]
       .filter((contest) => contest.contestType === ContestType.SQUARES
@@ -79,6 +80,8 @@ export class InMemorySquares {
         const match = [...this.games.matches.values()].find((candidate) => candidate.games.some((each) => each.id === gameId));
         const game = match?.games.find((each) => each.id === gameId);
         if (!match || !game) return false;
+        if (game.status === MatchStatus.COMPLETED || game.status === MatchStatus.CANCELLED) return false;
+        if (game.sideResults.some((side) => side.periodScores.some((period) => period.kind === PeriodKind.REGULAR && period.periodNumber === 1))) return false;
         if (game.status === MatchStatus.IN_PROGRESS || this.boxesOf(contest.id).length === 100) return true;
         const kickoff = game.scheduledDate ?? this.world.sportEvents.get(match.sportEventId)?.startDate;
         return isMatchUnplayed(game.status) && kickoff !== undefined && kickoff <= kickoffBy;

@@ -30,6 +30,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 
 // Formula 1 from the feed (#2045) against real Postgres: a Grand Prix weekend lands on its Season
 // slot with only the sessions its league plays as Rounds, and the feed's race results land on the
@@ -95,6 +96,7 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
     findings: integrationSyncFindings(prisma),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
     syncRuns: new PrismaProviderSyncRunRepository(prisma),
+    interruptedRuns: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma)),
     jobs: integrationBackgroundJobs(prisma).queue,
     now: () => NOW,
   });

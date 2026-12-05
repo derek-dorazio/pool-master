@@ -2923,6 +2923,8 @@ export const BackgroundJobType = {
   FLAG_CROWNED_CUP_CORRECTION: 'FLAG_CROWNED_CUP_CORRECTION',
   /** Re-maps one sport league's provider-keyed rows onto a provider league it is mapped to but does not yet sync, before a switch (#2032). */
   REMAP_PROVIDER: 'REMAP_PROVIDER',
+  /** Draws one squares board's numbers once its game is about to kick off, unless they are drawn already (#1773): queued by the automatic draw sweep. */
+  DRAW_SQUARES_BOARD: 'DRAW_SQUARES_BOARD',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */
@@ -3341,6 +3343,22 @@ export type TierProfileType = (typeof TierProfileType)[keyof typeof TierProfileT
 export const TierProfileTypeOrder = explicitOrder<TierProfileType>({
   [TierProfileType.EQUAL_GROUPS]: 0,
   [TierProfileType.RANGES]: 1,
+});
+
+/**
+ * How auto-tiering filled an event's field into its tiers (#1867): FIXED_SIZE, each tier but the
+ * last at the layout's size (or the size an admin sent); EVEN, spread evenly, larger tiers first,
+ * because the event's tier count is not the layout's or its field is too small for that size.
+ */
+export const TierSpread = {
+  FIXED_SIZE: 'FIXED_SIZE',
+  EVEN: 'EVEN',
+} as const;
+export type TierSpread = (typeof TierSpread)[keyof typeof TierSpread];
+/** The layout's own size first, as auto-tiering tries it. */
+export const TierSpreadOrder = explicitOrder<TierSpread>({
+  [TierSpread.FIXED_SIZE]: 0,
+  [TierSpread.EVEN]: 1,
 });
 
 /** What a tier profile's last tier takes (#1844). */

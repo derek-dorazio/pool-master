@@ -19,6 +19,7 @@ import {
 import { errorMessage } from '../../../core/error-message';
 import { PermanentBackgroundJobError, type BackgroundJobContext } from '../../background-jobs/background-job-runner';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
+import type { ProviderSyncRunLedger } from '../persistence/provider-sync-run-ledger';
 import type { GameBoxScoreSync, GameBoxScoreSyncResult } from './game-box-score-sync';
 import type { GamePlayerStatWriteCounts } from './game-player-stat-writer';
 import type { SyncEventBoxScoresJobPayload } from './event-box-score-sync-job';
@@ -27,6 +28,8 @@ export interface EventBoxScoreSyncOptions {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   boxScores: Pick<GameBoxScoreSync, 'syncGames'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update'>;
+  /** Fails the run an earlier try of the job left IN_PROGRESS (#1828), before a retry runs again. */
+  interruptedRuns: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob'>;
   findings: Pick<ProviderSyncFindingService, 'checkRunOutcome'>;
   now?: () => Date;
 }
@@ -40,7 +43,8 @@ export class EventBoxScoreSync {
   }
 
   /** The SYNC_EVENT_BOX_SCORES job. */
-  async run(payload: SyncEventBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'trigger'>): Promise<BackgroundJobOutcome> {
+  async run(payload: SyncEventBoxScoresJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>): Promise<BackgroundJobOutcome> {
+    if (context.attempt > 1) await this.options.interruptedRuns.failInterruptedRunsOfJob(context.jobId);
     const sportLeague = await this.options.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const selected = sportLeague.selectedProviderMapping;

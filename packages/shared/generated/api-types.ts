@@ -13171,8 +13171,8 @@ export interface components {
                 type: "EQUAL_GROUPS";
                 /** @description How many tiers a new event starts with. */
                 tierCount: number;
-                /** @description How many participants auto-tiering puts in each tier before the last. */
-                tierSize: number;
+                /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+                tierSize: number | null;
                 /**
                  * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                  * @enum {string}
@@ -13185,6 +13185,11 @@ export interface components {
                  * @description The tier profile the layout came from: the sport league's when the set was tiered.
                  */
                 platformTierProfileId: string;
+                /**
+                 * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                 * @enum {string|null}
+                 */
+                spread: "FIXED_SIZE" | "EVEN" | null;
             } | null) | ({
                 /** @enum {string} */
                 type: "RANGES";
@@ -13297,8 +13302,8 @@ export interface components {
                 type: "EQUAL_GROUPS";
                 /** @description How many tiers a new event starts with. */
                 tierCount: number;
-                /** @description How many participants auto-tiering puts in each tier before the last. */
-                tierSize: number;
+                /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+                tierSize: number | null;
                 /**
                  * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                  * @enum {string}
@@ -13311,6 +13316,11 @@ export interface components {
                  * @description The tier profile the layout came from: the sport league's when the set was tiered.
                  */
                 platformTierProfileId: string;
+                /**
+                 * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                 * @enum {string|null}
+                 */
+                spread: "FIXED_SIZE" | "EVEN" | null;
             } | null) | ({
                 /** @enum {string} */
                 type: "RANGES";
@@ -13405,8 +13415,8 @@ export interface components {
                     type: "EQUAL_GROUPS";
                     /** @description How many tiers a new event starts with. */
                     tierCount: number;
-                    /** @description How many participants auto-tiering puts in each tier before the last. */
-                    tierSize: number;
+                    /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+                    tierSize: number | null;
                     /**
                      * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                      * @enum {string}
@@ -13419,6 +13429,11 @@ export interface components {
                      * @description The tier profile the layout came from: the sport league's when the set was tiered.
                      */
                     platformTierProfileId: string;
+                    /**
+                     * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                     * @enum {string|null}
+                     */
+                    spread: "FIXED_SIZE" | "EVEN" | null;
                 } | null) | ({
                     /** @enum {string} */
                     type: "RANGES";
@@ -13831,8 +13846,8 @@ export interface components {
                     type: "EQUAL_GROUPS";
                     /** @description How many tiers a new event starts with. */
                     tierCount: number;
-                    /** @description How many participants auto-tiering puts in each tier before the last. */
-                    tierSize: number;
+                    /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+                    tierSize: number | null;
                     /**
                      * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                      * @enum {string}
@@ -13845,6 +13860,11 @@ export interface components {
                      * @description The tier profile the layout came from: the sport league's when the set was tiered.
                      */
                     platformTierProfileId: string;
+                    /**
+                     * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                     * @enum {string|null}
+                     */
+                    spread: "FIXED_SIZE" | "EVEN" | null;
                 } | null) | ({
                     /** @enum {string} */
                     type: "RANGES";
@@ -13939,8 +13959,8 @@ export interface components {
                         type: "EQUAL_GROUPS";
                         /** @description How many tiers a new event starts with. */
                         tierCount: number;
-                        /** @description How many participants auto-tiering puts in each tier before the last. */
-                        tierSize: number;
+                        /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+                        tierSize: number | null;
                         /**
                          * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                          * @enum {string}
@@ -13953,6 +13973,11 @@ export interface components {
                          * @description The tier profile the layout came from: the sport league's when the set was tiered.
                          */
                         platformTierProfileId: string;
+                        /**
+                         * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                         * @enum {string|null}
+                         */
+                        spread: "FIXED_SIZE" | "EVEN" | null;
                     } | null) | ({
                         /** @enum {string} */
                         type: "RANGES";
@@ -14344,8 +14369,8 @@ export interface components {
                     type: "EQUAL_GROUPS";
                     /** @description How many tiers a new event starts with. */
                     tierCount: number;
-                    /** @description How many participants auto-tiering puts in each tier before the last. */
-                    tierSize: number;
+                    /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+                    tierSize: number | null;
                     /**
                      * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                      * @enum {string}
@@ -14358,6 +14383,11 @@ export interface components {
                      * @description The tier profile the layout came from: the sport league's when the set was tiered.
                      */
                     platformTierProfileId: string;
+                    /**
+                     * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                     * @enum {string|null}
+                     */
+                    spread: "FIXED_SIZE" | "EVEN" | null;
                 } | null) | ({
                     /** @enum {string} */
                     type: "RANGES";
@@ -14452,8 +14482,8 @@ export interface components {
                         type: "EQUAL_GROUPS";
                         /** @description How many tiers a new event starts with. */
                         tierCount: number;
-                        /** @description How many participants auto-tiering puts in each tier before the last. */
-                        tierSize: number;
+                        /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+                        tierSize: number | null;
                         /**
                          * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                          * @enum {string}
@@ -14466,6 +14496,11 @@ export interface components {
                          * @description The tier profile the layout came from: the sport league's when the set was tiered.
                          */
                         platformTierProfileId: string;
+                        /**
+                         * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                         * @enum {string|null}
+                         */
+                        spread: "FIXED_SIZE" | "EVEN" | null;
                     } | null) | ({
                         /** @enum {string} */
                         type: "RANGES";
@@ -15085,14 +15120,14 @@ export interface components {
              */
             platformPricingProfileId: string;
         };
-        /** @description The tier layout an event slot's set was last auto-tiered with: its tier profile's, with any tier size an admin sent instead. */
+        /** @description The tier layout an event slot's set was last auto-tiered with: its tier profile's, with any tier size an admin sent instead, and how the field was filled. */
         SlotTierLayout: {
             /** @enum {string} */
             type: "EQUAL_GROUPS";
             /** @description How many tiers a new event starts with. */
             tierCount: number;
-            /** @description How many participants auto-tiering puts in each tier before the last. */
-            tierSize: number;
+            /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+            tierSize: number | null;
             /**
              * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
              * @enum {string}
@@ -15105,6 +15140,11 @@ export interface components {
              * @description The tier profile the layout came from: the sport league's when the set was tiered.
              */
             platformTierProfileId: string;
+            /**
+             * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+             * @enum {string|null}
+             */
+            spread: "FIXED_SIZE" | "EVEN" | null;
         } | {
             /** @enum {string} */
             type: "RANGES";
@@ -33318,7 +33358,7 @@ export interface components {
              * @description The job's handler. Its kind follows from it.
              * @enum {string}
              */
-            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER";
+            type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD";
             /**
              * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
              * @enum {string}
@@ -33452,7 +33492,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}
@@ -33558,7 +33598,7 @@ export interface components {
                  * @description The job's handler. Its kind follows from it.
                  * @enum {string}
                  */
-                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER";
+                type: "SYNC_EVENT_FIELD" | "SYNC_EVENT_SCORES" | "CONTEST_STARTED_EMAILS" | "CONTEST_SETTLED_EMAILS" | "CONTEST_EVENT_CHANGED_EMAILS" | "CONTEST_REOPENED_EMAILS" | "SETTLE_SLOT_CONTESTS" | "SETTLE_CONTEST" | "RESETTLE_SLOT_CONTESTS" | "RESETTLE_CONTEST" | "CLOSE_RESETTLED_SLOT_FINDINGS" | "CONTEST_RESULTS_CORRECTED_EMAILS" | "SETTLE_GAME_CONTESTS" | "REBUILD_LEADERBOARDS" | "SYNC_LEAGUE_EVENTS" | "RELEASE_SPORT_EVENT" | "SYNC_EVENT_GAMES_AND_TIERS" | "ACTIVATE_EVENT_CONTESTS" | "RESOLVE_MAPPED_PARTICIPANT_FINDINGS" | "REFRESH_SLOT_TIEBREAKERS" | "RECHECK_EVENT_REMINDERS" | "SYNC_LEAGUE_ROSTER" | "REFRESH_SLOT_STATUS" | "REFRESH_EVENT_STATUS" | "REFRESH_SEASON_COMPETITION_STATUS" | "REFRESH_SEASON_PHASE_STATUS" | "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR" | "CLOSE_SEASON_CHAMPIONSHIP_YEARS" | "REOPEN_EVENT_CONTESTS" | "SCORE_GAME_PLAYERS" | "SYNC_EVENT_BOX_SCORES" | "RATE_LEAGUE_PLAYERS" | "VOID_UNPLAYED_GAME_PICKS" | "BACKFILL_RATING_BOX_SCORES" | "BUILD_PLAYER_TIER_SETS" | "CROWN_DUE_CUPS" | "FLAG_CROWNED_CUP_CORRECTION" | "REMAP_PROVIDER" | "DRAW_SQUARES_BOARD";
                 /**
                  * @description What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
                  * @enum {string}

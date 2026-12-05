@@ -11492,9 +11492,9 @@ export type SportEventTierSetDto = {
          */
         tierCount: number;
         /**
-         * How many participants auto-tiering puts in each tier before the last.
+         * How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.
          */
-        tierSize: number;
+        tierSize: number | null;
         /**
          * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
          */
@@ -11507,6 +11507,10 @@ export type SportEventTierSetDto = {
          * The tier profile the layout came from: the sport league's when the set was tiered.
          */
         platformTierProfileId: string;
+        /**
+         * How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+         */
+        spread: 'FIXED_SIZE' | 'EVEN' | null;
     } | null | {
         type: 'RANGES';
         /**
@@ -11671,9 +11675,9 @@ export type SportEventDto = {
          */
         tierCount: number;
         /**
-         * How many participants auto-tiering puts in each tier before the last.
+         * How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.
          */
-        tierSize: number;
+        tierSize: number | null;
         /**
          * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
          */
@@ -11686,6 +11690,10 @@ export type SportEventDto = {
          * The tier profile the layout came from: the sport league's when the set was tiered.
          */
         platformTierProfileId: string;
+        /**
+         * How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+         */
+        spread: 'FIXED_SIZE' | 'EVEN' | null;
     } | null | {
         type: 'RANGES';
         /**
@@ -11810,9 +11818,9 @@ export type SportEventDto = {
              */
             tierCount: number;
             /**
-             * How many participants auto-tiering puts in each tier before the last.
+             * How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.
              */
-            tierSize: number;
+            tierSize: number | null;
             /**
              * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
              */
@@ -11825,6 +11833,10 @@ export type SportEventDto = {
              * The tier profile the layout came from: the sport league's when the set was tiered.
              */
             platformTierProfileId: string;
+            /**
+             * How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+             */
+            spread: 'FIXED_SIZE' | 'EVEN' | null;
         } | null | {
             type: 'RANGES';
             /**
@@ -12348,9 +12360,9 @@ export type SportEventListResponse = {
              */
             tierCount: number;
             /**
-             * How many participants auto-tiering puts in each tier before the last.
+             * How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.
              */
-            tierSize: number;
+            tierSize: number | null;
             /**
              * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
              */
@@ -12363,6 +12375,10 @@ export type SportEventListResponse = {
              * The tier profile the layout came from: the sport league's when the set was tiered.
              */
             platformTierProfileId: string;
+            /**
+             * How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+             */
+            spread: 'FIXED_SIZE' | 'EVEN' | null;
         } | null | {
             type: 'RANGES';
             /**
@@ -12487,9 +12503,9 @@ export type SportEventListResponse = {
                  */
                 tierCount: number;
                 /**
-                 * How many participants auto-tiering puts in each tier before the last.
+                 * How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.
                  */
-                tierSize: number;
+                tierSize: number | null;
                 /**
                  * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                  */
@@ -12502,6 +12518,10 @@ export type SportEventListResponse = {
                  * The tier profile the layout came from: the sport league's when the set was tiered.
                  */
                 platformTierProfileId: string;
+                /**
+                 * How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                 */
+                spread: 'FIXED_SIZE' | 'EVEN' | null;
             } | null | {
                 type: 'RANGES';
                 /**
@@ -13000,9 +13020,9 @@ export type SportEventResponse = {
              */
             tierCount: number;
             /**
-             * How many participants auto-tiering puts in each tier before the last.
+             * How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.
              */
-            tierSize: number;
+            tierSize: number | null;
             /**
              * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
              */
@@ -13015,6 +13035,10 @@ export type SportEventResponse = {
              * The tier profile the layout came from: the sport league's when the set was tiered.
              */
             platformTierProfileId: string;
+            /**
+             * How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+             */
+            spread: 'FIXED_SIZE' | 'EVEN' | null;
         } | null | {
             type: 'RANGES';
             /**
@@ -13139,9 +13163,9 @@ export type SportEventResponse = {
                  */
                 tierCount: number;
                 /**
-                 * How many participants auto-tiering puts in each tier before the last.
+                 * How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.
                  */
-                tierSize: number;
+                tierSize: number | null;
                 /**
                  * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                  */
@@ -13154,6 +13178,10 @@ export type SportEventResponse = {
                  * The tier profile the layout came from: the sport league's when the set was tiered.
                  */
                 platformTierProfileId: string;
+                /**
+                 * How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                 */
+                spread: 'FIXED_SIZE' | 'EVEN' | null;
             } | null | {
                 type: 'RANGES';
                 /**
@@ -13933,7 +13961,7 @@ export type SlotPricing = {
 };
 
 /**
- * The tier layout an event slot's set was last auto-tiered with: its tier profile's, with any tier size an admin sent instead.
+ * The tier layout an event slot's set was last auto-tiered with: its tier profile's, with any tier size an admin sent instead, and how the field was filled.
  */
 export type SlotTierLayout = {
     type: 'EQUAL_GROUPS';
@@ -13942,9 +13970,9 @@ export type SlotTierLayout = {
      */
     tierCount: number;
     /**
-     * How many participants auto-tiering puts in each tier before the last.
+     * How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.
      */
-    tierSize: number;
+    tierSize: number | null;
     /**
      * What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
      */
@@ -13957,6 +13985,10 @@ export type SlotTierLayout = {
      * The tier profile the layout came from: the sport league's when the set was tiered.
      */
     platformTierProfileId: string;
+    /**
+     * How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+     */
+    spread: 'FIXED_SIZE' | 'EVEN' | null;
 } | {
     type: 'RANGES';
     /**
@@ -39875,7 +39907,7 @@ export type ActivityJobDto = {
     /**
      * The job's handler. Its kind follows from it.
      */
-    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER';
+    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD';
     /**
      * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
      */
@@ -40024,7 +40056,7 @@ export type ActivityListResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -40150,7 +40182,7 @@ export type ActivityJobResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'CLOSE_SEASON_CHAMPIONSHIP_YEARS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */

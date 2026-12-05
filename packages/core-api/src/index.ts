@@ -123,12 +123,14 @@ import { createEventLifecycleService, createPlayerTierSetService, createSportEve
 import { DomainEvents } from './modules/domain-events';
 import { EventLifecycleScheduler } from './modules/events/event-lifecycle-scheduler';
 import { SquaresAutoDrawScheduler } from './modules/selections/squares-auto-draw-scheduler';
+import { drawSquaresBoardJobHandler } from './modules/selections/squares-draw-job-handler';
 import { SportEventAutoReleaseScheduler } from './modules/events/sport-event-auto-release-scheduler';
 import { releaseSportEventJobHandler } from './modules/events/release-sport-event-job';
 import { voidUnplayedGamePicksJobHandler } from './modules/selections/void-game-picks-job';
 import { ProviderSeasonScheduleReader } from './modules/events/provider-season-schedule-reader';
 import { SyncTick } from './modules/ingestion/sync-tick';
 import { EventSyncJobs } from './modules/ingestion/event-sync-jobs';
+import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
 import { PrismaSyncDueWorkReader } from './adapters/prisma-sync-due-work-reader';
 import { SeasonFirstGameRead } from './modules/events/season-first-game-read';
 import { LeagueEventsSync } from './modules/events/league-events-sync';
@@ -347,10 +349,11 @@ export function buildApp(options: BuildAppOptions = {}) {
     jobLock,
     logger: app.log,
   });
-  // A squares board nobody has drawn draws its numbers five minutes before kickoff (#1760).
+  // A squares board nobody has drawn draws its numbers five minutes before kickoff (#1760), in a job of its own (#1773).
+  const squaresAutoDraws = createSquaresService(prisma, app.log.child({ module: 'squares.autoDraw' }), { email, appBaseUrl });
   const squaresAutoDrawScheduler = new SquaresAutoDrawScheduler({
     squares: new PrismaSquaresRepository(prisma),
-    service: createSquaresService(prisma, app.log.child({ module: 'squares.autoDraw' }), { email, appBaseUrl }),
+    jobs: backgroundJobs,
     jobLock,
     logger: app.log,
   });
@@ -494,6 +497,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     sportEvents: sportEventServices.sportEvents,
     findings: syncFindings,
     syncRuns: providerSyncRuns,
+    interruptedRuns: providerSyncRunLedger,
     jobs: backgroundJobs,
     logger: app.log,
   });
@@ -505,6 +509,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     rosters: new PrismaSportLeagueRosterRepository(prisma),
     findings: syncFindings,
     syncRuns: providerSyncRuns,
+    interruptedRuns: providerSyncRunLedger,
     domainEvents,
     logger: app.log,
   });
@@ -522,6 +527,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     boxScores: gameBoxScoreSync,
     syncRuns: providerSyncRuns,
+    interruptedRuns: providerSyncRunLedger,
     findings: syncFindings,
   });
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
@@ -595,6 +601,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   const backgroundJobRunner = new BackgroundJobRunner({
     jobs: backgroundJobRepository,
+    // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
+    abandonedRuns: { failRunsOfJob: (job) => providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
     handlers: {
       SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context),
       SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.run(ProviderSyncKind.SCORES, payload, context),
@@ -628,6 +636,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
       FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
       REMAP_PROVIDER: (payload) => providerRemap.run(payload),
+      DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
       CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.sportLeagueSeasonId),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {

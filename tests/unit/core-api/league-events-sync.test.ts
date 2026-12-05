@@ -29,6 +29,7 @@ import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { post, reg } from '../../support/provider-places';
 
@@ -144,6 +145,7 @@ function build(options: {
     sportEvents,
     findings,
     syncRuns,
+    interruptedRuns: new ProviderSyncRunLedger(syncRuns, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) }),
     jobs: queue,
     logger,
     ...(options.ownClock ? {} : { now: () => now }),
@@ -1172,7 +1174,7 @@ describe('LeagueEventsSync', () => {
       await sync.run({ sportLeagueId: pga.id }, { jobId, attempt: 2, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
       expect(syncRuns.rows.map((run) => [run.id === stale.id, run.status])).toEqual([[true, ProviderSyncRunStatus.FAILED], [false, ProviderSyncRunStatus.COMPLETED]]);
-      expect(syncRuns.rows[0]).toMatchObject({ outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED, errorMessage: null, errorCount: 1 });
+      expect(syncRuns.rows[0]).toMatchObject({ outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED, errorMessage: expect.stringContaining('Interrupted'), errorCount: 1 });
       // The interrupted run opens the league's SYNC_FAILED finding; the completed one then resolves it (#2092).
       expect(findings.checkRunOutcome.mock.calls.map(([run, outcome]) => [(run as { id: string }).id === stale.id, outcome])).toEqual([
         [true, ProviderSyncRunStatus.FAILED],

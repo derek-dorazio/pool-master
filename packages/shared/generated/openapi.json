@@ -25630,10 +25630,13 @@
                     "description": "How many tiers a new event starts with."
                   },
                   "tierSize": {
-                    "type": "integer",
+                    "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
                     "minimum": 1,
-                    "maximum": 500,
-                    "description": "How many participants auto-tiering puts in each tier before the last."
+                    "maximum": 500
                   },
                   "lastTier": {
                     "type": "string",
@@ -25656,6 +25659,18 @@
                     "type": "string",
                     "format": "uuid",
                     "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+                  },
+                  "spread": {
+                    "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "FIXED_SIZE",
+                      "EVEN",
+                      null
+                    ]
                   }
                 },
                 "required": [
@@ -25664,7 +25679,8 @@
                   "tierSize",
                   "lastTier",
                   "lastTierMax",
-                  "platformTierProfileId"
+                  "platformTierProfileId",
+                  "spread"
                 ],
                 "additionalProperties": false
               },
@@ -26008,10 +26024,13 @@
                     "description": "How many tiers a new event starts with."
                   },
                   "tierSize": {
-                    "type": "integer",
+                    "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
                     "minimum": 1,
-                    "maximum": 500,
-                    "description": "How many participants auto-tiering puts in each tier before the last."
+                    "maximum": 500
                   },
                   "lastTier": {
                     "type": "string",
@@ -26034,6 +26053,18 @@
                     "type": "string",
                     "format": "uuid",
                     "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+                  },
+                  "spread": {
+                    "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "FIXED_SIZE",
+                      "EVEN",
+                      null
+                    ]
                   }
                 },
                 "required": [
@@ -26042,7 +26073,8 @@
                   "tierSize",
                   "lastTier",
                   "lastTierMax",
-                  "platformTierProfileId"
+                  "platformTierProfileId",
+                  "spread"
                 ],
                 "additionalProperties": false
               },
@@ -26318,10 +26350,13 @@
                           "description": "How many tiers a new event starts with."
                         },
                         "tierSize": {
-                          "type": "integer",
+                          "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
                           "minimum": 1,
-                          "maximum": 500,
-                          "description": "How many participants auto-tiering puts in each tier before the last."
+                          "maximum": 500
                         },
                         "lastTier": {
                           "type": "string",
@@ -26344,6 +26379,18 @@
                           "type": "string",
                           "format": "uuid",
                           "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+                        },
+                        "spread": {
+                          "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "FIXED_SIZE",
+                            "EVEN",
+                            null
+                          ]
                         }
                       },
                       "required": [
@@ -26352,7 +26399,8 @@
                         "tierSize",
                         "lastTier",
                         "lastTierMax",
-                        "platformTierProfileId"
+                        "platformTierProfileId",
+                        "spread"
                       ],
                       "additionalProperties": false
                     },
@@ -27602,10 +27650,13 @@
                           "description": "How many tiers a new event starts with."
                         },
                         "tierSize": {
-                          "type": "integer",
+                          "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
                           "minimum": 1,
-                          "maximum": 500,
-                          "description": "How many participants auto-tiering puts in each tier before the last."
+                          "maximum": 500
                         },
                         "lastTier": {
                           "type": "string",
@@ -27628,6 +27679,18 @@
                           "type": "string",
                           "format": "uuid",
                           "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+                        },
+                        "spread": {
+                          "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "FIXED_SIZE",
+                            "EVEN",
+                            null
+                          ]
                         }
                       },
                       "required": [
@@ -27636,7 +27699,8 @@
                         "tierSize",
                         "lastTier",
                         "lastTierMax",
-                        "platformTierProfileId"
+                        "platformTierProfileId",
+                        "spread"
                       ],
                       "additionalProperties": false
                     },
@@ -27912,10 +27976,13 @@
                                 "description": "How many tiers a new event starts with."
                               },
                               "tierSize": {
-                                "type": "integer",
+                                "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
                                 "minimum": 1,
-                                "maximum": 500,
-                                "description": "How many participants auto-tiering puts in each tier before the last."
+                                "maximum": 500
                               },
                               "lastTier": {
                                 "type": "string",
@@ -27938,6 +28005,18 @@
                                 "type": "string",
                                 "format": "uuid",
                                 "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+                              },
+                              "spread": {
+                                "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "FIXED_SIZE",
+                                  "EVEN",
+                                  null
+                                ]
                               }
                             },
                             "required": [
@@ -27946,7 +28025,8 @@
                               "tierSize",
                               "lastTier",
                               "lastTierMax",
-                              "platformTierProfileId"
+                              "platformTierProfileId",
+                              "spread"
                             ],
                             "additionalProperties": false
                           },
@@ -29151,10 +29231,13 @@
                         "description": "How many tiers a new event starts with."
                       },
                       "tierSize": {
-                        "type": "integer",
+                        "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
                         "minimum": 1,
-                        "maximum": 500,
-                        "description": "How many participants auto-tiering puts in each tier before the last."
+                        "maximum": 500
                       },
                       "lastTier": {
                         "type": "string",
@@ -29177,6 +29260,18 @@
                         "type": "string",
                         "format": "uuid",
                         "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+                      },
+                      "spread": {
+                        "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "FIXED_SIZE",
+                          "EVEN",
+                          null
+                        ]
                       }
                     },
                     "required": [
@@ -29185,7 +29280,8 @@
                       "tierSize",
                       "lastTier",
                       "lastTierMax",
-                      "platformTierProfileId"
+                      "platformTierProfileId",
+                      "spread"
                     ],
                     "additionalProperties": false
                   },
@@ -29461,10 +29557,13 @@
                               "description": "How many tiers a new event starts with."
                             },
                             "tierSize": {
-                              "type": "integer",
+                              "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
                               "minimum": 1,
-                              "maximum": 500,
-                              "description": "How many participants auto-tiering puts in each tier before the last."
+                              "maximum": 500
                             },
                             "lastTier": {
                               "type": "string",
@@ -29487,6 +29586,18 @@
                               "type": "string",
                               "format": "uuid",
                               "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+                            },
+                            "spread": {
+                              "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "FIXED_SIZE",
+                                "EVEN",
+                                null
+                              ]
                             }
                           },
                           "required": [
@@ -29495,7 +29606,8 @@
                             "tierSize",
                             "lastTier",
                             "lastTierMax",
-                            "platformTierProfileId"
+                            "platformTierProfileId",
+                            "spread"
                           ],
                           "additionalProperties": false
                         },
@@ -31296,7 +31408,7 @@
         "description": "The values an event slot's set was priced with for budget contests, and the profile they started from."
       },
       "SlotTierLayout": {
-        "description": "The tier layout an event slot's set was last auto-tiered with: its tier profile's, with any tier size an admin sent instead.",
+        "description": "The tier layout an event slot's set was last auto-tiered with: its tier profile's, with any tier size an admin sent instead, and how the field was filled.",
         "anyOf": [
           {
             "type": "object",
@@ -31314,10 +31426,13 @@
                 "description": "How many tiers a new event starts with."
               },
               "tierSize": {
-                "type": "integer",
+                "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
                 "minimum": 1,
-                "maximum": 500,
-                "description": "How many participants auto-tiering puts in each tier before the last."
+                "maximum": 500
               },
               "lastTier": {
                 "type": "string",
@@ -31340,6 +31455,18 @@
                 "type": "string",
                 "format": "uuid",
                 "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+              },
+              "spread": {
+                "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "FIXED_SIZE",
+                  "EVEN",
+                  null
+                ]
               }
             },
             "required": [
@@ -31348,7 +31475,8 @@
               "tierSize",
               "lastTier",
               "lastTierMax",
-              "platformTierProfileId"
+              "platformTierProfileId",
+              "spread"
             ],
             "additionalProperties": false
           },
@@ -91694,7 +91822,8 @@
               "BUILD_PLAYER_TIER_SETS",
               "CROWN_DUE_CUPS",
               "FLAG_CROWNED_CUP_CORRECTION",
-              "REMAP_PROVIDER"
+              "REMAP_PROVIDER",
+              "DRAW_SQUARES_BOARD"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -92059,7 +92188,8 @@
                     "BUILD_PLAYER_TIER_SETS",
                     "CROWN_DUE_CUPS",
                     "FLAG_CROWNED_CUP_CORRECTION",
-                    "REMAP_PROVIDER"
+                    "REMAP_PROVIDER",
+                    "DRAW_SQUARES_BOARD"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -92383,7 +92513,8 @@
                   "BUILD_PLAYER_TIER_SETS",
                   "CROWN_DUE_CUPS",
                   "FLAG_CROWNED_CUP_CORRECTION",
-                  "REMAP_PROVIDER"
+                  "REMAP_PROVIDER",
+                  "DRAW_SQUARES_BOARD"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },

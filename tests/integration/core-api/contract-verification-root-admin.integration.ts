@@ -129,6 +129,7 @@ import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 
 // The shared package exports the participant response schema but not its inferred type.
 type ParticipantResponse = z.infer<typeof ParticipantResponseSchema>;
@@ -348,6 +349,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     seasonTeams: integrationSeasonTeams(getAppPrisma(), integrationSyncFindings(getAppPrisma(), providerRows.store)),
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
     syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
+    interruptedRuns: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma())),
     jobs: backgroundJobs.queue,
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
     findings: integrationSyncFindings(getAppPrisma(), providerRows.store),
@@ -1591,6 +1593,13 @@ describe('Contract verification (root admin)', () => {
         payload: {},
       });
       expect(autoTierRes.statusCode).toBe(200);
+
+      // Two golfers on two tiers is not the profile's six: the event records the field as spread
+      // evenly, with no tier size (#1867), and the response parses with the new field.
+      const tieredEventRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}`, headers: rootAdmin.headers });
+      expect(tieredEventRes.statusCode).toBe(200);
+      expect(SportEventResponseSchema.safeParse(tieredEventRes.json()).success).toBe(true);
+      expect(tieredEventRes.json<SportEventResponse>().event.tierLayout).toMatchObject({ type: 'EQUAL_GROUPS', tierSize: null, spread: 'EVEN' });
 
       // --- previewEventSlotPrices (200, 422): the price dialog's preview, priced by the API (#2107) ---
       const { salaryCap, unit, topSharePercent, floorSharePercent, steepness } = await standardPricingIn(getPrisma());

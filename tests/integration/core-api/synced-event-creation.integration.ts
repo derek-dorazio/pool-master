@@ -23,6 +23,7 @@ import { recordingSportEventChangedNotice } from '../../support/sport-event-chan
 import { testDomainEvents } from '../../support/domain-events';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { createEventLifecycleService, createSportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 
 // A synced sport league's events created by the sync tick (ADR 0011, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -103,6 +104,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
       testDomainEvents({ queue: backgroundJobs.queue }), integrationSyncFindings(prisma), () => emailConfig,
     ).sportEvents,
     syncRuns: new PrismaProviderSyncRunRepository(prisma),
+    interruptedRuns: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma)),
     jobs: backgroundJobs.queue,
     now: clock,
   });

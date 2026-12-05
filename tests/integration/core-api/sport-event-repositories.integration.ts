@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, CompetitionFormat, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, CompetitionFormat, GameSideStatus, MatchStatus, ParticipantStandingStatus, SportEventParticipantStatus, ProviderCode, SeasonSlotStatus, Sport, SportEventStatus, TierSetKind, TierSpread } from '@poolmaster/shared/domain';
 import type { FieldSideWrite, FieldStandingWrite } from '@poolmaster/shared/db';
 import {
   PrismaFieldGameRepository,
@@ -608,7 +608,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     })]);
   });
 
-  it('tiers a field and records the tier profile and size on its slot in one write, read back typed (#1844)', async () => {
+  it('tiers a field and records the tier profile, size and spread on its slot in one write, read back typed (#1844, #1867)', async () => {
     const { tiers, valuations, field } = repos();
     const event = await createEvent();
     const [ana, ben] = await createParticipants(['Ana', 'Ben']);
@@ -620,7 +620,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
 
     await valuations.assignSlotTiers({
       slot: await slotOf(event),
-      tierSettings: { platformTierProfileId: profile.id, tierSize: 1 },
+      tierSettings: { platformTierProfileId: profile.id, tierSize: 1, spread: TierSpread.FIXED_SIZE },
       assignments: [
         { sportEventParticipantId: first.id, sportEventSlotTierId: tier1.id, tierOrderIndex: 1, source: 'AUTO_ODDS' },
         { sportEventParticipantId: second.id, sportEventSlotTierId: null, tierOrderIndex: 2, source: 'AUTO_ODDS' },
@@ -628,7 +628,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     });
 
     const [read] = expectDefined((await tiers.findTierSlots([event.id])).get(event.id), 'the event\'s slots');
-    expect(read.tierLayout).toMatchObject({ platformTierProfileId: profile.id, type: 'EQUAL_GROUPS', tierSize: 1 });
+    expect(read.tierLayout).toMatchObject({ platformTierProfileId: profile.id, type: 'EQUAL_GROUPS', tierSize: 1, spread: TierSpread.FIXED_SIZE });
     await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual(expect.arrayContaining([
       expect.objectContaining({ sportEventParticipantId: first.id, sportEventSlotTierId: tier1.id }),
       expect.objectContaining({ sportEventParticipantId: second.id, sportEventSlotTierId: null, tierAssignedSource: 'AUTO_ODDS' }),

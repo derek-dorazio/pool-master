@@ -905,6 +905,7 @@ export const enUS = {
       CROWN_DUE_CUPS: 'Cup crowning',
       FLAG_CROWNED_CUP_CORRECTION: 'Crowned cup correction check',
       REMAP_PROVIDER: 'Provider re-mapping',
+      DRAW_SQUARES_BOARD: 'Squares draw',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',
@@ -1018,6 +1019,10 @@ export const enUS = {
     PlatformTierProfileLastTier: {
       ALL_REMAINING: 'All remaining',
       CAPPED: 'Capped',
+    },
+    TierSpread: {
+      FIXED_SIZE: 'Fixed size',
+      EVEN: 'Spread evenly',
     },
     SportStat: {
       PASSING_TOUCHDOWNS: { name: 'Passing touchdowns', short: 'Pass TD' },

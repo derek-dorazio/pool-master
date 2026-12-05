@@ -593,7 +593,7 @@ export class InMemorySportEvents {
         isTierSetSlot: entry === tierSetSlot,
         // The store lists no player-pick template, so no slot holds a player set.
         holdsPlayerSet: false,
-        tierLayout: tierProfile ? slotTierLayoutOf(tierProfile, tierSettings.tierSize) : null,
+        tierLayout: tierProfile ? slotTierLayoutOf(tierProfile, tierSettings.tierSize, tierSettings.spread) : null,
         pricing: pricing ?? null,
       };
     });
