@@ -20,6 +20,9 @@ const LOADING_OPERATIONS = new Set([
  * one statement beats several: a row with many optional one-to-one settings rows, such as a
  * contest's rules and scoring. Every client the app or its tests build goes through this.
  *
+ * `relationJoins` is a Prisma preview feature. When it goes GA, or Prisma lets a client set its
+ * default strategy, this file and the reads that pass `relationLoadStrategy: 'join'` are what change.
+ *
  * Like `countingQueries`, the extension only wraps queries, so the one cast keeps the client's type.
  */
 export function separateRelationLoads(client: PrismaClient): PrismaClient {

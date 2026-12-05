@@ -405,9 +405,11 @@ Rules:
   'query'`). A read opts into one joined statement with `relationLoadStrategy: 'join'` where its
   includes fan out to many small one-to-one tables, as a contest configuration's or template's
   rules and scoring settings do (#2544). Turning on Prisma's `relationJoins` preview makes `join`
-  Prisma's default for every read, so every client the app or its tests build goes through
-  `separateRelationLoads` (`packages/core-api/src/core/relation-load-strategy.ts`), which keeps
-  `query` the default. A read that opts in re-pins its statement counts and gets its joined SQL
+  Prisma's default for every read, so every client that runs the app's reads (the API's in
+  `index.ts`, the route modules' fallback in `prisma-context.ts`, and the integration and
+  functional suites' clients) goes through `separateRelationLoads` (`packages/core-api/src/core/relation-load-strategy.ts`), which keeps
+  `query` the default. A client that runs no include of the app's (the job lock's advisory-lock
+  connection, the migration and reset scripts, a test's scratch client) needs no wrapper. A read that opts in re-pins its statement counts and gets its joined SQL
   planned by the integration run's index check, like any other statement.
 
 ---
