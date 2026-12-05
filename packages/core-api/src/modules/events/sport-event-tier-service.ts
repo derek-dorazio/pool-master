@@ -875,7 +875,7 @@ function tierPlacements(
  * placement used (#1867), the settings a sync tiers with, so a re-run that places the same writes
  * nothing.
  */
-function tieredWithProfileAlone(slot: SportEventTierSlot, profile: PlatformTierProfile, spread: TierSpread): boolean {
+function tieredWithProfileAlone(slot: SportEventTierSlot, profile: PlatformTierProfile, spread: TierSpread | null): boolean {
   const layout = slot.tierLayout;
   if (layout === null || layout.platformTierProfileId !== profile.id) return false;
   if (layout.type === TierProfileType.RANGES || profile.type !== TierProfileType.EQUAL_GROUPS) return true;

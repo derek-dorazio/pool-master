@@ -206,13 +206,13 @@ describe('slotTierLayoutOf', () => {
   it('lays a slot out by a ranges profile\'s own ranges, which take no tier size', () => {
     const profile: PlatformTierProfile = { id: PROFILE_ID, ...stamps, name: 'Seeds', type: TierProfileType.RANGES, ranges: SEED_RANGES.ranges };
 
-    expect(slotTierLayoutOf(profile, null, TierSpread.FIXED_SIZE)).toEqual({ platformTierProfileId: PROFILE_ID, type: TierProfileType.RANGES, ranges: SEED_RANGES.ranges });
+    expect(slotTierLayoutOf(profile, null, null)).toEqual({ platformTierProfileId: PROFILE_ID, type: TierProfileType.RANGES, ranges: SEED_RANGES.ranges });
   });
 });
 
 describe('placeByLayout — the one choice between a ranges and an equal-groups layout', () => {
   it('places a ranges layout by each place\'s first-source value, with no tier size of its own', () => {
-    expect(placeByLayout(SEED_RANGES, 3, [1, 1, 2, 5])).toEqual({ tierIndexes: [0, 0, 1, 2], spread: 'FIXED_SIZE', tierSize: null });
+    expect(placeByLayout(SEED_RANGES, 3, [1, 1, 2, 5])).toEqual({ tierIndexes: [0, 0, 1, 2], spread: null, tierSize: null });
   });
 
   it('places an equal-groups layout by order alone, whatever the values', () => {

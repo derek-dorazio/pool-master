@@ -78,7 +78,7 @@ describe('SportEventTierService — tiers', () => {
     expect(groups.map((group) => group.participants.length)).toEqual([2, 2, 2, 2, 2, 2]);
   });
 
-  it('places a 14-team, two-conference playoff field by seed range on a ranges profile: both 1 seeds in tier 1, seeds 2 to 4 in tier 2, the rest in tier 3, whatever their odds', async () => {
+  it('places a 14-team, two-conference playoff field by seed range on a ranges profile: both 1 seeds in tier 1, seeds 2 to 4 in tier 2, the rest in tier 3, whatever their odds, recording no spread', async () => {
     const { store, service } = setup();
     const league = store.addLeagueWithRangesTierProfile(
       [{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 2, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }],
@@ -102,6 +102,8 @@ describe('SportEventTierService — tiers', () => {
     ]);
     expect(store.valuationRows.every((valuation) => valuation.tierAssignedSource === 'AUTO_SEED')).toBe(true);
     expect(store.tierSetSlotOf(playoff.id).tierLayout).toMatchObject({ type: 'RANGES' });
+    // Each tier holds its range, so no spread applies and none is recorded (#1867).
+    expect(store.slotTierSettings.get(store.tierSetSlotOf(playoff.id).id)?.spread).toBeNull();
   });
 
   it('refuses (422 TIER_SIZE_NOT_FOR_RANGES) a tier size sent for a league whose tier profile is ranges, placing no one', async () => {

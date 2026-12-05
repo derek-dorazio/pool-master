@@ -99,7 +99,8 @@ export type SlotTierLayout = z.infer<typeof SlotTierLayoutSchema>;
 export interface SlotTierSettings {
   platformTierProfileId: string;
   tierSize: number | null;
-  spread: TierSpread;
+  /** EQUAL_GROUPS only; null for a RANGES layout, where each tier holds its range and no spread applies. */
+  spread: TierSpread | null;
 }
 
 /**
@@ -231,9 +232,9 @@ export function placeByLayout(
   tierCount: number,
   firstSourceValues: ReadonlyArray<number | null | undefined>,
   requestedTierSize?: number,
-): { tierIndexes: Array<number | null>; spread: TierSpread; tierSize: number | null } {
+): { tierIndexes: Array<number | null>; spread: TierSpread | null; tierSize: number | null } {
   if (layout.type === TierProfileType.RANGES) {
-    return { tierIndexes: placeInRanges(layout.ranges, tierCount, firstSourceValues), spread: TierSpread.FIXED_SIZE, tierSize: null };
+    return { tierIndexes: placeInRanges(layout.ranges, tierCount, firstSourceValues), spread: null, tierSize: null };
   }
   return placeInTiers(layout, tierCount, firstSourceValues.length, requestedTierSize);
 }

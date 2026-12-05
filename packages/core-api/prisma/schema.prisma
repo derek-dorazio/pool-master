@@ -3657,8 +3657,9 @@ model SportEventSlot {
   /// Source: ADMIN (Auto-assign tiers). Write: UPDATED.
   tierSize                           Int?              @map("tier_size")
   /// How the last auto-tiering filled the field (#1867): at the layout's size, or spread evenly
-  /// because the event's tier count or field did not fit it. Null until the set is first
-  /// auto-tiered, or for a set last tiered before it was recorded; written with the tiers.
+  /// because the event's tier count or field did not fit it. EQUAL_GROUPS only: null for a RANGES
+  /// layout, until the set is first auto-tiered, or for a set last tiered before it was recorded;
+  /// written with the tiers.
   /// Source: SYSTEM (auto-tiering's placement). Write: UPDATED.
   tierSpread                         PrismaTierSpread? @map("tier_spread")
   /// The pricing profile the slot's set was last priced from (#2044), and the five values it was
