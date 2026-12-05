@@ -11,7 +11,7 @@ import type {
   ContestSquaresDrawWrite,
   ContestSquaresRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, ContestStatus, MatchStatus, ContestType, SQUARES_GRID_SIZE, UNPLAYED_MATCH_STATUSES, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, MatchStatus, ContestType, PeriodKind, SQUARES_GRID_SIZE, UNPLAYED_MATCH_STATUSES, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow } from './contest-row-lock';
 
@@ -115,10 +115,18 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
   }
 
   async findDueForAutoDraw(kickoffBy: Date): Promise<string[]> {
+    // The draw is still open (#1773), as `isDrawOpen` in the squares service has it: the game is not
+    // over or cancelled, and its first period is not scored. A closed board is not due, so the sweep
+    // queues no job for it every minute.
+    const drawOpenGame = {
+      status: { notIn: [MatchStatus.COMPLETED, MatchStatus.CANCELLED] },
+      sideResults: { none: { periodScores: { some: { kind: PeriodKind.REGULAR, periodNumber: 1 } } } },
+    } satisfies Prisma.SportEventRoundMatchGameWhereInput;
     const undrawn = {
       contestType: ContestType.SQUARES,
       status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] },
       squaresDraw: { is: null },
+      squaresGame: { is: { game: drawOpenGame } },
     } satisfies Prisma.ContestWhereInput;
     const [kickoffDue, full] = await Promise.all([this.prisma.contest.findMany({
       where: {
@@ -126,6 +134,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
         squaresGame: {
           is: {
             game: {
+              ...drawOpenGame,
               OR: [
                 { status: MatchStatus.IN_PROGRESS },
                 // A postponed game (#1791) draws before its time as a scheduled one does.

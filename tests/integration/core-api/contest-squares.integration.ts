@@ -8,9 +8,12 @@ import {
   cleanupTestData,
   getAppPrisma,
   getPrisma,
+  integrationBackgroundJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { BackgroundJobStatus, BackgroundJobType } from '@poolmaster/shared/domain';
+import { SquaresAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/squares-auto-draw-scheduler';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import { ParticipantType, Sport } from '@poolmaster/shared/domain';
 import {
@@ -374,6 +377,22 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     expect(due).not.toContain(oneShort.contestId);
   });
 
+  it('finds no board whose draw has closed: an under-way game with its first period scored, or a full board whose game is over', async () => {
+    const [scored, fullOver] = await Promise.all([seedSquaresContest(), seedSquaresContest()]);
+    const prisma = getPrisma();
+    await prisma.sportEventRoundMatchGame.update({ where: { id: scored.gameOneId }, data: { status: 'IN_PROGRESS' } });
+    const side = await prisma.sportEventRoundMatchGameSideResult.findFirstOrThrow({ where: { sportEventRoundMatchGameId: scored.gameOneId } });
+    await prisma.sportEventRoundMatchGameSideResultPeriodScore.create({ data: { sportEventRoundMatchGameSideResultId: side.id, kind: 'REGULAR', periodNumber: 1, score: 7 } });
+    const cells = Array.from({ length: 100 }, (_, cell) => ({ rowIndex: Math.floor(cell / 10), columnIndex: cell % 10 }));
+    await prisma.contestEntrySquare.createMany({ data: cells.map((cell) => ({ ...cell, contestId: fullOver.contestId, contestEntryId: fullOver.entryIds[0] })) });
+    await prisma.sportEventRoundMatchGame.update({ where: { id: fullOver.gameOneId }, data: { status: 'COMPLETED', completedAt: new Date() } });
+
+    const due = await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(KICKOFF);
+
+    expect(due).not.toContain(scored.contestId);
+    expect(due).not.toContain(fullOver.contestId);
+  });
+
   it('reads every due board in two statements, however many there are', async () => {
     const fixtures = await Promise.all([seedSquaresContest(), seedSquaresContest(), seedSquaresContest()]);
     const squares = new PrismaSquaresRepository(getAppPrisma());
@@ -431,5 +450,49 @@ describe('PrismaSquaresRepository frozen winners', () => {
     await squares.replaceWinners(fixture.contestId, [winner(4, null), winner(1, first)]);
 
     expect((await squares.findWinners(fixture.contestId)).map((each) => [each.periodNumber, each.isFinal, each.contestEntryId])).toEqual([[1, false, first], [4, true, null]]);
+  });
+});
+
+describe('the automatic draw sweep queues one job per due board', () => {
+  const KICKOFF = new Date('2030-02-03T23:30:00.000Z');
+  const sweepAt = () => new SquaresAutoDrawScheduler({
+    squares: new PrismaSquaresRepository(getAppPrisma()),
+    jobs: integrationBackgroundJobs().queue,
+    jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
+    now: () => KICKOFF,
+  });
+  const drawJobsOf = async (contestIds: readonly string[]) => (await getPrisma().backgroundJob.findMany({
+    where: { type: BackgroundJobType.DRAW_SQUARES_BOARD },
+    select: { status: true, payload: true },
+  })).filter((job) => contestIds.includes((job.payload as { contestId: string }).contestId));
+
+  beforeEach(() => getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.DRAW_SQUARES_BOARD } }));
+
+  it('queues one DRAW_SQUARES_BOARD job per due board, and none more on the next tick while they wait', async () => {
+    const boards = await Promise.all([seedSquaresContest(), seedSquaresContest()]);
+    const sweep = sweepAt();
+
+    await sweep.runSweep();
+    await sweep.runSweep();
+
+    const jobs = await drawJobsOf(boards.map((board) => board.contestId));
+    expect(jobs).toHaveLength(2);
+    expect(jobs.every((job) => job.status === BackgroundJobStatus.QUEUED)).toBe(true);
+  });
+
+  it('costs the same statements to sweep 2 due boards as 20: its two reads and one insert of the jobs', async () => {
+    const statementsFor = async (boards: number) => {
+      await Promise.all(Array.from({ length: boards }, () => seedSquaresContest()));
+      const { statements } = await recordStatements(() => sweepAt().runSweep());
+      // The boards are left behind, no longer due, so the next count sweeps only its own.
+      await getPrisma().contest.updateMany({ where: { contestType: 'SQUARES' }, data: { status: 'COMPLETED' } });
+      await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.DRAW_SQUARES_BOARD } });
+      return statements.length;
+    };
+
+    const few = await statementsFor(2);
+    const many = await statementsFor(20);
+
+    expect(many).toBe(few);
   });
 });

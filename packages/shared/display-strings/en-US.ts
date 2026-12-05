@@ -904,6 +904,7 @@ export const enUS = {
       CROWN_DUE_CUPS: 'Cup crowning',
       FLAG_CROWNED_CUP_CORRECTION: 'Crowned cup correction check',
       REMAP_PROVIDER: 'Provider re-mapping',
+      DRAW_SQUARES_BOARD: 'Squares draw',
     },
     BackgroundJobKind: {
       SYNC: 'Sync',

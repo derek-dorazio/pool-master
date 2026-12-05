@@ -269,6 +269,7 @@ enum PrismaBackgroundJobType {
   CROWN_DUE_CUPS
   FLAG_CROWNED_CUP_CORRECTION
   REMAP_PROVIDER
+  DRAW_SQUARES_BOARD
 }
 
 enum PrismaBackgroundJobStatus {
