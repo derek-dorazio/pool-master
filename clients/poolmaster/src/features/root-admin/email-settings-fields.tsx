@@ -61,6 +61,20 @@ export function EmailSettingsFields({ settings }: { settings: EmailSettingsForm 
         />
       </FormField>
       <FormField
+        error={form.formState.errors.rescheduleNoticeGapHours?.message}
+        helperText="Hours, from 1 to 168, before a feed's next move of an event's start tells members again. A move inside that time still moves the event and its picks deadline, but sends no second email and raises a finding instead. A root admin's own move always tells them."
+        label="Moved start emails"
+      >
+        <Input
+          data-testid="root-admin-email-settings-reschedule-gap"
+          inputMode="numeric"
+          max={168}
+          min={1}
+          type="number"
+          {...form.register('rescheduleNoticeGapHours', { valueAsNumber: true })}
+        />
+      </FormField>
+      <FormField
         error={form.formState.errors.weeklyDigestHour?.message}
         helperText="The hour, from 0 to 23 in US Eastern time, every league's weekly event digest goes on Monday, and a busy day's new members are told the next day."
         label="Weekly digest hour"

@@ -1,6 +1,6 @@
-import { Sport } from '@poolmaster/shared/domain';
+import { SlotKind, Sport } from '@poolmaster/shared/domain';
 import { formatLoadReport, LoadAction, LoadMode, LoadSubject } from '../../../packages/core-api/scripts/seed-golf/load-report';
-import { isTestSlate, parseSportDataFile, SportDataFileError } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
+import { isTestSlate, parseSportDataFile, roundKindProblems, SportDataFileError } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
 import { expectDefined } from '../../support/expect-defined';
 
 // A test data file carries its scope in an envelope; the loader refuses a file whose data
@@ -89,14 +89,17 @@ function raceTestSeed(): RaceTestSeed {
   return file;
 }
 
-function problemsOf(json: unknown): readonly string[] {
+/**
+ * The file's problems as a load meets them: the parse's first, then, for a file that parses, those
+ * that hang on its rounds' slot kinds, read as `slotKindOf` gives them (none known by default).
+ */
+function problemsOf(json: unknown, slotKindOf: (sportLeague: string, slotKey: string) => SlotKind | undefined = () => undefined): readonly string[] {
   try {
-    parseSportDataFile(json);
+    return roundKindProblems(parseSportDataFile(json), slotKindOf);
   } catch (error) {
     if (error instanceof SportDataFileError) return error.problems;
     throw error;
   }
-  return [];
 }
 
 interface EditableFile {
@@ -333,25 +336,30 @@ describe('sport data bracket', () => {
 
   it('refuses a bracket whose shape the bracket endpoint would refuse, naming each problem with the event', () => {
     const file = bracketFile();
-    const matches = file.sportLeagues[0].events[0].matches;
+    const event = file.sportLeagues[0].events[0];
+    const { matches } = event;
     matches[1].sides[0].player = 'ncaa-duke';
     matches[2].advancesTo = { roundNumber: 1, matchNumber: 1, sideNumber: 2 };
 
     expect(problemsOf(file)).toEqual([
+      'NCAA Men, Tournament: ncaa-texas-xavier is in the field but in no match, and the release refuses a field member left out of the games.',
+    ]);
+    event.field = event.field.slice(0, 3);
+    expect(problemsOf(file)).toEqual([
       'NCAA Men, Tournament: bracket: round 1 match 2 side 1 names the same field row as round 1 match 1 side 2.',
       'NCAA Men, Tournament: bracket: round 2 match 1 advances to round 1 match 1, which is in an earlier round.',
       'NCAA Men, Tournament: bracket: round 1 match 1 side 2 names a team, but round 2 match 1\'s winner fills it.',
-      'NCAA Men, Tournament: ncaa-texas-xavier is in the field but in no match, and the release refuses a field member left out of the games.',
     ]);
   });
 
   it('refuses a side naming a team that is not in the event\'s field', () => {
     const file = bracketFile();
-    file.sportLeagues[0].events[0].matches[0].sides[0].player = 'ncaa-gonzaga';
+    const event = file.sportLeagues[0].events[0];
+    event.matches[0].sides[0].player = 'ncaa-gonzaga';
+    event.field = event.field.filter((_, index) => index !== 1);
 
     expect(problemsOf(file)).toEqual([
       'NCAA Men, Tournament: bracket: round 1 match 1 side 1 names ncaa-gonzaga, which is not on the event\'s field.',
-      'NCAA Men, Tournament: ncaa-vermont is in the field but in no match, and the release refuses a field member left out of the games.',
     ]);
   });
 
@@ -450,6 +458,46 @@ describe('sport data bracket', () => {
     event.matches = event.matches.slice(0, 2).map((match) => ({ ...match, advancesTo: null }));
     return file;
   }
+
+  /**
+   * The test seed as a tournament (#2562): a group matchday in front of the semifinals, in which
+   * every team plays once and Duke and Houston draw, all four going on to the knockout as seeded.
+   */
+  function groupStageTestSeed(): BracketFile & { sportLeagues: Array<{ events: Array<{ roundSlotKeys?: string[] }> }> } {
+    const file = bracketTestSeed() as ReturnType<typeof groupStageTestSeed>;
+    const event = file.sportLeagues[0].events[0];
+    event.rounds = 3;
+    event.roundSlotKeys = ['GROUP_DAY', 'SEMIS', 'TITLE'];
+    const knockout = (event.matches as Array<BracketMatch & { roundNumber: number }>).map((match) => ({ ...match, roundNumber: match.roundNumber + 1, advancesTo: match.advancesTo && { ...match.advancesTo, roundNumber: match.advancesTo.roundNumber + 1 } }));
+    event.matches = [
+      { matchNumber: 1, roundNumber: 1, sides: neutral('ncaa-duke', 'ncaa-houston'), isNeutralSite: true, advancesTo: null, result: result(null, 70, 70) },
+      { matchNumber: 2, roundNumber: 1, sides: neutral('ncaa-vermont', 'ncaa-texas-xavier'), isNeutralSite: true, advancesTo: null, result: result(1, 70, 61) },
+      ...knockout,
+    ] as BracketMatch[];
+    return file;
+  }
+  const groupStageKinds = (_sportLeague: string, slotKey: string) => ({ GROUP_DAY: SlotKind.WEEK, SEMIS: SlotKind.SEMIFINAL, TITLE: SlotKind.FINAL } as Partial<Record<string, SlotKind>>)[slotKey];
+
+  it('reads a tournament whose group matchday names each team the knockout names too and ends a game level, when its slot plays no knockout round', () => {
+    expect(problemsOf(groupStageTestSeed(), groupStageKinds)).toEqual([]);
+  });
+
+  it('refuses the same group matchday when its slot\'s kind is not known, as a knockout round: each team named twice and a level game', () => {
+    expect(problemsOf(groupStageTestSeed())).toEqual([
+      'NCAA Men, Tournament: bracket: round 2 match 1 side 1 names the same field row as round 1 match 2 side 1.',
+      'NCAA Men, Tournament: bracket: round 2 match 1 side 2 names the same field row as round 1 match 1 side 1.',
+      'NCAA Men, Tournament: bracket: round 2 match 2 side 1 names the same field row as round 1 match 2 side 2.',
+      'NCAA Men, Tournament: bracket: round 2 match 2 side 2 names the same field row as round 1 match 1 side 2.',
+      'NCAA Men, Tournament: round 1 match 1 has no winner, but a bracket match always has one.',
+    ]);
+  });
+
+  it('refuses a team named twice inside one group matchday, whose teams play once each', () => {
+    const file = groupStageTestSeed();
+    file.sportLeagues[0].events[0].matches[1].sides[0].player = 'ncaa-duke';
+
+    expect(problemsOf(file, groupStageKinds)).toContain('NCAA Men, Tournament: bracket: round 1 match 2 side 1 names the same field row as round 1 match 1 side 1.');
+  });
 
   it('reads a week\'s game left level with no winner (#787)', () => {
     const file = weekTestSeed();

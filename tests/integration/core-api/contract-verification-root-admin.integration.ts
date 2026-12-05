@@ -105,7 +105,7 @@ import {
   integrationEventSyncJobs,
   setupIntegrationTests,
   teardownIntegrationTests,
-  withoutJsonBodyHeaders, integrationSportEventServices, integrationEventLifecycle, integrationProviderSettings, integrationSyncFindings, integrationSeasonTeams, integrationSlotStatuses, integrationSlotResettles,
+  withoutJsonBodyHeaders, integrationSportEventServices, integrationEventLifecycle, integrationProviderSettings, integrationSyncFindings, integrationSeasonTeams, integrationSlotStatuses, integrationSlotResettles, integrationEmailConfig,
 } from '../helpers';
 import type {
   ProviderParticipant,
@@ -401,6 +401,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     slotStatuses: integrationSlotStatuses(prisma),
     slotResettles: integrationSlotResettles(prisma),
     findings: integrationSyncFindings(prisma),
+    readEmailConfig: integrationEmailConfig,
   });
   await app.ready();
 

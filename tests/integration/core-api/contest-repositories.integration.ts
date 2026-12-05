@@ -1452,6 +1452,116 @@ describe('EmailMessageRepository.findLeagueIdsByNotice (#893, #1169)', () => {
   });
 });
 
+describe('EmailMessageRepository.findEventsToldOfChangeSince (#1735)', () => {
+  it('finds each event with an event-changed email of the kind recorded since the moment, in any state, and none for another kind, an older email or an event not asked about', async () => {
+    const first = await createLeagueAndEvent();
+    const second = await createLeagueAndEvent();
+    const third = await createLeagueAndEvent();
+    const contest = await createContest(first.league.id, first.event.id, 'Moved');
+    const outbox = new PrismaEmailMessageRepository(getAppPrisma());
+    const record = (sportEventId: string, eventChangeKind: 'RESCHEDULED' | 'TIEBREAKER_GAME_CHANGED', user: string) => outbox.record({
+      templateKey: 'CONTEST_EVENT_CHANGED',
+      leagueId: first.league.id,
+      contestId: contest.id,
+      sportEventId,
+      eventChangeKind,
+      recipientEmail: `${user}-${first.suffix}@integration.test`,
+      idempotencyKey: `CONTEST_EVENT_CHANGED:${sportEventId}:${eventChangeKind}:${user}-${first.suffix}`,
+      fromName: 'Contest Repo League',
+      fromAddress: 'league@integration.test',
+      status: 'SKIPPED',
+      skipReason: 'OPTED_OUT',
+    });
+    const since = new Date(Date.now() - 60_000);
+    await record(first.event.id, 'RESCHEDULED', 'casey');
+    await record(first.event.id, 'RESCHEDULED', 'jordan');
+    // A tiebreaker swap is told by the same template; it is no move of the event's start.
+    await record(second.event.id, 'TIEBREAKER_GAME_CHANGED', 'casey');
+    const { message: older } = await record(third.event.id, 'RESCHEDULED', 'casey');
+    await getPrisma().emailMessage.update({ where: { id: older.id }, data: { createdAt: new Date(since.getTime() - 1) } });
+    const told = (sportEventIds: string[]) => outbox.findEventsToldOfChangeSince({ sportEventIds, eventChangeKind: 'RESCHEDULED', since });
+
+    await expect(told([first.event.id, second.event.id, third.event.id])).resolves.toEqual(new Set([first.event.id]));
+    await expect(told([second.event.id])).resolves.toEqual(new Set());
+  });
+
+  it('refuses an event change kind on any email but an event-changed one', async () => {
+    const { league, event, suffix } = await createLeagueAndEvent();
+    const outbox = new PrismaEmailMessageRepository(getAppPrisma());
+
+    await expect(outbox.record({
+      templateKey: 'EVENT_COMING_UP',
+      leagueId: league.id,
+      sportEventId: event.id,
+      eventChangeKind: 'RESCHEDULED',
+      recipientEmail: `kind-${suffix}@integration.test`,
+      idempotencyKey: `EVENT_COMING_UP:${event.id}:kind-${suffix}`,
+      fromName: 'Contest Repo League',
+      fromAddress: 'league@integration.test',
+      status: 'SKIPPED',
+      skipReason: 'OPTED_OUT',
+    })).rejects.toThrow(/email_messages_event_change_kind_check/);
+  });
+});
+
+describe('EmailMessageRepository.findLastToldStarts (#1735)', () => {
+  it('reads the start each event\'s latest reschedule email told, in one statement however many members were told, and none for an event never told of a move or not asked about', async () => {
+    const first = await createLeagueAndEvent();
+    const second = await createLeagueAndEvent();
+    const third = await createLeagueAndEvent();
+    const outbox = new PrismaEmailMessageRepository(getAppPrisma());
+    const record = async (sportEventId: string, eventStartsAt: Date | undefined, user: string, minutesAgo: number) => {
+      const { message } = await outbox.record({
+        templateKey: 'CONTEST_EVENT_CHANGED',
+        leagueId: first.league.id,
+        sportEventId,
+        eventChangeKind: eventStartsAt === undefined ? 'CANCELLED' : 'RESCHEDULED',
+        ...(eventStartsAt !== undefined && { eventStartsAt }),
+        recipientEmail: `${user}-${first.suffix}@integration.test`,
+        idempotencyKey: `CONTEST_EVENT_CHANGED:${sportEventId}:${user}-${first.suffix}`,
+        fromName: 'Contest Repo League',
+        fromAddress: 'league@integration.test',
+        status: 'SKIPPED',
+        skipReason: 'OPTED_OUT',
+      });
+      await getPrisma().emailMessage.update({ where: { id: message.id }, data: { createdAt: new Date(Date.now() - minutesAgo * 60_000) } });
+    };
+    const earlier = new Date('2027-06-11T12:00:00.000Z');
+    const later = new Date('2027-06-12T12:00:00.000Z');
+    await record(first.event.id, earlier, 'casey', 30);
+    await record(first.event.id, earlier, 'jordan', 30);
+    await record(first.event.id, later, 'casey-again', 10);
+    await record(first.event.id, later, 'jordan-again', 10);
+    // A cancellation tells no start the event moved to.
+    await record(second.event.id, undefined, 'casey', 5);
+
+    const { result, statements } = await recordStatements(() => outbox.findLastToldStarts([first.event.id, second.event.id]));
+    expect(result).toEqual(new Map([[first.event.id, later]]));
+    expect(statements).toHaveLength(1);
+    await expect(outbox.findLastToldStarts([third.event.id])).resolves.toEqual(new Map());
+    await expect(outbox.findLastToldStarts([])).resolves.toEqual(new Map());
+  });
+
+  it('refuses a told start on any email but a reschedule', async () => {
+    const { league, event, suffix } = await createLeagueAndEvent();
+    const outbox = new PrismaEmailMessageRepository(getAppPrisma());
+
+    await expect(outbox.record({
+      templateKey: 'CONTEST_EVENT_CHANGED',
+      leagueId: league.id,
+      sportEventId: event.id,
+      eventChangeKind: 'CANCELLED',
+      eventStartsAt: new Date('2027-06-11T12:00:00.000Z'),
+      recipientEmail: `start-${suffix}@integration.test`,
+      idempotencyKey: `CONTEST_EVENT_CHANGED:${event.id}:start-${suffix}`,
+      fromName: 'Contest Repo League',
+      fromAddress: 'league@integration.test',
+      status: 'SKIPPED',
+      skipReason: 'OPTED_OUT',
+    })).rejects.toThrow(/email_messages_event_starts_at_check/);
+  });
+});
+
 describe('SportEventRepository.findAll start bounds (#893)', () => {
   it('finds the events starting from the first moment and before the second, leaving out one starting exactly at the second', async () => {
     const prisma = getPrisma();

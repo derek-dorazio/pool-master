@@ -1,7 +1,7 @@
 import { sportPlay } from '../../support/sport-play';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { adminSlotStatusMoves, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
+import { adminSlotStatusMoves, playsKnockoutRounds, SeasonSlotStatus, SlotKind, Sport } from '@poolmaster/shared/domain';
 import {
   dueResultMatches,
   golferRoundScore,
@@ -14,7 +14,7 @@ import {
   testSlotsToSet,
   testSeedEventNameOf,
 } from '../../../packages/core-api/scripts/seed-golf/seed-golf-data';
-import { parseSportDataFile, SportDataContent, TEST_SEED_CONTENTS, type SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
+import { parseSportDataFile, roundKindProblems, SportDataContent, TEST_SEED_CONTENTS, type SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
 import { expectDefined } from '../../support/expect-defined';
 import { homeAwayFileMatch } from '../../support/match-requests';
 
@@ -143,8 +143,22 @@ function readDataFile(name: string) {
   return parseSportDataFile(JSON.parse(readFileSync(join(SEED_DIR, name), 'utf8')) as unknown);
 }
 
+/**
+ * The slot kinds the files' group matchdays have in the reference data: the World Cups' WEEK_1 to
+ * WEEK_3 definitions are WEEK slots, which play no knockout round. Every other key reads as a
+ * knockout round, which is what each of them is.
+ */
+const GROUP_MATCHDAY_KINDS: Readonly<Partial<Record<string, Readonly<Partial<Record<string, SlotKind>>>>>> = Object.fromEntries(
+  ['FIFA World Cup', 'FIFA Women\'s World Cup'].map((league) => [league, { WEEK_1: SlotKind.WEEK, WEEK_2: SlotKind.WEEK, WEEK_3: SlotKind.WEEK }]),
+);
+const referenceSlotKind = (sportLeague: string, slotKey: string): SlotKind | undefined => GROUP_MATCHDAY_KINDS[sportLeague]?.[slotKey];
+
 describe('every test data file', () => {
   const testFiles = readdirSync(SEED_DIR).filter((name) => name.endsWith('-test.json'));
+
+  it.each(testFiles)('%s has a bracket the endpoint takes and no level game outside a week or group matchday, read with its rounds\' slot kinds', (name) => {
+    expect(roundKindProblems(readDataFile(name), referenceSlotKind)).toEqual([]);
+  });
 
   it.each(testFiles)('%s numbers each round\'s matches 1, 2, 3… in its own run, and names each next match by round and number', (name) => {
     for (const league of readDataFile(name).sportLeagues) {
@@ -561,8 +575,6 @@ describe('baseball-2026-mlb-postseason-test.json', () => {
 // shoot-out, kept apart from the score.
 describe('soccer international knockout test seeds', () => {
   it.each([
-    ['soccer-2022-fifa-world-cup-test.json', 2022, 'FIFA World Cup', 16, { winner: 'HOME', homeScore: 3, awayScore: 3, homeShootoutScore: 4, awayShootoutScore: 2 }],
-    ['soccer-2023-fifa-womens-world-cup-test.json', 2023, "FIFA Women's World Cup", 16, { winner: 'HOME', homeScore: 1, awayScore: 0 }],
     ['soccer-2024-uefa-euro-test.json', 2024, 'UEFA European Championship', 16, { winner: 'HOME', homeScore: 2, awayScore: 1 }],
     ['soccer-2024-copa-america-test.json', 2024, 'Copa América', 8, { winner: 'HOME', homeScore: 1, awayScore: 0 }],
   ] as const)('%s is a test seed of a fixed bracket of neutral-site matches seeded by FIFA ranking, ending with its real final', (fileName, season, league, teams, final) => {
@@ -578,9 +590,20 @@ describe('soccer international knockout test seeds', () => {
     expect(matches.at(-1)).toMatchObject({ advancesTo: null, result: final });
   });
 
-  it('settles every level match on its shoot-out, and gives a match with a winner none', () => {
+  it('settles every level knockout match on its shoot-out, and gives a match with a winner none', () => {
     const files = ['soccer-2022-fifa-world-cup-test.json', 'soccer-2023-fifa-womens-world-cup-test.json', 'soccer-2024-uefa-euro-test.json', 'soccer-2024-copa-america-test.json'];
-    const results = files.flatMap((name) => (readDataFile(name).sportLeagues[0].events[0].matches ?? []).map(homeAwayFileMatch).map((match) => expectDefined(match.result)));
+    // A group matchday's game may end level (its slot plays no knockout round); only the knockout's are settled.
+    const knockoutMatches = (name: string) => {
+      const file = readDataFile(name);
+      const [league] = file.sportLeagues;
+      const [event] = league.events;
+      const groupRounds = (event.roundSlotKeys ?? []).flatMap((key, index) => {
+        const kind = referenceSlotKind(league.name, key);
+        return kind !== undefined && !playsKnockoutRounds(kind) ? [index + 1] : [];
+      });
+      return (event.matches ?? []).filter((match) => !groupRounds.includes(match.roundNumber));
+    };
+    const results = files.flatMap((name) => knockoutMatches(name).map(homeAwayFileMatch).map((match) => expectDefined(match.result)));
 
     for (const result of results) {
       const level = result.homeScore === result.awayScore;
@@ -822,32 +845,52 @@ describe('soccer-2025 and soccer-2026-premier-league-weeks-test.json', () => {
   });
 });
 
-describe('soccer-2023-fifa-womens-world-cup-group-matchdays-test.json', () => {
-  const file = readDataFile('soccer-2023-fifa-womens-world-cup-group-matchdays-test.json');
-  const [worldCup] = file.sportLeagues;
+describe('World Cup test seeds: the group matchdays, then the knockout, as one event', () => {
+  it.each([
+    ['soccer-2022-fifa-world-cup-test.json', 2022, 'FIFA World Cup', '2022-11-20', { winner: 'HOME', homeScore: 3, awayScore: 3, homeShootoutScore: 4, awayShootoutScore: 2 }],
+    ['soccer-2023-fifa-womens-world-cup-test.json', 2023, "FIFA Women's World Cup", '2023-07-20', { winner: 'HOME', homeScore: 1, awayScore: 0 }],
+  ] as const)('%s plays three group matchdays of 16 games, each team once a matchday, then a 16-team knockout in rounds 4 to 7 ending with its real final', (fileName, season, league, startDate, final) => {
+    const file = readDataFile(fileName);
+    const [tournament] = file.sportLeagues[0].events;
+    const matches = (tournament.matches ?? []).map(homeAwayFileMatch);
+    const teams = tournament.field.map((entry) => entry.player);
 
-  it('is a test seed of the 2023 Women\'s World Cup group stage: three matchdays of 16 neutral-site games, each team playing once a matchday', () => {
-    expect([file.scope.sport, file.scope.season, file.scope.sportLeagues]).toEqual([Sport.SOCCER, 2023, ["FIFA Women's World Cup"]]);
-    expect(eventRows(file)).toEqual([
-      ["FIFA Women's World Cup Matchday 1", '2023-07-20', '2023-07-25', 1, null],
-      ["FIFA Women's World Cup Matchday 2", '2023-07-25', '2023-07-30', 1, null],
-      ["FIFA Women's World Cup Matchday 3", '2023-07-30', '2023-08-03', 1, null],
-    ]);
-    for (const matchday of worldCup.events) {
-      const games = (matchday.matches ?? []).map(homeAwayFileMatch);
+    expect([file.scope.season, file.scope.sportLeagues, tournament.startDate, tournament.rounds]).toEqual([season, [league], startDate, 7]);
+    expect(tournament.roundSlotKeys).toEqual(['WEEK_1', 'WEEK_2', 'WEEK_3', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']);
+    expect(new Set(teams).size).toBe(32);
+    // The knockout's 16 teams keep their seeds in field order; the group-stage exits are unseeded.
+    expect(tournament.field.map((entry) => entry.seed)).toEqual([...Array.from({ length: 16 }, (_, index) => index + 1), ...Array.from({ length: 16 }, () => null)]);
+    for (const roundNumber of [1, 2, 3]) {
+      const games = matches.filter((match) => match.roundNumber === roundNumber);
       expect(games).toHaveLength(16);
-      expect(games.every((game) => game.isNeutralSite && game.advancesTo === null && game.periodScores?.length === 1)).toBe(true);
-      const sides = games.flatMap((game) => [game.home, game.away]);
-      expect(new Set(sides).size).toBe(32);
-      expect(new Set(matchday.field.map((entry) => entry.player))).toEqual(new Set(sides));
+      expect(games.every((game) => game.isNeutralSite && game.advancesTo === null && game.result !== undefined && game.periodScores?.length === 1)).toBe(true);
+      expect(new Set(games.flatMap((game) => [game.home, game.away]))).toEqual(new Set(teams));
     }
-    expect(homeAwayFileMatch(expectDefined(worldCup.events[0].matches?.[0]))).toMatchObject({ home: 'wwc-new-zealand', away: 'wwc-norway', scheduledAt: '2023-07-20T07:00:00Z', result: { winner: 'HOME', homeScore: 1, awayScore: 0 } });
+    const knockout = matches.filter((match) => match.roundNumber > 3);
+    expect(knockout.map((match) => match.roundNumber)).toEqual([4, 4, 4, 4, 4, 4, 4, 4, 5, 5, 5, 5, 6, 6, 7]);
+    expect(knockout.every((match) => match.advancesTo === null || (match.advancesTo.roundNumber > match.roundNumber && match.advancesTo.roundNumber <= 7))).toBe(true);
+    expect(new Set(knockout.filter((match) => match.roundNumber === 4).flatMap((match) => [match.home, match.away]))).toEqual(new Set(tournament.field.filter((entry) => entry.seed !== null).map((entry) => entry.player)));
+    expect(knockout.filter((match) => match.roundNumber > 4).every((match) => match.home === null && match.away === null)).toBe(true);
+    expect(knockout.at(-1)).toMatchObject({ roundNumber: 7, advancesTo: null, result: final });
+    expect(roundKindProblems(file, referenceSlotKind)).toEqual([]);
   });
 
-  it('ranks its teams as the knockout test seed does, so loading either keeps the other\'s rankings', () => {
-    const knockout = readDataFile('soccer-2023-fifa-womens-world-cup-test.json').sportLeagues[0].players;
-    const rankingOf = new Map(worldCup.players.map((player) => [player.key, player.ranking]));
-    expect(knockout.map((player) => [player.key, rankingOf.get(player.key)])).toEqual(knockout.map((player) => [player.key, player.ranking]));
+  it('holds the 2022 group stage as played: Saudi Arabia beat Argentina 2-1 on matchday 1, and 10 of the 48 group games were drawn', () => {
+    const [tournament] = readDataFile('soccer-2022-fifa-world-cup-test.json').sportLeagues[0].events;
+    const groupGames = (tournament.matches ?? []).filter((match) => match.roundNumber <= 3).map(homeAwayFileMatch);
+
+    expect(groupGames.find((game) => game.home === 'wc-argentina' && game.away === 'wc-saudi-arabia')).toMatchObject({
+      roundNumber: 1, scheduledAt: '2022-11-22T10:00:00Z', result: { winner: 'AWAY', homeScore: 1, awayScore: 2 },
+    });
+    expect(groupGames.filter((game) => game.result?.winner === null)).toHaveLength(10);
+  });
+
+  it('keeps the 2023 Women\'s World Cup group stage it moved in: New Zealand beat Norway 1-0 in the opener, and 10 of the 48 group games were drawn', () => {
+    const [tournament] = readDataFile('soccer-2023-fifa-womens-world-cup-test.json').sportLeagues[0].events;
+    const groupGames = (tournament.matches ?? []).filter((match) => match.roundNumber <= 3).map(homeAwayFileMatch);
+
+    expect(groupGames[0]).toMatchObject({ roundNumber: 1, home: 'wwc-new-zealand', away: 'wwc-norway', scheduledAt: '2023-07-20T07:00:00Z', result: { winner: 'HOME', homeScore: 1, awayScore: 0 } });
+    expect(groupGames.filter((game) => game.result?.winner === null)).toHaveLength(10);
   });
 });
 
@@ -997,5 +1040,34 @@ describe('test seed results as games are played', () => {
       expect(reusableTestSlot([free('done', SeasonSlotStatus.COMPLETED), free('gone', SeasonSlotStatus.CANCELLED), free('held', SeasonSlotStatus.SCHEDULED, 'event-1'), free('open', SeasonSlotStatus.SCHEDULED)])?.id).toBe('open');
       expect(reusableTestSlot([free('done', SeasonSlotStatus.COMPLETED)])).toBeUndefined();
     });
+  });
+});
+
+describe('BALLDONTLIE feed ids in the test data files', () => {
+  const synced: Array<[file: string, league: string, spotChecks: Record<string, string>]> = [
+    ['american-football-2025-nfl-weeks-test.json', 'NFL', { 'nfl-new-england-patriots': '1', 'nfl-denver-broncos': '15' }],
+    ['soccer-2025-premier-league-weeks-test.json', 'Premier League', { 'pl-arsenal': '2', 'pl-bournemouth': '1' }],
+    ['soccer-2026-premier-league-weeks-test.json', 'Premier League', { 'pl-arsenal': '2', 'pl-bournemouth': '1' }],
+    ['auto-racing-2026-test.json', 'Formula 1', { 'formula-1-max-verstappen': '21956', 'formula-1-lewis-hamilton': '21962' }],
+    ['basketball-2026-ncaa-tournaments-test.json', 'NCAA Women\'s Basketball', { 'ncaaw-uconn-huskies': '91', 'ncaaw-missouri-state-lady-bears': '162' }],
+    ['golf-2026.json', 'PGA TOUR', { 'pga-tour-scottie-scheffler': '185', 'pga-tour-cameron-davis': '35', 'pga-tour-nicolai-hojgaard': '84', 'pga-tour-rasmus-hojgaard': '83' }],
+  ];
+
+  it.each(synced)('%s names every %s player by a BALLDONTLIE id of its own, so the Load run binds the participants the feed syncs', (file, leagueName, spotChecks) => {
+    const league = expectDefined(readDataFile(file).sportLeagues.find((each) => each.name === leagueName));
+    const ids = league.players.map((player) => player.feedIds?.BALLDONTLIE);
+
+    expect(ids.every((id) => id !== undefined && /^\d+$/.test(id))).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const [key, id] of Object.entries(spotChecks)) {
+      expect([key, league.players.find((player) => player.key === key)?.feedIds]).toEqual([key, { BALLDONTLIE: id }]);
+    }
+  });
+
+  it('leaves the leagues no feed serves without feed ids, so they keep matching by key or name', () => {
+    const unsynced = (file: string, leagueName: string) => expectDefined(readDataFile(file).sportLeagues.find((each) => each.name === leagueName)).players;
+
+    expect([...unsynced('auto-racing-2026-test.json', 'NASCAR Cup Series'), ...unsynced('auto-racing-2026-test.json', 'IndyCar'), ...unsynced('golf-2026.json', 'LPGA Tour')]
+      .filter((player) => player.feedIds !== undefined)).toEqual([]);
   });
 });

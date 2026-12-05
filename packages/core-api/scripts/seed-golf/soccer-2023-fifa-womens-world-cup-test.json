@@ -18,8 +18,8 @@
   },
   "testData": true,
   "provenance": {
-    "gatheredAt": "2026-10-21",
-    "gatheredBy": "load-sport-data, the 2023 FIFA Women's World Cup knockout stage as played: the bracket, every match's score after extra time, its shoot-out and its half-time score (from the goal minutes), and each kickoff from the page's local time and UTC offset. The third-place match is left out (not part of the bracket). Home is the side Wikipedia lists first. Seeds are the knockout teams' order in the FIFA ranking at the start of the knockouts (the 9 June 2023 women's ranking, the last before the tournament, from the tournament page). Co-host Australia played at home, still a neutral site here as at every World Cup match. ESPN's scoreboards agree on every shoot-out and the final. Odds to win are made up by seed.",
+    "gatheredAt": "2026-12-05",
+    "gatheredBy": "load-sport-data, the 2023 FIFA Women's World Cup as played: the three group matchdays, then the knockout stage. Group stage, moved here from the group matchdays file (#2562), as it was gathered on 2026-10-21: three matchdays, the event's first three rounds of 16 matches each (a team's first, second and third group match fall on matchdays 1, 2 and 3). Each match's score, its half-time score (from the goal minutes, which add up to the score in every match) and its kickoff from the group page's local time and UTC offset. Home is the side Wikipedia lists first, and every match is at a neutral site, as at every World Cup match. ESPN's scoreboards agree on kickoff, home side and score for the 10 matches of three dates. Teams are ranked by the 9 June 2023 FIFA women's ranking, the knockout teams' ranking. The 16 teams out in the group stage are unseeded; their odds to win are made up, after the knockout teams', by ranking. Knockout stage: the bracket, every match's score after extra time, its shoot-out and its half-time score (from the goal minutes), and each kickoff from the page's local time and UTC offset. The third-place match is left out (not part of the bracket). Home is the side Wikipedia lists first. Seeds are test data, not a FIFA fact: the knockout teams' order in the FIFA ranking at the start of the knockouts (the 9 June 2023 women's ranking, the last before the tournament, from the tournament page). Co-host Australia played at home, still a neutral site here as at every World Cup match. ESPN's scoreboards agree on every shoot-out and the final. Odds to win are made up by seed.",
     "sources": [
       {
         "name": "2023 FIFA Women's World Cup knockout stage (Wikipedia)",
@@ -44,6 +44,50 @@
       {
         "name": "ESPN Women's World Cup scoreboard, 20230820",
         "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.wwc/scoreboard?dates=20230820"
+      },
+      {
+        "name": "2023 FIFA Women's World Cup Group A (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_A"
+      },
+      {
+        "name": "2023 FIFA Women's World Cup Group B (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_B"
+      },
+      {
+        "name": "2023 FIFA Women's World Cup Group C (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_C"
+      },
+      {
+        "name": "2023 FIFA Women's World Cup Group D (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_D"
+      },
+      {
+        "name": "2023 FIFA Women's World Cup Group E (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_E"
+      },
+      {
+        "name": "2023 FIFA Women's World Cup Group F (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_F"
+      },
+      {
+        "name": "2023 FIFA Women's World Cup Group G (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_G"
+      },
+      {
+        "name": "2023 FIFA Women's World Cup Group H (Wikipedia)",
+        "url": "https://en.wikipedia.org/wiki/2023_FIFA_Women%27s_World_Cup_Group_H"
+      },
+      {
+        "name": "ESPN Women's World Cup scoreboard, 20230720",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.wwc/scoreboard?dates=20230720"
+      },
+      {
+        "name": "ESPN Women's World Cup scoreboard, 20230727",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.wwc/scoreboard?dates=20230727"
+      },
+      {
+        "name": "ESPN Women's World Cup scoreboard, 20230731",
+        "url": "https://site.api.espn.com/apis/site/v2/sports/soccer/fifa.wwc/scoreboard?dates=20230731"
       }
     ]
   },
@@ -146,18 +190,122 @@
           "name": "Morocco",
           "countryCode": "MA",
           "ranking": 72
+        },
+        {
+          "key": "wwc-germany",
+          "name": "Germany",
+          "countryCode": "DE",
+          "ranking": 2
+        },
+        {
+          "key": "wwc-canada",
+          "name": "Canada",
+          "countryCode": "CA",
+          "ranking": 7
+        },
+        {
+          "key": "wwc-brazil",
+          "name": "Brazil",
+          "countryCode": "BR",
+          "ranking": 8
+        },
+        {
+          "key": "wwc-china",
+          "name": "China",
+          "countryCode": "CN",
+          "ranking": 14
+        },
+        {
+          "key": "wwc-italy",
+          "name": "Italy",
+          "countryCode": "IT",
+          "ranking": 16
+        },
+        {
+          "key": "wwc-south-korea",
+          "name": "South Korea",
+          "countryCode": "KR",
+          "ranking": 17
+        },
+        {
+          "key": "wwc-portugal",
+          "name": "Portugal",
+          "countryCode": "PT",
+          "ranking": 21
+        },
+        {
+          "key": "wwc-republic-of-ireland",
+          "name": "Republic of Ireland",
+          "countryCode": "IE",
+          "ranking": 22
+        },
+        {
+          "key": "wwc-new-zealand",
+          "name": "New Zealand",
+          "countryCode": "NZ",
+          "ranking": 26
+        },
+        {
+          "key": "wwc-argentina",
+          "name": "Argentina",
+          "countryCode": "AR",
+          "ranking": 28
+        },
+        {
+          "key": "wwc-vietnam",
+          "name": "Vietnam",
+          "countryCode": "VN",
+          "ranking": 32
+        },
+        {
+          "key": "wwc-costa-rica",
+          "name": "Costa Rica",
+          "countryCode": "CR",
+          "ranking": 36
+        },
+        {
+          "key": "wwc-philippines",
+          "name": "Philippines",
+          "countryCode": "PH",
+          "ranking": 46
+        },
+        {
+          "key": "wwc-panama",
+          "name": "Panama",
+          "countryCode": "PA",
+          "ranking": 52
+        },
+        {
+          "key": "wwc-haiti",
+          "name": "Haiti",
+          "countryCode": "HT",
+          "ranking": 53
+        },
+        {
+          "key": "wwc-zambia",
+          "name": "Zambia",
+          "countryCode": "ZM",
+          "ranking": 77
         }
       ],
       "events": [
         {
           "key": "fifa-womens-world-cup-2023",
-          "roundSlotKeys": ["ROUND_OF_16", "QUARTERFINAL", "SEMIFINAL", "FINAL"],
+          "roundSlotKeys": [
+            "WEEK_1",
+            "WEEK_2",
+            "WEEK_3",
+            "ROUND_OF_16",
+            "QUARTERFINAL",
+            "SEMIFINAL",
+            "FINAL"
+          ],
           "name": "FIFA Women's World Cup",
-          "startDate": "2023-08-05",
+          "startDate": "2023-07-20",
           "endDate": "2023-08-20",
           "venue": null,
           "location": "Australia and New Zealand",
-          "rounds": 4,
+          "rounds": 7,
           "roundsPar": null,
           "field": [
             {
@@ -255,12 +403,2364 @@
               "ranking": 72,
               "seed": 16,
               "oddsToWin": 34.0
+            },
+            {
+              "player": "wwc-germany",
+              "ranking": 2,
+              "seed": null,
+              "oddsToWin": 36.0
+            },
+            {
+              "player": "wwc-canada",
+              "ranking": 7,
+              "seed": null,
+              "oddsToWin": 38.0
+            },
+            {
+              "player": "wwc-brazil",
+              "ranking": 8,
+              "seed": null,
+              "oddsToWin": 40.0
+            },
+            {
+              "player": "wwc-china",
+              "ranking": 14,
+              "seed": null,
+              "oddsToWin": 42.0
+            },
+            {
+              "player": "wwc-italy",
+              "ranking": 16,
+              "seed": null,
+              "oddsToWin": 44.0
+            },
+            {
+              "player": "wwc-south-korea",
+              "ranking": 17,
+              "seed": null,
+              "oddsToWin": 46.0
+            },
+            {
+              "player": "wwc-portugal",
+              "ranking": 21,
+              "seed": null,
+              "oddsToWin": 48.0
+            },
+            {
+              "player": "wwc-republic-of-ireland",
+              "ranking": 22,
+              "seed": null,
+              "oddsToWin": 50.0
+            },
+            {
+              "player": "wwc-new-zealand",
+              "ranking": 26,
+              "seed": null,
+              "oddsToWin": 52.0
+            },
+            {
+              "player": "wwc-argentina",
+              "ranking": 28,
+              "seed": null,
+              "oddsToWin": 54.0
+            },
+            {
+              "player": "wwc-vietnam",
+              "ranking": 32,
+              "seed": null,
+              "oddsToWin": 56.0
+            },
+            {
+              "player": "wwc-costa-rica",
+              "ranking": 36,
+              "seed": null,
+              "oddsToWin": 58.0
+            },
+            {
+              "player": "wwc-philippines",
+              "ranking": 46,
+              "seed": null,
+              "oddsToWin": 60.0
+            },
+            {
+              "player": "wwc-panama",
+              "ranking": 52,
+              "seed": null,
+              "oddsToWin": 62.0
+            },
+            {
+              "player": "wwc-haiti",
+              "ranking": 53,
+              "seed": null,
+              "oddsToWin": 64.0
+            },
+            {
+              "player": "wwc-zambia",
+              "ranking": 77,
+              "seed": null,
+              "oddsToWin": 66.0
             }
           ],
           "matches": [
             {
               "matchNumber": 1,
               "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-norway",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-new-zealand",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-20T07:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-republic-of-ireland",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-australia",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-20T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 3,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-canada",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-nigeria",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-21T02:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 4,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-switzerland",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-philippines",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-21T05:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 5,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-costa-rica",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-spain",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-21T07:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 6,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-vietnam",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-united-states",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-22T01:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 7,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-japan",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-zambia",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-22T07:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 5
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 8,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-haiti",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-england",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-22T09:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 9,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-china",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-denmark",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-22T12:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 10,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-south-africa",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-sweden",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-23T05:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 11,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-portugal",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-netherlands",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-23T07:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 12,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-jamaica",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-france",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-23T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 13,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-argentina",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-italy",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-24T06:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 14,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-morocco",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-germany",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-24T08:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 6
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 15,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-panama",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-brazil",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-24T11:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 16,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-south-korea",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-colombia",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-25T02:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-philippines",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-new-zealand",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-25T05:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-norway",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-switzerland",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-25T08:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 3,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-costa-rica",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-japan",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-26T05:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 4,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-zambia",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-spain",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-26T07:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 5
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 5,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-republic-of-ireland",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-canada",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-26T12:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 6,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-netherlands",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-united-states",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-27T01:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 7,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-vietnam",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-portugal",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-27T07:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 8,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-nigeria",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-australia",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-27T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 9,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-south-africa",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-argentina",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-28T00:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 10,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-denmark",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-england",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-28T08:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 11,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-haiti",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-china",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-28T11:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 12,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-italy",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-sweden",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-29T07:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 5
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 13,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-brazil",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-france",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-29T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 14,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-jamaica",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-panama",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-29T12:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 15,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-morocco",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-south-korea",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-30T04:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 16,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-colombia",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-germany",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-30T09:30:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-philippines",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-norway",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-30T07:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 6
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-new-zealand",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-switzerland",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-30T07:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 3,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-zambia",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-costa-rica",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-31T07:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 4,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-spain",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-japan",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-31T07:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 5,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-australia",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-canada",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-31T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 4
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 6,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-nigeria",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-republic-of-ireland",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-07-31T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 7,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-united-states",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-portugal",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-08-01T07:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 8,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-netherlands",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-vietnam",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-08-01T07:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 7
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 5
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 9,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-england",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-china",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-08-01T11:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 6
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 3
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 10,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-denmark",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-haiti",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-08-01T11:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 11,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-sweden",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-argentina",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-08-02T07:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 12,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-italy",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-south-africa",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-08-02T07:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 13,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-brazil",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-jamaica",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-08-02T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 14,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-france",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-panama",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-08-02T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 6
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 4
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 15,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-colombia",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-morocco",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-08-03T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 16,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wwc-germany",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wwc-south-korea",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2023-08-03T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -276,7 +2776,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2023-08-05T05:00:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 1,
                 "sideNumber": 2
               },
@@ -311,7 +2811,7 @@
             },
             {
               "matchNumber": 2,
-              "roundNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -327,7 +2827,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2023-08-06T02:00:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 1,
                 "sideNumber": 1
               },
@@ -362,7 +2862,7 @@
             },
             {
               "matchNumber": 3,
-              "roundNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -378,7 +2878,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2023-08-05T08:00:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 2,
                 "sideNumber": 2
               },
@@ -413,7 +2913,7 @@
             },
             {
               "matchNumber": 4,
-              "roundNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -429,7 +2929,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2023-08-06T09:00:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 2,
                 "sideNumber": 1
               },
@@ -466,7 +2966,7 @@
             },
             {
               "matchNumber": 5,
-              "roundNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -482,7 +2982,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2023-08-07T10:30:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 3,
                 "sideNumber": 2
               },
@@ -517,7 +3017,7 @@
             },
             {
               "matchNumber": 6,
-              "roundNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -533,7 +3033,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2023-08-08T11:00:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 3,
                 "sideNumber": 1
               },
@@ -568,7 +3068,7 @@
             },
             {
               "matchNumber": 7,
-              "roundNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -584,7 +3084,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2023-08-07T07:30:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 4,
                 "sideNumber": 2
               },
@@ -621,7 +3121,7 @@
             },
             {
               "matchNumber": 8,
-              "roundNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -637,7 +3137,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2023-08-08T08:00:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 4,
                 "sideNumber": 1
               },
@@ -672,7 +3172,7 @@
             },
             {
               "matchNumber": 1,
-              "roundNumber": 2,
+              "roundNumber": 5,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -688,7 +3188,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2023-08-11T01:00:00Z",
               "advancesTo": {
-                "roundNumber": 3,
+                "roundNumber": 6,
                 "matchNumber": 1,
                 "sideNumber": 2
               },
@@ -723,7 +3223,7 @@
             },
             {
               "matchNumber": 2,
-              "roundNumber": 2,
+              "roundNumber": 5,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -739,7 +3239,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2023-08-11T07:30:00Z",
               "advancesTo": {
-                "roundNumber": 3,
+                "roundNumber": 6,
                 "matchNumber": 1,
                 "sideNumber": 1
               },
@@ -774,7 +3274,7 @@
             },
             {
               "matchNumber": 3,
-              "roundNumber": 2,
+              "roundNumber": 5,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -790,7 +3290,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2023-08-12T07:00:00Z",
               "advancesTo": {
-                "roundNumber": 3,
+                "roundNumber": 6,
                 "matchNumber": 2,
                 "sideNumber": 2
               },
@@ -827,7 +3327,7 @@
             },
             {
               "matchNumber": 4,
-              "roundNumber": 2,
+              "roundNumber": 5,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -843,7 +3343,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2023-08-12T10:30:00Z",
               "advancesTo": {
-                "roundNumber": 3,
+                "roundNumber": 6,
                 "matchNumber": 2,
                 "sideNumber": 1
               },
@@ -878,7 +3378,7 @@
             },
             {
               "matchNumber": 1,
-              "roundNumber": 3,
+              "roundNumber": 6,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -894,7 +3394,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2023-08-15T08:00:00Z",
               "advancesTo": {
-                "roundNumber": 4,
+                "roundNumber": 7,
                 "matchNumber": 1,
                 "sideNumber": 2
               },
@@ -929,7 +3429,7 @@
             },
             {
               "matchNumber": 2,
-              "roundNumber": 3,
+              "roundNumber": 6,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -945,7 +3445,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2023-08-16T10:00:00Z",
               "advancesTo": {
-                "roundNumber": 4,
+                "roundNumber": 7,
                 "matchNumber": 1,
                 "sideNumber": 1
               },
@@ -980,7 +3480,7 @@
             },
             {
               "matchNumber": 1,
-              "roundNumber": 4,
+              "roundNumber": 7,
               "sides": [
                 {
                   "sideNumber": 1,

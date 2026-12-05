@@ -279,6 +279,13 @@ enum PrismaBackgroundJobStatus {
   FAILED
 }
 
+/// What a CONTEST_EVENT_CHANGED email told (#1735): ContestEventChangeKind.
+enum PrismaContestEventChangeKind {
+  RESCHEDULED
+  CANCELLED
+  TIEBREAKER_GAME_CHANGED
+}
+
 enum PrismaEmailSkipReason {
   EMAIL_DISABLED
   TEMPLATE_DISABLED
@@ -720,6 +727,7 @@ enum PrismaProviderSyncFindingKind {
   REMAP_MAPPING_MISSING
   REMAP_GAME_UNMATCHED
   REMAP_PLAYER_UNMATCHED
+  EVENT_START_FLAPPING
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -1309,62 +1317,75 @@ model LeagueInvitation {
 /// reason. A check constraint holds skip_reason to exactly the SKIPPED rows.
 /// Definitive for: a system email sent or skipped, and its delivery attempts.
 model EmailMessage {
-  id                 String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                 String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: SYSTEM (the code that queues it). Write: ONCE.
-  templateKey        PrismaEmailTemplateKey   @map("template_key")
+  templateKey        PrismaEmailTemplateKey        @map("template_key")
   /// Null for an address with no account (an invitee).
   /// Source: FK (User). Write: ONCE.
-  recipientUserId    String?                  @map("recipient_user_id") @db.Uuid
+  recipientUserId    String?                       @map("recipient_user_id") @db.Uuid
   /// The address it went to, kept as sent.
   /// Source: COPY (User.email, or the invitation's address). Write: ONCE.
-  recipientEmail     String                   @map("recipient_email") @db.VarChar(255)
+  recipientEmail     String                        @map("recipient_email") @db.VarChar(255)
   /// Source: FK (League). Write: ONCE.
-  leagueId           String?                  @map("league_id") @db.Uuid
+  leagueId           String?                       @map("league_id") @db.Uuid
   /// Source: FK (Contest). Write: ONCE.
-  contestId          String?                  @map("contest_id") @db.Uuid
+  contestId          String?                       @map("contest_id") @db.Uuid
   /// Source: FK (ContestEntry). Write: ONCE.
-  entryId            String?                  @map("entry_id") @db.Uuid
+  entryId            String?                       @map("entry_id") @db.Uuid
   /// Source: FK (LeagueInvitation). Write: ONCE.
-  invitationId       String?                  @map("invitation_id") @db.Uuid
+  invitationId       String?                       @map("invitation_id") @db.Uuid
   /// One email per key: a second queue with the same key writes nothing.
   /// Source: SYSTEM (the code that queues it). Write: ONCE.
-  idempotencyKey     String                   @unique @map("idempotency_key")
+  idempotencyKey     String                        @unique @map("idempotency_key")
   /// The subject a sweep asks "already told?" about (#1169), such as the event an "event coming
   /// up" email is about: its idempotency key without the league or the recipient. Matched exactly,
   /// so the check reads only that subject's rows. Null on an email no sweep checks for.
   /// Source: SYSTEM (the code that queues it). Write: ONCE.
-  noticeAbout        String?                  @map("notice_about") @db.VarChar(200)
+  noticeAbout        String?                       @map("notice_about") @db.VarChar(200)
+  /// The event a CONTEST_EVENT_CHANGED email is about (#1735), and what happened to it: the
+  /// events sync reads whether members were told of a move recently by these, never by
+  /// `noticeAbout`. Null on every other email: a check constraint holds the kind to that template.
+  /// Source: FK (SportEvent). Write: ONCE.
+  sportEventId       String?                       @map("sport_event_id") @db.Uuid
+  /// Source: SYSTEM (the code that queues it). Write: ONCE.
+  eventChangeKind    PrismaContestEventChangeKind? @map("event_change_kind")
+  /// A RESCHEDULED email's told start: the start members were told the event moved to (#1735).
+  /// The events sync compares it with the event's start, so a start the feed settled on after a
+  /// move it held back is told once. Null on every other email: a check constraint holds it to
+  /// that kind.
+  /// Source: SYSTEM (the change the job carries). Write: ONCE.
+  eventStartsAt      DateTime?                     @map("event_starts_at") @db.Timestamptz
   /// Source: SYSTEM (email settings at queue time). Write: ONCE.
-  fromName           String                   @map("from_name") @db.VarChar(255)
+  fromName           String                        @map("from_name") @db.VarChar(255)
   /// Source: SYSTEM (email settings at queue time). Write: ONCE.
-  fromAddress        String                   @map("from_address") @db.VarChar(255)
+  fromAddress        String                        @map("from_address") @db.VarChar(255)
   /// Rendered when queued; null on a skipped email.
   /// Source: COMPUTED (`EmailService`, from the template's renderer). Write: ONCE.
   subject            String?
   /// Source: COMPUTED (`EmailService`, from the template's renderer). Write: ONCE.
-  textBody           String?                  @map("text_body")
+  textBody           String?                       @map("text_body")
   /// Source: COMPUTED (`EmailService`, from the template's renderer). Write: ONCE.
-  htmlBody           String?                  @map("html_body")
+  htmlBody           String?                       @map("html_body")
   /// The one-click unsubscribe URL sent as List-Unsubscribe, on an email a member can turn off.
   /// Source: SYSTEM. Write: ONCE.
-  listUnsubscribeUrl String?                  @map("list_unsubscribe_url")
+  listUnsubscribeUrl String?                       @map("list_unsubscribe_url")
   /// Source: SYSTEM (`EmailService` and the sender). Write: UPDATED.
   status             PrismaEmailMessageStatus
   /// Source: SYSTEM. Write: ONCE.
-  skipReason         PrismaEmailSkipReason?   @map("skip_reason")
+  skipReason         PrismaEmailSkipReason?        @map("skip_reason")
   /// Source: SYSTEM (the sender). Write: UPDATED.
-  attempts           Int                      @default(0)
+  attempts           Int                           @default(0)
   /// Source: SYSTEM (the sender). Write: UPDATED.
-  nextAttemptAt      DateTime?                @map("next_attempt_at") @db.Timestamptz
+  nextAttemptAt      DateTime?                     @map("next_attempt_at") @db.Timestamptz
   /// Source: SYSTEM (the sender). Write: UPDATED.
-  lastError          String?                  @map("last_error")
+  lastError          String?                       @map("last_error")
   /// The mail service's id for the sent message; bounce and complaint notices are matched on it.
   /// Source: SYSTEM (the mail service's send response). Write: ONCE.
-  providerMessageId  String?                  @map("provider_message_id") @db.VarChar(255)
+  providerMessageId  String?                       @map("provider_message_id") @db.VarChar(255)
   /// Source: SYSTEM (the sender). Write: ONCE.
-  sentAt             DateTime?                @map("sent_at") @db.Timestamptz
-  createdAt          DateTime                 @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt          DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
+  sentAt             DateTime?                     @map("sent_at") @db.Timestamptz
+  createdAt          DateTime                      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
 
   // Deleting an account deletes the emails it was sent; deleting what an email is about keeps it.
   recipient  User?             @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
@@ -1372,6 +1393,7 @@ model EmailMessage {
   contest    Contest?          @relation(fields: [contestId], references: [id], onDelete: SetNull)
   entry      ContestEntry?     @relation(fields: [entryId], references: [id], onDelete: SetNull)
   invitation LeagueInvitation? @relation(fields: [invitationId], references: [id], onDelete: SetNull)
+  sportEvent SportEvent?       @relation(fields: [sportEventId], references: [id], onDelete: SetNull)
 
   suppressions EmailSuppression[]
 
@@ -1381,6 +1403,7 @@ model EmailMessage {
   @@index([providerMessageId])
   @@index([contestId, templateKey])
   @@index([templateKey, noticeAbout, leagueId])
+  @@index([sportEventId, eventChangeKind, createdAt])
   @@index([entryId])
   @@index([leagueId])
   @@index([recipientUserId])
@@ -3540,7 +3563,8 @@ model SportEvent {
   sportLeagueSeasonId     String                         @map("sport_league_season_id") @db.Uuid
   /// Admin escape hatch: false stops the lifecycle scheduler (plans/124 §3.6)
   /// from ever touching this event's status, no matter what the recorded
-  /// round schedule says — a rain delay, a dispute, etc.
+  /// round schedule says — a rain delay, a dispute, etc. It holds the status only: a synced
+  /// event's dates stay fed from its slots under a hold (#1735, ADR 0013).
   /// Source: ADMIN (event edit). Write: UPDATED.
   autoLifecycleEnabled    Boolean                        @default(true) @map("auto_lifecycle_enabled")
   /// The latest automatic release check (#1847): when the release job last judged the event,
@@ -3573,6 +3597,7 @@ model SportEvent {
   sportLeagueSeason      SportLeagueSeason           @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_events_season_fkey")
   providerMappings       SportEventProviderMapping[]
   slots                  SportEventSlot[]
+  emailMessages          EmailMessage[]
 
   /// The target of an event slot's composite key, which keeps its slot in the event's own Season.
   @@unique([id, sportLeagueSeasonId])
@@ -3890,7 +3915,8 @@ model SportEventRoundMatchSide {
   /// Source: FEED (the game's teams) | COMPUTED (the bracket seats, or the winner of the feeding match) | ADMIN (test events). Write: UPDATED.
   sportEventParticipantId String?                @map("sport_event_participant_id") @db.Uuid
   /// Points spread on side 1; half points at most. A pick'em contest scored against the spread reads it.
-  /// No sync writes it.
+  /// No sync sets one: a synced draft's rebuild only carries it onto the same two teams' new match
+  /// (#1737), turned around when they swap sides.
   /// PENDING FEED: no source sends spreads; the template is off until one does (#2360).
   /// Source: ADMIN (match edit). Write: UPDATED.
   spread                  Decimal?               @db.Decimal(4, 1)

@@ -111,7 +111,7 @@ describe('Leave league', () => {
     const dialog = await confirmLeave();
 
     expect(await dialog.findByRole('alert')).toHaveTextContent(
-      'Appoint another commissioner before the last commissioner leaves or steps down.',
+      'Make someone else a commissioner first: a league always needs at least one.',
     );
   });
 

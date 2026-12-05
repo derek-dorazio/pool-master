@@ -63,7 +63,7 @@ import { platformChampionshipProfilesModule, platformPointsProfilesModule, platf
 import { createProfileServices } from '../../packages/core-api/src/modules/profiles/wiring';
 import { platformModule } from '../../packages/core-api/src/modules/platform/routes';
 import { IngestionConfigService, INGESTION_SCHEDULE_SETTINGS } from '../../packages/core-api/src/modules/platform/ingestion-config-service';
-import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
+import type { EmailConfig, IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
 import { AppSettingsService } from '../../packages/core-api/src/modules/platform/app-settings-service';
 import { SETTINGS_GROUPS } from '../../packages/core-api/src/modules/platform/settings-groups';
 import { PlanEntitlementsService } from '../../packages/core-api/src/modules/plans/plan-entitlements-service';
@@ -309,9 +309,12 @@ export function integrationSeasonCompetitionStatuses(
   });
 }
 
+/** EMAIL_CONFIG's defaults, for event services a test builds with no settings of its own (#1735). */
+export const integrationEmailConfig = (): EmailConfig => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+
 /** The event services over `integrationEventLifecycle`, for a test of the services themselves. */
 export function integrationSportEventServices(prisma: PrismaClient = getAppPrisma(), providers?: SportDataProviderLookup): SportEventServices {
-  return createSportEventServices(prisma, undefined, integrationEventLifecycle(prisma), testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), integrationSyncFindings(prisma), providers);
+  return createSportEventServices(prisma, undefined, integrationEventLifecycle(prisma), testDomainEvents({ queue: integrationBackgroundJobs(prisma).queue }), integrationSyncFindings(prisma), integrationEmailConfig, providers);
 }
 
 /**
@@ -510,7 +513,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     }),
     ratingWindow: new PlayerRatingService({ ratings: new PrismaPlayerRatingRepository(prisma), domainEvents, findings: integrationSyncFindings(prisma, providerSettings) }),
     slotStatuses: integrationSlotStatuses(prisma),
-    sportEvents: createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), providers).sportEvents,
+    sportEvents: createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), integrationEmailConfig, providers).sportEvents,
     findings: integrationSyncFindings(prisma, providerSettings),
     seasonTeams: integrationSeasonTeams(prisma, integrationSyncFindings(prisma, providerSettings)),
     syncRuns: providerSyncRuns,
@@ -599,6 +602,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     slotStatuses,
     slotResettles,
     findings: integrationSyncFindings(prisma),
+    readEmailConfig: integrationEmailConfig,
   });
   testApp.register(sportsModule, { prefix: '/api/v1/sports' });
   testApp.register(eventPagesModule, { prefix: '/api/v1/event-pages' });

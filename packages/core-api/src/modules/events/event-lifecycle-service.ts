@@ -247,9 +247,14 @@ export class EventLifecycleService {
    * to `sportEvent.startDate` (#1464), for the edit to write with the new start, and the wake to
    * call once it has committed. A later start reopens each live contest whose cutoff it moves back
    * past now (#2015): they are named in `reopeningContestIds`, and the REOPEN_EVENT_CONTESTS job the
-   * event queues reopens them.
+   * event queues reopens them. `membersToldRecently` holds back only the change email (#1735).
    */
-  async sportEventRescheduledJobs(sportEvent: Pick<SportEvent, 'id' | 'startDate' | 'status'>, previousStart: Date, now: Date = new Date()): Promise<JobsForWrite> {
+  async sportEventRescheduledJobs(
+    sportEvent: Pick<SportEvent, 'id' | 'startDate' | 'status'>,
+    previousStart: Date,
+    options: { membersToldRecently: boolean },
+    now: Date = new Date(),
+  ): Promise<JobsForWrite> {
     // Only a later start can move a cutoff back past now.
     const reopening = sportEvent.startDate > previousStart ? [...(await this.contestsToReopen(sportEvent, now)).values()].flat() : [];
     return this.domainEvents.collect({
@@ -257,6 +262,7 @@ export class EventLifecycleService {
       sportEvent: { id: sportEvent.id, startDate: sportEvent.startDate, status: sportEvent.status },
       previousStart,
       reopeningContestIds: new Set(reopening),
+      membersToldRecently: options.membersToldRecently,
     });
   }
 

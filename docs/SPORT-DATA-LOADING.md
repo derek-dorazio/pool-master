@@ -480,10 +480,20 @@ do.
 Eight test seeds hold soccer knockout stages as they went, one event per sport league, in the
 nine soccer bracket leagues the migrations create:
 
-- `soccer-2022-fifa-world-cup-test.json`: the 2022 World Cup's 16-team knockout stage.
-  Argentina beat France 4-2 on penalties after a 3-3 final.
-- `soccer-2023-fifa-womens-world-cup-test.json`: the 2023 Women's World Cup's 16-team knockout
-  stage. Spain beat England 1-0.
+- `soccer-2022-fifa-world-cup-test.json`: the 2022 World Cup as one event of seven rounds (#2562):
+  its three group matchdays (`WEEK_1` to `WEEK_3`, 16 matches each, every one of the 32 teams once
+  a matchday, a draw left level), then the 16-team knockout stage. Argentina beat France 4-2 on
+  penalties after a 3-3 final.
+- `soccer-2023-fifa-womens-world-cup-test.json`: the 2023 Women's World Cup in the same shape: its
+  three group matchdays, then the 16-team knockout stage. Spain beat England 1-0.
+
+The World Cups' group matchdays are rounds of the tournament's one event, as #2241 made them: a
+group round's slot plays no knockout round, so each team plays once in each of them as well as once
+in the knockout, and its games may end level. Whether a round is one is its slot definition's kind,
+which the file names only by `roundSlotKeys`, so the load reads each league's definitions and
+checks the bracket's shape and its level games against them before it writes anything
+(`roundKindProblems`). A key the site lacks is read as a knockout round. The 16 teams out in the
+group stage are unseeded.
 - `soccer-2024-uefa-euro-test.json`: Euro 2024's 16-team knockout stage. Spain beat England 2-1.
 - `soccer-2024-copa-america-test.json`: Copa América 2024's eight-team knockout stage, from the
   quarter-finals. Argentina beat Colombia 1-0 after extra time.
@@ -515,7 +525,7 @@ scores and shoot-outs are real, and the odds are made up. Each loads as the hock
 
 ## Seeded soccer weeks
 
-Three test seeds hold soccer weeks as played (#787), for trying pick'em (where a drawn game earns no pick a point) and
+Two test seeds hold soccer weeks as played (#787), for trying pick'em (where a drawn game earns no pick a point) and
 Last Man Standing. Each week is its own event of one round whose games link nowhere, as an NFL
 week is, and every week's field holds all the league's teams:
 
@@ -527,11 +537,8 @@ week is, and every week's field holds all the league's teams:
   in their week marked `cancelled`, with no result, and the load cancels them once the week is
   released, as an admin cancels a postponed game. Release refuses a week with a team in none of
   its games, so a postponed game is never simply left out of the file.
-- `soccer-2023-fifa-womens-world-cup-group-matchdays-test.json`: the 2023 Women's World Cup's
-  three group matchdays, `FIFA Women's World Cup Matchday 1` to `3`, 16 neutral-site matches
-  each. It loads into the same sport league as the knockout seed and keeps its FIFA rankings.
-
-A drawn match's result has no winner (`winnerSideNumber` null), which only a week's game may have. Every match
+A drawn match's result has no winner (`winnerSideNumber` null), which only a week's game or a group
+matchday's may have. Every match
 carries its half-time score. Kickoffs and scores are real, and the odds are made up.
 
 ## Seeded tennis draws

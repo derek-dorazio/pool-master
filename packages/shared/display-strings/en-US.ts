@@ -428,6 +428,7 @@ export const enUS = {
       REMAP_MAPPING_MISSING: 'Mapping missing at the new provider',
       REMAP_GAME_UNMATCHED: 'Game not matched at the new provider',
       REMAP_PLAYER_UNMATCHED: 'Player not matched at the new provider',
+      EVENT_START_FLAPPING: 'Event start keeps moving',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
@@ -919,6 +920,11 @@ export const enUS = {
       SUCCEEDED: 'Done',
       FAILED: 'Failed',
     },
+    ContestEventChangeKind: {
+      RESCHEDULED: 'Rescheduled',
+      CANCELLED: 'Cancelled',
+      TIEBREAKER_GAME_CHANGED: 'Tiebreaker game changed',
+    },
     EmailSkipReason: {
       EMAIL_DISABLED: 'Email off',
       TEMPLATE_DISABLED: 'Email switched off',
@@ -1221,7 +1227,7 @@ export const enUS = {
     LEAGUE_INVITATION_NOT_FOUND: 'Invitation not found.',
     LEAGUE_INVITATION_NOT_RESENDABLE: 'Only an outstanding email invitation can be resent.',
     LEAGUE_INVITATION_REVOKED: 'This invitation was cancelled.',
-    LEAGUE_LAST_COMMISSIONER_REQUIRED: 'Appoint another commissioner before the last commissioner leaves or steps down.',
+    LEAGUE_LAST_COMMISSIONER_REQUIRED: 'Make someone else a commissioner first: a league always needs at least one.',
     LEAGUE_MEMBERSHIP_INACTIVE: 'Your league membership is inactive, so this contest leaderboard is not available to you.',
     LEAGUE_MEMBERSHIP_REQUIRED: 'Only members of this league can see its contest leaderboards.',
     LEAGUE_MEMBER_ALREADY_INACTIVE: 'Member is already inactive.',

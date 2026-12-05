@@ -52,6 +52,7 @@ const EMAIL_DEFAULTS = {
   sendRatePerSecond: 10,
   entryReminderHours: [48, 24, 3],
   standingsBufferMinutes: 30,
+  rescheduleNoticeGapHours: 24,
   weeklyDigestHour: 3,
   templates: {
     LEAGUE_MEMBER_INVITE: true,
@@ -332,6 +333,7 @@ describe('Notifications page: Email settings', () => {
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-sendRatePerSecond')).toHaveTextContent('10');
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-entryReminderHours')).toHaveTextContent('48, 24, 3 hours before picks close');
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-standingsBufferMinutes')).toHaveTextContent('30 minutes');
+    expect(within(dialog).getByTestId('root-admin-email-settings-dialog-rescheduleNoticeGapHours')).toHaveTextContent('At most one every 24 hours');
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-weeklyDigestHour')).toHaveTextContent('Mondays at 3:00 AM Eastern');
     expect(within(dialog).getByTestId('root-admin-email-settings-dialog-last-changed')).toHaveTextContent('Ada Admin on');
     expect(footerButtons(dialog)).toEqual(['Close', 'Check delivery', 'Edit']);
@@ -389,6 +391,7 @@ describe('Notifications page: Email settings', () => {
           sendRatePerSecond: 10,
           entryReminderHours: [48, 24, 3],
           standingsBufferMinutes: 30,
+          rescheduleNoticeGapHours: 24,
           weeklyDigestHour: 3,
           templates: EMAIL_DEFAULTS.templates,
         },
@@ -459,6 +462,25 @@ describe('Notifications page: Email settings', () => {
     await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
     const [request] = updateSettingsGroupMock.mock.calls[0] as [{ body: { value: { standingsBufferMinutes: number } } }];
     expect(request.body.value.standingsBufferMinutes).toBe(45);
+  });
+
+  it('saves the gap between moved start emails as a number of hours, and refuses none', async () => {
+    updateSettingsGroupMock.mockResolvedValue({ data: DEFAULT_EMAIL });
+    renderPage();
+    await openEmailSettingsEdit();
+
+    const field = screen.getByTestId('root-admin-email-settings-reschedule-gap');
+    expect(field).toHaveValue(24);
+    fireEvent.change(field, { target: { value: '0' } });
+    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
+    expect(await screen.findByText('From 1 to 168 hours.')).toBeInTheDocument();
+    expect(updateSettingsGroupMock).not.toHaveBeenCalled();
+
+    fireEvent.change(field, { target: { value: '12' } });
+    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
+    await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
+    const [request] = updateSettingsGroupMock.mock.calls[0] as [{ body: { value: { rescheduleNoticeGapHours: number } } }];
+    expect(request.body.value.rescheduleNoticeGapHours).toBe(12);
   });
 
   it('saves the weekly event digest hour, and refuses one past 23', async () => {
