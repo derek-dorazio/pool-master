@@ -203,6 +203,14 @@ export class InMemoryGamePicks {
   /** Mirrors the adapter: all or none, unique per entry and game, confidence at least 1, the week's status and tiebreaker written with the picks. */
   predictionRepo(): ContestEntryRoundMatchPredictionRepository {
     const key = (entryId: string, matchId: string) => `${entryId}:${matchId}`;
+    const seasonPredictions = (contestEntryIds: readonly string[], sportEventIds: readonly string[]) => [...this.predictions.values()]
+      .filter((row) => contestEntryIds.includes(row.contestEntryId)
+        && sportEventIds.some((sportEventId) => this.inEvent(row, sportEventId)))
+      .map((row): ContestEntrySeasonPrediction => {
+        const sportEventId = expectDefined(this.matches.get(row.sportEventRoundMatchId)).sportEventId;
+        // Mirrors the adapter: a seat pick names no field row, so no participant (10h.2f.2).
+        return { ...row, sportEventId, participantId: row.sportEventParticipantId === null ? null : expectDefined(this.field.get(row.sportEventParticipantId)).participantId };
+      });
     return {
       findByEntryAndEvent: async (contestEntryId, sportEventId) => [...this.predictions.values()]
         .filter((row) => row.contestEntryId === contestEntryId && this.inEvent(row, sportEventId))
@@ -211,14 +219,7 @@ export class InMemoryGamePicks {
         .filter((row) => contestEntryIds.includes(row.contestEntryId) && this.inEvent(row, sportEventId))
         .sort((left, right) => compareMatchPlaces(this.matchOf(left), this.matchOf(right))
           || left.contestEntryId.localeCompare(right.contestEntryId)),
-      findByEntriesAndEvents: async (contestEntryIds, sportEventIds) => [...this.predictions.values()]
-        .filter((row) => contestEntryIds.includes(row.contestEntryId)
-          && sportEventIds.some((sportEventId) => this.inEvent(row, sportEventId)))
-        .map((row): ContestEntrySeasonPrediction => {
-          const sportEventId = expectDefined(this.matches.get(row.sportEventRoundMatchId)).sportEventId;
-          // Mirrors the adapter: a seat pick names no field row, so no participant (10h.2f.2).
-          return { ...row, sportEventId, participantId: row.sportEventParticipantId === null ? null : expectDefined(this.field.get(row.sportEventParticipantId)).participantId };
-        }),
+      findByEntriesAndEvents: async (contestEntryIds, sportEventIds) => seasonPredictions(contestEntryIds, sportEventIds),
       hasAnyOnMatch: async (sportEventRoundMatchId) => [...this.predictions.values()].some((row) => row.sportEventRoundMatchId === sportEventRoundMatchId),
       // Mirrors the adapter: standing picks only, of entries in contests of the given types.
       voidOnMatches: async (voids, contestTypes, at, jobs) => {
@@ -233,12 +234,18 @@ export class InMemoryGamePicks {
         if (voided.length > 0) this.writtenJobs.push(...jobs);
         return voided;
       },
-      save: async ({ contestEntryId, sportEventId, contestSeasonSlotId, at: when, decide }) => {
+      save: async ({ contestEntryId, sportEventId, contestSeasonSlotId, seasonSportEventIds, at: when, decide }) => {
+        // Mirrors the adapter: the season, when asked for, is read once under the lock (#1326).
+        const season = seasonSportEventIds === undefined ? null : {
+          slots: [...expectDefined(this.world.entries.get(contestEntryId)).slots],
+          predictions: seasonPredictions([contestEntryId], [sportEventId, ...seasonSportEventIds]),
+        };
         const week = (): LockedPredictionWeek => ({
           predictions: [...this.predictions.values()]
             .filter((row) => row.contestEntryId === contestEntryId && this.inEvent(row, sportEventId))
             .sort((left, right) => compareMatchPlaces(this.matchOf(left), this.matchOf(right))),
           slot: expectDefined(this.world.entries.get(contestEntryId)).slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId) ?? null,
+          season,
         });
         const change = decide(week());
         if (change === null) return { written: null, week: week() };

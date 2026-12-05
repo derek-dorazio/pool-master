@@ -314,8 +314,33 @@ describe('PrismaContestEntryRoundMatchPredictionRepository', () => {
     const { written, week: after } = await repos().predictions.save({ contestEntryId: entry.id, sportEventId: event.id, contestSeasonSlotId: slotOf(event.id), at: LATER, decide: () => null });
 
     expect(written).toBeNull();
-    expect(after).toEqual({ predictions: stored, slot: { contestSeasonSlotId: slotOf(event.id), status: ContestEntryStatus.DRAFT, submittedAt: undefined, tiebreakerValue: undefined } });
+    expect(after).toEqual({ predictions: stored, slot: { contestSeasonSlotId: slotOf(event.id), status: ContestEntryStatus.DRAFT, submittedAt: undefined, tiebreakerValue: undefined }, season: null });
     expect(await repos().predictions.findByEntryAndEvent(entry.id, event.id)).toEqual(stored);
+  });
+
+  it('reads the entry\'s season under its lock when asked: every slot of the entry and its picks on the season\'s events, as the season read gives them (#1326)', async () => {
+    const week1 = await createWeek('Week 1', AT);
+    const week2 = await createWeek('Week 2', new Date(AT.getTime() + 7 * 24 * 60 * 60 * 1000));
+    const { entry } = await createPickEmEntry([week1.event.id, week2.event.id], 'SURVIVOR');
+    const pickOn = (week: typeof week1) => ({ sportEventRoundMatchId: week.game(1).id, sportEventParticipantId: expectDefined(sideParticipantId(week.game(1), 2)), fedSeasonSeatId: null, sideNumber: 2, confidence: null });
+    for (const week of [week1, week2]) {
+      await writePicks(repos().predictions, { contestEntryId: entry.id, sportEventId: week.event.id, clearedMatchIds: [], slotStatus: null, at: AT, saves: [pickOn(week)] });
+    }
+    const seen: LockedPredictionWeek[] = [];
+
+    const { week: after } = await repos().predictions.save({
+      contestEntryId: entry.id, sportEventId: week1.event.id, contestSeasonSlotId: slotOf(week1.event.id), seasonSportEventIds: [week1.event.id, week2.event.id], at: LATER,
+      decide: (week) => {
+        seen.push(week);
+        return null;
+      },
+    });
+
+    const seasonRead = await repos().predictions.findByEntriesAndEvents([entry.id], [week1.event.id, week2.event.id]);
+    const byId = (picks: readonly { id: string }[] = []) => [...picks].sort((left, right) => left.id.localeCompare(right.id));
+    expect(seen.map((week) => byId(week.season?.predictions))).toEqual([byId(seasonRead)]);
+    expect(after.season?.slots.map((slot) => slot.contestSeasonSlotId).sort()).toEqual([slotOf(week1.event.id), slotOf(week2.event.id)].sort());
+    expect(after.predictions.map((pick) => pick.sportEventRoundMatchId)).toEqual([week1.game(1).id]);
   });
 
   it('writes none of a change when decide refuses it, the entry\'s update time included (#1268)', async () => {
