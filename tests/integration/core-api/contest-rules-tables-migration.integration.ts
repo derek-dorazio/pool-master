@@ -13,7 +13,7 @@ import { randomUUID } from 'node:crypto';
 import { expect } from '@jest/globals';
 import { PrismaClient } from '@prisma/client';
 import { ContestType, PickEmMode, type ContestRules } from '@poolmaster/shared/domain';
-import { RULES_CONFIGURATION_INCLUDE, toContestRules } from '../../../packages/core-api/src/adapters/contest-rules-rows';
+import { readContestRules } from '../../../packages/core-api/src/adapters/contest-rules-rows';
 import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 const PRISMA_DIR = join(__dirname, '../../../packages/core-api/prisma');
@@ -175,14 +175,18 @@ describe('the contest rules tables migration on a database with rows (#2120)', (
     try {
       const configurations = await scratch.contestConfiguration.findMany({
         where: { contestId: { in: Object.values(contestIds) } },
-        select: { contestId: true, rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE } },
+        select: { contestId: true, rulesConfigurationId: true, rulesConfiguration: { select: { contestType: true } } },
       });
       const templates = await scratch.contestConfigTemplate.findMany({
-        select: { id: true, contestType: true, maxEntriesPerSquad: true, rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE } },
+        select: { id: true, contestType: true, maxEntriesPerSquad: true, rulesConfigurationId: true, rulesConfiguration: { select: { contestType: true } } },
       });
+      const rules = await readContestRules(scratch, [
+        ...configurations.map((row) => ({ rulesConfigurationId: row.rulesConfigurationId, contestType: row.rulesConfiguration.contestType })),
+        ...templates.map((row) => ({ rulesConfigurationId: row.rulesConfigurationId, contestType: row.rulesConfiguration.contestType })),
+      ]);
       return {
-        contests: new Map(configurations.map((row) => [row.contestId, toContestRules(row.rulesConfiguration)])),
-        templates,
+        contests: new Map(configurations.map((row) => [row.contestId, rules.get(row.rulesConfigurationId)])),
+        templates: templates.map((template) => ({ ...template, rules: rules.get(template.rulesConfigurationId) })),
       };
     } finally {
       await scratch.$disconnect();
@@ -221,11 +225,11 @@ describe('the contest rules tables migration on a database with rows (#2120)', (
     const before = new Map(templatesBefore.map((row) => [row.id, row.config_json]));
 
     expect(templates.length).toBe(templatesBefore.length);
-    expect(new Set(templates.map((template) => template.rulesConfiguration.id)).size).toBe(templates.length);
+    expect(new Set(templates.map((template) => template.rulesConfigurationId)).size).toBe(templates.length);
     const differing = templates.filter((template) => {
       const { maxEntriesPerSquad, ...doc } = before.get(template.id) ?? {};
       const live = Object.fromEntries(Object.entries(doc).filter(([key]) => !['againstTheSpread', 'scoring', 'selectionType', 'startsAtRound', 'tiersUsed'].includes(key)));
-      const stored = toContestRules(template.rulesConfiguration);
+      const stored = template.rules ?? {};
       const expected = live['contestType'] === ContestType.SURVIVOR ? { lives: 1, reuseTeamsOnceAllUsed: true, ...live } : live;
       return template.rulesConfiguration.contestType !== template.contestType
         || JSON.stringify(Object.entries(stored).sort(byKey)) !== JSON.stringify(Object.entries(expected).sort(byKey))

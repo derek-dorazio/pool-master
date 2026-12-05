@@ -13,7 +13,7 @@ import { newRulesConfigurationId, testRules } from './rules-configuration';
 type Db = Pick<PrismaClient,
   'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueCompetitionSlot' | 'sportLeagueCompetitionSlotProviderMapping' | 'sportLeagueSeasonPhase'
   | 'sportLeagueSeasonCompetition'
-  | 'sportLeagueSeasonCompetitionSlot' | 'contestConfigTemplate' | 'contestConfigTemplateSlot' | 'contestScoringConfiguration' | 'contestRulesConfiguration'>;
+  | 'sportLeagueSeasonCompetitionSlot' | 'contestConfigTemplate' | 'contestConfigTemplateSlot' | 'contestScoringConfiguration' | 'contestRulesConfiguration' | 'contestRulesTierPicks' | 'contestRulesBudgetPick' | 'contestRulesRandomDraw' | 'contestRulesPickEm' | 'contestRulesSurvivor' | 'contestRulesSquares'>;
 
 let definitionCount = 0;
 

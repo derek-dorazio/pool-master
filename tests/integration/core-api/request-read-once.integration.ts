@@ -396,6 +396,10 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT contest_config_templates', 1],
       ['SELECT contest_configurations', 1],
       ['SELECT contest_draws', 2],
+      // The configuration's rules, read with it (#2120): their contest type, then that type's one
+      // settings table, one read each however many contests.
+      ['SELECT contest_rules_configurations', 1],
+      ['SELECT contest_rules_tier_picks', 1],
       // The configuration's scoring configuration, each definition's settings table and its
       // tiebreaker, read with it (#2018): one read each, however many contests.
       ['SELECT contest_scoring_configurations', 1],
