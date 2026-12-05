@@ -45,7 +45,7 @@ import {
   ContestOpeningReason,
   ContestStatus,
   DigestEventState,
-  countParticipants,
+  formatParticipantCount,
   EventEmailDelivery,
   type EventPage,
   eventSportDefinition,
@@ -553,7 +553,7 @@ export class CommissionerNotices implements DueNotifications {
             leagueName: league.name,
             event,
             // The field's size in the commissioner's locale (#1962).
-            field: fieldSize > 0 ? countParticipants(fieldSize, sportVocabulary(sportDefinition, user.locale).participant, user.locale) : null,
+            field: fieldSize > 0 ? formatParticipantCount(fieldSize, sportVocabulary(sportDefinition, user.locale).participant, user.locale) : null,
             setups,
             lastYear: lastYear.get(league.id) ?? [],
             eventPageUrl,

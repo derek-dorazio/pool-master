@@ -68,7 +68,7 @@ function sentences(parts: readonly string[], locale: string | null | undefined) 
 }
 
 /** "1 horse", "6 horses": a count of the event's participants, in its sport's words. */
-export function countParticipants(count: number, participant: SportNoun, locale?: string | null) {
+export function formatParticipantCount(count: number, participant: SportNoun, locale?: string | null) {
   return displayString('word.rulesParticipantCount', { count, participant: count === 1 ? participant.one : participant.many }, locale);
 }
 
@@ -85,7 +85,7 @@ function formatCountedScores(countedScores: number, rosterSize: number | null, l
 }
 
 function formatTieredRules({ countedScores, picksPerTier }: TieredRules, tierCount: number, participant: SportNoun, locale: string | null | undefined) {
-  const picks = countParticipants(picksPerTier, participant, locale);
+  const picks = formatParticipantCount(picksPerTier, participant, locale);
   const pick = tierCount === 0
     ? displayString('word.rulesTieredEachTier', { picks }, locale)
     : tierCount === 1
@@ -105,7 +105,7 @@ function formatClutchCardRules({ countedScores, picksPerTier }: ClutchCardRules,
 }
 
 function formatBudgetRules({ countedScores, rosterSize }: BudgetRules, salaryCap: number | null, participant: SportNoun, locale: string | null | undefined) {
-  const picks = countParticipants(rosterSize, participant, locale);
+  const picks = formatParticipantCount(rosterSize, participant, locale);
   const pick = salaryCap === null
     ? displayString('word.rulesBudget', { picks }, locale)
     : displayString('word.rulesBudgetCap', { picks, cap: formatDollars(salaryCap) }, locale);
@@ -114,7 +114,7 @@ function formatBudgetRules({ countedScores, rosterSize }: BudgetRules, salaryCap
 
 function formatRandomDrawRules({ countedScores, picksPerEntry }: RandomDrawRules, participant: SportNoun, locale: string | null | undefined) {
   return sentences([
-    displayString('word.rulesRandomDraw', { picks: countParticipants(picksPerEntry, participant, locale) }, locale),
+    displayString('word.rulesRandomDraw', { picks: formatParticipantCount(picksPerEntry, participant, locale) }, locale),
     formatCountedScores(countedScores, picksPerEntry, locale),
   ], locale);
 }

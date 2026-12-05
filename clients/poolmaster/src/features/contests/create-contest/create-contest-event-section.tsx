@@ -1,6 +1,6 @@
 import {
   formatContestTypeName,
-  countParticipants,
+  formatParticipantCount,
   ContestType,
   type Sport,
   sportVocabulary,
@@ -122,7 +122,7 @@ function EventChoices({
               <Text className="block" variant="caption">
                 {event.contestEligible ? displayString('page.contests.createStarts') : displayString('page.contests.createStarted')} {formatDateTimeDisplay(event.startDate, displayPreferences)}
                 {' · '}
-                {countParticipants(event.participantCount, participant)}
+                {formatParticipantCount(event.participantCount, participant)}
                 {' · '}
                 {displayString('page.contests.createTierCount', { count: event.tierCount })}
               </Text>
