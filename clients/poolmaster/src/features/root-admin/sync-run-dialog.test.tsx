@@ -30,7 +30,8 @@ function syncRun(overrides: Partial<ProviderSyncRun> = {}): ProviderSyncRun {
     startedAt: '2026-05-25T12:00:00.000Z',
     completedAt: '2026-05-25T12:01:00.000Z',
     createdAt: '2026-05-25T11:59:00.000Z',
-    summary: 'Completed event participants sync for masters-2026 (2 records).',
+    outcomeCode: null,
+    errorMessage: null,
     stats: {},
     changedCount: 2,
     errorCount: 0,
@@ -82,14 +83,13 @@ describe('SyncRunDialog', () => {
     }));
     renderDialog(syncRun({
       kind: 'SCORES',
-      summary: 'Completed event live scores sync for masters-2026 (0 records).',
       stats: { providerRecordsReturned: 0, liveScoreUpdatesReturned: 0 },
       changedCount: 0,
     }));
 
     expect(await screen.findByText('Provider Records Returned')).toBeInTheDocument();
     expect(screen.getByText('Live Score Updates Returned')).toBeInTheDocument();
-    expect(screen.getByText('Completed event live scores sync for masters-2026 (0 records).')).toBeInTheDocument();
+    expect(screen.getByText('Done · 0 changed')).toBeInTheDocument();
     expect(screen.getByText(enumLabel('ProviderSyncKind', 'SCORES'))).toBeInTheDocument();
     expect(screen.getByText(enumLabel('JobTrigger', 'ADMIN'))).toBeInTheDocument();
 

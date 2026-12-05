@@ -8,6 +8,8 @@ import {
   Text,
   type StatusBadgeProps,
 } from '@/features/shared/ui';
+import { upperFirst } from '@/lib/upper-first';
+import { syncRunOutcomeText } from './sync-run-outcome-text';
 import { extractErrorMessage } from '@/lib/errors';
 import {
   buildStatsSummary,
@@ -56,7 +58,7 @@ function JsonBlock({ value }: { value: unknown }) {
 }
 
 /**
- * The body of a sync run's detail dialog: what the run did (its summary and counts), each row
+ * The body of a sync run's detail dialog: what the run did (its outcome and counts), each row
  * it changed with that row's JSON a click away, and each payload it captured. Every drill-down
  * opens in place, so no second dialog stacks on this one.
  */
@@ -79,7 +81,7 @@ export function SyncRunDetail({
   return (
     <div className="space-y-5" data-testid="root-admin-sync-run-detail">
       <div className="space-y-2">
-        <Text as="p" variant="strong">{run.summary}</Text>
+        <Text as="p" variant="strong">{upperFirst(syncRunOutcomeText(run))}</Text>
       </div>
 
       {stats.length > 0 ? (

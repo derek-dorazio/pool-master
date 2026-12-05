@@ -350,7 +350,7 @@ describe('Event page syncs', () => {
   const syncedOverview = eventOverview({
     syncHealth: 'OK',
     syncs: [
-      { kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', lastRun: { id: 'run-1', status: 'COMPLETED', createdAt: '2026-05-01T09:00:00.000Z', startedAt: '2026-05-01T09:00:00.000Z', summary: null, changedCount: 4 } },
+      { kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', lastRun: { id: 'run-1', status: 'COMPLETED', createdAt: '2026-05-01T09:00:00.000Z', startedAt: '2026-05-01T09:00:00.000Z', outcomeCode: null, errorMessage: null, changedCount: 4 } },
       { kind: 'SCORES', health: 'NOT_RUN_YET', mode: 'WEBHOOK', lastRun: null },
     ],
   });

@@ -40,6 +40,8 @@ describe('ProviderSyncRunRepository.findAll', () => {
   const windowStart = new Date('2026-05-01T00:00:00.000Z');
   const windowEnd = new Date('2026-05-02T00:00:00.000Z');
 
+  const RUN_LABELS = ['early', 'late', 'other-sport', 'failed', 'before-window', 'after-window'];
+
   async function seedRuns() {
     const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
     // A run's sport is its sport league's (#2042): each run names a fixture league of its sport.
@@ -53,7 +55,8 @@ describe('ProviderSyncRunRepository.findAll', () => {
       status: overrides.status ?? ProviderSyncRunStatus.COMPLETED,
       startedAt: overrides.startedAt,
       completedAt: null,
-      ...syncRunOutcome({ summary: label }),
+      // Each run is told apart by its label's place in RUN_LABELS, kept in its counts.
+      ...syncRunOutcome({ stats: { label: RUN_LABELS.indexOf(label) } }),
       createdAt: overrides.createdAt,
     });
     await run('early', { createdAt: new Date('2026-05-01T01:00:00.000Z'), startedAt: new Date('2026-05-01T01:00:00.000Z') });
@@ -65,7 +68,7 @@ describe('ProviderSyncRunRepository.findAll', () => {
     return repo;
   }
 
-  const labels = (runs: Array<{ summary: string }>) => runs.map((run) => run.summary);
+  const labels = (runs: Array<{ stats: Record<string, number> }>) => runs.map((run) => RUN_LABELS[run.stats['label'] ?? -1]);
 
   it('keeps only runs created inside the window, most recently submitted first whatever their start', async () => {
     const repo = await seedRuns();
@@ -128,7 +131,8 @@ describe('ProviderSyncRunRepository details (#1174)', () => {
     const run = await submitted();
     await repo().update(run.id, {
       status: ProviderSyncRunStatus.COMPLETED,
-      summary: 'Done.',
+      outcomeCode: null,
+      errorMessage: null,
       stats: { participantsReturned: 3 },
       changedCount: 2,
       errorCount: 0,
@@ -138,7 +142,7 @@ describe('ProviderSyncRunRepository details (#1174)', () => {
     const [listed] = await repo().findAll({ createdFrom: new Date(0), createdTo: new Date(Date.now() + 60_000) });
     const read = await repo().findById(run.id);
 
-    expect(listed).toEqual(expect.objectContaining({ id: run.id, summary: 'Done.', stats: { participantsReturned: 3 }, changedCount: 2, errorCount: 0 }));
+    expect(listed).toEqual(expect.objectContaining({ id: run.id, outcomeCode: null, errorMessage: null, stats: { participantsReturned: 3 }, changedCount: 2, errorCount: 0 }));
     expect(listed).not.toHaveProperty('details');
     expect(read).toEqual(expect.objectContaining({ id: run.id, status: ProviderSyncRunStatus.COMPLETED, details }));
   });
@@ -154,7 +158,7 @@ describe('ProviderSyncRunRepository details (#1174)', () => {
     const run = await submitted();
     await repo().update(run.id, { status: ProviderSyncRunStatus.IN_PROGRESS, ...syncRunOutcome(), details });
 
-    await repo().update(run.id, { status: ProviderSyncRunStatus.COMPLETED, ...syncRunOutcome({ summary: 'Done.', changedCount: 0 }) });
+    await repo().update(run.id, { status: ProviderSyncRunStatus.COMPLETED, ...syncRunOutcome({ changedCount: 0 }) });
 
     expect((await repo().findById(run.id))?.details).toEqual(details);
   });

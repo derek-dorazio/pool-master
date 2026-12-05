@@ -10,9 +10,11 @@
 import type { ProviderSyncRunRepository, SportLeagueRepository } from '@poolmaster/shared/db';
 import {
   ProviderSyncKind,
+  ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   type BackgroundJobOutcome,
   type ProviderSyncRun,
+  type ProviderSyncRunOutcome,
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../../core/error-message';
 import { PermanentBackgroundJobError, type BackgroundJobContext } from '../../background-jobs/background-job-runner';
@@ -55,7 +57,8 @@ export class EventBoxScoreSync {
       status: ProviderSyncRunStatus.IN_PROGRESS,
       startedAt,
       completedAt: null,
-      summary: `Reading ${String(payload.sportEventRoundMatchGameIds.length)} box scores.`,
+      outcomeCode: null,
+      errorMessage: null,
       stats: {},
       changedCount: null,
       errorCount: 0,
@@ -66,18 +69,19 @@ export class EventBoxScoreSync {
     try {
       result = await this.options.boxScores.syncGames(sportLeague.id, payload.sportEventRoundMatchGameIds);
     } catch (error) {
-      await this.finish(run, startedAt, { status: ProviderSyncRunStatus.FAILED, summary: `Failed: ${errorMessage(error)}`, stats: {}, changedCount: null, errorCount: 1 });
+      await this.finish(run, startedAt, { status: ProviderSyncRunStatus.FAILED, outcomeCode: null, errorMessage: errorMessage(error), stats: {}, changedCount: null, errorCount: 1 });
       throw error;
     }
     if (!result.planHasStats) {
-      await this.finish(run, startedAt, { status: ProviderSyncRunStatus.COMPLETED, summary: `${selected.providerName}'s plan has no player stats, so no box score was read.`, stats: {}, changedCount: 0, errorCount: 0 });
+      await this.finish(run, startedAt, { status: ProviderSyncRunStatus.COMPLETED, outcomeCode: ProviderSyncRunOutcomeCode.NO_PLAYER_STATS, errorMessage: null, stats: {}, changedCount: 0, errorCount: 0 });
       return { changedCount: 0, result: { syncRunId: run.id, planHasStats: false } };
     }
     const { gamesRead, gamesChanged, rowsWritten, playersNotInGame, playersNotInGameTeamUnmapped, playersUnmapped, gamesChangedAfterSettlement } = result;
     const counts: GamePlayerStatWriteCounts = { gamesRead, gamesChanged, rowsWritten, playersNotInGame, playersNotInGameTeamUnmapped, playersUnmapped, gamesChangedAfterSettlement };
     await this.finish(run, startedAt, {
       status: ProviderSyncRunStatus.COMPLETED,
-      summary: `Read ${String(counts.gamesRead)} box scores: ${String(counts.gamesChanged)} Games changed, ${String(counts.rowsWritten)} stat rows written.`,
+      outcomeCode: null,
+      errorMessage: null,
       stats: { ...counts },
       changedCount: counts.gamesChanged,
       errorCount: 0,
@@ -88,7 +92,7 @@ export class EventBoxScoreSync {
   private async finish(
     run: ProviderSyncRun,
     startedAt: Date,
-    outcome: { status: typeof ProviderSyncRunStatus.COMPLETED | typeof ProviderSyncRunStatus.FAILED; summary: string; stats: Record<string, number>; changedCount: number | null; errorCount: number },
+    outcome: ProviderSyncRunOutcome & { status: typeof ProviderSyncRunStatus.COMPLETED | typeof ProviderSyncRunStatus.FAILED },
   ): Promise<void> {
     await this.options.syncRuns.update(run.id, { ...outcome, startedAt, completedAt: this.now() });
     await this.options.findings.checkRunOutcome(run, outcome.status);

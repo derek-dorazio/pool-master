@@ -14,6 +14,7 @@ import {
   ProviderCode,
   ProviderHealthStatus,
   ProviderSyncKind,
+  ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   ProviderWebhookEventSet,
   Sport,
@@ -139,6 +140,7 @@ export type ProviderListResponse = z.infer<typeof ProviderListResponseSchema>;
 // --- Sync runs ---
 
 export const ProviderSyncRunStatusSchema = z.enum(ProviderSyncRunStatus);
+const ProviderSyncRunOutcomeCodeSchema = z.enum(ProviderSyncRunOutcomeCode).describe('Why a run ended as it did, where its status alone does not say (#2095): NOTHING_MAPPED (completed, nothing mapped to read), NO_PLAYER_STATS (completed, the provider\'s plan has no player stats) or INTERRUPTED (failed, an earlier try stopped before it finished).');
 export const ProviderSyncKindSchema = z.enum(ProviderSyncKind).describe('What a sync run syncs: a sport league\'s EVENTS, an event\'s FIELD, or an event\'s SCORES.');
 export const JobTriggerSchema = z.enum(JobTrigger).describe('What started a job or sync run: a SCHEDULE, the provider\'s WEBHOOK, a person acting through a root ADMIN route (Sync now, Release) or a league\'s COMMISSIONER tools, or the SYSTEM (another job, or upkeep such as a stale board\'s rebuild). A person\'s trigger is the role the route requires, not their highest role. A sync run has its job\'s.');
 
@@ -238,7 +240,8 @@ export const ProviderSyncRunDtoSchema = z.object({
   startedAt: DateTimeSchema.nullable(),
   completedAt: DateTimeSchema.nullable(),
   createdAt: DateTimeSchema.describe('When the run was submitted.'),
-  summary: z.string().describe('One line for the sync history: what the run did, or why it failed.'),
+  outcomeCode: ProviderSyncRunOutcomeCodeSchema.nullable().describe('Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).'),
+  errorMessage: z.string().nullable().describe('A FAILED run\'s error, as the provider or the sync raised it; null for any other run.'),
   stats: z.record(z.string(), z.number()).describe('The run\'s numeric counts by name, for diagnostics; empty until it reports any.'),
   changedCount: z.number().int().min(0).nullable().describe('The rows the run created, updated or deleted; null until it completes, and for a failed run.'),
   errorCount: z.number().int().min(0).describe('The errors the run hit; a FAILED run has at least one. A problem the sync found is a sync finding, not part of the run.'),
@@ -247,7 +250,7 @@ export type ProviderSyncRunDto = z.infer<typeof ProviderSyncRunDtoSchema>;
 
 export const ProviderSyncRunDetailDtoSchema = ProviderSyncRunDtoSchema.extend({
   details: ProviderSyncRunDetailsDtoSchema.nullable().describe('The run\'s detailed diagnostics; null before the run starts and once they are cleared, 30 days after submission.'),
-}).describe('One feed\'s sync against a provider, with its summary and its detailed diagnostics.');
+}).describe('One feed\'s sync against a provider, with its outcome and its detailed diagnostics.');
 export type ProviderSyncRunDetailDto = z.infer<typeof ProviderSyncRunDetailDtoSchema>;
 
 export const LeagueEventsSyncRequestSchema = z.object({
@@ -271,7 +274,7 @@ export type ProviderSyncRunListQuery = z.infer<typeof ProviderSyncRunListQuerySc
 
 export const ProviderSyncRunListResponseSchema = z.object({
   syncRuns: z.array(ProviderSyncRunDtoSchema),
-}).describe('Sync runs submitted inside the requested window, newest submission first, each with its summary only.');
+}).describe('Sync runs submitted inside the requested window, newest submission first, each with its outcome only.');
 export type ProviderSyncRunListResponse = z.infer<typeof ProviderSyncRunListResponseSchema>;
 
 export const ProviderManualSyncSubmissionResponseSchema = z.object({
