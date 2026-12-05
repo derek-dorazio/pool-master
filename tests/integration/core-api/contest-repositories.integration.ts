@@ -1,6 +1,6 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, NO_EMAIL_SUBJECT } from '@poolmaster/shared/domain';
 import type { ContestCreate } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
@@ -1398,6 +1398,7 @@ describe('EmailMessageRepository.existsForContest (#877)', () => {
       templateKey: 'CONTEST_STANDINGS',
       contestId: contest.id,
       recipientEmail: `standings-${suffix}@integration.test`,
+      about: NO_EMAIL_SUBJECT,
       idempotencyKey: `CONTEST_STANDINGS:${about}:user-${suffix}`,
       noticeAbout: about,
       fromName: 'Contest Repo League',
@@ -1428,6 +1429,7 @@ describe('EmailMessageRepository.findLeagueIdsByNotice (#893, #1169)', () => {
       templateKey,
       leagueId,
       recipientEmail: `${user}-${first.suffix}@integration.test`,
+      about: NO_EMAIL_SUBJECT,
       idempotencyKey: `${templateKey}:${eventId}:${leagueId}:${user}-${first.suffix}`,
       noticeAbout: eventId,
       fromName: 'Contest Repo League',
@@ -1466,6 +1468,7 @@ describe('EmailMessageRepository.findEventsToldOfChangeSince (#1735)', () => {
       sportEventId,
       eventChangeKind,
       recipientEmail: `${user}-${first.suffix}@integration.test`,
+      about: NO_EMAIL_SUBJECT,
       idempotencyKey: `CONTEST_EVENT_CHANGED:${sportEventId}:${eventChangeKind}:${user}-${first.suffix}`,
       fromName: 'Contest Repo League',
       fromAddress: 'league@integration.test',
@@ -1495,6 +1498,7 @@ describe('EmailMessageRepository.findEventsToldOfChangeSince (#1735)', () => {
       sportEventId: event.id,
       eventChangeKind: 'RESCHEDULED',
       recipientEmail: `kind-${suffix}@integration.test`,
+      about: NO_EMAIL_SUBJECT,
       idempotencyKey: `EVENT_COMING_UP:${event.id}:kind-${suffix}`,
       fromName: 'Contest Repo League',
       fromAddress: 'league@integration.test',
@@ -1518,6 +1522,7 @@ describe('EmailMessageRepository.findLastToldStarts (#1735)', () => {
         eventChangeKind: eventStartsAt === undefined ? 'CANCELLED' : 'RESCHEDULED',
         ...(eventStartsAt !== undefined && { eventStartsAt }),
         recipientEmail: `${user}-${first.suffix}@integration.test`,
+        about: NO_EMAIL_SUBJECT,
         idempotencyKey: `CONTEST_EVENT_CHANGED:${sportEventId}:${user}-${first.suffix}`,
         fromName: 'Contest Repo League',
         fromAddress: 'league@integration.test',
@@ -1553,6 +1558,7 @@ describe('EmailMessageRepository.findLastToldStarts (#1735)', () => {
       eventChangeKind: 'CANCELLED',
       eventStartsAt: new Date('2027-06-11T12:00:00.000Z'),
       recipientEmail: `start-${suffix}@integration.test`,
+      about: NO_EMAIL_SUBJECT,
       idempotencyKey: `CONTEST_EVENT_CHANGED:${event.id}:start-${suffix}`,
       fromName: 'Contest Repo League',
       fromAddress: 'league@integration.test',

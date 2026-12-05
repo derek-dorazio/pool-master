@@ -6,7 +6,6 @@ import { expect } from '@jest/globals';
 import {
   acceptRefusalOf,
   freshInviteTerms,
-  inviteEmailAbout,
   inviteEmailRefusal,
   InvitationRefusal,
 } from '../../../packages/core-api/src/modules/invitations/invitation-lifecycle';
@@ -21,12 +20,6 @@ describe('freshInviteTerms', () => {
     expect(terms.inviteCode).toMatch(/^[0-9a-f]{12}$/);
     expect(terms.expiresAt.getTime() - NOW.getTime()).toBe(7 * DAY_MS);
     expect(freshInviteTerms(NOW).inviteCode).not.toBe(terms.inviteCode);
-  });
-});
-
-describe('inviteEmailAbout', () => {
-  it('keys the invite email on the invitation and its code, so a new code is a new email', () => {
-    expect(inviteEmailAbout({ id: 'inv-1', inviteCode: 'abc' })).not.toBe(inviteEmailAbout({ id: 'inv-1', inviteCode: 'def' }));
   });
 });
 

@@ -6,7 +6,7 @@
  * rest of the queue.
  */
 import type { EmailMessageRepository, UserRepository } from '@poolmaster/shared/db';
-import { EmailMessageStatus, EmailTemplateKey, type EmailMessage, formatPersonName } from '@poolmaster/shared/domain';
+import { NO_EMAIL_SUBJECT, EmailMessageStatus, EmailTemplateKey, type EmailMessage, formatPersonName } from '@poolmaster/shared/domain';
 import type { EmailSender } from './email-sender';
 import type { EmailService } from './email-service';
 
@@ -52,8 +52,8 @@ export class EmailTestService {
     const requestedBy = admin ? formatPersonName(admin) : 'A root admin';
     const message = await this.options.email.send(EmailTemplateKey.EMAIL_TEST, {
       to: { email: to },
-      // Each press is its own email: the outbox records an email once per template, about and recipient.
-      about: requestedAt.toISOString(),
+      // Each press is its own email.
+      about: NO_EMAIL_SUBJECT,
       data: { environment: this.options.environment, requestedBy, requestedAt },
     });
     if (message.status !== EmailMessageStatus.QUEUED) return message;

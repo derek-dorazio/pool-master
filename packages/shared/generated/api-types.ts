@@ -3209,11 +3209,55 @@ export interface paths {
         };
         /**
          * List a sport league's Seasons with their provider ids, phases, competitions and slots
-         * @description Every Season of the sport league (#2003), latest first, each with whether it is current, each provider's id for it, and its phases with their status, each phase's competitions with their status and champion (#2153), and each competition's slots in play order, test slots included. Seasons are added by migration, so there is no write. What the Structure tab lists and every Season picker offers, labelled by name. Read from a fixed number of queries, however many Seasons and slots. Any signed-in user may read it.
+         * @description Every Season of the sport league (#2003), latest first, each with whether it is current, each provider's id for it, and its phases with their status, each phase's competitions with their status and champion (#2153), and each competition's slots in play order, test slots included. A root admin adds the next Season (createSportLeagueSeason). What the Structure tab lists and every Season picker offers, labelled by name. Read from a fixed number of queries, however many Seasons and slots. Any signed-in user may read it.
          */
         get: operations["listSportLeagueSeasons"];
         put?: never;
+        /**
+         * Add a sport league's next Season
+         * @description Adds the Season after the league's latest (#1995), from the facts the admin enters: its name, championship year, dates and its id at the league's selected provider. Everything else is copied from the league's definitions in one write: its phases, competitions, a slot for every slot definition the selected provider does not place by name, its bracket seats and play-in links. The same write queues the events sync for the new Season, and makes it current when it is already under way. 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league with no feed, SEASON_DATES_INVALID when it does not end after it starts, SEASON_NOT_AFTER_LATEST when its championship year or start is not after the latest Season's; 409 PROVIDER_SEASON_ID_TAKEN when another Season has that provider id, SEASON_EXISTS when a Season added meanwhile took its championship year or provider id. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         */
+        post: operations["createSportLeagueSeason"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sport-leagues/{sportLeagueId}/seasons/next-proposal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the values the next Season's form starts from
+         * @description What the Create next Season form starts from (#1995): the latest Season's championship year and dates moved on by the gap between the last two Seasons, and the latest Season's name and provider season id for reference only: the admin types the new name and id. With fewer than two Seasons nothing is proposed, and every value is null. 404 SPORT_LEAGUE_NOT_FOUND. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         */
+        get: operations["getNextSportLeagueSeasonProposal"];
+        put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/sport-leagues/{sportLeagueId}/seasons/{sportLeagueSeasonId}/provider-ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter a Season's id at another provider league of the sport league
+         * @description Writes a Season's id at one of the league's provider leagues that has none for it (#2596), as the admin enters it from that provider's feed: a Season added with createSportLeagueSeason has an id at the selected provider league only, and re-mapping onto another provider league raises a REMAP_MAPPING_MISSING ERROR for it, which holds the switch, until its id there is entered. Written once. 404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND for a Season not of the league, PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; 409 PROVIDER_SEASON_ID_SET when the Season has an id there already, PROVIDER_SEASON_ID_TAKEN when another Season of the league has that id there. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         */
+        post: operations["addSportLeagueSeasonProviderId"];
         delete?: never;
         options?: never;
         head?: never;
@@ -12066,6 +12110,11 @@ export interface components {
             /** Format: uuid */
             providerId: string;
             providerName: string;
+            /**
+             * Format: uuid
+             * @description The provider league the id is for (ProviderLeagueDto), as addSportLeagueSeasonProviderId takes it.
+             */
+            providerLeagueId: string;
             /** @description The provider's own code for the league, such as nfl. */
             providerLeagueCode: string;
             /** @description The provider's own id for the Season, as the sync asks the feed for it. */
@@ -12299,6 +12348,70 @@ export interface components {
              * @description When its test event ends: 422 TEST_SLOT_ENDS_BEFORE_START when not after startsAt. Omitted, the end is not known.
              */
             endsAt?: string;
+        };
+        /** @description A root admin adds the league's next Season (#1995). Its phases, competitions, slots, bracket seats and play-in links are copied from the league's definitions. */
+        CreateSportLeagueSeasonRequest: {
+            /** @description What screens call it ("2028-29", "2028"), as the league names it: typed by the admin, never built from another Season's. */
+            name: string;
+            /** @description The year it is named for (its title year, the later year of a season over New Year): 422 SEASON_NOT_AFTER_LATEST unless after the latest Season's. */
+            championshipYear: number;
+            /**
+             * Format: date-time
+             * @description When it starts: 422 SEASON_NOT_AFTER_LATEST unless after the latest Season's start.
+             */
+            startsAt: string;
+            /**
+             * Format: date-time
+             * @description When it ends: 422 SEASON_DATES_INVALID unless after startsAt.
+             */
+            endsAt: string;
+            /** @description The selected provider's id for the Season, as its feed names it: 409 PROVIDER_SEASON_ID_TAKEN when another Season has it. */
+            providerSeasonId: string;
+        };
+        /** @description A root admin enters a Season's id at one of the league's provider leagues that has none for it (#2596), so a later switch to that provider league can sync it. */
+        AddSportLeagueSeasonProviderIdRequest: {
+            /**
+             * Format: uuid
+             * @description A provider league the sport league is mapped to (ProviderLeagueDto): 404 PROVIDER_LEAGUE_NOT_FOUND for one it is not mapped to.
+             */
+            providerLeagueId: string;
+            /** @description That provider's id for the Season, as its feed names it: 409 PROVIDER_SEASON_ID_TAKEN when another Season of the league has it there. */
+            providerSeasonId: string;
+        };
+        /** @description The Season's id a root admin entered for a provider league (#2596). */
+        AddedSportLeagueSeasonProviderIdResponse: {
+            /**
+             * Format: uuid
+             * @description The new id's row; listSportLeagueSeasons lists it under the Season's providerMappings.
+             */
+            sportLeagueSeasonProviderMappingId: string;
+        };
+        /** @description What the next Season's form starts from (#1995): a prefill the admin checks against the league's published schedule and confirms, never a value written unconfirmed. */
+        NextSportLeagueSeasonProposalResponse: {
+            /** @description The latest Season's name, for reference; null when it has none. The admin types the new name. */
+            previousName: string | null;
+            /** @description The latest Season's id at the selected provider, for reference; null when it has none. */
+            previousProviderSeasonId: string | null;
+            /** @description The latest Season's championship year moved on by the gap between the last two Seasons; null with fewer than two Seasons. */
+            championshipYear: number | null;
+            /**
+             * Format: date-time
+             * @description The latest Season's start moved on by the same number of years; null with fewer than two Seasons.
+             */
+            startsAt: string | null;
+            /**
+             * Format: date-time
+             * @description The latest Season's end moved on by the same number of years; null with fewer than two Seasons.
+             */
+            endsAt: string | null;
+        };
+        /** @description The Season a root admin added (#1995). */
+        CreatedSportLeagueSeasonResponse: {
+            /**
+             * Format: uuid
+             * @description The new Season; listSportLeagueSeasons lists it with its phases, competitions and slots.
+             */
+            sportLeagueSeasonId: string;
         };
         /** @description One Season slot. */
         SportLeagueSeasonSlotResponse: {
@@ -12636,6 +12749,11 @@ export interface components {
                 /** Format: uuid */
                 providerId: string;
                 providerName: string;
+                /**
+                 * Format: uuid
+                 * @description The provider league the id is for (ProviderLeagueDto), as addSportLeagueSeasonProviderId takes it.
+                 */
+                providerLeagueId: string;
                 /** @description The provider's own code for the league, such as nfl. */
                 providerLeagueCode: string;
                 /** @description The provider's own id for the Season, as the sync asks the feed for it. */
@@ -12796,6 +12914,11 @@ export interface components {
                     /** Format: uuid */
                     providerId: string;
                     providerName: string;
+                    /**
+                     * Format: uuid
+                     * @description The provider league the id is for (ProviderLeagueDto), as addSportLeagueSeasonProviderId takes it.
+                     */
+                    providerLeagueId: string;
                     /** @description The provider's own code for the league, such as nfl. */
                     providerLeagueCode: string;
                     /** @description The provider's own id for the Season, as the sync asks the feed for it. */
@@ -44907,6 +45030,234 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    createSportLeagueSeason: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sportLeagueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateSportLeagueSeasonRequest"];
+            };
+        };
+        responses: {
+            /** @description The Season a root admin added (#1995). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreatedSportLeagueSeasonResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getNextSportLeagueSeasonProposal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sportLeagueId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description What the next Season's form starts from (#1995): a prefill the admin checks against the league's published schedule and confirms, never a value written unconfirmed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NextSportLeagueSeasonProposalResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    addSportLeagueSeasonProviderId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sportLeagueId: string;
+                sportLeagueSeasonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddSportLeagueSeasonProviderIdRequest"];
+            };
+        };
+        responses: {
+            /** @description The Season's id a root admin entered for a provider league (#2596). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedSportLeagueSeasonProviderIdResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

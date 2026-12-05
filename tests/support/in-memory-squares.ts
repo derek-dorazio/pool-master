@@ -114,7 +114,7 @@ export class InMemorySquares {
     return 'cleared';
   }
 
-  private recordDraw(draw: ContestSquaresDrawWrite): 'drawn' | 'alreadyDrawn' {
+  private recordDraw(draw: ContestSquaresDrawWrite): ContestEntrySquare[] | 'alreadyDrawn' {
     if (this.draws.has(draw.contestId)) return 'alreadyDrawn';
     this.draws.set(draw.contestId, draw);
     const holders = new Set(this.boxesOf(draw.contestId).map((box) => box.contestEntryId));
@@ -127,6 +127,6 @@ export class InMemorySquares {
         slots: entry.slots.map((slot) => ({ ...slot, status: ContestEntryStatus.SUBMITTED, submittedAt: draw.drawnAt })),
       });
     }
-    return 'drawn';
+    return this.boxesOf(draw.contestId);
   }
 }

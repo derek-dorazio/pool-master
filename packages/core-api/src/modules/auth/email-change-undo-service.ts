@@ -23,7 +23,7 @@ import { Prisma, type PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UserRepository } from '@poolmaster/shared/db';
 import { EMAIL_CHANGE_UNDO_LINK_DAYS, type ApiErrorCode } from '@poolmaster/shared/dto';
-import { EmailMessageStatus, EmailTemplateKey, type User } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, type User } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailChangedBy, type EmailService } from '../email';
 import { cancelOpenPasswordResetTokens, revokeUserSessions } from '../users/user-lifecycle';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
@@ -105,7 +105,7 @@ export class EmailChangeUndoService {
       });
       const email = await this.deps.email.send(EmailTemplateKey.EMAIL_CHANGED, {
         to: { ...emailRecipientOf(user), email: oldEmail },
-        about: issued.id,
+        about: { kind: EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN, emailChangeUndoTokenId: issued.id },
         data: {
           firstName: user.firstName,
           username: user.username,

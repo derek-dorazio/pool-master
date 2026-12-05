@@ -464,8 +464,8 @@ fall back on.
 
 ### Sport extension
 
-A fact about a sport, a league or a Season is data in the model, set once (by migration, or by
-the feed) and returned by the API (`domain-model-conventions-rules.md` §17 *Rules Live In The
+A fact about a sport, a league or a Season is data in the model, set once (by migration, by
+the feed, or for a league's next Season by a root admin) and returned by the API (`domain-model-conventions-rules.md` §17 *Rules Live In The
 Model, Not In Code*; ADR 0012). Behaviour that differs is the scoring family's. Nothing else
 varies by sport, so a new sport or league is added by migration rows and, at most, a scoring
 family, never by finding guards scattered through the code:

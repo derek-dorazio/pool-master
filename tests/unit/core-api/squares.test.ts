@@ -446,7 +446,7 @@ describe('SquaresService drawing the numbers', () => {
     expect(drawn.sportEvent.id).toBe(context.superBowl.id);
   });
 
-  it('answers a draw reading the contest once and only the boxes and entries again after it, its drawn digits those the draw stored', async () => {
+  it('answers a draw reading the contest and the boxes once, taking the boxes as drawn from the draw itself, and only the entries again after it, its drawn digits those the draw stored', async () => {
     const context = setup();
     context.squares.addBox(context.contest.id, context.alice.id, 0, 0);
     const contestReads = jest.spyOn(context.repos.contests, 'findById');
@@ -456,7 +456,7 @@ describe('SquaresService drawing the numbers', () => {
 
     expect(contestReads).toHaveBeenCalledTimes(1);
     expect(entryReads).toHaveBeenCalledTimes(2);
-    expect(boxReads).toHaveBeenCalledTimes(2);
+    expect(boxReads).toHaveBeenCalledTimes(1);
     const stored = expectDefined(context.squares.draws.get(context.contest.id));
     expect(board.digits).toMatchObject({ seed: stored.seed, rowDigits: stored.rowDigits, columnDigits: stored.columnDigits, drawnAt: stored.drawnAt });
     expect(board.boxes).toEqual([{ rowIndex: 0, columnIndex: 0, contestEntryId: context.alice.id, entryName: 'Alice' }]);

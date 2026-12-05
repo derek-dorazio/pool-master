@@ -714,6 +714,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     cdn,
     providers,
     webhookProviderIds,
+    domainEvents,
   });
   const profiles = createProfileServices(prisma, app.log);
   app.register(platformTierProfilesModule, { prefix: '/api/v1/tier-profiles', platformTierProfiles: profiles.platformTierProfiles });

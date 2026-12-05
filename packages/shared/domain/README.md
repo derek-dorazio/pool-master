@@ -87,6 +87,7 @@ are covered by the `sports/` row, not one row each.
 | What the sync tick queues | `sync-due-work.ts` | `isSyncDue`, `scoresDueSince` |
 | Background job kinds | `background-jobs.ts` | `backgroundJobTypesOfKind` |
 | Email delivery outcomes and email images | `email-delivery.ts`, `email-images.ts` | `sportHeaderImagePath` |
+| What a system email is about, and who it is to, as the outbox keys it (#2418) | `email-subject.ts` | `EmailSubject` passed to `EmailService.send` as `about`; `emailRecipientKey`, never a caller's own recipient string; `NO_EMAIL_SUBJECT` only for an email never refused as a repeat |
 | Event page paths | `event-pages.ts` | `buildEventPagePath` |
 | Display time zones | `time-zones.ts` | `DEFAULT_DISPLAY_TIME_ZONE` |
 | The product's name | `brand.ts` | `PRODUCT_NAME` |

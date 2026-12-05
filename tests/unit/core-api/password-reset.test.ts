@@ -24,7 +24,7 @@ import { PASSWORD_RESET_LINK_MINUTES, type EmailConfig } from '../../../packages
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions } from '../../support/in-memory-email-messages';
 import { TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
-import { AuthProvider, type User } from '../../../packages/shared/domain';
+import { AuthProvider, EmailSubjectKind, type User } from '../../../packages/shared/domain';
 import { fakeUserRepo } from '../../support/repo-fakes';
 import { asPrismaClient } from '../../support/prisma-double';
 import { fakeLogger } from '../../support/fake-logger';
@@ -180,8 +180,9 @@ describe('PasswordResetService.requestReset', () => {
       templateKey: 'PASSWORD_RESET',
       status: 'QUEUED',
       recipientUserId: USER.id,
-      idempotencyKey: `PASSWORD_RESET:reset-1:${USER.id}`,
+      subjectKind: EmailSubjectKind.PASSWORD_RESET_TOKEN,
     });
+    expect(outbox.abouts.get(outbox.rows[0]?.id ?? '')).toEqual({ kind: EmailSubjectKind.PASSWORD_RESET_TOKEN, passwordResetTokenId: 'reset-1' });
     expect(outbox.rows[0]?.textBody).toContain('https://app.example.test/reset-password#token=');
   });
 

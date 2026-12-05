@@ -25,6 +25,7 @@ export * from './field-ordering';
 export * from './round-progress';
 export * from './sport-event-contests';
 export * from './email-delivery';
+export * from './email-subject';
 export * from './background-jobs';
 export * from './email-images';
 export * from './providers';

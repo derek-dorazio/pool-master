@@ -52,6 +52,7 @@ import type {
   ContestCoveredSlot,
 } from '@poolmaster/shared/domain';
 import {
+  EmailSubjectKind,
   formatPersonName,
   contestRoundCoverage,
   isActiveAccount,
@@ -1974,9 +1975,9 @@ export class ContestService {
           userId: user.id,
           input: {
             to: emailRecipientOf(user),
-            about: `${entryId}:${sportEvent.id}:${receiptTime.toISOString()}`,
+            about: { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId, sportEventId: sportEvent.id, submittedAt: receiptTime },
             league: { id: contest.leagueId, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-            refs: { contestId, entryId },
+            refs: { contestId },
             data: { userName: formatPersonName(user), ...data },
           },
         });

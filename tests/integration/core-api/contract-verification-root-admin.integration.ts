@@ -72,6 +72,7 @@ import type {
   UserResponse,
 } from '@poolmaster/shared/dto';
 import { ErrorEnvelopeSchema } from '@poolmaster/shared/dto/errors.dto';
+import type { AddedSportLeagueSeasonProviderIdResponse, CreatedSportLeagueSeasonResponse, NextSportLeagueSeasonProposalResponse, SportLeagueSeasonListResponse } from '@poolmaster/shared/dto';
 import { standardPricingIn } from '../../support/budget-pricing';
 import { ingestionModule } from '../../../packages/core-api/src/modules/ingestion/routes';
 import { participantsModule } from '../../../packages/core-api/src/modules/participants/routes';
@@ -2054,6 +2055,57 @@ describe('Contract verification (root admin)', () => {
       expect(ErrorEnvelopeSchema.parse(missing.json()).error.code).toBe('ACTIVITY_JOB_NOT_FOUND');
     } finally {
       await prisma.backgroundJob.deleteMany({ where: { id: { in: [failed.id, succeeded.id] } } });
+    }
+  });
+  it('getNextSportLeagueSeasonProposal (200) and createSportLeagueSeason (201) answer their DTOs; a Season not after the latest is 422 SEASON_NOT_AFTER_LATEST (#1995)', async () => {
+    const prisma = getPrisma();
+    const rootAdmin = await createTestUser({ displayName: 'Next Season Contract User', isRootAdmin: true });
+    const { id: leagueId } = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Next Season Contract Tour ${randomUUID()}`, championshipYear: 2086 });
+    try {
+      const sportLeagueProviderMappingId = await syncLeagueTo(prisma, leagueId, 'pga');
+      await syncSeasonsTo(prisma, leagueId, sportLeagueProviderMappingId, [2087, 2088]);
+
+      const proposalRes = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${leagueId}/seasons/next-proposal`, headers: withoutJsonBodyHeaders(rootAdmin.headers) });
+      expect(proposalRes.statusCode).toBe(200);
+      const proposal = proposalRes.json<NextSportLeagueSeasonProposalResponse>();
+      expect(proposal).toMatchObject({ previousName: '2088', previousProviderSeasonId: '2088', championshipYear: 2089 });
+
+      const body = { name: '2089', championshipYear: 2089, startsAt: proposal.startsAt, endsAt: proposal.endsAt, providerSeasonId: '2089' };
+      const createdRes = await getApp().inject({ method: 'POST', url: `/api/v1/sport-leagues/${leagueId}/seasons`, headers: rootAdmin.headers, payload: body });
+      expect(createdRes.statusCode).toBe(201);
+      expect(createdRes.json<CreatedSportLeagueSeasonResponse>()).toEqual({ sportLeagueSeasonId: expect.any(String) });
+
+      const againRes = await getApp().inject({ method: 'POST', url: `/api/v1/sport-leagues/${leagueId}/seasons`, headers: rootAdmin.headers, payload: body });
+      expect(againRes.statusCode).toBe(422);
+      expect(ErrorEnvelopeSchema.parse(againRes.json()).error.code).toBe('SEASON_NOT_AFTER_LATEST');
+    } finally {
+      await deleteTestSportLeagues(prisma, [leagueId]);
+    }
+  });
+
+  it('addSportLeagueSeasonProviderId (201) answers its DTO and listSportLeagueSeasons lists the id with its provider league; an unmapped provider league is 404 PROVIDER_LEAGUE_NOT_FOUND (#2596)', async () => {
+    const prisma = getPrisma();
+    const rootAdmin = await createTestUser({ displayName: 'Season Provider Id Contract User', isRootAdmin: true });
+    const { id: leagueId } = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Season Provider Id Contract Tour ${randomUUID()}`, championshipYear: 2086 });
+    try {
+      const sportLeagueProviderMappingId = await syncLeagueTo(prisma, leagueId, 'pga');
+      const [seasonId] = await syncSeasonsTo(prisma, leagueId, sportLeagueProviderMappingId, [2087]);
+      const [other, unmapped] = await prisma.providerLeague.findMany({ where: { code: { not: 'pga' } }, select: { id: true }, orderBy: { code: 'asc' }, take: 2 });
+      await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: leagueId, providerLeagueId: other.id } });
+      const url = `/api/v1/sport-leagues/${leagueId}/seasons/${seasonId}/provider-ids`;
+
+      const addedRes = await getApp().inject({ method: 'POST', url, headers: rootAdmin.headers, payload: { providerLeagueId: other.id, providerSeasonId: '2087' } });
+      expect(addedRes.statusCode).toBe(201);
+      expect(addedRes.json<AddedSportLeagueSeasonProviderIdResponse>()).toEqual({ sportLeagueSeasonProviderMappingId: expect.any(String) });
+      const listRes = await getApp().inject({ method: 'GET', url: `/api/v1/sport-leagues/${leagueId}/seasons`, headers: withoutJsonBodyHeaders(rootAdmin.headers) });
+      expect(listRes.json<SportLeagueSeasonListResponse>().seasons[0].providerMappings.map((mapping) => mapping.providerLeagueId).sort())
+        .toEqual([other.id, (await prisma.providerLeague.findFirstOrThrow({ where: { code: 'pga' }, select: { id: true } })).id].sort());
+
+      const unmappedRes = await getApp().inject({ method: 'POST', url, headers: rootAdmin.headers, payload: { providerLeagueId: unmapped.id, providerSeasonId: '2087' } });
+      expect(unmappedRes.statusCode).toBe(404);
+      expect(ErrorEnvelopeSchema.parse(unmappedRes.json()).error.code).toBe('PROVIDER_LEAGUE_NOT_FOUND');
+    } finally {
+      await deleteTestSportLeagues(prisma, [leagueId]);
     }
   });
 });

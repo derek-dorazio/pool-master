@@ -26,6 +26,8 @@ export interface SportLeagueSeasonProviderMapping {
   sportLeagueProviderMappingId: string;
   providerId: string;
   providerName: string;
+  /** The provider league of that mapping. */
+  providerLeagueId: string;
   providerLeagueCode: string;
   /** The provider's season id as it sends it. */
   providerSeasonId: string;

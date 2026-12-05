@@ -11,7 +11,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ChampionshipRepository, LeagueChampionshipYearRepository, LeagueRepository, LeagueYearReviewRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
-import { YearReviewStatus, medalsOf, trophyForPlace, type User, formatPersonName } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, YearReviewStatus, medalsOf, trophyForPlace, type User, formatPersonName } from '@poolmaster/shared/domain';
 import { championshipName } from '../../mappers/championship.mapper';
 import { cupName } from '../../mappers/cups.mapper';
 import {
@@ -138,7 +138,7 @@ export class YearReviewService {
       return [{
         to: emailRecipientOf(user),
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-        about: `${league.id}:${String(year)}`,
+        about: { kind: EmailSubjectKind.LEAGUE_YEAR, leagueId: league.id, championshipYear: year },
         data: {
           ...squad.data,
           userName: formatPersonName(user),
