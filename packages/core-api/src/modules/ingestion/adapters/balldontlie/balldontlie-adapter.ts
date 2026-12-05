@@ -292,7 +292,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
           roster: () => reader.roster(),
           playoffSeeds: (season) => reader.playoffSeeds(season),
           slotReads: slotGameReads(this.client, NFL_GAMES_ENDPOINT, {
-            details: (eventId, season, games) => reader.slotDetails(eventId, season, games),
+            details: (eventId, _season, games) => reader.slotDetails(eventId, games),
             scores: toGameScoreUpdates,
           }),
         };
