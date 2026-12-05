@@ -46,8 +46,8 @@ function paymentLines(leagueId: string) {
   return getFunctionalPrisma().leaguePayment.findMany({
     where: { leagueId },
     orderBy: { paidAt: 'asc' },
-    select: { kind: true, amountCents: true, description: true, grantReason: true, payerId: true },
-  });
+    select: { kind: true, amountCents: true, description: true, grant: { select: { reason: true } }, payerId: true },
+  }).then((lines) => lines.map(({ grant, ...line }) => ({ ...line, grantReason: grant?.reason ?? null })));
 }
 
 describe('SDK Functional: contest expansions (#987)', () => {
