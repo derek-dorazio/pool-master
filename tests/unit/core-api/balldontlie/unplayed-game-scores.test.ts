@@ -40,12 +40,11 @@ describe('A BALLDONTLIE games page holding a game not yet played', () => {
 });
 
 describe('A null score maps to no result, never to 0', () => {
-  it('NFL: a scheduled game with null scores gives no score update at all', () => {
+  it('NFL: a scheduled game with null scores is still sent, with null scores, not 0', () => {
     const game: NflGame = { id: 1, status_state: scheduled, home_team_score: null, visitor_team_score: null, home_team: { id: 10 }, visitor_team: { id: 11 } };
-    for (const update of toGameScoreUpdates([game])) {
-      expect(update.homeScore).toBeNull();
-      expect(update.awayScore).toBeNull();
-    }
+    const updates = toGameScoreUpdates([game]);
+    expect(updates).toHaveLength(1);
+    expect(updates[0]).toMatchObject({ homeScore: null, awayScore: null });
   });
 
   it('NBA: a playoff game with null scores carries null scores, not 0', () => {
