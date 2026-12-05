@@ -828,7 +828,7 @@ sends codes and numbers, never these words.
    under `features/`. Every sentence of an email to a member or commissioner (subject, heading,
    body, button and label) is an entry under `email.<template>.<key>`, `<template>` being its
    `EmailTemplateKey` in camel case (`email.leagueMemberInvite.subject`), and what every email
-   shares (the footer, list joins, "Hi {{name}},") is under `email.common`. Emails only root
+   shares (the footer, "Hi {{name}},", possessives) is under `email.common`; a list is joined with `Intl.ListFormat` in the reader's language. Emails only root
    admins get (the email test, an event still in draft) are not localized. Placeholders and plurals
    work as for `word.`. Brand strings stay in `brand.ts`. Root admin pages
    (`features/root-admin/**`) are not localized, since only the owner uses them (Derek,
