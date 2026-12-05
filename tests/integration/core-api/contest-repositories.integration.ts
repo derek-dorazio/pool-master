@@ -35,6 +35,7 @@ import type { MailDeliveryProvider } from '../../../packages/core-api/src/module
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { contestStartedEmailsJob, createContestEmailJobs, createContestNotices, createEntryReminders } from '../../../packages/core-api/src/modules/notifications';
+import { recheckAllRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { fakeLogger } from '../../support/fake-logger';
 import { contestTemplateId, coverageOfEvents, createContestRow, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
@@ -2070,6 +2071,72 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
 });
 
 describe('Entry reminders on the Prisma adapters (#845)', () => {
+  const HOUR_MS = 60 * 60_000;
+
+  /** An open contest with a configuration and a draft entry, swept by reminders that read `hours` as the root admin last saved them. */
+  async function remindedContest(name: string) {
+    const prisma = getPrisma();
+    const { league, squads, event } = await createLeagueAndEvent();
+    const open = await createContest(league.id, event.id, name, ContestStatus.OPEN);
+    await prisma.contestConfiguration.create({
+      data: {
+        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, open.id)),
+        contestId: open.id,
+        templateId: await contestTemplateId(prisma, open.id),
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }),
+      },
+    });
+    await createEntry(open.id, squads[0].id, 1, 'Alpha Entry');
+    const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
+    const settings = { hours: [48, 24, 3] };
+    const reminders = createEntryReminders(getAppPrisma(), {
+      email: emailServiceOver({ providerName: 'smtp', send }),
+      readConfig: () => ({ ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), entryReminderHours: settings.hours }),
+      appBaseUrl: 'https://app.example.test',
+    });
+    const before = (hours: number, minutes = 0) => new Date(event.startDate.getTime() - hours * HOUR_MS + minutes * 60_000);
+    // Other suites' contests may be due too; only this league's emails are this test's.
+    const sentHere = () => send.mock.calls.map(([message]) => message).filter((message) => message.from.name === league.name);
+    return { open, settings, reminders, before, sentHere };
+  }
+
+  it('sends a reminder at an hour the root admin added ahead of every contest\'s next one, once the recheck job has run, and not without it', async () => {
+    const { open, settings, reminders, before, sentHere } = await remindedContest('Added Hours Pool');
+    // Opened 100 hours out: the sweep sets its next look for the 48-hour reminder.
+    await repos().contests.recheckReminders({ contestIds: [open.id] }, before(100));
+    await reminders.queueDue(before(100));
+    await expect(getPrisma().contest.findUniqueOrThrow({ where: { id: open.id }, select: { nextReminderAt: true } }))
+      .resolves.toEqual({ nextReminderAt: before(48) });
+
+    // The root admin adds a 72-hour reminder. Without the recheck, the sweep at that hour does not look at the contest.
+    settings.hours = [72, 48, 24, 3];
+    await reminders.queueDue(before(72, 1));
+    await deliverQueuedEmail();
+    expect(sentHere()).toEqual([]);
+
+    // The save's recheck job marks every open contest due, and the next sweep sends the 72-hour reminder.
+    await recheckAllRemindersJobHandler(repos().contests, () => before(72, 2))();
+    await reminders.queueDue(before(72, 3));
+    await deliverQueuedEmail();
+    expect(sentHere().map((message) => message.subject)).toEqual(['Picks close soon: Added Hours Pool']);
+  });
+
+  it('sends no reminder for an hour added after its moment has passed: the sweep sends only the latest reminder due, which already went', async () => {
+    const { open, settings, reminders, before, sentHere } = await remindedContest('Late Hours Pool');
+    await repos().contests.recheckReminders({ contestIds: [open.id] }, before(48, 1));
+    await reminders.queueDue(before(48, 1));
+    await deliverQueuedEmail();
+    expect(sentHere()).toHaveLength(1);
+
+    // Two days before close, the root admin adds a 72-hour reminder: its moment passed a day ago.
+    settings.hours = [72, 48, 24, 3];
+    await recheckAllRemindersJobHandler(repos().contests, () => before(48, 2))();
+    await reminders.queueDue(before(48, 3));
+    await deliverQueuedEmail();
+
+    expect(sentHere()).toHaveLength(1);
+  });
+
   it('reminds the league members with nothing submitted for the event, each once, and skips the one who submitted', async () => {
     const prisma = getPrisma();
     const { owner, league, squads, event } = await createLeagueAndEvent();
