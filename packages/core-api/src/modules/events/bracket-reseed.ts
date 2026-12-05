@@ -3,12 +3,13 @@
  * than by the links of the round before it. A league whose later rounds reseed (the NFL after Wild Card weekend) pairs them so that in each
  * conference the best seed left hosts the worst, and the other two meet.
  *
- * A round is reseeded when its slot is paired by reseeding (`SlotPairing.RESEEDED`). Its teams are
+ * A round is reseeded when the slot of the round before it pairs its winners by reseeding
+ * (`SlotPairing.RESEEDED`). Its teams are
  * the winners of the round before plus any team placed straight into it (a bye), and each stays
  * in its own seed group (its region or conference). A side an earlier match's link fills keeps that winner.
  */
 
-import { isMatchUnplayed, SlotPairing, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatch, hasPeriodScores } from '@poolmaster/shared/domain';
+import { isMatchUnplayed, reseedsNextSlot, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatch, hasPeriodScores } from '@poolmaster/shared/domain';
 
 /** Both sides of one match of a reseeded round, as the admin sets them: the host on side 2. */
 export interface RoundMatchup {
@@ -54,12 +55,14 @@ function isLinked(linked: readonly { matchId: string; sideNumber: number }[], ma
 }
 
 /**
- * The rounds whose teams are placed by reseeding: each whose slot the model pairs by reseeding
- * (`SlotPairing.RESEEDED`, set on the slot definition and copied to the Season slot), never
- * inferred from the links of the round before (#1926).
+ * The rounds whose teams are placed by reseeding: each whose round before sits in a slot the model
+ * pairs by reseeding (`reseedsNextSlot`: a slot's pairing says how its winners meet after it), as
+ * the seated bracket leaves that round unlinked; never inferred from the links (#1926). The first
+ * round has no round before, so it is never reseeded.
  */
 export function reseededRounds(bracket: readonly Pick<SportEventRoundMatch, 'roundNumber' | 'slot'>[]): Set<number> {
-  return new Set(bracket.filter((match) => match.slot.pairing === SlotPairing.RESEEDED).map((match) => match.roundNumber));
+  const reseedingRounds = new Set(bracket.filter((match) => reseedsNextSlot(match.slot)).map((match) => match.roundNumber));
+  return new Set(bracket.filter((match) => reseedingRounds.has(match.roundNumber - 1)).map((match) => match.roundNumber));
 }
 
 /** One seed group of a reseeded round whose open places do not match the winners still to come into it. */

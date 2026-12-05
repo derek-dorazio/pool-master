@@ -92,7 +92,7 @@ describe('SDK Functional: Reseeded bracket', () => {
       client: a,
       body: {
         sportLeagueId: sportLeagueId, championshipYear: 2099, name: `Conference Playoff ${RUN}`, startDate: '2099-01-09T18:00:00.000Z',
-        roundSlots: [{ slotKind: 'QUARTERFINAL' }, { slotKind: 'SEMIFINAL', pairing: 'RESEEDED' }, { slotKind: 'FINAL' }],
+        roundSlots: [{ slotKind: 'QUARTERFINAL', pairing: 'RESEEDED' }, { slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }],
         autoLifecycleEnabled: false,
       },
     });

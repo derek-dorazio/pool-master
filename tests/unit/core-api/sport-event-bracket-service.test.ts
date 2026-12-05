@@ -25,7 +25,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
   sport?: Sport;
   status?: SportEventStatus;
   picks?: typeof NO_PICKS_ON_EVENT;
-  /** How the final's slot pairs the semifinal winners: RESEEDED places them by seed (#2006); the semifinals' slot is fixed (#1926). */
+  /** How the semifinals' slot pairs its winners in the final: RESEEDED places them by seed (#2006, #1926). */
   pairing?: SlotPairing;
 } = {}) {
   const store = new InMemorySportEvents();
@@ -33,7 +33,7 @@ function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.DRAFT, pick
   const sportLeague = store.addSportLeague(sportRow.id, 'NCAA Men\'s Basketball');
   const event = store.addEvent({ sportLeagueId: sportLeague.id, sport, status });
   // The semifinals and the final, each round in a slot of its own (#2006).
-  const [semifinal, final] = store.addRoundSlots(event.id, [{ slotKind: SlotKind.SEMIFINAL, pairing: SlotPairing.FIXED }, { slotKind: SlotKind.FINAL, pairing }]);
+  const [semifinal, final] = store.addRoundSlots(event.id, [{ slotKind: SlotKind.SEMIFINAL, pairing }, { slotKind: SlotKind.FINAL, pairing: SlotPairing.FIXED }]);
   void store.addRounds(event.id, [
     { roundNumber: 1, scheduledDate: new Date('2027-03-18T16:00:00.000Z') },
     { roundNumber: 2, scheduledDate: new Date('2027-03-20T16:00:00.000Z') },
@@ -430,9 +430,10 @@ describe('SportEventBracketService.releaseBlockers (reseeded bracket)', () => {
     const sportRow = store.addSport(Sport.FOOTBALL);
     const sportLeague = store.addSportLeague(sportRow.id, 'NFL');
     const event = store.addEvent({ sportLeagueId: sportLeague.id, sport: Sport.FOOTBALL, status: SportEventStatus.DRAFT });
-    // Its later postseason slots reseed, each round in its own (#2006); Wild Card weekend's is fixed (#1926).
+    // Each round in a slot of its own (#2006), every slot pairing its winners by reseeding, as the NFL's
+    // reference data marks them, so the Divisional round and conference championships are reseeded (#1926).
     const slots = store.addRoundSlots(event.id, [
-      { slotKind: SlotKind.QUARTERFINAL, name: 'Wild Card', pairing: SlotPairing.FIXED },
+      { slotKind: SlotKind.QUARTERFINAL, name: 'Wild Card', pairing: SlotPairing.RESEEDED },
       { slotKind: SlotKind.SEMIFINAL, name: 'Divisional', pairing: SlotPairing.RESEEDED },
       { slotKind: SlotKind.FINAL, name: 'Conference Championship', pairing: SlotPairing.RESEEDED },
     ]);
@@ -565,7 +566,7 @@ describe('SportEventBracketService round matchups (reseeded bracket)', () => {
       .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
   });
 
-  it('refuses (422 BRACKET_NOT_RESEEDED) a round whose own slot is fixed, though a later round of the bracket reseeds', async () => {
+  it('refuses (422 BRACKET_NOT_RESEEDED) the first round, which no round before feeds, though its own slot reseeds the round after it', async () => {
     const context = await reseededSetup();
 
     await expect(context.service.proposeRoundMatchups(context.event.id, 1)).rejects.toMatchObject({ code: 'BRACKET_NOT_RESEEDED', statusCode: 422 });

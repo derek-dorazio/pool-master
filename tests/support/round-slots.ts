@@ -48,12 +48,12 @@ export function bracketRoundSlots(rounds: number, overrides: Partial<SportEventR
 }
 
 /**
- * A bracket's slots as `bracketRoundSlots` gives them, with the rounds numbered in
- * `reseededRoundNumbers` (from 1) paired by reseeding, as a reseeding league's definitions are:
- * the NFL's Divisional round and conference championships (#1926).
+ * A bracket's slots as `bracketRoundSlots` gives them, with the slots numbered in
+ * `reseedingSlotNumbers` (from 1) paired by reseeding: each such slot's winners meet in the next
+ * slot by seed. The NFL's reference data marks all four of its postseason slots so (#1926).
  */
-export function reseedingBracketRoundSlots(rounds: number, reseededRoundNumbers: readonly number[]): SportEventRoundSlot[] {
-  return bracketRoundSlots(rounds).map((slot, index) => (reseededRoundNumbers.includes(index + 1) ? { ...slot, pairing: SlotPairing.RESEEDED } : slot));
+export function reseedingBracketRoundSlots(rounds: number, reseedingSlotNumbers: readonly number[]): SportEventRoundSlot[] {
+  return bracketRoundSlots(rounds).map((slot, index) => (reseedingSlotNumbers.includes(index + 1) ? { ...slot, pairing: SlotPairing.RESEEDED } : slot));
 }
 
 /** A round row's `eventSlot`, as a Prisma stub returns it to the round reads (#2006): one TOURNAMENT slot. */

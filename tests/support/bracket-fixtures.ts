@@ -98,12 +98,11 @@ export const NFL_SEEDS: ReadonlyMap<string, number | null> = new Map(
 
 /**
  * An NFL-shaped playoff: seven seeds in each conference, the 1 seed on a bye, Wild Card games that
- * link nowhere, and conference championships and a Super Bowl fed by links. The Divisional round
- * and the conference championships sit in slots paired by reseeding, as the NFL's definitions are
- * (#1926).
+ * link nowhere, and conference championships and a Super Bowl fed by links. Every slot pairs its
+ * winners by reseeding, as the NFL's reference data marks them, so rounds 2 to 4 are reseeded (#1926).
  */
 export function nflPlayoff(sportEventId = 'event-nfl'): SportEventRoundMatch[] {
-  const slots = reseedingBracketRoundSlots(4, [2, 3]);
+  const slots = reseedingBracketRoundSlots(4, [1, 2, 3, 4]);
   return bracketMatches(sportEventId, [
     { matchNumber: 1, round: 1, home: 'AFC-2', away: 'AFC-7', region: 'AFC' },
     { matchNumber: 2, round: 1, home: 'AFC-3', away: 'AFC-6', region: 'AFC' },

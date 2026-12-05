@@ -324,9 +324,19 @@ function unfilledFirstRound(slot: BracketSlot, round: readonly MutableMatch[]): 
   return open === undefined ? null : { kind: BracketShapeProblemKind.SIDE_NEITHER_SEEDED_NOR_FED, slotId: slot.slotId, matchNumber: open.matchNumber };
 }
 
+/**
+ * Whether a slot's winners meet in the next slot by reseeding (#1926): its pairing says how its
+ * winners are paired after it, so a RESEEDED slot leaves the next slot unlinked and the next slot's
+ * games are placed by seed. The one reading of `SlotPairing`, for the seated bracket's links and
+ * for which rounds are reseeded.
+ */
+export function reseedsNextSlot(slot: { pairing: SlotPairing }): boolean {
+  return slot.pairing === SlotPairing.RESEEDED;
+}
+
 /** Links a FIXED previous slot's winners into this slot; a RESEEDED one's stay unlinked. */
 function linkFrom(previous: { slot: BracketSlot; matches: MutableMatch[] }, slot: BracketSlot, round: MutableMatch[]): BracketShapeProblem | null {
-  if (previous.slot.pairing === SlotPairing.RESEEDED) return null;
+  if (reseedsNextSlot(previous.slot)) return null;
   const feed = (from: MutableMatch, to: MutableMatch, sideNumber: number) => {
     from.advancesTo = { slotId: slot.slotId, matchNumber: to.matchNumber, sideNumber };
     for (const group of from.seedGroupIds) to.seedGroupIds.add(group);

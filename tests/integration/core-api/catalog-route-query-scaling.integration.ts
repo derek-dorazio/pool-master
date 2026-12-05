@@ -165,8 +165,8 @@ async function seedReseededRound(matchups: number) {
       name: `Scaling Reseed Playoffs ${suffix}`, startDate, status: SportEventStatus.SCHEDULED,
     },
   });
-  // Round 2's slot reseeds, so its games are placed by seed (#2006).
-  const slotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'QUARTERFINAL' }, { slotKind: 'SEMIFINAL', pairing: 'RESEEDED' }, { slotKind: 'FINAL' }]);
+  // Round 1's slot pairs its winners by reseeding, so round 2's games are placed by seed (#2006, #1926).
+  const slotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'QUARTERFINAL', pairing: 'RESEEDED' }, { slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }]);
   const rounds = [];
   for (const [index, sportEventSlotId] of slotIds.entries()) {
     rounds.push(await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId, roundNumber: index + 1, scheduledDate: new Date(startDate.getTime() + index * 7 * DAY) } }));

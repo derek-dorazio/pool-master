@@ -327,8 +327,9 @@ describe('Provider game slate (#1728)', () => {
         autoLifecycleEnabled: true,
     });
     const WEEK = 7 * 24 * HOUR;
-    // The Divisional round reseeds; each round is its own synced slot, so the event stays synced.
-    const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'QUARTERFINAL' }, { slotKind: 'SEMIFINAL', pairing: 'RESEEDED' }, { slotKind: 'FINAL', isNeutralSite: true }], { isTestData: false });
+    // The Wild Card slot pairs its winners by reseeding, so the Divisional round reseeds (#1926); the
+    // Divisional round links into the final. Each round is its own synced slot, so the event stays synced.
+    const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'QUARTERFINAL', pairing: 'RESEEDED' }, { slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL', isNeutralSite: true }], { isTestData: false });
     const eventSlots = await prisma.sportEventSlot.findMany({ where: { id: { in: eventSlotIds } }, select: { id: true, seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true } } } });
     const seasonSlotOf = new Map(eventSlots.map((eventSlot) => [eventSlot.id, eventSlot.seasonSlot]));
     await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(eventSlotIds.map((eventSlotId, index) => ({

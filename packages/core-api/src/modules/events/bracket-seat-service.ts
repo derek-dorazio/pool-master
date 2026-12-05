@@ -30,15 +30,15 @@ import { BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, 
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-
-/** The teams a FEED competition's field may lose to its seats: none, since its feed's teams are its own. */
-const FEED_KEEPS_ITS_TEAMS: ReadonlySet<string> = new Set();
 import { changedPlayInMatches, playInAdvancesOf, playInLinkOf, playInLinkProblem, type PlayInLinkInput } from './play-in-links';
 import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf, withSeatGroups, withSeatTeams, type ProviderSeed, type SeasonSeatChange } from './seeded-bracket';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import type { BracketMatchInput } from './sport-event-bracket-service';
 import type { SportEventParticipantService } from './sport-event-participant-service';
+
+/** The teams a FEED competition's field may lose to its seats: none, since its feed's teams are its own. */
+const FEED_KEEPS_ITS_TEAMS: ReadonlySet<string> = new Set();
 
 export interface BracketSeatServiceDeps {
   seats: Pick<BracketSeatRepository, 'findForEvent' | 'setTeams' | 'findMatchHolders' | 'findForSeasonSlot' | 'findSeasonTeamsTarget' | 'setSeasonTeams' | 'setSeasonSeedGroupNames' | 'setPlayInLinks'>;
