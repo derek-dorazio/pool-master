@@ -19,6 +19,8 @@ import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../h
 const PRISMA_DIR = join(__dirname, '../../../packages/core-api/prisma');
 const CORE_API_DIR = join(__dirname, '../../../packages/core-api');
 const MIGRATION = '20271219000600_contest_rules_tables';
+/** A later migration adding a rules column that `RULES_CONFIGURATION_INCLUDE` reads. */
+const RANKED_TOP_N_MIGRATION = '20271219001200_ranked_pick_em_poll';
 const SCRATCH_DATABASE = `poolmaster_migration_${randomUUID().slice(0, 8)}_test`;
 const MIGRATION_SQL = readFileSync(join(PRISMA_DIR, 'migrations', MIGRATION, 'migration.sql'), 'utf8');
 /** The migration's guards: its first statement, one DO block that runs before any DDL. */
@@ -166,6 +168,8 @@ describe('the contest rules tables migration on a database with rows (#2120)', (
       await scratch.$disconnect();
     }
     prismaCli(['db', 'execute', '--url', scratchUrl, '--file', join(PRISMA_DIR, 'migrations', MIGRATION, 'migration.sql')]);
+    // The later migration adding a column the read back selects (#2165's ranked top N), so today's client reads the rows.
+    prismaCli(['db', 'execute', '--url', scratchUrl, '--file', join(PRISMA_DIR, 'migrations', RANKED_TOP_N_MIGRATION, 'migration.sql')]);
   }, 120_000);
 
   const byKey = ([a]: [string, unknown], [b]: [string, unknown]) => a.localeCompare(b);
@@ -194,7 +198,7 @@ describe('the contest rules tables migration on a database with rows (#2120)', (
     ['clutchCard', { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 3 }],
     ['budget', { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }],
     ['randomDraw', { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 }],
-    ['pickEm', { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE }],
+    ['pickEm', { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null }],
     ['bracket', { contestType: ContestType.BRACKET }],
     ['squares', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }],
     ['survivorSet', { contestType: ContestType.SURVIVOR, lives: 2, reuseTeamsOnceAllUsed: false }],
@@ -213,7 +217,7 @@ describe('the contest rules tables migration on a database with rows (#2120)', (
   it('drops the stale keys and keeps the live ones', async () => {
     const { contests } = await readBack();
 
-    expect(contests.get(contestIds.staleKeys)).toEqual({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP });
+    expect(contests.get(contestIds.staleKeys)).toEqual({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null });
   });
 
   it('gives every seeded template rules of its own contest type equal to its old document, and its entries-per-team limit as a column', async () => {
@@ -226,7 +230,9 @@ describe('the contest rules tables migration on a database with rows (#2120)', (
       const { maxEntriesPerSquad, ...doc } = before.get(template.id) ?? {};
       const live = Object.fromEntries(Object.entries(doc).filter(([key]) => !['againstTheSpread', 'scoring', 'selectionType', 'startsAtRound', 'tiersUsed'].includes(key)));
       const stored = toContestRules(template.rulesConfiguration);
-      const expected = live['contestType'] === ContestType.SURVIVOR ? { lives: 1, reuseTeamsOnceAllUsed: true, ...live } : live;
+      // A survivor took its defaults; a pick'em reads no ranked top N, the column a later migration added (#2165).
+      const expected = live['contestType'] === ContestType.SURVIVOR ? { lives: 1, reuseTeamsOnceAllUsed: true, ...live }
+        : live['contestType'] === ContestType.PICK_EM ? { rankedTopN: null, ...live } : live;
       return template.rulesConfiguration.contestType !== template.contestType
         || JSON.stringify(Object.entries(stored).sort(byKey)) !== JSON.stringify(Object.entries(expected).sort(byKey))
         || template.maxEntriesPerSquad !== (maxEntriesPerSquad ?? null);

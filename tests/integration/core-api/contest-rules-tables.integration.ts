@@ -71,7 +71,7 @@ describe('replacing a rules configuration\'s settings in place (#2120)', () => {
     ['Clutch Card', { contestType: ContestType.CLUTCH_CARD, picksPerTier: 2, countedScores: 3 }],
     ['budget', { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }],
     ['random draw', { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 }],
-    ['pick\'em', { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE }],
+    ['pick\'em', { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null }],
     ['survivor', { contestType: ContestType.SURVIVOR, lives: 2, reuseTeamsOnceAllUsed: false }],
     ['squares', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }],
     ['bracket', { contestType: ContestType.BRACKET }],
