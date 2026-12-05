@@ -23,7 +23,7 @@ afterAll(async () => {
   await teardownIntegrationTests();
 });
 
-const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271219000700_week_event_names_from_slot/migration.sql');
+const MIGRATION = join(__dirname, '../../../packages/core-api/prisma/migrations/20271219000800_week_event_names_from_slot/migration.sql');
 
 /** The migration's data step: its UPDATE, run again over the rows a test seeds. */
 async function runNameUpdate(): Promise<void> {
