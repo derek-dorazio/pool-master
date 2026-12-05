@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
@@ -25,24 +26,24 @@ const accountFields = {
   firstName: z
     .string()
     .trim()
-    .min(1, "First name is required")
-    .max(50, "First name is too long"),
+    .min(1, { error: () => displayString('page.auth.signUpFirstNameRequired') })
+    .max(50, { error: () => displayString('page.auth.signUpFirstNameTooLong') }),
   lastName: z
     .string()
     .trim()
-    .min(1, "Last name is required")
-    .max(50, "Last name is too long"),
+    .min(1, { error: () => displayString('page.auth.signUpLastNameRequired') })
+    .max(50, { error: () => displayString('page.auth.signUpLastNameTooLong') }),
   username: RegisterRequestSchema.shape.username,
   password: RegisterRequestSchema.shape.password,
-  confirmPassword: z.string().min(8, "Please confirm your password"),
-  timezone: z.string().min(1, "Time zone is required"),
+  confirmPassword: z.string().min(8, { error: () => displayString('page.auth.signUpConfirmYourPassword') }),
+  timezone: z.string().min(1, { error: () => displayString('page.auth.signUpTimeZoneRequired') }),
 };
 
 function passwordsMatch(values: { password: string; confirmPassword: string }) {
   return values.password === values.confirmPassword;
 }
 
-const PASSWORDS_MUST_MATCH = { path: ["confirmPassword"], message: "Passwords must match" };
+const PASSWORDS_MUST_MATCH = { path: ["confirmPassword"], error: () => displayString('page.auth.passwordsMustMatch') };
 
 /** Signing up on your own: the email is yours to type. */
 const accountSignUpSchema = z
@@ -78,8 +79,8 @@ export type SignUpFormProps = {
 export function SignUpForm({
   mode = { kind: "account" },
   onRegistered,
-  pendingLabel = "Creating account...",
-  submitLabel = "Create account",
+  pendingLabel = displayString('page.auth.signUpCreatingAccount'),
+  submitLabel = displayString('page.auth.authHomeCreateAccount'),
 }: SignUpFormProps) {
   const logger = useMemo(() => getLogger().child({ feature: "sign-up-form" }), []);
   const queryClient = useQueryClient();
@@ -167,27 +168,27 @@ export function SignUpForm({
       {mutation.isError ? (
         <Notice data-testid="sign-up-error" tone="danger">
           {extractErrorMessage(mutation.error, {
-            fallback: "We could not create your account. Please try again.",
+            fallback: displayString('page.auth.signUpWeCouldNot'),
           })}
         </Notice>
       ) : null}
 
       <div className="grid gap-4 sm:grid-cols-2">
-        <FormField error={form.formState.errors.firstName?.message} label="First name">
+        <FormField error={form.formState.errors.firstName?.message} label={displayString('page.auth.signUpFirstName')}>
           <Input {...form.register("firstName")} autoComplete="given-name" data-testid="sign-up-first-name" type="text" />
         </FormField>
-        <FormField error={form.formState.errors.lastName?.message} label="Last name">
+        <FormField error={form.formState.errors.lastName?.message} label={displayString('page.auth.signUpLastName')}>
           <Input {...form.register("lastName")} autoComplete="family-name" data-testid="sign-up-last-name" type="text" />
         </FormField>
       </div>
 
       {asksForEmail ? (
-        <FormField error={form.formState.errors.email?.message} label="Email">
-          <Input {...form.register("email")} autoComplete="email" data-testid="sign-up-email" placeholder="you@example.com" type="email" />
+        <FormField error={form.formState.errors.email?.message} label={displayString('page.auth.signUpEmail')}>
+          <Input {...form.register("email")} autoComplete="email" data-testid="sign-up-email" placeholder={displayString('page.auth.forgotPasswordYouExampleCom')} type="email" />
         </FormField>
       ) : null}
 
-      <FormField error={form.formState.errors.username?.message} label="Username">
+      <FormField error={form.formState.errors.username?.message} label={displayString('page.auth.signUpUsername')}>
         <Input
           {...form.register("username", { onChange: () => setHasEditedUsername(true) })}
           autoComplete="username"
@@ -196,11 +197,11 @@ export function SignUpForm({
         />
       </FormField>
 
-      <FormField error={form.formState.errors.password?.message} label="Password">
+      <FormField error={form.formState.errors.password?.message} label={displayString('page.auth.authHomePassword')}>
         <PasswordInput {...form.register("password")} autoComplete="new-password" data-testid="sign-up-password" />
       </FormField>
 
-      <FormField error={form.formState.errors.confirmPassword?.message} label="Confirm password">
+      <FormField error={form.formState.errors.confirmPassword?.message} label={displayString('page.auth.signUpConfirmPassword')}>
         <PasswordInput
           {...form.register("confirmPassword")}
           autoComplete="new-password"
@@ -210,9 +211,9 @@ export function SignUpForm({
 
       <FormField
         error={form.formState.errors.timezone?.message}
-        help="Dates and times are shown in this zone. You can change it later in your account."
+        help={displayString('page.auth.signUpDatesAndTimes')}
         id="sign-up-time-zone"
-        label="Time zone"
+        label={displayString('page.auth.signUpTimeZone')}
       >
         <Controller
           control={form.control}

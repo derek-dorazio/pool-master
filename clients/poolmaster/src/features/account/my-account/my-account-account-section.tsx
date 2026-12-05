@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -8,9 +9,36 @@ import { useAuth } from '@/features/auth/auth-context';
 import { AUTH_ME_QUERY_KEY, setAuthSessionUser } from '@/features/auth/auth-session-cache';
 import { Button, ConfirmDialog, HelpTip, SectionCard, SectionRow, SectionRows, useMutationActionWorkflow } from '@/features/shared/ui';
 import { SELF_USER_ID } from '../user-routing';
-import { ACCOUNT_ACTION_ERROR } from './my-account-helpers';
+import { accountActionError } from './my-account-helpers';
 
 type AccountDialog = 'lifecycle' | 'delete' | null;
+
+type AccountStatusResponse = { data?: { user?: UserDto }; error?: unknown };
+
+/** Inactivating or reactivating the account: the same call shape, session update and toast. */
+function useAccountStatusAction(
+  call: () => Promise<AccountStatusResponse>,
+  missingDataMessage: string,
+  successTitle: string,
+  onClose: () => void,
+) {
+  const queryClient = useQueryClient();
+  return useMutationActionWorkflow({
+    action: async () => {
+      const response = await call();
+      if (!response.data?.user) {
+        throwApiError(response.error, missingDataMessage);
+      }
+      return response.data.user;
+    },
+    onSuccess: (updatedUser) => {
+      setAuthSessionUser(queryClient, updatedUser);
+    },
+    invalidateQueries: [AUTH_ME_QUERY_KEY],
+    onClose,
+    successToast: { title: successTitle, tone: 'success' },
+  });
+}
 
 /**
  * My account › Account, the danger section: hide the account from its leagues (inactivate) or
@@ -20,43 +48,23 @@ type AccountDialog = 'lifecycle' | 'delete' | null;
 export function MyAccountAccountSection({ user }: { user: UserDto }) {
   const auth = useAuth();
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const [dialog, setDialog] = useState<AccountDialog>(null);
   const [emailConfirmation, setEmailConfirmation] = useState('');
   // A member only leaves and comes back here; a suspended account never signs in to see it (#2415).
   const isInactive = user.status !== UserStatus.ACTIVE;
 
-  const inactivateAction = useMutationActionWorkflow({
-    action: async () => {
-      const response = await disableUser({ path: { userId: SELF_USER_ID } });
-      if (!response.data?.user) {
-        throwApiError(response.error, 'Inactivate-account response is missing data.');
-      }
-      return response.data.user;
-    },
-    onSuccess: (updatedUser) => {
-      setAuthSessionUser(queryClient, updatedUser);
-    },
-    invalidateQueries: [AUTH_ME_QUERY_KEY],
-    onClose: () => setDialog(null),
-    successToast: { title: 'Account inactivated', tone: 'success' },
-  });
-
-  const reactivateAction = useMutationActionWorkflow({
-    action: async () => {
-      const response = await enableUser({ path: { userId: SELF_USER_ID } });
-      if (!response.data?.user) {
-        throwApiError(response.error, 'Reactivate-account response is missing data.');
-      }
-      return response.data.user;
-    },
-    onSuccess: (updatedUser) => {
-      setAuthSessionUser(queryClient, updatedUser);
-    },
-    invalidateQueries: [AUTH_ME_QUERY_KEY],
-    onClose: () => setDialog(null),
-    successToast: { title: 'Account reactivated', tone: 'success' },
-  });
+  const inactivateAction = useAccountStatusAction(
+    async () => (await disableUser({ path: { userId: SELF_USER_ID } })),
+    'Inactivate-account response is missing data.',
+    displayString('page.account.accountAccountInactivated'),
+    () => setDialog(null),
+  );
+  const reactivateAction = useAccountStatusAction(
+    async () => (await enableUser({ path: { userId: SELF_USER_ID } })),
+    'Reactivate-account response is missing data.',
+    displayString('page.account.accountAccountReactivated'),
+    () => setDialog(null),
+  );
 
   const deleteAction = useMutationActionWorkflow({
     action: async (confirmationEmail: string) => {
@@ -68,7 +76,7 @@ export function MyAccountAccountSection({ user }: { user: UserDto }) {
     },
     onSuccess: () => setEmailConfirmation(''),
     onClose: () => setDialog(null),
-    successToast: { title: 'Your account was deleted', tone: 'success' },
+    successToast: { title: displayString('page.account.accountYourAccountWas'), tone: 'success' },
     // The account is gone, so its session is too: sign out and go home.
     navigate: () => auth.clearSession().then(() => navigate('/', { replace: true })),
   });
@@ -87,13 +95,13 @@ export function MyAccountAccountSection({ user }: { user: UserDto }) {
 
   return (
     <>
-      <SectionCard testId="my-account-account" title="Account" tone="danger">
+      <SectionCard testId="my-account-account" title={displayString('page.account.accountAccount')} tone="danger">
         <SectionRows>
           <SectionRow
             layout="setting"
             aside={(
               <Button data-testid="my-account-lifecycle-open" onClick={() => setDialog('lifecycle')} size="sm" variant="secondary">
-                {isInactive ? 'Reactivate' : 'Inactivate'}
+                {isInactive ? displayString('page.account.accountReactivate') : displayString('page.account.accountInactivate')}
               </Button>
             )}
             name={isInactive ? 'Show me in my leagues' : 'Hide me from my leagues'}
@@ -109,14 +117,14 @@ export function MyAccountAccountSection({ user }: { user: UserDto }) {
                 size="sm"
                 variant="danger"
               >
-                Delete
+                {displayString('page.account.accountDelete')}
               </Button>
             )}
             name={(
               <>
-                Delete account
-                <HelpTip label="About deleting your account" testId="my-account-delete-help">
-                  You can delete your account once it is inactive. Deleting it can&apos;t be undone.
+                {displayString('page.account.accountDeleteAccount')}
+                <HelpTip label={displayString('page.account.accountAboutDeletingYour')} testId="my-account-delete-help">
+                  {displayString('page.account.accountYouCanDelete')}
                 </HelpTip>
               </>
             )}
@@ -126,43 +134,43 @@ export function MyAccountAccountSection({ user }: { user: UserDto }) {
       </SectionCard>
 
       <ConfirmDialog
-        confirmLabel={isInactive ? 'Reactivate account' : 'Inactivate account'}
+        confirmLabel={isInactive ? displayString('page.account.accountReactivateAccount') : displayString('page.account.accountInactivateAccount')}
         confirmTestId={isInactive ? 'my-account-reactivate' : 'my-account-inactivate'}
         description={isInactive
-          ? 'Your account will be active again straight away, and your leagues will see you.'
-          : "You'll be signed out everywhere and hidden from your leagues. You can reactivate or delete the account later."}
-        error={lifecycleAction.isError ? extractErrorMessage(lifecycleAction.error, { fallback: ACCOUNT_ACTION_ERROR }) : null}
+          ? displayString('page.account.accountYourAccountWill')
+          : displayString('page.account.accountYouLlBe')}
+        error={lifecycleAction.isError ? extractErrorMessage(lifecycleAction.error, { fallback: accountActionError() }) : null}
         isPending={lifecycleAction.isPending}
         onCancel={closeLifecycle}
         onConfirm={() => void lifecycleAction.run().catch(() => undefined)}
         onOpenChange={(open) => (open ? setDialog('lifecycle') : closeLifecycle())}
         open={dialog === 'lifecycle'}
-        pendingLabel={isInactive ? 'Reactivating...' : 'Inactivating...'}
+        pendingLabel={isInactive ? displayString('page.account.accountReactivating') : displayString('page.account.accountInactivating')}
         testId="my-account-lifecycle-dialog"
-        title={isInactive ? 'Reactivate account' : 'Inactivate account'}
+        title={isInactive ? displayString('page.account.accountReactivateAccount') : displayString('page.account.accountInactivateAccount')}
       />
 
       <ConfirmDialog
-        confirmLabel="Delete account"
+        confirmLabel={displayString('page.account.accountDeleteAccount')}
         confirmTestId="my-account-delete-submit"
         confirmationInput={{
           expectedValue: user.email,
-          helperText: `Enter ${user.email} exactly to confirm.`,
-          label: 'Email confirmation',
+          helperText: displayString('page.account.accountEnterEmailToConfirm', { email: user.email }),
+          label: displayString('page.account.accountEmailConfirmation'),
           onChange: setEmailConfirmation,
           testId: 'my-account-delete-confirmation',
           value: emailConfirmation,
         }}
-        description="Your account and its data will be deleted permanently."
-        error={deleteAction.isError ? extractErrorMessage(deleteAction.error, { fallback: ACCOUNT_ACTION_ERROR }) : null}
+        description={displayString('page.account.accountYourAccountAnd')}
+        error={deleteAction.isError ? extractErrorMessage(deleteAction.error, { fallback: accountActionError() }) : null}
         isPending={deleteAction.isPending}
         onCancel={closeDelete}
         onConfirm={() => void deleteAction.run(user.email).catch(() => undefined)}
         onOpenChange={(open) => (open ? setDialog('delete') : closeDelete())}
         open={dialog === 'delete'}
-        pendingLabel="Deleting..."
+        pendingLabel={displayString('page.account.accountDeleting')}
         testId="my-account-delete-dialog"
-        title="Delete account"
+        title={displayString('page.account.accountDeleteAccount')}
         tone="danger"
       />
     </>

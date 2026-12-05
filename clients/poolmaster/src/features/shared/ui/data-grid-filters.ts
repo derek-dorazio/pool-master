@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import {
   filterFns,
   getSortedRowModel,
@@ -244,11 +245,11 @@ const YES_NO: DataGridOption[] = [
 export function columnOptions<TData>(table: Table<TData>, column: Column<TData>): readonly DataGridOption[] {
   const type = columnTypeOf(column);
   if (type?.kind === "boolean") {
-    return type.nullable ? [...YES_NO, { value: NO_VALUE, label: "(Blank)" }] : YES_NO;
+    return type.nullable ? [...YES_NO, { value: NO_VALUE, label: displayString('page.shared.filterBlankOption') }] : YES_NO;
   }
   const options = type?.kind === "enum" ? type : undefined;
   const declared = options?.values ?? orderOptions(options) ?? foundOptions(table, column, labelOf(options));
-  return options?.manyPerCell ? [...declared, { value: NO_VALUE, label: "(None)" }] : declared;
+  return options?.manyPerCell ? [...declared, { value: NO_VALUE, label: displayString('page.shared.filterNoneOption') }] : declared;
 }
 
 /** The column's words for a value, or the value itself. */
@@ -441,19 +442,33 @@ export function initialFilters<TData>(
   });
 }
 
-const NUMBER_WORDS: Record<NumberMatch, string> = {
-  between: "between",
-  equals: "=",
-  notEqual: "≠",
-  blank: "blank",
-  notBlank: "not blank",
-};
+/** How a number filter's match reads in the "Filtered:" line. */
+function numberWord(match: NumberMatch): string {
+  switch (match) {
+    case "between":
+      return displayString('page.shared.filterBetween');
+    case "equals":
+      return "=";
+    case "notEqual":
+      return "≠";
+    case "blank":
+      return displayString('page.shared.filterBlank');
+    case "notBlank":
+      return displayString('page.shared.filterNotBlank');
+  }
+}
 
-const DATE_RANGE_WORDS: Record<DateRangeMatch, string> = {
-  overlaps: "",
-  startsWithin: "starts ",
-  endsWithin: "ends ",
-};
+/** A date range column's filter: its span, said as starting or ending within it where it does. */
+function dateRangeWords(match: DateRangeMatch, span: string): string {
+  switch (match) {
+    case "overlaps":
+      return span;
+    case "startsWithin":
+      return displayString('page.shared.filterStartsSpan', { span });
+    case "endsWithin":
+      return displayString('page.shared.filterEndsSpan', { span });
+  }
+}
 
 /**
  * How the "Filtered:" line names a column's filter: "2 of 5" (or the ticked words for a yes/no
@@ -467,21 +482,20 @@ export function describeFilter(
 ): string {
   switch (filter.kind) {
     case "text":
-      return `${filter.match === "startsWith" ? "starts with" : "contains"} “${filter.term}”`;
+      return filter.match === "startsWith" ? displayString('page.shared.filterStartsWithTerm', { term: filter.term }) : displayString('page.shared.filterContainsTerm', { term: filter.term });
     case "number": {
       const { from, to, match } = filter;
       if (match === "between") {
-        if (from !== null && to !== null) return `${from} to ${to}`;
+        if (from !== null && to !== null) return displayString('page.shared.filterNumberRange', { from, to });
         return from !== null ? `≥ ${from}` : `≤ ${to ?? ""}`;
       }
-      return match === "equals" || match === "notEqual" ? `${NUMBER_WORDS[match]} ${from ?? ""}` : NUMBER_WORDS[match];
+      return match === "equals" || match === "notEqual" ? `${numberWord(match)} ${from ?? ""}` : numberWord(match);
     }
     case "date":
-      return `${type?.kind === "dateRange" ? DATE_RANGE_WORDS[filter.match] : ""}${describeSpan(
-        filter.span,
-        preferences,
-        type?.kind !== "date",
-      )}`;
+    {
+      const span = describeSpan(filter.span, preferences, type?.kind !== "date");
+      return type?.kind === "dateRange" ? dateRangeWords(filter.match, span) : span;
+    }
     case "enum": {
       if (type?.kind === "boolean") {
         return options.filter((option) => filter.values.includes(option.value)).map((option) => option.label).join(" or ");

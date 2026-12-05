@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import {
   flexRender,
   functionalUpdate,
@@ -549,7 +550,7 @@ function DataGridBody<TData>({
                     const info = columnInfo ? (
                       <InfoPopover
                         icon={<Info aria-hidden className="size-3.5" />}
-                        label={`About ${filterLabel(column.columnDef.header, column.id)}`}
+                        label={displayString('page.shared.aboutLabel', { label: filterLabel(column.columnDef.header, column.id) })}
                         look="tooltip"
                         testId={`data-grid-info-${column.id}`}
                         trigger="inline"
@@ -603,7 +604,7 @@ function DataGridBody<TData>({
                   })}
                   {hasEndColumn ? (
                     <th className={cn(PINNED_END_CELL, "w-px px-2 py-3", pinnedHeaderSurface)} key="row-actions">
-                      <span className="sr-only">{rowActions ? "Actions" : "Open"}</span>
+                      <span className="sr-only">{rowActions ? displayString('page.shared.dataGridActions') : displayString('page.shared.dataGridOpen')}</span>
                     </th>
                   ) : null}
                 </tr>
@@ -678,7 +679,7 @@ function DataGridBody<TData>({
                               ) : null}
                               {openRowDialog ? (
                                 <button
-                                  aria-label="Open details"
+                                  aria-label={displayString('page.shared.dataGridOpenDetails')}
                                   className="inline-flex rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground"
                                   data-row-dialog=""
                                   data-testid="data-grid-row-opens-dialog"

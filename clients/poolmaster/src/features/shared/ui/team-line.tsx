@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Check, X } from "lucide-react";
 import { Button } from "./button";
 import { cn } from "./class-names";
@@ -60,8 +61,8 @@ export function TeamLine({
     <>
       {seed === null || isOpen ? null : <SeedChip seed={seed} />}
       <span className={cn("min-w-0 truncate", mark === "wrong" && "line-through")}>{name}</span>
-      {mark === "right" ? <Check aria-label="Right" className="shrink-0" size={12} strokeWidth={3} /> : null}
-      {mark === "wrong" ? <X aria-label="Wrong" className="shrink-0" size={12} strokeWidth={3} /> : null}
+      {mark === "right" ? <Check aria-label={displayString('page.shared.teamLineRight')} className="shrink-0" size={12} strokeWidth={3} /> : null}
+      {mark === "wrong" ? <X aria-label={displayString('page.shared.teamLineWrong')} className="shrink-0" size={12} strokeWidth={3} /> : null}
       {mark === "wrong" && actualName ? (
         <span className="min-w-0 truncate font-normal text-muted-foreground" data-actual="">{actualName}</span>
       ) : null}

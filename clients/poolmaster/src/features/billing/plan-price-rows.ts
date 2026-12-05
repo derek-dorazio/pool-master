@@ -1,5 +1,5 @@
 import { explicitOrderValues, type LeaguePlan, LeaguePlanOrder } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { z } from 'zod';
 import type { BillingConfig, ExpansionPrice, PlanConfig } from '@/lib/api';
 import { formatMoneyCents, formatNumber } from '@/features/shared/ui';
@@ -23,13 +23,13 @@ export type PlanPriceRow = {
 /** A plan's bands in a line: "50 for $10 · 100 for $20", or "—" when it has none. */
 export function describeExpansionBands(bands: readonly ExpansionPrice[], locale: string): string {
   return bands.length > 0
-    ? bands.map((band) => `${formatNumber(band.entriesPerContest, locale)} for ${formatMoneyCents(band.priceCents, locale)}`).join(' · ')
+    ? bands.map((band) => displayString('page.billing.planPriceBand', { n: formatNumber(band.entriesPerContest, locale), price: formatMoneyCents(band.priceCents, locale) })).join(' · ')
     : '—';
 }
 
 /** A plan's included entries as the grid and dialog show them. */
 export function describeEntriesIncluded(entries: number | null, locale: string): string {
-  return entries === null ? 'Unlimited' : formatNumber(entries, locale);
+  return entries === null ? displayString('page.billing.planPriceRowsUnlimited') : formatNumber(entries, locale);
 }
 
 /** One row per plan, lowest first, from the payments settings and the plan caps. */
@@ -48,9 +48,9 @@ export function planPriceRows(billing: BillingConfig, plans: PlanConfig, locale:
 // Zod 4 uses a schema's `error` for every issue without its own message, so each check names its
 // own; the schema's message is left for a blank or non-numeric box.
 const dollars = (what: string) => z.number({ error: `Enter ${what}.` })
-  .min(0, 'Not below $0.')
-  .max(10_000, 'At most $10,000.')
-  .multipleOf(0.01, 'Dollars and cents only.');
+  .min(0, displayString('page.billing.planPriceRowsNotBelow0'))
+  .max(10_000, displayString('page.billing.planPriceRowsAtMost10'))
+  .multipleOf(0.01, displayString('page.billing.planPriceRowsDollarsAndCents'));
 
 const BandSchema = z.object({
   entriesPerContest: z.number({ error: 'Enter a number of entries.' }).int('Whole entries only.')
@@ -71,10 +71,10 @@ export const PlanPriceFormSchema = z.object({
     if (index === 0) return;
     const below = bands[index - 1];
     if (band.entriesPerContest <= below.entriesPerContest) {
-      context.addIssue({ code: 'custom', path: ['bands', index, 'entriesPerContest'], message: `Above ${String(below.entriesPerContest)}, the band before.` });
+      context.addIssue({ code: 'custom', path: ['bands', index, 'entriesPerContest'], message: displayString('page.billing.planPriceAboveBand', { n: String(below.entriesPerContest) }) });
     }
     if (band.dollars <= below.dollars) {
-      context.addIssue({ code: 'custom', path: ['bands', index, 'dollars'], message: 'Above the band before\'s price.' });
+      context.addIssue({ code: 'custom', path: ['bands', index, 'dollars'], message: displayString('page.billing.planPriceRowsAboveTheBand') });
     }
   });
 });

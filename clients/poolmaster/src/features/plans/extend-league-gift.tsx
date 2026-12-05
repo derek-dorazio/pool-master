@@ -5,7 +5,7 @@ import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { syncLeagueCaches } from '@/features/leagues/league-cache';
 import { formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { ExtendGiftForm } from './extend-gift-form';
 import { useLeaguePlansQuery } from './use-league-plans-query';
 
@@ -15,7 +15,7 @@ export function ExtendLeagueGift({ league }: { league: LeagueDto }) {
   const queryClient = useQueryClient();
   // The gifted plan is named from the API's plan list (#2417).
   const giftPlan = useLeaguePlansQuery().data?.previewPlan;
-  const previewPeriod = giftPlan ? `${enumLabel('LeaguePlan', giftPlan)} preview period` : 'preview period';
+  const previewPeriod = giftPlan ? displayString('page.plans.extendGiftPlanPreviewPeriod', { plan: enumLabel('LeaguePlan', giftPlan) }) : displayString('page.plans.extendLeagueGiftPreviewPeriod');
   const extendMutation = useInvalidatingMutation({
     mutationFn: async (months: number) => {
       const response = await extendLeaguePlanRenewal({ path: { id: league.id }, body: { months } });
@@ -32,12 +32,12 @@ export function ExtendLeagueGift({ league }: { league: LeagueDto }) {
   return (
     <ExtendGiftForm
       errorMessage={extendMutation.isError
-        ? extractErrorMessage(extendMutation.error, { fallback: 'We could not extend the preview period.' })
+        ? extractErrorMessage(extendMutation.error, { fallback: displayString('page.plans.extendLeagueGiftWeCouldNot') })
         : null}
       isPending={extendMutation.isPending}
-      label={`Extend the ${previewPeriod} to`}
+      label={displayString('page.plans.extendGiftLabel', { period: previewPeriod })}
       onExtend={(months) => extendMutation.mutate(months)}
-      result={extendMutation.data ? `The ${previewPeriod} now ends on ${formatDateDisplay(extendMutation.data.planRenewsAt, displayPreferences)}.` : undefined}
+      result={extendMutation.data ? displayString('page.plans.extendGiftNowEnds', { period: previewPeriod, date: formatDateDisplay(extendMutation.data.planRenewsAt, displayPreferences) }) : undefined}
       testId="league-settings-plan-extend"
     />
   );

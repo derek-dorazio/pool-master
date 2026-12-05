@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ReactNode } from "react";
 import { DialogActions } from "./dialog-actions";
 import { FormField, Input } from "./form-field";
@@ -68,7 +69,7 @@ export function ConfirmDialog({
 
   return (
     <Modal
-      closeLabel={typeof title === "string" ? `Close ${title}` : undefined}
+      closeLabel={typeof title === "string" ? displayString('page.shared.confirmDialogClose', { title }) : undefined}
       description={description}
       footer={(
         <DialogActions

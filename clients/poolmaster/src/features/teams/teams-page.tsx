@@ -6,7 +6,6 @@ import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { DataGrid, ErrorState, Input, LoadingState, PageHeader, Text } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
-import { plural } from '@/lib/plural';
 import { buildTeamDirectoryRows, type TeamDirectoryRow } from './team-directory';
 import { teamNameColumn } from './team-name-column';
 import { useLeagueSquadsQuery } from './use-league-squads-query';
@@ -74,8 +73,8 @@ export function TeamsPage() {
         )}
         meta={(
           <span data-testid="teams-page-counts">
-            {plural(league.memberCount, 'member')}
-            {teamsQuery.data ? ` · ${plural(rows.length, 'team')}` : null}
+            {displayString('page.teams.teamsMemberCount', { count: league.memberCount })}
+            {teamsQuery.data ? displayString('page.teams.teamsTeamCount', { count: rows.length }) : null}
           </span>
         )}
         testId="teams-page-header"

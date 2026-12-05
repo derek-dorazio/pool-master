@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Check, Minus } from 'lucide-react';
 import type { LeaguePlan, PlanCap, PlanFeatureGroup } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import {
   cn,
   HelpTip,
@@ -38,7 +38,7 @@ interface PlanComparisonTableProps {
 function foldedCounts(section: PlanComparisonSection, planCount: number): string[] {
   return Array.from({ length: planCount }, (_unused, index) => {
     const included = section.rows.filter((row) => row.cells[index] === true).length;
-    return `${included} of ${section.rows.length}`;
+    return displayString('page.shared.countOf', { n: included, total: section.rows.length });
   });
 }
 
@@ -70,7 +70,7 @@ export function PlanComparisonTable({ plans, featureGroups, initiallyFolded = []
         <TableHead tone="plain">
           <tr>
             <TableHeaderCell className="sticky left-0 bg-card px-3 text-muted-foreground">
-              <span className="sr-only">What the plan includes</span>
+              <span className="sr-only">{displayString('page.plans.planComparisonTableWhatThePlan')}</span>
             </TableHeaderCell>
             {plans.map((plan, index) => (
               <TableHeaderCell
@@ -97,7 +97,7 @@ export function PlanComparisonTable({ plans, featureGroups, initiallyFolded = []
                 colSpan={isFolded ? 1 : plans.length + 1}
                 isOpen={!isFolded}
                 label={section.title}
-                labelClassName="sticky left-0 px-3"
+                labelClassName={displayString('page.plans.planComparisonTableStickyLeft0')}
                 onToggle={group === null ? undefined : () => toggle(group)}
                 toggleTestId={`plan-comparison-toggle-${section.key}`}
               />
@@ -106,7 +106,7 @@ export function PlanComparisonTable({ plans, featureGroups, initiallyFolded = []
                   <TableHeaderCell className="sticky left-0 bg-card px-2 font-normal sm:px-3" scope="row">
                     <span className="inline-flex items-center gap-1">
                       {row.label}
-                      <HelpTip label={`About ${row.label}`} testId={`plan-comparison-help-${row.key}`}>{row.description}</HelpTip>
+                      <HelpTip label={displayString('page.shared.aboutLabel', { label: row.label })} testId={`plan-comparison-help-${row.key}`}>{row.description}</HelpTip>
                     </span>
                   </TableHeaderCell>
                   {row.cells.map((cell, index) => {
@@ -117,12 +117,12 @@ export function PlanComparisonTable({ plans, featureGroups, initiallyFolded = []
                         {typeof cell === 'string' ? cell : (
                           <>
                             <Icon className="mx-auto" icon={cell ? Check : Minus} size={16} tone={cell ? 'primary' : 'muted'} />
-                            <span className="sr-only">{cell ? 'Included' : 'Not included'}</span>
+                            <span className="sr-only">{cell ? displayString('page.plans.planCardsIncluded') : displayString('page.plans.planComparisonTableNotIncluded')}</span>
                           </>
                         )}
                         {used !== undefined && limit !== null && used > limit ? (
                           <span className="block text-xs font-semibold text-destructive" data-testid={`plan-comparison-over-${row.key}-${plans[index]?.plan ?? index}`}>
-                            You use {formatNumber(used, locale)}
+                            {displayString('page.plans.comparisonYouUse', { n: formatNumber(used, locale) })}
                           </span>
                         ) : null}
                       </TableCell>

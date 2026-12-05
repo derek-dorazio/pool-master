@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Navigate, useParams } from 'react-router';
 import { useAuth } from '@/features/auth/auth-context';
 import { buildManageUserPath } from '@/features/root-admin/manage-navigation';
@@ -14,7 +15,7 @@ export function UserPageRedirect() {
   const { userId = '' } = useParams<{ userId: string }>();
 
   if (!user) {
-    return <LoadingState body="Loading your account..." testId="user-page-redirect-loading" />;
+    return <LoadingState body={displayString('page.account.pageLoadingYourAccount')} testId="user-page-redirect-loading" />;
   }
   if (user.isRootAdmin && userId !== user.id) {
     return <Navigate replace to={buildManageUserPath(userId)} />;

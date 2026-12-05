@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Text } from "./text";
 import { Tile } from "./tile";
 import { TrophyMark, type TrophyMetal } from "./trophy-mark";
@@ -32,7 +33,7 @@ export function WinnersBanner({
   yourFinish: string | null;
 }) {
   return (
-    <Tile as="section" aria-label="Winners" className="space-y-3" data-testid={testId} edge="open">
+    <Tile as="section" aria-label={displayString('page.shared.winnersBannerWinners')} className="space-y-3" data-testid={testId} edge="open">
       <div className="grid gap-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)]">
         <div className="flex items-center gap-3" data-testid={`${testId}-winner`}>
           <TrophyMark className="h-12 w-12 shrink-0" metal={winner.metal} />
