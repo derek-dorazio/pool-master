@@ -822,9 +822,10 @@ sends codes and numbers, never these words.
    Bowl, The Masters). They are name columns on the model and are never translated.
 3. **Page sentences go in it too, under `page.<feature>.*`.** Every sentence a member, a
    commissioner or a visitor reads on a page (headings, button text, dialog text, empty and
-   loading states, help, How to Play, event page copy) and the body of every email to a member is
-   an entry under `page.<feature>.<key>` (`page.contests.makeYourPicks`), shown through
-   `displayString`; `<feature>` is the page's folder under `features/`. Placeholders and plurals
+   loading states, help, How to Play, event page copy) is an entry under `page.<feature>.<key>`
+   (`page.contests.makeYourPicks`), shown through `displayString`; `<feature>` is the page's folder
+   under `features/`. The body of every email to a member moves too; the email PR of #1962 settles
+   its key shape, since an email has no folder under `features/`. Placeholders and plurals
    work as for `word.`. Brand strings stay in `brand.ts`. Root admin pages
    (`features/root-admin/**`) are not localized, since only the owner uses them (Derek,
    2026-12-04), and type their English in the page. The `poolmaster/no-inline-page-text` ESLint
@@ -834,8 +835,10 @@ sends codes and numbers, never these words.
    `Label`, `Message`, `Text`, `Title`, `Body`, `Note`, `Heading`, `Hint`, `Caption` or
    `Fallback`). Pages that still type English are counted in
    `eslint-rules/page-text-baseline.json`, per file, so a listed file cannot add a string; it only
-   shrinks, one area's PR at a time (#1962). The rule does not see a string reached through a
-   variable or a copy module (`*-copy.ts`, `format-guides.ts`): those move with their area's PR.
+   shrinks, one area's PR at a time (#1962). The rule reads only a page's JSX, so it does not see a
+   string reached through a variable or one in a `.ts` file. That is not leave to type one there: a
+   new copy module, or a `.ts` helper that returns a sentence, is not allowed, and today's
+   (`*-copy.ts`, `format-guides.ts`) move with their area's PR.
 4. **How to read it.** `enumLabel('ContestStatus', status, { locale })` for an enum value;
    `sportWord(sport, role, { count, locale })` for a sport word; `displayString(key, values,
    locale)` for anything else. A key's placeholder values are typed from its `en-US` words, so
