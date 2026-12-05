@@ -174,7 +174,7 @@
   "own:packages/shared/dto/events.dto.ts": 35,
   "own:packages/shared/dto/game-box-score.dto.ts": 1,
   "own:packages/shared/dto/golf-scores.dto.ts": 8,
-  "own:packages/shared/dto/history.dto.ts": 27,
+  "own:packages/shared/dto/history.dto.ts": 28,
   "own:packages/shared/dto/ingestion.dto.ts": 29,
   "own:packages/shared/dto/leagues.dto.ts": 28,
   "own:packages/shared/dto/live-score.dto.ts": 1,
