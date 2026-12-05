@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { OptionalEmailCategory } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { updateUserEmailPreference } from '@/lib/api';
 import { extractErrorMessage, throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
@@ -41,20 +41,20 @@ export function MyAccountNotificationsSection() {
 
   return (
     <SectionCard
-      help="Invitations and account emails, such as password resets, are always sent."
+      help={displayString('page.account.notificationsInvitationsAndAccount')}
       testId="my-account-notifications"
-      title="Email notifications"
+      title={displayString('page.account.emailUnsubscribeEmailNotifications')}
     >
       {mutation.isError ? (
         <SectionBody>
           <Notice data-testid="my-account-notifications-save-error" tone="danger">
-            {extractErrorMessage(mutation.error, { fallback: 'We could not save that change.' })}
+            {extractErrorMessage(mutation.error, { fallback: displayString('page.account.notificationsWeCouldNot') })}
           </Notice>
         </SectionBody>
       ) : null}
       <QueryState
-        error={extractErrorMessage(preferencesQuery.error, { fallback: 'We could not load your email settings.' })}
-        loading="Loading your email settings..."
+        error={extractErrorMessage(preferencesQuery.error, { fallback: displayString('page.account.notificationsWeCouldNot2') })}
+        loading={displayString('page.account.notificationsLoadingYourEmail')}
         query={preferencesQuery}
         rows={5}
         testId="my-account-notifications"
@@ -79,7 +79,7 @@ export function MyAccountNotificationsSection() {
               name={(
                 <>
                   {label}
-                  <HelpTip label={`About ${label}`} testId={`my-account-notifications-${category}-help`}>
+                  <HelpTip label={displayString('page.shared.aboutLabel', { label })} testId={`my-account-notifications-${category}-help`}>
                     {description}
                   </HelpTip>
                 </>

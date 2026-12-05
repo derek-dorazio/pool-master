@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { DateDisplay, DetailEditModal, FormField, HelpTip, Select, showToast } from '@/features/shared/ui';
@@ -21,7 +22,7 @@ export function PaymentsDialog({ group, onClose }: { group: BillingSettingsGroup
   const settings = useSettingsGroupForm<BillingSettingsGroup, PaymentsForm>({
     group,
     resolver: zodResolver(PaymentsFormSchema),
-    subject: 'Payments settings',
+    subject: displayString('page.billing.paymentsPaymentsSettings'),
     toForm,
     toValue: (values) => ({ ...group.value, paymentsEnabled: values.payments === 'on' }),
   });
@@ -29,7 +30,7 @@ export function PaymentsDialog({ group, onClose }: { group: BillingSettingsGroup
   const { mode, modalProps } = useSettingsGroupDialog({
     group,
     onClose,
-    onSaved: (saved) => showToast({ title: saved.value.paymentsEnabled ? 'Payments are on' : 'Payments are off', tone: 'success' }),
+    onSaved: (saved) => showToast({ title: saved.value.paymentsEnabled ? displayString('page.billing.paymentsPaymentsAreOn') : displayString('page.billing.paymentsPaymentsAreOff'), tone: 'success' }),
     settings,
     testId,
     toForm,
@@ -39,38 +40,37 @@ export function PaymentsDialog({ group, onClose }: { group: BillingSettingsGroup
     <DetailEditModal
       {...modalProps}
       facts={[
-        { id: 'payments', label: 'Payments', value: group.value.paymentsEnabled ? 'On' : 'Off', testId: `${testId}-payments` },
+        { id: 'payments', label: displayString('page.billing.paymentHistoryPayments'), value: group.value.paymentsEnabled ? 'On' : 'Off', testId: `${testId}-payments` },
         {
           id: 'last-changed',
-          label: 'Last changed by',
+          label: displayString('page.billing.paymentsLastChangedBy'),
           value: group.updatedAt === null
-            ? 'Never: on the defaults'
-            : <>{group.updatedBy?.name ?? 'an unknown admin'} on <DateDisplay timeStyle={null} value={group.updatedAt} /></>,
+            ? displayString('page.billing.paymentsNeverChanged')
+            : <>{displayString('page.billing.paymentsUpdatedByOn', { name: group.updatedBy?.name ?? displayString('page.billing.paymentsAnUnknownAdmin') })} <DateDisplay timeStyle={null} value={group.updatedAt} /></>,
           testId: `${testId}-last-changed`,
         },
       ]}
       title={(
         <span className="inline-flex items-center gap-2">
-          {mode === 'view' ? 'Payments' : 'Payments · Edit'}
-          <HelpTip label="About payments" testId={`${testId}-help`}>
-            Off: commissioners expand contests free and nothing is charged. On: expanding needs
-            checkout, which is not built yet, so expansions are refused until it is.
+          {mode === 'view' ? displayString('page.billing.paymentHistoryPayments') : displayString('page.billing.paymentsPaymentsEdit')}
+          <HelpTip label={displayString('page.billing.paymentsAboutPayments')} testId={`${testId}-help`}>
+            {displayString('page.billing.paymentsOffCommissionersExpand')}
           </HelpTip>
         </span>
       )}
     >
       <div className="grid gap-4">
-        <FormField label="Payments">
+        <FormField label={displayString('page.billing.paymentHistoryPayments')}>
           <Select data-testid={`${testId}-payments-input`} {...form.register('payments')}>
-            <option value="off">Off</option>
-            <option value="on">On</option>
+            <option value="off">{displayString('page.billing.paymentsOff')}</option>
+            <option value="on">{displayString('page.billing.paymentsOn')}</option>
           </Select>
         </FormField>
         <SettingsSaveError
           conflicted={conflicted}
           error={saveMutation.error}
-          fallback="We could not save the payments setting."
-          loadLabel="Load the latest settings"
+          fallback={displayString('page.billing.paymentsWeCouldNot')}
+          loadLabel={displayString('page.billing.paymentsLoadTheLatest')}
           onLoadLatest={loadLatest}
           testId={`${testId}-error`}
         />

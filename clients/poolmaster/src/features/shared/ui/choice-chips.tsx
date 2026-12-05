@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { X } from "lucide-react";
 import { Link } from "react-router";
 import { cn } from "./class-names";
@@ -58,7 +59,7 @@ export function ChoiceChips({
     >
       {items.map((item, index) => (clearable?.replaces === item.to ? (
         <Link
-          aria-label={`Clear ${clearable.label}`}
+          aria-label={displayString('page.shared.choiceChipsClear', { label: clearable.label })}
           className={cn(CHIP_CLASS_NAME, CHOSEN_CLASS_NAME)}
           data-chosen="true"
           data-testid={clearable.testId}

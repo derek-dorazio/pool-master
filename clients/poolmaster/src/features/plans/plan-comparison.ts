@@ -1,8 +1,8 @@
 import { PlanCap, type PlanFeatureGroup } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { PlanEntitlementsDto, PlanFeatureGroupDto } from '@/lib/api';
 import {
-  EVERY_PLAN_INCLUDES,
+  everyPlanIncludes,
   PLAN_CAP_DESCRIPTION,
   PLAN_FEATURE_DESCRIPTION,
   formatPlanLimit,
@@ -42,7 +42,7 @@ export function buildPlanComparison(
 ): PlanComparisonSection[] {
   const limits: PlanComparisonSection = {
     key: 'limits',
-    title: 'Limits',
+    title: displayString('page.plans.planComparisonLimits'),
     group: null,
     rows: Object.values(PlanCap).map((cap) => ({
       key: cap,
@@ -54,9 +54,9 @@ export function buildPlanComparison(
   };
   const included: PlanComparisonSection = {
     key: 'included',
-    title: 'In every plan',
+    title: displayString('page.plans.planComparisonInEveryPlan'),
     group: null,
-    rows: EVERY_PLAN_INCLUDES.map((row) => ({
+    rows: everyPlanIncludes().map((row) => ({
       key: row.key,
       cap: null,
       label: row.label,

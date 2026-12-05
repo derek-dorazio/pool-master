@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Check, X } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "./class-names";
@@ -58,7 +59,7 @@ export function CheckList({ className, items, surface = "default", testId }: Che
             {item.isMet ? <Check size={12} strokeWidth={3} /> : <X size={11} strokeWidth={3} />}
           </span>
           <Text className={item.isMet ? LABEL_TONE[surface].met : LABEL_TONE[surface].unmet}>
-            <span className="sr-only">{item.isMet ? "Done: " : "Missing: "}</span>
+            <span className="sr-only">{item.isMet ? displayString('page.shared.checkListDone') : displayString('page.shared.checkListMissing')}</span>
             {item.label}
           </Text>
         </li>

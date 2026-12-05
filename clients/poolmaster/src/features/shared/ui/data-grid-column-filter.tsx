@@ -76,10 +76,6 @@ function EnumColumnFilter<TData>({ column, label, table, testId }: ColumnFilterP
     column.setFilterValue(everyValue ? undefined : { kind: "enum", values: ticked, match });
     setOpen(false);
   };
-  const clear = () => {
-    column.setFilterValue(undefined);
-    setOpen(false);
-  };
 
   const term = search.trim().toLowerCase();
   const shown = term ? options.filter((option) => option.label.toLowerCase().includes(term)) : options;
@@ -103,36 +99,35 @@ function EnumColumnFilter<TData>({ column, label, table, testId }: ColumnFilterP
       canApply={ticked.length > 0}
       help={
         manyPerCell
-          ? "Tick the values to show. Match any shows a row holding any ticked value; Match all, only rows holding every one. With nothing ticked, Apply is off: Clear removes the filter."
-          : "Tick the values to show. With nothing ticked, Apply is off: Clear removes the filter."
+          ? displayString('page.shared.columnFilterTickTheValues')
+          : displayString('page.shared.columnFilterTickTheValues2')
       }
-      isFiltered={currentFilter(column) !== undefined}
+      {...filterControls(column, setOpen)}
       label={label}
       onApply={apply}
-      onClear={clear}
       onOpenChange={onOpenChange}
       open={open}
       testId={testId}
     >
       {manyPerCell ? (
         <Select
-          aria-label="Match"
+          aria-label={displayString('page.shared.columnFilterMatch')}
           className="h-8 py-1 text-xs"
           data-testid={`${testId}-match`}
           onChange={(event) => setMatch(event.target.value === "all" ? "all" : "any")}
           value={match}
         >
-          <option value="any">Match any</option>
-          <option value="all">Match all</option>
+          <option value="any">{displayString('page.shared.columnFilterMatchAny')}</option>
+          <option value="all">{displayString('page.shared.columnFilterMatchAll')}</option>
         </Select>
       ) : null}
       {options.length > SEARCH_ABOVE ? (
         <Input
-          aria-label={`Search ${label} values`}
+          aria-label={displayString('page.shared.columnFilterSearchLabelValues', { label })}
           className="h-8 py-1 text-xs sm:text-xs"
           data-testid={`${testId}-search`}
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search values"
+          placeholder={displayString('page.shared.columnFilterSearchValues')}
           type="search"
           value={search}
         />
@@ -144,7 +139,7 @@ function EnumColumnFilter<TData>({ column, label, table, testId }: ColumnFilterP
           indeterminate={shownTicked > 0 && shownTicked < shown.length}
           onChange={(event) => selectAll(event.target.checked)}
         />
-        Select all
+        {displayString('page.shared.columnFilterSelectAll')}
       </label>
       <div className="grid max-h-60 gap-1.5 overflow-y-auto">
         {shown.map((option) => (
@@ -180,26 +175,21 @@ function TextColumnFilter<TData>({ column, label, testId }: ColumnFilterProps<TD
     column.setFilterValue(term.trim() ? { kind: "text", term: term.trim(), match } : undefined);
     setOpen(false);
   };
-  const clear = () => {
-    column.setFilterValue(undefined);
-    setOpen(false);
-  };
 
   return (
     <DataGridFilterPopup
       canApply
-      help="Type to match. Contains shows rows holding it anywhere; Starts with, only rows beginning with it. Case is ignored."
-      isFiltered={currentFilter(column) !== undefined}
+      help={displayString('page.shared.columnFilterTypeToMatch')}
+      {...filterControls(column, setOpen)}
       label={label}
       onApply={apply}
-      onClear={clear}
       onOpenChange={onOpenChange}
       open={open}
       testId={testId}
     >
       <div className="flex gap-2">
         <Input
-          aria-label={`${label} ${match === "startsWith" ? "starts with" : "contains"}`}
+          aria-label={match === "startsWith" ? displayString('page.shared.columnFilterStartsWithLabel', { label }) : displayString('page.shared.columnFilterContainsLabel', { label })}
           className="h-9 min-w-0 flex-1 text-sm"
           data-autofocus=""
           data-testid={`${testId}-term`}
@@ -209,7 +199,7 @@ function TextColumnFilter<TData>({ column, label, testId }: ColumnFilterProps<TD
         />
         <MatchSelect
           onChange={(value) => setMatch(value === "startsWith" ? "startsWith" : "contains")}
-          options={TEXT_MATCHES}
+          options={textMatches()}
           symbol="≈"
           testId={testId}
           value={match}
@@ -219,18 +209,22 @@ function TextColumnFilter<TData>({ column, label, testId }: ColumnFilterProps<TD
   );
 }
 
-const TEXT_MATCHES: readonly DataGridOption[] = [
+function textMatches(): readonly DataGridOption[] {
+  return [
   { value: "contains", label: displayString("word.contains") },
   { value: "startsWith", label: displayString("word.startsWith") },
-];
+  ];
+}
 
-const NUMBER_MATCHES: readonly DataGridOption[] = [
+function numberMatches(): readonly DataGridOption[] {
+  return [
   { value: "between", label: displayString("word.between") },
   { value: "equals", label: displayString("word.equals") },
   { value: "notEqual", label: displayString("word.notEqual") },
   { value: "blank", label: displayString("word.isBlank") },
   { value: "notBlank", label: displayString("word.isNotBlank") },
-];
+  ];
+}
 
 /**
  * The small match button beside a filter's input: a compact list of the ways the input can
@@ -255,7 +249,7 @@ export function MatchSelect({
         {symbol}
       </span>
       <Select
-        aria-label="Match"
+        aria-label={displayString('page.shared.columnFilterMatch')}
         className="h-9 w-auto py-1 pl-6 text-xs"
         data-testid={`${testId}-match`}
         onChange={(event) => onChange(event.target.value)}
@@ -272,7 +266,7 @@ export function MatchSelect({
 }
 
 function isNumberMatch(value: string): value is NumberMatch {
-  return NUMBER_MATCHES.some((option) => option.value === value);
+  return numberMatches().some((option) => option.value === value);
 }
 
 /** A number typed in a box: null when blank or not a number. */
@@ -315,19 +309,14 @@ function NumberColumnFilter<TData>({ column, label, testId }: ColumnFilterProps<
     });
     setOpen(false);
   };
-  const clear = () => {
-    column.setFilterValue(undefined);
-    setOpen(false);
-  };
 
   return (
     <DataGridFilterPopup
       canApply={canApply}
-      help="Between shows rows from the first number to the second, both included; fill only From for at least, only To for at most. Blank rows show only for Is blank."
-      isFiltered={currentFilter(column) !== undefined}
+      help={displayString('page.shared.columnFilterBetweenShowsRows')}
+      {...filterControls(column, setOpen)}
       label={label}
       onApply={apply}
-      onClear={clear}
       onOpenChange={onOpenChange}
       open={open}
       testId={testId}
@@ -335,30 +324,30 @@ function NumberColumnFilter<TData>({ column, label, testId }: ColumnFilterProps<
       <div className="flex items-center gap-2">
         {match === "between" || needsValue ? (
           <Input
-            aria-label={match === "between" ? `${label} from` : `${label} value`}
+            aria-label={match === "between" ? displayString('page.shared.dateFilterFrom', { label }) : displayString('page.shared.columnFilterValueOf', { label })}
             className="h-9 min-w-0 flex-1 text-sm"
             data-autofocus=""
             data-testid={`${testId}-from`}
             inputMode="decimal"
             onChange={(event) => setFrom(event.target.value)}
-            placeholder={match === "between" ? "From" : "Value"}
+            placeholder={match === "between" ? displayString('page.shared.columnFilterFrom') : displayString('page.shared.columnFilterValue')}
             value={from}
           />
         ) : null}
         {match === "between" ? (
           <Input
-            aria-label={`${label} to`}
+            aria-label={displayString('page.shared.dateFilterTo', { label })}
             className="h-9 min-w-0 flex-1 text-sm"
             data-testid={`${testId}-to`}
             inputMode="decimal"
             onChange={(event) => setTo(event.target.value)}
-            placeholder="To"
+            placeholder={displayString('page.shared.columnFilterTo')}
             value={to}
           />
         ) : null}
         <MatchSelect
           onChange={(value) => setMatch(isNumberMatch(value) ? value : "between")}
-          options={NUMBER_MATCHES}
+          options={numberMatches()}
           symbol="↔"
           testId={testId}
           value={match}
@@ -366,4 +355,15 @@ function NumberColumnFilter<TData>({ column, label, testId }: ColumnFilterProps<
       </div>
     </DataGridFilterPopup>
   );
+}
+
+/** A filter popup's filtered mark and its Clear, which removes the column's filter and closes it. */
+function filterControls<TData>(column: Column<TData>, setOpen: (open: boolean) => void) {
+  return {
+    isFiltered: currentFilter(column) !== undefined,
+    onClear: () => {
+      column.setFilterValue(undefined);
+      setOpen(false);
+    },
+  };
 }

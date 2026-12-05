@@ -48,15 +48,6 @@ export function formatNumber(value: number, locale: string): string {
   return numberFormat("whole", locale).format(value);
 }
 
-/**
- * A count with its noun, the count in the viewer's locale: "1 entry", "1,000 entries". Screens use
- * this one; `pluralize` in `@poolmaster/shared/domain` is the locale-free twin for server text
- * such as emails and rules copy. Don't add a third.
- */
-export function formatCount(count: number, singular: string, locale: string, plural = `${singular}s`): string {
-  return `${formatNumber(count, locale)} ${count === 1 ? singular : plural}`;
-}
-
 /** Cup points arrive in tenths of a point: 6125 reads "612.5", 6000 reads "600". */
 export function formatCupPoints(tenths: number, locale: string): string {
   return numberFormat("tenths", locale).format(tenths / 10);

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo } from 'react';
 import { getLogger } from '@/lib/logger';
 import { useAuth } from '@/features/auth/auth-context';
@@ -14,14 +15,14 @@ export function NotFoundPage() {
   return (
     <StatusPage
       action={isAuthenticated ? (
-        <LinkButton data-testid="not-found-action" to="/welcome">Go to my leagues</LinkButton>
+        <LinkButton data-testid="not-found-action" to="/welcome">{displayString('page.appShell.notFoundGoToMy')}</LinkButton>
       ) : (
-        <LinkButton data-testid="not-found-action" to="/">Sign in</LinkButton>
+        <LinkButton data-testid="not-found-action" to="/">{displayString('page.appShell.notFoundSignIn')}</LinkButton>
       )}
-      body="The link may be old or mistyped."
+      body={displayString('page.appShell.notFoundTheLinkMay')}
       kind="notFound"
       testId="not-found-page"
-      title="Page not found"
+      title={displayString('page.appShell.notFoundPageNotFound')}
     />
   );
 }

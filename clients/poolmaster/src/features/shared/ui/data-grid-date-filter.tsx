@@ -121,12 +121,7 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
     <DataGridFilterPopup
       canApply={span !== null}
       help={
-        <>
-          Type a span such as 2h, 3d, 1w or 30m (m minutes, h hours, d days, w weeks)
-          {direction === "both" ? "; it looks back, and next 2h or +2h looks ahead" : null}. Or type a date, a
-          range (Nov 1 – Nov 30), or one bound (&gt; Nov 17 10:00 AM, &lt; Dec 1). In the list, type the number
-          beside an N entry, then pick it.
-        </>
+        direction === "both" ? displayString('page.shared.dateFilterHelpBoth') : displayString('page.shared.dateFilterHelp')
       }
       isFiltered={current !== undefined}
       label={label}
@@ -145,7 +140,7 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
         </span>
         {type?.kind === "dateRange" ? (
           <Select
-            aria-label="Match"
+            aria-label={displayString('page.shared.columnFilterMatch')}
             className="ml-auto h-8 w-auto py-1 text-xs"
             data-testid={`${testId}-match`}
             onChange={(event) => setMatch(RANGE_MATCHES.find((option) => option.value === event.target.value)?.value ?? "overlaps")}
@@ -160,17 +155,17 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
         ) : null}
       </div>
       <Input
-        aria-label={`${label} span or range`}
+        aria-label={displayString('page.shared.dateFilterSpanOrRange', { label })}
         className="h-9 text-sm"
         data-autofocus=""
         data-testid={`${testId}-typed`}
         onChange={(event) => onType(event.target.value)}
-        placeholder={direction === "future" ? "2h, 3d, Dec 1 – Dec 31" : "2h, 3d, Nov 1 – Nov 30"}
+        placeholder={direction === "future" ? displayString('page.shared.dateFilter2h3dDec') : displayString('page.shared.dateFilter2h3dNov')}
         value={typed}
       />
       {typedUnread ? (
         <p className="text-xs text-danger" data-testid={`${testId}-typed-error`}>
-          Not a span or a date yet.
+          {displayString('page.shared.dateFilterNotASpan')}
         </p>
       ) : null}
       <div className="grid max-h-72 grid-cols-2 gap-x-2 overflow-y-auto">
@@ -207,7 +202,7 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
                   {towardLabel(entry.toward)}
                 </button>
                 <Input
-                  aria-label={`${towardLabel(entry.toward)} how many ${unitWord(entry.unit, 2)}`}
+                  aria-label={displayString('page.shared.dateFilterHowMany', { toward: towardLabel(entry.toward), units: unitWord(entry.unit, 2) })}
                   className="h-6 w-10 px-1 py-0 text-xs sm:text-xs"
                   data-testid={`${testId}-amount-${key}`}
                   inputMode="numeric"
@@ -242,7 +237,7 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
       {picking ? (
         <div className="grid grid-cols-2 gap-2">
           <Input
-            aria-label={`${label} from`}
+            aria-label={displayString('page.shared.dateFilterFrom', { label })}
             className="h-9 text-sm"
             data-testid={`${testId}-pick-from`}
             onChange={(event) => onPick(event.target.value, pickTo)}
@@ -250,7 +245,7 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
             value={pickFrom}
           />
           <Input
-            aria-label={`${label} to`}
+            aria-label={displayString('page.shared.dateFilterTo', { label })}
             className="h-9 text-sm"
             data-testid={`${testId}-pick-to`}
             onChange={(event) => onPick(pickFrom, event.target.value)}
@@ -265,7 +260,7 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
           onClick={() => setPicking(true)}
           type="button"
         >
-          Select from calendar…
+          {displayString('page.shared.dateFilterSelectFromCalendar')}
         </button>
       )}
     </DataGridFilterPopup>

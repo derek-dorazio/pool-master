@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -13,12 +14,12 @@ import { useLinkToken } from "./use-link-token";
 
 const resetPasswordFormSchema = PasswordResetConfirmRequestSchema.omit({ token: true })
   .extend({
-    newPassword: z.string().min(8, "Use at least 8 characters").max(128, "Use at most 128 characters"),
-    confirmNewPassword: z.string().min(1, "Confirm your new password"),
+    newPassword: z.string().min(8, { error: () => displayString('page.auth.resetAtLeast8') }).max(128, { error: () => displayString('page.auth.resetAtMost128') }),
+    confirmNewPassword: z.string().min(1, { error: () => displayString('page.auth.resetConfirmNew') }),
   })
   .refine((values) => values.newPassword === values.confirmNewPassword, {
     path: ["confirmNewPassword"],
-    error: "Passwords must match",
+    error: () => displayString('page.auth.passwordsMustMatch'),
   });
 
 type ResetPasswordFormValues = z.infer<typeof resetPasswordFormSchema>;
@@ -28,14 +29,14 @@ function DeadLinkState() {
     <StatusPage
       action={(
         <LinkButton data-testid="reset-password-send-new-link" to={FORGOT_PASSWORD_PATH}>
-          Send a new link
+          {displayString('page.auth.resetPasswordSendANew')}
         </LinkButton>
       )}
-      body="Reset links work once, for a short time."
+      body={displayString('page.auth.resetPasswordResetLinksWork')}
       bodyTestId="reset-password-link-invalid"
       kind="expired"
       testId="reset-password-dead-link"
-      title="This link has expired"
+      title={displayString('page.auth.resetPasswordThisLinkHas')}
     />
   );
 }
@@ -85,14 +86,14 @@ export function ResetPasswordPage() {
       <StatusPage
         action={(
           <LinkButton data-testid="reset-password-sign-in" to="/">
-            Sign in
+            {displayString('page.auth.authHomeSignIn')}
           </LinkButton>
         )}
-        body="Sign in with your new password."
+        body={displayString('page.auth.resetPasswordSignInWith')}
         bodyTestId="reset-password-done"
         kind="done"
         testId="reset-password-done-page"
-        title="Password reset"
+        title={displayString('page.auth.resetPasswordPasswordReset')}
       />
     );
   }
@@ -101,7 +102,7 @@ export function ResetPasswordPage() {
     <div className="mx-auto max-w-md">
       <FormPage
         cancelTo="/"
-        help="Your new password works on every device. You'll sign in again everywhere."
+        help={displayString('page.auth.resetPasswordYourNewPassword')}
         errorMessage={
           confirmMutation.isError
             ? extractErrorMessage(confirmMutation.error)
@@ -111,20 +112,20 @@ export function ResetPasswordPage() {
         onSubmit={(event) =>
           void form.handleSubmit((values) => confirmMutation.mutate({ ...values, token }))(event)
         }
-        pendingLabel="Saving..."
-        submitLabel="Set new password"
+        pendingLabel={displayString('page.auth.resetPasswordSaving')}
+        submitLabel={displayString('page.auth.resetPasswordSetNewPassword')}
         submitTestId="reset-password-submit"
         testId="reset-password-form"
-        title="Choose a new password"
+        title={displayString('page.auth.resetPasswordChooseANew')}
       >
-        <FormField error={form.formState.errors.newPassword?.message} label="New password">
+        <FormField error={form.formState.errors.newPassword?.message} label={displayString('page.auth.resetPasswordNewPassword')}>
           <PasswordInput
             {...form.register("newPassword")}
             autoComplete="new-password"
             data-testid="reset-password-new"
           />
         </FormField>
-        <FormField error={form.formState.errors.confirmNewPassword?.message} label="Confirm new password">
+        <FormField error={form.formState.errors.confirmNewPassword?.message} label={displayString('page.auth.resetPasswordConfirmNewPassword')}>
           <PasswordInput
             {...form.register("confirmNewPassword")}
             autoComplete="new-password"

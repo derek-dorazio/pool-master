@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { Button } from "./button";
@@ -63,7 +64,7 @@ export function SectionTitle({
         {help ? (
           <HelpTip
             className="-my-2 shrink-0"
-            label="How this section works"
+            label={displayString('page.shared.sectionCardHowThisSection')}
             learnMore={helpLink}
             testId={helpTestId ?? (testId ? `${testId}-help` : "section-help")}
           >
@@ -75,9 +76,6 @@ export function SectionTitle({
     </div>
   );
 }
-
-const DANGER_ZONE_TITLE = "Danger zone";
-const DANGER_ZONE_HELP = "Each of these asks you to confirm.";
 
 type SectionCardBaseProps = {
   bare?: boolean;
@@ -135,12 +133,12 @@ export function SectionCard(props: SectionCardProps) {
     tone = "default",
   } = props;
   // A danger zone is always called that, and always says its actions confirm first.
-  const title = props.title ?? DANGER_ZONE_TITLE;
-  const help = props.help ?? (tone === "danger" ? DANGER_ZONE_HELP : undefined);
+  const title = props.title ?? displayString('page.shared.dangerZoneTitle');
+  const help = props.help ?? (tone === "danger" ? displayString('page.shared.dangerZoneHelp') : undefined);
   const titleId = useId();
   const editButton = edit ? (
-    <Button aria-label={`Edit ${typeof title === "string" ? title : "section"}`} data-testid={edit.testId} onClick={edit.onClick} size="sm" variant="secondary">
-      Edit
+    <Button aria-label={displayString('page.shared.sectionCardEditTitle', { title: typeof title === "string" ? title : displayString('page.shared.sectionCardSection') })} data-testid={edit.testId} onClick={edit.onClick} size="sm" variant="secondary">
+      {displayString('page.shared.sectionCardEdit')}
     </Button>
   ) : null;
   const trailing = editButton ? <>{props.trailing}{editButton}</> : props.trailing;

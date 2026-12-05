@@ -2,7 +2,7 @@ import { PlanCap, type LeaguePlan, type PlanFeature } from '@poolmaster/shared/d
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import type { PlanFeatureGroupDto } from '@/lib/api';
 import type { ComparedPlan } from './plan-comparison';
-import { EVERY_CONTEST_TYPE_LABEL, formatPlanCapHighlight, formatPlanFeatureGroupHighlight } from './plan-labels';
+import { everyContestTypeLabel, formatPlanCapHighlight, formatPlanFeatureGroupHighlight } from './plan-labels';
 
 /** A group with this many features to list on one card shows as one counted line instead. */
 const GROUP_COUNT_THRESHOLD = 3;
@@ -48,7 +48,7 @@ export function buildPlanHighlights(
       return {
         plan: plan.plan,
         adds: null,
-        lines: [...caps, EVERY_CONTEST_TYPE_LABEL, ...buildFeatureLines(plan.features, featureGroups, false)],
+        lines: [...caps, everyContestTypeLabel(), ...buildFeatureLines(plan.features, featureGroups, false)],
       };
     }
     const added = plan.features.filter((feature) => !below.features.includes(feature));

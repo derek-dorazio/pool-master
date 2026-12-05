@@ -4,7 +4,7 @@ import { Controller, type RefCallBack, useForm } from 'react-hook-form';
 import { type z } from 'zod';
 import { UserPreferencesUpdateRequestSchema } from '@poolmaster/shared/dto';
 import { ColorScheme, TimeFormat } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { updateUserPreferences, type UserDto } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
@@ -25,7 +25,7 @@ import {
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import { SELF_USER_ID } from '../user-routing';
-import { MATCH_MY_DEVICE } from './my-account-helpers';
+import { matchMyDevice } from './my-account-helpers';
 import { useSectionDialog } from './use-section-dialog';
 
 type PreferencesFormValues = z.infer<typeof UserPreferencesUpdateRequestSchema>;
@@ -71,7 +71,7 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
     onSuccess: (updatedUser) => {
       setAuthSessionUser(queryClient, updatedUser);
       dialog.close();
-      showToast({ title: 'Preferences saved', tone: 'success' });
+      showToast({ title: displayString('page.account.preferencesPreferencesSaved'), tone: 'success' });
     },
     invalidates: [AUTH_ME_QUERY_KEY],
   });
@@ -96,7 +96,7 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
 
   return (
     <>
-      <SectionCard edit={{ onClick: dialog.openDialog, testId: "my-account-preferences-edit" }} testId="my-account-preferences" title="Preferences">
+      <SectionCard edit={{ onClick: dialog.openDialog, testId: "my-account-preferences-edit" }} testId="my-account-preferences" title={displayString('page.account.preferencesPreferences')}>
         <SectionRows>
           <SectionRow
             layout="setting"
@@ -108,13 +108,13 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
             layout="setting"
             name="Number and date style"
             testId="my-account-preferences-locale"
-            value={user.locale ? localeDisplayName(user.locale, displayPreferences) : MATCH_MY_DEVICE}
+            value={user.locale ? localeDisplayName(user.locale, displayPreferences) : matchMyDevice()}
           />
           <SectionRow
             layout="setting"
             name="Clock"
             testId="my-account-preferences-clock"
-            value={user.timeFormat ? enumLabel('TimeFormat', user.timeFormat) : MATCH_MY_DEVICE}
+            value={user.timeFormat ? enumLabel('TimeFormat', user.timeFormat) : matchMyDevice()}
           />
           <SectionRow
             layout="setting"
@@ -129,14 +129,14 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
         canSave={!isPending}
         {...dialog.modalProps}
         error={mutation.isError ? mutation.error : null}
-        errorFallback="We could not save your preferences."
-        saveLabel="Save preferences"
+        errorFallback={displayString('page.account.preferencesWeCouldNot')}
+        saveLabel={displayString('page.account.preferencesSavePreferences')}
         saveTestId="my-account-preferences-save"
         testId="my-account-preferences-dialog"
-        title="Edit preferences"
+        title={displayString('page.account.preferencesEditPreferences')}
       >
         <div className="grid gap-4 sm:grid-cols-2">
-          <FormField error={form.formState.errors.timezone?.message} id="my-account-time-zone" label="Time zone">
+          <FormField error={form.formState.errors.timezone?.message} id="my-account-time-zone" label={displayString('page.account.preferencesTimeZone')}>
             <Controller
               control={form.control}
               name="timezone"
@@ -151,7 +151,7 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
               )}
             />
           </FormField>
-          <FormField error={form.formState.errors.locale?.message} label="Number and date style">
+          <FormField error={form.formState.errors.locale?.message} label={displayString('page.account.preferencesNumberAndDate')}>
             <Controller
               control={form.control}
               name="locale"
@@ -160,13 +160,13 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
                   data-testid="my-account-locale"
                   disabled={isPending}
                   {...bind(field, (value) => (value.trim() ? value : null))}
-                  placeholder="en-US"
+                  placeholder={displayString('page.account.preferencesEnUs')}
                   value={field.value ?? ''}
                 />
               )}
             />
           </FormField>
-          <FormField error={form.formState.errors.timeFormat?.message} label="Clock">
+          <FormField error={form.formState.errors.timeFormat?.message} label={displayString('page.account.preferencesClock')}>
             <Controller
               control={form.control}
               name="timeFormat"
@@ -177,14 +177,14 @@ export function MyAccountPreferencesSection({ user }: { user: UserDto }) {
                   {...bind(field, (value) => value || null)}
                   value={field.value ?? ''}
                 >
-                  <option value="">{MATCH_MY_DEVICE}</option>
+                  <option value="">{matchMyDevice()}</option>
                   <option value={TimeFormat.TWELVE_HOUR}>{enumLabel('TimeFormat', TimeFormat.TWELVE_HOUR)}</option>
                   <option value={TimeFormat.TWENTY_FOUR_HOUR}>{enumLabel('TimeFormat', TimeFormat.TWENTY_FOUR_HOUR)}</option>
                 </Select>
               )}
             />
           </FormField>
-          <FormField error={form.formState.errors.colorScheme?.message} label="Theme">
+          <FormField error={form.formState.errors.colorScheme?.message} label={displayString('page.account.preferencesTheme')}>
             <Controller
               control={form.control}
               name="colorScheme"

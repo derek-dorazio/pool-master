@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  formatCount,
   formatCupPoints,
   formatCupPointsCount,
   formatEntryInitials,
@@ -55,17 +54,6 @@ describe('formatNumber', () => {
 
   it('writes zero and a negative number', () => {
     expect([formatNumber(0, 'en-US'), formatNumber(-1250, 'en-US')]).toEqual(['0', '-1,250']);
-  });
-});
-
-describe('formatCount', () => {
-  it('names one thing in the singular and any other count in the plural', () => {
-    expect([formatCount(1, 'entry', 'en-US', 'entries'), formatCount(0, 'entry', 'en-US', 'entries'), formatCount(3, 'entry', 'en-US', 'entries')])
-      .toEqual(['1 entry', '0 entries', '3 entries']);
-  });
-
-  it('adds an s for the plural when no plural is given, and groups the count in the viewer\'s locale', () => {
-    expect([formatCount(2, 'sports league', 'en-US'), formatCount(1500, 'sports league', 'en-DE')]).toEqual(['2 sports leagues', '1.500 sports leagues']);
   });
 });
 

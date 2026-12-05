@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { ChevronDown, UserRound } from "lucide-react";
 import { Link } from "react-router";
 import {
@@ -41,7 +42,7 @@ export function AccountMenu({ initials, profilePath, userName, onLogout, isRootA
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        aria-label={`Account menu for ${userName}`}
+        aria-label={displayString('page.account.menuAccountMenuFor', { name: userName })}
         className="flex flex-none items-center gap-1.5 rounded-pill p-1 text-on-inverse transition hover:bg-on-inverse-subtle data-[state=open]:bg-on-inverse-subtle"
         testId="account-menu-trigger"
       >
@@ -52,7 +53,7 @@ export function AccountMenu({ initials, profilePath, userName, onLogout, isRootA
       <DropdownMenuContent align="end" testId="account-menu-panel" width="md">
         <div className="flex min-w-0 items-center gap-2.5 p-2.5" data-testid="account-menu-identity">
           <InitialsCircle initials={initials} size="md" />
-          <DropdownMenuItemText detail="Signed in" name={userName} />
+          <DropdownMenuItemText detail={displayString('page.account.accountMenuSignedIn')} name={userName} />
         </div>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>

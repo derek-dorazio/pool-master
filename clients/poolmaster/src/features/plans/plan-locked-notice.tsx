@@ -1,5 +1,5 @@
 import type { PlanFeature } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
 import { EmptyState, LinkButton } from '@/features/shared/ui';
 
@@ -24,12 +24,12 @@ export function PlanLockedNotice({
     <EmptyState
       action={isCommissioner ? (
         <LinkButton data-testid={`plan-locked-${feature}-change`} size="sm" to={buildLeagueAdminPlanPath(leagueCode)} variant="secondary">
-          Change plan
+          {displayString('page.plans.planLockedNoticeChangePlan')}
         </LinkButton>
       ) : undefined}
       body={isCommissioner
-        ? 'Your league\'s plan doesn\'t include this. On a plan that does, it shows again with everything recorded meanwhile.'
-        : 'This isn\'t turned on for this league.'}
+        ? displayString('page.plans.planLockedNoticeYourLeagueS')
+        : displayString('page.plans.planLockedNoticeThisIsnT')}
       testId={`plan-locked-${feature}`}
       title={title}
     />
