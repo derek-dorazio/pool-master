@@ -926,6 +926,15 @@ describe('test seed results as games are played', () => {
     expect(dueResultMatches([withResult(1, 1)], [stored(1, 1, null)], THROUGH, new Date('2026-11-21T00:00:00Z'))).toEqual([]);
   });
 
+  it('enters a series result once its last Game has started on the site, not at Game 1, however far the site moved the event', () => {
+    // The file's series ran 2025-06-05 to 2025-06-22 (Games 1 and 7, 17 days apart); the site has its Game 1 on 2026-11-10.
+    const series = { ...withResult(1, 1), games: [{ scheduledAt: '2025-06-05T00:30:00Z' }, { scheduledAt: '2025-06-08T00:00:00Z' }, { scheduledAt: '2025-06-22T00:00:00Z' }] };
+    const onSite = [stored(1, 1, '2026-11-10T00:30:00Z')];
+
+    expect(dueResultMatches([series], onSite, new Date('2026-11-26T12:00:00Z'), THROUGH)).toEqual([]);
+    expect(dueResultMatches([series], onSite, new Date('2026-11-27T00:00:00Z'), THROUGH)).toEqual([at(1, 1)]);
+  });
+
   it('names the file event a stored test event came from, a numbered copy too', () => {
     expect(testSeedEventNameOf('Test- NFL Playoffs')).toBe('NFL Playoffs');
     expect(testSeedEventNameOf('Test- Super Bowl LX (2)')).toBe('Super Bowl LX');

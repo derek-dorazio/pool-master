@@ -242,21 +242,33 @@ export function testSeedEventNameOf(storedName: string): string | null {
  * The games of a test seed's event whose results go in now (#1720): each the file has a result
  * for, still undecided on the site, whose kickoff (the event's start for a game with none) is at
  * or before `through`. A game still to come keeps its result for a later run, so a squares pool
- * or a pick can still be made on it.
+ * or a pick can still be made on it. A series (#1722) is due once its last Game has started, not
+ * at Game 1: its Games' spacing in the file, added to its kickoff on the site, which may be
+ * shifted from the file's.
  */
 export function dueResultMatches(
-  fileMatches: ReadonlyArray<MatchPlace & { result?: unknown }>,
+  fileMatches: ReadonlyArray<MatchPlace & { result?: unknown; games?: ReadonlyArray<{ scheduledAt: string }> }>,
   storedMatches: ReadonlyArray<MatchPlace & { scheduledDate: string | null; status: string }>,
   through: Date,
   eventStart: Date,
 ): MatchPlace[] {
-  const withResult = new MatchPlaceMap(fileMatches.filter((match) => match.result !== undefined).map((match) => [match, true] as const));
+  const lastGameAfter = new MatchPlaceMap(fileMatches.filter((match) => match.result !== undefined).map((match) => [match, seriesLength(match.games ?? [])] as const));
   return storedMatches
-    .filter((match) => withResult.has(match)
-      && match.status === MatchStatus.SCHEDULED
-      && (match.scheduledDate === null ? eventStart.getTime() : Date.parse(match.scheduledDate)) <= through.getTime())
+    .filter((match) => {
+      const after = lastGameAfter.get(match);
+      if (after === undefined || match.status !== MatchStatus.SCHEDULED) return false;
+      const kickoff = match.scheduledDate === null ? eventStart.getTime() : Date.parse(match.scheduledDate);
+      return kickoff + after <= through.getTime();
+    })
     .map(matchPlaceOf)
     .sort(compareMatchPlaces);
+}
+
+/** How long after Game 1 a series' last Game starts, in milliseconds; 0 for a single game. */
+function seriesLength(games: ReadonlyArray<{ scheduledAt: string }>): number {
+  const first = games.at(0);
+  const last = games.at(-1);
+  return first === undefined || last === undefined ? 0 : Date.parse(last.scheduledAt) - Date.parse(first.scheduledAt);
 }
 
 /**
