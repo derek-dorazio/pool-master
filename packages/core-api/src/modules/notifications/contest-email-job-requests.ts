@@ -6,11 +6,10 @@
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, ContestStatus, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEventChangeKind, ContestStatus, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { ContestStatusChanged, DomainEventType, SlotTiebreakerGameChange } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
-import { ContestEventChangeKind } from '../email/system-email-templates';
 import type { SportEventChange } from './contest-notices';
 
 export const ContestStartedEmailsJobPayloadSchema = z.object({
@@ -197,11 +196,14 @@ export const tellTiebreakerGameChangedHandler: DomainEventHandler<typeof DomainE
  */
 const RESCHEDULE_TOLD: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED];
 
-/** C6 for a released event whose start moved: one job per contest on it, written with the new start (#1464). */
+/**
+ * C6 for a released event whose start moved: one job per contest on it, written with the new start
+ * (#1464). Not for a feed's move inside the gap after members were told of an earlier one (#1735).
+ */
 export const tellLeaguesEventRescheduledHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENT_RESCHEDULED> = {
   key: 'tell-leagues-event-rescheduled',
   queues: [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS],
-  when: (event) => RESCHEDULE_TOLD.includes(event.sportEvent.status),
+  when: (event) => !event.membersToldRecently && RESCHEDULE_TOLD.includes(event.sportEvent.status),
   jobs: (event, { sportEventChanged }) => sportEventChanged.sportEventChangedJobs(
     { id: event.sportEvent.id, startDate: event.sportEvent.startDate },
     { kind: ContestEventChangeKind.RESCHEDULED, previousStart: event.previousStart },

@@ -15,6 +15,8 @@ import { PrismaProviderSyncFindingRepository } from '../../adapters/prisma-provi
 import { PrismaProviderRemapRepository } from '../../adapters/prisma-provider-remap-repository';
 import { TestBoxScoreService } from './test-box-score-service';
 import { TestSeriesGameService } from './test-series-game-service';
+import { RescheduleNoticeGap } from './reschedule-notice-gap';
+import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   PrismaContestConfigurationRepository,
@@ -22,6 +24,7 @@ import {
   PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestConfigTemplateRepository,
   PrismaContestRepository,
+  PrismaEmailMessageRepository,
   PrismaParticipantProviderMappingRepository,
   PrismaParticipantRepository,
   PrismaPlatformPricingProfileRepository,
@@ -289,6 +292,8 @@ export function createSportEventServices(
   domainEvents: Pick<DomainEvents, 'collect' | 'collectAll'>,
   /** Where an event's bracket seat findings are raised (#2182): the app's one findings service. */
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource'>,
+  /** EMAIL_CONFIG as it stands: how long a feed's next move of an event waits to tell members again (#1735). */
+  readEmailConfig: () => Pick<EmailConfig, 'rescheduleNoticeGapHours'>,
   /**
    * The provider leagues a sport league's event sync may name, and which providers run here (ADR
    * 0011, #1997). Pass the app's lookup wherever a sport league is updated; omitted, there are none,
@@ -331,6 +336,7 @@ export function createSportEventServices(
     seats,
     lifecycle,
     contests: new PrismaContestRepository(prisma),
+    rescheduleNotices: new RescheduleNoticeGap({ messages: new PrismaEmailMessageRepository(prisma), readConfig: readEmailConfig, now: () => new Date() }),
     domainEvents,
     logger,
   });

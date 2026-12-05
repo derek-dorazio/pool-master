@@ -143,6 +143,12 @@ export interface SportEventRescheduled {
    * whose cutoff the new start moves back past now (#2015), as the reopen job will find them.
    */
   reopeningContestIds: ReadonlySet<string>;
+  /**
+   * The feed moved the start again within the email settings' gap of the members being told of an
+   * earlier move (#1735): the change email waits, but every other follow-up (a reopen) still runs.
+   * Always false for an admin's move.
+   */
+  membersToldRecently: boolean;
 }
 
 export interface SportEventResultsChanged {
