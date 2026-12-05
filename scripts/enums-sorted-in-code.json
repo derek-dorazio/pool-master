@@ -1,0 +1,7 @@
+{
+  "$comment": "Shared enums whose database enum declares its values in another order than the shared <Name>Order (rules/domain-model-conventions-rules.md §2 *Every enum declares its order*). No read orders by these columns in SQL; reads sort in code with compareByEnumOrder. tests/unit/shared/enum-order.test.ts keeps this list exact, and rules:check:enum-sorted-in-code refuses an orderBy on their columns.",
+  "ParticipantStatus": { "prismaEnum": "PrismaParticipantStatus", "reason": "no read orders by participant status" },
+  "MatchStatus": { "prismaEnum": "PrismaMatchStatus", "reason": "no read orders by match status" },
+  "ValuationSource": { "prismaEnum": "ValuationSource", "reason": "no read orders by valuation source" },
+  "EmailMessageStatus": { "prismaEnum": "PrismaEmailMessageStatus", "reason": "no read orders by email status" }
+}
