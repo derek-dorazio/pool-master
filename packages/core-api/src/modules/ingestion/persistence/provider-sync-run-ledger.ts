@@ -32,6 +32,9 @@ export class SyncRunOutcomeUnrecordedError extends Error {
   }
 }
 
+/** The error a run interrupted by its job stopping records (#1828); its outcome code says the same to the web. */
+const INTERRUPTED_MESSAGE = 'Interrupted: an earlier try of this sync stopped before it finished';
+
 /** The one writer of sync run records: a run's start, outcome, stats and diagnostics. */
 export class ProviderSyncRunLedger {
   /**
@@ -166,6 +169,39 @@ export class ProviderSyncRunLedger {
         'Could not check the sync run\'s event for findings',
       );
     }
+  }
+
+  /**
+   * Fails the runs a job left IN_PROGRESS (#1828): its retry calls this before it runs again, and
+   * the runner calls it when it gives up on a job whose leases kept lapsing. Answers how many runs
+   * it failed.
+   */
+  async failInterruptedRunsOfJob(jobId: string): Promise<number> {
+    return this.failInterruptedRuns(await this.syncRuns.findByBackgroundJobIds([jobId]));
+  }
+
+  /**
+   * Fails each of these runs still IN_PROGRESS as INTERRUPTED: an earlier try of its job stopped
+   * before the run finished. The write is conditional on the run still being IN_PROGRESS, so a try
+   * that finished it meanwhile keeps its outcome; each run it failed opens its SYNC_FAILED finding
+   * like any failed run. Answers how many it failed.
+   */
+  async failInterruptedRuns(runs: readonly ProviderSyncRun[]): Promise<number> {
+    const inProgress = runs.filter((run) => run.status === ProviderSyncRunStatus.IN_PROGRESS);
+    if (inProgress.length === 0) return 0;
+    const failedIds = new Set(await this.syncRuns.failInterrupted(inProgress.map((run) => run.id), {
+      completedAt: new Date(),
+      errorMessage: INTERRUPTED_MESSAGE,
+    }));
+    const failed = inProgress.filter((run) => failedIds.has(run.id));
+    for (const run of failed) {
+      this.logger?.warn(
+        { action: 'ingestion.syncRun.interrupted', data: { syncRunId: run.id, kind: run.kind, providerId: run.providerId, backgroundJobId: run.backgroundJobId } },
+        'A sync run an earlier try left in progress is marked FAILED as interrupted',
+      );
+      await this.findings?.checkRunOutcome(run, ProviderSyncRunStatus.FAILED);
+    }
+    return failed.length;
   }
 
   async failSubmittedRun(

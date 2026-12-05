@@ -129,6 +129,7 @@ import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 
 // The shared package exports the participant response schema but not its inferred type.
 type ParticipantResponse = z.infer<typeof ParticipantResponseSchema>;
@@ -348,6 +349,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     seasonTeams: integrationSeasonTeams(getAppPrisma(), integrationSyncFindings(getAppPrisma(), providerRows.store)),
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
     syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
+    interruptedRuns: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma())),
     jobs: backgroundJobs.queue,
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
     findings: integrationSyncFindings(getAppPrisma(), providerRows.store),

@@ -12,6 +12,7 @@ import {
   JobTrigger,
   ProviderCode,
   ProviderSyncKind,
+  ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   Sport,
   type SportEvent,
@@ -185,8 +186,8 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     const interrupted = runs.rows.find((run) => run.id === started.id);
     expect(interrupted?.status).toBe(ProviderSyncRunStatus.FAILED);
     expect(interrupted?.completedAt).toBeInstanceOf(Date);
-    const failedWith = runs.update.mock.calls.find(([id, update]) => id === started.id && update.status === ProviderSyncRunStatus.FAILED)?.[1];
-    expect(JSON.stringify(failedWith?.details)).toContain('Interrupted');
+    expect(interrupted?.outcomeCode).toBe(ProviderSyncRunOutcomeCode.INTERRUPTED);
+    expect(interrupted?.errorMessage).toContain('Interrupted');
   });
 
   it('on a first try, leaves a run already IN_PROGRESS alone, since only a retry can know an earlier try stopped', async () => {

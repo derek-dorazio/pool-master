@@ -226,14 +226,19 @@ let backgroundJobsHeld = false;
  */
 export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma()): {
   queue: BackgroundJobQueue;
-  runWith(handlers: Partial<BackgroundJobHandlers>): BackgroundJobRunner;
+  runWith(handlers: Partial<BackgroundJobHandlers>, abandonedRuns?: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob'>): BackgroundJobRunner;
 } {
   const repository = new PrismaBackgroundJobRepository(prisma);
   const queue = new BackgroundJobQueue({ jobs: repository, currentStart: testCurrentJobStart });
   return {
     queue,
-    runWith(handlers) {
-      const runner = new BackgroundJobRunner({ jobs: repository, handlers: jobHandlers(handlers) });
+    // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
+    runWith(handlers, abandonedRuns = new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma))) {
+      const runner = new BackgroundJobRunner({
+        jobs: repository,
+        handlers: jobHandlers(handlers),
+        abandonedRuns: { failRunsOfJob: (jobId) => abandonedRuns.failInterruptedRunsOfJob(jobId) },
+      });
       queue.wakes(runner);
       return runner;
     },
@@ -490,6 +495,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   });
   // A sport league's events sync (#1819), its Sync now and its job, as index.ts wires them.
   const providerSyncRuns = new PrismaProviderSyncRunRepository(prisma);
+  const providerSyncRunLedger = new ProviderSyncRunLedger(providerSyncRuns, undefined, integrationSyncFindings(prisma, providerSettings));
   const leagueEventsSync = new LeagueEventsSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
@@ -505,6 +511,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     findings: integrationSyncFindings(prisma, providerSettings),
     seasonTeams: integrationSeasonTeams(prisma, integrationSyncFindings(prisma, providerSettings)),
     syncRuns: providerSyncRuns,
+    interruptedRuns: providerSyncRunLedger,
     jobs: backgroundJobs.queue,
   });
   // The championship year close (#2021), as index.ts wires it.
@@ -545,7 +552,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
     REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
     CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.sportLeagueSeasonId),
-  });
+  }, providerSyncRunLedger);
   backgroundJobRunner = runner;
   backgroundJobs.queue.wakes({ wake: () => { if (!backgroundJobsHeld) runner.wake(); } });
 

@@ -7,7 +7,7 @@
 
 import { randomUUID } from 'node:crypto';
 import type { ProviderSyncRunRepository } from '@poolmaster/shared/db';
-import { ProviderSyncRunStatus, type ProviderSyncRun } from '@poolmaster/shared/domain';
+import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type ProviderSyncRun } from '@poolmaster/shared/domain';
 import { mockFn } from './mock-fn';
 import { inMemoryBackgroundJobs, type InMemoryBackgroundJobs } from './in-memory-background-jobs';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
@@ -62,6 +62,20 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
         ...(update.backgroundJobId !== undefined && { backgroundJobId: update.backgroundJobId }),
       });
       return Promise.resolve();
+    }),
+    failInterrupted: mockFn<ProviderSyncRunRepository['failInterrupted']>((ids, failure) => {
+      const failed = rows.filter((row) => ids.includes(row.id) && row.status === ProviderSyncRunStatus.IN_PROGRESS);
+      for (const row of failed) {
+        Object.assign(row, {
+          status: ProviderSyncRunStatus.FAILED,
+          completedAt: failure.completedAt,
+          outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED,
+          errorMessage: failure.errorMessage,
+          changedCount: null,
+          errorCount: 1,
+        });
+      }
+      return Promise.resolve(failed.map((row) => row.id));
     }),
     findAll: mockFn<ProviderSyncRunRepository['findAll']>(() => Promise.resolve(rows.map((run) => ({ ...run })))),
     findById: mockFn<ProviderSyncRunRepository['findById']>((id) => {

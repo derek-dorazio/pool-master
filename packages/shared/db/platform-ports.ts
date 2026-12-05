@@ -59,6 +59,12 @@ export interface ProviderSyncRunRepository {
     job: (runs: ProviderSyncRun[]) => BackgroundJobRequest,
   ): Promise<ProviderSyncRun[]>;
   update(id: string, update: ProviderSyncRunUpdate): Promise<void>;
+  /**
+   * Fails each of these runs that is still IN_PROGRESS as INTERRUPTED (#1828): an earlier try of
+   * its job stopped before the run finished. One conditional write, so a run whose try finished
+   * meanwhile is left as it ended; answers the ids it failed. Each keeps its stats.
+   */
+  failInterrupted(ids: readonly string[], failure: { completedAt: Date; errorMessage: string }): Promise<string[]>;
   /** Newest submission first, without the detailed diagnostics. */
   findAll(filters: ProviderSyncRunFilters): Promise<ProviderSyncRun[]>;
   /** One run with its detailed diagnostics, or null when there is no such run. */
