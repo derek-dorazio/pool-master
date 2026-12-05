@@ -6,6 +6,7 @@ import { PrismaClient } from '@prisma/client';
 // Core plugins
 import { healthPlugin } from './plugins/health';
 import { swaggerPlugin } from './plugins/swagger';
+import { schemaComponentsPlugin } from './plugins/schema-components';
 import { authGuard } from './plugins/auth-guard';
 import { etagPlugin } from './plugins/etag-support';
 import { requestLoggingContext } from './plugins/request-logging-context';
@@ -185,6 +186,12 @@ import {
   BackgroundJobRunner,
   readBackgroundJobPollMs,
 } from './modules/background-jobs';
+
+/**
+ * Milliseconds since the process started at each step of booting, logged once the server
+ * listens (#2555), so a slow start on a small task shows which step took the time.
+ */
+const bootPhasesMs: { modulesLoaded: number; routesCompiled?: number; settingsLoaded?: number; appBuilt?: number; listening?: number } = { modulesLoaded: Math.round(performance.now()) };
 
 export interface BuildAppOptions {
   /** Builds the sport data providers from the Provider rows; a test passes its own fake (#2039). */
@@ -391,6 +398,9 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(requestJobStart);
   app.register(requestQueryUsage);
   app.register(swaggerPlugin);
+  // The shared DTO components, once on the root: each route module's own registration then adds
+  // nothing, so modules share one copy and one set of schema compilers (#2555).
+  app.register(schemaComponentsPlugin);
   app.register(healthPlugin);
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion' });
   app.register(etagPlugin);
@@ -756,6 +766,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     if (isOpenApiExport) {
       return;
     }
+    bootPhasesMs.routesCompiled = Math.round(performance.now());
 
     // Settings load before the server reports ready, so nothing serves the code defaults in
     // place of a stored value; the background refresh then carries other tasks' saves here.
@@ -765,6 +776,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     // leagues read takes effect when the task next starts, the rest on the next read (#1997).
     await providerSettings.load();
     providerSettings.start();
+    bootPhasesMs.settingsLoaded = Math.round(performance.now());
     registerConfiguredProviders(registry, providerSettings, process.env, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
     providerWebhooks.warnFlagsWithoutSecret(app.log);
 
@@ -838,10 +850,13 @@ export function buildApp(options: BuildAppOptions = {}) {
 
 async function start(): Promise<void> {
   const app = buildApp();
+  bootPhasesMs.appBuilt = Math.round(performance.now());
   const port = readListenPort();
 
   try {
     await app.listen({ port, host: '0.0.0.0' });
+    bootPhasesMs.listening = Math.round(performance.now());
+    app.log.info({ action: 'boot.phases', phasesMs: bootPhasesMs }, 'Booted: milliseconds since the process started at each step');
   } catch (err) {
     app.log.error(err);
     process.exit(1);
