@@ -40,6 +40,7 @@ function configuration(overrides: Partial<ContestConfiguration> = {}): ContestCo
     templateId: 'template-1',
     tiebreaker: null,
     scoring: TEST_SCORING,
+    rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
     contestId: 'contest-1',
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),
@@ -255,12 +256,12 @@ describe('budget-pick selection engine', () => {
     request({ participant: pricedParticipant('a', 9_000), tiers: [], rosterSize: 2, ...overrides });
   // The rules carry no cap: it comes beside them, from the contest's first covered slot (#2050).
   const budgetConfiguration = configuration({
-    configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 },
+    rules: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 },
   });
 
   it('reads the roster size off the contest\'s budget rules, and 0 when it carries none', () => {
     expect(budgetPickSelectionEngine.rosterSize({
-      configuration: configuration({ configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 } }),
+      configuration: configuration({ rules: { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 } }),
       tiers: [],
     })).toBe(6);
     expect(budgetPickSelectionEngine.rosterSize({ configuration: configuration(), tiers: [] })).toBe(0);
@@ -416,7 +417,7 @@ describe('budget-pick selection engine', () => {
 
 describe('the random-draw engine (#601)', () => {
   const drawConfiguration = configuration({
-    configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 },
+    rules: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 },
   });
 
   it('holds a roster of the draw\'s picks per entry, and none without random-draw rules', () => {

@@ -28,6 +28,7 @@ import { createMatchRow, rowSideTeam, type MatchRowWithSides } from '../../suppo
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, entrySlotsCreate } from '../../support/contest-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { newScoringConfigurationId, templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
 
 // No mocks.
 
@@ -120,7 +121,7 @@ function liveRosterContest(contestType: RosterType, { tied = false }: { tied?: b
         scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
         contestId: contest.id,
         templateId: await rosterTemplateId(contest.id, contestType),
-        configJson: ROSTER_RULES[contestType],
+        rulesConfigurationId: await newRulesConfigurationId(prisma, ROSTER_RULES[contestType]),
       },
     });
     const entryIds: string[] = [];
@@ -174,7 +175,7 @@ function livePredictionContest(contestType: typeof ContestType.PICK_EM | typeof 
         contestType,
       },
     });
-    await prisma.contestConfiguration.create({ data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), configJson: PREDICTION_RULES[contestType] } });
+    await prisma.contestConfiguration.create({ data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, PREDICTION_RULES[contestType])} });
     const games = contestType === ContestType.SURVIVOR ? week.games.slice(0, 1) : week.games;
     for (const [team, squad] of seeded.squads.entries()) {
       const entry = await prisma.contestEntry.create({
@@ -220,7 +221,7 @@ const liveBracketContest: LiveContestSeed = async (seeded, index) => {
       scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } }),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      configJson: { contestType: ContestType.BRACKET },
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.BRACKET }),
     },
   });
   const picksOf = [

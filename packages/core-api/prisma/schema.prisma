@@ -497,6 +497,20 @@ enum PrismaScoringDefinition {
   SQUARES_PERIOD_WIN
 }
 
+/// How a pick'em contest is played (#716): STRAIGHT_UP picks every game's winner; CONFIDENCE also
+/// ranks the week's picks. Mirrors the domain `PickEmMode`.
+enum PrismaPickEmMode {
+  STRAIGHT_UP
+  CONFIDENCE
+}
+
+/// Whether a survivor entry may pick its teams again once it has used every team (#787, #2120):
+/// NEVER, each team once; AGAIN_ONCE_ALL_USED, a new cycle starts. Mirrors the domain `SurvivorTeamReuse`.
+enum PrismaSurvivorTeamReuse {
+  NEVER
+  AGAIN_ONCE_ALL_USED
+}
+
 /// What a correct game pick names (#720, #2018): STRAIGHT_UP, the game's winner;
 /// AGAINST_THE_SPREAD, the team that covers its spread. Mirrors the domain `GamePickBasis`.
 enum PrismaGamePickBasis {
@@ -2525,8 +2539,6 @@ model ContestConfiguration {
   /// Source: FK (ContestConfigTemplate). Write: ONCE.
   templateId             String   @map("template_id") @db.Uuid
   /// Source: COPY (the template, at creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
-  configJson             Json?    @map("config_json")
-  /// Source: COPY (the template, at creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   minimumEntries         Int?     @map("minimum_entries")
   /// Source: COPY (the template, at creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   maxEntriesPerSquad     Int?     @map("max_entries_per_squad")
@@ -2536,12 +2548,18 @@ model ContestConfiguration {
   /// with the template or another contest.
   /// Source: FK (ContestScoringConfiguration; COPY of the template's, at creation). Write: ONCE.
   scoringConfigurationId String   @unique @map("scoring_configuration_id") @db.Uuid
+  /// The contest's own rules (#2120), a copy of its template's (or the commissioner's choice) made
+  /// at creation; never shared with the template or another contest. Its contest type is the
+  /// contest's (service-checked).
+  /// Source: FK (ContestRulesConfiguration; COPY of the template's, at creation). Write: ONCE.
+  rulesConfigurationId   String   @unique @map("rules_configuration_id") @db.Uuid
   createdAt              DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt              DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   contest              Contest                     @relation(fields: [contestId], references: [id])
   template             ContestConfigTemplate       @relation(fields: [templateId], references: [id])
   scoringConfiguration ContestScoringConfiguration @relation("ContestConfigurationScoring", fields: [scoringConfigurationId], references: [id], onDelete: Restrict)
+  rulesConfiguration   ContestRulesConfiguration   @relation("ContestConfigurationRules", fields: [rulesConfigurationId], references: [id], onDelete: Restrict)
 
   @@index([templateId])
   @@map("contest_configurations")
@@ -2571,14 +2589,20 @@ model ContestConfigTemplate {
   isDefault              Boolean                    @default(false) @map("is_default")
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
   active                 Boolean                    @default(true)
+  /// How many entries one team may enter in a contest made from it, copied onto the contest; null,
+  /// no limit (#2120).
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
-  configJson             Json                       @map("config_json")
+  maxEntriesPerSquad     Int?                       @map("max_entries_per_squad")
   /// How a contest made from the template covers its slot definitions (#2010).
   /// Source: MIGRATION | ADMIN (contest setups screen). Write: UPDATED.
   coverageMode           PrismaTemplateCoverageMode @map("coverage_mode")
   /// The template's scoring (#2018): a contest made from it copies the row.
   /// Source: FK (ContestScoringConfiguration; MIGRATION). Write: ONCE.
   scoringConfigurationId String                     @unique @map("scoring_configuration_id") @db.Uuid
+  /// The template's rules (#2120): a contest made from it copies the row. Scoped by the template's
+  /// contest type, so the rules are always of that type.
+  /// Source: FK (ContestRulesConfiguration; MIGRATION). Write: ONCE.
+  rulesConfigurationId   String                     @unique @map("rules_configuration_id") @db.Uuid
   /// Whether a contest made from it can count in a cup (#2036): true only on ONE_SLOT ranked setups
   /// (tiered, budget, a single-round Clutch Card). A contest reads it through its configuration's
   /// template; the cup's definition then says which contest types and slots it counts.
@@ -2589,6 +2613,7 @@ model ContestConfigTemplate {
 
   sportLeague          SportLeague                 @relation(fields: [sportLeagueId], references: [id], onDelete: Restrict)
   scoringConfiguration ContestScoringConfiguration @relation("ContestConfigTemplateScoring", fields: [scoringConfigurationId], references: [id], onDelete: Restrict)
+  rulesConfiguration   ContestRulesConfiguration   @relation("ContestConfigTemplateRules", fields: [rulesConfigurationId, contestType], references: [id, contestType], onDelete: Restrict)
   configurations       ContestConfiguration[]
   eventPageOffers      EventPageOffer[]
   slots                ContestConfigTemplateSlot[]
@@ -2599,6 +2624,8 @@ model ContestConfigTemplate {
   @@unique([sportLeagueId, contestType, templateKey])
   /// The target of a template slot's composite key, which keeps the slot in the template's league.
   @@unique([sportLeagueId, id])
+  /// The source of the scoped key to its rules, which keeps them of the template's contest type.
+  @@unique([rulesConfigurationId, contestType])
   @@map("contest_config_templates")
 }
 
@@ -2701,6 +2728,166 @@ model EventPageOffer {
   @@unique([eventPageId, sortOrder])
   @@index([templateId])
   @@map("event_page_offers")
+}
+
+/// The rules of one contest setup or one contest (#2120): how an entry picks, by contest type. A
+/// template points at one and each contest at its own, copied from its template's at creation; the
+/// two owner columns are each unique and nothing else points here, so a template and a contest never
+/// share one. Each contest type's settings are one child row, held to its types by a scoped key and
+/// a check; a bracket has none.
+/// Definitive for: the rules of one template or one contest.
+model ContestRulesConfiguration {
+  id          String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// The owner's contest type: a template's by its scoped key, a contest's checked by the service.
+  /// Source: COPY (the owner's contestType). Write: ONCE.
+  contestType PrismaContestType @map("contest_type")
+  createdAt   DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt   DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+
+  template             ContestConfigTemplate?  @relation("ContestConfigTemplateRules")
+  contestConfiguration ContestConfiguration?   @relation("ContestConfigurationRules")
+  tierPicks            ContestRulesTierPicks?
+  budgetPick           ContestRulesBudgetPick?
+  randomDraw           ContestRulesRandomDraw?
+  pickEm               ContestRulesPickEm?
+  survivor             ContestRulesSurvivor?
+  squares              ContestRulesSquares?
+
+  @@unique([id, contestType], map: "contest_rules_configurations_id_contest_type_key")
+  @@map("contest_rules_configurations")
+}
+
+/// A TIERED or CLUTCH_CARD configuration's rules (#2120): the same number of picks from every tier
+/// of the set, the best scores counting.
+/// Definitive for: a tiered or Clutch Card contest's or template's picks per tier and counted scores.
+model ContestRulesTierPicks {
+  /// Source: FK (ContestRulesConfiguration). Write: ONCE.
+  configurationId String            @id @map("configuration_id") @db.Uuid
+  /// TIERED or CLUTCH_CARD (database check); with the id, the scoped key to the configuration.
+  /// Source: COPY (ContestRulesConfiguration.contestType). Write: ONCE.
+  contestType     PrismaContestType @map("contest_type")
+  /// At least 1 (database check).
+  /// Source: MIGRATION (template) | ADMIN (contest setups screen) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  picksPerTier    Int               @map("picks_per_tier")
+  /// At least 1 (database check); at most the roster (service check).
+  /// Source: MIGRATION (template) | ADMIN (contest setups screen) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  countedScores   Int               @map("counted_scores")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+
+  configuration ContestRulesConfiguration @relation(fields: [configurationId, contestType], references: [id, contestType], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([configurationId, contestType])
+  @@map("contest_rules_tier_picks")
+}
+
+/// A BUDGET_PICK configuration's rules (#2120): a roster picked under the salary cap, the best scores counting.
+/// Definitive for: a budget contest's or template's roster size and counted scores.
+model ContestRulesBudgetPick {
+  /// Source: FK (ContestRulesConfiguration). Write: ONCE.
+  configurationId String            @id @map("configuration_id") @db.Uuid
+  /// Always BUDGET_PICK (database check); with the id, the scoped key to the configuration.
+  /// Source: COPY (ContestRulesConfiguration.contestType). Write: ONCE.
+  contestType     PrismaContestType @map("contest_type")
+  /// 1 to 12 (database check).
+  /// Source: MIGRATION (template) | ADMIN (contest setups screen) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  rosterSize      Int               @map("roster_size")
+  /// At least 1 (database check); at most the roster size (service check).
+  /// Source: MIGRATION (template) | ADMIN (contest setups screen) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  countedScores   Int               @map("counted_scores")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+
+  configuration ContestRulesConfiguration @relation(fields: [configurationId, contestType], references: [id, contestType], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([configurationId, contestType])
+  @@map("contest_rules_budget_picks")
+}
+
+/// A RANDOM_DRAW configuration's rules (#2120): the field members the draw deals each entry, the best scores counting.
+/// Definitive for: a random-draw contest's or template's picks per entry and counted scores.
+model ContestRulesRandomDraw {
+  /// Source: FK (ContestRulesConfiguration). Write: ONCE.
+  configurationId String            @id @map("configuration_id") @db.Uuid
+  /// Always RANDOM_DRAW (database check); with the id, the scoped key to the configuration.
+  /// Source: COPY (ContestRulesConfiguration.contestType). Write: ONCE.
+  contestType     PrismaContestType @map("contest_type")
+  /// 1 to 12 (database check).
+  /// Source: MIGRATION (template) | ADMIN (contest setups screen) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  picksPerEntry   Int               @map("picks_per_entry")
+  /// At least 1 (database check); at most the picks per entry (service check).
+  /// Source: MIGRATION (template) | ADMIN (contest setups screen) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  countedScores   Int               @map("counted_scores")
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+
+  configuration ContestRulesConfiguration @relation(fields: [configurationId, contestType], references: [id, contestType], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([configurationId, contestType])
+  @@map("contest_rules_random_draws")
+}
+
+/// A PICK_EM configuration's rules (#2120): how the week's games are picked.
+/// Definitive for: a pick'em contest's or template's mode.
+model ContestRulesPickEm {
+  /// Source: FK (ContestRulesConfiguration). Write: ONCE.
+  configurationId String            @id @map("configuration_id") @db.Uuid
+  /// Always PICK_EM (database check); with the id, the scoped key to the configuration.
+  /// Source: COPY (ContestRulesConfiguration.contestType). Write: ONCE.
+  contestType     PrismaContestType @map("contest_type")
+  /// Source: MIGRATION (template) | ADMIN (contest setups screen) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  mode            PrismaPickEmMode
+  createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+
+  configuration ContestRulesConfiguration @relation(fields: [configurationId, contestType], references: [id, contestType], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([configurationId, contestType])
+  @@map("contest_rules_pick_ems")
+}
+
+/// A SURVIVOR configuration's rules (#2120): the losses an entry can take, and whether its teams
+/// come round again. Both are stored resolved: the service applies the defaults (1 life, reuse on)
+/// on write, and nothing infers them on read.
+/// Definitive for: a survivor contest's or template's lives and team reuse.
+model ContestRulesSurvivor {
+  /// Source: FK (ContestRulesConfiguration). Write: ONCE.
+  configurationId String                  @id @map("configuration_id") @db.Uuid
+  /// Always SURVIVOR (database check); with the id, the scoped key to the configuration.
+  /// Source: COPY (ContestRulesConfiguration.contestType). Write: ONCE.
+  contestType     PrismaContestType       @map("contest_type")
+  /// 1 or 2 (database check).
+  /// Source: MIGRATION (template) | ADMIN (contest setups screen) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  lives           Int
+  /// Source: MIGRATION (template) | ADMIN (contest setups screen) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  teamReuse       PrismaSurvivorTeamReuse @map("team_reuse")
+  createdAt       DateTime                @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt       DateTime                @updatedAt @map("updated_at") @db.Timestamptz
+
+  configuration ContestRulesConfiguration @relation(fields: [configurationId, contestType], references: [id, contestType], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([configurationId, contestType])
+  @@map("contest_rules_survivors")
+}
+
+/// A SQUARES configuration's rules (#2120): the boxes one entry may claim.
+/// Definitive for: a squares contest's or template's boxes per entry.
+model ContestRulesSquares {
+  /// Source: FK (ContestRulesConfiguration). Write: ONCE.
+  configurationId    String            @id @map("configuration_id") @db.Uuid
+  /// Always SQUARES (database check); with the id, the scoped key to the configuration.
+  /// Source: COPY (ContestRulesConfiguration.contestType). Write: ONCE.
+  contestType        PrismaContestType @map("contest_type")
+  /// 1 to 100 (database check).
+  /// Source: MIGRATION (template) | ADMIN (contest setups screen) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  maxSquaresPerEntry Int               @map("max_squares_per_entry")
+  createdAt          DateTime          @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt          DateTime          @updatedAt @map("updated_at") @db.Timestamptz
+
+  configuration ContestRulesConfiguration @relation(fields: [configurationId, contestType], references: [id, contestType], onDelete: Cascade, onUpdate: Cascade)
+
+  @@unique([configurationId, contestType])
+  @@map("contest_rules_squares")
 }
 
 /// The scoring of one contest setup or one contest (#2018, plan 18b). A template points at one

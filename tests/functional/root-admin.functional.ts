@@ -30,6 +30,7 @@ import {
   getFunctionalPrisma,
   getSdkClient,
 } from './setup';
+import { restoreTemplateRules } from '../support/rules-configuration';
 
 afterEach(async () => {
   await cleanupFunctionalData();
@@ -514,9 +515,9 @@ describe('SDK Functional: Root Admin', () => {
           sortOrder: originalTemplate.sortOrder,
           isDefault: originalTemplate.isDefault,
           active: originalTemplate.active,
-          configJson: originalTemplate.configuration,
         },
       });
+      await restoreTemplateRules(getFunctionalPrisma(), template.id, originalTemplate.configuration);
     }
   });
 

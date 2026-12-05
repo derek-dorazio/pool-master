@@ -464,7 +464,7 @@ export class ContestService {
     const configurations = ruled.length === 1
       ? [await this.deps.configurations.findByContest(ruled[0].id)].filter((configuration) => configuration !== null)
       : await this.deps.configurations.findByContests(ruled.map((contest) => contest.id));
-    const rulesOf = new Map(configurations.map((configuration) => [configuration.contestId, configuration.configJson]));
+    const rulesOf = new Map(configurations.map((configuration) => [configuration.contestId, configuration.rules]));
     return new Map(ruled.flatMap((contest) => {
       const cutoff = contestCutoff(rulesOf.get(contest.id), contest);
       return cutoff.kind === ContestCutoffKind.GAME_START ? [[contest.id, cutoff] as const] : [];
@@ -1149,7 +1149,7 @@ export class ContestService {
       scoringFamily: shownEvent.scoringFamily,
       scoringDefinitionId,
       // #1740 — M of "best N of M": the picks a full entry holds, said once in the header.
-      countingRule: { ...countingRule, pickCount: resolveLineupSize(configuration?.configJson, shown.field) },
+      countingRule: { ...countingRule, pickCount: resolveLineupSize(configuration?.rules, shown.field) },
       // #1748 — whether the board has an Upset column, which members cannot read from the settings.
       upsetBonus: hasUpsetBonus(scoring.scoring),
       unplayedRoundToPar: unplayedRoundToParOf(scoring.scoring),
@@ -1519,7 +1519,7 @@ export class ContestService {
     }
     const now = this.now();
     const configuration = await this.deps.configurations.findByContest(contestId);
-    const season = await loadSurvivorSeason(this.deps, contest, now, survivorLivesOf(configuration?.configJson));
+    const season = await loadSurvivorSeason(this.deps, contest, now, survivorLivesOf(configuration?.rules));
     const openingRoundOf = new Map<string, number>();
     for (const { event, roundNumber } of season.weeks) openingRoundOf.set(event.id, Math.min(openingRoundOf.get(event.id) ?? roundNumber, roundNumber));
     const gameById = new Map(season.weeks.flatMap(({ event, games }) => games.map((game) => [game.id, { event, game }] as const)));
@@ -1909,7 +1909,7 @@ export class ContestService {
         priceBySportEventParticipantId.set(valuation.sportEventParticipantId, valuation.price);
       }
     }
-    const rules = input.configuration?.configJson;
+    const rules = input.configuration?.rules;
     // A sweepstakes entry is dealt its picks by the draw (#867): nobody submitted it, and there is
     // nothing left to change.
     const quickPick = rules?.contestType === ContestType.RANDOM_DRAW;
@@ -2223,12 +2223,7 @@ export class ContestService {
       return 1;
     }
 
-    // A configuration with typed rules treats a missing limit as unlimited; one without rules (no
-    // tiered or budget selection) as a single entry.
-    if (!configuration.configJson) {
-      return configuration.maxEntriesPerSquad ?? 1;
-    }
-
+    // Every configuration has its rules (#2120): a missing limit is unlimited.
     return configuration.maxEntriesPerSquad ?? null;
   }
 

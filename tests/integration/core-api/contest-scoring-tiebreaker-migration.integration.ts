@@ -13,6 +13,7 @@ import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardo
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
+import { testRules } from '../../support/rules-configuration';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -75,7 +76,7 @@ describe('the contest tiebreaker migration', () => {
     const repository = new PrismaContestConfigurationRepository(getAppPrisma());
     const tiebreaker = { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 };
 
-    const created = await repository.create({ contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), scoring: TEST_SCORING }, tiebreaker);
+    const created = await repository.create({ contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rules: testRules(ContestType.PICK_EM), scoring: TEST_SCORING }, tiebreaker);
 
     expect(created.tiebreaker).toEqual(tiebreaker);
     await expect(repository.findByContest(contest.id)).resolves.toMatchObject({ tiebreaker });

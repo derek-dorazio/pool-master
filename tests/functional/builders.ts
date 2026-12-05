@@ -16,6 +16,7 @@ import { insertTestSportLeague } from '../support/test-sport-league';
 import { testSlotsToSet } from '../../packages/core-api/scripts/seed-golf/seed-golf-data';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder } from '../../packages/core-api/src/adapters/prisma-contest-repository';
 import { copiedScoringConfigurationId, templateScoringConfigurationId } from '../support/scoring-configuration';
+import { copiedRulesConfigurationId, newRulesConfigurationId, templateRulesConfigurationId } from '../support/rules-configuration';
 
 function describeSdkFailure(result: {
   response?: Response | undefined;
@@ -258,15 +259,16 @@ export async function contestTemplateFor(
   // Against-the-spread setups are seeded switched off until a feed sends spreads (#2360); the
   // scoring is still exercised on a run's switched-on copy of one.
   const seeded = { contestType, ...(setup.pickBasis !== GamePickBasis.AGAINST_THE_SPREAD && { active: true }), sportLeague: { displayOrder: { not: null } }, ...configWhere };
-  const { configJson, ...source } = await prisma.contestConfigTemplate.findFirst({ where: { ...seeded, sportLeague: { ...seeded.sportLeague, sportId: first.sportLeague.sportId } }, orderBy: order })
+  const source = await prisma.contestConfigTemplate.findFirst({ where: { ...seeded, sportLeague: { ...seeded.sportLeague, sportId: first.sportLeague.sportId } }, orderBy: order })
     ?? await prisma.contestConfigTemplate.findFirstOrThrow({ where: seeded, orderBy: order });
   // The copy is a new row of the event's league: its own id and timestamps, and no slots yet. One
   // over several events covers each one's listed slot.
   const copy = await prisma.contestConfigTemplate.create({
     data: {
-      ...source, id: undefined, createdAt: undefined, updatedAt: undefined, configJson: configJson ?? {}, sportLeagueId: first.sportLeagueId, active: true,
-      // The copy keeps the seeded template's tiebreaker, on a scoring configuration of its own (#2018).
+      ...source, id: undefined, createdAt: undefined, updatedAt: undefined, sportLeagueId: first.sportLeagueId, active: true,
+      // The copy keeps the seeded template's tiebreaker and rules, on configurations of its own (#2018, #2120).
       scoringConfigurationId: await copiedScoringConfigurationId(prisma, source.scoringConfigurationId),
+      rulesConfigurationId: await copiedRulesConfigurationId(prisma, source.rulesConfigurationId),
       ...(sportEventIds.length > 1 && { coverageMode: TemplateCoverageMode.ALL_LISTED }),
     },
     select: { id: true },
@@ -311,7 +313,7 @@ export async function seedContestFixture(leagueId: string, options: {
      * The contest's typed rules (#479, #93). The selection room reads the roster from here:
      * without them a room has a roster of 0 and refuses every pick as unconfigured.
      */
-    configJson?: ContestRules;
+    rules?: ContestRules;
   };
 }): Promise<{ contestId: string }> {
   const prisma = getFunctionalPrisma();
@@ -328,13 +330,17 @@ export async function seedContestFixture(leagueId: string, options: {
       contestType: options.contestType,
     },
   });
+  const templateId = await fixtureTemplateId(prisma, { sportLeagueId: season.sportLeagueId, contestType: options.contestType });
+  const { rules, ...configuration } = options.configuration ?? {};
   await prisma.contestConfiguration.create({
     data: {
-      scoringConfigurationId: await templateScoringConfigurationId(prisma, await fixtureTemplateId(prisma, { sportLeagueId: season.sportLeagueId, contestType: options.contestType })),
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId),
+      // The rules given, else the template's (#2120).
+      rulesConfigurationId: rules === undefined ? await templateRulesConfigurationId(prisma, templateId) : await newRulesConfigurationId(prisma, rules),
       contestId: contest.id,
-      templateId: await fixtureTemplateId(prisma, { sportLeagueId: season.sportLeagueId, contestType: options.contestType }),
+      templateId,
       maxEntriesPerSquad: 1,
-      ...options.configuration,
+      ...configuration,
     },
   });
   return { contestId: contest.id };

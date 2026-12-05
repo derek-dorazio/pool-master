@@ -66,6 +66,7 @@ import { HOME_SIDE, pickSideOf, predictedHomeAndAway, type PickSides } from '../
 import { setFieldRows } from './field-rows';
 import { tierSetSlotPath } from './tier-set-slot';
 import { scoringConfigurationIdWithTiebreaker } from '../support/scoring-configuration';
+import { newRulesConfigurationId, storedRulesOf } from '../support/rules-configuration';
 
 // Bracket pools end to end over HTTP (#721). An admin releases a knockout; a commissioner runs a
 // BRACKET contest on it scored by knockout round points; each team fills in the winner of every
@@ -271,7 +272,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
     const contestId = expectDefined(contest.data).contest.id;
     const stored = await getFunctionalPrisma().contestConfiguration.findUniqueOrThrow({ where: { contestId } });
-    expect(stored.configJson).toEqual({ contestType: ContestType.BRACKET });
+    expect(await storedRulesOf(getFunctionalPrisma(), stored.rulesConfigurationId)).toEqual({ contestType: ContestType.BRACKET });
     expect(expectDefined(contest.data).contest).toMatchObject({ contestFormat: ContestFormat.PREDICTION, contestType: ContestType.BRACKET });
     expect((await openContest({ client: alice.client, path: { id: league.id, contestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
 
@@ -588,10 +589,8 @@ describe('SDK Functional: a bracket pool (#721)', () => {
         description: 'Pick every game from the semi-finals on.',
         sortOrder: 1,
         coverageMode: 'ALL_LISTED',
-        configJson: {
-          contestType: ContestType.BRACKET,
-          maxEntriesPerSquad: 1,
-        },
+        rulesConfigurationId: await newRulesConfigurationId(db, { contestType: ContestType.BRACKET }),
+        maxEntriesPerSquad: 1,
       },
     });
     await db.contestConfigTemplateSlot.createMany({

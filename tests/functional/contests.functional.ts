@@ -1065,7 +1065,7 @@ describe('SDK Functional: Contests and Entries', () => {
       name: 'Selection Contest',
       contestType: ContestType.TIERED,
       configuration: {
-        configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
+        rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
       },
     });
 

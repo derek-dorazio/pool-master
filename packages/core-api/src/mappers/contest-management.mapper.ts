@@ -19,7 +19,7 @@ export function mapContestConfigTemplateDto(
     sortOrder: template.sortOrder,
     isDefault: template.isDefault,
     active: template.active,
-    configuration: template.configJson,
+    configuration: { ...template.rules, maxEntriesPerSquad: template.maxEntriesPerSquad },
     rulesLimits: { ...CONTEST_RULES_LIMITS },
     scoring: template.scoring,
     scoringBounds: contestScoringBounds(),

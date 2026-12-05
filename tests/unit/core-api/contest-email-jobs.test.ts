@@ -40,7 +40,7 @@ function setup(options: { contest?: ReturnType<typeof buildContest> | null; spor
     contests: { findById: jest.fn(async () => contest) },
     sportEvents: { findById: jest.fn(async () => sportEvent) },
     finalStandings: {
-      configurations: { findByContest: jest.fn(async () => ({ contestId: 'contest-1', configJson: TIERED_RULES })) },
+      configurations: { findByContest: jest.fn(async () => ({ contestId: 'contest-1', rules: TIERED_RULES })) },
       scoringRules: { findByContestConfiguration: jest.fn(async () => []) },
       standings: { findByContest: jest.fn(async () => standings) },
       entries: {
