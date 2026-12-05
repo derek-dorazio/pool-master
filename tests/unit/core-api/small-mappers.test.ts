@@ -502,7 +502,7 @@ describe('toGamePicksResponse', () => {
     survivorOutcome: null,
     ...overrides,
   });
-  const view = (games: GamePickGame[], submittedAt: Date | null): GamePicksView => ({
+  const view = (games: GamePickGame[], submittedAt: Date | null, slate: GamePicksView['slate'] = null): GamePicksView => ({
     contestId: 'c1',
     entryId: 'en1',
     entryName: 'Mine',
@@ -524,8 +524,15 @@ describe('toGamePicksResponse', () => {
     points: null,
     maxPossiblePoints: null,
     games,
+    slate,
   } as unknown as GamePicksView);
   const pick = { sportEventParticipantId: 'h', fedSeasonSeatId: null, confidence: 2, pickedAt: AT } as unknown as GamePickGame['pick'];
+
+  it('sends a ranked pick\'em\'s slate with its top N and the time its poll set it, and no slate for an unranked contest', () => {
+    expect(toGamePicksResponse(view([], null, { rankedTopN: 25, setAt: AT })).slate).toEqual({ rankedTopN: 25, setAt: ISO });
+    expect(toGamePicksResponse(view([], null, { rankedTopN: 25, setAt: null })).slate).toEqual({ rankedTopN: 25, setAt: null });
+    expect(toGamePicksResponse(view([], null)).slate).toBeNull();
+  });
 
   it('sends a game with no pick as a null pick, an unsubmitted entry\'s submission time as null, and the contest\'s tiebreaker with its range', () => {
     const dto = toGamePicksResponse(view([game({})], null));
@@ -579,6 +586,7 @@ describe('toGamePickPreviewResponse', () => {
       gameCount: 0,
       tiebreakerMatchId: null,
       games: [],
+      slate: null,
     } as unknown as GamesPreview;
 
     const dto = toGamePickPreviewResponse(preview);

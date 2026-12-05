@@ -347,6 +347,38 @@ describe('Pick\'em contest entry page', () => {
     expect(screen.queryByTestId('pick-em-submit')).not.toBeInTheDocument();
   });
 
+  it('in a ranked week, shows each ranked team\'s poll rank, marks a game with no ranked team as outside the slate with no pick to make, and says which games count', async () => {
+    const [monday, sunday, late] = week1Games({ 1: { inSlate: false } });
+    const ranked = { ...sunday, sides: sunday.sides.map((side) => ({ ...side, pollRank: side.team?.sportEventParticipantId === NFL_TEAMS.chiefs.sportEventParticipantId ? 4 : null })) };
+    primeMocks({ week: pickEmWeekFixture({ games: [monday, ranked, late], gameCount: 2, slate: { rankedTopN: 25, setAt: '2099-09-07T16:00:00.000Z' } }) });
+    renderPickEmEntry();
+
+    expect(await screen.findByTestId('pick-em-slate-set')).toHaveTextContent('This week counts the 2 games with a team in the poll\'s Top 25.');
+    expect(screen.getByTestId(`pick-em-game-1-2-rank-${NFL_TEAMS.chiefs.sportEventParticipantId}`)).toHaveTextContent('#4');
+    expect(screen.queryByTestId(`pick-em-game-1-2-rank-${NFL_TEAMS.bills.sportEventParticipantId}`)).not.toBeInTheDocument();
+    expect(screen.getByTestId('pick-em-game-1-1-not-in-slate')).toHaveTextContent('No Top 25 team');
+    expect(within(screen.getByTestId('pick-em-game-1-1')).queryAllByRole('button')).toHaveLength(0);
+    expect(within(screen.getByTestId('pick-em-game-1-2')).getAllByRole('button').length).toBeGreaterThan(0);
+  });
+
+  it('before a ranked week\'s poll comes out, says its games are set then and offers no game to pick', async () => {
+    primeMocks({ week: pickEmWeekFixture({ games: week1Games({ 1: { inSlate: false }, 2: { inSlate: false }, 3: { inSlate: false } }), gameCount: 0, slate: { rankedTopN: 25, setAt: null } }) });
+    renderPickEmEntry();
+
+    expect(await screen.findByTestId('pick-em-slate-waiting')).toHaveTextContent('This week\'s games are set when its poll comes out');
+    expect(within(screen.getByTestId('pick-em-games')).queryAllByRole('button')).toHaveLength(0);
+    expect(screen.queryByTestId('pick-em-game-1-1-not-in-slate')).not.toBeInTheDocument();
+  });
+
+  it('shows no poll ranks or slate line in a pool that picks every game', async () => {
+    primeMocks();
+    renderPickEmEntry();
+
+    await screen.findByTestId('pick-em-games');
+    expect(screen.queryByTestId('pick-em-slate-set')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('pick-em-slate-waiting')).not.toBeInTheDocument();
+  });
+
   it('marks a postponed game with the gold Postponed chip and keeps its pick changeable until its new kickoff', async () => {
     const postponed = week1Games({ 2: { status: 'POSTPONED', pick: weekPick(NFL_TEAMS.chiefs) } });
     primeMocks({ week: pickEmWeekFixture({ games: postponed }) });

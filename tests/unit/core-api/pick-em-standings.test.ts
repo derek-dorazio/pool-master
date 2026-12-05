@@ -35,6 +35,7 @@ import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
 import { fakeSquaresRepo } from '../../support/repo-fakes';
 import { testDomainEvents } from '../../support/domain-events';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
+import { pollRanksOf } from '../../support/poll-ranks';
 
 const T0 = new Date('2026-09-01T00:00:00.000Z');
 const WEEK_1 = new Date('2026-09-10T20:00:00.000Z');
@@ -182,6 +183,32 @@ describe('loadPickEmWeekStandings', () => {
       ['Alice', 2, 40, '1'],
       ['Bob', 2, 50, '2'],
       ['Cara', 1, 41, '3'],
+    ]);
+  });
+});
+
+describe('loadPickEmWeekStandings — a ranked pick\'em (#2165)', () => {
+  it('scores and counts only the week\'s slate, the games with a team in the poll\'s top N, and still takes the tiebreaker total from the week\'s last game outside it', async () => {
+    const context = setup();
+    const { g1, g2 } = context.week1Games;
+    context.playWeek1();
+    const poll = {
+      seasonSlotId: expectDefined(g1.slot.seasonSlotId),
+      setAt: T0,
+      ranks: new Map([[expectDefined(homeAwayOf(g1).homeSportEventParticipantId ?? undefined), 5], [expectDefined(homeAwayOf(g2).awaySportEventParticipantId ?? undefined), 25]]),
+    };
+    const week = await loadPickEmWeekStandings(context.world.contestServiceDeps({
+      predictions: context.games.predictionRepo(),
+      matches: context.games.matchRepo(),
+      polls: pollRanksOf([poll]),
+    }), context.contest, context.week1Slot(), expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.STRAIGHT_UP, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1, tiebreaker: GAME_TOTAL_TIEBREAKER, rankedTopN: 25 });
+
+    // Monday's game 3 has no ranked team: Alice's and Bob's picks on it count for nothing.
+    expect(week).toMatchObject({ gameCount: 2, tiebreakerTotalPoints: 41, slotCancelled: false });
+    expect(week.entries.map((standing) => [standing.entry.name, standing.score.points, standing.displayPosition])).toEqual([
+      ['Bob', 2, '1'],
+      ['Cara', 1, '2'],
+      ['Alice', 1, '3'],
     ]);
   });
 });

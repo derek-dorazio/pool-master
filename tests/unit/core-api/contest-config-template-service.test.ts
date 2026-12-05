@@ -4,10 +4,11 @@
  */
 import type { ContestConfigTemplateRepository } from '@poolmaster/shared/db';
 import type { ContestConfigTemplate, ContestTemplateSlot } from '@poolmaster/shared/domain';
-import { LeaguePhase, MatchFormat, ContestType, SlotKind, ScoringDefinition, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { LeaguePhase, MatchFormat, ContestType, PickEmMode, SlotKind, ScoringDefinition, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import {
   ContestConfigTemplateCoverageError,
   ContestConfigTemplateNotFoundError,
+  ContestConfigTemplateRankedTopNError,
   ContestConfigTemplateRulesMismatchError,
   ContestConfigTemplateScoringMismatchError,
   ContestConfigTemplateService,
@@ -370,5 +371,37 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
         expect(store.get('draw')?.scoring).toEqual(draw().scoring);
       });
     });
+  });
+});
+
+describe('ContestConfigTemplateService ranked pick\'em top N (#2165)', () => {
+  const pickEm = (sportLeagueId: string) => template({
+    id: `${sportLeagueId}-pick-em`, sportLeagueId, contestType: ContestType.PICK_EM, rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
+  });
+  const ranked = (rankedTopN: number) => ({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN, maxEntriesPerSquad: null } as const);
+
+  it('lists each template with its own league\'s top N bound: the poll size where the league has a poll, none where it has not', async () => {
+    const { service } = templateStore([pickEm('ncaaf'), pickEm('nfl')], {}, undefined, { ncaaf: 25 });
+
+    const listed = await service.listTemplates({});
+
+    expect(listed.map((row) => [row.sportLeagueId, row.rulesLimits.rankedTopNMax])).toEqual([['ncaaf', 25], ['nfl', null]]);
+  });
+
+  it('stores a top N within the league\'s poll size', async () => {
+    const { store, service } = templateStore([pickEm('ncaaf')], {}, undefined, { ncaaf: 25 });
+
+    await service.updateTemplate('ncaaf-pick-em', { configuration: ranked(25) });
+
+    expect(store.get('ncaaf-pick-em')?.rules).toEqual({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: 25 });
+  });
+
+  it('refuses a top N on a league with no poll, or above its poll size, with 422 PICK_EM_RANKED_TOP_N_UNAVAILABLE, and stores nothing', async () => {
+    const { store, service } = templateStore([pickEm('ncaaf'), pickEm('nfl')], {}, undefined, { ncaaf: 25 });
+
+    await expect(service.updateTemplate('nfl-pick-em', { configuration: ranked(10) })).rejects.toBeInstanceOf(ContestConfigTemplateRankedTopNError);
+    await expect(service.updateTemplate('ncaaf-pick-em', { configuration: ranked(26) })).rejects.toMatchObject({ code: 'PICK_EM_RANKED_TOP_N_UNAVAILABLE' });
+    expect(store.get('nfl-pick-em')?.rules).toEqual(pickEm('nfl').rules);
+    expect(store.get('ncaaf-pick-em')?.rules).toEqual(pickEm('ncaaf').rules);
   });
 });

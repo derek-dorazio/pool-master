@@ -70,6 +70,11 @@ describe('formatContestRules — the other contest types', () => {
     expect(formatContestRules(rules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }), 0, golfer, null, null)).toBe('Pick the winner of every game.');
   });
 
+  it('reads a ranked pick\'em as counting only the week\'s games with a team in its poll\'s top N, set when the poll comes out', () => {
+    expect(formatContestRules(rules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: 25 }), 0, golfer, null, null))
+      .toBe('Pick the winner of every game. Each week counts only the games with a team ranked in the top 25 of that week’s poll. The week’s games are set when its poll comes out.');
+  });
+
   it('reads a bracket as the whole bracket filled in before the first game', () => {
     expect(formatContestRules(rules({ contestType: ContestType.BRACKET }), 0, golfer, null, null)).toBe('Fill in the whole bracket before the first game: pick the winner of every game, all the way to the final.');
   });

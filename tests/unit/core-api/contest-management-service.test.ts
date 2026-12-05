@@ -2712,6 +2712,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     gamesWithoutSpreadCount?: number;
     sport?: Sport;
     playsMatches?: boolean;
+    pollRankCount?: number;
   }) {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
@@ -2726,7 +2727,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
-      polls: pollRankCounts(),
+      polls: pollRankCounts(options.pollRankCount === undefined ? {} : { [PGA_TOUR_LEAGUE_ID]: options.pollRankCount }),
       contests: contestCoreRepo,
       configTemplates: templateRepo,
       configurations: contestConfigurationRepo,
@@ -2785,7 +2786,33 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ contestType: ContestType.PICK_EM }), PLATINUM_SEASON_LIMIT);
   });
 
-  it('creates a PREDICTION pick\'em contest on an event with games, storing only its contest type and mode', async () => {
+  it('stores a ranked pick\'em\'s top N when the league\'s weekly poll ranks at least that many teams', async () => {
+    const { contestConfigurationRepo, service } = pickEmService({ gameCount: 3, pollRankCount: 25 });
+
+    await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: { ...pickEmRules, rankedTopN: 25 } }));
+
+    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: 25 },
+    }), null);
+  });
+
+  it('refuses a ranked pick\'em on a league whose feed sends no weekly poll with 422 PICK_EM_RANKED_TOP_N_UNAVAILABLE, writing nothing', async () => {
+    const { contestCoreRepo, service } = pickEmService({ gameCount: 3 });
+
+    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: { ...pickEmRules, rankedTopN: 25 } })))
+      .rejects.toMatchObject({ code: 'PICK_EM_RANKED_TOP_N_UNAVAILABLE', statusCode: 422 });
+    expect(contestCoreRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a ranked pick\'em whose top N is more than the teams the league\'s poll ranks with 422 PICK_EM_RANKED_TOP_N_UNAVAILABLE', async () => {
+    const { contestCoreRepo, service } = pickEmService({ gameCount: 3, pollRankCount: 25 });
+
+    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: { ...pickEmRules, rankedTopN: 26 } })))
+      .rejects.toMatchObject({ code: 'PICK_EM_RANKED_TOP_N_UNAVAILABLE', statusCode: 422 });
+    expect(contestCoreRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('creates a PREDICTION pick\'em contest on an event with games, storing its contest type, mode and no top N', async () => {
     const { contestCoreRepo, contestConfigurationRepo, service } = pickEmService({ gameCount: 3 });
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest());
@@ -2794,7 +2821,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       contestType: ContestType.PICK_EM,
     }), PLATINUM_SEASON_LIMIT);
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE },
+      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null },
     }), null);
   });
 
@@ -2822,7 +2849,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
 
     expect(reader.countGamesWithoutSpread).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111');
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE },
+      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null },
       scoring: PICK_EM_ATS_SCORING,
     }), null);
   });

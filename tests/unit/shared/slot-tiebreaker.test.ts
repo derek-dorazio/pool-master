@@ -1,4 +1,4 @@
-import { MatchStatus, chooseSlotTiebreakerGame, hasTiebreakerGameStarted, type SlotTiebreakerCandidate } from '@poolmaster/shared/domain';
+import { MatchStatus, chooseSlotTiebreakerGame, hasTiebreakerGameStarted, slotTiebreakerCandidates, SlotPollStatus, type SlotTiebreakerCandidate } from '@poolmaster/shared/domain';
 
 const game = (id: string, scheduledDate: string | null, overrides: Partial<SlotTiebreakerCandidate> = {}): SlotTiebreakerCandidate => ({
   id,
@@ -80,5 +80,22 @@ describe('hasTiebreakerGameStarted', () => {
   it('is true for a postponed game whose first start has passed, until its new start is written, and false once it is', () => {
     expect(hasTiebreakerGameStarted(game('a', '2027-01-10T19:00:00Z', { status: MatchStatus.POSTPONED }), now)).toBe(true);
     expect(hasTiebreakerGameStarted(game('a', '2027-01-12T01:15:00Z', { status: MatchStatus.POSTPONED }), now)).toBe(false);
+  });
+});
+
+describe('slotTiebreakerCandidates', () => {
+  const ranked = { id: 'ranked', ranked: true };
+  const unranked = { id: 'unranked', ranked: false };
+
+  it('offers every game of a slot that takes no poll', () => {
+    expect(slotTiebreakerCandidates(SlotPollStatus.NOT_POLLED, [ranked, unranked])).toEqual([ranked, unranked]);
+  });
+
+  it('offers no game while a polled week waits for its poll, so the choice is not made and then switched', () => {
+    expect(slotTiebreakerCandidates(SlotPollStatus.AWAITED, [ranked, unranked])).toEqual([]);
+  });
+
+  it('offers only games with a ranked team once the week\'s poll is set', () => {
+    expect(slotTiebreakerCandidates(SlotPollStatus.SET, [ranked, unranked])).toEqual([ranked]);
   });
 });

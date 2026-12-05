@@ -254,6 +254,21 @@ describe('EntryReceipts', () => {
     expect(text).toContain('- Fulham at Everton: Everton');
   });
 
+  it('lists only a ranked pick\'em\'s slate games, leaving off a game outside the week\'s slate', async () => {
+    const { contest, event, entry, owners } = await entryIn(ContestType.PICK_EM, { name: 'Week 3', sport: Sport.FOOTBALL, startDate: KICKOFF });
+
+    await submitted(view({ contestId: contest.id, entryId: entry.id, sportEventId: event.id }, {
+      games: [
+        game({ id: 'game-1', away: 'Navy', home: 'Tulane', picked: 'Navy', inSlate: false }),
+        game({ id: 'game-2', away: 'Auburn', home: 'Alabama', picked: 'Alabama', matchNumber: 2 }),
+      ],
+    }));
+
+    const text = textTo(owners[0].id);
+    expect(text).not.toContain('Navy at Tulane');
+    expect(text).toContain('- Auburn at Alabama: Alabama');
+  });
+
   it('reads a neutral-site game as "vs", a team not yet known as To be decided, a pick on a game with no line by the team alone, and a tiebreaker on no listed game by its total', async () => {
     const { contest, event, entry, owners } = await entryIn(ContestType.PICK_EM, { name: 'Week 1', sport: Sport.FOOTBALL, startDate: KICKOFF });
     const neutral = game({ id: 'game-1', away: 'Bills', home: 'Chiefs', picked: 'Chiefs', neutral: true });

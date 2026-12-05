@@ -15,6 +15,7 @@ import { createContestConfigTemplateHandlers } from '../../../packages/core-api/
 import {
   ContestConfigTemplateNotFoundError,
   ContestConfigTemplateRulesMismatchError,
+  ContestConfigTemplateRankedTopNError,
   ContestConfigTemplateScoringMismatchError,
   type ContestConfigTemplateService,
 } from '../../../packages/core-api/src/modules/contest-config-templates/service';
@@ -219,6 +220,7 @@ describe('contest config template handlers', () => {
     ['a missing template with 404 CONTEST_CONFIG_TEMPLATE_NOT_FOUND', new ContestConfigTemplateNotFoundError('t1'), 404, 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND'],
     ['rules of another contest type with 422 CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH', new ContestConfigTemplateRulesMismatchError('TIERED', 'DRAFT'), 422, 'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH'],
     ['scoring settings of another definition with 422 CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH', new ContestConfigTemplateScoringMismatchError('KNOCKOUT_ROUND_POINTS', 'FINISH_POSITION_POINTS'), 422, 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH'],
+    ['a ranked top N its league\'s poll cannot take with 422 PICK_EM_RANKED_TOP_N_UNAVAILABLE', new ContestConfigTemplateRankedTopNError(25), 422, 'PICK_EM_RANKED_TOP_N_UNAVAILABLE'],
   ])('answers an update of %s', async (_label, error, status, code) => {
     const handlers = createContestConfigTemplateHandlers({ updateTemplate: () => Promise.reject(error) } as unknown as ContestConfigTemplateService, new ReadCache(60_000));
 
@@ -308,7 +310,7 @@ describe('selection handlers', () => {
     picks: [],
   };
   const pickResult = { contestId: 'c1', entryId: 'e1', sportEventId: 'ev1', entryStatus: 'DRAFT', picks: [], lineupSummary: null };
-  const gamePicks = { submittedAt: null, games: [] };
+  const gamePicks = { submittedAt: null, games: [], slate: null };
   const service = {
     getSelectionState: jest.fn((..._args: unknown[]) => Promise.resolve(view)),
     selectPick: jest.fn((..._args: unknown[]) => Promise.resolve(pickResult)),

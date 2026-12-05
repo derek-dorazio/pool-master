@@ -91,6 +91,22 @@ describe('SlotTiebreakerService.refresh', () => {
   });
 });
 
+describe('SlotTiebreakerService.refresh on a polled week (#2165)', () => {
+  it('chooses no game while the week\'s poll is awaited, so it never chooses one and switches when the poll arrives', async () => {
+    const { service, saved } = setup([slot({ pollStatus: SlotPollStatus.AWAITED })]);
+
+    expect(await service.refresh(EVENT_ID)).toEqual({ changedCount: 0, replacedCount: 0 });
+    expect(saved).toEqual([]);
+  });
+
+  it('chooses the latest game with a ranked team once the poll is set, passing over a later unranked game', async () => {
+    const { service, saved } = setup([slot({ pollStatus: SlotPollStatus.SET, games: [game('g-1', EARLY, { ranked: true }), game('g-2', LATE)] })]);
+
+    expect(await service.refresh(EVENT_ID)).toEqual({ changedCount: 1, replacedCount: 0 });
+    expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-1', chosen: null }]);
+  });
+});
+
 describe('SlotTiebreakerService, telling the entries that guessed a replaced game', () => {
   it('tells each slot whose game the rule replaced by another, with the new game and its start, in the same write', async () => {
     const { service, saved, notice } = setup([
