@@ -337,11 +337,6 @@ interface WeekChange {
 type GameRules = PickEmContestRules | BracketContestRules | SurvivorContestRules;
 
 /**
- * Whether a saved week's picks count against the spread (#720, #2018): a pick'em's settings say;
- * a bracket's and a survivor's picks are straight up. A pick'em with no pick'em settings breaks
- * the invariant every migration and write keeps, as `loadPickEmScoring` refuses it.
- */
-/**
  * What a survivor week's season is read against that its entry's picks do not change (#1326):
  * the contest's weeks, the week's own slot, its field, the lives an entry has, and, when teams
  * may be picked again, how many teams the contest's events hold. Read once per request.
@@ -390,6 +385,11 @@ function seasonOf(frame: SeasonFrame, entry: Pick<ContestEntry, 'id' | 'slots'>,
   };
 }
 
+/**
+ * Whether a saved week's picks count against the spread (#720, #2018): a pick'em's settings say;
+ * a bracket's and a survivor's picks are straight up. A pick'em with no pick'em settings breaks
+ * the invariant every migration and write keeps, as `loadPickEmScoring` refuses it.
+ */
 function weekPickBasis(contestId: string, rules: GameRules, scoring: ContestScoring | null): GamePickBasis {
   if (rules.contestType !== ContestType.PICK_EM) return GamePickBasis.STRAIGHT_UP;
   if (scoring === null || !isPickEmScoring(scoring)) throw new PickEmRulesMissingError(contestId);
