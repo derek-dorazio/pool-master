@@ -44,7 +44,7 @@ import {
 } from '../../mappers';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportLeagueOverviewService } from '../sport-catalog/sport-league-overview';
-import type { NextSeasonService } from '../sport-catalog/next-season-service';
+import type { SeasonAdminService } from '../sport-catalog/season-admin-service';
 import { sportContestTypesOf, type SportLeagueService } from '../sport-catalog/sport-league-service';
 
 type SportLeagueParams = { Params: { sportLeagueId: string } };
@@ -58,7 +58,7 @@ export function buildSportLeagueHandlers(
   lists: ReadCache<SportLeagueListResponse>,
   overviews: SportLeagueOverviewService,
   page: SportLeaguePageService,
-  nextSeasons: NextSeasonService,
+  seasonAdmin: SeasonAdminService,
 ) {
   const notFound = (reply: FastifyReply, sportLeagueId: string) => sendError(reply, 404, 'SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
   return {
@@ -110,7 +110,7 @@ export function buildSportLeagueHandlers(
     },
 
     getNextSeasonProposal: async (request: FastifyRequest<SportLeagueParams>): Promise<NextSportLeagueSeasonProposalResponse> => {
-      const proposal = await nextSeasons.propose(request.params.sportLeagueId);
+      const proposal = await seasonAdmin.propose(request.params.sportLeagueId);
       return {
         previousName: proposal.previousName,
         previousProviderSeasonId: proposal.previousProviderSeasonId,
@@ -122,7 +122,7 @@ export function buildSportLeagueHandlers(
 
     createSeason: async (request: FastifyRequest<SportLeagueParams & { Body: CreateSportLeagueSeasonRequest }>, reply: FastifyReply) => {
       const { startsAt, endsAt, ...facts } = request.body;
-      const sportLeagueSeasonId = await nextSeasons.create(
+      const sportLeagueSeasonId = await seasonAdmin.create(
         request.params.sportLeagueId,
         { ...facts, startsAt: new Date(startsAt), endsAt: new Date(endsAt) },
         requireAuthUser(request).userId,
@@ -134,7 +134,7 @@ export function buildSportLeagueHandlers(
       request: FastifyRequest<{ Params: { sportLeagueId: string; sportLeagueSeasonId: string }; Body: AddSportLeagueSeasonProviderIdRequest }>,
       reply: FastifyReply,
     ) => {
-      const sportLeagueSeasonProviderMappingId = await nextSeasons.addProviderSeasonId(
+      const sportLeagueSeasonProviderMappingId = await seasonAdmin.addProviderSeasonId(
         request.params.sportLeagueId,
         request.params.sportLeagueSeasonId,
         request.body,

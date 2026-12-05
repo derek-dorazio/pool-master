@@ -1,6 +1,6 @@
 import type { NextSeasonCreate, NextSeasonFacts, NextSeasonFactsSeason, SeasonProviderIdAdd, SeasonProviderIdAddOutcome, SeasonProviderIdFacts, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
-import { NextSeasonService, type NextSeasonInput } from '../../../packages/core-api/src/modules/sport-catalog/next-season-service';
+import { SeasonAdminService, type NextSeasonInput } from '../../../packages/core-api/src/modules/sport-catalog/season-admin-service';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events/domain-event';
 import { SportCatalogError } from '../../../packages/core-api/src/modules/sport-catalog/errors';
 
@@ -54,7 +54,7 @@ function build(options: { seasons?: NextSeasonFactsSeason[]; selectedProviderMap
   const job = { type: 'SYNC_LEAGUE_EVENTS' };
   const domainEvents = { collect: jest.fn(async () => ({ jobs: [job], queued })) };
   const logger = { info: jest.fn() } as unknown as FastifyBaseLogger;
-  const service = new NextSeasonService({
+  const service = new SeasonAdminService({
     seasons: repo,
     domainEvents: domainEvents as never,
     logger,
@@ -88,7 +88,7 @@ async function refusal(promise: Promise<unknown>): Promise<{ code: string; statu
   return { code, statusCode };
 }
 
-describe('NextSeasonService.propose', () => {
+describe('SeasonAdminService.propose', () => {
   it('moves the latest Season\'s championship year and dates on by the gap between the last two (4 for a World Cup), and shows its name and provider id only for reference', async () => {
     const { service } = build();
 
@@ -120,7 +120,7 @@ describe('NextSeasonService.propose', () => {
   });
 });
 
-describe('NextSeasonService.create', () => {
+describe('SeasonAdminService.create', () => {
   it('writes the entered Season at the selected mapping with its events sync in the same write, wakes the sync only after it, and logs the admin who added it', async () => {
     const { service, writes, domainEvents, queued, job, logger, repo } = build();
 
@@ -187,7 +187,7 @@ describe('NextSeasonService.create', () => {
   });
 });
 
-describe('NextSeasonService.addProviderSeasonId (#2596)', () => {
+describe('SeasonAdminService.addProviderSeasonId (#2596)', () => {
   it('writes the entered id at the league\'s mapping to that provider league and logs the admin', async () => {
     const { service, idWrites, logger } = build();
 

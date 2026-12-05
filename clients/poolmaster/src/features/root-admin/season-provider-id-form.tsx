@@ -61,7 +61,7 @@ export function SeasonProviderIdForm({ season, sportLeagueId }: { season: SportL
       <div className="grid gap-4 sm:grid-cols-2">
         <FormField
           error={form.formState.errors.providerLeagueId?.message}
-          help="Another provider league the league is mapped to with no id for this Season yet. Switching to it waits until the id is entered."
+          help="Another provider league the league is mapped to with no id for this Season yet. Switching to it waits until the id is entered and re-mapping is run again from the league's settings."
           label="Provider league"
         >
           <Select data-testid="root-admin-season-provider-id-league" {...form.register('providerLeagueId')}>

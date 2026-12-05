@@ -27,7 +27,7 @@ import type { SportDataProviderLookup } from '../sport-catalog/sport-league-serv
 import { PrismaSportLeaguePageReader } from '../../adapters/prisma-sport-league-page-reader';
 import { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
-import { NextSeasonService } from '../sport-catalog/next-season-service';
+import { SeasonAdminService } from '../sport-catalog/season-admin-service';
 import type { DomainEvents } from '../domain-events/domain-events';
 
 const TAGS = ['Sport leagues'];
@@ -69,12 +69,12 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     reader: new PrismaSportLeaguePageReader(getAppPrisma(fastify)),
     webhookProviderIds: opts.webhookProviderIds,
   });
-  const nextSeasons = new NextSeasonService({
+  const seasonAdmin = new SeasonAdminService({
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma(fastify)),
     domainEvents: opts.domainEvents,
     logger: fastify.log,
   });
-  const handler = buildSportLeagueHandlers(sportLeagues, lists, overviews, page, nextSeasons);
+  const handler = buildSportLeagueHandlers(sportLeagues, lists, overviews, page, seasonAdmin);
   const write = { onRequest: requireRootAdmin };
 
   // A ranking write changes the participants every event of the sport league shows on its field

@@ -1,4 +1,7 @@
 /**
+ * A root admin's writes to a sport league's Seasons: adding its next Season (#1995), and entering
+ * a Season's id at another provider league of the league (#2596).
+ *
  * A root admin adds a sport league's next Season (#1995), so a new year never waits on a
  * migration. The admin enters the Season's real-world facts (its name, championship year, dates
  * and the provider's id for it); everything else is copied from the league's definitions in one
@@ -15,7 +18,7 @@ import type { DomainEvents } from '../domain-events/domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
 import { SportCatalogError } from './errors';
 
-export interface NextSeasonServiceDeps {
+export interface SeasonAdminServiceDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFacts' | 'createNextSeason' | 'findSeasonProviderIdFacts' | 'addSeasonProviderId'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
   now?: () => Date;
@@ -49,8 +52,8 @@ function yearsLater(at: Date, years: number): Date {
   return moved;
 }
 
-export class NextSeasonService {
-  constructor(private readonly deps: NextSeasonServiceDeps) {}
+export class SeasonAdminService {
+  constructor(private readonly deps: SeasonAdminServiceDeps) {}
 
   /** 404 SPORT_LEAGUE_NOT_FOUND. With fewer than two Seasons there is no gap, so nothing is proposed. */
   async propose(sportLeagueId: string): Promise<NextSeasonProposal> {
