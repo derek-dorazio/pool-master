@@ -137,13 +137,12 @@ describe('the orders Derek settled (#1841)', () => {
 /**
  * Where a database enum's declaration order (what an SQL ORDER BY uses) differs from the shared
  * enum's order, no read sorts by it in SQL: the read sorts in code with `compareByEnumOrder`.
+ * The list lives in scripts/enums-sorted-in-code.json, which `rules:check:enum-sorted-in-code`
+ * reads to refuse an orderBy on those columns.
  */
-const SORTED_IN_CODE: Readonly<Partial<Record<string, string>>> = {
-  ParticipantStatus: 'no read orders by participant status',
-  MatchStatus: 'no read orders by match status',
-  ValuationSource: 'no read orders by valuation source',
-  EmailMessageStatus: 'no read orders by email status',
-};
+const SORTED_IN_CODE = JSON.parse(
+  readFileSync(join(__dirname, '../../../scripts/enums-sorted-in-code.json'), 'utf8'),
+) as Readonly<Partial<Record<string, { prismaEnum: string; reason: string }>>>;
 
 /** A shared enum's name in schema.prisma, where it differs from both `X` and `PrismaX`. */
 const PRISMA_NAME: Readonly<Record<string, string>> = {
@@ -183,11 +182,18 @@ describe('database enums declare their values in the shared order', () => {
     const inDatabase = database.get(prismaName) ?? [];
 
     expect([...inDatabase].sort()).toEqual([...inShared].sort());
-    if (SORTED_IN_CODE[name] === undefined) {
+    const sortedInCode = SORTED_IN_CODE[name];
+    if (sortedInCode === undefined) {
       expect(inDatabase).toEqual(inShared);
     } else {
       expect(inDatabase).not.toEqual(inShared);
+      expect(sortedInCode.prismaEnum).toBe(prismaName);
     }
+  });
+
+  it('lists as sorted in code only enums it pairs, so the scanner reads no stale entry', () => {
+    const paired = new Set(pairs.map(({ name }) => name));
+    expect(Object.keys(SORTED_IN_CODE).filter((name) => !name.startsWith('$') && !paired.has(name))).toEqual([]);
   });
 
   it('pairs most explicit enums with their database enum', () => {
