@@ -1039,8 +1039,25 @@ export interface SportLeagueSeasonRepository {
   findCompetitionsAwaitingFirstGame(sportLeagueId: string, sportLeagueProviderMappingId: string): Promise<FirstGameCompetition[]>;
   /** Writes a Season competition's first game, once: false when one was already written. */
   recordFirstGame(sportLeagueSeasonCompetitionId: string, firstGameAt: Date): Promise<boolean>;
-  /** Every league's current Season and its Seasons, in a fixed number of reads however many leagues. */
-  findCurrentSeasonFacts(): Promise<SportLeagueCurrentSeasonFacts[]>;
+  /**
+   * Every league's current Season and its Seasons, in a fixed number of reads however many leagues;
+   * only `sportLeagueId`'s when one is named.
+   */
+  findCurrentSeasonFacts(sportLeagueId?: string): Promise<SportLeagueCurrentSeasonFacts[]>;
+  /**
+   * What a root admin's next Season (#1995) is checked and proposed from: the league's selected
+   * provider mapping and its Seasons, latest first, each with its id at that mapping. Null for an
+   * unknown league. A fixed number of reads.
+   */
+  findNextSeasonFacts(sportLeagueId: string): Promise<NextSeasonFacts | null>;
+  /**
+   * Adds a league's next Season (#1995) in one transaction: the Season, its id at the selected
+   * provider mapping, a phase per phase definition, a competition per competition definition, a
+   * Season slot per slot definition the mapping does not place by NAME_PATTERN (the sync makes
+   * those on a name match), their bracket seats and play-in links, the league's new current
+   * Season when it moved, and `jobs`. A fixed number of statements however many definitions.
+   */
+  createNextSeason(input: NextSeasonCreate, jobs: readonly BackgroundJobRequest[]): Promise<NextSeasonCreateOutcome>;
   /** Points each league named at its new current Season, in one transaction. */
   setCurrentSeasons(changes: ReadonlyArray<{ sportLeagueId: string; currentSeasonId: string | null }>): Promise<void>;
   /** One Season slot with its Season and the event on it, or null for an unknown id (#2004). */
@@ -1236,6 +1253,43 @@ export type TestSlotCreateResult =
   | { outcome: 'DEFINITION_NOT_FOUND' }
   | { outcome: 'COMPETITION_NOT_IN_SEASON' }
   | { outcome: 'LABEL_TAKEN' };
+
+/** One Season of a league as its next Season's checks and proposal read it (#1995). */
+export interface NextSeasonFactsSeason {
+  id: string;
+  name: string;
+  championshipYear: number;
+  startsAt: Date;
+  endsAt: Date;
+  /** Its id at the league's selected provider mapping; null when it has none there. */
+  providerSeasonId: string | null;
+}
+
+export interface NextSeasonFacts {
+  sportLeagueId: string;
+  sportLeagueName: string;
+  /** Null for a league with no feed, which takes no Season. */
+  selectedProviderMappingId: string | null;
+  /** Latest first, by start. */
+  seasons: NextSeasonFactsSeason[];
+}
+
+export interface NextSeasonCreate {
+  /** The new Season's id, chosen before the write so its follow-up jobs can name it. */
+  id: string;
+  sportLeagueId: string;
+  sportLeagueProviderMappingId: string;
+  name: string;
+  championshipYear: number;
+  startsAt: Date;
+  endsAt: Date;
+  providerSeasonId: string;
+  /** The league's current Season after the write, when it moves; undefined leaves it. */
+  currentSeasonId?: string;
+}
+
+/** CONFLICT: a Season written meanwhile took its championship year or provider id. */
+export type NextSeasonCreateOutcome = 'CREATED' | 'CONFLICT';
 
 /** A Season slot as an event create reads it: where it is, and the event already on it. */
 export interface SeasonSlotWithEvent {

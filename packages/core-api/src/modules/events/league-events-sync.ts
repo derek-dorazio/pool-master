@@ -11,7 +11,8 @@
  * and the events already linked keep their provider's name, venue and dates
  * (`SportEventService.keepProviderEventsCurrent`, ADR 0011). Nothing works out a season from
  * today's date: when the league's last Season mapped to its provider has ended and no later one is
- * mapped, the job raises one SEASON_MISSING ERROR finding, since Seasons are added by migration.
+ * mapped, the job raises one SEASON_MISSING ERROR finding, which resolves once a root admin (#1995)
+ * or a migration adds the next Season.
  *
  * Each try records one EVENTS sync run: IN_PROGRESS with its progress while it runs, then
  * COMPLETED with the events it created, updated and skipped, or FAILED with why. A league the
@@ -166,7 +167,7 @@ export class LeagueEventsSync {
     if (selected === null) throw new PermanentBackgroundJobError(`No provider syncs ${sportLeague.name}'s events any more`);
     const leagueSeasons = await this.options.seasons.findForSync(sportLeague.id, selected.id);
     const seasons = this.seasonsToRead(sportLeague, leagueSeasons, payload.sportLeagueSeasonId);
-    await this.raiseSeasonMissing(sportLeague, selected.providerId, leagueSeasons);
+    await this.checkSeasonMissing(sportLeague, selected.providerId, leagueSeasons);
 
     // A try whose job another task has claimed stops before it records a run of its own.
     if (!await context.renewLease()) throw new Error(`Another try took over ${sportLeague.name}'s events sync`);
@@ -302,11 +303,15 @@ export class LeagueEventsSync {
 
   /**
    * One SEASON_MISSING ERROR per league and Provider when the last of its Seasons the provider has
-   * an id for has ended: nothing of the next Season syncs until a migration adds it.
+   * an id for has ended: nothing of the next Season syncs until a root admin adds it (#1995) or a
+   * migration does. Once a mapped Season runs past now again, the league's open one resolves.
    */
-  private async raiseSeasonMissing(sportLeague: SportLeague, providerId: string, seasons: readonly SyncableSportLeagueSeason[]): Promise<void> {
+  private async checkSeasonMissing(sportLeague: SportLeague, providerId: string, seasons: readonly SyncableSportLeagueSeason[]): Promise<void> {
     const lastMapped = seasons.filter((season) => season.providerSeasonId !== null).at(-1);
-    if (lastMapped !== undefined && lastMapped.endsAt >= this.now()) return;
+    if (lastMapped !== undefined && lastMapped.endsAt >= this.now()) {
+      await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: sportLeague.id });
+      return;
+    }
     this.options.logger?.warn({
       action: 'events.leagueSync.seasonMissing',
       data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerId, lastMappedSeasonId: lastMapped?.id ?? null },

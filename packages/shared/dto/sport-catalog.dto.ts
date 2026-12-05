@@ -514,6 +514,29 @@ const CreateTestSlotRequestSchema = z.object({
 }).describe('A labelled test slot for the league\'s current Season (QA only): the sync never reads or writes it, and a test event is made on it. 422 SPORT_LEAGUE_HAS_NO_SEASON for a league with no current Season.');
 export type CreateTestSlotRequest = z.infer<typeof CreateTestSlotRequestSchema>;
 
+const CreateSportLeagueSeasonRequestSchema = z.object({
+  name: z.string().trim().min(1).max(32).describe('What screens call it ("2028-29", "2028"), as the league names it: typed by the admin, never built from another Season\'s.'),
+  championshipYear: z.number().int().min(1900).max(2999).describe('The year it is named for (its title year, the later year of a season over New Year): 422 SEASON_NOT_AFTER_LATEST unless after the latest Season\'s.'),
+  startsAt: DateTimeSchema.describe('When it starts: 422 SEASON_NOT_AFTER_LATEST unless after the latest Season\'s start.'),
+  endsAt: DateTimeSchema.describe('When it ends: 422 SEASON_DATES_INVALID unless after startsAt.'),
+  providerSeasonId: z.string().trim().min(1).max(64).describe('The selected provider\'s id for the Season, as its feed names it: 409 PROVIDER_SEASON_ID_TAKEN when another Season has it.'),
+}).describe('A root admin adds the league\'s next Season (#1995). Its phases, competitions, slots, bracket seats and play-in links are copied from the league\'s definitions.');
+export type CreateSportLeagueSeasonRequest = z.infer<typeof CreateSportLeagueSeasonRequestSchema>;
+
+const NextSportLeagueSeasonProposalResponseSchema = z.object({
+  previousName: z.string().nullable().describe('The latest Season\'s name, for reference; null when it has none. The admin types the new name.'),
+  previousProviderSeasonId: z.string().nullable().describe('The latest Season\'s id at the selected provider, for reference; null when it has none.'),
+  championshipYear: z.number().int().nullable().describe('The latest Season\'s championship year moved on by the gap between the last two Seasons; null with fewer than two Seasons.'),
+  startsAt: DateTimeSchema.nullable().describe('The latest Season\'s start moved on by the same number of years; null with fewer than two Seasons.'),
+  endsAt: DateTimeSchema.nullable().describe('The latest Season\'s end moved on by the same number of years; null with fewer than two Seasons.'),
+}).describe('What the next Season\'s form starts from (#1995): a prefill the admin checks against the league\'s published schedule and confirms, never a value written unconfirmed.');
+export type NextSportLeagueSeasonProposalResponse = z.infer<typeof NextSportLeagueSeasonProposalResponseSchema>;
+
+const CreatedSportLeagueSeasonResponseSchema = z.object({
+  sportLeagueSeasonId: z.uuid().describe('The new Season; listSportLeagueSeasons lists it with its phases, competitions and slots.'),
+}).describe('The Season a root admin added (#1995).');
+export type CreatedSportLeagueSeasonResponse = z.infer<typeof CreatedSportLeagueSeasonResponseSchema>;
+
 const SetSeasonSlotStatusRequestSchema = z.object({
   toStatus: z.enum(SeasonSlotStatus).describe('One of the slot\'s allowedStatusMoves: IN_PROGRESS to start it, COMPLETED to complete it, CANCELLED to cancel it.'),
 }).describe('A root admin sets a slot\'s status by hand (#2013).');
@@ -669,6 +692,9 @@ registerSchema('SeasonSlotWindowResponse', SeasonSlotWindowResponseSchema);
 registerSchema('SportLeagueSeasonSlotDto', SportLeagueSeasonSlotDtoSchema);
 registerSchema('SportLeagueSeasonCompetitionSlotDto', SportLeagueSeasonCompetitionSlotDtoSchema);
 registerSchema('CreateTestSlotRequest', CreateTestSlotRequestSchema);
+registerSchema('CreateSportLeagueSeasonRequest', CreateSportLeagueSeasonRequestSchema);
+registerSchema('NextSportLeagueSeasonProposalResponse', NextSportLeagueSeasonProposalResponseSchema);
+registerSchema('CreatedSportLeagueSeasonResponse', CreatedSportLeagueSeasonResponseSchema);
 registerSchema('SportLeagueSeasonSlotResponse', SportLeagueSeasonSlotResponseSchema);
 registerSchema('SetSeasonSlotStatusRequest', SetSeasonSlotStatusRequestSchema);
 registerSchema('SportLeagueSeasonCompetitionDto', SportLeagueSeasonCompetitionDtoSchema);
