@@ -170,7 +170,7 @@ describe('cup mappers', () => {
       isShown: true,
       isOver: true,
       expectedCrowningAt: null,
-      expectedCrowningEventName: null,
+      expectedCrowningEvent: null,
       isRecentlyCrowned: true,
       standings: [{ squadId: 'squad-eagles', pointsAfter: [100, 250], trophy: CupTrophy.CHAMPION, movement: 1 }],
     });
@@ -201,10 +201,10 @@ describe('cup mappers', () => {
       cup: { ...pgaCup, status: CupStatus.OPEN, crownedAt: null },
       isOver: false,
       isRecentlyCrowned: false,
-      expectedCrowning: { at: new Date('2026-08-24T23:00:00.000Z'), eventName: 'Tour Championship' },
+      expectedCrowning: { at: new Date('2026-08-24T23:00:00.000Z'), event: { name: 'Tour Championship', weekName: null } },
     } as CupView;
 
-    expect(toCupDto(open)).toMatchObject({ isOver: false, isRecentlyCrowned: false, expectedCrowningAt: '2026-08-24T23:00:00.000Z', expectedCrowningEventName: 'Tour Championship' });
+    expect(toCupDto(open)).toMatchObject({ isOver: false, isRecentlyCrowned: false, expectedCrowningAt: '2026-08-24T23:00:00.000Z', expectedCrowningEvent: { name: 'Tour Championship', weekName: null } });
   });
 
   it('names a listed cup by its kind, and a named cup by its proper part (#2036)', () => {

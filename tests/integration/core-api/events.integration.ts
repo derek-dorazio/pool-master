@@ -515,7 +515,7 @@ describe('events routes', () => {
 
       const adminRes = await getApp().inject({ method: 'GET', url, headers: admin.headers });
       expect(adminRes.statusCode).toBe(200);
-      expect(adminRes.json<SportEventListResponse>().events.map((event) => event.name).sort()).toEqual(['Season List Classic', 'Season List Open']);
+      expect(adminRes.json<SportEventListResponse>().events.map((event) => String(event.name)).sort((a, b) => a.localeCompare(b))).toEqual(['Season List Classic', 'Season List Open']);
     });
   });
 });

@@ -33,12 +33,12 @@ describe('syncFindingSubject', () => {
     const noValue = { providerValue: null, providerValueName: null };
     expect(syncFindingSubject(finding({ ...noValue, participant: { id: 'team-1', name: 'Kansas City Chiefs' } }))).toBe('Kansas City Chiefs');
     const slot = { id: 'slot-1', name: null, slotKind: 'WEEK' as const, weekNumber: 5 };
-    expect(syncFindingSubject(finding({ ...noValue, seasonSlot: slot, sportEvent: { id: 'event-1', name: 'NFL 2026' } }))).toBe('Week 5 · NFL 2026');
+    expect(syncFindingSubject(finding({ ...noValue, seasonSlot: slot, sportEvent: { id: 'event-1', name: 'NFL 2026', weekName: null } }))).toBe('Week 5 · NFL 2026');
   });
 
   it('falls back to the event, then the Provider, then nothing', () => {
     const noValue = { providerValue: null, providerValueName: null };
-    expect(syncFindingSubject(finding({ ...noValue, sportEvent: { id: 'event-1', name: 'Masters Tournament' } }))).toBe('Masters Tournament');
+    expect(syncFindingSubject(finding({ ...noValue, sportEvent: { id: 'event-1', name: 'Masters Tournament', weekName: null } }))).toBe('Masters Tournament');
     expect(syncFindingSubject(finding(noValue))).toBe('BALLDONTLIE');
     expect(syncFindingSubject(finding({ ...noValue, provider: null }))).toBeNull();
   });

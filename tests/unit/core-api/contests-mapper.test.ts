@@ -22,6 +22,7 @@ describe('toContestListResponse', () => {
   const masters = {
     id: 'event-1',
     name: 'The Masters',
+    weekName: null,
     startDate: new Date('2026-04-09T12:40:00.000Z'),
     status: SportEventStatus.SCHEDULED,
     ...sportPlay(Sport.GOLF),
@@ -29,6 +30,7 @@ describe('toContestListResponse', () => {
   const pga = {
     id: 'event-2',
     name: 'PGA Championship',
+    weekName: null,
     startDate: new Date('2026-05-14T12:00:00.000Z'),
     status: SportEventStatus.SCHEDULED,
     ...sportPlay(Sport.GOLF),
@@ -117,7 +119,7 @@ describe('toContestResponse events', () => {
 
   it('carries each event\'s sport league participant type and scoring family on the contest\'s event, so a page reads the event\'s definition', () => {
     const worldSeries = {
-      id: 'event-1', name: 'World Series', startDate: new Date('2026-10-23T00:08:00.000Z'), status: SportEventStatus.SCHEDULED,
+      id: 'event-1', name: 'World Series', weekName: null, startDate: new Date('2026-10-23T00:08:00.000Z'), status: SportEventStatus.SCHEDULED,
       participantType: ParticipantType.TEAM, scoringFamily: ScoringFamily.HEAD_TO_HEAD,
     };
     const [golfEvent] = toContestResponse(buildContest({ id: 'contest-1', sportEventIds: ['event-1'] }), new Map([['event-1', masters()]]), { entriesPerContest: 20, currentSlotId: null, startsAt: null }).contest.sportEvents;
@@ -133,7 +135,7 @@ describe('toContestResponse events', () => {
   });
 
   function masters() {
-    return { id: 'event-1', name: 'The Masters', startDate: new Date('2026-04-09T12:40:00.000Z'), status: SportEventStatus.SCHEDULED, ...sportPlay(Sport.GOLF) };
+    return { id: 'event-1', name: 'The Masters', weekName: null, startDate: new Date('2026-04-09T12:40:00.000Z'), status: SportEventStatus.SCHEDULED, ...sportPlay(Sport.GOLF) };
   }
 });
 

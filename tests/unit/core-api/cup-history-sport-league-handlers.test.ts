@@ -42,7 +42,7 @@ const cupView = {
   contests: [],
   isShown: true,
   isOver: false,
-  expectedCrowning: { at: new Date('2026-08-30T23:00:00.000Z'), eventName: 'Tour Championship' },
+  expectedCrowning: { at: new Date('2026-08-30T23:00:00.000Z'), event: { name: 'Tour Championship', weekName: null } },
   isRecentlyCrowned: false,
 };
 
@@ -63,7 +63,7 @@ describe('cup handlers', () => {
 
     expect(cups.body).toMatchObject({ cups: [{
       id: 'cup-1', name: '2026 PGA Tour Season Cup', nameKind: CupName.SEASON, isShown: true,
-      expectedCrowningAt: '2026-08-30T23:00:00.000Z', expectedCrowningEventName: 'Tour Championship',
+      expectedCrowningAt: '2026-08-30T23:00:00.000Z', expectedCrowningEvent: { name: 'Tour Championship', weekName: null },
     }] });
     expect(service.listSeasonCups).toHaveBeenCalledWith('league-1', 2026);
     expect(seasons.body).toEqual({ championshipYears: [2026, 2025] });
@@ -270,7 +270,7 @@ describe('sport league handlers', () => {
       readEventFacts: (sportLeagueId) => known(sportLeagueId, {
         league: pageLeague,
         events: [{
-          id: 'e1', name: 'The Open', sportLeagueSeasonId: 'season-2026', startDate: AT, endDate: null, status: 'SCHEDULED' as const, isTestData: false, slots: [], releasedAt: null, lastReleaseCheck: null,
+          id: 'e1', name: 'The Open', weekName: null, sportLeagueSeasonId: 'season-2026', startDate: AT, endDate: null, status: 'SCHEDULED' as const, isTestData: false, slots: [], releasedAt: null, lastReleaseCheck: null,
         }],
         fieldSizes: new Map(),
         latestRunsByEvent: new Map(),

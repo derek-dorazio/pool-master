@@ -127,8 +127,8 @@ export function pickEmContestFixture(overrides: Partial<ContestDto> = {}): Conte
     contestType: 'PICK_EM',
     myEntryIds: ['entry-1'],
     sportEvents: [
-      { sportEventId: 'week-1', name: 'Week 1', startDate: WEEK_1_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' },
-      { sportEventId: 'week-2', name: 'Week 2', startDate: WEEK_2_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' },
+      { sportEventId: 'week-1', name: 'Week 1', weekName: null, startDate: WEEK_1_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' },
+      { sportEventId: 'week-2', name: 'Week 2', weekName: null, startDate: WEEK_2_START, endDate: null, status: 'SCHEDULED', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' },
     ],
     ...overrides,
   });
@@ -327,7 +327,7 @@ export function playoffSurvivorContestFixture(overrides: Partial<ContestDto> = {
   return pickEmContestFixture({
     contestType: 'SURVIVOR',
     status: 'ACTIVE',
-    sportEvents: [{ sportEventId: 'playoffs', name: 'Playoffs', startDate: WEEK_1_START, endDate: null, status: 'IN_PROGRESS', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
+    sportEvents: [{ sportEventId: 'playoffs', name: 'Playoffs', weekName: null, startDate: WEEK_1_START, endDate: null, status: 'IN_PROGRESS', participantType: 'TEAM', scoringFamily: 'HEAD_TO_HEAD' }],
     // Each round of the playoff is a covered slot of its own, in play order (#2016).
     coveredSlots: PLAYOFF_ROUND_SLOTS.map((slot, index) => ({
       contestSeasonSlotId: `slot-round-${String(index + 1)}`, seasonSlotId: slot.seasonSlotId, slotDefinitionId: `def-${slot.slotKind}`,

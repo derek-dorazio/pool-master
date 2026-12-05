@@ -41,12 +41,7 @@ function required<Value>(value: Value | undefined, gameId: number | undefined, f
  * provider's season id, or an event read by its slots' codes (#2182), which keeps the id it was
  * asked by. A slate names none of our events (#2442): its competitions and its weeks do.
  */
-function toNflGamesEvent(
-  sport: Sport,
-  externalId: string,
-  games: readonly NflGame[],
-  shape: { placeName?: (game: NflGame) => string | undefined } = {},
-): SportEvent {
+function toNflGamesEvent(sport: Sport, externalId: string, games: readonly NflGame[]): SportEvent {
   const times = games.map((game) => Date.parse(required(game.date, game.id, 'date')));
   return {
     externalId,
@@ -58,17 +53,16 @@ function toNflGamesEvent(
     endDate: new Date(Math.max(...times)),
     providerSlots: slotPlaysOf(games.flatMap((game, index) => {
       const place = gamePlaceOf(NFL_GAMES_ENDPOINT, game);
-      const name = shape.placeName?.(game);
-      return place === null ? [] : [{ place, start: times[index], ...(name !== undefined && { name }) }];
+      return place === null ? [] : [{ place, start: times[index] }];
     })),
   };
 }
 
 /**
  * A season's one event (#2182) under the provider's own season id: every game, regular season and
- * postseason, placed by its slot. A regular-season game is named for its week, so the import makes
- * an event per week slot under the week's name; a postseason game carries no name, and the import
- * makes one postseason event over its competition's slots under the competition's own (#2442). A season
+ * postseason, placed by its slot. The import makes an event per week slot, which stores no name
+ * (#2314), and one postseason event over its competition's slots under the competition's own
+ * name (#2442); the feed names none of them. A season
  * with no game yet is no event. A game the vendor sends without saying whether it is a postseason
  * game cannot be placed, and is refused.
  */
@@ -76,9 +70,7 @@ export function toNflSportEvents(sport: Sport, season: number, games: readonly N
   if (games.length === 0) return [];
   // A game with no postseason flag has no place, so it would drop out unseen: it is refused here.
   for (const game of games) required(game.postseason, game.id, 'postseason');
-  return [toNflGamesEvent(sport, String(season), games, {
-    placeName: (game) => (game.postseason === true ? undefined : `NFL Week ${String(required(game.week, game.id, 'week'))}`),
-  })];
+  return [toNflGamesEvent(sport, String(season), games)];
 }
 
 export function toNflTeamParticipant(sport: Sport, team: NflTeam, path: string): ProviderParticipant {

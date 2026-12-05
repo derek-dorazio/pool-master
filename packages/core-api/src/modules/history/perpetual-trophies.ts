@@ -12,6 +12,7 @@
 
 import type { TrophyContest } from '@poolmaster/shared/db';
 import { ContestType, TemplateCoverageMode, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
+import { eventNameLabel } from '@poolmaster/shared/display-strings';
 
 export interface PerpetualPlate {
   seasonId: string;
@@ -117,5 +118,5 @@ export function buildPerpetualTrophies(contests: readonly TrophyContest[], finis
  */
 function trophySubject(newest: TrophyContest): string {
   const slotName = newest.slotDefinitions.length === 1 ? newest.slotDefinitions.at(0)?.name ?? null : null;
-  return slotName ?? newest.eventName ?? newest.sportLeagueName;
+  return slotName ?? (newest.event === null ? null : eventNameLabel(newest.event)) ?? newest.sportLeagueName;
 }

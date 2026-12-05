@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
 import { AutoReleaseCheckOutcome, SportEventStatus, SportLeagueIssueType } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import { Outlet, useLocation, useParams } from 'react-router';
@@ -40,7 +40,7 @@ import { useSportLeagueOverviewsQuery } from './use-sport-league-overviews';
 export function EventPageLayout() {
   const { eventId = '' } = useParams<{ eventId: string }>();
   const eventQuery = useSportEventQuery(eventId);
-  useManageBreadcrumbOverride(eventId || undefined, eventQuery.data?.name);
+  useManageBreadcrumbOverride(eventId || undefined, eventQuery.data === undefined ? undefined : eventNameLabel(eventQuery.data));
 
   return (
     <section data-testid="root-admin-event-page">
@@ -101,6 +101,7 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
     to: `${basePath}/${tab.segment}`,
   }));
   const context: EventPageContext = { event, overview, sportLeague, isSynced, activity };
+  const eventName = eventNameLabel(event);
   const dates = event.endDate === null
     ? formatDateDisplay(event.startDate, preferences)
     : `${formatDateDisplay(event.startDate, preferences)} to ${formatDateDisplay(event.endDate, preferences)}`;
@@ -108,12 +109,12 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
   return (
     <div className="space-y-6">
       <PageHeader
-        actions={<PageSettingsButton name={event.name} onClick={() => setSettingsOpen(true)} testId="root-admin-event-settings" />}
+        actions={<PageSettingsButton name={eventName} onClick={() => setSettingsOpen(true)} testId="root-admin-event-settings" />}
         breadcrumbs={[
           { href: SPORTS_PATH, label: 'Sports' },
           { label: enumLabel('Sport', event.sport) },
           ...(sportLeague === undefined ? [] : [{ href: buildSportLeaguePath(event.sportUrlSegment, sportLeague.id), label: sportLeague.name }]),
-          { label: event.name },
+          { label: eventName },
         ]}
         meta={(
           <span className="inline-flex flex-wrap items-center gap-2" data-testid="root-admin-event-facts">
@@ -121,7 +122,7 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
             {overview === undefined || headerIssues(overview).length === 0 ? null : (
               <SportLeagueIssueChips
                 onOpenSyncRun={setOpenSyncRunId}
-                overview={{ id: event.id, issues: headerIssues(overview), name: event.name, sportUrlSegment: event.sportUrlSegment }}
+                overview={{ id: event.id, issues: headerIssues(overview), name: eventName, sportUrlSegment: event.sportUrlSegment }}
               />
             )}
             {event.status === SportEventStatus.DRAFT ? (
@@ -146,7 +147,7 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
         )}
         tabs={<PageTabs aria-label="Event views" items={items} variant="link" />}
         testId="root-admin-event-header"
-        title={event.name}
+        title={eventName}
       />
       <Outlet context={context} />
       {settingsOpen ? (

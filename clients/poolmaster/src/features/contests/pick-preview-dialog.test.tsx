@@ -36,8 +36,8 @@ bindApiMocks({
 
 const golfer = { one: 'golfer', many: 'golfers' };
 const team = { one: 'team', many: 'teams' };
-const golfEvent = { id: 'event-golf', name: 'The Masters', sport: 'GOLF', sportLeagueId: 'sl-pga', participantCount: 90, pricing: null } as const;
-const nflEvent = { id: 'event-nfl', name: 'Week 12', sport: 'FOOTBALL', sportLeagueId: 'sl-nfl', participantCount: 32, pricing: null } as const;
+const golfEvent = { id: 'event-golf', name: 'The Masters', weekName: null, sport: 'GOLF', sportLeagueId: 'sl-pga', participantCount: 90, pricing: null } as const;
+const nflEvent = { id: 'event-nfl', name: null, weekName: { league: 'NFL', weekNumber: 12 }, sport: 'FOOTBALL', sportLeagueId: 'sl-nfl', participantCount: 32, pricing: null } as const;
 
 function golferRow(id: string, name: string, selected: readonly string[]) {
   return { sportEventParticipantId: id, participantId: `p-${id}`, participantName: name, seedNumber: null, isAvailable: true, isSelected: selected.includes(id) };
@@ -199,7 +199,7 @@ describe('Preview contest entry', () => {
 
     const billsChoice = await screen.findByTestId('pick-em-game-1-1-team-sep-bills');
     expect(billsChoice).toHaveTextContent('+3.5');
-    expect(screen.getByRole('heading', { name: 'Week 12 Pick\'em' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Week 12 Pick\'em · NFL Week 12' })).toBeInTheDocument();
     fireEvent.click(billsChoice);
 
     await waitFor(() => expect(previewGamePicksMock).toHaveBeenLastCalledWith({

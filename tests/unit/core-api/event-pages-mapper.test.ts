@@ -46,10 +46,10 @@ describe('toEventPageDto (#2042)', () => {
       page: CURRENT,
       offers: [{
         offer: OFFER, state: EventPageOfferState.OPEN, waitingFor: null, closesAt: STAMP, scoringProfile: null,
-        nextSlot: { seasonSlotId: 'cw-slot-2027', sportEventId: 'cw-2027', name: 'Conference Championships', championshipYear: 2027, startDate: STAMP, endDate: new Date('2026-10-02T00:00:00.000Z') },
+        nextSlot: { seasonSlotId: 'cw-slot-2027', sportEventId: 'cw-2027', name: 'Conference Championships', weekName: null, championshipYear: 2027, startDate: STAMP, endDate: new Date('2026-10-02T00:00:00.000Z') },
       }, {
         offer: { ...OFFER, id: 'tiered-open-ended' }, state: EventPageOfferState.NOT_YET, waitingFor: ContestOpeningReason.FIELD_NOT_LOADED, closesAt: STAMP, scoringProfile: null,
-        nextSlot: { seasonSlotId: 'cw-slot-2028', sportEventId: 'cw-2028', name: 'Conference Championships', championshipYear: 2028, startDate: STAMP, endDate: null },
+        nextSlot: { seasonSlotId: 'cw-slot-2028', sportEventId: 'cw-2028', name: 'Conference Championships', weekName: null, championshipYear: 2028, startDate: STAMP, endDate: null },
       }],
     });
 
@@ -60,7 +60,7 @@ describe('toEventPageDto (#2042)', () => {
   it('answers each offer\'s cutoff as given, and a composite-scored offer\'s scoring profile code with its weights in order, null for any other', () => {
     const profile = { code: 'NFL_STANDARD', weights: [{ stat: SportStat.PASSING_TOUCHDOWNS, points: 4, perUnits: 1 }, { stat: SportStat.PASSING_YARDS, points: 1, perUnits: 25 }] };
     const closesAt = new Date('2027-01-24T20:00:00.000Z');
-    const nextSlot = { seasonSlotId: 'cw-slot-2027', sportEventId: 'cw-2027', name: 'Conference Championships', championshipYear: 2027, startDate: STAMP, endDate: null };
+    const nextSlot = { seasonSlotId: 'cw-slot-2027', sportEventId: 'cw-2027', name: 'Conference Championships', weekName: null, championshipYear: 2027, startDate: STAMP, endDate: null };
 
     const dto = toEventPageDto({
       page: CURRENT,

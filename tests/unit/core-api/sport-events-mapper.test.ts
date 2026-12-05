@@ -17,6 +17,7 @@ function event(overrides: Partial<SportEvent> = {}): SportEvent {
     sport: 'GOLF',
     sportUrlSegment: 'golf',
     name: 'Mock Major',
+    weekName: null,
     status: 'SCHEDULED',
     // Far ahead, so the mapper's own clock always reads it as not yet started.
     startDate: new Date('2999-04-12T16:00:00.000Z'),

@@ -14,7 +14,7 @@ import {
   SlotKind,
   Sport,
 } from '@poolmaster/shared/domain';
-import { DateTimeSchema } from './common.dto';
+import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { registerSchema } from './schema-registry';
 
 export const ProviderSyncFindingSeveritySchema = z.enum(ProviderSyncFindingSeverity).describe('ERROR: synced data is wrong or missing until someone acts (it also raises the alarm when it opens). WARNING: something the sync skipped or guessed at. INFO: something it noticed and left alone on purpose.');
@@ -28,7 +28,7 @@ export const ProviderSyncFindingDtoSchema = z.object({
   severity: ProviderSyncFindingSeveritySchema,
   status: ProviderSyncFindingStatusSchema,
   sportLeague: z.object({ id: z.uuid(), name: z.string(), sport: z.enum(Sport), sportUrlSegment: z.string().describe('The URL segment of its sport: what a link to one of its events names the sport by.') }).describe('The sport league it is about: every finding has one.'),
-  sportEvent: z.object({ id: z.uuid(), name: z.string() }).nullable().describe('The event it is about; null when its kind names none.'),
+  sportEvent: z.object({ id: z.uuid(), ...EVENT_NAME_FIELDS }).nullable().describe('The event it is about; null when its kind names none.'),
   provider: z.object({ id: z.uuid(), name: z.string() }).nullable().describe('The Provider it is about; null when its kind names none.'),
   providerValue: z.string().nullable().describe('What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT\'s participant id as the feed sent it, or a SLOT_NAME_ finding\'s normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.'),
   providerValueName: z.string().nullable().describe('The feed\'s own name for that value, when it sent one.'),

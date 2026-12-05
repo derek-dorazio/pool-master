@@ -1,3 +1,4 @@
+import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { CreateContestRequest } from '@poolmaster/shared/dto';
@@ -214,7 +215,7 @@ export function CreateContestPage() {
       }}
       pendingLabel="Creating..."
       preview={selectedEvent && draft.memberRules !== null ? (
-        <MemberPreview eventName={selectedEvent.name} name={values.contestName} rules={draft.memberRules} contestType={values.contestType} />
+        <MemberPreview eventName={eventNameLabel(selectedEvent)} name={values.contestName} rules={draft.memberRules} contestType={values.contestType} />
       ) : null}
       submitLabel="Create contest"
       submitTestId="create-contest-submit"

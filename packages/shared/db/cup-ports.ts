@@ -2,6 +2,7 @@ import type {
   BackgroundJobRequest,
   ContestStatus,
   Cup,
+  EventNameFields,
   CupCountingContest,
   CupDefinition,
   CupStanding,
@@ -58,8 +59,8 @@ export interface CupSeasonSlot {
   status: SeasonSlotStatus;
   /** When its last Game ends, else its published window's end; null while neither is known. */
   endsAt: Date | null;
-  /** The name of the event that plays it ("Tour Championship"); null before one is made. */
-  eventName: string | null;
+  /** The name of the event that plays it ("Tour Championship"), a week event's by its parts (#2314); null before one is made. */
+  event: EventNameFields | null;
 }
 
 /** The cups a league has, and what their standings are worked out from (#841). */

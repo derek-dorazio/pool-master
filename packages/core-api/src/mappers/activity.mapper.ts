@@ -15,7 +15,7 @@ export function toActivityJobDto({ job, syncRunIds, sportLeague, sportEvent }: A
     sportLeagueId: job.sportLeagueId ?? null,
     sportEventId: job.sportEventId ?? null,
     sportLeague: sportLeague === null ? null : { id: sportLeague.id, name: sportLeague.name },
-    sportEvent: sportEvent === null ? null : { id: sportEvent.id, name: sportEvent.name },
+    sportEvent: sportEvent === null ? null : { id: sportEvent.id, name: sportEvent.name, weekName: sportEvent.weekName },
     attempts: job.attempts,
     runAt: job.runAt.toISOString(),
     createdAt: job.createdAt.toISOString(),
