@@ -254,6 +254,18 @@ describe('Activity grid', () => {
     await waitFor(() => expect(mocks.listActivity.mock.calls.length).toBeGreaterThan(reads));
   });
 
+  it('closes the retry confirm on Cancel without running the job again', async () => {
+    seed();
+    renderWithClient(<RootAdminActivityPage />);
+
+    await userEvent.click(await screen.findByTestId(`activity-job-${FAILED_SCORES.id}`));
+    await userEvent.click(within(await screen.findByTestId('activity-job-dialog')).getByRole('button', { name: 'Run again' }));
+    await userEvent.click(within(await screen.findByTestId('activity-retry-dialog')).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByTestId('activity-retry-dialog')).not.toBeInTheDocument());
+    expect(mocks.retryActivityJob).not.toHaveBeenCalled();
+  });
+
   it('keeps the retry confirm open with the reason when the job is no longer failed', async () => {
     seed();
     mocks.retryActivityJob.mockResolvedValue({ error: { error: { code: 'ACTIVITY_JOB_NOT_FAILED', message: 'Background job is not FAILED, so it is not run again.' } } });
