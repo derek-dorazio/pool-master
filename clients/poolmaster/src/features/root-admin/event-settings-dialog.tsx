@@ -1,4 +1,4 @@
-import { enumLabel, profileWords, tierLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, enumLabel, profileWords, tierLabel } from '@poolmaster/shared/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -77,7 +77,7 @@ export function EventSettingsDialog({
     },
     invalidates: eventKeys,
     onSuccess: () => {
-      showToast({ title: `Saved ${event.name}`, tone: 'success' });
+      showToast({ title: `Saved ${eventNameLabel(event)}`, tone: 'success' });
       dialog.saved();
     },
     onError: (error) => logger.warn({ action: 'event.update.failed', err: error }, 'Event update was rejected'),
@@ -197,7 +197,7 @@ export function EventSettingsDialog({
         open={!confirmOpen}
         saveLabel="Save details"
         testId={testId}
-        title={dialog.mode === 'view' ? `${event.name} settings` : `${event.name} settings · Edit`}
+        title={dialog.mode === 'view' ? `${eventNameLabel(event)} settings` : `${eventNameLabel(event)} settings · Edit`}
       >
         <div className="grid gap-4">
           {event.isTestData ? (

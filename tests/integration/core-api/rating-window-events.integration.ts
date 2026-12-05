@@ -89,8 +89,13 @@ async function eventOnSlot(seasonSlotId: string) {
   return { startsAt: slot.startsAt, endsAt: slot.endsAt, event: slot.eventSlot?.sportEvent ?? null };
 }
 
+/** An event's shown name as the API reads it (#2314): a week event stores none and reads as its league and week. */
+async function weekNameOf(sportEventId: string) {
+  return (await new PrismaSportEventRepository(getAppPrisma()).findById(sportEventId))?.weekName;
+}
+
 describe('the events sync\'s rating-window events', () => {
-  it('makes the current Season\'s named week an unreleased event, named for its week and dated by its games, though no template lists it and its games are over, asking the provider for that week alone', async () => {
+  it('makes the current Season\'s named week an unreleased event, storing no name and read as its league and week (#2314), dated by its games, though no template lists it and its games are over, asking the provider for that week alone', async () => {
     const { league, current, weeks } = await weeklyLeague(getPrisma(), { weeks: 4 });
     const week = calendarWeek(OPENER_2027, TIME_ZONE, 2);
     const games = gamesOf(week);
@@ -103,8 +108,9 @@ describe('the events sync\'s rating-window events', () => {
     expect(made).toEqual({
       startsAt: games[0].startsAt,
       endsAt: games[1].startsAt,
-      event: { id: expect.any(String), name: `${league.name} Week 2`, status: SportEventStatus.DRAFT, sportLeagueSeasonId: current },
+      event: { id: expect.any(String), name: null, status: SportEventStatus.DRAFT, sportLeagueSeasonId: current },
     });
+    await expect(weekNameOf(made.event?.id ?? '')).resolves.toEqual({ league: league.name, weekNumber: 2 });
     // The week the window did not name gets nothing.
     expect((await eventOnSlot(weeks[2027].get(1) ?? '')).event).toBeNull();
   });
@@ -118,7 +124,9 @@ describe('the events sync\'s rating-window events', () => {
 
     expect(asked).toEqual([['2025', week]]);
     expect(seasonsRead).not.toContain('2025');
-    expect((await eventOnSlot(weeks[2026].get(1) ?? '')).event).toEqual({ id: expect.any(String), name: `${league.name} Week 1`, status: SportEventStatus.DRAFT, sportLeagueSeasonId: previous });
+    const { event } = await eventOnSlot(weeks[2026].get(1) ?? '');
+    expect(event).toEqual({ id: expect.any(String), name: null, status: SportEventStatus.DRAFT, sportLeagueSeasonId: previous });
+    await expect(weekNameOf(event?.id ?? '')).resolves.toEqual({ league: league.name, weekNumber: 1 });
   });
 
   it('never offers a rating-window event for automatic release or a still-in-draft notice, as its week\'s games are over', async () => {

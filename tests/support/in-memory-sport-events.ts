@@ -44,7 +44,8 @@ import type {
 } from '@poolmaster/shared/db';
 import { TEST_PROVIDER_ROWS } from './balldontlie-provider-rows';
 import type { SportEventBracketServiceDeps } from '../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { type CompetitionFormat, chooseTierSetSlot, chooseTierSetSlots, EventGrouping, eventNameOf, compareMatchPlaces, compareSeasonSlots, slotTierLayoutOf, MatchEnding, MatchFormat, nextSlotToStart, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SlotWindowStatus, type SlotWindow, type CalendarWeek, findSportRow, isTestEvent, providerSourceIdOf, requireProviderCodeOfSourceId, scoresDueSince, type ProviderEventRef, type ProviderEventScope, type SportEventProviderMapping, vendorPlace, HomeAway, isMatchDecided, isMatchUnplayed, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, Sport, FieldOrderBasis, TierProfileType, SportEventParticipantStatus, TierSetKind, type TierSetTemplateListing } from '@poolmaster/shared/domain';
+import { eventSearchWords, type EventSearchWord } from '@poolmaster/shared/display-strings';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   AutoReleaseCheck,
@@ -161,6 +162,14 @@ export function providerMappingOf(ref: ProviderEventRef): SportEventProviderMapp
 
 /** Every source, odds first: the order every seeded profile but the NFL's lists (#2160). */
 export const ODDS_FIRST: readonly FieldOrderBasis[] = [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING];
+
+/** An event search word against an event as the repository matches it (#2314): its stored name, else a week event's league name or week number. */
+function matchesSearchWord(row: Pick<SportEvent, 'name' | 'weekName'>, word: EventSearchWord): boolean {
+  const text = word.text.toLowerCase();
+  if (row.name !== null) return row.name.toLowerCase().includes(text);
+  if (row.weekName === null) return false;
+  return word.weekNumber === null ? row.weekName.league.toLowerCase().includes(text) : row.weekName.weekNumber === word.weekNumber;
+}
 
 export class InMemorySportEvents {
   private sequence = 0;
@@ -283,6 +292,8 @@ export class InMemorySportEvents {
           seasonSlotId: slot.id,
           slotDefinitionId: slot.slotDefinitionId,
           key: slot.key,
+          slotKind: slot.slotKind,
+          slotName: slot.name,
           providerPlace: this.slotProviderPlaces.get(slot.id) ?? null,
           linkedCode: this.slotLinks.get(slot.id) ?? null,
           coveredByTemplate: this.templateCoveredSlotIds.has(slot.id) || this.templateCoveredDefinitionIds.has(slot.slotDefinitionId),
@@ -451,7 +462,7 @@ export class InMemorySportEvents {
    */
   addEvent({ providerRef, ...overrides }: Partial<Omit<SportEvent, 'roundCount'>> & { providerRef?: ProviderEventRef } = {}): SportEvent {
     const event = stamp({
-      id: this.id('event'), providerMappings: providerRef === undefined ? [] : [providerMappingOf(providerRef)], sport: 'GOLF', sportUrlSegment: 'golf', name: 'Open',
+      id: this.id('event'), providerMappings: providerRef === undefined ? [] : [providerMappingOf(providerRef)], sport: 'GOLF', sportUrlSegment: 'golf', name: 'Open', weekName: null,
       slotDefinitions: sportEventSlots(overrides.sport ?? Sport.GOLF), sportLeagueSeasonId: IN_MEMORY_SEASON_ID, sportLeagueId: UNPLACED_SPORT_LEAGUE_ID,
       startDate: new Date('2026-06-04T12:00:00.000Z'), status: 'SCHEDULED',
       autoLifecycleEnabled: true, ...sportPlay(overrides.sport ?? Sport.GOLF), ...overrides,
@@ -694,10 +705,10 @@ export class InMemorySportEvents {
       findByIds: async (ids) => this.events.filter((row) => ids.includes(row.id)),
       findLinks: async (ids) => this.events
         .filter((row) => ids.includes(row.id))
-        .map(({ id, name, sportLeagueId }) => {
+        .map(({ id, name, weekName, sportLeagueId }) => {
           // Its league's sync provider syncs it unless it is a test event (#2338), as the repository reads it.
           const syncProviderId = isTestEvent(this.slotsByEvent.get(id) ?? []) ? undefined : this.syncProviderIdOf(sportLeagueId);
-          return { id, name, sportLeagueId, providerId: syncProviderId ?? null };
+          return { id, name, weekName, sportLeagueId, providerId: syncProviderId ?? null };
         }),
       findByProviderRefs: async (providerId, sportLeagueId, externalIds) => this.events.filter((row) => row.sportLeagueId === sportLeagueId && externalIds.includes(this.externalIdAt(row.id, providerId) ?? '')),
       deleteProviderRefs: async (providerId, sportEventIds) => {
@@ -726,7 +737,7 @@ export class InMemorySportEvents {
         && (filters.sportLeagueId === undefined || row.sportLeagueId === filters.sportLeagueId)
         && (filters.sportLeagueSeasonId === undefined || row.sportLeagueSeasonId === filters.sportLeagueSeasonId)
         && (filters.slotDefinitionIds === undefined || row.slotDefinitions.some((definition) => filters.slotDefinitionIds?.includes(definition.id) === true))
-        && (filters.q === undefined || row.name.toLowerCase().includes(filters.q.toLowerCase()))
+        && (filters.q === undefined || eventSearchWords(filters.q).every((word) => matchesSearchWord(row, word)))
         && (!filters.releasedOnly || row.status !== 'DRAFT')
         // An event's league the store never made (addEvent's default) counts as on.
         && (!filters.activeSportLeaguesOnly || !this.sportLeagues.some((league) => league.id === row.sportLeagueId && !league.isActive))
@@ -749,6 +760,11 @@ export class InMemorySportEvents {
           const event = this.addEvent(input);
           const slots = this.seasonSlots.filter((slot) => seasonSlotIds?.includes(slot.id));
           if (slots.length > 0) this.slotsByEvent.set(event.id, slots);
+          // A week event stores no name (#2314): read back by its league and week, as the adapter's read does.
+          if (event.name === null) {
+            const league = this.sportLeagues.find((candidate) => candidate.id === event.sportLeagueId);
+            Object.assign(event, eventNameOf(event, league === undefined ? null : { leagueName: league.name, slots }));
+          }
           return event;
         });
       },

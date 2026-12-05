@@ -21,6 +21,7 @@ import {
   type SportLeagueIssue,
   type SportLeagueOverview,
   type SportLeagueSyncIssueItem,
+  compareEventNames,
 } from '@poolmaster/shared/domain';
 
 export class SportLeagueOverviewService {
@@ -143,9 +144,10 @@ export function issuesOf(
   }
   if (heldEvents.length > 0) {
     const items = [...heldEvents]
-      .sort((left, right) => left.name.localeCompare(right.name))
+      .sort(compareEventNames)
       .map((event) => ({
-        label: event.name,
+        name: event.name,
+        weekName: event.weekName,
         occurredAt: event.checkedAt,
         target: { type: SportLeagueIssueTargetType.SPORT_EVENT, id: event.id },
         failedChecks: event.failedChecks,

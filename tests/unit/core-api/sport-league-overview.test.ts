@@ -124,16 +124,16 @@ describe('sport league issues', () => {
     const row = only(facts({
       failedSyncs: [failedSync(ProviderSyncKind.FIELD)],
       heldEvents: [
-        { id: 'e2', sportLeagueId: 'mlb', name: 'World Series', checkedAt: at('2027-04-15T09:00:00.000Z'), failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] },
-        { id: 'e1', sportLeagueId: 'mlb', name: 'ALCS', checkedAt: at('2027-04-15T11:00:00.000Z'), failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED, ReleaseCheckKey.CONTEST_SETUPS_ON] },
-        { id: 'e3', sportLeagueId: 'other', name: 'Not this league', checkedAt: at('2027-04-15T11:00:00.000Z'), failedChecks: [ReleaseCheckKey.FIELD_LOADED] },
+        { id: 'e2', sportLeagueId: 'mlb', name: 'World Series', weekName: null, checkedAt: at('2027-04-15T09:00:00.000Z'), failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] },
+        { id: 'e1', sportLeagueId: 'mlb', name: 'ALCS', weekName: null, checkedAt: at('2027-04-15T11:00:00.000Z'), failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED, ReleaseCheckKey.CONTEST_SETUPS_ON] },
+        { id: 'e3', sportLeagueId: 'other', name: 'Not this league', weekName: null, checkedAt: at('2027-04-15T11:00:00.000Z'), failedChecks: [ReleaseCheckKey.FIELD_LOADED] },
       ],
     }));
 
     expect(row.issues.map((issue) => [issue.type, issue.count])).toEqual([[SportLeagueIssueType.SYNC, 1], [SportLeagueIssueType.RELEASE, 2]]);
     expect(row.issues[1]?.items).toEqual([
-      { label: 'ALCS', occurredAt: at('2027-04-15T11:00:00.000Z'), target: { type: SportLeagueIssueTargetType.SPORT_EVENT, id: 'e1' }, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED, ReleaseCheckKey.CONTEST_SETUPS_ON] },
-      { label: 'World Series', occurredAt: at('2027-04-15T09:00:00.000Z'), target: { type: SportLeagueIssueTargetType.SPORT_EVENT, id: 'e2' }, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] },
+      { name: 'ALCS', weekName: null, occurredAt: at('2027-04-15T11:00:00.000Z'), target: { type: SportLeagueIssueTargetType.SPORT_EVENT, id: 'e1' }, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED, ReleaseCheckKey.CONTEST_SETUPS_ON] },
+      { name: 'World Series', weekName: null, occurredAt: at('2027-04-15T09:00:00.000Z'), target: { type: SportLeagueIssueTargetType.SPORT_EVENT, id: 'e2' }, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] },
     ]);
   });
 });
@@ -141,7 +141,7 @@ describe('sport league issues', () => {
 describe('sport league findings issue', () => {
   it('counts the league\'s OPEN sync findings by severity, most serious first, and leads the issues with them', () => {
     const row = only(facts({
-      heldEvents: [{ id: 'held', sportLeagueId: 'mlb', name: 'Game 1', checkedAt: NOW, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] }],
+      heldEvents: [{ id: 'held', sportLeagueId: 'mlb', name: 'Game 1', weekName: null, checkedAt: NOW, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] }],
       openFindings: [
         { sportLeagueId: 'mlb', severity: ProviderSyncFindingSeverity.WARNING, count: 3 },
         { sportLeagueId: 'mlb', severity: ProviderSyncFindingSeverity.ERROR, count: 1 },
@@ -221,7 +221,7 @@ describe('mapSportLeagueOverviewToDto', () => {
   it('sends dates as ISO strings and each issue type with its own item fields, matching the published schema', () => {
     const row = only(facts({
       failedSyncs: [failedSync(ProviderSyncKind.SCORES, { run: { id: 'run-SCORES', errorMessage: 'timeout' } })],
-      heldEvents: [{ id: '5f0c8a8e-5a0e-4c1e-9d43-2f6f8e3e4b10', sportLeagueId: 'mlb', name: 'World Series', checkedAt: at('2027-04-15T09:00:00.000Z'), failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] }],
+      heldEvents: [{ id: '5f0c8a8e-5a0e-4c1e-9d43-2f6f8e3e4b10', sportLeagueId: 'mlb', name: 'World Series', weekName: null, checkedAt: at('2027-04-15T09:00:00.000Z'), failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] }],
       currentSeasonSpans: new Map([['mlb', { start: at('2027-03-25T00:00:00.000Z'), end: at('2027-10-20T00:00:00.000Z') }]]),
       nextEventStarts: new Map([['mlb', at('2027-04-16T00:00:00.000Z')]]),
       openFindings: [{ sportLeagueId: 'mlb', severity: ProviderSyncFindingSeverity.ERROR, count: 2 }],
@@ -239,7 +239,7 @@ describe('mapSportLeagueOverviewToDto', () => {
       issues: [
         { type: 'FINDINGS', count: 2, items: [{ severity: 'ERROR', count: 2 }] },
         { type: 'SYNC', count: 1, items: [{ label: 'timeout', occurredAt: '2027-04-15T10:00:00.000Z', syncKind: 'SCORES' }] },
-        { type: 'RELEASE', count: 1, items: [{ label: 'World Series', failedChecks: ['TIERS_ASSIGNED'] }] },
+        { type: 'RELEASE', count: 1, items: [{ name: 'World Series', weekName: null, failedChecks: ['TIERS_ASSIGNED'] }] },
       ],
     });
     expect(mapSportLeagueOverviewToDto({ ...withIds, season: null, nextEventStartsAt: null })).toMatchObject({ season: null, nextEventStartsAt: null });

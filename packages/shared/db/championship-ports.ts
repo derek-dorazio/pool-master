@@ -1,4 +1,4 @@
-import type { ChampionshipCalendarInput, ChampionshipProfile, ContestSquadFinish, LeagueYearReview, ContestType, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
+import type { ChampionshipCalendarInput, ChampionshipProfile, ContestSquadFinish, LeagueYearReview, ContestType, EventNameFields, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
 import type { LeagueRepository } from './ports';
 
 /** A contest that went final, as a year's contest list names it (#837). */
@@ -43,8 +43,8 @@ export interface TrophyContest {
   contestType: ContestType;
   /** The definitions of the Season slots it covers, each once, in play order. */
   slotDefinitions: TrophySlotDefinition[];
-  /** The event on its covered slots when there is exactly one, such as "Masters Tournament 2026"; else null. */
-  eventName: string | null;
+  /** The name of the event on its covered slots when there is exactly one, such as "Masters Tournament 2026", a week event's by its parts (#2314); else null. */
+  event: EventNameFields | null;
   sportLeagueId: string;
   sportLeagueName: string;
   /** Its Season: the id, the name ("2025-26") and the championship year that orders a sport league's Seasons. */

@@ -247,7 +247,7 @@ describe('SportEventRepository — writes', () => {
     const created = new Set([scheduled.id, inProgress.id, completed.id, manualOverride.id, linked.id]);
     const candidates = (await events.findAutoLifecycleCandidates()).filter((event) => created.has(event.id));
 
-    expect(candidates.map((event) => event.name).sort()).toEqual(['In Progress', 'Linked', 'Scheduled']);
+    expect(candidates.map((event) => String(event.name)).sort((a, b) => a.localeCompare(b))).toEqual(['In Progress', 'Linked', 'Scheduled']);
   });
 });
 
@@ -388,9 +388,9 @@ describe('SportEventParticipantRepository — the field', () => {
 
     const { result: links, statements } = await recordStatements(() => events.findLinks([week1.id, week2.id, randomUUID()]));
 
-    expect([...links].sort((left, right) => left.name.localeCompare(right.name))).toEqual([
-      { id: week1.id, name: 'Week 1', sportLeagueId: week1.sportLeagueId, providerId: null },
-      { id: week2.id, name: 'Week 2', sportLeagueId: week2.sportLeagueId, providerId: null },
+    expect([...links].sort((left, right) => String(left.name).localeCompare(String(right.name)))).toEqual([
+      { id: week1.id, name: 'Week 1', weekName: null, sportLeagueId: week1.sportLeagueId, providerId: null },
+      { id: week2.id, name: 'Week 2', weekName: null, sportLeagueId: week2.sportLeagueId, providerId: null },
     ]);
     expect(statements).toHaveLength(4);
     expect(await events.findLinks([])).toEqual([]);
@@ -1035,7 +1035,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
 
     const { result, statements } = await recordStatements(() => repos().events.findCoveredAtProvider({ sportLeagueSeasonId: open.sportLeagueSeasonId, sportLeagueProviderMappingId: mappingId }));
 
-    const expected = await Promise.all([open, live].map(async (event) => ({ sportEventId: event.id, name: event.name, externalId: await externalIdOf(event.id), startDate: event.startDate, status: 'SCHEDULED' })));
+    const expected = await Promise.all([open, live].map(async (event) => ({ sportEventId: event.id, externalId: await externalIdOf(event.id), startDate: event.startDate, status: 'SCHEDULED' })));
     expect([...result].sort((left, right) => left.sportEventId.localeCompare(right.sportEventId))).toEqual(expected.sort((left, right) => left.sportEventId.localeCompare(right.sportEventId)));
     // The ids with their filters, then their events in one read, however many there are.
     expect(statements).toHaveLength(2);

@@ -10,6 +10,7 @@ function event(overrides: Partial<SportLeagueEventOverviewDto>): SportLeagueEven
   return {
     id: 'evt-1',
     name: 'Wild Card',
+    weekName: null,
     sportLeagueSeasonId: 's2027',
     startDate: '2027-01-10T18:00:00.000Z',
     endDate: null,

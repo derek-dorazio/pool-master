@@ -21,7 +21,7 @@ function build(jobs: BackgroundJob[] = []) {
     { id: 'run-3', providerId: 'p', sport: 'GOLF', eventId: null, ...SCHEDULED_SCORES_RUN, backgroundJobId: 'job-1', status: 'FAILED', startedAt: null, completedAt: null, createdAt: NOW, payload: {} },
   ]);
   const findEvents = jest.fn((ids: readonly string[]) => Promise.resolve(
-    [{ id: 'event-1', name: 'The Sentry', sportLeagueId: 'league-2', providerId: 'p' }].filter((event) => ids.includes(event.id)),
+    [{ id: 'event-1', name: 'The Sentry', weekName: null, sportLeagueId: 'league-2', providerId: 'p' }].filter((event) => ids.includes(event.id)),
   ));
   const findLeagues = jest.fn((ids: readonly string[]) => Promise.resolve(
     [{ id: 'league-1', name: 'NBA' }, { id: 'league-2', name: 'PGA Tour' }].filter((league) => ids.includes(league.id)) as SportLeague[],
@@ -101,7 +101,7 @@ describe('ActivityService', () => {
     expect(findLeagues).toHaveBeenCalledWith(['league-1', 'league-2']);
     expect(listed.map(({ sportLeague, sportEvent }) => [sportLeague, sportEvent])).toEqual([
       [{ id: 'league-1', name: 'NBA' }, null],
-      [{ id: 'league-2', name: 'PGA Tour' }, { id: 'event-1', name: 'The Sentry' }],
+      [{ id: 'league-2', name: 'PGA Tour' }, { id: 'event-1', name: 'The Sentry', weekName: null }],
       [null, null],
     ]);
 

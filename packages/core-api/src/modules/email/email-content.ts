@@ -3,6 +3,7 @@
  * email links to a contest the same way. People are named by `formatPersonName` (shared domain).
  */
 
+import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import {
   buildEventPagePath,
   emailFormatImagePath,
@@ -99,12 +100,12 @@ export function buildEmailSportImageUrl(appBaseUrl: string, sportUrlSegment: str
 /** The top of an email about `sportEvent`: its sport's picture, its sport league's name ('' for none), its name and start. */
 export function buildEmailEventHeader(
   appBaseUrl: string,
-  sportEvent: Pick<SportEvent, 'name' | 'startDate' | 'sportUrlSegment'>,
+  sportEvent: Pick<SportEvent, 'name' | 'weekName' | 'startDate' | 'sportUrlSegment'>,
   sportLeagueName: string,
 ): EmailEventHeader {
   return {
     sportLeagueName,
-    eventName: sportEvent.name,
+    eventName: eventNameLabel(sportEvent),
     startsAt: sportEvent.startDate,
     imageUrl: buildEmailSportImageUrl(appBaseUrl, sportEvent.sportUrlSegment),
   };

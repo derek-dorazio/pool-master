@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { ContestOpeningReason, ContestType, EventPageOfferState, Sport, URL_SEGMENT_PATTERN } from '@poolmaster/shared/domain';
-import { DateTimeSchema } from './common.dto';
+import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { ContestConfigTemplateDtoSchema } from './contest-management.dto';
 import { PlatformScoringProfileWeightDtoSchema } from './profiles.dto';
 import { registerSchema } from './schema-registry';
@@ -23,7 +23,7 @@ const EventPageAddressShape = {
 export const EventPageNextSlotDtoSchema = z.object({
   seasonSlotId: z.uuid().describe('The Season slot the offer is shown with: one of its slot definition\'s, in the current or a coming Season.'),
   sportEventId: z.uuid().describe('The sport event that owns the slot: the one Create contest starts on.'),
-  name: z.string().describe('The event\'s name, such as "Conference Championships".'),
+  ...EVENT_NAME_FIELDS,
   championshipYear: z.number().int().describe('The year the slot\'s Season is named for (SportEventDto.championshipYear).'),
   startDate: DateTimeSchema.describe('When the event starts. For a NOT_YET offer, when it is expected.'),
   endDate: DateTimeSchema.nullable().describe('When the event ends, when known.'),

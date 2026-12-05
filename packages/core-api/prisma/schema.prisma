@@ -3486,8 +3486,14 @@ model ContestEntryPick {
 /// Definitive for: a sport event, its lifecycle status and its release.
 model SportEvent {
   id                      String                         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: FEED (`SportLeagueCompetition.name` where set, else the slot's play name, else the feed's own name for an event-shaped league's event, #2442) | ADMIN (test events, event edit). Write: SYNCED.
-  name                    String                         @db.VarChar(500)
+  /// The event's own name, where it has one. Null for a synced event of an EVENT_PER_SLOT
+  /// competition's WEEK slot (#2314): its shown name is worked out when read, from its league's
+  /// name and its slot's week number (`eventNameOf`), and never stored.
+  /// The sync takes `SportLeagueCompetition.name` for a ONE_EVENT competition, else the slot
+  /// definition's `name` for an EVENT_PER_SLOT one, else the feed's own name for an event-shaped
+  /// league's event (#2442).
+  /// Source: FEED (competition, slot or feed name) | ADMIN (test events, event edit). Write: SYNCED.
+  name                    String?                        @db.VarChar(500)
   /// Source: FEED (the provider event's venue) | ADMIN (test events, event edit). Write: SYNCED.
   venue                   String?                        @db.VarChar(500)
   /// No sync writes it.
@@ -5106,6 +5112,8 @@ model SportLeagueCompetitionSlot {
   /// The target of a bracket seat's composite key, which keeps the seat's seed group in the slot's
   /// own competition.
   @@unique([sportLeagueCompetitionId, id], map: "sport_league_competition_slots_competition_id_key")
+  /// An event search finds week events by their week number (#2314).
+  @@index([weekNumber])
   @@index([sportLeagueId, sportLeagueCompetitionId])
   @@map("sport_league_competition_slots")
 }
