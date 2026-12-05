@@ -51,6 +51,9 @@ export const LeaguePaymentSchema = z.object({
   paidAt: PaidAtSchema,
   amountCents: AmountCentsSchema,
   description: PaymentDescriptionSchema,
+  grantReason: z.string().nullable().describe(
+    'Why a root admin gave it free, for a grant: shown after the description as "given free by" the product. Null for anything else, and for a grant whose description already says so.',
+  ),
   contest: z.object({
     id: z.uuid(),
     status: z.enum(ContestStatus).describe('Where the line links: an open contest to its Entries, a live or final one to its Leaderboard.'),

@@ -23,6 +23,31 @@ import {
   clutchCardPick,
 } from './contest-rules-form';
 
+/** "Scores that count", the field a tiered and a random-draw contest share (#1409). */
+function CountedScoresField({
+  helperText,
+  onChange,
+  testId,
+  value,
+}: {
+  helperText: string | undefined;
+  onChange: (next: Partial<ContestRulesValues>) => void;
+  testId: string;
+  value: string;
+}) {
+  return (
+    <FormField helperText={helperText} label={displayString('page.contests.rulesScoresThatCount')}>
+      <Input
+        data-testid={testId}
+        min={1}
+        onChange={(event) => onChange({ countedScores: event.target.value })}
+        type="number"
+        value={value}
+      />
+    </FormField>
+  );
+}
+
 function TieredRulesInputs({
   choices,
   onChange,
@@ -60,18 +85,12 @@ function TieredRulesInputs({
           value={values.picksPerTier}
         />
       </FormField>
-      <FormField
+      <CountedScoresField
         helperText={rosterSize !== null ? displayString('page.contests.rulesBestOf', { counted: values.countedScores || '?', total: rosterSize }) : undefined}
-        label={displayString('page.contests.rulesScoresThatCount')}
-      >
-        <Input
-          data-testid="contest-tiered-counted-scores"
-          min={1}
-          onChange={(event) => onChange({ countedScores: event.target.value })}
-          type="number"
-          value={values.countedScores}
-        />
-      </FormField>
+        onChange={onChange}
+        testId="contest-tiered-counted-scores"
+        value={values.countedScores}
+      />
     </div>
   );
 }
@@ -160,18 +179,12 @@ function RandomDrawRulesInputs({
           value={values.picksPerEntry}
         />
       </FormField>
-      <FormField
+      <CountedScoresField
         helperText={displayString('page.contests.rulesBestOf', { counted: values.countedScores || '?', total: values.picksPerEntry || '?' })}
-        label={displayString('page.contests.rulesScoresThatCount')}
-      >
-        <Input
-          data-testid="contest-draw-counted-scores"
-          min={1}
-          onChange={(event) => onChange({ countedScores: event.target.value })}
-          type="number"
-          value={values.countedScores}
-        />
-      </FormField>
+        onChange={onChange}
+        testId="contest-draw-counted-scores"
+        value={values.countedScores}
+      />
     </div>
   );
 }

@@ -442,6 +442,31 @@ export function initialFilters<TData>(
   });
 }
 
+/** A date filter on a span that moves with the clock: relative ("Past 2 hours") or calendar ("Today"), never a picked range. */
+function movesWithClock(value: unknown): value is DateFilter {
+  return (value as DataGridFilter).kind === "date" && (value as DateFilter).span.kind !== "between";
+}
+
+/** Whether any of the column filters is a date span that moves with the clock (#1852). */
+export function hasClockSpan(filters: readonly { value: unknown }[]): boolean {
+  return filters.some(({ value }) => movesWithClock(value));
+}
+
+/**
+ * The column filters with each date span that moves with the clock resolved again at `now`
+ * (#1852), so a grid left open keeps matching what its chip says: after an hour, "Past 2 hours"
+ * still means the two hours before now. A range picked or typed (`between`) is fixed and kept.
+ */
+export function filtersResolvedAt<Filter extends { id: string; value: unknown }>(
+  filters: readonly Filter[],
+  now: number,
+  preferences: DisplayPreferences,
+): Filter[] {
+  return filters.map((filter) =>
+    movesWithClock(filter.value) ? { ...filter, value: { ...filter.value, ...resolveSpan(filter.value.span, now, preferences) } } : filter,
+  );
+}
+
 /** How a number filter's match reads in the "Filtered:" line. */
 function numberWord(match: NumberMatch): string {
   switch (match) {

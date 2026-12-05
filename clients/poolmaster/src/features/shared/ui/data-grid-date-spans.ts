@@ -11,7 +11,8 @@ import {
  * The spans a DataGrid date filter offers (#1838, the "Grid component" mockup): a relative span
  * such as Past 2 hours, a calendar period such as Previous month, or a range typed or picked
  * from the calendar. A span is kept as chosen and resolved to instants when applied, so its
- * label still reads "Past 2 hours".
+ * label still reads "Past 2 hours"; the grid resolves a relative or calendar span again each
+ * minute while it stays open (#1852), so it keeps meaning the two hours before now.
  */
 
 /** Which way a date column's values lie: Last run is past, Expires future, Starts either. */

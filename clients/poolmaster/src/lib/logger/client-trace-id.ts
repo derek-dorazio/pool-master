@@ -2,7 +2,11 @@ const CLIENT_TRACE_ID_KEY = 'poolmaster_client_trace_id';
 
 let inMemoryClientTraceId: string | null = null;
 
-function createTraceId(): string {
+/**
+ * A fresh id for correlating logs (a trace or a request id): a UUID, or where Web Crypto is
+ * missing a time-and-random string. For correlation only, never a security identifier.
+ */
+export function createCorrelationId(): string {
   if (typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function') {
     return crypto.randomUUID();
   }
@@ -17,12 +21,12 @@ export function getOrCreateClientTraceId(): string {
       return existing;
     }
 
-    const created = createTraceId();
+    const created = createCorrelationId();
     window.sessionStorage.setItem(CLIENT_TRACE_ID_KEY, created);
     return created;
   } catch {
     if (!inMemoryClientTraceId) {
-      inMemoryClientTraceId = createTraceId();
+      inMemoryClientTraceId = createCorrelationId();
     }
     return inMemoryClientTraceId;
   }
