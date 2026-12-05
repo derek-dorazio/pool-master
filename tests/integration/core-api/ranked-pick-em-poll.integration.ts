@@ -95,6 +95,14 @@ describe('the weekly poll\'s size', () => {
     expect(Object.fromEntries(leagues.map((league) => [league.code, league.pollRankCount]))).toEqual({ ncaaf: 25, nfl: null });
   });
 
+  it('reads nothing for no leagues, and none for a Season that does not exist', async () => {
+    const reader = new PrismaPollRankReader(getAppPrisma());
+
+    expect(await reader.findPollRankCounts([])).toEqual(new Map());
+    expect(await reader.findPollRankCountOfSeason(randomUUID())).toBeNull();
+    expect(await reader.findForEvents([])).toEqual([]);
+  });
+
   it('is read for a league and its Season from the league\'s selected feed, and is none for a league with no polled feed', async () => {
     const polled = await week({ polled: true });
     const unpolled = await week({ polled: false });
@@ -115,6 +123,18 @@ describe('PrismaPollRankReader.findForEvents', () => {
     await storePoll([[0, 7], [3, 24]]);
 
     expect(await reader.findForEvents([event.id])).toEqual([{ seasonSlotId, setAt: POLL_OUT, ranks: new Map([[fieldRow(0), 7], [fieldRow(3), 24]]) }]);
+  });
+});
+
+describe('PrismaPollRankReader.findForEvents, a poll\'s edges', () => {
+  it('is set at its earliest row, and leaves out a ranked team that is not in the event\'s field', async () => {
+    const { event, sportLeague, seasonSlotId, fieldRow, storePoll } = await week({ polled: true });
+    await storePoll([[0, 3]]);
+    const outsider = await getPrisma().participant.create({ data: { sportLeagueId: sportLeague.id, name: 'Team E', participantType: 'TEAM' } });
+    await getPrisma().sportLeagueSeasonCompetitionSlotPollRank.create({ data: { seasonSlotId, participantId: outsider.id, rank: 9, createdAt: new Date(POLL_OUT.getTime() - 60_000) } });
+
+    expect(await new PrismaPollRankReader(getAppPrisma()).findForEvents([event.id]))
+      .toEqual([{ seasonSlotId, setAt: new Date(POLL_OUT.getTime() - 60_000), ranks: new Map([[fieldRow(0), 3]]) }]);
   });
 });
 
