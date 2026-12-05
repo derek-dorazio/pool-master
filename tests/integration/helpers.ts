@@ -99,6 +99,7 @@ import { settleContestJobHandler } from '../../packages/core-api/src/modules/con
 import { leaderboardChangesOf } from '../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { IngestionService } from '../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { EventSyncJobs } from '../../packages/core-api/src/modules/ingestion/event-sync-jobs';
+import { submittedSyncRunIdsOf } from '../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { EventFeedSync, type IngestionCallbacks } from '../../packages/core-api/src/modules/ingestion/core';
 import { ProviderSyncRunLedger } from '../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { ProviderRegistry } from '../../packages/core-api/src/modules/ingestion/core/provider-registry';
@@ -226,7 +227,7 @@ let backgroundJobsHeld = false;
  */
 export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma()): {
   queue: BackgroundJobQueue;
-  runWith(handlers: Partial<BackgroundJobHandlers>, abandonedRuns?: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob'>): BackgroundJobRunner;
+  runWith(handlers: Partial<BackgroundJobHandlers>, abandonedRuns?: Pick<ProviderSyncRunLedger, 'failAbandonedRunsOfJob'>): BackgroundJobRunner;
 } {
   const repository = new PrismaBackgroundJobRepository(prisma);
   const queue = new BackgroundJobQueue({ jobs: repository, currentStart: testCurrentJobStart });
@@ -237,7 +238,7 @@ export function integrationBackgroundJobs(prisma: PrismaClient = getAppPrisma())
       const runner = new BackgroundJobRunner({
         jobs: repository,
         handlers: jobHandlers(handlers),
-        abandonedRuns: { failRunsOfJob: (jobId) => abandonedRuns.failInterruptedRunsOfJob(jobId) },
+        abandonedRuns: { failRunsOfJob: (job) => abandonedRuns.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
       });
       queue.wakes(runner);
       return runner;

@@ -64,7 +64,7 @@ export function inMemorySyncRuns(jobs: InMemoryBackgroundJobs = inMemoryBackgrou
       return Promise.resolve();
     }),
     failInterrupted: mockFn<ProviderSyncRunRepository['failInterrupted']>((ids, failure) => {
-      const failed = rows.filter((row) => ids.includes(row.id) && row.status === ProviderSyncRunStatus.IN_PROGRESS);
+      const failed = rows.filter((row) => ids.includes(row.id) && (row.status === ProviderSyncRunStatus.SUBMITTED || row.status === ProviderSyncRunStatus.IN_PROGRESS));
       for (const row of failed) {
         Object.assign(row, {
           status: ProviderSyncRunStatus.FAILED,

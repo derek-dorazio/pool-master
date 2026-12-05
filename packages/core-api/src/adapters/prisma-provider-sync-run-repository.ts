@@ -99,7 +99,7 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
   async failInterrupted(ids: readonly string[], failure: { completedAt: Date; errorMessage: string }): Promise<string[]> {
     if (ids.length === 0) return [];
     const rows = await this.prisma.providerSyncRun.updateManyAndReturn({
-      where: { id: { in: [...ids] }, status: ProviderSyncRunStatus.IN_PROGRESS },
+      where: { id: { in: [...ids] }, status: { in: [ProviderSyncRunStatus.SUBMITTED, ProviderSyncRunStatus.IN_PROGRESS] } },
       data: {
         status: ProviderSyncRunStatus.FAILED,
         completedAt: failure.completedAt,

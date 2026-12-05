@@ -245,7 +245,7 @@ job runs outside any request: its own reads, no request query budget.
 | The handler throws `PermanentBackgroundJobError` | `FAILED` at once |
 | The handler throws an error that asks to run later (`deferUntil`, such as a provider's `ProviderRateLimitedError`) | `QUEUED` again, due then, with the attempt handed back: the try never counts toward its four, and its error and type stay for Activity |
 | Its task stops mid-run | still `RUNNING` until the lease ends, then due again on any task |
-| Its leases lapsed on every try | `FAILED`; a type in `BACKGROUND_JOB_RECORDS_SYNC_RUNS` also fails, as interrupted, the sync runs it left `IN_PROGRESS` (#1828) |
+| Its leases lapsed on every try | `FAILED`; a type in `BACKGROUND_JOB_RECORDS_SYNC_RUNS` also fails, as interrupted, the sync runs it left unfinished, `SUBMITTED` or `IN_PROGRESS`, including the never-started run a Sync now job names in its payload (#1828) |
 | A try outlives its lease and another task claims it | the newer attempt's outcome: each mark is fenced to the attempt that claimed it, so the late one writes nothing |
 
 A handler whose work can outlast one lease calls `context.renewLease()` between steps: the

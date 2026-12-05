@@ -130,6 +130,7 @@ import { voidUnplayedGamePicksJobHandler } from './modules/selections/void-game-
 import { ProviderSeasonScheduleReader } from './modules/events/provider-season-schedule-reader';
 import { SyncTick } from './modules/ingestion/sync-tick';
 import { EventSyncJobs } from './modules/ingestion/event-sync-jobs';
+import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
 import { PrismaSyncDueWorkReader } from './adapters/prisma-sync-due-work-reader';
 import { SeasonFirstGameRead } from './modules/events/season-first-game-read';
 import { LeagueEventsSync } from './modules/events/league-events-sync';
@@ -601,7 +602,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const backgroundJobRunner = new BackgroundJobRunner({
     jobs: backgroundJobRepository,
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
-    abandonedRuns: { failRunsOfJob: (jobId) => providerSyncRunLedger.failInterruptedRunsOfJob(jobId) },
+    abandonedRuns: { failRunsOfJob: (job) => providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
     handlers: {
       SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context),
       SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.run(ProviderSyncKind.SCORES, payload, context),

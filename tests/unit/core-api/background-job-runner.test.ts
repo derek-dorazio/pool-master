@@ -42,7 +42,7 @@ function clock() {
 function setup(options: {
   handler?: (payload: SyncPayload, context: BackgroundJobContext) => Promise<BackgroundJobAnswer>;
   concurrency?: number;
-  failRunsOfJob?: (jobId: string) => Promise<number>;
+  failRunsOfJob?: (job: { id: string }) => Promise<number>;
 } = {}) {
   const time = clock();
   const jobs = inMemoryBackgroundJobs(time.now);
@@ -476,7 +476,7 @@ describe('background job runner (#1440)', () => {
     await context.runner.drain();
 
     expect(context.failRunsOfJob).toHaveBeenCalledTimes(1);
-    expect(context.failRunsOfJob).toHaveBeenCalledWith(jobId);
+    expect(context.failRunsOfJob.mock.calls[0]?.[0].id).toBe(jobId);
     expect(only(context.jobs).status).toBe(BackgroundJobStatus.FAILED);
     expect(loggedErrorData(context, 'backgroundJobs.abandoned')).toMatchObject({ jobId, interruptedRunsFailed: 1 });
   });

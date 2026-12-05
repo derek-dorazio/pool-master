@@ -480,7 +480,7 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
   const checks = () => ({ checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) });
 
   /** A run of `jobId` in `status`, written to `syncRuns`. */
-  async function runOf(syncRuns: ReturnType<typeof inMemorySyncRuns>, jobId: string, status: ProviderSyncRun['status'], stats: Record<string, number> = {}) {
+  async function runOf(syncRuns: ReturnType<typeof inMemorySyncRuns>, jobId: string | null, status: ProviderSyncRun['status'], stats: Record<string, number> = {}) {
     return syncRuns.create({
       providerCode: ProviderCode.BALLDONTLIE,
       kind: 'SCORES',
@@ -544,6 +544,34 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
     expect(failed).toBe(0);
     expect(syncRuns.rows.find((row) => row.id === run.id)).toMatchObject({ status: 'COMPLETED', outcomeCode: null, changedCount: 2 });
     expect(findings.checkRunOutcome).not.toHaveBeenCalled();
+  });
+
+  it('on giving up a job, also fails its SUBMITTED runs and the never-started run its payload names, leaving finished runs alone', async () => {
+    const syncRuns = inMemorySyncRuns();
+    const findings = checks();
+    const ledger = new ProviderSyncRunLedger(syncRuns, undefined, findings);
+    const started = await runOf(syncRuns, 'job-1', 'IN_PROGRESS');
+    const submittedOfJob = await runOf(syncRuns, 'job-1', 'SUBMITTED');
+    const completed = await runOf(syncRuns, 'job-1', 'COMPLETED');
+    // A Sync now's run names its job only once a try starts it.
+    const neverStarted = await runOf(syncRuns, null, 'SUBMITTED');
+
+    const failed = await ledger.failAbandonedRunsOfJob('job-1', [neverStarted.id, started.id]);
+
+    expect(failed).toBe(3);
+    const statusOf = (id: string) => syncRuns.rows.find((row) => row.id === id)?.status;
+    expect([started.id, submittedOfJob.id, neverStarted.id].map(statusOf)).toEqual(['FAILED', 'FAILED', 'FAILED']);
+    expect(statusOf(completed.id)).toBe('COMPLETED');
+    expect(findings.checkRunOutcome).toHaveBeenCalledTimes(3);
+  });
+
+  it('on giving up a job that names no run, reads only the runs naming the job', async () => {
+    const syncRuns = inMemorySyncRuns();
+    const ledger = new ProviderSyncRunLedger(syncRuns, undefined, checks());
+    await runOf(syncRuns, 'job-1', 'SUBMITTED');
+
+    expect(await ledger.failAbandonedRunsOfJob('job-1')).toBe(1);
+    expect(syncRuns.findManyByIds).not.toHaveBeenCalled();
   });
 
   it('writes nothing for a job with no run in progress', async () => {

@@ -828,14 +828,20 @@ describe('the failed sync finding (#2092)', () => {
     const job = await prisma.backgroundJob.create({
       data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SCHEDULE, payload: { sportEventId: event.id }, attempts: BACKGROUND_JOB_MAX_ATTEMPTS, runAt: new Date(Date.now() - 60_000) },
     });
-    const run = (backgroundJobId: string | null, status: typeof ProviderSyncRunStatus.IN_PROGRESS | typeof ProviderSyncRunStatus.SUBMITTED) => syncRuns.create({
-      providerCode: ProviderCode.BALLDONTLIE, kind: 'FIELD', trigger: JobTrigger.SCHEDULE, sportLeagueId: league.id, sportEventId: event.id,
+    const run = (backgroundJobId: string | null, status: typeof ProviderSyncRunStatus.IN_PROGRESS | typeof ProviderSyncRunStatus.SUBMITTED, kind: 'FIELD' | 'SCORES' = 'FIELD') => syncRuns.create({
+      providerCode: ProviderCode.BALLDONTLIE, kind, trigger: JobTrigger.SCHEDULE, sportLeagueId: league.id, sportEventId: event.id,
       backgroundJobId, status, startedAt: status === ProviderSyncRunStatus.IN_PROGRESS ? NOW : null, completedAt: null, ...syncRunOutcome({ stats: { read: 3 } }),
     });
     const stranded = await run(job.id, ProviderSyncRunStatus.IN_PROGRESS);
+    // A Sync now's job of the same event, every lease on which lapsed before a try started its run: the run names no job yet, only the job's payload names it.
+    const neverStarted = await run(null, ProviderSyncRunStatus.SUBMITTED, 'SCORES');
+    const syncNowJob = await prisma.backgroundJob.create({
+      data: { type: 'SYNC_EVENT_SCORES', trigger: JobTrigger.SYSTEM, payload: { sportEventId: event.id, syncRunId: neverStarted.id }, attempts: BACKGROUND_JOB_MAX_ATTEMPTS, runAt: new Date(Date.now() - 60_000) },
+    });
     const failedFindings = () => prisma.providerSyncFinding.findMany({
       where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SYNC_FAILED },
-      select: { status: true, syncRunId: true },
+      select: { syncKind: true, status: true, syncRunId: true },
+      orderBy: { syncKind: 'asc' },
     });
 
     await integrationBackgroundJobs().runWith({}, ledger).drain();
@@ -849,7 +855,12 @@ describe('the failed sync finding (#2092)', () => {
       stats: { read: 3 },
       errorCount: 1,
     });
-    expect(await failedFindings()).toEqual([{ status: ProviderSyncFindingStatus.OPEN, syncRunId: stranded.id }]);
+    await expect(prisma.backgroundJob.findUniqueOrThrow({ where: { id: syncNowJob.id } })).resolves.toMatchObject({ status: 'FAILED' });
+    await expect(prisma.providerSyncRun.findUniqueOrThrow({ where: { id: neverStarted.id } })).resolves.toMatchObject({ status: ProviderSyncRunStatus.FAILED, outcomeCode: 'INTERRUPTED' });
+    expect(await failedFindings()).toEqual([
+      { syncKind: 'FIELD', status: ProviderSyncFindingStatus.OPEN, syncRunId: stranded.id },
+      { syncKind: 'SCORES', status: ProviderSyncFindingStatus.OPEN, syncRunId: neverStarted.id },
+    ]);
 
     const completedJob = (): IngestionJobRecord => ({
       jobType: 'EVENT_PARTICIPANTS_SYNC', providerId: 'balldontlie', sport: Sport.GOLF, eventExternalId: 'abandoned-open', status: 'COMPLETED',
@@ -857,7 +868,7 @@ describe('the failed sync finding (#2092)', () => {
     });
     await ledger.executeFeedRun(await run(null, ProviderSyncRunStatus.SUBMITTED), async () => completedJob());
 
-    expect((await failedFindings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+    expect((await failedFindings()).map((row) => [row.syncKind, row.status])).toEqual([['FIELD', ProviderSyncFindingStatus.RESOLVED], ['SCORES', ProviderSyncFindingStatus.OPEN]]);
   });
 
   it('refuses a failed sync finding with no sync kind, and a finding of another kind with one, as its check constraint says', async () => {

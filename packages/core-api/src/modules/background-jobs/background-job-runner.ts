@@ -8,7 +8,7 @@
  * error log. An error that asks for its job to run later, such as a provider rate limiting the
  * call (league model slice 1c), queues it again for then without counting the try. A task that stops mid-job leaves it RUNNING until its lease ends, and the next claim
  * after that runs it again, so every handler is idempotent. A job whose leases lapsed on every try is
- * given up FAILED, and when its type records sync runs, the runs it left IN_PROGRESS fail with it (#1828).
+ * given up FAILED, and when its type records sync runs, the runs it left unfinished fail with it (#1828).
  */
 
 import type { FastifyBaseLogger } from 'fastify';
@@ -84,10 +84,10 @@ export interface BackgroundJobRunnerOptions {
   jobs: Pick<BackgroundJobRepository, 'claimDue' | 'markSucceeded' | 'renewLease' | 'markRetry' | 'markDeferred' | 'markWaiting' | 'markFailed' | 'deleteClaimed'>;
   handlers: BackgroundJobHandlers;
   /**
-   * Fails the sync runs a job left IN_PROGRESS (#1828), for a job given up after its leases kept
+   * Fails the sync runs a job left unfinished (#1828), for a job given up after its leases kept
    * lapsing whose type records sync runs (`BACKGROUND_JOB_RECORDS_SYNC_RUNS`); answers how many.
    */
-  abandonedRuns?: { failRunsOfJob(jobId: string): Promise<number> };
+  abandonedRuns?: { failRunsOfJob(job: BackgroundJob): Promise<number> };
   pollMs?: number;
   concurrency?: number;
   logger?: FastifyBaseLogger;
@@ -326,7 +326,7 @@ export class BackgroundJobRunner {
     const abandonedRuns = this.options.abandonedRuns;
     if (abandonedRuns === undefined || !BACKGROUND_JOB_RECORDS_SYNC_RUNS[job.type]) return null;
     try {
-      return await abandonedRuns.failRunsOfJob(job.id);
+      return await abandonedRuns.failRunsOfJob(job);
     } catch (err) {
       this.options.logger?.error({
         action: 'backgroundJobs.abandonedRunsFailed',
