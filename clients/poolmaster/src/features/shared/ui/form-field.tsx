@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Eye, EyeOff } from "lucide-react";
 import {
   cloneElement,
@@ -66,10 +67,10 @@ export function FormField({
         <span className="flex items-center gap-1.5">
           <label className="text-sm font-medium" htmlFor={fieldId}>
             {label}
-            {optional ? <span className="font-normal text-muted-foreground"> (optional)</span> : null}
+            {optional ? <span className="font-normal text-muted-foreground"> {displayString('page.shared.formFieldOptional')}</span> : null}
           </label>
           {help ? (
-            <HelpTip label={`About ${typeof label === "string" ? label : "this field"}`} testId={`${fieldId}-help`}>
+            <HelpTip label={displayString('page.shared.aboutLabel', { label: typeof label === "string" ? label : displayString('page.shared.formFieldThisField') })} testId={`${fieldId}-help`}>
               {help}
             </HelpTip>
           ) : null}
@@ -125,7 +126,7 @@ export function PasswordInput({ className, id, ...props }: PasswordInputProps) {
       />
       <Button
         aria-controls={inputId}
-        aria-label="Show password"
+        aria-label={displayString('page.shared.formFieldShowPassword')}
         aria-pressed={isVisible}
         className="absolute right-1 top-1/2 h-10 w-10 -translate-y-1/2 rounded-xl"
         disabled={props.disabled}

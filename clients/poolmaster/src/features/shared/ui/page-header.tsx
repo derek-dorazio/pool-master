@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
 import { cn } from "./class-names";
@@ -78,7 +79,7 @@ export function PageHeader({
   titleAside,
 }: PageHeaderProps) {
   const picture = avatar ?? (icon ? (
-    <IconAvatar label={`${title} icon`} size="md">
+    <IconAvatar label={displayString('page.shared.pageHeaderIcon', { title })} size="md">
       {icon}
     </IconAvatar>
   ) : null);

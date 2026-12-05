@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ContestType, Sport } from '@poolmaster/shared/domain';
 import type { ReactNode } from 'react';
 import { cn } from '@/features/shared/ui';
@@ -56,7 +57,9 @@ function pill(x: number, y: number, width: number, fill: string, key?: string | 
 const SPORT_SCENES: Record<Sport, SportScene> = {
   GOLF: {
     background: sky,
-    label: 'A golf flag on the green',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelGolf');
+    },
     art: (
       <>
         <circle cx="130" cy="24" fill={gold} r="11" />
@@ -71,7 +74,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   HORSE_RACING: {
     background: sand,
-    label: 'A horseshoe by the racetrack rail',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelHorseRacing');
+    },
     art: (
       <>
         <rect fill={dirt} height="34" width="160" y="66" />
@@ -87,7 +92,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   AUTO_RACING: {
     background: sky,
-    label: 'A checkered flag over the track',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelAutoRacing');
+    },
     art: (
       <>
         <path d="M0 100 L0 72 Q80 56 160 70 L160 100Z" fill={asphalt} />
@@ -103,7 +110,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   CYCLING: {
     background: sky,
-    label: 'A road bicycle',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelCycling');
+    },
     art: (
       <>
         <rect fill={grass} height="20" width="160" y="80" />
@@ -119,7 +128,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   RUNNING: {
     background: sky,
-    label: 'A marathon finish line',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelRunning');
+    },
     art: (
       <>
         <path d="M68 42 L92 42 L150 100 L10 100Z" fill={road} />
@@ -128,14 +139,16 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
         <rect fill={ink} height="40" width="4" x="30" y="12" />
         <rect fill={ink} height="40" width="4" x="126" y="12" />
         <rect fill={gold} height="14" rx="2" width="104" x="28" y="12" />
-        <text className="font-display" fill={goldInk} fontSize="10" fontWeight="900" textAnchor="middle" x="80" y="23">FINISH · 26.2</text>
+        <text className="font-display" fill={goldInk} fontSize="10" fontWeight="900" textAnchor="middle" x="80" y="23">{displayString('page.contestTypes.illustrationsFinish262')}</text>
         <path d="M18 60 Q80 72 142 60" fill="none" stroke={red} strokeWidth="2.5" />
       </>
     ),
   },
   BASKETBALL: {
     background: sand,
-    label: 'A basketball and hoop',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelBasketball');
+    },
     art: (
       <>
         <rect fill={paper} height="42" rx="3" stroke={paperInk} strokeWidth="2.5" width="62" x="84" y="10" />
@@ -149,7 +162,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   FOOTBALL: {
     background: sky,
-    label: 'A football and goalposts',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelFootball');
+    },
     art: (
       <>
         <rect fill={grass} height="38" width="160" y="62" />
@@ -166,7 +181,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   HOCKEY: {
     background: ice,
-    label: 'Crossed hockey sticks and a puck',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelHockey');
+    },
     art: (
       <>
         <line stroke={court} strokeWidth="5" x1="0" x2="160" y1="78" y2="78" />
@@ -181,7 +198,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   BASEBALL: {
     background: grass,
-    label: 'A baseball diamond and ball',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelBaseball');
+    },
     art: (
       <>
         <path d="M80 92 L42 54 L80 16 L118 54Z" fill={dirt} />
@@ -196,7 +215,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   SOCCER: {
     background: sky,
-    label: 'A soccer ball in front of the goal',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelSoccer');
+    },
     art: (
       <>
         <rect fill={grass} height="30" width="160" y="70" />
@@ -211,7 +232,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   TENNIS: {
     background: sky,
-    label: 'A tennis racket and ball',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelTennis');
+    },
     art: (
       <>
         <rect fill={court} height="44" width="160" y="56" />
@@ -264,7 +287,7 @@ const FORMAT_SCENES: Record<ContestType, Scene> = {
         ))}
         <rect fill={chip} height="10" rx="5" width="128" x="16" y="70" />
         <rect fill={gold} height="10" rx="5" width="118" x="16" y="70" />
-        <text fill={ink} fontSize="9" fontWeight="600" x="16" y="94">$25.7k of $28k cap</text>
+        <text fill={ink} fontSize="9" fontWeight="600" x="16" y="94">{displayString('page.contestTypes.illustrations257kOf')}</text>
       </>
     ),
   },
@@ -294,7 +317,7 @@ const FORMAT_SCENES: Record<ContestType, Scene> = {
         {[true, false, true, true].map((home, row) => (
           <g key={row}>
             {pill(34, 18 + row * 18, 34, home ? gold : chip)}
-            <text fill={muted} fontSize="8" fontWeight="700" textAnchor="middle" x="80" y={27 + row * 18}>vs</text>
+            <text fill={muted} fontSize="8" fontWeight="700" textAnchor="middle" x="80" y={27 + row * 18}>{displayString('page.contestTypes.illustrationsVs')}</text>
             {pill(92, 18 + row * 18, 34, home ? chip : gold)}
           </g>
         ))}
@@ -333,7 +356,7 @@ const FORMAT_SCENES: Record<ContestType, Scene> = {
             </g>
           );
         })}
-        <text className="font-display" fill={ink} fontSize="11" fontWeight="800" textAnchor="middle" x="80" y="80">Week 9 · 1 left standing</text>
+        <text className="font-display" fill={ink} fontSize="11" fontWeight="800" textAnchor="middle" x="80" y="80">{displayString('page.contestTypes.illustrationsWeek91')}</text>
       </>
     ),
   },
@@ -397,7 +420,7 @@ const STEP_SCENES: Record<StepPicture, Scene> = {
           </g>
         ))}
         <rect fill={ink} height="14" rx="7" width="68" x="46" y="80" />
-        <text fill={card} fontSize="8" fontWeight="700" textAnchor="middle" x="80" y="90">Join the league</text>
+        <text fill={card} fontSize="8" fontWeight="700" textAnchor="middle" x="80" y="90">{displayString('page.contestTypes.illustrationsJoinTheLeague')}</text>
       </>
     ),
   },
@@ -408,7 +431,7 @@ const STEP_SCENES: Record<StepPicture, Scene> = {
         <rect fill={card} height="74" rx="8" stroke={line} width="80" x="40" y="14" />
         <rect fill={red} height="20" rx="8" width="80" x="40" y="14" />
         <rect fill={red} height="8" width="80" x="40" y="26" />
-        <text className="font-display" fill={paper} fontSize="9" fontWeight="800" textAnchor="middle" x="80" y="28">APRIL</text>
+        <text className="font-display" fill={paper} fontSize="9" fontWeight="800" textAnchor="middle" x="80" y="28">{displayString('page.contestTypes.illustrationsApril')}</text>
         <text className="font-display" fill={ink} fontSize="30" fontWeight="900" textAnchor="middle" x="80" y="70">9</text>
         <circle cx="112" cy="80" fill={gold} r="12" />
         <path d="M106 80 l4 4 l8 -9" fill="none" stroke={goldInk} strokeWidth="2.5" />
@@ -429,7 +452,7 @@ const STEP_SCENES: Record<StepPicture, Scene> = {
         ))}
         <rect fill={red} height="12" rx="6" width="34" x="24" y="6" />
         <circle cx="32" cy="12" fill={paper} r="2.5" />
-        <text fill={paper} fontSize="7" fontWeight="800" textAnchor="middle" x="47" y="15">LIVE</text>
+        <text fill={paper} fontSize="7" fontWeight="800" textAnchor="middle" x="47" y="15">{displayString('page.contestTypes.illustrationsLive')}</text>
       </>
     ),
   },

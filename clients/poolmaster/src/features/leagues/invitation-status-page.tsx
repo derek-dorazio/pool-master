@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useAuth } from '@/features/auth/auth-context';
 import { LinkButton, StatusPage } from '@/features/shared/ui';
 import type { UnusableInvitation } from './unusable-invitation';
@@ -11,9 +12,9 @@ export function InvitationStatusPage({ invitation }: { invitation: UnusableInvit
   return (
     <StatusPage
       action={isAuthenticated ? (
-        <LinkButton data-testid="invitation-status-action" to="/welcome">Go to my leagues</LinkButton>
+        <LinkButton data-testid="invitation-status-action" to="/welcome">{displayString('page.leagues.invitationStatusGoToMy')}</LinkButton>
       ) : (
-        <LinkButton data-testid="invitation-status-action" to="/">Sign in</LinkButton>
+        <LinkButton data-testid="invitation-status-action" to="/">{displayString('page.leagues.invitationStatusSignIn')}</LinkButton>
       )}
       body={invitation.body}
       kind={invitation.kind}

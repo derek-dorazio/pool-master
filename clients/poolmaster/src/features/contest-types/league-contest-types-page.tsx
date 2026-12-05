@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useQueries } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 import { useParams } from 'react-router';
@@ -76,7 +77,7 @@ export function LeagueContestTypesPage() {
     }
   }, [isError, leagueCode, logger]);
 
-  const leagueContext = useLeagueContextGuard(leagueQuery, { loadingBody: 'Loading contest types...' });
+  const leagueContext = useLeagueContextGuard(leagueQuery, { loadingBody: displayString('page.contestTypes.contestTypesLoading') });
   if (leagueContext.state === 'blocked' || !league) {
     return leagueContext.element;
   }
@@ -94,16 +95,16 @@ export function LeagueContestTypesPage() {
 
   return (
     <section className="space-y-8" data-testid="league-contest-types-page">
-      <PageHeader testId="contest-types-header" title="Contest types" />
+      <PageHeader testId="contest-types-header" title={displayString('page.contestTypes.contestTypesContestTypes')} />
       {canCreate ? null : (
         <Notice data-testid="contest-types-inactive" tone="warning">
-          {`${league.name} can run these once the league is active again.`}
+          {displayString('page.contestTypes.contestTypesInactive', { name: league.name })}
         </Notice>
       )}
 
       <QueryState
-        error="We couldn't load the contest types."
-        loading="Loading contest types..."
+        error={displayString('page.contestTypes.howToWeCouldnT')}
+        loading={displayString('page.contestTypes.contestTypesLoadingContestTypes')}
         query={{
           data: templatesQuery.isSuccess && sportLeaguesQuery.isSuccess ? catalog : undefined,
           isError,

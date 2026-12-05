@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { Table } from "@tanstack/react-table";
 import { Funnel } from "lucide-react";
 import { Button } from "./button";
@@ -34,13 +35,13 @@ export function DataGridFilterSummary<TData>({
     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground" data-testid={testId}>
       <Funnel aria-hidden="true" className="size-3.5 text-selected" fill="currentColor" />
       <span>
-        <span className="font-semibold text-foreground">Filtered:</span> {named.join(" · ")}
+        <span className="font-semibold text-foreground">{displayString('page.shared.filterSummaryFiltered')}</span> {named.join(" · ")}
       </span>
       <span data-testid={`${testId}-count`}>
-        {table.getFilteredRowModel().rows.length} of {table.getCoreRowModel().rows.length}
+        {displayString('page.shared.filterSummaryOf', { shown: table.getFilteredRowModel().rows.length, total: table.getCoreRowModel().rows.length })}
       </span>
       <Button data-testid={`${testId}-clear-all`} onClick={() => table.resetColumnFilters(true)} size="sm" variant="link">
-        Clear all filters
+        {displayString('page.shared.filterSummaryClearAllFilters')}
       </Button>
     </div>
   );

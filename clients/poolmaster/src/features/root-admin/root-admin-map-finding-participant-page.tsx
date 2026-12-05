@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import { ProviderSyncFindingAction } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingDto } from '@/lib/api';
-import { ErrorState, FormField, FormPage, Input, LOADING_TEXT, QueryState, Select } from '@/features/shared/ui';
+import { ErrorState, FormField, FormPage, Input, loadingText, QueryState, Select } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useManageBreadcrumbOverride } from './manage-breadcrumb-context';
@@ -84,7 +84,7 @@ function MapParticipantForm({ finding }: { finding: ProviderSyncFindingDto }) {
         >
           <option value="">
             {rosterQuery.isFetching
-              ? LOADING_TEXT
+              ? loadingText()
               : candidates.length === 0
                 ? 'No matching participants'
                 : 'Choose a participant'}

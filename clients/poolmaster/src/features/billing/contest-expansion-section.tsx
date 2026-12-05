@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useState } from 'react';
 import {
   expandContest,
@@ -8,21 +9,21 @@ import {
 import { extractErrorMessage, throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
-import { Button, ErrorState, formatCount, formatMoneyCents, formatNumber, FormField, Input, LoadingState, Notice, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, SectionStack, useDisplayPreferences } from '@/features/shared/ui';
+import { Button, ErrorState, formatMoneyCents, formatNumber, FormField, Input, LoadingState, Notice, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, SectionStack, useDisplayPreferences } from '@/features/shared/ui';
 import { useContestExpansionQuery } from './use-contest-expansion-query';
 
 /** "12 of 50", or "12, no limit". */
 function describeEntries(state: ContestExpansionResponse, locale: string): string {
   return state.entriesPerContest === null
-    ? `${formatNumber(state.entryCount, locale)}, no limit`
-    : `${formatNumber(state.entryCount, locale)} of ${formatNumber(state.entriesPerContest, locale)}`;
+    ? displayString('page.billing.expansionEntriesNoLimit', { n: formatNumber(state.entryCount, locale) })
+    : displayString('page.shared.countOf', { n: formatNumber(state.entryCount, locale), total: formatNumber(state.entriesPerContest, locale) });
 }
 
 /** What one band costs, as the commissioner reads it beside its button. */
 function describeOfferPrice(offer: ContestExpansionOffer, paymentsEnabled: boolean, locale: string): string {
   return paymentsEnabled
     ? formatMoneyCents(offer.priceCents, locale)
-    : `${formatMoneyCents(offer.priceCents, locale)}, free while payments are off`;
+    : displayString('page.billing.expansionFreeWhileOff', { price: formatMoneyCents(offer.priceCents, locale) });
 }
 
 /**
@@ -65,16 +66,16 @@ export function ContestExpansionSection({
 
   if (expansionQuery.isLoading) {
     return (
-      <SectionCard testId="contest-expansion" title="Entries">
-        <LoadingState body="Loading entries..." size="inline" testId="contest-expansion-loading" />
+      <SectionCard testId="contest-expansion" title={displayString('page.billing.contestExpansionEntries')}>
+        <LoadingState body={displayString('page.billing.contestExpansionLoadingEntries')} size="inline" testId="contest-expansion-loading" />
       </SectionCard>
     );
   }
   if (!expansionQuery.data) {
     return (
-      <SectionCard testId="contest-expansion" title="Entries">
+      <SectionCard testId="contest-expansion" title={displayString('page.billing.contestExpansionEntries')}>
         <ErrorState
-          body={extractErrorMessage(expansionQuery.error, { fallback: 'We could not load this contest\'s entries right now.' })}
+          body={extractErrorMessage(expansionQuery.error, { fallback: displayString('page.billing.contestExpansionWeCouldNot') })}
           onRetry={() => void expansionQuery.refetch()}
           size="inline"
           testId="contest-expansion-error"
@@ -89,22 +90,22 @@ export function ContestExpansionSection({
   return (
     <SectionCard
       help={state.expandable
-        ? 'Every entry counts, drafts included. Expand the contest to take more.'
-        : 'Every entry counts, drafts included.'}
+        ? displayString('page.billing.contestExpansionEveryEntryCounts')
+        : displayString('page.billing.contestExpansionEveryEntryCounts2')}
       testId="contest-expansion"
-      title="Entries"
+      title={displayString('page.billing.contestExpansionEntries')}
     >
       <SectionStack>
         <SectionRows>
           <SectionRow layout="setting" name="Entries" testId="contest-expansion-entries" value={describeEntries(state, locale)} />
           {state.expandedTo !== null ? (
-            <SectionRow layout="setting" name="Expanded to" testId="contest-expansion-expanded-to" value={formatCount(state.expandedTo, 'entry', locale, 'entries')} />
+            <SectionRow layout="setting" name={displayString('page.billing.expansionExpandedTo')} testId="contest-expansion-expanded-to" value={displayString('page.billing.expansionEntryCount', { count: state.expandedTo, n: formatNumber(state.expandedTo, locale) })} />
           ) : null}
         </SectionRows>
         {isFull && state.expandable ? (
           <SectionBody>
             <Notice data-testid="contest-expansion-full" tone="warning">
-              {`This contest is full at ${formatCount(state.entriesPerContest ?? 0, 'entry', locale, 'entries')}.`}
+              {displayString('page.billing.expansionFullAt', { count: state.entriesPerContest ?? 0, n: formatNumber(state.entriesPerContest ?? 0, locale) })}
             </Notice>
           </SectionBody>
         ) : null}
@@ -121,7 +122,7 @@ export function ContestExpansionSection({
                     size="sm"
                     variant="secondary"
                   >
-                    Expand
+                    {displayString('page.billing.contestExpansionExpand')}
                   </Button>
                 )}
                 key={offer.entriesPerContest}
@@ -136,13 +137,13 @@ export function ContestExpansionSection({
           <SectionBody>
             {state.paymentsEnabled && state.offers.length > 0 ? (
               <SectionNote testId="contest-expansion-checkout-unavailable">
-                Paying for an expansion isn&apos;t available yet.
+                {displayString('page.billing.contestExpansionPayingForAn')}
               </SectionNote>
             ) : null}
             {expandMutation.isError ? (
               <Notice data-testid="contest-expansion-expand-error" tone="danger">
                 {extractErrorMessage(expandMutation.error, {
-                  fallback: 'We could not expand this contest. Please try again.',
+                  fallback: displayString('page.billing.contestExpansionWeCouldNot2'),
                 })}
               </Notice>
             ) : null}
@@ -196,9 +197,9 @@ function GrantExpansionForm({
         if (isValid) grantMutation.mutate();
       }}
     >
-      <p className="text-sm font-medium">Give an expansion free</p>
+      <p className="text-sm font-medium">{displayString('page.billing.contestExpansionGiveAnExpansion')}</p>
       <div className="flex flex-wrap items-end gap-3">
-        <FormField className="w-36" label="Entries">
+        <FormField className="w-36" label={displayString('page.billing.contestExpansionEntries')}>
           <Input
             data-testid="contest-expansion-grant-entries"
             min={1}
@@ -208,7 +209,7 @@ function GrantExpansionForm({
             value={entries}
           />
         </FormField>
-        <FormField className="min-w-48 flex-1" label="Reason">
+        <FormField className="min-w-48 flex-1" label={displayString('page.billing.contestExpansionReason')}>
           <Input
             data-testid="contest-expansion-grant-reason"
             maxLength={200}
@@ -217,13 +218,13 @@ function GrantExpansionForm({
           />
         </FormField>
         <Button data-testid="contest-expansion-grant-submit" disabled={!isValid || grantMutation.isPending} type="submit" variant="secondary">
-          {grantMutation.isPending ? 'Giving...' : 'Give free'}
+          {grantMutation.isPending ? displayString('page.billing.contestExpansionGiving') : displayString('page.billing.contestExpansionGiveFree')}
         </Button>
       </div>
       {grantMutation.isError ? (
         <Notice data-testid="contest-expansion-grant-error" tone="danger">
           {extractErrorMessage(grantMutation.error, {
-            fallback: 'We could not give that expansion. Please try again.',
+            fallback: displayString('page.billing.contestExpansionWeCouldNot3'),
           })}
         </Notice>
       ) : null}

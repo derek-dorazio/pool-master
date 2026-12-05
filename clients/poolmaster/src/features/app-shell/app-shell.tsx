@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect } from "react";
 import {
   Link,
@@ -141,7 +142,7 @@ export function AppShell() {
           <div className="flex min-w-0 flex-1 items-center gap-5 max-lg:contents">
             {/* The brand goes home (#1395): `/` lands a signed-out visitor on the welcome page and
                 a member on their league's home, so every page has a way back there. */}
-            <Link aria-label="Home" className="group block min-w-0 space-y-1" data-testid="app-shell-home" to="/">
+            <Link aria-label={displayString('page.appShell.appShellHome')} className="group block min-w-0 space-y-1" data-testid="app-shell-home" to="/">
               <StatusBadge className="hidden sm:inline-flex" tone="brandTagline">
                 {PRODUCT_TAGLINE}
               </StatusBadge>
@@ -181,7 +182,7 @@ export function AppShell() {
                   initials={formatUserInitials(auth.user?.firstName, auth.user?.lastName)}
                   isRootAdmin={auth.isRootAdmin}
                   profilePath={MY_ACCOUNT_PATH}
-                  userName={auth.user?.name ?? "Account"}
+                  userName={auth.user?.name ?? displayString('page.appShell.appShellAccount')}
                   onLogout={async () => {
                     logger.info(
                       {
@@ -211,12 +212,12 @@ export function AppShell() {
               <>
                 <Text asChild hoverTone="primary" variant="nav">
                   <Link data-testid="app-shell-how-to-play" to={HOW_TO_PLAY_PATH}>
-                    How to Play
+                    {displayString('page.appShell.appShellHowToPlay')}
                   </Link>
                 </Text>
                 <Text asChild hoverTone="primary" variant="nav">
                   <Link data-testid="app-shell-plans" to={PLANS_PATH}>
-                    Plans
+                    {displayString('page.appShell.appShellPlans')}
                   </Link>
                 </Text>
               </>
@@ -237,12 +238,12 @@ export function AppShell() {
         <Text as="div" className="mx-auto flex max-w-6xl flex-wrap gap-4 px-4 py-6 sm:px-6" variant="meta">
           <Text asChild hoverTone="default" size="inherit" tone="inherit">
             <Link data-testid="app-shell-footer-how-to-play" to={HOW_TO_PLAY_PATH}>
-              How to Play
+              {displayString('page.appShell.appShellHowToPlay')}
             </Link>
           </Text>
           <Text asChild hoverTone="default" size="inherit" tone="inherit">
             <Link data-testid="app-shell-footer-plans" to={PLANS_PATH}>
-              Plans
+              {displayString('page.appShell.appShellPlans')}
             </Link>
           </Text>
         </Text>

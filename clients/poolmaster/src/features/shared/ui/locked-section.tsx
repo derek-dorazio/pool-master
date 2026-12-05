@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Lock } from "lucide-react";
 import type { ReactNode } from "react";
 import { Icon } from "./icon";
@@ -21,7 +22,7 @@ type LockedSectionProps = {
  * place, so a commissioner sees what the plan leaves out, with a lock, one line saying which plan
  * includes it, and a "See plans" footer link. Never a dead section or a missing one.
  */
-export function LockedSection({ children, plansLabel = "See plans", plansTo, testId, title }: LockedSectionProps) {
+export function LockedSection({ children, plansLabel = displayString('page.shared.lockedSeePlans'), plansTo, testId, title }: LockedSectionProps) {
   return (
     <SectionCard footer={{ label: plansLabel, testId: `${testId}-plans`, to: plansTo }} testId={testId} title={title}>
       <div className="flex items-center gap-3 px-4 py-3.5" data-testid={`${testId}-locked`}>

@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import type { EmailSuppressionReason } from '@poolmaster/shared/domain';
 import { AuthProvider, UserStatus } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { useAuth } from '@/features/auth/auth-context';
 import { MyPaymentsSection } from '@/features/billing/payment-history-sections';
 import {
@@ -29,7 +29,7 @@ export function EmailSuppressionNotice({ reason }: { reason: EmailSuppressionRea
     return null;
   }
   return (
-    <Notice data-testid="email-suppression-notice" title="We can't email you" tone="warning">
+    <Notice data-testid="email-suppression-notice" title={displayString('page.account.pageWeCanT')} tone="warning">
       <Text as="p" className="mt-1">{EMAIL_SUPPRESSION_MESSAGES[reason]}</Text>
     </Notice>
   );
@@ -48,13 +48,13 @@ export function MyAccountPage() {
     if (user) {
       getLogger().child({ feature: 'my-account' }).info(
         { action: 'myAccount.page.loaded', data: { userId: user.id, status: user.status } },
-        'Loaded My account',
+        displayString('page.account.pageLoadedMyAccount'),
       );
     }
   }, [user]);
 
   if (!user) {
-    return <PendingPage testId="my-account-pending"><LoadingState body="Loading your account..." testId="my-account-loading" /></PendingPage>;
+    return <PendingPage testId="my-account-pending"><LoadingState body={displayString('page.account.pageLoadingYourAccount')} testId="my-account-loading" /></PendingPage>;
   }
 
   const isInactive = user.status !== UserStatus.ACTIVE;
@@ -63,17 +63,17 @@ export function MyAccountPage() {
       <PageHeader
         meta={(
           <>
-            <span>Member since {formatMonthYearDisplay(user.createdAt, displayPreferences, 'Unknown')}</span>
+            <span>{displayString('page.account.pageMemberSince', { date: formatMonthYearDisplay(user.createdAt, displayPreferences, displayString('page.account.pageUnknownDate')) })}</span>
             <span>{SIGN_IN_METHOD_SENTENCES[user.authProvider ?? AuthProvider.EMAIL]}</span>
           </>
         )}
         status={isInactive ? <StatusBadge data-testid="my-account-inactive-status" tone="inactive">{enumLabel('UserStatus', user.status)}</StatusBadge> : undefined}
         testId="my-account-header"
-        title="My account"
+        title={displayString('page.account.pageMyAccount')}
       />
       {isInactive ? (
         <Notice data-testid="my-account-inactive-notice" tone="warning">
-          Your leagues can&apos;t see you until you reactivate your account.
+          {displayString('page.account.pageYourLeaguesCan')}
         </Notice>
       ) : null}
       <EmailSuppressionNotice reason={emailPreferencesQuery.data?.emailSuppression} />

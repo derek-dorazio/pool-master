@@ -214,8 +214,8 @@ export function describeSpan(span: DateSpan, preferences: DisplayPreferences, wi
   if (span.kind === "calendar") return calendarPeriodLabel(span.period);
   const write = (iso: string) => formatGridDate(iso, { format: "words", withTime }, preferences);
   if (span.from !== null && span.to !== null) return `${write(span.from)} – ${write(span.to)}`;
-  if (span.from !== null) return `From ${write(span.from)}`;
-  return span.to !== null ? `Through ${write(span.to)}` : displayString("word.anyTime");
+  if (span.from !== null) return displayString('page.shared.spanFrom', { date: write(span.from) });
+  return span.to !== null ? displayString('page.shared.spanThrough', { date: write(span.to) }) : displayString("word.anyTime");
 }
 
 const SPAN_TEXT = /^(?:(past|last|next|-|\+)\s*)?(\d+)\s*(m|mins?|minutes?|h|hrs?|hours?|d|days?|w|wks?|weeks?)$/i;

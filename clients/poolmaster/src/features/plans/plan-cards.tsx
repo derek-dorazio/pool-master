@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import type { LeaguePlan } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { LeaguePlanListResponse, PlanFeatureGroupDto } from '@/lib/api';
 import { describeExpansionPrices } from '@/features/billing/billing-format';
 import { Heading, Tile, useDisplayPreferences } from '@/features/shared/ui';
@@ -39,20 +39,20 @@ export function PlanCards({ expansion, featureGroups, plans, renderAction }: Pla
             <p className="min-h-10 text-sm text-muted-foreground">{LEAGUE_PLAN_TAGLINE[card.plan]}</p>
           </div>
           <p className="flex items-baseline gap-1.5" data-testid={`plan-card-${card.plan}-price`}>
-            <span className="font-display text-3xl font-bold text-foreground">{index === 0 ? '$0' : 'Free'}</span>
-            {index === 0 ? null : <span className="text-sm text-muted-foreground">for now</span>}
+            <span className="font-display text-3xl font-bold text-foreground">{index === 0 ? '$0' : displayString('page.plans.planCardsFree')}</span>
+            {index === 0 ? null : <span className="text-sm text-muted-foreground">{displayString('page.plans.planCardsForNow')}</span>}
           </p>
           {renderAction(card.plan)}
           {expansion && expansion.expansionPrices[card.plan].length > 0 ? (
             <div className="space-y-1 text-sm" data-testid={`plan-card-${card.plan}-expansion`}>
-              <p className="text-foreground">Bigger contests: {describeExpansionPrices(expansion.expansionPrices[card.plan], locale)}</p>
-              {expansion.paymentsEnabled ? null : <p className="text-muted-foreground">Expanding is free for now.</p>}
+              <p className="text-foreground">{displayString('page.plans.planCardsBiggerContests', { prices: describeExpansionPrices(expansion.expansionPrices[card.plan], locale) })}</p>
+              {expansion.paymentsEnabled ? null : <p className="text-muted-foreground">{displayString('page.plans.planCardsExpandingIsFree')}</p>}
             </div>
           ) : null}
           <div className="border-t border-border pt-4">
             <FeatureList
               features={card.lines}
-              label={card.adds === null ? 'Included' : `Everything in ${enumLabel('LeaguePlan', card.adds)}, plus`}
+              label={card.adds === null ? displayString('page.plans.planCardsIncluded') : displayString('page.plans.planCardsEverythingIn', { plan: enumLabel('LeaguePlan', card.adds) })}
               testId={`plan-card-${card.plan}-highlights`}
             />
           </div>

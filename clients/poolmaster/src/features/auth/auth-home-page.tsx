@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
@@ -23,7 +24,7 @@ import { HowItWorksSteps } from "@/features/contest-types/how-it-works";
 import {
   joinLeagueHeadline,
   joinTeamHeadline,
-  SIGN_IN_HEADLINE,
+  signInHeadline,
 } from "@/features/contest-types/public-headlines";
 import {
   fetchInvitationPreview,
@@ -46,7 +47,7 @@ import { HOW_TO_PLAY_PATH } from "@/features/event-pages/event-page-paths";
 import { parseStartReturnPath } from "@/features/event-pages/start-path";
 
 const loginFormSchema = LoginRequestSchema.extend({
-  password: z.string().min(1, "Password is required"),
+  password: z.string().min(1, { error: () => displayString('page.auth.homePasswordRequired') }),
 });
 
 type LoginFormValues = z.infer<typeof loginFormSchema>;
@@ -249,27 +250,27 @@ export function AuthHomePage() {
     ? joinLeagueHeadline(inviteContext.league.name)
     : teamInviteContext
       ? joinTeamHeadline(teamInviteContext.team.name, teamInviteContext.league.name)
-      : SIGN_IN_HEADLINE;
+      : signInHeadline();
   // A league or co-owner invite shows the league it leads to where the steps would be.
   const besideTheForm = inviteContext ? (
     <InvitationCard
       inviteCode={inviteContext.inviteCode}
       leagueName={inviteContext.league.name}
-      title="League invite"
+      title={displayString('page.auth.authHomeLeagueInvite')}
     />
   ) : teamInviteContext ? (
     <InvitationCard
       inviteCode={teamInviteContext.inviteCode}
       leagueName={teamInviteContext.league.name}
       team={teamInviteContext.team}
-      title="Co-owner invite"
+      title={displayString('page.auth.authHomeCoOwnerInvite')}
     />
   ) : (
     <div className="space-y-4" data-testid="auth-how-it-works">
       <HowItWorksSteps testId="auth-steps" />
       <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <LinkButton data-testid="auth-how-to-play" size="sm" to={HOW_TO_PLAY_PATH} variant="link">How to play</LinkButton>
-        <LinkButton data-testid="auth-plans" size="sm" to="/plans" variant="link">Plans</LinkButton>
+        <LinkButton data-testid="auth-how-to-play" size="sm" to={HOW_TO_PLAY_PATH} variant="link">{displayString('page.auth.authHomeHowToPlay')}</LinkButton>
+        <LinkButton data-testid="auth-plans" size="sm" to="/plans" variant="link">{displayString('page.auth.authHomePlans')}</LinkButton>
       </div>
     </div>
   );
@@ -286,7 +287,7 @@ export function AuthHomePage() {
       ) : null}
       <FormField
         error={loginForm.formState.errors.identifier?.message}
-        label="Username or email"
+        label={displayString('page.auth.authHomeUsernameOrEmail')}
       >
         <Input
           {...loginForm.register("identifier")}
@@ -298,7 +299,7 @@ export function AuthHomePage() {
 
       <FormField
         error={loginForm.formState.errors.password?.message}
-        label="Password"
+        label={displayString('page.auth.authHomePassword')}
       >
         <PasswordInput
           {...loginForm.register("password")}
@@ -313,10 +314,10 @@ export function AuthHomePage() {
         disabled={isSubmitting}
         type="submit"
       >
-        {isSubmitting ? "Signing in..." : "Sign in"}
+        {isSubmitting ? displayString('page.auth.authHomeSigningIn') : displayString('page.auth.authHomeSignIn')}
       </Button>
       <LinkButton data-testid="auth-forgot-password" size="sm" to={FORGOT_PASSWORD_PATH} variant="link">
-        Forgot password?
+        {displayString('page.auth.authHomeForgotPassword')}
       </LinkButton>
     </form>
   );
@@ -338,26 +339,26 @@ export function AuthHomePage() {
       <div className="space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
         {startRequest && !isInvite ? (
           <Notice data-testid="auth-start-banner" tone="info">
-            {`You're starting a ${eventPageName(startRequest)} pool`}
+            {displayString('page.auth.homeYoureStarting', { name: eventPageName(startRequest) })}
           </Notice>
         ) : null}
         {(inviteCode && invitePreviewQuery.isError) ||
         (teamInviteCode && teamInvitePreviewQuery.isError) ? (
           <ErrorState
-            body="We couldn't load the invitation preview. You can still sign in or create an account, then return to the invitation link."
+            body={displayString('page.auth.authHomeWeCouldnT')}
             onRetry={refetchFailed(invitePreviewQuery, teamInvitePreviewQuery)}
             testId="auth-invite-preview-error"
           />
         ) : null}
         <TabbedCard
-          aria-label="Sign in or create account"
+          aria-label={displayString('page.auth.authHomeSignInOr')}
           onValueChange={(nextMode) => setMode(nextMode === "register" ? "register" : "login")}
           radius="panel"
           tabs={[
-            { content: loginView, label: "Sign in", testId: "auth-mode-login", value: "login" },
+            { content: loginView, label: displayString('page.auth.authHomeSignIn'), testId: "auth-mode-login", value: "login" },
             {
               content: <SignUpForm onRegistered={handleRegistered} />,
-              label: "Create account",
+              label: displayString('page.auth.authHomeCreateAccount'),
               testId: "auth-mode-register",
               value: "register",
             },

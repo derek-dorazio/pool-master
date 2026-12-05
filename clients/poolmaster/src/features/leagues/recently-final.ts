@@ -1,5 +1,6 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ChampionshipCalendarResponse, ContestResultSummaryDto } from '@/lib/api';
-import { formatCount, formatNumber, formatPlace } from '@/features/shared/ui';
+import { formatNumber, formatPlace } from '@/features/shared/ui';
 
 /** How long a contest stays on League Home's More contests once it is final (#1763), before only My team lists it. */
 export const RECENTLY_FINAL_DAYS = 3;
@@ -39,7 +40,7 @@ export function pickRecentlyFinal(contests: readonly ContestResultSummaryDto[], 
 export function describeRecentlyFinal(contest: Pick<ContestResultSummaryDto, 'rankedEntryCount' | 'squadFinish'>, locale: string): string {
   const finish = contest.squadFinish;
   if (finish) {
-    return `Final · you were ${formatPlace({ position: finish.place, tied: finish.tied })} of ${formatNumber(contest.rankedEntryCount, locale)}`;
+    return displayString('page.leagues.recentlyFinalPlace', { place: formatPlace({ position: finish.place, tied: finish.tied }), total: formatNumber(contest.rankedEntryCount, locale) });
   }
-  return `Final · ${formatCount(contest.rankedEntryCount, 'entry', locale, 'entries')}`;
+  return displayString('page.leagues.recentlyFinalEntries', { count: contest.rankedEntryCount, n: formatNumber(contest.rankedEntryCount, locale) });
 }

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { ContestType, formatContestTypeName, type Sport } from '@poolmaster/shared/domain';
@@ -7,7 +8,7 @@ import { useActiveContestTemplatesQuery } from '@/features/contests/use-active-c
 import {
   cn,
   ExpandableTile,
-  formatCount,
+  formatNumber,
   LinkButton,
   OneLineRow,
   PageHeader,
@@ -26,7 +27,7 @@ import { EveryLeagueCard } from './every-league-card';
 import { FORMAT_GUIDES } from './format-guides';
 import { HowItWorksStrip } from './how-it-works';
 import { FormatIllustration, SportIllustration } from './illustrations';
-import { HOW_TO_PLAY_CLOSING_TITLE } from './public-headlines';
+import { howToPlayClosingTitle } from './public-headlines';
 import { SPORT_BLURBS } from './sport-blurbs';
 import { SportChipRow } from './sport-chip-row';
 import { sportLeagueChoiceObject, sportLeagueChoiceSearch, useSportLeagueChoice, type FilterableSport } from './sport-league-choice';
@@ -62,7 +63,7 @@ function SportIcons({ sports, testId }: { sports: readonly Pick<PublicCatalogSpo
       className="px-1"
       itemPx={SPORT_ICON_PX}
       items={sports.map(({ sport }) => ({ key: sport, node: <SportThumb className="h-5 w-5" sport={sport} /> }))}
-      label={`On ${sports.map(({ name }) => name).join(', ')}`}
+      label={displayString('page.contestTypes.howToPlayOnSports', { sports: sports.map(({ name }) => name).join(', ') })}
       testId={testId}
     />
   );
@@ -154,7 +155,7 @@ function FormatCard({ contestType, sports, chosen, isOpen, onToggle, createLeagu
           <Text size="inherit" variant="strong" weight="semibold">{`${featured.name}.`}</Text> {featured.description}
         </Text>
       ) : (
-        <SectionCard headingLevel={3} testId={`${testId}-sports`} title="Play it on">
+        <SectionCard headingLevel={3} testId={`${testId}-sports`} title={displayString('page.contestTypes.howToPlayItOn')}>
           <SectionRows>
             {sports.map((sport) => (
               <SectionRow
@@ -239,24 +240,26 @@ export function HowToPlayPage() {
     : sportsOffering(contestType).length > 0);
   const wayCount = wayCountOf(chosen ?? catalog.flatMap((sport) => sport.groups));
   const playing = sportLeagueChoiceObject(choice);
-  const heading = `${formatCount(wayCount, 'way', locale)} to play${playing ? ` ${playing}` : ''}`;
+  const heading = playing
+    ? displayString('page.contestTypes.howToPlayWaysIn', { count: wayCount, n: formatNumber(wayCount, locale), playing })
+    : displayString('page.contestTypes.howToPlayWays', { count: wayCount, n: formatNumber(wayCount, locale) });
 
   const callToAction = auth.isAuthenticated ? (
-    <LinkButton data-testid="how-to-play-leagues" to="/welcome">Go to your leagues</LinkButton>
+    <LinkButton data-testid="how-to-play-leagues" to="/welcome">{displayString('page.contestTypes.howToGoToYour')}</LinkButton>
   ) : (
-    <LinkButton data-testid="how-to-play-register" state={{ authMode: 'register' }} to="/">Create your account</LinkButton>
+    <LinkButton data-testid="how-to-play-register" state={{ authMode: 'register' }} to="/">{displayString('page.contestTypes.howToCreateYourAccount')}</LinkButton>
   );
 
   return (
     <section className="space-y-6" data-testid="how-to-play-page">
-      <PageHeader actions={callToAction} testId="how-to-play-header" title="How to Play" />
+      <PageHeader actions={callToAction} testId="how-to-play-header" title={displayString('page.contestTypes.howToHowToPlay')} />
 
       {/* On a computer the steps lead, slim; on a phone they follow the ways to play. */}
       <HowItWorksStrip className="max-md:hidden" testId="how-to-play-steps" />
 
       <QueryState
-        error="We couldn't load the contest types."
-        loading="Loading the ways to play..."
+        error={displayString('page.contestTypes.howToWeCouldnT')}
+        loading={displayString('page.contestTypes.howToLoadingTheWays')}
         query={{ data: catalogLoaded ? catalog : undefined, isError, refetch: refetchFailed(templatesQuery, sportLeaguesQuery) }}
         size="tile"
         testId="how-to-play-catalog"
@@ -269,7 +272,7 @@ export function HowToPlayPage() {
               <div className="scroll-mt-4" id={FORMATS_ANCHOR}>
                 <SectionCard
                   bare
-                  help={chosenSport ? SPORT_BLURBS[chosenSport.sport] : 'Tap one to see how it works, or pick a sport.'}
+                  help={chosenSport ? SPORT_BLURBS[chosenSport.sport] : displayString('page.contestTypes.howToTapOneTo')}
                   testId="how-to-play-formats"
                   title={heading}
                 >
@@ -297,7 +300,7 @@ export function HowToPlayPage() {
       </QueryState>
 
       {auth.isAuthenticated ? null : (
-        <LandingSection testId="how-to-play-cta" title={HOW_TO_PLAY_CLOSING_TITLE}>
+        <LandingSection testId="how-to-play-cta" title={howToPlayClosingTitle()}>
           {callToAction}
         </LandingSection>
       )}

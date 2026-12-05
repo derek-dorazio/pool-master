@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useMemo } from "react";
 import { Select, type SelectProps } from "./form-field";
 import { timeZoneOptions } from "./time-zone-options";
@@ -12,14 +13,14 @@ export function TimeZoneSelect({ value, ...props }: TimeZoneSelectProps) {
   const options = useMemo(() => timeZoneOptions(value), [value]);
   return (
     <Select value={value} {...props}>
-      <optgroup label="United States">
+      <optgroup label={displayString('page.shared.timeZoneSelectUnitedStates')}>
         {options.us.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}
           </option>
         ))}
       </optgroup>
-      <optgroup label="Other time zones">
+      <optgroup label={displayString('page.shared.timeZoneSelectOtherTimeZones')}>
         {options.other.map((option) => (
           <option key={option.value} value={option.value}>
             {option.label}

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { X } from 'lucide-react';
 import { useFieldArray } from 'react-hook-form';
@@ -55,7 +56,7 @@ export function PlanPriceDialog({
   const settings = useSettingsGroupForm<BillingSettingsGroup, PlanPriceForm>({
     group,
     resolver: zodResolver(PlanPriceFormSchema),
-    subject: 'Payments settings',
+    subject: displayString('page.billing.paymentsPaymentsSettings'),
     toForm,
     toValue: (values) => withPlanPrices(group.value, row.plan, values),
   });
@@ -63,7 +64,7 @@ export function PlanPriceDialog({
   const { mode, modalProps } = useSettingsGroupDialog({
     group,
     onClose,
-    onSaved: () => showToast({ title: `Saved ${row.label}'s prices`, tone: 'success' }),
+    onSaved: () => showToast({ title: displayString('page.billing.priceDialogSaved', { label: row.label }), tone: 'success' }),
     settings,
     testId,
     toForm,
@@ -75,29 +76,29 @@ export function PlanPriceDialog({
     <DetailEditModal
       {...modalProps}
       facts={[
-        { id: 'yearly', label: 'Yearly', value: formatMoneyCents(row.yearlyCents, locale), testId: `${testId}-yearly` },
-        { id: 'monthly', label: 'Monthly', value: formatMoneyCents(row.monthlyCents, locale), testId: `${testId}-monthly` },
+        { id: 'yearly', label: displayString('page.billing.planPriceColumnsYearly'), value: formatMoneyCents(row.yearlyCents, locale), testId: `${testId}-yearly` },
+        { id: 'monthly', label: displayString('page.billing.planPriceColumnsMonthly'), value: formatMoneyCents(row.monthlyCents, locale), testId: `${testId}-monthly` },
         {
           id: 'entries-included',
-          label: 'Entries included',
+          label: displayString('page.billing.planPriceColumnsEntriesIncluded'),
           value: describeEntriesIncluded(row.entriesIncluded, locale),
-          detail: 'Set in Plans',
+          detail: displayString('page.billing.planPriceSetInPlans'),
           testId: `${testId}-entries-included`,
         },
       ]}
-      factsTitle="Subscription"
-      title={mode === 'view' ? row.label : `${row.label} · Edit`}
+      factsTitle={displayString('page.billing.planPriceSubscription')}
+      title={mode === 'view' ? row.label : displayString('page.billing.priceDialogEditTitle', { label: row.label })}
       viewContent={(
         <div className="grid gap-2">
-          <Eyebrow tone="muted">Expansion bands</Eyebrow>
+          <Eyebrow tone="muted">{displayString('page.billing.planPriceExpansionBands')}</Eyebrow>
           {row.bands.length === 0 ? (
-            <Text data-testid={`${testId}-no-bands`} tone="muted">No expansions on this plan.</Text>
+            <Text data-testid={`${testId}-no-bands`} tone="muted">{displayString('page.billing.planPriceNoExpansionsOn')}</Text>
           ) : (
             <SimpleTable data-testid={`${testId}-bands`} density="compact">
               <TableHead>
                 <TableRow>
-                  <TableHeaderCell numeric>Expand to (entries)</TableHeaderCell>
-                  <TableHeaderCell numeric>Price</TableHeaderCell>
+                  <TableHeaderCell numeric>{displayString('page.billing.planPriceExpandToEntries')}</TableHeaderCell>
+                  <TableHeaderCell numeric>{displayString('page.billing.planPricePrice2')}</TableHeaderCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -115,25 +116,25 @@ export function PlanPriceDialog({
     >
       <div className="grid gap-5">
         <div className="grid gap-3">
-          <Eyebrow tone="muted">Subscription</Eyebrow>
+          <Eyebrow tone="muted">{displayString('page.billing.planPriceSubscription')}</Eyebrow>
           <div className="flex flex-wrap gap-3">
-            <FormField className="w-40" error={errors.yearly?.message} label="Yearly ($)">
+            <FormField className="w-40" error={errors.yearly?.message} label={displayString('page.billing.planPriceYearly')}>
               <Input data-testid={`${testId}-yearly-input`} step="0.01" type="number" {...form.register('yearly', { valueAsNumber: true })} />
             </FormField>
-            <FormField className="w-40" error={errors.monthly?.message} label="Monthly ($)">
+            <FormField className="w-40" error={errors.monthly?.message} label={displayString('page.billing.planPriceMonthly')}>
               <Input data-testid={`${testId}-monthly-input`} step="0.01" type="number" {...form.register('monthly', { valueAsNumber: true })} />
             </FormField>
           </div>
           <Text data-testid={`${testId}-entries-included-edit`} tone="muted">
-            Entries included: {describeEntriesIncluded(row.entriesIncluded, locale)} (set in Plans)
+            {displayString('page.billing.priceDialogEntriesIncluded', { entries: describeEntriesIncluded(row.entriesIncluded, locale) })}
           </Text>
         </div>
         <div className="grid gap-3">
-          <Eyebrow tone="muted">Expansion bands</Eyebrow>
-          {bands.fields.length === 0 ? <Text tone="muted">No expansions on this plan.</Text> : null}
+          <Eyebrow tone="muted">{displayString('page.billing.planPriceExpansionBands')}</Eyebrow>
+          {bands.fields.length === 0 ? <Text tone="muted">{displayString('page.billing.planPriceNoExpansionsOn')}</Text> : null}
           {bands.fields.map((band, index) => (
             <div className="flex flex-wrap items-end gap-3" data-testid={`${testId}-band-row-${String(index)}`} key={band.id}>
-              <FormField className="w-40" error={errors.bands?.[index]?.entriesPerContest?.message} label="Expand to (entries)">
+              <FormField className="w-40" error={errors.bands?.[index]?.entriesPerContest?.message} label={displayString('page.billing.planPriceExpandToEntries')}>
                 <Input
                   data-testid={`${testId}-band-entries-${String(index)}`}
                   step="1"
@@ -141,7 +142,7 @@ export function PlanPriceDialog({
                   {...form.register(`bands.${index}.entriesPerContest`, { valueAsNumber: true })}
                 />
               </FormField>
-              <FormField className="w-40" error={errors.bands?.[index]?.dollars?.message} label="Price ($)">
+              <FormField className="w-40" error={errors.bands?.[index]?.dollars?.message} label={displayString('page.billing.planPricePrice')}>
                 <Input
                   data-testid={`${testId}-band-price-${String(index)}`}
                   step="0.01"
@@ -150,7 +151,7 @@ export function PlanPriceDialog({
                 />
               </FormField>
               <Button
-                aria-label={`Remove band ${String(index + 1)}`}
+                aria-label={displayString('page.billing.priceDialogRemoveBand', { number: String(index + 1) })}
                 data-testid={`${testId}-band-remove-${String(index)}`}
                 onClick={() => bands.remove(index)}
                 size="xs"
@@ -170,7 +171,7 @@ export function PlanPriceDialog({
                 type="button"
                 variant="secondary"
               >
-                + Add band
+                {displayString('page.billing.planPriceAddBand')}
               </Button>
             </div>
           ) : null}
@@ -178,8 +179,8 @@ export function PlanPriceDialog({
         <SettingsSaveError
           conflicted={conflicted}
           error={saveMutation.error}
-          fallback={`We could not save ${row.label}'s prices.`}
-          loadLabel="Load the latest prices"
+          fallback={displayString('page.billing.priceDialogSaveFailed', { label: row.label })}
+          loadLabel={displayString('page.billing.planPriceLoadTheLatest')}
           onLoadLatest={loadLatest}
           testId={`${testId}-error`}
         />

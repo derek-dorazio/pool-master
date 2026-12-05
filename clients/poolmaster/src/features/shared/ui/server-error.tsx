@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ReactNode } from "react";
 import { extractErrorMessage, type ExtractErrorMessageOptions } from "@/lib/errors";
 import { Notice } from "./notice";
@@ -20,9 +21,9 @@ export function ServerErrorBar({
   error,
   fallback,
   onRetry,
-  retryLabel = "Try again",
+  retryLabel = displayString('page.shared.serverErrorTryAgain'),
   testId,
-  title = "Something went wrong",
+  title = displayString('page.shared.serverErrorTitle'),
   values,
 }: ServerErrorDisplayProps) {
   const retryAction = onRetry ? (

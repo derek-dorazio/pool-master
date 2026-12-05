@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ContestType } from '@poolmaster/shared/domain';
 
 /**
@@ -16,67 +17,67 @@ export interface FormatGuide {
  */
 export const FORMAT_GUIDES: Record<ContestType, FormatGuide> = {
   TIERED: {
-    summary: 'One pick per tier, from favorites to long shots.',
-    steps: [
-      'The field is ranked into tiers, with the favorites in the first.',
-      'Pick from every tier, so every entry has a contender and a dark horse.',
-      'Your picks’ finishes add up on the live leaderboard.',
-    ],
+    get summary() {
+      return displayString('page.contestTypes.guideTieredSummary');
+    },
+    get steps() {
+      return [displayString('page.contestTypes.guideTieredSteps1'), displayString('page.contestTypes.guideTieredSteps2'), displayString('page.contestTypes.guideTieredSteps3')] as const;
+    },
   },
   BUDGET_PICK: {
-    summary: 'Every pick has a price. Stay under the cap.',
-    steps: [
-      'Each player or team has a price, and the best cost the most.',
-      'Spend your budget however you like: one star, or a lineup of bargains.',
-      'The best total score wins.',
-    ],
+    get summary() {
+      return displayString('page.contestTypes.guideBudgetPickSummary');
+    },
+    get steps() {
+      return [displayString('page.contestTypes.guideBudgetPickSteps1'), displayString('page.contestTypes.guideBudgetPickSteps2'), displayString('page.contestTypes.guideBudgetPickSteps3')] as const;
+    },
   },
   RANDOM_DRAW: {
-    summary: 'No homework. Your picks are drawn for you.',
-    steps: [
-      'Join the contest. There is nothing to research.',
-      'When the commissioner runs the draw, every entry is dealt its picks at random.',
-      'Cheer on whoever you got.',
-    ],
+    get summary() {
+      return displayString('page.contestTypes.guideRandomDrawSummary');
+    },
+    get steps() {
+      return [displayString('page.contestTypes.guideRandomDrawSteps1'), displayString('page.contestTypes.guideRandomDrawSteps2'), displayString('page.contestTypes.guideRandomDrawSteps3')] as const;
+    },
   },
   PICK_EM: {
-    summary: 'Pick the winner of every game.',
-    steps: [
-      'Each week, pick a winner in every game.',
-      'Change a pick any time before its game kicks off.',
-      'Whoever gets the most picks right wins the week.',
-    ],
+    get summary() {
+      return displayString('page.contestTypes.guidePickEmSummary');
+    },
+    get steps() {
+      return [displayString('page.contestTypes.guidePickEmSteps1'), displayString('page.contestTypes.guidePickEmSteps2'), displayString('page.contestTypes.guidePickEmSteps3')] as const;
+    },
   },
   BRACKET: {
-    summary: 'Fill in the bracket before it starts.',
-    steps: [
-      'Pick every game, from the first round to the final.',
-      'Later rounds are worth more, and some contests add a bonus for upsets.',
-      'Watch your bracket hold up, round by round.',
-    ],
+    get summary() {
+      return displayString('page.contestTypes.guideBracketSummary');
+    },
+    get steps() {
+      return [displayString('page.contestTypes.guideBracketSteps1'), displayString('page.contestTypes.guideBracketSteps2'), displayString('page.contestTypes.guideBracketSteps3')] as const;
+    },
   },
   SURVIVOR: {
-    summary: 'One pick a round. Lose and you’re out.',
-    steps: [
-      'Each round, pick one team to win.',
-      'You can’t pick the same team twice.',
-      'A loss knocks you out, unless your pool gives you a second life. The last entry standing wins.',
-    ],
+    get summary() {
+      return displayString('page.contestTypes.guideSurvivorSummary');
+    },
+    get steps() {
+      return [displayString('page.contestTypes.guideSurvivorSteps1'), displayString('page.contestTypes.guideSurvivorSteps2'), displayString('page.contestTypes.guideSurvivorSteps3')] as const;
+    },
   },
   SQUARES: {
-    summary: 'Claim squares on a 10 × 10 grid.',
-    steps: [
-      'Claim your squares on the grid.',
-      'The numbers for each row and column are drawn when the grid fills, or 5 minutes before kickoff.',
-      'The last digit of each team’s score picks the winning square.',
-    ],
+    get summary() {
+      return displayString('page.contestTypes.guideSquaresSummary');
+    },
+    get steps() {
+      return [displayString('page.contestTypes.guideSquaresSteps1'), displayString('page.contestTypes.guideSquaresSteps2'), displayString('page.contestTypes.guideSquaresSteps3')] as const;
+    },
   },
   CLUTCH_CARD: {
-    summary: 'Pick stars from the teams still playing, one per tier.',
-    steps: [
-      'The stars of the teams still in are ranked into tiers. Picks close when the first game your card covers starts.',
-      'Pick one star from every tier.',
-      'Every game, your stars score from their real box scores, and your best stars count on the live leaderboard.',
-    ],
+    get summary() {
+      return displayString('page.contestTypes.guideClutchCardSummary');
+    },
+    get steps() {
+      return [displayString('page.contestTypes.guideClutchCardSteps1'), displayString('page.contestTypes.guideClutchCardSteps2'), displayString('page.contestTypes.guideClutchCardSteps3')] as const;
+    },
   },
 };

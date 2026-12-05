@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useState, type ReactNode } from "react";
 import { Check, Copy } from "lucide-react";
 import { Button, type ButtonProps } from "./button";
@@ -30,9 +31,9 @@ export type CopyButtonProps = Pick<ButtonProps, "className" | "disabled" | "size
  */
 export function CopyButton({
   className,
-  copiedLabel = "Copied",
+  copiedLabel = displayString('page.shared.copyCopied'),
   disabled,
-  failedMessage = "Couldn't copy. Select the text and copy it by hand.",
+  failedMessage = displayString('page.shared.copyFailed'),
   iconOnly = false,
   label,
   size,

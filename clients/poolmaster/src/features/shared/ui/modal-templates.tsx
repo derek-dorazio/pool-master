@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Check } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "./button";
@@ -92,7 +93,7 @@ export function FormModal({
           context={errorContext}
           error={error}
           fallback={errorFallback}
-          title={errorTitle ?? "Save failed"}
+          title={errorTitle ?? displayString('page.shared.modalTemplatesSaveFailed')}
         />
       ) : errorMessage ? (
         <Notice className="mt-4" tone="danger">
@@ -214,7 +215,7 @@ export function DetailEditModal(props: DetailEditModalProps) {
       footer={props.mode === "view" ? (
         <>
           <Button onClick={onCancel} type="button" variant="secondary">
-            Close
+            {displayString('page.shared.modalTemplatesClose')}
           </Button>
           {viewActions}
           {onEdit ? (
@@ -227,7 +228,7 @@ export function DetailEditModal(props: DetailEditModalProps) {
         <DialogActions
           actionLabel={props.saveLabel}
           actionTestId={saveTestId ?? (testId ? `${testId}-save` : undefined)}
-          cancelLabel="Cancel"
+          cancelLabel={displayString('page.shared.filterPopupCancel')}
           isActionDisabled={!canSave}
           isPending={isPending}
           onAction={props.onSave}
@@ -245,11 +246,11 @@ export function DetailEditModal(props: DetailEditModalProps) {
     >
       {props.mode === "view" && actions ? (
         <div className="space-y-5">
-          <DialogSection testId={testId ? `${testId}-details` : undefined} title={factsTitle ?? "Details"}>
+          <DialogSection testId={testId ? `${testId}-details` : undefined} title={factsTitle ?? displayString('page.shared.modalTemplatesDetails')}>
             <FactList facts={facts} testId={testId ? `${testId}-facts` : undefined} />
             {viewContent ? <div className="mt-4">{viewContent}</div> : null}
           </DialogSection>
-          <DialogSection testId={testId ? `${testId}-actions` : undefined} title="Actions">
+          <DialogSection testId={testId ? `${testId}-actions` : undefined} title={displayString('page.shared.dataGridActions')}>
             <SectionRows>
               {actions.map((action) => (
                 <SectionRow
@@ -273,7 +274,7 @@ export function DetailEditModal(props: DetailEditModalProps) {
       ) : (
         <>
           {props.children}
-          {error ? <ServerErrorBar className="mt-4" error={error} fallback={errorFallback} title="Save failed" /> : null}
+          {error ? <ServerErrorBar className="mt-4" error={error} fallback={errorFallback} title={displayString('page.shared.modalTemplatesSaveFailed')} /> : null}
         </>
       )}
     </Modal>
@@ -317,7 +318,7 @@ export function PickerModal<TItem extends PickerModalItem>({
   applyLabel = "Apply",
   canApply = true,
   description,
-  emptyMessage = "No options are available.",
+  emptyMessage = displayString('page.shared.modalNoOptions'),
   errorMessage,
   filters,
   getItemLabel,
@@ -347,7 +348,7 @@ export function PickerModal<TItem extends PickerModalItem>({
             type="button"
             variant="secondary"
           >
-            Cancel
+            {displayString('page.shared.filterPopupCancel')}
           </Button>
           <Button
             data-testid={testId ? `${testId}-apply` : undefined}
@@ -411,7 +412,7 @@ export function PickerModal<TItem extends PickerModalItem>({
                 {selected ? (
                   <StatusBadge tone="active">
                     <Check aria-hidden size={14} />
-                    Selected
+                    {displayString('page.shared.modalTemplatesSelected')}
                   </StatusBadge>
                 ) : null}
               </button>
@@ -467,7 +468,7 @@ export type ReadOnlyDetailModalProps = BaseModalTemplateProps & {
 
 export function ReadOnlyDetailModal({
   action,
-  copyLabel = "Copy details",
+  copyLabel = displayString('page.shared.modalCopyDetails'),
   copyText,
   description,
   detailContent,
@@ -487,7 +488,7 @@ export function ReadOnlyDetailModal({
         <>
           {copyText === undefined ? null : <CopyButton label={copyLabel} text={copyText} />}
           <Button onClick={onCancel} type="button" variant={action ? "secondary" : undefined}>
-            Close
+            {displayString('page.shared.modalTemplatesClose')}
           </Button>
           {action ? (
             <Button
