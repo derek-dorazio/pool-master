@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import type { SeasonSlotGameChoices } from '@poolmaster/shared/db';
-import { ProviderEventIdKind, ProviderSyncFindingKind, type ProviderPlace, type ProviderSyncFinding } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, ProviderSyncFindingKind, seasonPlace, type ProviderPlace, type ProviderSyncFinding } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingResolveFilter } from '@poolmaster/shared/db';
 import { SeasonSlotGamesService } from '../../../packages/core-api/src/modules/events/season-slot-games-service';
 import { reg } from '../../support/provider-places';
@@ -42,7 +42,7 @@ function serviceOver(choices: SeasonSlotGameChoices | null, openFindings: Provid
     seasonSchedule: {
       listSeasonEvents: async () => [{
         externalId: 'slate', idKind: ProviderEventIdKind.SEASON_SLATE, name: 'Slate', venue: null, startDate: new Date('2027-08-28T00:00:00Z'), endDate: null,
-        providerSlots: [play('army-navy', '2027-12-11T20:00:00Z'), play('sec-title', '2027-12-04T21:00:00Z'), play('week-1', '2027-08-28T16:00:00Z', reg(1))],
+        providerSlots: [play('army-navy', '2027-12-11T20:00:00Z', seasonPlace(ProviderSeasonType.WHOLE_SEASON, 16)), play('sec-title', '2027-12-04T21:00:00Z'), play('week-1', '2027-08-28T16:00:00Z', reg(1))],
       }],
     },
   });
@@ -50,7 +50,7 @@ function serviceOver(choices: SeasonSlotGameChoices | null, openFindings: Provid
 }
 
 describe('SeasonSlotGamesService', () => {
-  it('lists the Season\'s feed games with no code by start, naming the Season\'s teams, the slot each is confirmed on and whether the window proposes it', async () => {
+  it('lists the Season\'s feed games with no code, or only a week of a feed naming no season type (#2165), by start, naming the Season\'s teams, the slot each is confirmed on and whether the window proposes it', async () => {
     const { service } = serviceOver(choicesOf());
 
     const view = await service.slotGames('titles');

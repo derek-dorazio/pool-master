@@ -395,6 +395,12 @@ export const ProviderSeasonType = {
   /** A season type of its own at the provider (#2369), whose games name no week or round. */
   PLAY_IN: 'PLAY_IN',
   POSTSEASON: 'POSTSEASON',
+  /**
+   * The whole season, for a feed that numbers its weeks across the season and names no season type
+   * (#2165: BALLDONTLIE college football, whose week 14 is rivalry week and week 17 a CFP round). Its
+   * place is the feed's week; a week no mapping names is placed as a game with no place is.
+   */
+  WHOLE_SEASON: 'WHOLE_SEASON',
 } as const;
 export type ProviderSeasonType = (typeof ProviderSeasonType)[keyof typeof ProviderSeasonType];
 /** The order a season's parts are played in. */
@@ -402,6 +408,7 @@ export const ProviderSeasonTypeOrder = explicitOrder<ProviderSeasonType>({
   [ProviderSeasonType.REGULAR_SEASON]: 0,
   [ProviderSeasonType.PLAY_IN]: 1,
   [ProviderSeasonType.POSTSEASON]: 2,
+  [ProviderSeasonType.WHOLE_SEASON]: 3,
 });
 
 /**

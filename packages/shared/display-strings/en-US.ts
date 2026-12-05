@@ -129,6 +129,7 @@ export const enUS = {
       REGULAR_SEASON: 'Regular season',
       POSTSEASON: 'Postseason',
       PLAY_IN: 'Play-in',
+      WHOLE_SEASON: 'Season week',
     },
     MatchFormat: {
       HEAD_TO_HEAD: 'Head to head',

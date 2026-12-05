@@ -5,10 +5,11 @@
  * id); the sport league's slot provider mappings say which slot a place is. This is the one
  * matcher: the events sync reads a Season's slots once and matches every provider event's places
  * here. SEASON_PLACE and PROVIDER_CODE mappings, and the Season slots a tournament was linked to by
- * its name (NAME_PATTERN, slice 12, #2011), match by place; a game whose feed names no place for it
- * (BALLDONTLIE's college football) is placed only explicitly (#2349), never by its date: in the
- * slot a root admin confirmed it on (a phase's bowls, a conference title weekend), or in the
- * DATE_WINDOW slot whose window holds it when its teams are seated there (#2012).
+ * its name (NAME_PATTERN, slice 12, #2011), match by place; a game whose feed names no place for it,
+ * or only a week of a feed naming no season type that no mapping names (BALLDONTLIE's college
+ * football, #2165), is placed only explicitly (#2349), never by its date: in the slot a root admin
+ * confirmed it on (a phase's bowls, a conference title weekend), or in the DATE_WINDOW slot whose
+ * window holds it when its teams are seated there (#2012).
  */
 
 import { EventGrouping, ProviderSeasonType, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat, type SlotKind } from './enums';
@@ -267,8 +268,10 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
     byWindow.set(found.slot, placed);
   };
   for (const play of plays) {
-    if (play.place !== null) {
-      const slot = slotAt(play.place);
+    const slot = play.place === null ? undefined : slotAt(play.place);
+    // A feed week no mapping names, from a feed that names no season type (#2165), is placed below as
+    // a game with no place is: its week 15 may be a title game, its week 17 a playoff round.
+    if (play.place !== null && !(slot === undefined && isWholeSeasonWeek(play.place))) {
       const week = slot === undefined && isWeeklessRegularSeason(play.place) ? inWeek(play) : undefined;
       if (week !== undefined) placeIn({ slot: week, window: null }, play);
       else if (slot === undefined) matches.unmatched.push({ ...play, place: play.place });
@@ -312,6 +315,15 @@ export function matchProviderSlots<Slot extends SyncSeasonSlot>(
     else if (window !== null) matches.matched.push({ slot, play: { place: null, startsAt: window.startsAt, endsAt: window.endsAt }, fromGames: false, games });
   }
   return matches;
+}
+
+/**
+ * Whether a place is a week of a feed that names no season type (#2165): when no mapping names it,
+ * the game is placed as one with no place is, since the feed cannot say whether it is the regular
+ * season or the postseason. A place with a season type no mapping names stays unmatched.
+ */
+export function isWholeSeasonWeek(place: ProviderPlace): boolean {
+  return place.matchType === SlotProviderMatchType.SEASON_PLACE && place.seasonType === ProviderSeasonType.WHOLE_SEASON;
 }
 
 /** Whether a place is the feed's regular season with no week or round of its own: a daily-schedule league's game. */

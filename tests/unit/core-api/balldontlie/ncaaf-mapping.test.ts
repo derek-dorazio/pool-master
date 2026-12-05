@@ -1,4 +1,4 @@
-import { ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace } from '@poolmaster/shared/domain';
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { ncaafGameListSchema, type NcaafGame } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaaf-contract';
@@ -16,7 +16,7 @@ const gamesIn = (file: string): NcaafGame[] => ncaafGameListSchema.parse(readBal
 const season2025 = gamesIn('games-2025-season.json');
 const season2026 = gamesIn('games-2026-season-partial.json');
 describe('a college football season as one provider event', () => {
-  it('is the Season\'s slate under the vendor\'s season id, never an id built for it, carrying every game of its season as a play with no code with its two teams\' feed ids and its own feed id, spanning its first game to its last', () => {
+  it('is the Season\'s slate under the vendor\'s season id, never an id built for it, carrying every game of its season as a play at its feed week with no season type (#2165), with its two teams\' feed ids and its own feed id, spanning its first game to its last', () => {
     const event = toNcaafSeasonEvent(Sport.FOOTBALL, 2025, season2025, BALLDONTLIE_PATHS.ncaaf.games);
     expect(event).toEqual({
       externalId: '2025',
@@ -26,7 +26,7 @@ describe('a college football season as one provider event', () => {
       startDate: new Date('2025-11-29T17:00:00.000Z'),
       endDate: new Date('2026-01-20T00:30:00.000Z'),
       providerSlots: season2025.map((game) => ({
-        place: null, startsAt: new Date(game.date as string), endsAt: new Date(game.date as string), teams: [String(game.home_team?.id), String(game.visitor_team?.id)], gameIds: [String(game.id)],
+        place: seasonPlace(ProviderSeasonType.WHOLE_SEASON, game.week as number), startsAt: new Date(game.date as string), endsAt: new Date(game.date as string), teams: [String(game.home_team?.id), String(game.visitor_team?.id)], gameIds: [String(game.id)],
       })),
     });
   });
@@ -40,6 +40,12 @@ describe('a college football season as one provider event', () => {
       awayTeamExternalId: String(first.visitor_team?.id),
       scheduledAt: new Date(first.date as string),
     }]);
+  });
+
+  it('names no place for a game the feed sends no week for, so it is placed as any game with no place is (#2165)', () => {
+    const [weekless] = gamesIn('games-2025-season.json');
+    delete weekless.week;
+    expect(toNcaafSeasonEvent(Sport.FOOTBALL, 2025, [weekless], BALLDONTLIE_PATHS.ncaaf.games).providerSlots.map((play) => play.place)).toEqual([null]);
   });
 
   it('refuses a game with no date, since it cannot be placed in any window', () => {

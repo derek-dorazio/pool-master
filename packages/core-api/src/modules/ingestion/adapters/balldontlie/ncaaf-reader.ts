@@ -75,7 +75,11 @@ export class NcaafReader {
     return { category: 'GAME', games: toCfpGameScoreUpdates(games, this.paths.games) };
   }
 
-  /** The season's games, numbered by the year the season starts, as the vendor numbers them. */
+  /**
+   * The season's games, numbered by the year the season starts, as the vendor numbers them: the
+   * regular season, title games, bowls and playoff together. The vendor's games path takes no season
+   * type (#2165), so the slot mappings name none to ask for; the matcher sorts the weeks.
+   */
   private gamesOf(season: number): Promise<NcaafGame[]> {
     return this.client.getAllPages(this.paths.games, { 'seasons[]': [season] }, ncaafGameListSchema);
   }
