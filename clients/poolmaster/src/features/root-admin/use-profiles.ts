@@ -1,9 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import {
+  listPlatformChampionshipProfiles,
+  listPlatformPointsProfiles,
   listPlatformPricingProfiles,
   listPlatformRatingProfiles,
   listPlatformScoringProfiles,
   listPlatformTierProfiles,
+  type PlatformChampionshipProfileDto,
+  type PlatformPointsProfileDto,
   type PlatformPricingProfileDto,
   type PlatformRatingProfileListResponse,
   type PlatformScoringProfileDto,
@@ -67,6 +71,36 @@ export function usePlatformRatingProfilesQuery() {
         throwApiError(response.error, 'Rating profiles response is missing data.');
       }
       return response.data;
+    },
+    retry: false,
+  });
+}
+
+/** The platform's points profiles (#2483), by code: what a league's championship settings pick from. */
+export function usePlatformPointsProfilesQuery() {
+  return useQuery({
+    queryKey: QueryKeys.rootAdmin.platformPointsProfiles,
+    queryFn: async (): Promise<PlatformPointsProfileDto[]> => {
+      const response = await listPlatformPointsProfiles();
+      if (!response.data) {
+        throwApiError(response.error, 'Points profiles response is missing data.');
+      }
+      return response.data.platformPointsProfiles;
+    },
+    retry: false,
+  });
+}
+
+/** The platform's championship profiles (#2483), by code. */
+export function usePlatformChampionshipProfilesQuery() {
+  return useQuery({
+    queryKey: QueryKeys.rootAdmin.platformChampionshipProfiles,
+    queryFn: async (): Promise<PlatformChampionshipProfileDto[]> => {
+      const response = await listPlatformChampionshipProfiles();
+      if (!response.data) {
+        throwApiError(response.error, 'Championship profiles response is missing data.');
+      }
+      return response.data.platformChampionshipProfiles;
     },
     retry: false,
   });

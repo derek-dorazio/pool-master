@@ -3416,6 +3416,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/points-profiles/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List points profiles
+         * @description Every platform points profile, by code, each with its places and the points every place after them earns. A league's own custom points are left out. A migration seeds them and nothing edits them; a commissioner picks one in the league's championship settings. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         */
+        get: operations["listPlatformPointsProfiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/championship-profiles/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List platform championship profiles
+         * @description Every championship profile, by code, with which finishes it counts. A migration seeds them and nothing edits them; a commissioner picks one in the league's championship settings. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         */
+        get: operations["listPlatformChampionshipProfiles"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/event-pages/": {
         parameters: {
             query?: never;
@@ -29116,6 +29156,78 @@ export interface components {
                 sportLeagueCount: number;
             }[];
         };
+        /** @description A platform points profile (#2035): what each finishing place earns in cups and the championship. Seeded by migration and never edited (#2364); a league picks one in its championship settings. A league's own custom points are not platform profiles and are not listed. */
+        PlatformPointsProfileDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description The profile's key, such as STANDARD: migrations and display strings (pointsProfile.<CODE>.name) find it by this. */
+            code: string;
+            /**
+             * @description TABLE: each place's points from `places`, then `pointsAfterTable` for every place after them. FIELD_BEATEN: one point per entry finished behind, plus one.
+             * @enum {string}
+             */
+            kind: "TABLE" | "FIELD_BEATEN";
+            /** @description A TABLE profile's points for every place after `places`: 5 on Standard, else 0. */
+            pointsAfterTable: number;
+            /** @description A TABLE profile's places, 1st first; empty for FIELD_BEATEN. */
+            places: {
+                /** @description The finishing place, 1 best. */
+                place: number;
+                /** @description Whole points the place earns. */
+                points: number;
+            }[];
+        };
+        /** @description Every platform points profile. */
+        PlatformPointsProfileListResponse: {
+            /** @description Every platform points profile, by code. */
+            platformPointsProfiles: {
+                /** Format: uuid */
+                id: string;
+                /** @description The profile's key, such as STANDARD: migrations and display strings (pointsProfile.<CODE>.name) find it by this. */
+                code: string;
+                /**
+                 * @description TABLE: each place's points from `places`, then `pointsAfterTable` for every place after them. FIELD_BEATEN: one point per entry finished behind, plus one.
+                 * @enum {string}
+                 */
+                kind: "TABLE" | "FIELD_BEATEN";
+                /** @description A TABLE profile's points for every place after `places`: 5 on Standard, else 0. */
+                pointsAfterTable: number;
+                /** @description A TABLE profile's places, 1st first; empty for FIELD_BEATEN. */
+                places: {
+                    /** @description The finishing place, 1 best. */
+                    place: number;
+                    /** @description Whole points the place earns. */
+                    points: number;
+                }[];
+            }[];
+        };
+        /** @description A championship profile (#2035): which finishes a league championship counts. Seeded by migration and never edited (#2364); a league picks one in its championship settings. */
+        PlatformChampionshipProfileDto: {
+            /** Format: uuid */
+            id: string;
+            /** @description The profile's key, such as ALL_CONTESTS: migrations and display strings (championshipProfile.<CODE>.name) find it by this. */
+            code: string;
+            /**
+             * @description Which finishes the championship counts: every contest's (ALL_FINISHES), or only those of contests that count in a sports league cup (CUP_CONTESTS).
+             * @enum {string}
+             */
+            counting: "ALL_FINISHES" | "CUP_CONTESTS";
+        };
+        /** @description Every championship profile. */
+        PlatformChampionshipProfileListResponse: {
+            /** @description Every championship profile, by code. */
+            platformChampionshipProfiles: {
+                /** Format: uuid */
+                id: string;
+                /** @description The profile's key, such as ALL_CONTESTS: migrations and display strings (championshipProfile.<CODE>.name) find it by this. */
+                code: string;
+                /**
+                 * @description Which finishes the championship counts: every contest's (ALL_FINISHES), or only those of contests that count in a sports league cup (CUP_CONTESTS).
+                 * @enum {string}
+                 */
+                counting: "ALL_FINISHES" | "CUP_CONTESTS";
+            }[];
+        };
         /** @description The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest. */
         EventPageNextSlotDto: {
             /**
@@ -44580,6 +44692,100 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PlatformRatingProfileListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listPlatformPointsProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every platform points profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformPointsProfileListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    listPlatformChampionshipProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every championship profile. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PlatformChampionshipProfileListResponse"];
                 };
             };
             /** @description Standard API error envelope. */

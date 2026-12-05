@@ -33937,6 +33937,110 @@ export type PlatformRatingProfileListResponse = {
 };
 
 /**
+ * A platform points profile (#2035): what each finishing place earns in cups and the championship. Seeded by migration and never edited (#2364); a league picks one in its championship settings. A league's own custom points are not platform profiles and are not listed.
+ */
+export type PlatformPointsProfileDto = {
+    id: string;
+    /**
+     * The profile's key, such as STANDARD: migrations and display strings (pointsProfile.<CODE>.name) find it by this.
+     */
+    code: string;
+    /**
+     * TABLE: each place's points from `places`, then `pointsAfterTable` for every place after them. FIELD_BEATEN: one point per entry finished behind, plus one.
+     */
+    kind: 'TABLE' | 'FIELD_BEATEN';
+    /**
+     * A TABLE profile's points for every place after `places`: 5 on Standard, else 0.
+     */
+    pointsAfterTable: number;
+    /**
+     * A TABLE profile's places, 1st first; empty for FIELD_BEATEN.
+     */
+    places: Array<{
+        /**
+         * The finishing place, 1 best.
+         */
+        place: number;
+        /**
+         * Whole points the place earns.
+         */
+        points: number;
+    }>;
+};
+
+/**
+ * Every platform points profile.
+ */
+export type PlatformPointsProfileListResponse = {
+    /**
+     * Every platform points profile, by code.
+     */
+    platformPointsProfiles: Array<{
+        id: string;
+        /**
+         * The profile's key, such as STANDARD: migrations and display strings (pointsProfile.<CODE>.name) find it by this.
+         */
+        code: string;
+        /**
+         * TABLE: each place's points from `places`, then `pointsAfterTable` for every place after them. FIELD_BEATEN: one point per entry finished behind, plus one.
+         */
+        kind: 'TABLE' | 'FIELD_BEATEN';
+        /**
+         * A TABLE profile's points for every place after `places`: 5 on Standard, else 0.
+         */
+        pointsAfterTable: number;
+        /**
+         * A TABLE profile's places, 1st first; empty for FIELD_BEATEN.
+         */
+        places: Array<{
+            /**
+             * The finishing place, 1 best.
+             */
+            place: number;
+            /**
+             * Whole points the place earns.
+             */
+            points: number;
+        }>;
+    }>;
+};
+
+/**
+ * A championship profile (#2035): which finishes a league championship counts. Seeded by migration and never edited (#2364); a league picks one in its championship settings.
+ */
+export type PlatformChampionshipProfileDto = {
+    id: string;
+    /**
+     * The profile's key, such as ALL_CONTESTS: migrations and display strings (championshipProfile.<CODE>.name) find it by this.
+     */
+    code: string;
+    /**
+     * Which finishes the championship counts: every contest's (ALL_FINISHES), or only those of contests that count in a sports league cup (CUP_CONTESTS).
+     */
+    counting: 'ALL_FINISHES' | 'CUP_CONTESTS';
+};
+
+/**
+ * Every championship profile.
+ */
+export type PlatformChampionshipProfileListResponse = {
+    /**
+     * Every championship profile, by code.
+     */
+    platformChampionshipProfiles: Array<{
+        id: string;
+        /**
+         * The profile's key, such as ALL_CONTESTS: migrations and display strings (championshipProfile.<CODE>.name) find it by this.
+         */
+        code: string;
+        /**
+         * Which finishes the championship counts: every contest's (ALL_FINISHES), or only those of contests that count in a sports league cup (CUP_CONTESTS).
+         */
+        counting: 'ALL_FINISHES' | 'CUP_CONTESTS';
+    }>;
+};
+
+/**
  * The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest.
  */
 export type EventPageNextSlotDto = {
@@ -47667,6 +47771,72 @@ export type ListPlatformRatingProfilesResponses = {
 };
 
 export type ListPlatformRatingProfilesResponse = ListPlatformRatingProfilesResponses[keyof ListPlatformRatingProfilesResponses];
+
+export type ListPlatformPointsProfilesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/points-profiles/';
+};
+
+export type ListPlatformPointsProfilesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListPlatformPointsProfilesError = ListPlatformPointsProfilesErrors[keyof ListPlatformPointsProfilesErrors];
+
+export type ListPlatformPointsProfilesResponses = {
+    /**
+     * Every platform points profile.
+     */
+    200: PlatformPointsProfileListResponse;
+};
+
+export type ListPlatformPointsProfilesResponse = ListPlatformPointsProfilesResponses[keyof ListPlatformPointsProfilesResponses];
+
+export type ListPlatformChampionshipProfilesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/championship-profiles/';
+};
+
+export type ListPlatformChampionshipProfilesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListPlatformChampionshipProfilesError = ListPlatformChampionshipProfilesErrors[keyof ListPlatformChampionshipProfilesErrors];
+
+export type ListPlatformChampionshipProfilesResponses = {
+    /**
+     * Every championship profile.
+     */
+    200: PlatformChampionshipProfileListResponse;
+};
+
+export type ListPlatformChampionshipProfilesResponse = ListPlatformChampionshipProfilesResponses[keyof ListPlatformChampionshipProfilesResponses];
 
 export type ListEventPagesData = {
     body?: never;

@@ -1354,8 +1354,8 @@
     {
       "file": "scripts/dead-exports.json",
       "key": "own:packages/shared/dto/profiles.dto.ts",
-      "now": 9,
-      "reason": "#2028: PlatformRatingProfileListResponseSchema and PlatformRatingProfileResponseSchema are exported for the rating profile contract verification, as the file's tier, pricing and scoring list schemas are"
+      "now": 10,
+      "reason": "#2028: PlatformRatingProfileListResponseSchema and PlatformRatingProfileResponseSchema are exported for the rating profile contract verification, as the file's tier, pricing and scoring list schemas are; #2483: PlatformPointsProfileListResponseSchema and PlatformChampionshipProfileListResponseSchema likewise for the points and championship profile contract verification"
     },
     {
       "file": "scripts/dead-exports.json",
