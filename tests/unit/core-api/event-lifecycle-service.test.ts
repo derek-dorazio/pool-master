@@ -755,7 +755,7 @@ describe('EventLifecycleService event change emails (#845 C6, C7)', () => {
     const moved = { id: 'sport-event-1', startDate: STARTED_EVENT_START };
 
     const told = await lifecycleService(contestDeps(), sportEvents, fakeLogger(), jobs, undefined, notice)
-      .sportEventRescheduledJobs({ ...moved, status: SportEventStatus.SCHEDULED }, previousStart);
+      .sportEventRescheduledJobs({ ...moved, status: SportEventStatus.SCHEDULED }, previousStart, { membersToldRecently: false });
 
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(moved, { kind: 'RESCHEDULED', previousStart }, { reopening: new Set() });
     expect(told.jobs).toEqual([eventChangedJob('sport-event-1', 'RESCHEDULED')]);
@@ -768,7 +768,7 @@ describe('EventLifecycleService event change emails (#845 C6, C7)', () => {
     const { sportEvents } = seededEvents();
 
     const told = await lifecycleService(contestDeps(), sportEvents, fakeLogger())
-      .sportEventRescheduledJobs({ id: 'sport-event-1', startDate: STARTED_EVENT_START, status: SportEventStatus.SCHEDULED }, new Date('2026-04-25T20:00:00.000Z'));
+      .sportEventRescheduledJobs({ id: 'sport-event-1', startDate: STARTED_EVENT_START, status: SportEventStatus.SCHEDULED }, new Date('2026-04-25T20:00:00.000Z'), { membersToldRecently: false });
 
     expect(told.jobs).toEqual([]);
     told.queued();
@@ -1151,14 +1151,14 @@ describe('EventLifecycleService — an event moved later names the contests its 
   const previousStart = new Date('2026-05-02T20:00:00.000Z');
   const LIVE = buildContest({ ...STARTED_CONTEST, status: ContestStatus.ACTIVE });
 
-  async function rescheduled(startDate: Date) {
+  async function rescheduled(startDate: Date, membersToldRecently = false) {
     const notice = recordingSportEventChangedNotice();
     const deps = contestDeps();
     deps.contests.findBySportEvent = jest.fn().mockResolvedValue([LIVE]);
     deps.matches = { findBySportEvent: jest.fn().mockResolvedValue([]) };
     const store = new InMemorySportEvents();
     const jobs = await lifecycleService(deps, store.sportEventRepo(), fakeLogger(), startedJobs(), undefined, notice)
-      .sportEventRescheduledJobs({ id: 'sport-event-1', startDate, status: SportEventStatus.SCHEDULED }, previousStart, new Date('2026-05-02T21:00:00.000Z'));
+      .sportEventRescheduledJobs({ id: 'sport-event-1', startDate, status: SportEventStatus.SCHEDULED }, previousStart, { membersToldRecently }, new Date('2026-05-02T21:00:00.000Z'));
     return { notice, deps, jobs };
   }
 
@@ -1167,6 +1167,13 @@ describe('EventLifecycleService — an event moved later names the contests its 
     const { notice, jobs } = await rescheduled(newStart);
 
     expect(notice.sportEventChangedJobs).toHaveBeenLastCalledWith({ id: 'sport-event-1', startDate: newStart }, { kind: 'RESCHEDULED', previousStart }, { reopening: new Set(['contest-1']) });
+    expect(jobs.jobs).toContainEqual(expect.objectContaining({ type: BackgroundJobType.REOPEN_EVENT_CONTESTS, payload: { sportEventId: 'sport-event-1' } }));
+  });
+
+  it('still queues the reopen of a later start the feed moved so soon after members were told that no change email goes (#1735)', async () => {
+    const { notice, jobs } = await rescheduled(new Date('2026-05-09T20:00:00.000Z'), true);
+
+    expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
     expect(jobs.jobs).toContainEqual(expect.objectContaining({ type: BackgroundJobType.REOPEN_EVENT_CONTESTS, payload: { sportEventId: 'sport-event-1' } }));
   });
 

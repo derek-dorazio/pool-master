@@ -29,6 +29,7 @@ import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryBackgroundJobs, jobHandlers, testCurrentJobStart } from '../../support/in-memory-background-jobs';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { post, reg } from '../../support/provider-places';
 
@@ -144,6 +145,7 @@ function build(options: {
     sportEvents,
     findings,
     syncRuns,
+    interruptedRuns: new ProviderSyncRunLedger(syncRuns, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) }),
     jobs: queue,
     logger,
     ...(options.ownClock ? {} : { now: () => now }),
@@ -648,6 +650,32 @@ describe('LeagueEventsSync', () => {
       expect(Math.max(...findings.raiseOfSource.mock.invocationCallOrder)).toBeLessThan(findings.resolveOfSource.mock.invocationCallOrder[resolveCall]);
     });
 
+    it('raises EVENT_START_FLAPPING for an event the feed moved again so soon after members were told that no email went, and a full run resolves those it did not raise again (#1735)', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const pga = syncedLeague(seasons);
+      const flappingId = randomUUID();
+      const keepProviderEventsCurrent = jest.fn()
+        .mockResolvedValueOnce([
+          { sportEventId: flappingId, externalId: 'flapping', changed: ['startDate'], membersToldRecently: true },
+          { sportEventId: randomUUID(), externalId: 'moved-once', changed: ['startDate'], membersToldRecently: false },
+        ])
+        .mockResolvedValue([]);
+      const { sync, findings } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
+
+      await sync.run({ sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      const raised = findings.raiseOfSource.mock.calls.flatMap(([, raises]) => raises as Array<{ kind: string }>).filter((raise) => raise.kind === ProviderSyncFindingKind.EVENT_START_FLAPPING);
+      expect(raised).toEqual([{
+        kind: ProviderSyncFindingKind.EVENT_START_FLAPPING,
+        severity: ProviderSyncFindingSeverity.WARNING,
+        sportLeagueId: pga.id,
+        sportEventId: flappingId,
+        providerValue: 'flapping',
+        providerValueName: null,
+      }]);
+      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_START_FLAPPING, sportLeagueId: pga.id, lastSeenBefore: NOW });
+    });
+
     it('resolves no SLOT_OUTSIDE_SEASON finding after a run of one named Season, which another Season may still hold', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
@@ -969,7 +997,7 @@ describe('LeagueEventsSync', () => {
       const pga = syncedLeague(seasons, {}, own);
       const movedId = randomUUID();
       const keepProviderEventsCurrent = jest.fn()
-        .mockResolvedValueOnce([{ sportEventId: movedId, externalId: 'moved', changed: ['startDate'] }])
+        .mockResolvedValueOnce([{ sportEventId: movedId, externalId: 'moved', changed: ['startDate'], membersToldRecently: false }])
         .mockResolvedValue([]);
       const { sync, runner, jobs, syncRuns } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
 
@@ -1146,7 +1174,7 @@ describe('LeagueEventsSync', () => {
       await sync.run({ sportLeagueId: pga.id }, { jobId, attempt: 2, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
       expect(syncRuns.rows.map((run) => [run.id === stale.id, run.status])).toEqual([[true, ProviderSyncRunStatus.FAILED], [false, ProviderSyncRunStatus.COMPLETED]]);
-      expect(syncRuns.rows[0]).toMatchObject({ outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED, errorMessage: null, errorCount: 1 });
+      expect(syncRuns.rows[0]).toMatchObject({ outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED, errorMessage: expect.stringContaining('Interrupted'), errorCount: 1 });
       // The interrupted run opens the league's SYNC_FAILED finding; the completed one then resolves it (#2092).
       expect(findings.checkRunOutcome.mock.calls.map(([run, outcome]) => [(run as { id: string }).id === stale.id, outcome])).toEqual([
         [true, ProviderSyncRunStatus.FAILED],

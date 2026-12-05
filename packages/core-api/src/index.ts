@@ -130,6 +130,7 @@ import { voidUnplayedGamePicksJobHandler } from './modules/selections/void-game-
 import { ProviderSeasonScheduleReader } from './modules/events/provider-season-schedule-reader';
 import { SyncTick } from './modules/ingestion/sync-tick';
 import { EventSyncJobs } from './modules/ingestion/event-sync-jobs';
+import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
 import { PrismaSyncDueWorkReader } from './adapters/prisma-sync-due-work-reader';
 import { SeasonFirstGameRead } from './modules/events/season-first-game-read';
 import { LeagueEventsSync } from './modules/events/league-events-sync';
@@ -336,7 +337,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(prisma, app.log.child({ module: 'events.service' }), eventLifecycleService, domainEvents, syncFindings, providers, new ProviderSeasonScheduleReader(prisma, registry));
+  const sportEventServices = createSportEventServices(prisma, app.log.child({ module: 'events.service' }), eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, new ProviderSeasonScheduleReader(prisma, registry));
   const memberJoined = createMemberJoinedNotices(prisma, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const cdn = createCdnInvalidator(process.env, app.log);
@@ -496,6 +497,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     sportEvents: sportEventServices.sportEvents,
     findings: syncFindings,
     syncRuns: providerSyncRuns,
+    interruptedRuns: providerSyncRunLedger,
     jobs: backgroundJobs,
     logger: app.log,
   });
@@ -507,6 +509,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     rosters: new PrismaSportLeagueRosterRepository(prisma),
     findings: syncFindings,
     syncRuns: providerSyncRuns,
+    interruptedRuns: providerSyncRunLedger,
     domainEvents,
     logger: app.log,
   });
@@ -524,6 +527,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     boxScores: gameBoxScoreSync,
     syncRuns: providerSyncRuns,
+    interruptedRuns: providerSyncRunLedger,
     findings: syncFindings,
   });
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
@@ -597,6 +601,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   });
   const backgroundJobRunner = new BackgroundJobRunner({
     jobs: backgroundJobRepository,
+    // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
+    abandonedRuns: { failRunsOfJob: (job) => providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
     handlers: {
       SYNC_EVENT_FIELD: (payload, context) => eventSyncJobs.run(ProviderSyncKind.FIELD, payload, context),
       SYNC_EVENT_SCORES: (payload, context) => eventSyncJobs.run(ProviderSyncKind.SCORES, payload, context),
@@ -692,6 +698,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     cdn,
     domainEvents,
     services: sportEventServices,
+    readEmailConfig: () => appSettings.get(EMAIL_SETTINGS),
     webhookProviderIds,
     slotTiebreakers,
     slotStatuses,

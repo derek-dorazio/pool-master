@@ -1084,6 +1084,12 @@
             "maximum": 240,
             "description": "How many minutes after a round, week or event finishes its live standings email goes (#877), so a late score correction lands first."
           },
+          "rescheduleNoticeGapHours": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 168,
+            "description": "How many hours after members are told an event's start moved before a feed's next move of it tells them again (#1735). A move inside the gap is still written, and reopens contests, but sends no second email; it raises an \"Event start keeps moving\" finding instead. An admin's own move always tells them."
+          },
           "weeklyDigestHour": {
             "type": "integer",
             "minimum": 0,
@@ -1216,6 +1222,7 @@
           "sendRatePerSecond",
           "entryReminderHours",
           "standingsBufferMinutes",
+          "rescheduleNoticeGapHours",
           "weeklyDigestHour",
           "templates"
         ],
@@ -25623,10 +25630,13 @@
                     "description": "How many tiers a new event starts with."
                   },
                   "tierSize": {
-                    "type": "integer",
+                    "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
                     "minimum": 1,
-                    "maximum": 500,
-                    "description": "How many participants auto-tiering puts in each tier before the last."
+                    "maximum": 500
                   },
                   "lastTier": {
                     "type": "string",
@@ -25649,6 +25659,18 @@
                     "type": "string",
                     "format": "uuid",
                     "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+                  },
+                  "spread": {
+                    "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "FIXED_SIZE",
+                      "EVEN",
+                      null
+                    ]
                   }
                 },
                 "required": [
@@ -25657,7 +25679,8 @@
                   "tierSize",
                   "lastTier",
                   "lastTierMax",
-                  "platformTierProfileId"
+                  "platformTierProfileId",
+                  "spread"
                 ],
                 "additionalProperties": false
               },
@@ -26001,10 +26024,13 @@
                     "description": "How many tiers a new event starts with."
                   },
                   "tierSize": {
-                    "type": "integer",
+                    "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
                     "minimum": 1,
-                    "maximum": 500,
-                    "description": "How many participants auto-tiering puts in each tier before the last."
+                    "maximum": 500
                   },
                   "lastTier": {
                     "type": "string",
@@ -26027,6 +26053,18 @@
                     "type": "string",
                     "format": "uuid",
                     "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+                  },
+                  "spread": {
+                    "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "enum": [
+                      "FIXED_SIZE",
+                      "EVEN",
+                      null
+                    ]
                   }
                 },
                 "required": [
@@ -26035,7 +26073,8 @@
                   "tierSize",
                   "lastTier",
                   "lastTierMax",
-                  "platformTierProfileId"
+                  "platformTierProfileId",
+                  "spread"
                 ],
                 "additionalProperties": false
               },
@@ -26311,10 +26350,13 @@
                           "description": "How many tiers a new event starts with."
                         },
                         "tierSize": {
-                          "type": "integer",
+                          "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
                           "minimum": 1,
-                          "maximum": 500,
-                          "description": "How many participants auto-tiering puts in each tier before the last."
+                          "maximum": 500
                         },
                         "lastTier": {
                           "type": "string",
@@ -26337,6 +26379,18 @@
                           "type": "string",
                           "format": "uuid",
                           "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+                        },
+                        "spread": {
+                          "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "FIXED_SIZE",
+                            "EVEN",
+                            null
+                          ]
                         }
                       },
                       "required": [
@@ -26345,7 +26399,8 @@
                         "tierSize",
                         "lastTier",
                         "lastTierMax",
-                        "platformTierProfileId"
+                        "platformTierProfileId",
+                        "spread"
                       ],
                       "additionalProperties": false
                     },
@@ -27595,10 +27650,13 @@
                           "description": "How many tiers a new event starts with."
                         },
                         "tierSize": {
-                          "type": "integer",
+                          "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
                           "minimum": 1,
-                          "maximum": 500,
-                          "description": "How many participants auto-tiering puts in each tier before the last."
+                          "maximum": 500
                         },
                         "lastTier": {
                           "type": "string",
@@ -27621,6 +27679,18 @@
                           "type": "string",
                           "format": "uuid",
                           "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+                        },
+                        "spread": {
+                          "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "enum": [
+                            "FIXED_SIZE",
+                            "EVEN",
+                            null
+                          ]
                         }
                       },
                       "required": [
@@ -27629,7 +27699,8 @@
                         "tierSize",
                         "lastTier",
                         "lastTierMax",
-                        "platformTierProfileId"
+                        "platformTierProfileId",
+                        "spread"
                       ],
                       "additionalProperties": false
                     },
@@ -27905,10 +27976,13 @@
                                 "description": "How many tiers a new event starts with."
                               },
                               "tierSize": {
-                                "type": "integer",
+                                "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
                                 "minimum": 1,
-                                "maximum": 500,
-                                "description": "How many participants auto-tiering puts in each tier before the last."
+                                "maximum": 500
                               },
                               "lastTier": {
                                 "type": "string",
@@ -27931,6 +28005,18 @@
                                 "type": "string",
                                 "format": "uuid",
                                 "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+                              },
+                              "spread": {
+                                "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ],
+                                "enum": [
+                                  "FIXED_SIZE",
+                                  "EVEN",
+                                  null
+                                ]
                               }
                             },
                             "required": [
@@ -27939,7 +28025,8 @@
                               "tierSize",
                               "lastTier",
                               "lastTierMax",
-                              "platformTierProfileId"
+                              "platformTierProfileId",
+                              "spread"
                             ],
                             "additionalProperties": false
                           },
@@ -29144,10 +29231,13 @@
                         "description": "How many tiers a new event starts with."
                       },
                       "tierSize": {
-                        "type": "integer",
+                        "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
                         "minimum": 1,
-                        "maximum": 500,
-                        "description": "How many participants auto-tiering puts in each tier before the last."
+                        "maximum": 500
                       },
                       "lastTier": {
                         "type": "string",
@@ -29170,6 +29260,18 @@
                         "type": "string",
                         "format": "uuid",
                         "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+                      },
+                      "spread": {
+                        "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                        "type": [
+                          "string",
+                          "null"
+                        ],
+                        "enum": [
+                          "FIXED_SIZE",
+                          "EVEN",
+                          null
+                        ]
                       }
                     },
                     "required": [
@@ -29178,7 +29280,8 @@
                       "tierSize",
                       "lastTier",
                       "lastTierMax",
-                      "platformTierProfileId"
+                      "platformTierProfileId",
+                      "spread"
                     ],
                     "additionalProperties": false
                   },
@@ -29454,10 +29557,13 @@
                               "description": "How many tiers a new event starts with."
                             },
                             "tierSize": {
-                              "type": "integer",
+                              "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
                               "minimum": 1,
-                              "maximum": 500,
-                              "description": "How many participants auto-tiering puts in each tier before the last."
+                              "maximum": 500
                             },
                             "lastTier": {
                               "type": "string",
@@ -29480,6 +29586,18 @@
                               "type": "string",
                               "format": "uuid",
                               "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+                            },
+                            "spread": {
+                              "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                              "type": [
+                                "string",
+                                "null"
+                              ],
+                              "enum": [
+                                "FIXED_SIZE",
+                                "EVEN",
+                                null
+                              ]
                             }
                           },
                           "required": [
@@ -29488,7 +29606,8 @@
                             "tierSize",
                             "lastTier",
                             "lastTierMax",
-                            "platformTierProfileId"
+                            "platformTierProfileId",
+                            "spread"
                           ],
                           "additionalProperties": false
                         },
@@ -31289,7 +31408,7 @@
         "description": "The values an event slot's set was priced with for budget contests, and the profile they started from."
       },
       "SlotTierLayout": {
-        "description": "The tier layout an event slot's set was last auto-tiered with: its tier profile's, with any tier size an admin sent instead.",
+        "description": "The tier layout an event slot's set was last auto-tiered with: its tier profile's, with any tier size an admin sent instead, and how the field was filled.",
         "anyOf": [
           {
             "type": "object",
@@ -31307,10 +31426,13 @@
                 "description": "How many tiers a new event starts with."
               },
               "tierSize": {
-                "type": "integer",
+                "description": "How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
                 "minimum": 1,
-                "maximum": 500,
-                "description": "How many participants auto-tiering puts in each tier before the last."
+                "maximum": 500
               },
               "lastTier": {
                 "type": "string",
@@ -31333,6 +31455,18 @@
                 "type": "string",
                 "format": "uuid",
                 "description": "The tier profile the layout came from: the sport league's when the set was tiered."
+              },
+              "spread": {
+                "description": "How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "enum": [
+                  "FIXED_SIZE",
+                  "EVEN",
+                  null
+                ]
               }
             },
             "required": [
@@ -31341,7 +31475,8 @@
               "tierSize",
               "lastTier",
               "lastTierMax",
-              "platformTierProfileId"
+              "platformTierProfileId",
+              "spread"
             ],
             "additionalProperties": false
           },
@@ -55308,6 +55443,12 @@
                     "maximum": 240,
                     "description": "How many minutes after a round, week or event finishes its live standings email goes (#877), so a late score correction lands first."
                   },
+                  "rescheduleNoticeGapHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 168,
+                    "description": "How many hours after members are told an event's start moved before a feed's next move of it tells them again (#1735). A move inside the gap is still written, and reopens contests, but sends no second email; it raises an \"Event start keeps moving\" finding instead. An admin's own move always tells them."
+                  },
                   "weeklyDigestHour": {
                     "type": "integer",
                     "minimum": 0,
@@ -55440,6 +55581,7 @@
                   "sendRatePerSecond",
                   "entryReminderHours",
                   "standingsBufferMinutes",
+                  "rescheduleNoticeGapHours",
                   "weeklyDigestHour",
                   "templates"
                 ],
@@ -55491,6 +55633,12 @@
                     "maximum": 240,
                     "description": "How many minutes after a round, week or event finishes its live standings email goes (#877), so a late score correction lands first."
                   },
+                  "rescheduleNoticeGapHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 168,
+                    "description": "How many hours after members are told an event's start moved before a feed's next move of it tells them again (#1735). A move inside the gap is still written, and reopens contests, but sends no second email; it raises an \"Event start keeps moving\" finding instead. An admin's own move always tells them."
+                  },
                   "weeklyDigestHour": {
                     "type": "integer",
                     "minimum": 0,
@@ -55623,6 +55771,7 @@
                   "sendRatePerSecond",
                   "entryReminderHours",
                   "standingsBufferMinutes",
+                  "rescheduleNoticeGapHours",
                   "weeklyDigestHour",
                   "templates"
                 ],
@@ -57790,6 +57939,12 @@
                           "maximum": 240,
                           "description": "How many minutes after a round, week or event finishes its live standings email goes (#877), so a late score correction lands first."
                         },
+                        "rescheduleNoticeGapHours": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 168,
+                          "description": "How many hours after members are told an event's start moved before a feed's next move of it tells them again (#1735). A move inside the gap is still written, and reopens contests, but sends no second email; it raises an \"Event start keeps moving\" finding instead. An admin's own move always tells them."
+                        },
                         "weeklyDigestHour": {
                           "type": "integer",
                           "minimum": 0,
@@ -57922,6 +58077,7 @@
                         "sendRatePerSecond",
                         "entryReminderHours",
                         "standingsBufferMinutes",
+                        "rescheduleNoticeGapHours",
                         "weeklyDigestHour",
                         "templates"
                       ],
@@ -57973,6 +58129,12 @@
                           "maximum": 240,
                           "description": "How many minutes after a round, week or event finishes its live standings email goes (#877), so a late score correction lands first."
                         },
+                        "rescheduleNoticeGapHours": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 168,
+                          "description": "How many hours after members are told an event's start moved before a feed's next move of it tells them again (#1735). A move inside the gap is still written, and reopens contests, but sends no second email; it raises an \"Event start keeps moving\" finding instead. An admin's own move always tells them."
+                        },
                         "weeklyDigestHour": {
                           "type": "integer",
                           "minimum": 0,
@@ -58105,6 +58267,7 @@
                         "sendRatePerSecond",
                         "entryReminderHours",
                         "standingsBufferMinutes",
+                        "rescheduleNoticeGapHours",
                         "weeklyDigestHour",
                         "templates"
                       ],
@@ -59854,6 +60017,12 @@
                     "maximum": 240,
                     "description": "How many minutes after a round, week or event finishes its live standings email goes (#877), so a late score correction lands first."
                   },
+                  "rescheduleNoticeGapHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 168,
+                    "description": "How many hours after members are told an event's start moved before a feed's next move of it tells them again (#1735). A move inside the gap is still written, and reopens contests, but sends no second email; it raises an \"Event start keeps moving\" finding instead. An admin's own move always tells them."
+                  },
                   "weeklyDigestHour": {
                     "type": "integer",
                     "minimum": 0,
@@ -59986,6 +60155,7 @@
                   "sendRatePerSecond",
                   "entryReminderHours",
                   "standingsBufferMinutes",
+                  "rescheduleNoticeGapHours",
                   "weeklyDigestHour",
                   "templates"
                 ],
@@ -61454,6 +61624,12 @@
                     "maximum": 240,
                     "description": "How many minutes after a round, week or event finishes its live standings email goes (#877), so a late score correction lands first."
                   },
+                  "rescheduleNoticeGapHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 168,
+                    "description": "How many hours after members are told an event's start moved before a feed's next move of it tells them again (#1735). A move inside the gap is still written, and reopens contests, but sends no second email; it raises an \"Event start keeps moving\" finding instead. An admin's own move always tells them."
+                  },
                   "weeklyDigestHour": {
                     "type": "integer",
                     "minimum": 0,
@@ -61586,6 +61762,7 @@
                   "sendRatePerSecond",
                   "entryReminderHours",
                   "standingsBufferMinutes",
+                  "rescheduleNoticeGapHours",
                   "weeklyDigestHour",
                   "templates"
                 ],
@@ -61636,6 +61813,12 @@
                     "maximum": 240,
                     "description": "How many minutes after a round, week or event finishes its live standings email goes (#877), so a late score correction lands first."
                   },
+                  "rescheduleNoticeGapHours": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 168,
+                    "description": "How many hours after members are told an event's start moved before a feed's next move of it tells them again (#1735). A move inside the gap is still written, and reopens contests, but sends no second email; it raises an \"Event start keeps moving\" finding instead. An admin's own move always tells them."
+                  },
                   "weeklyDigestHour": {
                     "type": "integer",
                     "minimum": 0,
@@ -61768,6 +61951,7 @@
                   "sendRatePerSecond",
                   "entryReminderHours",
                   "standingsBufferMinutes",
+                  "rescheduleNoticeGapHours",
                   "weeklyDigestHour",
                   "templates"
                 ],
@@ -63880,6 +64064,12 @@
                           "maximum": 240,
                           "description": "How many minutes after a round, week or event finishes its live standings email goes (#877), so a late score correction lands first."
                         },
+                        "rescheduleNoticeGapHours": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 168,
+                          "description": "How many hours after members are told an event's start moved before a feed's next move of it tells them again (#1735). A move inside the gap is still written, and reopens contests, but sends no second email; it raises an \"Event start keeps moving\" finding instead. An admin's own move always tells them."
+                        },
                         "weeklyDigestHour": {
                           "type": "integer",
                           "minimum": 0,
@@ -64012,6 +64202,7 @@
                         "sendRatePerSecond",
                         "entryReminderHours",
                         "standingsBufferMinutes",
+                        "rescheduleNoticeGapHours",
                         "weeklyDigestHour",
                         "templates"
                       ],
@@ -64062,6 +64253,12 @@
                           "maximum": 240,
                           "description": "How many minutes after a round, week or event finishes its live standings email goes (#877), so a late score correction lands first."
                         },
+                        "rescheduleNoticeGapHours": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 168,
+                          "description": "How many hours after members are told an event's start moved before a feed's next move of it tells them again (#1735). A move inside the gap is still written, and reopens contests, but sends no second email; it raises an \"Event start keeps moving\" finding instead. An admin's own move always tells them."
+                        },
                         "weeklyDigestHour": {
                           "type": "integer",
                           "minimum": 0,
@@ -64194,6 +64391,7 @@
                         "sendRatePerSecond",
                         "entryReminderHours",
                         "standingsBufferMinutes",
+                        "rescheduleNoticeGapHours",
                         "weeklyDigestHour",
                         "templates"
                       ],
@@ -68048,7 +68246,8 @@
               "FIRST_GAME_NOT_FOUND",
               "REMAP_MAPPING_MISSING",
               "REMAP_GAME_UNMATCHED",
-              "REMAP_PLAYER_UNMATCHED"
+              "REMAP_PLAYER_UNMATCHED",
+              "EVENT_START_FLAPPING"
             ],
             "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
           },
@@ -68683,7 +68882,8 @@
                     "FIRST_GAME_NOT_FOUND",
                     "REMAP_MAPPING_MISSING",
                     "REMAP_GAME_UNMATCHED",
-                    "REMAP_PLAYER_UNMATCHED"
+                    "REMAP_PLAYER_UNMATCHED",
+                    "EVENT_START_FLAPPING"
                   ],
                   "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                 },
@@ -69171,7 +69371,8 @@
                   "FIRST_GAME_NOT_FOUND",
                   "REMAP_MAPPING_MISSING",
                   "REMAP_GAME_UNMATCHED",
-                  "REMAP_PLAYER_UNMATCHED"
+                  "REMAP_PLAYER_UNMATCHED",
+                  "EVENT_START_FLAPPING"
                 ],
                 "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
               },
@@ -69876,7 +70077,8 @@
                     "FIRST_GAME_NOT_FOUND",
                     "REMAP_MAPPING_MISSING",
                     "REMAP_GAME_UNMATCHED",
-                    "REMAP_PLAYER_UNMATCHED"
+                    "REMAP_PLAYER_UNMATCHED",
+                    "EVENT_START_FLAPPING"
                   ],
                   "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                 },
@@ -70470,7 +70672,8 @@
                         "FIRST_GAME_NOT_FOUND",
                         "REMAP_MAPPING_MISSING",
                         "REMAP_GAME_UNMATCHED",
-                        "REMAP_PLAYER_UNMATCHED"
+                        "REMAP_PLAYER_UNMATCHED",
+                        "EVENT_START_FLAPPING"
                       ],
                       "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                     },

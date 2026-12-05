@@ -53,6 +53,7 @@ import { syncLeagueEventsJob, type SyncLeagueEventsJobPayload } from './league-e
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { eventSyncJob } from '../ingestion/event-sync-job-requests';
 import type { IngestionPersistence } from '../ingestion/persistence/ingestion-persistence';
+import type { ProviderSyncRunLedger } from '../ingestion/persistence/provider-sync-run-ledger';
 import type { ProviderParticipant } from '../ingestion/core/provider-interface';
 import type { PlayerRatingService } from '../player-ratings/player-rating-service';
 import { regularSeasonPlays, withRegularSeasonPlays } from './rating-window-weeks';
@@ -88,7 +89,9 @@ export interface LeagueEventsSyncOptions {
   seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'resolveOfSource' | 'escalateOfSource' | 'checkRunOutcome'>;
-  syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update' | 'findByBackgroundJobIds'>;
+  syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update'>;
+  /** Fails the runs an earlier try of the job left IN_PROGRESS (#1828), before a retry runs again. */
+  interruptedRuns: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll' | 'enqueueRequestReturning'>;
   logger?: FastifyBaseLogger;
   now?: () => Date;
@@ -155,7 +158,7 @@ export class LeagueEventsSync {
 
   /** The SYNC_LEAGUE_EVENTS job. */
   async run(payload: SyncLeagueEventsJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'renewLease' | 'trigger'>): Promise<BackgroundJobOutcome> {
-    if (context.attempt > 1) await this.failInterruptedRuns(context.jobId);
+    if (context.attempt > 1) await this.options.interruptedRuns.failInterruptedRunsOfJob(context.jobId);
 
     const sportLeague = await this.options.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
@@ -239,6 +242,8 @@ export class LeagueEventsSync {
     // Season resolves none, since another Season may still hold the place.
     if (payload.sportLeagueSeasonId === undefined) {
       await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
+      // Each event whose start this run did not move again within the gap stops flapping (#1735).
+      await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.EVENT_START_FLAPPING, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
     }
     const counts = countsOf(synced);
     await this.options.syncRuns.update(run.id, {
@@ -396,6 +401,17 @@ export class LeagueEventsSync {
     await this.checkSlotDates(sportLeagueId, providerId, season, imported.slotsNeedingDates);
     await this.checkConferenceTeams(sportLeagueId, providerId, season, imported.slotsWithoutConferenceTeams);
     const updated = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
+    // A start the feed moved again so soon after members were told that it sent no email (#1735):
+    // the root admin sees the feed keep moving it. A full run that moves it no more resolves it.
+    const flapping = updated.filter((change) => change.membersToldRecently);
+    if (flapping.length > 0) await this.options.findings.raiseOfSource(providerId, flapping.map((change) => ({
+      kind: ProviderSyncFindingKind.EVENT_START_FLAPPING,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId,
+      sportEventId: change.sportEventId,
+      providerValue: change.externalId,
+      providerValueName: null,
+    })));
     await this.checkCoveredEventsListed(sportLeagueId, providerId, season, providerEvents.length === 0, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
     return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated };
   }
@@ -707,28 +723,6 @@ export class LeagueEventsSync {
       providerValue: season.providerSeasonId,
       providerValueName: slotKeys.join(', '),
     }]);
-  }
-
-  /**
-   * An earlier try of this job that stopped mid-run left its run IN_PROGRESS: it is FAILED as
-   * interrupted, and opens its SYNC_FAILED finding like any failed run.
-   */
-  private async failInterruptedRuns(jobId: string): Promise<void> {
-    const interrupted = (await this.options.syncRuns.findByBackgroundJobIds([jobId]))
-      .filter((run) => run.status === ProviderSyncRunStatus.IN_PROGRESS);
-    for (const run of interrupted) {
-      // poolmaster-allow-query-in-loop: at most one interrupted run per earlier try, four tries at most
-      await this.options.syncRuns.update(run.id, {
-        status: ProviderSyncRunStatus.FAILED,
-        completedAt: this.now(),
-        outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED,
-        errorMessage: null,
-        stats: run.stats,
-        changedCount: null,
-        errorCount: 1,
-      });
-      await this.options.findings.checkRunOutcome(run, ProviderSyncRunStatus.FAILED);
-    }
   }
 
   private async failRun(

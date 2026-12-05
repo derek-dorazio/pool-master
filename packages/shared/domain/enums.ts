@@ -1761,6 +1761,14 @@ export const ProviderSyncFindingKind = {
    * player id; raised by the re-map job, which resolves what a later run no longer finds.
    */
   REMAP_PLAYER_UNMATCHED: 'REMAP_PLAYER_UNMATCHED',
+  /**
+   * The feed moved a released event's start again within the email settings'
+   * `rescheduleNoticeGapHours` of the members being told of an earlier move (#1735): the new start
+   * is written, contests reopen as usual, but no second change email goes out. WARNING, so a root
+   * admin sees a feed that keeps moving an event. Subject: the league, the Provider and the event;
+   * raised by the events sync, and resolved by a full run that does not raise it again.
+   */
+  EVENT_START_FLAPPING: 'EVENT_START_FLAPPING',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -2987,6 +2995,29 @@ export type EmailSkipReason = (typeof EmailSkipReason)[keyof typeof EmailSkipRea
 /** No natural order: A to Z by its display strings. */
 export const EmailSkipReasonOrder = alphabeticalOrder('EmailSkipReason');
 
+/**
+ * What happened to an event a contest is on (#845 C6, C7), told by a CONTEST_EVENT_CHANGED email
+ * and recorded on its outbox row (#1735), where the sync reads whether an event's move was told.
+ */
+export const ContestEventChangeKind = {
+  /** A released event's start moved. */
+  RESCHEDULED: 'RESCHEDULED',
+  /** It goes `CANCELLED`: it counts for nothing. */
+  CANCELLED: 'CANCELLED',
+  /**
+   * One of its slots' tiebreaker game was replaced by another (#2016): told only to the entries
+   * that guessed it, whose guess stays and reopens until the new game starts.
+   */
+  TIEBREAKER_GAME_CHANGED: 'TIEBREAKER_GAME_CHANGED',
+} as const;
+export type ContestEventChangeKind = (typeof ContestEventChangeKind)[keyof typeof ContestEventChangeKind];
+/** The order the values are declared in. */
+export const ContestEventChangeKindOrder = explicitOrder<ContestEventChangeKind>({
+  [ContestEventChangeKind.RESCHEDULED]: 0,
+  [ContestEventChangeKind.CANCELLED]: 1,
+  [ContestEventChangeKind.TIEBREAKER_GAME_CHANGED]: 2,
+});
+
 /** Why an address is on the email suppression list. */
 export const EmailSuppressionReason = {
   /** A permanent bounce: the mailbox does not exist or will never accept mail. */
@@ -3312,6 +3343,22 @@ export type TierProfileType = (typeof TierProfileType)[keyof typeof TierProfileT
 export const TierProfileTypeOrder = explicitOrder<TierProfileType>({
   [TierProfileType.EQUAL_GROUPS]: 0,
   [TierProfileType.RANGES]: 1,
+});
+
+/**
+ * How auto-tiering filled an event's field into its tiers (#1867): FIXED_SIZE, each tier but the
+ * last at the layout's size (or the size an admin sent); EVEN, spread evenly, larger tiers first,
+ * because the event's tier count is not the layout's or its field is too small for that size.
+ */
+export const TierSpread = {
+  FIXED_SIZE: 'FIXED_SIZE',
+  EVEN: 'EVEN',
+} as const;
+export type TierSpread = (typeof TierSpread)[keyof typeof TierSpread];
+/** The layout's own size first, as auto-tiering tries it. */
+export const TierSpreadOrder = explicitOrder<TierSpread>({
+  [TierSpread.FIXED_SIZE]: 0,
+  [TierSpread.EVEN]: 1,
 });
 
 /** What a tier profile's last tier takes (#1844). */

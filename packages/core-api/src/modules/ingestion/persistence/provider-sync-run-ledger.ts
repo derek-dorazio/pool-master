@@ -32,6 +32,9 @@ export class SyncRunOutcomeUnrecordedError extends Error {
   }
 }
 
+/** The error a run interrupted by its job stopping records (#1828); its outcome code says the same to the web. */
+const INTERRUPTED_MESSAGE = 'Interrupted: an earlier try of this sync stopped before it finished';
+
 /** The one writer of sync run records: a run's start, outcome, stats and diagnostics. */
 export class ProviderSyncRunLedger {
   /**
@@ -166,6 +169,53 @@ export class ProviderSyncRunLedger {
         'Could not check the sync run\'s event for findings',
       );
     }
+  }
+
+  /**
+   * Fails the runs an earlier try of a job left IN_PROGRESS (#1828), before its retry runs again.
+   * A SUBMITTED run is left: the retry runs it. Answers how many runs it failed.
+   */
+  async failInterruptedRunsOfJob(jobId: string): Promise<number> {
+    const runs = await this.syncRuns.findByBackgroundJobIds([jobId]);
+    return this.failInterruptedRuns(runs.filter((run) => run.status === ProviderSyncRunStatus.IN_PROGRESS));
+  }
+
+  /**
+   * Fails every run a job given up after its leases kept lapsing left unfinished (#1828): the runs
+   * naming the job, and the SUBMITTED runs its payload names, which name the job only once a try
+   * starts them. Nothing will run any of them now. Answers how many runs it failed.
+   */
+  async failAbandonedRunsOfJob(jobId: string, submittedRunIds: readonly string[] = []): Promise<number> {
+    const [ofJob, submitted] = await Promise.all([
+      this.syncRuns.findByBackgroundJobIds([jobId]),
+      submittedRunIds.length === 0 ? Promise.resolve([]) : this.syncRuns.findManyByIds(submittedRunIds),
+    ]);
+    const runs = new Map([...ofJob, ...submitted].map((run) => [run.id, run]));
+    return this.failInterruptedRuns([...runs.values()]);
+  }
+
+  /**
+   * Fails each of these runs still unfinished (SUBMITTED or IN_PROGRESS) as INTERRUPTED: its job
+   * stopped before the run finished. The write is conditional on the run still being unfinished,
+   * so a try that finished it meanwhile keeps its outcome; each run it failed opens its SYNC_FAILED
+   * finding like any failed run. Answers how many it failed.
+   */
+  async failInterruptedRuns(runs: readonly ProviderSyncRun[]): Promise<number> {
+    const unfinished = runs.filter((run) => run.status === ProviderSyncRunStatus.IN_PROGRESS || run.status === ProviderSyncRunStatus.SUBMITTED);
+    if (unfinished.length === 0) return 0;
+    const failedIds = new Set(await this.syncRuns.failInterrupted(unfinished.map((run) => run.id), {
+      completedAt: new Date(),
+      errorMessage: INTERRUPTED_MESSAGE,
+    }));
+    const failed = unfinished.filter((run) => failedIds.has(run.id));
+    for (const run of failed) {
+      this.logger?.warn(
+        { action: 'ingestion.syncRun.interrupted', data: { syncRunId: run.id, kind: run.kind, providerId: run.providerId, backgroundJobId: run.backgroundJobId } },
+        'A sync run its job left unfinished is marked FAILED as interrupted',
+      );
+      await this.findings?.checkRunOutcome(run, ProviderSyncRunStatus.FAILED);
+    }
+    return failed.length;
   }
 
   async failSubmittedRun(

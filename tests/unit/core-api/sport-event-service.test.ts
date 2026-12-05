@@ -59,6 +59,9 @@ const noticeJobs = (store: InMemorySportEvents) => store.backgroundJobs.filter((
 function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChangedNotice, domainEvents?: RecordingDomainEvents, logger?: ReturnType<typeof fakeLogger>, seasons?: (store: InMemorySportEvents) => ReturnType<InMemorySportEvents['seasonRepo']>) {
   const store = new InMemorySportEvents();
   const reminderRechecks = jest.fn<ContestRepository['recheckReminders']>().mockResolvedValue(undefined);
+  // Members were told of no move recently unless a test says so (#1735).
+  const toldRecently = jest.fn(async (_sportEventIds: readonly string[]) => new Set<string>());
+  const lastToldStarts = jest.fn(async (_sportEventIds: readonly string[]) => new Map<string, Date>());
   const sport = store.addSport(sportName);
   const sportLeague = store.addSportLeague(sport.id);
   const sportEvents = store.sportEventRepo();
@@ -95,11 +98,12 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     seats: { matchHolders: async () => [] },
     lifecycle,
     contests: { recheckReminders: reminderRechecks },
+    rescheduleNotices: { toldRecently, lastToldStarts },
     domainEvents: domainEvents ?? testDomainEvents(),
     logger,
     now: () => NOW,
   });
-  return { store, service, sportLeague, lifecycle, sportEvents, reminderRechecks };
+  return { store, service, sportLeague, lifecycle, sportEvents, reminderRechecks, toldRecently, lastToldStarts };
 }
 
 /** An ordinary edit: a moved start of a released event is told to its leagues. */
@@ -1009,9 +1013,64 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
 
     const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
 
-    expect(changes).toEqual([{ sportEventId: eventId, externalId: 'pga-2026-a', changed: ['name', 'venue', 'startDate', 'endDate'] }]);
+    expect(changes).toEqual([{ sportEventId: eventId, externalId: 'pga-2026-a', changed: ['name', 'venue', 'startDate', 'endDate'], membersToldRecently: false }]);
     expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ name: 'Alpha Invitational', venue: 'B Links', startDate: moved.startDate, endDate: moved.endDate }));
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith({ id: eventId, startDate: moved.startDate }, { kind: 'RESCHEDULED', previousStart: listed.startDate }, { reopening: new Set() });
+  });
+
+  it('moves a start the feed moved again inside the gap after members were told, but tells nobody and says so; it asks only of the events whose start moved (#1735)', async () => {
+    const notice = recordingSportEventChangedNotice();
+    const { service, sportLeague, sportEvents, eventId, toldRecently } = await linkedEvent(SportEventStatus.SCHEDULED, Sport.GOLF, notice);
+    toldRecently.mockResolvedValue(new Set([eventId]));
+    const moved = providerEvent('pga-2026-a', 'Alpha Open', 'A Links', new Date(listed.startDate.getTime() + DAY), new Date(listedEnd.getTime() + DAY));
+    await service.importProviderSeason(importOf(sportLeague, [moved]));
+
+    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
+
+    expect(changes).toEqual([{ sportEventId: eventId, externalId: 'pga-2026-a', changed: ['startDate', 'endDate'], membersToldRecently: true }]);
+    expect(toldRecently).toHaveBeenCalledTimes(1);
+    expect(toldRecently).toHaveBeenCalledWith([eventId]);
+    expect(await sportEvents.findById(eventId)).toEqual(expect.objectContaining({ startDate: moved.startDate, endDate: moved.endDate }));
+    expect(notice.sportEventChangedJobs).not.toHaveBeenCalled();
+  });
+
+  it('tells members once of the start the feed settled on after a move it held back: from the start they were last told (#1735)', async () => {
+    const notice = recordingSportEventChangedNotice();
+    const { service, sportLeague, eventId, lastToldStarts } = await linkedEvent(SportEventStatus.SCHEDULED, Sport.GOLF, notice);
+    const told = new Date(listed.startDate.getTime() - DAY);
+    lastToldStarts.mockResolvedValue(new Map([[eventId, told]]));
+
+    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
+
+    expect(changes).toEqual([]);
+    expect(lastToldStarts).toHaveBeenCalledWith([eventId]);
+    expect(notice.sportEventChangedJobs).toHaveBeenCalledTimes(1);
+    expect(notice.sportEventChangedJobs).toHaveBeenCalledWith({ id: eventId, startDate: listed.startDate }, { kind: 'RESCHEDULED', previousStart: told }, { reopening: new Set() });
+  });
+
+  it('tells nothing more of an event whose start members were told, or were never told of a move, and asks nothing of one the feed moved this run (#1735)', async () => {
+    const notice = recordingSportEventChangedNotice();
+    const { service, sportLeague, eventId, lastToldStarts } = await linkedEvent(SportEventStatus.SCHEDULED, Sport.GOLF, notice);
+    lastToldStarts.mockResolvedValueOnce(new Map([[eventId, listed.startDate]])).mockResolvedValueOnce(new Map());
+
+    await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
+    await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [listed] });
+    lastToldStarts.mockClear();
+    const moved = providerEvent('pga-2026-a', 'Alpha Open', 'A Links', new Date(listed.startDate.getTime() + DAY), new Date(listedEnd.getTime() + DAY));
+    await service.importProviderSeason(importOf(sportLeague, [moved]));
+    await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [moved] });
+
+    expect(lastToldStarts).not.toHaveBeenCalled();
+    expect(notice.sportEventChangedJobs.mock.calls.map(([, change]) => change)).toEqual([{ kind: 'RESCHEDULED', previousStart: listed.startDate }]);
+  });
+
+  it('asks about no event whose start the feed left where it was (#1735)', async () => {
+    const { service, sportLeague, toldRecently } = await linkedEvent(SportEventStatus.SCHEDULED);
+
+    const changes = await service.keepProviderEventsCurrent({ sportLeagueId: sportLeague.id, providerId: FEED, providerEvents: [{ ...listed, venue: 'B Links' }] });
+
+    expect(changes.map((change) => [change.changed, change.membersToldRecently])).toEqual([[['venue'], false]]);
+    expect(toldRecently).toHaveBeenCalledWith([]);
   });
 
   it('writes the format the feed names over a released event\'s, and keeps it when a later feed names none (#2430)', async () => {
@@ -1122,7 +1181,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
       providerEvents: [{ ...listed, name: 'Alpha Renamed' }, { ...second, name: 'Bravo Renamed' }],
     });
 
-    expect(changes).toEqual([{ sportEventId: kept, externalId: 'pga-2026-b', changed: ['name'] }]);
+    expect(changes).toEqual([{ sportEventId: kept, externalId: 'pga-2026-b', changed: ['name'], membersToldRecently: false }]);
     expect((await sportEvents.findById(kept))?.name).toBe('Bravo Renamed');
     expect(logger.error).toHaveBeenCalledWith(
       expect.objectContaining({ sportEventId: failing, externalId: 'pga-2026-a', error: 'round shift refused' }),
@@ -1452,9 +1511,11 @@ describe('SportEventService.updateEvent keeps the round schedule in step with th
     ]);
   });
 
-  it('tells the leagues on a released event its previous start when an admin moves it, but not for a draft or an unchanged start', async () => {
+  it('tells the leagues on a released event its previous start when an admin moves it, however recently they were told, but not for a draft or an unchanged start', async () => {
     const notice = recordingSportEventChangedNotice();
-    const { store, service, sportLeague } = setup(Sport.GOLF, notice);
+    const { store, service, sportLeague, toldRecently } = setup(Sport.GOLF, notice);
+    // The gap is the feed's only (#1735): an admin's move tells members even just after another.
+    toldRecently.mockImplementation(async (sportEventIds) => new Set(sportEventIds));
     const { event: draft } = await slotlessEvent({ store, service, sportLeague });
     const { event: released } = await slotlessEvent({ store, service, sportLeague }, { name: 'Released Open' });
     await moveEventStatus(store.sportEventRepo(), released.id, SportEventStatus.SCHEDULED);
@@ -1465,6 +1526,7 @@ describe('SportEventService.updateEvent keeps the round schedule in step with th
     await service.updateEvent(released.id, { startDate: moved }, TELL);
 
     expect(notice.sportEventChangedJobs).toHaveBeenCalledTimes(1);
+    expect(toldRecently).not.toHaveBeenCalled();
     expect(notice.sportEventChangedJobs).toHaveBeenCalledWith(
       { id: released.id, startDate: moved },
       { kind: 'RESCHEDULED', previousStart: MANUAL_INPUT.startDate },

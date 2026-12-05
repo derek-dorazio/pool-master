@@ -428,6 +428,7 @@ export const enUS = {
       REMAP_MAPPING_MISSING: 'Mapping missing at the new provider',
       REMAP_GAME_UNMATCHED: 'Game not matched at the new provider',
       REMAP_PLAYER_UNMATCHED: 'Player not matched at the new provider',
+      EVENT_START_FLAPPING: 'Event start keeps moving',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
@@ -919,6 +920,11 @@ export const enUS = {
       SUCCEEDED: 'Done',
       FAILED: 'Failed',
     },
+    ContestEventChangeKind: {
+      RESCHEDULED: 'Rescheduled',
+      CANCELLED: 'Cancelled',
+      TIEBREAKER_GAME_CHANGED: 'Tiebreaker game changed',
+    },
     EmailSkipReason: {
       EMAIL_DISABLED: 'Email off',
       TEMPLATE_DISABLED: 'Email switched off',
@@ -1018,6 +1024,10 @@ export const enUS = {
     PlatformTierProfileLastTier: {
       ALL_REMAINING: 'All remaining',
       CAPPED: 'Capped',
+    },
+    TierSpread: {
+      FIXED_SIZE: 'Fixed size',
+      EVEN: 'Spread evenly',
     },
     SportStat: {
       PASSING_TOUCHDOWNS: { name: 'Passing touchdowns', short: 'Pass TD' },

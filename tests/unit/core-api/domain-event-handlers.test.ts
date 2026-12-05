@@ -50,6 +50,7 @@ function rescheduled(status: SportEventStatus, reopening: ReadonlySet<string> = 
     sportEvent: { id: 'sport-event-1', startDate: START, status },
     previousStart: new Date('2026-04-25T20:00:00.000Z'),
     reopeningContestIds: reopening,
+    membersToldRecently: false,
   };
 }
 
@@ -526,10 +527,12 @@ describe('Reopen handlers (#2015)', () => {
       sportEvent: { id: 'event-1', startDate: new Date('2027-01-10T00:00:00.000Z'), status: SportEventStatus.SCHEDULED },
       previousStart: new Date('2027-01-03T00:00:00.000Z'),
       reopeningContestIds: new Set(reopening),
+      membersToldRecently: false,
     } as const);
 
     expect(reopenEvent.when?.(moved([]))).toBe(false);
     expect(reopenEvent.when?.(moved(['contest-1']))).toBe(true);
+    expect(reopenEvent.when?.({ ...moved(['contest-1']), membersToldRecently: true })).toBe(true);
     expect(await reopenEvent.jobs(moved(['contest-1']), context())).toEqual([expect.objectContaining({ type: BackgroundJobType.REOPEN_EVENT_CONTESTS, payload: { sportEventId: 'event-1' } })]);
   });
 });
@@ -662,6 +665,11 @@ describe('SPORT_EVENT_RESCHEDULED handlers', () => {
       { kind: 'RESCHEDULED', previousStart: event.previousStart },
       { reopening: new Set(['contest-live']) },
     );
+  });
+
+  it('tells no league of a feed\'s move inside the gap after members were told of an earlier one (#1735)', () => {
+    expect(tell.when?.({ ...rescheduled(SportEventStatus.SCHEDULED), membersToldRecently: true })).toBe(false);
+    expect(tell.when?.(rescheduled(SportEventStatus.SCHEDULED))).toBe(true);
   });
 
   it('tells the leagues of a scheduled event only: a draft\'s commissioners cannot see it, and a started event\'s picks are closed', () => {

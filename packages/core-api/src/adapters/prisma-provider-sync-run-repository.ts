@@ -11,7 +11,7 @@ import type {
   ProviderSyncRunRepository,
   ProviderSyncRunUpdate,
 } from '@poolmaster/shared/db';
-import { ProviderSyncRunStatus, type BackgroundJobRequest, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
+import { ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type BackgroundJobRequest, type ProviderSyncRun, type ProviderSyncRunCounts, type ProviderSyncRunOutcome, type ProviderSyncRunWithDetails } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of';
 
@@ -94,6 +94,23 @@ export class PrismaProviderSyncRunRepository implements ProviderSyncRunRepositor
         ...(update.backgroundJobId !== undefined && { backgroundJobId: update.backgroundJobId }),
       },
     });
+  }
+
+  async failInterrupted(ids: readonly string[], failure: { completedAt: Date; errorMessage: string }): Promise<string[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.providerSyncRun.updateManyAndReturn({
+      where: { id: { in: [...ids] }, status: { in: [ProviderSyncRunStatus.SUBMITTED, ProviderSyncRunStatus.IN_PROGRESS] } },
+      data: {
+        status: ProviderSyncRunStatus.FAILED,
+        completedAt: failure.completedAt,
+        outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED,
+        errorMessage: failure.errorMessage,
+        changedCount: null,
+        errorCount: 1,
+      },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
   }
 
   async findAll(filters: ProviderSyncRunFilters): Promise<ProviderSyncRun[]> {

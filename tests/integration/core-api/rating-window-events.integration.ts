@@ -31,6 +31,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -71,6 +72,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[]) {
     findings: integrationSyncFindings(prisma),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
     syncRuns: new PrismaProviderSyncRunRepository(prisma),
+    interruptedRuns: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma)),
     jobs: integrationBackgroundJobs(prisma).queue,
     now: () => NOW,
   });

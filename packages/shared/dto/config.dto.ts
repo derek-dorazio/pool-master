@@ -171,6 +171,12 @@ export const EmailConfigSchema = z.object({
     'How many minutes after a round, week or event finishes its live standings email goes (#877), '
     + 'so a late score correction lands first.',
   ),
+  rescheduleNoticeGapHours: z.number().int().min(1).max(168).describe(
+    'How many hours after members are told an event\'s start moved before a feed\'s next move of '
+    + 'it tells them again (#1735). A move inside the gap is still written, and reopens contests, '
+    + 'but sends no second email; it raises an "Event start keeps moving" finding instead. An '
+    + 'admin\'s own move always tells them.',
+  ),
   weeklyDigestHour: z.number().int().min(0).max(23).describe(
     'The hour on Monday, US Eastern time, every weekly event digest goes (#851): one moment for '
     + 'every league, so it is waiting in the morning. The next day\'s "New member joined" email for '

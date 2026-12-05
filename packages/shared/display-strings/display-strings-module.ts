@@ -135,6 +135,7 @@ export type SharedEnums = {
   EmailTemplateKey: Enums.EmailTemplateKey;
   EmailAudience: Enums.EmailAudience;
   EmailMessageStatus: Enums.EmailMessageStatus;
+  ContestEventChangeKind: Enums.ContestEventChangeKind;
   EmailTemplateStatus: Enums.EmailTemplateStatus;
   BackgroundJobType: Enums.BackgroundJobType;
   BackgroundJobKind: Enums.BackgroundJobKind;
@@ -156,6 +157,7 @@ export type SharedEnums = {
   TrophyKind: Enums.TrophyKind;
   YearReviewStatus: Enums.YearReviewStatus;
   PlatformTierProfileLastTier: Enums.PlatformTierProfileLastTier;
+  TierSpread: Enums.TierSpread;
   SportStat: Enums.SportStat;
   FieldOrderBasis: Enums.FieldOrderBasis;
   TierProfileType: Enums.TierProfileType;
