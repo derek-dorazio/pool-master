@@ -38,7 +38,8 @@ function template(overrides: Partial<ContestConfigTemplate>): ContestConfigTempl
     sortOrder: 1,
     isDefault: false,
     active: true,
-    configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+    rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+    maxEntriesPerSquad: null,
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
     ...overrides,
@@ -101,7 +102,7 @@ describe('ContestConfigTemplateService.listTemplates', () => {
 
     expect(listed.map((row) => row.id)).toEqual(['every-tournament', 'masters-special']);
     expect(listed[0]).toMatchObject({ coverageMode: TemplateCoverageMode.ONE_SLOT, slots: [{ id: 'open' }, { id: 'masters' }] });
-    expect(listed[0].configuration).toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 });
+    expect(listed[0].configuration).toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null });
   });
 });
 
@@ -120,7 +121,7 @@ describe('ContestConfigTemplateService.listTemplates by sport league (#624)', ()
 
 describe('ContestConfigTemplateService.listTemplates of player picks (#2030)', () => {
   it('lists a Clutch Card template only on a sport league that offers it, and every team-pick template of any league', async () => {
-    const clutch = { contestType: ContestType.CLUTCH_CARD, configJson: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4 } } as const;
+    const clutch = { contestType: ContestType.CLUTCH_CARD, rules: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4 } } as const;
     const { service } = templateStore([
       template({ id: 'nfl-clutch', sportLeagueId: 'nfl-league', sortOrder: 1, ...clutch }),
       template({ id: 'mls-clutch', sportLeagueId: 'mls-league', sortOrder: 2, ...clutch }),
@@ -148,7 +149,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
       name: 'Pick 8, count 5',
       description: 'Bigger roster',
       sortOrder: 4,
-      configJson: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 5 },
+      rules: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 5 },
       active: true,
       isDefault: false,
     });
@@ -173,7 +174,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
       template({
         id: 'budget',
         contestType: ContestType.BUDGET_PICK,
-        configJson: { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 },
+        rules: { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 },
       }),
     ]);
 
@@ -244,13 +245,13 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
 
   it('refuses rules of another contest type with ContestConfigTemplateRulesMismatchError, naming both, and stores nothing', async () => {
     const { store, service } = templateStore([template({ id: 't1' })]);
-    const budgetRules = { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 } as unknown as ContestConfigTemplate['configJson'];
+    const budgetRules = { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 } as unknown as ContestConfigTemplate['rules'];
 
     const failure = service.updateTemplate('t1', { configuration: budgetRules });
 
     await expect(failure).rejects.toBeInstanceOf(ContestConfigTemplateRulesMismatchError);
     await expect(failure).rejects.toThrow('This template is TIERED, so its configuration must be TIERED rules, not BUDGET_PICK.');
-    expect(store.get('t1')?.configJson).toEqual(template({}).configJson);
+    expect(store.get('t1')?.rules).toEqual(template({}).rules);
   });
 
   describe('the slots it covers (#2010)', () => {
@@ -326,7 +327,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
     it('refuses a bracket listing a regular-season week with CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT, where a side need not advance', async () => {
       const bracket = template({
         id: 'bracket', sportLeagueId: 'nfl', contestType: ContestType.BRACKET, coverageMode: TemplateCoverageMode.ALL_LISTED, slots: [nfl[2], nfl[3]],
-        configJson: { contestType: ContestType.BRACKET },
+        rules: { contestType: ContestType.BRACKET },
       });
       const { store, service } = templateStore([bracket], { nfl });
 
@@ -339,7 +340,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
       const rules = { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 } as const;
       const draw = () => template({
         id: 'draw', sportLeagueId: 'nfl', contestType: ContestType.RANDOM_DRAW, coverageMode: TemplateCoverageMode.ALL_LISTED, slots: [nfl[2], nfl[3]],
-        configJson: rules,
+        rules: rules,
         scoring: { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } },
       });
 
@@ -349,7 +350,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
 
         await service.updateTemplate('draw', { configuration: { ...rules, scoring } });
 
-        expect(store.get('draw')).toMatchObject({ configJson: rules, scoring });
+        expect(store.get('draw')).toMatchObject({ rules: rules, scoring });
       });
 
       it('refuses settings of another definition with the scoring mismatch error (422 CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH), and keeps the stored ones', async () => {

@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
 import { assertNever, SportLeagueIssueType } from '@poolmaster/shared/domain';
 import {
   Button,
@@ -106,7 +106,7 @@ function IssueItems({ issue, onOpenSyncRun, sportUrlSegment, sportLeagueId }: {
             <SectionRow
               facts={`${when(item.occurredAt)} · ${item.failedChecks.map((key) => enumLabel('ReleaseCheckKey', key)).join(', ')} failed`}
               key={item.target.id}
-              name={item.label}
+              name={eventNameLabel(item)}
               testId={`root-admin-sports-issue-event-${item.target.id}`}
               to={buildSportEventPath(sportUrlSegment, item.target.id)}
             />

@@ -584,7 +584,7 @@ describe('EventLifecycleService taking contests live', () => {
     const contests = contestDeps();
     contests.contests.findBySportEvent = jest.fn().mockResolvedValue([atStart, squares]);
     contests.configurations = fakeContestConfigurationRepo({
-      findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } }]),
+      findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } }]),
     });
     contests.matches = {
       findBySportEvent: jest.fn().mockResolvedValue([
@@ -620,7 +620,7 @@ describe('EventLifecycleService taking contests live', () => {
     const contests = contestDeps();
     contests.contests.findBySportEvent = jest.fn().mockResolvedValue([atStart, squares]);
     contests.configurations = fakeContestConfigurationRepo({
-      findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } }]),
+      findByContests: jest.fn().mockResolvedValue([{ contestId: squares.id, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } }]),
     });
     contests.matches = {
       findBySportEvent: jest.fn().mockResolvedValue([
@@ -912,7 +912,7 @@ describe('EventLifecycleService — a live contest reopens when its cutoff moves
     return store.sportEventRepo();
   }
 
-  function liveContests(contests: readonly Contest[], options: { games?: SportEventRoundMatch[]; configurations?: Array<{ contestId: string; configJson: unknown }> } = {}) {
+  function liveContests(contests: readonly Contest[], options: { games?: SportEventRoundMatch[]; configurations?: Array<{ contestId: string; rules: unknown }> } = {}) {
     const deps = contestDeps();
     deps.contests.findBySportEvent = jest.fn().mockResolvedValue(contests);
     deps.configurations = fakeContestConfigurationRepo({ findByContests: jest.fn().mockResolvedValue(options.configurations ?? []) });
@@ -988,7 +988,7 @@ describe('EventLifecycleService — a live contest reopens when its cutoff moves
     const drawn = buildContest({ ...LIVE, id: 'contest-drawn', drawnAt: new Date('2026-05-01T00:00:00.000Z') });
     const fullBracket = buildContest({ ...LIVE, id: 'contest-full-bracket', contestType: ContestType.BRACKET });
     const deps = liveContests([squares, drawn, fullBracket], {
-      configurations: [{ contestId: fullBracket.id, configJson: { contestType: ContestType.BRACKET } }],
+      configurations: [{ contestId: fullBracket.id, rules: { contestType: ContestType.BRACKET } }],
     });
 
     await follow(deps, postponedEvents(NEW_START));

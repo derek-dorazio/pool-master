@@ -44,6 +44,7 @@ function sportEvent(overrides: Partial<SportEvent> = {}): SportEvent {
     sport: 'GOLF',
     sportUrlSegment: 'golf',
     name: 'The Masters',
+    weekName: null,
     status: 'SCHEDULED',
     startDate: new Date('2999-04-09T12:00:00.000Z'),
     slotDefinitions: [],

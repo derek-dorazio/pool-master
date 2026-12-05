@@ -49,5 +49,21 @@ export type SuccessResponse = z.infer<typeof SuccessResponseSchema>;
 // The shared acknowledgement for deletes and other actions that return nothing else (#192).
 registerSchema('SuccessResponse', SuccessResponseSchema);
 
+// --- Event names (#2314) ---
+
+const EventWeekNameSchema = registerSchema('EventWeekName', z.object({
+  league: z.string().describe('The event\'s sport league\'s name, such as "NFL". Data, never translated.'),
+  weekNumber: z.number().int().min(1).describe('The week\'s number in its phase, from 1.'),
+}).describe('A week event\'s name as its parts (#2314): a week event stores no name. Screens and emails word it with the display string word.eventWeekName ("{{league}} Week {{n}}") in the reader\'s language; the API never words it.'));
+
+/**
+ * The two fields every DTO spreads in where it carries an event's name (#2314): exactly one is
+ * set. Screens show it with `eventNameLabel`.
+ */
+export const EVENT_NAME_FIELDS = {
+  name: z.string().nullable().describe('The event\'s own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.'),
+  weekName: EventWeekNameSchema.nullable().describe('For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.'),
+};
+
 export const EventSyncKindSchema = z.enum(EVENT_SYNC_KINDS)
   .describe('What an event sync syncs: the event\'s FIELD or its SCORES. A sport league\'s EVENTS are synced by league, not by event.');

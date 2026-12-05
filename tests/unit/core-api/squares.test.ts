@@ -65,7 +65,7 @@ function setup(options: { status?: ContestStatus; maxSquaresPerEntry?: number } 
     squaresGame: squaresGameOf(game.id),
   });
   world.addConfiguration(contest.id, {
-    configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: options.maxSquaresPerEntry ?? 10 },
+    rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: options.maxSquaresPerEntry ?? 10 },
   });
 
   const commissioner = world.addUser({ email: 'carol@example.com' });
@@ -680,7 +680,7 @@ describe('SquaresAutoDrawScheduler', () => {
       squaresGame: squaresGameOf(game.id),
     });
     context.world.addConfiguration(contest.id, {
-      configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
+      rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
     });
     return contest;
   };
@@ -811,7 +811,7 @@ describe('The board and settlement read the contest\'s chosen Game by its id, ne
     const gameFour = context.world.addContest(context.world.addLeague().id, {
       name: 'Game 4 squares', status: ContestStatus.ACTIVE, contestType: ContestType.SQUARES, sportEventIds: [context.superBowl.id], squaresGame: squaresGameOf(match.id, 4),
     });
-    context.world.addConfiguration(gameFour.id, { configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } });
+    context.world.addConfiguration(gameFour.id, { rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } });
     context.drawInOrder();
     // Alice holds Game 3's boxes; Bob holds Game 1's.
     for (const [row, column] of [[3, 0], [3, 3], [6, 3], [9, 3]] as const) context.squares.addBox(context.contest.id, context.alice.id, row, column);
@@ -1064,7 +1064,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       squaresGame: squaresGameOf(context.game.id),
     });
     context.world.addConfiguration(second.id, {
-      configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
+      rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
     });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
     context.drawInOrder();

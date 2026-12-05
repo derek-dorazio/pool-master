@@ -17,7 +17,8 @@ async function oneEventCompetitions() {
   const competitions = await getPrisma().sportLeagueCompetition.findMany({
     where: {
       eventGrouping: EventGrouping.ONE_EVENT,
-      sportLeague: { sportLeagueProviderMappings: { some: { providerLeague: { providerId: BALLDONTLIE_TEST_PROVIDER_ID } } } },
+      // A seeded league alone has a display order: a league another test file makes meanwhile is not reference data.
+      sportLeague: { displayOrder: { not: null }, sportLeagueProviderMappings: { some: { providerLeague: { providerId: BALLDONTLIE_TEST_PROVIDER_ID } } } },
     },
     select: {
       code: true,

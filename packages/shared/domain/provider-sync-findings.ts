@@ -3,6 +3,7 @@
  * severity, its status and what an admin can do about it. A finding always names its sport
  * league; its event, Provider and the provider's own value are there when its kind has them.
  */
+import type { EventNameFields } from './event-name';
 import type { BackgroundJobStarter } from './background-jobs';
 import type { ProviderPlace, ProviderSeasonPlace } from './slot-matching';
 import {
@@ -76,7 +77,8 @@ export interface ProviderSyncFinding {
   severity: ProviderSyncFindingSeverity;
   status: ProviderSyncFindingStatus;
   sportLeague: { id: string; name: string; sport: Sport; sportUrlSegment: string };
-  sportEvent: { id: string; name: string } | null;
+  /** Its event, named as every read names one (#2314). */
+  sportEvent: ({ id: string } & EventNameFields) | null;
   provider: { id: string; name: string } | null;
   providerValue: string | null;
   providerValueName: string | null;

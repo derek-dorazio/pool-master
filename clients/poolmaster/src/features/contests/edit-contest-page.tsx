@@ -1,3 +1,4 @@
+import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { ContestFormat, ContestStatus, type ContestScoringRequest, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
@@ -234,7 +235,7 @@ function EditContestForm({
       }}
       pendingLabel="Saving..."
       preview={previewRules === null ? null : (
-        <MemberPreview eventName={event.name} name={values.contestName} rules={previewRules} contestType={contestType} />
+        <MemberPreview eventName={eventNameLabel(event)} name={values.contestName} rules={previewRules} contestType={contestType} />
       )}
       submitLabel="Save"
       submitTestId="edit-contest-save"
@@ -256,7 +257,7 @@ function EditContestForm({
         title="Event and format"
       >
         <div className="grid gap-4 md:grid-cols-2">
-          <FixedValue label={contest.sportEvents.length > 1 ? 'First event' : 'Event'}>{`${event.name} · ${formatDateDisplay(event.startDate, displayPreferences)}`}</FixedValue>
+          <FixedValue label={contest.sportEvents.length > 1 ? 'First event' : 'Event'}>{`${eventNameLabel(event)} · ${formatDateDisplay(event.startDate, displayPreferences)}`}</FixedValue>
           <FixedValue label="Format">{formatContestTypeName(contest.contestType)}</FixedValue>
         </div>
       </FormSection>

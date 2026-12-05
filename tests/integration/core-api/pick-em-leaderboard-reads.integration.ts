@@ -164,7 +164,7 @@ async function createPickEmContest(sportEventIds: string[]) {
   await new PrismaContestConfigurationRepository(getAppPrisma()).create({
     contestId: contest.id,
     templateId: await contestTemplateId(getPrisma(), contest.id),
-    configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
+    rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
     scoring: PICK_EM_SCORING,
   }, { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 });
   const result = await new PrismaContestEntryRepository(getAppPrisma()).create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null });

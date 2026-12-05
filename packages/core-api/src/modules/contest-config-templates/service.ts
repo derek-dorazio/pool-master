@@ -10,7 +10,7 @@ import type {
   ContestConfigTemplateDto,
   ListContestConfigTemplatesQuery,
 } from '@poolmaster/shared/dto';
-import { offeredTemplates, playerPickLeagueIds, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, type ContestRulesWithEntryLimit } from '@poolmaster/shared/domain';
+import { offeredTemplates, playerPickLeagueIds, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplateDto } from '../../mappers/contest-management.mapper';
 
 function createNoopLogger(): Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'> {
@@ -161,7 +161,7 @@ export class ContestConfigTemplateService {
       ...(input.description !== undefined && { description: input.description }),
       ...(input.sortOrder !== undefined && { sortOrder: input.sortOrder }),
       ...(input.active !== undefined && { active: input.active }),
-      ...(input.configuration !== undefined && { configJson: rulesWithoutScoring(input.configuration) }),
+      ...(input.configuration !== undefined && rulesAndEntryLimit(input.configuration)),
       ...(scoring !== undefined && { scoring }),
       ...(input.coverageMode !== undefined && { coverageMode: input.coverageMode }),
       ...(input.slotDefinitionIds !== undefined && { slotDefinitionIds: input.slotDefinitionIds }),
@@ -206,6 +206,10 @@ export class ContestConfigTemplateService {
 }
 
 /** A request's rules as a template stores them: its scoring goes to the scoring configuration (#2018). */
-function rulesWithoutScoring({ scoring: _scoring, ...rules }: ContestRulesRequest): ContestRulesWithEntryLimit {
-  return rules;
+/**
+ * A request's rules as the template stores them (#2120): its rules, with a survivor's defaults
+ * written in, and its entries-per-team limit, which is its own column (absent means no limit).
+ */
+function rulesAndEntryLimit({ scoring: _scoring, maxEntriesPerSquad, ...rules }: ContestRulesRequest): Pick<ContestConfigTemplateUpdate, 'rules' | 'maxEntriesPerSquad'> {
+  return { rules: storedContestRules(rules), maxEntriesPerSquad: maxEntriesPerSquad ?? null };
 }

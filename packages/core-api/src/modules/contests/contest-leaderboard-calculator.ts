@@ -45,7 +45,7 @@ export interface ContestLeaderboardCountingRule extends ContestCountingRule {
 /** What the leaderboard reads off a contest's configuration: its counting inputs and its scoring. */
 export interface ContestScoringConfigurationRow {
   /** The contest's typed rules; every contest type's carry `countedScores` (#93). */
-  configJson: ContestRules | null;
+  rules: ContestRules | null;
   /** The rounds the contest covers (#2014), from its template's listed slots. */
   coverage: ContestRoundCoverage;
   /** The contest's tiebreaker (#368, #2018); null when it has none. */
@@ -140,18 +140,18 @@ export interface ParticipantScore {
  * tiers its field is placed in. Null for a contest with no lineup, or a tiered event not yet tiered.
  */
 export function resolveLineupSize(
-  configJson: ContestRules | null | undefined,
+  rules: ContestRules | null | undefined,
   field: readonly Pick<SportEventParticipantView, 'valuation'>[],
 ): number | null {
-  switch (configJson?.contestType) {
+  switch (rules?.contestType) {
     case ContestType.BUDGET_PICK:
-      return configJson.rosterSize;
+      return rules.rosterSize;
     case ContestType.RANDOM_DRAW:
-      return configJson.picksPerEntry;
+      return rules.picksPerEntry;
     case ContestType.TIERED:
     case ContestType.CLUTCH_CARD: {
       const tierCount = new Set(field.flatMap((row) => (row.valuation?.sportEventSlotTierId ? [row.valuation.sportEventSlotTierId] : []))).size;
-      return tierCount === 0 ? null : getTieredRosterSize(tierCount, configJson.picksPerTier);
+      return tierCount === 0 ? null : getTieredRosterSize(tierCount, rules.picksPerTier);
     }
     // Game-pick contests hold no lineup, so there is no "of M" to state.
     case ContestType.PICK_EM:
@@ -179,7 +179,7 @@ export function hasUpsetBonus(scoring: ContestScoringSettings): boolean {
 export function resolveContestCountingRule(
   configuration: ContestScoringConfigurationRow | null,
 ): ContestCountingRule | null {
-  const rules = configuration?.configJson;
+  const rules = configuration?.rules;
   // A prediction contest scores its game picks, not its best N field members (#716).
   const countedScores = rules == null || !('countedScores' in rules)
     ? undefined

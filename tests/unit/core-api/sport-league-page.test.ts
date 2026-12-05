@@ -55,13 +55,13 @@ function league(overrides: Partial<SportLeaguePageLeague> = {}): SportLeaguePage
 function run(kind: ProviderSyncKind, overrides: Partial<SportLeaguePageRun> = {}): SportLeaguePageRun {
   return {
     id: `${kind.toLowerCase()}-run`, kind, status: ProviderSyncRunStatus.COMPLETED, createdAt: at('2027-04-15T10:00:00.000Z'),
-    startedAt: at('2027-04-15T10:00:05.000Z'), summary: 'Synced.', changedCount: 3, ...overrides,
+    startedAt: at('2027-04-15T10:00:05.000Z'), outcomeCode: null, errorMessage: null, changedCount: 3, ...overrides,
   };
 }
 
 function pageEvent(overrides: Partial<SportLeaguePageEvent> = {}): SportLeaguePageEvent {
   return {
-    id: 'e1', name: 'Opening Day', sportLeagueSeasonId: '6e1d2c3b-4a5f-4e6d-8c7b-9a0b1c2d3e4f', startDate: at('2027-04-20T17:00:00.000Z'), endDate: null,
+    id: 'e1', name: 'Opening Day', weekName: null, sportLeagueSeasonId: '6e1d2c3b-4a5f-4e6d-8c7b-9a0b1c2d3e4f', startDate: at('2027-04-20T17:00:00.000Z'), endDate: null,
     status: SportEventStatus.DRAFT, isTestData: false, releasedAt: null, lastReleaseCheck: null,
     slots: [{ startsAt: at('2027-04-20T17:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED, isTestData: false }],
     ...overrides,
@@ -86,7 +86,7 @@ describe('buildSportLeagueSyncs', () => {
   it('reports every sync kind in order, each with its latest run and its health from that run', () => {
     const syncs = buildSportLeagueSyncs(league(), [
       run(ProviderSyncKind.SCORES, { createdAt: at('2027-04-15T11:58:00.000Z') }),
-      run(ProviderSyncKind.EVENTS, { status: ProviderSyncRunStatus.FAILED, changedCount: null, summary: 'Rate limited.' }),
+      run(ProviderSyncKind.EVENTS, { status: ProviderSyncRunStatus.FAILED, changedCount: null, errorMessage: 'Rate limited.' }),
     ], context);
 
     expect(syncs.map((sync) => [sync.kind, sync.health])).toEqual([
@@ -94,7 +94,7 @@ describe('buildSportLeagueSyncs', () => {
       [ProviderSyncKind.FIELD, SportLeagueSyncHealth.NOT_RUN_YET],
       [ProviderSyncKind.SCORES, SportLeagueSyncHealth.OK],
     ]);
-    expect(syncs[0]).toMatchObject({ mode: SportLeagueSyncMode.SCHEDULE, lastRun: { id: 'events-run', summary: 'Rate limited.', changedCount: null } });
+    expect(syncs[0]).toMatchObject({ mode: SportLeagueSyncMode.SCHEDULE, lastRun: { id: 'events-run', outcomeCode: null, errorMessage: 'Rate limited.', changedCount: null } });
     expect(syncs[1]).toMatchObject({ lastRun: null });
   });
 

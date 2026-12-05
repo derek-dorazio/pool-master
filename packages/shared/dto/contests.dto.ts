@@ -1,6 +1,7 @@
 /**
  * Contest DTOs — request/response schemas for contest endpoints.
  */
+import { EVENT_NAME_FIELDS } from './common.dto';
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import {
@@ -67,7 +68,7 @@ export type UpdateContestEntryRequest = z.infer<typeof UpdateContestEntryRequest
 
 export const ContestSportEventDtoSchema = z.object({
   sportEventId: z.string().describe('The event.'),
-  name: z.string().describe('The event\'s name.'),
+  ...EVENT_NAME_FIELDS,
   startDate: z.iso.datetime().describe('The event\'s scheduled start: when its picks close.'),
   endDate: z.iso.datetime().nullable().describe('The event\'s scheduled end when known; null otherwise. The last event\'s end is when the contest is expected to finish.'),
   status: z.enum(SportEventStatus).describe('The event\'s own status. Each event of a contest is picked, submitted, played and settled on its own (#713).'),

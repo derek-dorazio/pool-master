@@ -196,7 +196,8 @@ function toProviderSyncRun(row: RunRow): ProviderSyncRun {
     startedAt: row.startedAt,
     completedAt: row.completedAt,
     createdAt: row.createdAt,
-    summary: row.summary,
+    outcomeCode: row.outcomeCode,
+    errorMessage: row.errorMessage,
     stats: toStats(row.stats),
     changedCount: row.changedCount,
     errorCount: row.errorCount,
@@ -211,7 +212,8 @@ function toDetails(details: Prisma.JsonValue): Record<string, unknown> {
 /** The run's outcome columns, as a write sets them. */
 function outcomeData(outcome: ProviderSyncRunOutcome) {
   return {
-    summary: outcome.summary,
+    outcomeCode: outcome.outcomeCode,
+    errorMessage: outcome.errorMessage,
     stats: outcome.stats,
     changedCount: outcome.changedCount,
     errorCount: outcome.errorCount,

@@ -492,10 +492,10 @@ describe('CupService (#841)', () => {
       const { cups, service, contest, ensure } = build();
       await ensure(KEY);
       contest('masters', [['eagles', 1]]);
-      const slot = { sportLeagueId: PGA, championshipYear: 2026, status: SeasonSlotStatus.SCHEDULED, eventName: null };
+      const slot = { sportLeagueId: PGA, championshipYear: 2026, status: SeasonSlotStatus.SCHEDULED, event: null };
       cups.seasonSlots.push(
-        { ...slot, id: 'masters', slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.COMPLETED, endsAt: new Date('2026-04-12T23:00:00.000Z'), eventName: 'Masters' },
-        { ...slot, id: 'tour-championship', slotDefinitionId: 'slot-tour-championship', endsAt: new Date('2026-08-30T23:00:00.000Z'), eventName: 'Tour Championship' },
+        { ...slot, id: 'masters', slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.COMPLETED, endsAt: new Date('2026-04-12T23:00:00.000Z'), event: { name: 'Masters', weekName: null } },
+        { ...slot, id: 'tour-championship', slotDefinitionId: 'slot-tour-championship', endsAt: new Date('2026-08-30T23:00:00.000Z'), event: { name: 'Tour Championship', weekName: null } },
         // Another season's slot never moves this one's crowning.
         { ...slot, id: 'next-masters', championshipYear: 2027, slotDefinitionId: 'slot-masters', endsAt: new Date('2027-04-11T23:00:00.000Z') },
       );
@@ -504,7 +504,7 @@ describe('CupService (#841)', () => {
       cups.seasonSlots.push({ ...slot, id: 'open', slotDefinitionId: 'slot-open', endsAt: null });
       const [unknown] = await service.listSeasonCups(LEAGUE, 2026);
 
-      expect(known.expectedCrowning).toEqual({ at: new Date('2026-08-30T23:00:00.000Z'), eventName: 'Tour Championship' });
+      expect(known.expectedCrowning).toEqual({ at: new Date('2026-08-30T23:00:00.000Z'), event: { name: 'Tour Championship', weekName: null } });
       expect(known.isOver).toBe(false);
       expect(unknown.expectedCrowning).toBeNull();
     });
@@ -513,7 +513,7 @@ describe('CupService (#841)', () => {
       const { cups, service, contest, ensure } = build();
       await ensure(KEY);
       contest('masters', [['eagles', 1]]);
-      const slot = { sportLeagueId: PGA, championshipYear: 2026, endsAt: new Date('2026-04-12T23:00:00.000Z'), eventName: null };
+      const slot = { sportLeagueId: PGA, championshipYear: 2026, endsAt: new Date('2026-04-12T23:00:00.000Z'), event: null };
       cups.seasonSlots.push(
         { ...slot, id: 'masters', slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.COMPLETED },
         { ...slot, id: 'open', slotDefinitionId: 'slot-open', status: SeasonSlotStatus.CANCELLED },
@@ -612,7 +612,7 @@ describe('CupService (#841)', () => {
       const season = await ensure(KEY);
       const majors = await ensure(KEY, PGA_MAJORS_CUP.id);
       contest('masters', [['eagles', 1]]);
-      const slot = { sportLeagueId: PGA, championshipYear: 2026, endsAt: null, eventName: null };
+      const slot = { sportLeagueId: PGA, championshipYear: 2026, endsAt: null, event: null };
       cups.seasonSlots.push(
         { ...slot, id: 'masters', slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.COMPLETED },
         { ...slot, id: 'open', slotDefinitionId: 'slot-open', status: SeasonSlotStatus.CANCELLED },
@@ -646,7 +646,7 @@ describe('CupService (#841)', () => {
   });
 
   describe('crowningHoldOf', () => {
-    const slot = { sportLeagueId: PGA, championshipYear: 2026, eventName: null };
+    const slot = { sportLeagueId: PGA, championshipYear: 2026, event: null };
 
     it('names the counted contests not final once every covered slot has finished, with the last slot\'s end', async () => {
       const { cups, service, contest, ensure } = build();

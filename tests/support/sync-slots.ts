@@ -5,14 +5,15 @@
  * templates; a league a test made has none, so this adds them. Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import { LEAGUE_PLAY_BY_SCORING_FAMILY, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
+import { ContestType, LEAGUE_PLAY_BY_SCORING_FAMILY, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor } from './competitions';
 import { newScoringConfigurationId } from './scoring-configuration';
+import { newRulesConfigurationId, testRules } from './rules-configuration';
 
 type Db = Pick<PrismaClient,
   'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueCompetitionSlot' | 'sportLeagueCompetitionSlotProviderMapping' | 'sportLeagueSeasonPhase'
   | 'sportLeagueSeasonCompetition'
-  | 'sportLeagueSeasonCompetitionSlot' | 'contestConfigTemplate' | 'contestConfigTemplateSlot' | 'contestScoringConfiguration'>;
+  | 'sportLeagueSeasonCompetitionSlot' | 'contestConfigTemplate' | 'contestConfigTemplateSlot' | 'contestScoringConfiguration' | 'contestRulesConfiguration'>;
 
 let definitionCount = 0;
 
@@ -45,6 +46,8 @@ export async function syncSlotsFor(
     competitionCode?: string;
     /** The phase of `competitionCode`'s competition: POSTSEASON unless named (a conference tournament's is POSTSEASON_CONFERENCE). */
     competitionPhase?: 'POSTSEASON' | 'POSTSEASON_CONFERENCE';
+    /** A WEEK definition of this week number (#2314), whose event-per-slot event stores no name; by default a TOURNAMENT. */
+    weekNumber?: number;
   },
 ): Promise<string[]> {
   const { place } = input;
@@ -78,7 +81,7 @@ async function slotDefinitionFor(
     sportLeagueId: string; sportLeagueProviderMappingId: string; matchType: 'SEASON_PLACE' | 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'REST_OF_PHASE'; value: string | null;
     seasonPlace?: { seasonType: 'REGULAR_SEASON' | 'POSTSEASON' | 'PLAY_IN'; place: number | null };
     seasonIds: readonly string[]; covered?: boolean; seasonSlots?: boolean; window?: TestSlotWindow; competitionCode?: string;
-    competitionPhase?: 'POSTSEASON' | 'POSTSEASON_CONFERENCE';
+    competitionPhase?: 'POSTSEASON' | 'POSTSEASON_CONFERENCE'; weekNumber?: number;
   },
 ): Promise<{ definitionId: string; seasonSlotIds: string[] }> {
   const { sportLeagueId } = input;
@@ -96,7 +99,7 @@ async function slotDefinitionFor(
       sportLeagueCompetitionId: competition.competitionId,
       // A definition key is upper-case letters, digits and underscores, never the provider's code.
       key: `SYNC_SLOT_${String(process.pid)}_${String(++definitionCount)}`,
-      slotKind: 'TOURNAMENT',
+      ...(input.weekNumber === undefined ? { slotKind: 'TOURNAMENT' as const } : { slotKind: 'WEEK' as const, weekNumber: input.weekNumber }),
       awardsTrophy: false,
       squaresEligible: false,
       isNeutralSite: false,
@@ -131,7 +134,7 @@ async function slotDefinitionFor(
         description: 'Lists the synced slots a test made.',
         sortOrder: 999,
         coverageMode: 'ONE_SLOT',
-        configJson: {},
+        rulesConfigurationId: await newRulesConfigurationId(prisma, testRules(ContestType.TIERED)),
       },
       update: {},
       select: { id: true },

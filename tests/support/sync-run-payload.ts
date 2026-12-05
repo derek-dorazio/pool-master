@@ -3,7 +3,7 @@ import type { ProviderSyncRunOutcome } from '@poolmaster/shared/domain';
 
 /** The outcome of a run that has not reported one yet, for tests that write runs by hand. */
 export function syncRunOutcome(overrides: Partial<ProviderSyncRunOutcome> = {}): ProviderSyncRunOutcome {
-  return { summary: 'Submitted.', stats: {}, changedCount: null, errorCount: 0, ...overrides };
+  return { outcomeCode: null, errorMessage: null, stats: {}, changedCount: null, errorCount: 0, ...overrides };
 }
 
 /** A provider sync run's detailed diagnostics as the ledger writes them (#1174). */

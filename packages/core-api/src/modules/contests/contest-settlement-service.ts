@@ -591,7 +591,7 @@ export class ContestSettlementService {
    */
   private async settleSurvivorWeeks(run: ContestSettlementRun): Promise<SlotSettlement> {
     const { contest, reads, settleAt } = run;
-    const lives = survivorLivesOf((await reads.configurations.findByContest(contest.id))?.configJson);
+    const lives = survivorLivesOf((await reads.configurations.findByContest(contest.id))?.rules);
     const toSettle = new Set(run.toSettle.map((slot) => slot.contestSeasonSlotId));
     if (toSettle.size === 0 && !run.allFinished) return NOTHING_SETTLED;
     const season = await loadSurvivorSeason(reads, contest, settleAt, lives);

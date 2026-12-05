@@ -23,7 +23,7 @@ export function SyncRunDialog({
   onClose: () => void;
   run: ProviderSyncRun;
 }) {
-  // The list carries each run's summary only; its detailed diagnostics load when it is opened (#1174).
+  // The list carries each run's outcome only; its detailed diagnostics load when it is opened (#1174).
   const runDetailQuery = useQuery({
     queryKey: QueryKeys.rootAdmin.providerSyncRun(run.id),
     queryFn: async (): Promise<ProviderSyncRunDetail> => {

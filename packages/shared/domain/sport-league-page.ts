@@ -8,6 +8,7 @@ import type {
   ProviderCode,
   ParticipantType,
   ProviderSyncKind,
+  ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   SlotKind,
   SportEventReleaseAtKind,
@@ -17,6 +18,7 @@ import type {
   SportLeagueSyncMode,
 } from './enums';
 import type { AutoReleaseCheck, SportLeagueIssue } from './sport-league-overview';
+import type { EventNameFields } from './event-name';
 
 /** A sync's latest run, as the Syncs card shows it. */
 export interface SportLeagueSyncLastRun {
@@ -26,8 +28,10 @@ export interface SportLeagueSyncLastRun {
   createdAt: Date;
   /** When it started; null while it waits. */
   startedAt: Date | null;
-  /** Its outcome summary as the sync history shows it; null when it has none. */
-  summary: string | null;
+  /** Why it ended as it did, where its status alone does not say; null otherwise (#2095). */
+  outcomeCode: ProviderSyncRunOutcomeCode | null;
+  /** Its error, when it failed; null otherwise. */
+  errorMessage: string | null;
   /** Rows it created or updated; null when it failed, has not finished, or counted none. */
   changedCount: number | null;
 }
@@ -41,9 +45,8 @@ export interface SportLeagueSync {
 }
 
 /** One event on the League page's Events grid. */
-export interface SportLeagueEventOverview {
+export interface SportLeagueEventOverview extends EventNameFields {
   id: string;
-  name: string;
   /** The Season it is played in. */
   sportLeagueSeasonId: string;
   startDate: Date;

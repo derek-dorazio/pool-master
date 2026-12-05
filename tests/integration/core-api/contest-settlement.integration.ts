@@ -27,6 +27,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
 import { CORRECT_PICK_SCORING, TEST_SCORING, newScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
 
 /** When the fixtures' events end, and their contests settle. */
 const EVENT_END = new Date('2026-05-31T22:00:00.000Z');
@@ -511,7 +512,7 @@ describe('golf contest settlement — unplayed rounds score 80 strokes', () => {
         scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
-        configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 }),
       },
     });
     const entry = await prisma.contestEntry.create({
@@ -613,7 +614,7 @@ async function createSettlementContest(input: {
       scoringConfigurationId: await newScoringConfigurationId(prisma, input.scoring ?? TEST_SCORING),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 }),
     },
   });
   return contest;

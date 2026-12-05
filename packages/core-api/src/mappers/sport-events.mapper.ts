@@ -58,6 +58,7 @@ export function mapSportEventToDto({
     sport: event.sport,
     sportUrlSegment: event.sportUrlSegment,
     name: event.name,
+    weekName: event.weekName,
     venue: event.venue ?? null,
     location: event.location ?? null,
     status: event.status,

@@ -2,6 +2,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { ContestType } from '@poolmaster/shared/domain';
 import { COVERING_TEMPLATE_KEY } from './sync-slots';
 import { newScoringConfigurationId } from './scoring-configuration';
+import { newRulesConfigurationId, testRules } from './rules-configuration';
 
 /**
  * A league's own Clutch Card template, a contest type picking players (`PLAYER_PICK_CONTEST_TYPES`),
@@ -12,7 +13,7 @@ export async function playerPickTemplate(prisma: PrismaClient | Prisma.Transacti
     data: {
       scoringConfigurationId: await newScoringConfigurationId(prisma),
       sportLeagueId, contestType: ContestType.CLUTCH_CARD, templateKey: COVERING_TEMPLATE_KEY, name: 'Clutch Card',
-      description: 'A test Clutch Card setup.', sortOrder: 1, configJson: {}, coverageMode: 'ONE_SLOT', active,
+      description: 'A test Clutch Card setup.', sortOrder: 1, rulesConfigurationId: await newRulesConfigurationId(prisma, testRules(ContestType.CLUTCH_CARD)), coverageMode: 'ONE_SLOT', active,
     },
     select: { id: true },
   });

@@ -225,7 +225,7 @@ export const ContestConfigurationDtoSchema = z.discriminatedUnion('contestType',
   extendRules(ClutchCardContestRulesSchema, persistedConfigurationFields),
   extendRules(PickEmContestRulesSchema, persistedConfigurationFields),
   extendRules(SquaresContestRulesSchema, persistedConfigurationFields),
-  // Last, with bracket, as in every rules union: see the note above `ContestRulesSchema`.
+  // Last, with bracket, as in every rules union: see the note above `ContestRules`.
   extendRules(SurvivorContestRulesSchema, persistedConfigurationFields),
   extendRules(BracketContestRulesSchema, persistedConfigurationFields),
 ]).describe('Persisted commissioner-managed contest rules, one shape per contest type.');

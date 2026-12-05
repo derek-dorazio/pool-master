@@ -44,6 +44,7 @@ import { sportPlay } from '../../support/sport-play';
 import { contestOnEvents, entrySlotsCreate } from '../../support/contest-rows';
 import { newScoringConfigurationId, newScoringConfigurationIds } from '../../support/scoring-configuration';
 import { moveEventStatus } from '../../support/sport-event-status';
+import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 
 // The event-core write ports and the FIELD Game port (#236, #2008) against real Postgres:
 // what each write leaves in the tables, that "all or none" is all or none, and that
@@ -246,7 +247,7 @@ describe('SportEventRepository — writes', () => {
     const created = new Set([scheduled.id, inProgress.id, completed.id, manualOverride.id, linked.id]);
     const candidates = (await events.findAutoLifecycleCandidates()).filter((event) => created.has(event.id));
 
-    expect(candidates.map((event) => event.name).sort()).toEqual(['In Progress', 'Linked', 'Scheduled']);
+    expect(candidates.map((event) => String(event.name)).sort((a, b) => a.localeCompare(b))).toEqual(['In Progress', 'Linked', 'Scheduled']);
   });
 });
 
@@ -387,9 +388,9 @@ describe('SportEventParticipantRepository — the field', () => {
 
     const { result: links, statements } = await recordStatements(() => events.findLinks([week1.id, week2.id, randomUUID()]));
 
-    expect([...links].sort((left, right) => left.name.localeCompare(right.name))).toEqual([
-      { id: week1.id, name: 'Week 1', sportLeagueId: week1.sportLeagueId, providerId: null },
-      { id: week2.id, name: 'Week 2', sportLeagueId: week2.sportLeagueId, providerId: null },
+    expect([...links].sort((left, right) => String(left.name).localeCompare(String(right.name)))).toEqual([
+      { id: week1.id, name: 'Week 1', weekName: null, sportLeagueId: week1.sportLeagueId, providerId: null },
+      { id: week2.id, name: 'Week 2', weekName: null, sportLeagueId: week2.sportLeagueId, providerId: null },
     ]);
     expect(statements).toHaveLength(4);
     expect(await events.findLinks([])).toEqual([]);
@@ -1034,7 +1035,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
 
     const { result, statements } = await recordStatements(() => repos().events.findCoveredAtProvider({ sportLeagueSeasonId: open.sportLeagueSeasonId, sportLeagueProviderMappingId: mappingId }));
 
-    const expected = await Promise.all([open, live].map(async (event) => ({ sportEventId: event.id, name: event.name, externalId: await externalIdOf(event.id), startDate: event.startDate, status: 'SCHEDULED' })));
+    const expected = await Promise.all([open, live].map(async (event) => ({ sportEventId: event.id, externalId: await externalIdOf(event.id), startDate: event.startDate, status: 'SCHEDULED' })));
     expect([...result].sort((left, right) => left.sportEventId.localeCompare(right.sportEventId))).toEqual(expected.sort((left, right) => left.sportEventId.localeCompare(right.sportEventId)));
     // The ids with their filters, then their events in one read, however many there are.
     expect(statements).toHaveLength(2);
@@ -1055,12 +1056,12 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     const event = await draftIn(league.id, 3);
     const { rounds } = repos();
     await createRoundRows(getPrisma(), rounds, event, [{ roundNumber: 1, scheduledDate: event.startDate }, { roundNumber: 2, scheduledDate: event.startDate }]);
-    const template = { coverageMode: 'ONE_SLOT', contestType: 'TIERED', name: 'Setup', description: 'Setup', sortOrder: 1, configJson: {} } as const;
+    const template = { coverageMode: 'ONE_SLOT', contestType: 'TIERED', name: 'Setup', description: 'Setup', sortOrder: 1 } as const;
     const [ownScoring = '', offScoring = ''] = await newScoringConfigurationIds(getPrisma(), 2);
     await getPrisma().contestConfigTemplate.createMany({
       data: [
-        { ...template, scoringConfigurationId: ownScoring, sportLeagueId: league.id, templateKey: `own-${randomUUID()}` },
-        { ...template, scoringConfigurationId: offScoring, sportLeagueId: league.id, templateKey: `off-${randomUUID()}`, active: false },
+        { ...template, scoringConfigurationId: ownScoring, rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('TIERED')), sportLeagueId: league.id, templateKey: `own-${randomUUID()}` },
+        { ...template, scoringConfigurationId: offScoring, rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('TIERED')), sportLeagueId: league.id, templateKey: `off-${randomUUID()}`, active: false },
       ],
     });
 
@@ -1079,7 +1080,7 @@ describe('SportEventRepository — automatic release reads (#1823)', () => {
     // Tiered over the event's slot counts; a pick'em over it does not.
     const { seasonSlot } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
     const covering = await getPrisma().contestConfigTemplate.findFirstOrThrow({ where: { sportLeagueId: league.id, active: true }, select: { id: true } });
-    const pickEm = await getPrisma().contestConfigTemplate.create({ data: { scoringConfigurationId: await newScoringConfigurationId(getPrisma()), ...template, contestType: 'PICK_EM', sportLeagueId: league.id, templateKey: `pick-${randomUUID()}` } });
+    const pickEm = await getPrisma().contestConfigTemplate.create({ data: { scoringConfigurationId: await newScoringConfigurationId(getPrisma()), ...template, rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('PICK_EM')), contestType: 'PICK_EM', sportLeagueId: league.id, templateKey: `pick-${randomUUID()}` } });
     await getPrisma().contestConfigTemplateSlot.createMany({
       data: [covering.id, pickEm.id].map((templateId) => ({ sportLeagueId: league.id, templateId, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId })),
     });

@@ -52,7 +52,7 @@ export function buildCup(overrides: Partial<CupDto> = {}): CupDto {
     isOver: false,
     isRecentlyCrowned: false,
     expectedCrowningAt: '2026-08-30T23:00:00.000Z',
-    expectedCrowningEventName: 'Tour Championship',
+    expectedCrowningEvent: { name: 'Tour Championship', weekName: null },
     standings: [],
     contests: [],
     ...overrides,

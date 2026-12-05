@@ -6,6 +6,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { ChampionshipRepository, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
 import { compareCoveredSlots, contestCountsInCup, ContestStatus, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
+import { eventNameIn, eventNamesOf } from './event-names';
 
 /** A slot definition with what puts it in play order. */
 const TROPHY_DEFINITION_SELECT = { id: true, key: true, name: true, slotKind: true, weekNumber: true, awardsTrophy: true, ...SLOT_PLACE_SELECT } as const;
@@ -214,6 +215,7 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
       if (last !== undefined) previousSeason.set(season.id, last);
       lastSeasonOf.set(season.sportLeagueId, season.id);
     }
+    const names = await eventNamesOf(this.prisma, rows.flatMap((row) => row.seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEvent] : []))));
     return rows.flatMap((row): TrophyContest[] => {
       const template = row.configuration?.template;
       if (template === undefined) return [];
@@ -222,6 +224,8 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
         .sort(compareCoveredSlots);
       const events = [...new Map(row.seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEvent] : []))
         .map((event) => [event.id, event])).values()];
+      // poolmaster-allow-position: the contest's one event, named only when it covers exactly one.
+      const onlyEvent = events.length === 1 ? events.at(0) : undefined;
       const season = row.sportLeagueSeason;
       return [{
         id: row.id,
@@ -230,8 +234,7 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
         coverageMode: template.coverageMode,
         contestType: row.contestType,
         slotDefinitions: definitions.map((definition) => ({ id: definition.id, name: definition.name, awardsTrophy: definition.awardsTrophy })),
-        // poolmaster-allow-position: the contest's one event, named only when it covers exactly one.
-        eventName: events.length === 1 ? events.at(0)?.name ?? null : null,
+        event: onlyEvent === undefined ? null : eventNameIn(names, onlyEvent.id),
         sportLeagueId: season.sportLeagueId,
         sportLeagueName: season.sportLeague.name,
         season: { id: season.id, name: season.name, championshipYear: season.championshipYear },

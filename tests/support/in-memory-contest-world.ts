@@ -311,13 +311,13 @@ export class InMemoryContestWorld {
       contestId,
       templateId: 'template-tiered',
       // A managed tiered configuration stores picks per tier, never a roster size (#479).
-      configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+      rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
       maxEntriesPerSquad: null,
       // A configuration has no tiebreaker unless the test gives it one (#2018).
       tiebreaker: null,
       // A pick'em scores its correct picks straight up, a survivor its correct picks with no
       // settings, as their setups do (#2018); any other test scores golf unless it says.
-      scoring: SCORING_BY_RULES[overrides.configJson?.contestType ?? ContestType.TIERED] ?? TEST_SCORING,
+      scoring: SCORING_BY_RULES[overrides.rules?.contestType ?? ContestType.TIERED] ?? TEST_SCORING,
       createdAt: T0,
       updatedAt: T0,
       ...overrides,
@@ -471,7 +471,7 @@ export class InMemoryContestWorld {
       return true;
     }
     const configuration = [...this.configurations.values()].find((row) => row.contestId === contest.id);
-    const cutoff = contestCutoff(configuration?.configJson, contest);
+    const cutoff = contestCutoff(configuration?.rules, contest);
     return cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME && events.some((event) => hasSportEventStarted(cutoffTiming(cutoff, event, []), now));
   }
 

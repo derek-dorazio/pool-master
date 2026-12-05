@@ -3850,7 +3850,7 @@ export interface paths {
         };
         /**
          * List provider sync runs inside a time window
-         * @description The sync-run history, filtered by provider, sport and status and bounded by a submission-time window. `to` defaults to now and `from` to 6 hours before `to`; nothing pages the result. Newest submission first. Each run carries its summary only; read one run's detailed diagnostics with getProviderSyncRun.
+         * @description The sync-run history, filtered by provider, sport and status and bounded by a submission-time window. `to` defaults to now and `from` to 6 hours before `to`; nothing pages the result. Newest submission first. Each run carries its outcome only; read one run's detailed diagnostics with getProviderSyncRun.
          */
         get: operations["listProviderSyncRuns"];
         put?: never;
@@ -3870,7 +3870,7 @@ export interface paths {
         };
         /**
          * Read one provider sync run with its detailed diagnostics
-         * @description One sync run's summary plus its detailed diagnostics: the rows the sync changed, the ingestion job record, and the raw provider payload. The diagnostics are null before the run starts and once they are cleared, 30 days after submission; the run itself is kept a year. 404 when there is no such run.
+         * @description One sync run's outcome plus its detailed diagnostics: the rows the sync changed, the ingestion job record, and the raw provider payload. The diagnostics are null before the run starts and once they are cleared, 30 days after submission; the run itself is kept a year. 404 when there is no such run.
          */
         get: operations["getProviderSyncRun"];
         put?: never;
@@ -4484,6 +4484,13 @@ export interface components {
              * @enum {boolean}
              */
             success: true;
+        };
+        /** @description A week event's name as its parts (#2314): a week event stores no name. Screens and emails word it with the display string word.eventWeekName ("{{league}} Week {{n}}") in the reader's language; the API never words it. */
+        EventWeekName: {
+            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+            league: string;
+            /** @description The week's number in its phase, from 1. */
+            weekNumber: number;
         };
         /** @description Version metadata for one deployed component. */
         VersionComponent: {
@@ -10155,8 +10162,6 @@ export interface components {
                 count: number;
                 /** @description Event list, then field, then scores. */
                 items: {
-                    /** @description The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name. */
-                    label: string;
                     /**
                      * Format: date-time
                      * @description When the run was written, or the event was last checked.
@@ -10175,6 +10180,8 @@ export interface components {
                          */
                         id: string;
                     };
+                    /** @description The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none. */
+                    label: string;
                     /**
                      * @description Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
                      * @enum {string}
@@ -10186,10 +10193,8 @@ export interface components {
                 type: "RELEASE";
                 /** @description How many draft events the latest automatic release check held. */
                 count: number;
-                /** @description By event name. */
+                /** @description By event name, a week event by its league and week number (compareEventNames). */
                 items: {
-                    /** @description The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name. */
-                    label: string;
                     /**
                      * Format: date-time
                      * @description When the run was written, or the event was last checked.
@@ -10208,6 +10213,15 @@ export interface components {
                          */
                         id: string;
                     };
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
                     /** @description The ready checks that held it, in check order. */
                     failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                 }[];
@@ -10280,8 +10294,6 @@ export interface components {
                     count: number;
                     /** @description Event list, then field, then scores. */
                     items: {
-                        /** @description The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name. */
-                        label: string;
                         /**
                          * Format: date-time
                          * @description When the run was written, or the event was last checked.
@@ -10300,6 +10312,8 @@ export interface components {
                              */
                             id: string;
                         };
+                        /** @description The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none. */
+                        label: string;
                         /**
                          * @description Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
                          * @enum {string}
@@ -10311,10 +10325,8 @@ export interface components {
                     type: "RELEASE";
                     /** @description How many draft events the latest automatic release check held. */
                     count: number;
-                    /** @description By event name. */
+                    /** @description By event name, a week event by its league and week number (compareEventNames). */
                     items: {
-                        /** @description The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name. */
-                        label: string;
                         /**
                          * Format: date-time
                          * @description When the run was written, or the event was last checked.
@@ -10333,6 +10345,15 @@ export interface components {
                              */
                             id: string;
                         };
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
                         /** @description The ready checks that held it, in check order. */
                         failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                     }[];
@@ -10395,8 +10416,13 @@ export interface components {
                  * @description When it started; null while it waits.
                  */
                 startedAt: string | null;
-                /** @description Its outcome summary as the sync history shows it, as data; null when it has none. */
-                summary: string | null;
+                /**
+                 * @description Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
+                 * @enum {string|null}
+                 */
+                outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+                /** @description Its error, when it failed; null otherwise. */
+                errorMessage: string | null;
                 /** @description Rows it created or updated; null unless it completed and counted them. */
                 changedCount: number | null;
             } | null;
@@ -10439,8 +10465,13 @@ export interface components {
                      * @description When it started; null while it waits.
                      */
                     startedAt: string | null;
-                    /** @description Its outcome summary as the sync history shows it, as data; null when it has none. */
-                    summary: string | null;
+                    /**
+                     * @description Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
+                     * @enum {string|null}
+                     */
+                    outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+                    /** @description Its error, when it failed; null otherwise. */
+                    errorMessage: string | null;
                     /** @description Rows it created or updated; null unless it completed and counted them. */
                     changedCount: number | null;
                 } | null;
@@ -10477,7 +10508,15 @@ export interface components {
         SportLeagueEventOverviewDto: {
             /** Format: uuid */
             id: string;
-            name: string;
+            /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+            name: string | null;
+            /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+            weekName: {
+                /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                league: string;
+                /** @description The week's number in its phase, from 1. */
+                weekNumber: number;
+            } | null;
             /**
              * Format: uuid
              * @description The Season it is played in (SportLeagueSeasonDto).
@@ -10547,8 +10586,6 @@ export interface components {
                 count: number;
                 /** @description Event list, then field, then scores. */
                 items: {
-                    /** @description The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name. */
-                    label: string;
                     /**
                      * Format: date-time
                      * @description When the run was written, or the event was last checked.
@@ -10567,6 +10604,8 @@ export interface components {
                          */
                         id: string;
                     };
+                    /** @description The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none. */
+                    label: string;
                     /**
                      * @description Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
                      * @enum {string}
@@ -10578,10 +10617,8 @@ export interface components {
                 type: "RELEASE";
                 /** @description How many draft events the latest automatic release check held. */
                 count: number;
-                /** @description By event name. */
+                /** @description By event name, a week event by its league and week number (compareEventNames). */
                 items: {
-                    /** @description The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name. */
-                    label: string;
                     /**
                      * Format: date-time
                      * @description When the run was written, or the event was last checked.
@@ -10600,6 +10637,15 @@ export interface components {
                          */
                         id: string;
                     };
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
                     /** @description The ready checks that held it, in check order. */
                     failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                 }[];
@@ -10616,7 +10662,15 @@ export interface components {
             events: {
                 /** Format: uuid */
                 id: string;
-                name: string;
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
                 /**
                  * Format: uuid
                  * @description The Season it is played in (SportLeagueSeasonDto).
@@ -10686,8 +10740,6 @@ export interface components {
                     count: number;
                     /** @description Event list, then field, then scores. */
                     items: {
-                        /** @description The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name. */
-                        label: string;
                         /**
                          * Format: date-time
                          * @description When the run was written, or the event was last checked.
@@ -10706,6 +10758,8 @@ export interface components {
                              */
                             id: string;
                         };
+                        /** @description The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none. */
+                        label: string;
                         /**
                          * @description Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
                          * @enum {string}
@@ -10717,10 +10771,8 @@ export interface components {
                     type: "RELEASE";
                     /** @description How many draft events the latest automatic release check held. */
                     count: number;
-                    /** @description By event name. */
+                    /** @description By event name, a week event by its league and week number (compareEventNames). */
                     items: {
-                        /** @description The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name. */
-                        label: string;
                         /**
                          * Format: date-time
                          * @description When the run was written, or the event was last checked.
@@ -10739,6 +10791,15 @@ export interface components {
                              */
                             id: string;
                         };
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
                         /** @description The ready checks that held it, in check order. */
                         failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                     }[];
@@ -10808,8 +10869,13 @@ export interface components {
                      * @description When it started; null while it waits.
                      */
                     startedAt: string | null;
-                    /** @description Its outcome summary as the sync history shows it, as data; null when it has none. */
-                    summary: string | null;
+                    /**
+                     * @description Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
+                     * @enum {string|null}
+                     */
+                    outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+                    /** @description Its error, when it failed; null otherwise. */
+                    errorMessage: string | null;
                     /** @description Rows it created or updated; null unless it completed and counted them. */
                     changedCount: number | null;
                 } | null;
@@ -10837,8 +10903,6 @@ export interface components {
                 count: number;
                 /** @description Event list, then field, then scores. */
                 items: {
-                    /** @description The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name. */
-                    label: string;
                     /**
                      * Format: date-time
                      * @description When the run was written, or the event was last checked.
@@ -10857,6 +10921,8 @@ export interface components {
                          */
                         id: string;
                     };
+                    /** @description The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none. */
+                    label: string;
                     /**
                      * @description Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
                      * @enum {string}
@@ -10868,10 +10934,8 @@ export interface components {
                 type: "RELEASE";
                 /** @description How many draft events the latest automatic release check held. */
                 count: number;
-                /** @description By event name. */
+                /** @description By event name, a week event by its league and week number (compareEventNames). */
                 items: {
-                    /** @description The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name. */
-                    label: string;
                     /**
                      * Format: date-time
                      * @description When the run was written, or the event was last checked.
@@ -10890,6 +10954,15 @@ export interface components {
                          */
                         id: string;
                     };
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
                     /** @description The ready checks that held it, in check order. */
                     failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                 }[];
@@ -10981,8 +11054,13 @@ export interface components {
                          * @description When it started; null while it waits.
                          */
                         startedAt: string | null;
-                        /** @description Its outcome summary as the sync history shows it, as data; null when it has none. */
-                        summary: string | null;
+                        /**
+                         * @description Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
+                         * @enum {string|null}
+                         */
+                        outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+                        /** @description Its error, when it failed; null otherwise. */
+                        errorMessage: string | null;
                         /** @description Rows it created or updated; null unless it completed and counted them. */
                         changedCount: number | null;
                     } | null;
@@ -11010,8 +11088,6 @@ export interface components {
                     count: number;
                     /** @description Event list, then field, then scores. */
                     items: {
-                        /** @description The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name. */
-                        label: string;
                         /**
                          * Format: date-time
                          * @description When the run was written, or the event was last checked.
@@ -11030,6 +11106,8 @@ export interface components {
                              */
                             id: string;
                         };
+                        /** @description The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none. */
+                        label: string;
                         /**
                          * @description Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
                          * @enum {string}
@@ -11041,10 +11119,8 @@ export interface components {
                     type: "RELEASE";
                     /** @description How many draft events the latest automatic release check held. */
                     count: number;
-                    /** @description By event name. */
+                    /** @description By event name, a week event by its league and week number (compareEventNames). */
                     items: {
-                        /** @description The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name. */
-                        label: string;
                         /**
                          * Format: date-time
                          * @description When the run was written, or the event was last checked.
@@ -11063,6 +11139,15 @@ export interface components {
                              */
                             id: string;
                         };
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
                         /** @description The ready checks that held it, in check order. */
                         failedChecks: ("ROUNDS_SCHEDULED" | "FIELD_LOADED" | "TIERS_ASSIGNED" | "TIERS_FILLED" | "PRICES_ASSIGNED" | "BRACKET_COMPLETE" | "SEEDS_PRESENT" | "SEATS_FILLED" | "CONTEST_SETUPS_ON" | "FORMAT_SCORED")[];
                     }[];
@@ -13090,8 +13175,15 @@ export interface components {
             sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
             /** @description The URL segment of the event's sport, read through its sport league: what a web address names the sport by. */
             sportUrlSegment: string;
-            /** @description Event name shown in contest and event selectors. */
-            name: string;
+            /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+            name: string | null;
+            /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+            weekName: {
+                /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                league: string;
+                /** @description The week's number in its phase, from 1. */
+                weekNumber: number;
+            } | null;
             /** @description Venue name when known; null otherwise. */
             venue: string | null;
             /** @description Human-readable location when known; null otherwise. */
@@ -13617,8 +13709,15 @@ export interface components {
                 sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
                 /** @description The URL segment of the event's sport, read through its sport league: what a web address names the sport by. */
                 sportUrlSegment: string;
-                /** @description Event name shown in contest and event selectors. */
-                name: string;
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
                 /** @description Venue name when known; null otherwise. */
                 venue: string | null;
                 /** @description Human-readable location when known; null otherwise. */
@@ -14123,8 +14222,15 @@ export interface components {
                 sport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS";
                 /** @description The URL segment of the event's sport, read through its sport league: what a web address names the sport by. */
                 sportUrlSegment: string;
-                /** @description Event name shown in contest and event selectors. */
-                name: string;
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
                 /** @description Venue name when known; null otherwise. */
                 venue: string | null;
                 /** @description Human-readable location when known; null otherwise. */
@@ -19072,8 +19178,15 @@ export interface components {
         ContestSportEventDto: {
             /** @description The event. */
             sportEventId: string;
-            /** @description The event's name. */
-            name: string;
+            /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+            name: string | null;
+            /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+            weekName: {
+                /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                league: string;
+                /** @description The week's number in its phase, from 1. */
+                weekNumber: number;
+            } | null;
             /**
              * Format: date-time
              * @description The event's scheduled start: when its picks close.
@@ -19241,8 +19354,15 @@ export interface components {
             sportEvents: {
                 /** @description The event. */
                 sportEventId: string;
-                /** @description The event's name. */
-                name: string;
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
                 /**
                  * Format: date-time
                  * @description The event's scheduled start: when its picks close.
@@ -20035,8 +20155,15 @@ export interface components {
                 sportEvents: {
                     /** @description The event. */
                     sportEventId: string;
-                    /** @description The event's name. */
-                    name: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
                     /**
                      * Format: date-time
                      * @description The event's scheduled start: when its picks close.
@@ -20207,8 +20334,15 @@ export interface components {
                 sportEvents: {
                     /** @description The event. */
                     sportEventId: string;
-                    /** @description The event's name. */
-                    name: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
                     /**
                      * Format: date-time
                      * @description The event's scheduled start: when its picks close.
@@ -26602,7 +26736,15 @@ export interface components {
             sportEvent: {
                 /** Format: uuid */
                 id: string;
-                name: string;
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
             } | null;
             /** @description The Provider it is about; null when its kind names none. */
             provider: {
@@ -26775,7 +26917,15 @@ export interface components {
                 sportEvent: {
                     /** Format: uuid */
                     id: string;
-                    name: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
                 } | null;
                 /** @description The Provider it is about; null when its kind names none. */
                 provider: {
@@ -26903,7 +27053,15 @@ export interface components {
                 sportEvent: {
                     /** Format: uuid */
                     id: string;
-                    name: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
                 } | null;
                 /** @description The Provider it is about; null when its kind names none. */
                 provider: {
@@ -27123,7 +27281,15 @@ export interface components {
                 sportEvent: {
                     /** Format: uuid */
                     id: string;
-                    name: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
                 } | null;
                 /** @description The Provider it is about; null when its kind names none. */
                 provider: {
@@ -27295,7 +27461,15 @@ export interface components {
                     sportEvent: {
                         /** Format: uuid */
                         id: string;
-                        name: string;
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
                     } | null;
                     /** @description The Provider it is about; null when its kind names none. */
                     provider: {
@@ -27911,8 +28085,18 @@ export interface components {
             expectedCrowningAt: string | null;
             /** @description Crowned within the last week: League Home and the Trophy case say who won it. */
             isRecentlyCrowned: boolean;
-            /** @description The event that plays its last covered slot ("Tour Championship"); null with no expected crowning, or before that event is made. */
-            expectedCrowningEventName: string | null;
+            /** @description The name of the event that plays its last covered slot ("Tour Championship"), a week event's by its parts (#2314); null with no expected crowning, or before that event is made. */
+            expectedCrowningEvent: {
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
+            } | null;
             /** @description Best first; squads sharing a place in name order. */
             standings: {
                 /** Format: uuid */
@@ -28033,8 +28217,18 @@ export interface components {
                 expectedCrowningAt: string | null;
                 /** @description Crowned within the last week: League Home and the Trophy case say who won it. */
                 isRecentlyCrowned: boolean;
-                /** @description The event that plays its last covered slot ("Tour Championship"); null with no expected crowning, or before that event is made. */
-                expectedCrowningEventName: string | null;
+                /** @description The name of the event that plays its last covered slot ("Tour Championship"), a week event's by its parts (#2314); null with no expected crowning, or before that event is made. */
+                expectedCrowningEvent: {
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
+                } | null;
                 /** @description Best first; squads sharing a place in name order. */
                 standings: {
                     /** Format: uuid */
@@ -28156,8 +28350,18 @@ export interface components {
                 expectedCrowningAt: string | null;
                 /** @description Crowned within the last week: League Home and the Trophy case say who won it. */
                 isRecentlyCrowned: boolean;
-                /** @description The event that plays its last covered slot ("Tour Championship"); null with no expected crowning, or before that event is made. */
-                expectedCrowningEventName: string | null;
+                /** @description The name of the event that plays its last covered slot ("Tour Championship"), a week event's by its parts (#2314); null with no expected crowning, or before that event is made. */
+                expectedCrowningEvent: {
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
+                } | null;
                 /** @description Best first; squads sharing a place in name order. */
                 standings: {
                     /** Format: uuid */
@@ -28920,8 +29124,15 @@ export interface components {
              * @description The sport event that owns the slot: the one Create contest starts on.
              */
             sportEventId: string;
-            /** @description The event's name, such as "Conference Championships". */
-            name: string;
+            /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+            name: string | null;
+            /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+            weekName: {
+                /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                league: string;
+                /** @description The week's number in its phase, from 1. */
+                weekNumber: number;
+            } | null;
             /** @description The year the slot's Season is named for (SportEventDto.championshipYear). */
             championshipYear: number;
             /**
@@ -29264,8 +29475,15 @@ export interface components {
                  * @description The sport event that owns the slot: the one Create contest starts on.
                  */
                 sportEventId: string;
-                /** @description The event's name, such as "Conference Championships". */
-                name: string;
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
                 /** @description The year the slot's Season is named for (SportEventDto.championshipYear). */
                 championshipYear: number;
                 /**
@@ -29667,8 +29885,15 @@ export interface components {
                      * @description The sport event that owns the slot: the one Create contest starts on.
                      */
                     sportEventId: string;
-                    /** @description The event's name, such as "Conference Championships". */
-                    name: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
                     /** @description The year the slot's Season is named for (SportEventDto.championshipYear). */
                     championshipYear: number;
                     /**
@@ -30073,8 +30298,15 @@ export interface components {
                          * @description The sport event that owns the slot: the one Create contest starts on.
                          */
                         sportEventId: string;
-                        /** @description The event's name, such as "Conference Championships". */
-                        name: string;
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
                         /** @description The year the slot's Season is named for (SportEventDto.championshipYear). */
                         championshipYear: number;
                         /**
@@ -30495,8 +30727,15 @@ export interface components {
                          * @description The sport event that owns the slot: the one Create contest starts on.
                          */
                         sportEventId: string;
-                        /** @description The event's name, such as "Conference Championships". */
-                        name: string;
+                        /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                        name: string | null;
+                        /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                        weekName: {
+                            /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                            league: string;
+                            /** @description The week's number in its phase, from 1. */
+                            weekNumber: number;
+                        } | null;
                         /** @description The year the slot's Season is named for (SportEventDto.championshipYear). */
                         championshipYear: number;
                         /**
@@ -32427,8 +32666,13 @@ export interface components {
              * @description When the run was submitted.
              */
             createdAt: string;
-            /** @description One line for the sync history: what the run did, or why it failed. */
-            summary: string;
+            /**
+             * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
+             * @enum {string|null}
+             */
+            outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+            /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
+            errorMessage: string | null;
             /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
             stats: {
                 [key: string]: number;
@@ -32438,7 +32682,7 @@ export interface components {
             /** @description The errors the run hit; a FAILED run has at least one. A problem the sync found is a sync finding, not part of the run. */
             errorCount: number;
         };
-        /** @description One feed's sync against a provider, with its summary and its detailed diagnostics. */
+        /** @description One feed's sync against a provider, with its outcome and its detailed diagnostics. */
         ProviderSyncRunDetailDto: {
             id: string;
             /**
@@ -32497,8 +32741,13 @@ export interface components {
              * @description When the run was submitted.
              */
             createdAt: string;
-            /** @description One line for the sync history: what the run did, or why it failed. */
-            summary: string;
+            /**
+             * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
+             * @enum {string|null}
+             */
+            outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+            /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
+            errorMessage: string | null;
             /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
             stats: {
                 [key: string]: number;
@@ -32638,7 +32887,7 @@ export interface components {
              */
             to?: string;
         };
-        /** @description Sync runs submitted inside the requested window, newest submission first, each with its summary only. */
+        /** @description Sync runs submitted inside the requested window, newest submission first, each with its outcome only. */
         ProviderSyncRunListResponse: {
             syncRuns: {
                 id: string;
@@ -32698,8 +32947,13 @@ export interface components {
                  * @description When the run was submitted.
                  */
                 createdAt: string;
-                /** @description One line for the sync history: what the run did, or why it failed. */
-                summary: string;
+                /**
+                 * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
+                 * @enum {string|null}
+                 */
+                outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+                /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
+                errorMessage: string | null;
                 /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
                 stats: {
                     [key: string]: number;
@@ -32781,8 +33035,13 @@ export interface components {
                  * @description When the run was submitted.
                  */
                 createdAt: string;
-                /** @description One line for the sync history: what the run did, or why it failed. */
-                summary: string;
+                /**
+                 * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
+                 * @enum {string|null}
+                 */
+                outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+                /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
+                errorMessage: string | null;
                 /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
                 stats: {
                     [key: string]: number;
@@ -32848,7 +33107,15 @@ export interface components {
             sportEvent: {
                 /** Format: uuid */
                 id: string;
-                name: string;
+                /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                name: string | null;
+                /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                weekName: {
+                    /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                    league: string;
+                    /** @description The week's number in its phase, from 1. */
+                    weekNumber: number;
+                } | null;
             } | null;
             /** @description Tries so far, counting one in progress. */
             attempts: number;
@@ -32972,7 +33239,15 @@ export interface components {
                 sportEvent: {
                     /** Format: uuid */
                     id: string;
-                    name: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
                 } | null;
                 /** @description Tries so far, counting one in progress. */
                 attempts: number;
@@ -33068,7 +33343,15 @@ export interface components {
                 sportEvent: {
                     /** Format: uuid */
                     id: string;
-                    name: string;
+                    /** @description The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set. */
+                    name: string | null;
+                    /** @description For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set. */
+                    weekName: {
+                        /** @description The event's sport league's name, such as "NFL". Data, never translated. */
+                        league: string;
+                        /** @description The week's number in its phase, from 1. */
+                        weekNumber: number;
+                    } | null;
                 } | null;
                 /** @description Tries so far, counting one in progress. */
                 attempts: number;
@@ -45597,7 +45880,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sync runs submitted inside the requested window, newest submission first, each with its summary only. */
+            /** @description Sync runs submitted inside the requested window, newest submission first, each with its outcome only. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45637,7 +45920,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One feed's sync against a provider, with its summary and its detailed diagnostics. */
+            /** @description One feed's sync against a provider, with its outcome and its detailed diagnostics. */
             200: {
                 headers: {
                     [name: string]: unknown;

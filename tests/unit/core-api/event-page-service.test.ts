@@ -25,7 +25,7 @@ import { EventPageNotFoundError, EventPageService, eventPagesChangeAt } from '..
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
 const DEFAULT_CLOSES_AT = new Date('2027-01-09T18:00:00.000Z');
 
-function template(id: string, configJson: ContestConfigTemplate['configJson']): ContestConfigTemplate {
+function template(id: string, rules: ContestConfigTemplate['rules']): ContestConfigTemplate {
   return {
     id,
     sportLeagueId: 'nfl',
@@ -33,14 +33,15 @@ function template(id: string, configJson: ContestConfigTemplate['configJson']): 
     tiebreaker: null,
     scoring: TEST_SCORING,
     slots: [],
-    contestType: configJson.contestType,
+    contestType: rules.contestType,
     templateKey: id,
     name: id,
     description: id,
     sortOrder: 1,
     isDefault: true,
     active: true,
-    configJson,
+    rules,
+    maxEntriesPerSquad: null,
     createdAt: STAMP,
     updatedAt: STAMP,
   };
@@ -82,7 +83,7 @@ const NFL_PROFILE: SportLeagueScoringProfile = {
 };
 
 function nextSlot(sportEventId: string, startDate: string): EventPageNextSlot {
-  return { seasonSlotId: `slot-${sportEventId}`, sportEventId, name: sportEventId, championshipYear: 2027, startDate: new Date(startDate), endDate: null };
+  return { seasonSlotId: `slot-${sportEventId}`, sportEventId, name: sportEventId, weekName: null, championshipYear: 2027, startDate: new Date(startDate), endDate: null };
 }
 
 function build(options: {

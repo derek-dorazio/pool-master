@@ -81,7 +81,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     .map((id) => byId.get(id))
     .filter((sportEvent): sportEvent is SportEvent => sportEvent !== undefined);
   const first = sportEvents.at(0);
-  const rules = configuration?.configJson;
+  const rules = configuration?.rules;
   if (!first || !rules) return null;
 
   const [closesAt, sportLeague] = await Promise.all([

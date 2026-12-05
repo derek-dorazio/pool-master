@@ -11,7 +11,7 @@
  * DATE_WINDOW slot whose window holds it when its teams are seated there (#2012).
  */
 
-import { EventGrouping, ProviderSeasonType, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat } from './enums';
+import { EventGrouping, ProviderSeasonType, SeasonSlotStatus, SlotProviderMatchType, type MatchFormat, type SlotKind } from './enums';
 import type { CalendarWeek } from './calendar-weeks';
 import type { SlotWindow } from './sport-league-seasons';
 
@@ -66,11 +66,6 @@ export interface ProviderSlotPlay {
    * slot each game is placed in, so an event playing a slot gets that slot's games (#2154).
    */
   gameIds?: readonly string[];
-  /**
-   * The provider's own name for the play's games, where it names them (NFL Week 5): the name an
-   * event made of this one slot takes, when one provider event reaches many such slots (#2182).
-   */
-  name?: string;
 }
 
 /** A Season slot as the events sync reads it: what it is matched by, who covers it, and who plays it. */
@@ -80,6 +75,10 @@ export interface SyncSeasonSlot {
   slotDefinitionId: string;
   /** Its definition's key. */
   key: string;
+  /** Its definition's kind: a WEEK slot's event of an EVENT_PER_SLOT competition stores no name (#2314). */
+  slotKind: SlotKind;
+  /** Its definition's proper name (Rose Bowl), which names the event made for it alone; null for none. */
+  slotName: string | null;
   /**
    * The place the league's selected provider mapping names the slot's definition by (a SEASON_PLACE
    * or PROVIDER_CODE mapping); null when that provider has no such mapping for it (a tournament

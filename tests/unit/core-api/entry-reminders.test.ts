@@ -413,7 +413,7 @@ describe('EntryReminders.queueDue', () => {
     const week = world.addSportEvent({ name: 'Week 7', startDate: CLOSES_AT });
     const contest = world.addContest(league.id, { contestType: ContestType.PICK_EM, sportEventIds: [week.id] });
     world.addConfiguration(contest.id, {
-      configJson: { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' },
+      rules: { contestType: ContestType.PICK_EM, mode: 'STRAIGHT_UP' },
     });
     // The week's games play its Season slot, which the contest covers.
     const seasonSlotId = expectDefined(world.seasonSlotIdsOfEvent(week.id).at(0));
@@ -518,7 +518,7 @@ describe('EntryReminders.queueDue', () => {
       squaresGame: squaresGameOf('big-game'),
     });
     world.addConfiguration(contest.id, {
-      configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 100 },
+      rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 100 },
     });
     matches = [legacyMatch({ id: 'big-game', sportEventId: week.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: CLOSES_AT })];
     const holder = member(league.id, 'Sam');
@@ -548,7 +548,7 @@ describe('EntryReminders.queueDue', () => {
       squaresGame: squaresGameOf('big-game'),
     });
     world.addConfiguration(contest.id, {
-      configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
+      rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
     });
     matches = [legacyMatch({ id: 'big-game', sportEventId: week.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: CLOSES_AT })];
     const holder = member(league.id, 'Sam');
@@ -589,7 +589,7 @@ describe('EntryReminders.queueDue', () => {
       member(league.id, `Member${String(index)}`);
       const contest = world.addContest(league.id, { contestType: ContestType.BRACKET, sportEventIds: [tournament.id] });
       world.addConfiguration(contest.id, {
-        configJson: { contestType: ContestType.BRACKET },
+        rules: { contestType: ContestType.BRACKET },
       });
       return contest;
     });

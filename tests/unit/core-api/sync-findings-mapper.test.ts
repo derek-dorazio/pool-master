@@ -54,7 +54,7 @@ describe('toProviderSyncFindingDto', () => {
     const dto = toProviderSyncFindingDto(finding({
       status: ProviderSyncFindingStatus.WAIVED,
       waiveNote: 'An amateur',
-      sportEvent: { id: '8c3fbd1b-8d3b-4f4b-8a76-5c9b1b6b7e43', name: 'The Masters' },
+      sportEvent: { id: '8c3fbd1b-8d3b-4f4b-8a76-5c9b1b6b7e43', name: 'The Masters', weekName: null },
       provider: { id: '6f1e9a52-3b7d-4c1a-9e2f-0d5b8a7c4e11', name: 'BALLDONTLIE' },
       statusChangedBy: { id: '9d4fce2c-9e4c-4a5c-9b87-6dac2c7c8f54', firstName: 'Ada', lastName: 'Admin', username: 'ada', email: 'ada@example.test' },
     }));

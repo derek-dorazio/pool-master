@@ -5,6 +5,7 @@
  */
 import type { ContestConfigTemplate } from './contest-management-types';
 import type { Sport } from './enums';
+import type { EventWeekName } from './event-name';
 
 /** Where an event page lives: its sport and the three stored URL segments (#2042, #2466). */
 export interface EventPageAddress {
@@ -79,7 +80,9 @@ export interface EventPageOffer {
 export interface EventPageNextSlot {
   seasonSlotId: string;
   sportEventId: string;
-  name: string;
+  /** Its shown name (#2314, `eventNameOf`): its stored name, or a week event's parts. */
+  name: string | null;
+  weekName: EventWeekName | null;
   /** The year its Season is named for. */
   championshipYear: number;
   startDate: Date;

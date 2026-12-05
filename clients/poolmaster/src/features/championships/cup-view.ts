@@ -1,3 +1,4 @@
+import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { ContestStatus, CupContestCount, CupName, CupStatus } from '@poolmaster/shared/domain';
 import type { CupContestRowDto, CupDto, CupProjectedStandingDto, CupProjectionDto, CupStandingRowDto } from '@/lib/api';
 import { formatCupPoints, formatDateDisplay, formatPlace, type DisplayPreferences } from '@/features/shared/ui';
@@ -102,7 +103,7 @@ export function describeCupCrowning(cup: CupDto, preferences: DisplayPreferences
     return null;
   }
   const date = formatDateDisplay(cup.expectedCrowningAt, preferences);
-  return cup.expectedCrowningEventName ? `Crowned after the ${cup.expectedCrowningEventName} (${date})` : `Crowned ${date}`;
+  return cup.expectedCrowningEvent === null ? `Crowned ${date}` : `Crowned after the ${eventNameLabel(cup.expectedCrowningEvent)} (${date})`;
 }
 
 /** The squads in 1st, once any contest has counted; nobody leads a cup still at 0. */

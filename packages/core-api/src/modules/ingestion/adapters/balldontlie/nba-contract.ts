@@ -14,7 +14,7 @@
 
 import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
-import { competitionStatusStateSchema } from './competition-status';
+import { competitionStatusStateSchema, feedGameScoreSchema } from './competition-status';
 
 /** The `season_type` the regular season is read with (#2142). */
 export const NBA_REGULAR_SEASON_TYPE = 'regular';
@@ -60,8 +60,8 @@ export const nbaGameSchema = z.object({
   season: z.number().int().optional(),
   postseason: z.boolean().optional(),
   status_state: competitionStatusStateSchema,
-  home_team_score: z.number().int().optional(),
-  visitor_team_score: z.number().int().optional(),
+  home_team_score: feedGameScoreSchema,
+  visitor_team_score: feedGameScoreSchema,
   home_team: nbaTeamSchema.optional(),
   visitor_team: nbaTeamSchema.optional(),
 });

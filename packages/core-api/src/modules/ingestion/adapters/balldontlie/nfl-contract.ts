@@ -14,7 +14,7 @@
 
 import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
-import { competitionStatusStateSchema } from './competition-status';
+import { competitionStatusStateSchema, feedGameScoreSchema } from './competition-status';
 import { ProviderSeasonType } from '@poolmaster/shared/domain';
 import type { GamesEndpoint } from './provider-slot-places';
 import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
@@ -69,8 +69,8 @@ export const nflGameSchema = z.object({
   season: z.number().int().optional(),
   postseason: z.boolean().optional(),
   status_state: competitionStatusStateSchema,
-  home_team_score: z.number().int().optional(),
-  visitor_team_score: z.number().int().optional(),
+  home_team_score: feedGameScoreSchema,
+  visitor_team_score: feedGameScoreSchema,
   // Each quarter's and the overtime's points (#2476). The document names no period in play, so a
   // quarter is read only once the game is final; read as nullable, as the fantasy game document has them.
   home_team_q1: z.number().int().nullable().optional(),

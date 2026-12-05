@@ -29,10 +29,11 @@ function withState(match: SoccerMatch, status_state: CompetitionStatusState): So
 }
 
 describe('a Premier League season as one provider event', () => {
-  it('is one event under the provider\'s own season id, with a play per round number its matches carry, named for its matchweek, leaving out a match with no round number', () => {
+  it('is one event under the provider\'s own season id, with an unnamed play per round number its matches carry (a week event\'s name is read from its slot, #2314), leaving out a match with no round number', () => {
     const events = toEplSeasonEvents(Sport.SOCCER, 2026, matches2026);
 
-    expect(events.map((event) => [event.externalId, event.providerSlots.map((play) => [play.place, play.name])])).toEqual([['2026', [[reg(11), 'Premier League Matchweek 11'], [reg(12), 'Premier League Matchweek 12']]]]);
+    expect(events.map((event) => [event.externalId, event.providerSlots.map((play) => play.place)])).toEqual([['2026', [reg(11), reg(12)]]]);
+    expect(events[0].providerSlots.every((play) => !('name' in play))).toBe(true);
   });
 
   it('is no event while no match has a round number', () => {

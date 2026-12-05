@@ -9,6 +9,7 @@
  * person, so each day's email is queued once and the next day's is a new one.
  */
 
+import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
 import type { SportEventRepository, UserRepository } from '@poolmaster/shared/db';
 import { nextSlotToStart, SportEventStatus, type SportEvent, type User } from '@poolmaster/shared/domain';
@@ -75,7 +76,7 @@ export class DraftEventNotices implements DueNotifications {
         about: `${sportEvent.id}:${nextStart.toISOString()}:${daysLeft}-days`,
         data: {
           firstName: user.firstName || user.username,
-          eventName: sportEvent.name,
+          eventName: eventNameLabel(sportEvent),
           startsAt: nextStart,
           daysLeft,
           stillNeeded,

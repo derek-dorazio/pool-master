@@ -487,7 +487,7 @@ export class PredictionService {
       }
       for (const pick of input.picks) {
         if (!current.engine.acceptsConfidence({
-          configuration: current.configuration?.configJson,
+          configuration: current.configuration?.rules,
           confidence: pick.confidence,
           gameCount: current.games.length,
         })) {
@@ -751,7 +751,7 @@ export class PredictionService {
    */
   private findWeekIssues(context: WeekContext, predictions: readonly WeekPrediction[], tiebreakerValue: number | null): PredictionIssue[] {
     const issues = context.engine.findWeekIssues({
-      configuration: context.configuration?.configJson,
+      configuration: context.configuration?.rules,
       gameMatchIds: context.games.map((game) => game.id),
       predictions,
       season: context.season,
@@ -897,7 +897,7 @@ export class PredictionService {
     ]);
     const sportEvent = sportEvents.at(0);
     if (!sportEvent) throw selectionErrors.eventNotInContest(sportEventId, contestId);
-    const rules = configuration?.configJson;
+    const rules = configuration?.rules;
     if (rules?.contestType !== contestType) throw selectionErrors.selectionConfigInvalid(contestId);
     const setup = this.weekSetup(rules, weekPickBasis(contestId, rules, configuration?.scoring ?? null), scope, sportEvent, matches, field, fedPlaces);
     const now = this.now();
@@ -1185,7 +1185,7 @@ export class PredictionService {
   /** The entry's standing picks scored against the results so far, under the contest's scoring. */
   private scorePicks(context: WeekContext, predictions: readonly WeekPrediction[]): PicksScore | null {
     return context.engine.scorePicks({
-      configuration: context.configuration?.configJson,
+      configuration: context.configuration?.rules,
       games: context.games,
       predictions,
       seedOf: context.seedOf,

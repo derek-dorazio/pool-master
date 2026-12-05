@@ -18,7 +18,7 @@
 
 import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
-import { competitionStatusStateSchema } from './competition-status';
+import { competitionStatusStateSchema, feedGameScoreSchema } from './competition-status';
 
 /** `NCAAFTeam`, from `/ncaaf/v1/teams` and on each side of a game. */
 export const ncaafTeamSchema = z.object({
@@ -41,10 +41,10 @@ export const ncaafGameSchema = z.object({
   status_state: competitionStatusStateSchema,
   home_team: ncaafTeamSchema.optional(),
   visitor_team: ncaafTeamSchema.optional(),
-  home_score: z.number().int().optional(),
-  away_score: z.number().int().optional(),
+  home_score: feedGameScoreSchema,
+  away_score: feedGameScoreSchema,
   /** The period in play, counted on from the fourth quarter into overtime (#2476). */
-  period: z.number().int().optional(),
+  period: z.number().int().nullable().optional(),
   // Each quarter's points, and every overtime's as one total (#2476).
   home_score_q1: z.number().int().nullable().optional(),
   home_score_q2: z.number().int().nullable().optional(),

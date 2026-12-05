@@ -240,7 +240,7 @@ class ParticipantLoader {
     if (!sportLeague) return [];
     const { events } = await must(listEvents({ client, query: { sportLeagueId: sportLeague.id } }), `List the events of ${sportLeagueName}`);
     return events
-      .filter((event) => event.contestEligible && fileEvents.has(event.name))
+      .filter((event) => event.contestEligible && event.name !== null && fileEvents.has(event.name))
       .sort((left, right) => left.startDate.localeCompare(right.startDate))
       .slice(0, CONTESTS_PER_SPORT_LEAGUE);
   }

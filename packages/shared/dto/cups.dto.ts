@@ -17,7 +17,7 @@ import {
   type TeamIconKey as TeamIconKeyValue,
 } from '@poolmaster/shared/domain';
 import { registerSchema } from './schema-registry';
-import { DateTimeSchema } from './common.dto';
+import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 
 const TeamIconKeyValues = Object.values(TeamIconKey) as [TeamIconKeyValue, ...TeamIconKeyValue[]];
 
@@ -85,7 +85,7 @@ export const CupDtoSchema = z.object({
   isOver: z.boolean().describe('Whether its season is behind it: crowned, or every slot it covers finished (cancelled ones too) and every contest it counts final. The calendar never decides it.'),
   expectedCrowningAt: DateTimeSchema.nullable().describe('When it is expected to crown (instant): the end of the last slot it covers. Null once crowned, and while a covered slot\'s end is unknown.'),
   isRecentlyCrowned: z.boolean().describe('Crowned within the last week: League Home and the Trophy case say who won it.'),
-  expectedCrowningEventName: z.string().nullable().describe('The event that plays its last covered slot ("Tour Championship"); null with no expected crowning, or before that event is made.'),
+  expectedCrowningEvent: z.object(EVENT_NAME_FIELDS).nullable().describe('The name of the event that plays its last covered slot ("Tour Championship"), a week event\'s by its parts (#2314); null with no expected crowning, or before that event is made.'),
   standings: z.array(CupStandingRowDtoSchema).describe('Best first; squads sharing a place in name order.'),
   contests: z.array(CupContestRowDtoSchema).describe('Every contest it counts, drafts left out, by first event start.'),
 }).describe('A cup in a league: one per sport league Season and cup definition, made with the league\'s first contest it counts, crowned on its own once its season is over.');

@@ -474,7 +474,7 @@ export class CommissionerNotices implements DueNotifications {
 
   /** The top of an email about a slot set: its sport's picture, sport league, the slots' name and start. */
   private slotSetHeader(set: SlotSet, sportEvent: SportEvent, sportLeagueName: string): EmailEventHeader {
-    return buildEmailEventHeader(this.deps.appBaseUrl, { name: set.label, startDate: set.startsAt, sportUrlSegment: sportEvent.sportUrlSegment }, sportLeagueName);
+    return buildEmailEventHeader(this.deps.appBaseUrl, { name: set.label, weekName: null, startDate: set.startsAt, sportUrlSegment: sportEvent.sportUrlSegment }, sportLeagueName);
   }
 
   private eventPageUrl(pages: Map<string, EventPage>, sportEvent: SportEvent): string | null {
@@ -590,7 +590,7 @@ export class CommissionerNotices implements DueNotifications {
     });
     if (starting.length === 0) return;
     const rulesByContest = new Map((await this.deps.configurations.findByContests(starting.map(({ contest }) => contest.id)))
-      .map((configuration) => [configuration.contestId, configuration.configJson]));
+      .map((configuration) => [configuration.contestId, configuration.rules]));
     const ruled = starting.flatMap(({ contest, first }) => {
       const rules = rulesByContest.get(contest.id);
       return rules ? [{ contest, first, rules }] : [];

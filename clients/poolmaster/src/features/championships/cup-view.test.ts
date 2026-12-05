@@ -56,7 +56,7 @@ describe('cup view', () => {
     const preferences = { locale: 'en-US', timeZone: 'UTC', hour12: undefined };
 
     expect(describeCupCrowning(buildCup(), preferences)).toMatch(/^Crowned after the Tour Championship \(.+\)$/);
-    expect(describeCupCrowning(buildCup({ expectedCrowningEventName: null }), preferences)).toMatch(/^Crowned \S/);
+    expect(describeCupCrowning(buildCup({ expectedCrowningEvent: null }), preferences)).toMatch(/^Crowned \S/);
     expect(describeCupCrowning(buildCup({ isOver: true }), preferences)).toBe('Crowning now');
     expect(describeCupCrowning(buildCup({ status: 'CROWNED', crownedAt: '2026-09-01T12:00:00.000Z', isOver: true, expectedCrowningAt: null }), preferences)).toMatch(/^Crowned \S/);
     expect(describeCupCrowning(buildCup({ expectedCrowningAt: null }), preferences)).toBeNull();

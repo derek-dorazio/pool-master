@@ -80,7 +80,7 @@ const RATING_HISTORY = finding({
 });
 const RESULT_CHANGED = finding({
   id: 'finding-7', kind: 'RESULT_CHANGED_AFTER_SETTLEMENT', sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' },
-  sportEvent: { id: 'event-1', name: 'NFL Week 3' }, provider: null, providerValue: null, providerValueName: null,
+  sportEvent: { id: 'event-1', name: 'NFL Week 3', weekName: null }, provider: null, providerValue: null, providerValueName: null,
   seasonSlot: { id: 'slot-3', name: null, slotKind: 'WEEK', weekNumber: 3 }, actions: ['RESETTLE', 'RESOLVE', 'WAIVE'],
 });
 /** A contest a Re-settle of week 3 reaches, as its preview lists it. */
@@ -172,7 +172,7 @@ describe('RootAdminSyncFindingsPage', () => {
   it('offers Complete slot on a postponed game with no new date, linking to its event\'s Slots tab', async () => {
     mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [finding({
       id: 'finding-6', kind: 'GAME_POSTPONED_NO_DATE', sportLeague: { id: 'nfl', name: 'NFL', sport: 'FOOTBALL', sportUrlSegment: 'football' },
-      sportEvent: { id: 'event-9', name: 'Week 9' }, providerValue: null, providerValueName: null, actions: ['COMPLETE_SLOT', 'RESOLVE', 'WAIVE'],
+      sportEvent: { id: 'event-9', name: 'Week 9', weekName: null }, providerValue: null, providerValueName: null, actions: ['COMPLETE_SLOT', 'RESOLVE', 'WAIVE'],
     })] } });
     renderPage();
 

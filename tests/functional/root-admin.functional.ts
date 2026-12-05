@@ -30,6 +30,7 @@ import {
   getFunctionalPrisma,
   getSdkClient,
 } from './setup';
+import { restoreTemplateRules } from '../support/rules-configuration';
 
 afterEach(async () => {
   await cleanupFunctionalData();
@@ -310,7 +311,6 @@ describe('SDK Functional: Root Admin', () => {
           status: 'COMPLETED',
           startedAt: new Date('2026-04-09T10:00:00.000Z'),
           completedAt: new Date('2026-04-09T10:01:00.000Z'),
-          summary: 'Imported event and field snapshot.',
           changedCount: 2,
           detailsJson: {
             jobPayload: {
@@ -329,7 +329,7 @@ describe('SDK Functional: Root Admin', () => {
           status: 'FAILED',
           startedAt: new Date('2026-04-08T10:00:00.000Z'),
           completedAt: new Date('2026-04-08T10:00:30.000Z'),
-          summary: 'Transient timeout.',
+          errorMessage: 'Transient timeout.',
           errorCount: 1,
         },
       ],
@@ -348,7 +348,7 @@ describe('SDK Functional: Root Admin', () => {
 
     expect(response.data?.syncRuns).toHaveLength(1);
     expect(response.data?.syncRuns[0]).toMatchObject({ providerId, providerName: 'BALLDONTLIE' });
-    expect(response.data?.syncRuns[0]).toMatchObject({ summary: 'Imported event and field snapshot.', changedCount: 2, errorCount: 0 });
+    expect(response.data?.syncRuns[0]).toMatchObject({ outcomeCode: null, errorMessage: null, changedCount: 2, errorCount: 0 });
     expect(response.data?.syncRuns[0]).not.toHaveProperty('details');
 
     // Opening the run reads its detailed diagnostics, which the list leaves out (#1174).
@@ -515,9 +515,9 @@ describe('SDK Functional: Root Admin', () => {
           sortOrder: originalTemplate.sortOrder,
           isDefault: originalTemplate.isDefault,
           active: originalTemplate.active,
-          configJson: originalTemplate.configuration,
         },
       });
+      await restoreTemplateRules(getFunctionalPrisma(), template.id, originalTemplate.configuration);
     }
   });
 

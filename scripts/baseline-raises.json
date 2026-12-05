@@ -2807,6 +2807,12 @@
       "key": "injury_status",
       "now": 0,
       "reason": "retired by #2121"
+    },
+    {
+      "file": "scripts/coverage-floors.json",
+      "key": "repositories:packages/core-api/src/adapters/prisma-sport-league-overview-reader.ts:branches",
+      "now": 23,
+      "reason": "#2095 dropped the run summary's empty-string branch, which held this file at the floor; the branches left uncovered guard rows the database's check constraints forbid, which the unit tests cover (merged floor met)."
     }
   ]
 }

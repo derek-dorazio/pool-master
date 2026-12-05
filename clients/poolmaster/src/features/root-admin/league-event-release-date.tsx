@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
 import { AutoReleaseCheckOutcome, SportEventReleaseAtKind } from '@poolmaster/shared/domain';
 import {
   DetailsPeek,
@@ -22,7 +22,7 @@ export function LeagueEventReleaseDate({ event }: { event: SportLeagueEventOverv
   return (
     <DetailsPeek
       icon={<Text tone="muted">{when}</Text>}
-      label={`${event.name}: latest release check`}
+      label={`${eventNameLabel(event)}: latest release check`}
       testId={`root-admin-league-event-release-${event.id}`}
       trigger="text"
     >

@@ -143,19 +143,19 @@ export function extendRules<RulesShape extends z.ZodRawShape, Shape extends z.Zo
  * rules (a squares contest's box limit) before its own branch is reached (#711). Bracket comes
  * after survivor because its fields are a subset of survivor's, so survivor strips none of them.
  */
-/** The rules a commissioner chooses, and a template presets. */
-export const ContestRulesSchema = z.discriminatedUnion('contestType', [
-  TieredContestRulesSchema,
-  BudgetContestRulesSchema,
-  RandomDrawContestRulesSchema,
-  ClutchCardContestRulesSchema,
-  PickEmContestRulesSchema,
-  SquaresContestRulesSchema,
-  // Last, with bracket: see the note above.
-  SurvivorContestRulesSchema,
-  BracketContestRulesSchema,
-]);
-export type ContestRules = z.infer<typeof ContestRulesSchema>;
+/**
+ * The rules a commissioner chooses, and a template presets: one contest type's shape. Stored as
+ * typed rows (#2120), so no rules are parsed here; the request schemas below are the unions.
+ */
+export type ContestRules =
+  | TieredContestRules
+  | BudgetContestRules
+  | RandomDrawContestRules
+  | ClutchCardContestRules
+  | PickEmContestRules
+  | SquaresContestRules
+  | SurvivorContestRules
+  | BracketContestRules;
 
 /** The contest types whose entries pick `picksPerTier` from every tier of their set: a tiered roster and a Clutch Card (#2030). */
 const PICKS_BY_TIER_CONTEST_TYPES: readonly ContestType[] = [ContestType.TIERED, ContestType.CLUTCH_CARD];
@@ -178,6 +178,23 @@ export function survivorLivesOf(rules: ContestRules | null | undefined): number 
   return rules?.contestType === ContestType.SURVIVOR ? rules.lives ?? SURVIVOR_LIVES_DEFAULT : SURVIVOR_LIVES_DEFAULT;
 }
 
+/** Whether a survivor's teams can be picked again once all are used (#787), when its rules name nothing. */
+const SURVIVOR_REUSE_TEAMS_DEFAULT = true;
+
+/**
+ * Rules as they are stored (#2120): a survivor's `lives` and `reuseTeamsOnceAllUsed` written in,
+ * their defaults applied when the request names none; every other type's as given. Applied once,
+ * on write, so a stored survivor always carries both and no read infers them.
+ */
+export function storedContestRules(rules: ContestRules): ContestRules {
+  if (rules.contestType !== ContestType.SURVIVOR) return rules;
+  return {
+    contestType: rules.contestType,
+    lives: rules.lives ?? SURVIVOR_LIVES_DEFAULT,
+    reuseTeamsOnceAllUsed: rules.reuseTeamsOnceAllUsed ?? SURVIVOR_REUSE_TEAMS_DEFAULT,
+  };
+}
+
 const maxEntriesPerSquadSchema = z.number().int().min(1).nullable().optional()
   .describe('Maximum entries a Squad may create. Null means unlimited.');
 
@@ -194,11 +211,10 @@ export const ContestRulesWithEntryLimitSchema = z.discriminatedUnion('contestTyp
   extendRules(ClutchCardContestRulesSchema, withEntryLimit),
   extendRules(PickEmContestRulesSchema, withEntryLimit),
   extendRules(SquaresContestRulesSchema, withEntryLimit),
-  // Last, with bracket: see the note above `ContestRulesSchema`.
+  // Last, with bracket: see the note above `ContestRules`.
   extendRules(SurvivorContestRulesSchema, withEntryLimit),
   extendRules(BracketContestRulesSchema, withEntryLimit),
 ]);
-export type ContestRulesWithEntryLimit = z.infer<typeof ContestRulesWithEntryLimitSchema>;
 
 const scoringSchema = ContestScoringRequestSchema.optional()
   .describe("The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.");
@@ -217,7 +233,7 @@ export const ContestRulesRequestSchema = z.discriminatedUnion('contestType', [
   extendRules(ClutchCardContestRulesSchema, withEntryLimitAndScoring),
   extendRules(PickEmContestRulesSchema, withEntryLimitAndScoring),
   extendRules(SquaresContestRulesSchema, withEntryLimitAndScoring),
-  // Last, with bracket: see the note above `ContestRulesSchema`.
+  // Last, with bracket: see the note above `ContestRules`.
   extendRules(SurvivorContestRulesSchema, withEntryLimitAndScoring),
   extendRules(BracketContestRulesSchema, withEntryLimitAndScoring),
 ]);

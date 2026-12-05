@@ -14,7 +14,7 @@
 
 import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
-import { competitionStatusStateSchema } from './competition-status';
+import { competitionStatusStateSchema, feedGameScoreSchema } from './competition-status';
 
 /** `NHLTeam`, from `/nhl/v1/teams` and on each side of a game. */
 export const nhlTeamSchema = z.object({
@@ -39,8 +39,8 @@ export const nhlGameSchema = z.object({
   game_date: z.iso.date().optional(),
   home_team: nhlTeamSchema.optional(),
   away_team: nhlTeamSchema.optional(),
-  home_score: z.number().int().nullable().optional(),
-  away_score: z.number().int().nullable().optional(),
+  home_score: feedGameScoreSchema,
+  away_score: feedGameScoreSchema,
   status_state: competitionStatusStateSchema,
 });
 export type NhlGame = z.infer<typeof nhlGameSchema>;

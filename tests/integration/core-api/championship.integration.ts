@@ -18,6 +18,7 @@ import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { sportPlay } from '../../support/sport-play';
+import { templateRulesConfigurationId } from '../../support/rules-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -258,7 +259,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
       });
       if (withTemplate) {
         const templateId = await contestTemplateId(prisma, row.id);
-        await prisma.contestConfiguration.create({ data: { contestId: row.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId) } });
+        await prisma.contestConfiguration.create({ data: { contestId: row.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId), rulesConfigurationId: await templateRulesConfigurationId(prisma, templateId) } });
       }
       return { ...row, event };
     };
@@ -278,7 +279,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
       coverageMode: template.template.coverageMode,
       contestType: ContestType.TIERED,
       slotDefinitions: [{ id: major, name: 'Major', awardsTrophy: true }],
-      eventName: second.event.name,
+      event: { name: second.event.name, weekName: null },
       sportLeagueId: tour.id,
       sportLeagueName: tour.name,
       season: { id: seasons[2021], name: '2021', championshipYear: 2021 },

@@ -31,6 +31,7 @@ import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
 import { linkTestSlot, oneEventSlotId } from '../../support/test-slots';
 import { PICK_EM_SCORING, newScoringConfigurationId, newScoringConfigurationIds, templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
 
 let jobLock: PostgresJobLock;
 
@@ -73,7 +74,7 @@ async function offerDefaultSetup(event: { id: string; sportLeagueId: string; spo
       description: 'Pick a golfer from each tier.',
       sortOrder: 0,
       isDefault: true,
-      configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 },
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
       slots: { create: [{ sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId }] },
     },
   });
@@ -212,7 +213,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
         scoringConfigurationId: await newScoringConfigurationId(getPrisma(), PICK_EM_SCORING),
         contestId: contest.id,
         templateId: await contestTemplateId(getPrisma(), contest.id),
-        configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
+        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }),
       }))),
     });
     const seasonEntries = await getPrisma().contestEntry.findMany({ where: { contestId: season.id }, orderBy: { name: 'asc' } });
@@ -369,7 +370,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
         scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), season.id)),
         contestId: season.id,
         templateId: await contestTemplateId(getPrisma(), season.id),
-        configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
+        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }),
       },
     });
     const weekTwoSlot = await entrySlotOfEventRow(getPrisma(), season.id, weekTwo.event.id);

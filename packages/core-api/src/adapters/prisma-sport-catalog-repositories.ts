@@ -76,7 +76,8 @@ import type {
   SlotPricing,
   SlotTierSettings, CompetitionFormat
 } from '@poolmaster/shared/domain';
-import { ACTIVE_LEAGUE_CONTEST_STATUSES, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, seatsHoldingRelease, SportEventStatus, ValuationSource } from '@poolmaster/shared/domain';
+import { ACTIVE_LEAGUE_CONTEST_STATUSES, eventNameOf, chooseTierSetSlot, chooseTierSetSlots, choosePlayerSetSlots, compareCoveredSlots, tierSetContestTypes, TierSetKind, compareMatchPlaces, compareSeasonSlots, isTestEvent, nextSlotToStart, providerCodeOfSourceId, providerSourceIdOf, requireProviderCodeOfSourceId, slotPeriodsOf, SeasonSlotStatus, slotTierLayoutOf, SportEventParticipantStatus, STARTED_SEASON_SLOT_STATUSES, seatsHoldingRelease, SportEventStatus, SlotKind, ValuationSource } from '@poolmaster/shared/domain';
+import { eventSearchWords } from '@poolmaster/shared/display-strings';
 import { forgettingReads, memoizedRead, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { backgroundJobsInsert, insertBackgroundJobs } from './prisma-background-job-repository';
 import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-repositories';
@@ -88,6 +89,7 @@ import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhe
 import { readFieldMatchIds } from './field-match-read';
 import { COVERS_TEST_SLOT, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot, toSeasonSlot } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
+import { eventNameIn, eventNamesOf } from './event-names';
 
 /** The statuses the lifecycle scheduler moves an event on from. */
 const AUTO_LIFECYCLE_STATUSES: readonly AutoLifecycleStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS];
@@ -302,10 +304,11 @@ export class PrismaSportEventRepository implements SportEventRepository {
         sportLeagueSeason: { select: { sportLeagueId: true, sportLeague: { select: SYNC_PROVIDER_SELECT } } },
       },
     });
+    const names = await eventNamesOf(this.prisma, rows);
     return rows.map((row) => {
       // Its league's sync provider syncs it unless it is a test event (#2338).
       const synced = !isTestEvent(row.slots.map(({ seasonSlot }) => seasonSlot));
-      return { id: row.id, name: row.name, sportLeagueId: row.sportLeagueSeason.sportLeagueId, providerId: synced ? syncProviderIdOf(row.sportLeagueSeason.sportLeague) : null };
+      return { id: row.id, ...eventNameIn(names, row.id), sportLeagueId: row.sportLeagueSeason.sportLeagueId, providerId: synced ? syncProviderIdOf(row.sportLeagueSeason.sportLeague) : null };
     });
   }
 
@@ -339,10 +342,10 @@ export class PrismaSportEventRepository implements SportEventRepository {
           ],
         },
       },
-      select: { externalId: true, sportEvent: { select: { id: true, name: true, startDate: true, status: true } } },
+      select: { externalId: true, sportEvent: { select: { id: true, startDate: true, status: true } } },
       orderBy: { externalId: 'asc' },
     });
-    return rows.map((row) => ({ sportEventId: row.sportEvent.id, name: row.sportEvent.name, externalId: row.externalId, startDate: row.sportEvent.startDate, status: row.sportEvent.status }));
+    return rows.map((row) => ({ sportEventId: row.sportEvent.id, externalId: row.externalId, startDate: row.sportEvent.startDate, status: row.sportEvent.status }));
   }
 
   async findFieldFeedIds(providerId: string, sportLeagueId: string, sportEventIds: readonly string[]): Promise<Map<string, ReadonlySet<string>>> {
@@ -444,6 +447,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async findAll(filters: SportEventFilters): Promise<SportEvent[]> {
+    const search = filters.q === undefined ? null : await this.eventSearch(filters.q);
     const rows = await this.prisma.sportEvent.findMany({
       where: {
         ...(filters.statuses !== undefined && { status: { in: [...filters.statuses] } }),
@@ -463,7 +467,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
         ...(filters.slotDefinitionIds !== undefined && {
           slots: { some: { seasonSlot: { sportLeagueCompetitionSlotId: { in: [...filters.slotDefinitionIds] } } } },
         }),
-        ...(filters.q !== undefined && { name: { contains: filters.q, mode: 'insensitive' as const } }),
+        ...(search !== null && { AND: search }),
         ...(filters.releasedOnly && { NOT: { status: SportEventStatus.DRAFT } }),
         ...((filters.startsFrom !== undefined || filters.startsBefore !== undefined) && {
           startDate: { gte: filters.startsFrom, lt: filters.startsBefore },
@@ -474,6 +478,35 @@ export class PrismaSportEventRepository implements SportEventRepository {
       orderBy: [{ startDate: 'asc' }, { name: 'asc' }],
     });
     return rows.map(toSportEvent);
+  }
+
+  /**
+   * An event search's conditions (#2314), one per word (`eventSearchWords`), each met by the
+   * event's stored name or, for a week event, which stores none, by its league's name (a word) or
+   * its WEEK slot's number (a whole number), so "NFL Week 5" finds week 5 and not week 15. The leagues and week slots
+   * are read first, so the event read stays on its name, league and id indexes.
+   */
+  private async eventSearch(q: string): Promise<Prisma.SportEventWhereInput[]> {
+    const words = eventSearchWords(q);
+    const weekNumbers = [...new Set(words.flatMap((word) => (word.weekNumber === null ? [] : [word.weekNumber])))];
+    const weekSlots = weekNumbers.length === 0 ? [] : await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: { definition: { slotKind: SlotKind.WEEK, weekNumber: { in: weekNumbers } } },
+      select: { definition: { select: { weekNumber: true } }, eventSlot: { select: { sportEventId: true } } },
+    });
+    return Promise.all(words.map(async (word): Promise<Prisma.SportEventWhereInput> => {
+      // A number names a week, not a league.
+      // poolmaster-allow-query-in-loop: one read of the small sport_leagues table per word of a search someone typed, a handful at most
+      const leagueIds = word.weekNumber !== null ? [] : (await this.prisma.sportLeague.findMany({ where: { name: { contains: word.text, mode: 'insensitive' } }, select: { id: true } }))
+        .map((league) => league.id);
+      const weekEventIds = weekSlots.flatMap((slot) => (slot.definition.weekNumber === word.weekNumber && slot.eventSlot !== null ? [slot.eventSlot.sportEventId] : []));
+      return {
+        OR: [
+          { name: { contains: word.text, mode: 'insensitive' } },
+          ...(leagueIds.length === 0 ? [] : [{ name: null, sportLeagueId: { in: leagueIds } }]),
+          ...(weekEventIds.length === 0 ? [] : [{ id: { in: weekEventIds } }]),
+        ],
+      };
+    }));
   }
 
   async createMany(inputs: readonly SportEventCreate[]): Promise<SportEvent[]> {
@@ -1773,7 +1806,7 @@ const SPORT_EVENT_INCLUDE = {
   sportLeagueSeason: {
     select: {
       championshipYear: true,
-      sportLeague: { select: { participantType: true, scoringFamily: true, ...SPORT_LEAGUE_SPORT_SELECT, ...SYNC_PROVIDER_SELECT } },
+      sportLeague: { select: { name: true, participantType: true, scoringFamily: true, ...SPORT_LEAGUE_SPORT_SELECT, ...SYNC_PROVIDER_SELECT } },
     },
   },
   providerMappings: {
@@ -1800,7 +1833,7 @@ function toSportEvent(row: Prisma.SportEventGetPayload<{ include: typeof SPORT_E
     providerMappings: row.providerMappings.map((mapping) => ({ providerCode: mapping.provider.code, providerName: mapping.provider.name, externalId: mapping.externalId })),
     sport: sportOfEvent(row),
     sportUrlSegment: sportUrlSegmentOfEvent(row),
-    name: row.name,
+    ...eventNameOf(row, { leagueName: row.sportLeagueSeason.sportLeague.name, slots: row.slots.map(({ seasonSlot }) => seasonSlot.definition) }),
     venue: row.venue ?? undefined,
     location: row.location ?? undefined,
     ...(row.format !== null && { format: row.format }),

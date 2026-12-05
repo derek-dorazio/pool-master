@@ -25,6 +25,7 @@ import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 
 const SMALL = 2;
 const LARGE = 20;
@@ -161,7 +162,7 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
         name: 'Delete Guard Setup',
         description: 'A setup that keeps its sport league.',
         sortOrder: 1,
-        configJson: {},
+        rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('TIERED')),
       },
     });
     made.templateIds.add(template.id);

@@ -1,4 +1,4 @@
-import { enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, enumLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import {
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
@@ -39,9 +39,9 @@ export function syncFindingSubject(
   if (finding.participant !== null) return finding.participant.name;
   if (finding.seasonSlot !== null) {
     const slot = slotLabel(finding.seasonSlot);
-    return finding.sportEvent === null ? slot : `${slot} · ${finding.sportEvent.name}`;
+    return finding.sportEvent === null ? slot : `${slot} · ${eventNameLabel(finding.sportEvent)}`;
   }
-  return finding.sportEvent?.name ?? finding.provider?.name ?? null;
+  return (finding.sportEvent === null ? null : eventNameLabel(finding.sportEvent)) ?? finding.provider?.name ?? null;
 }
 
 /** The dialog's title: its kind, then what it is about. */

@@ -18,7 +18,7 @@ function golfContest(sportEvents: ContestDto['sportEvents']): ContestSportFacts 
 
 const MASTERS: ContestDto['sportEvents'][number] = {
   sportEventId: 'event-1',
-  name: 'The Masters',
+  name: 'The Masters', weekName: null,
   startDate: '2026-04-09T12:00:00.000Z',
   endDate: null,
   status: 'SCHEDULED',

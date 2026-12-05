@@ -380,9 +380,12 @@ as "Bowl Games", "NFL Playoffs") takes that name, and the sync that keeps events
 A Season's slate carries no name at all (#2442): the port's `SportEvent` is discriminated on
 `idKind`, and only an `EVENT` (a golf tournament, a Grand Prix weekend) carries the feed's own
 name. Every `ONE_EVENT` competition of a slate-read league is named by migration (044500, checked
-by a reference-data test). An `EVENT_PER_SLOT` event takes the provider's own name for its slot's
-games (a play's `name`, "NFL Week 5"); the one rule is `syncedEventName`. A slate whose games reach
-a competition with no name and carry no play name makes no event, and is skipped as
+by a reference-data test). An `EVENT_PER_SLOT` event of a WEEK slot stores no name at all (#2314):
+it is read as its league's name and its slot's week number (`eventNameOf`, sent as `weekName`), and
+screens and emails word it ("NFL Week 5") through the display strings, so no adapter builds a
+week's name and the feed's name for a week is never stored. Any other `EVENT_PER_SLOT` event takes
+its slot definition's proper name (a bowl's). The one rule is `syncedEventName`. A slate whose games
+reach a slot or competition with no name, and that is not a week, makes no event, and is skipped as
 `NO_EVENT_NAME`. The event a group's slots already have is the group's, whatever
 provider id it was linked by: an import finds it by its slots and never writes the slate's id onto
 it (#2338). Migration 036500 deleted the copies of a Season's provider id that earlier imports

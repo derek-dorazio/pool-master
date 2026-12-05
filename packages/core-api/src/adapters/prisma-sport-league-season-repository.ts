@@ -288,6 +288,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         definition: {
           select: {
             key: true,
+            name: true,
+            slotKind: true,
             matchFormat: true,
             weekNumber: true,
             providerMappings: {
@@ -307,6 +309,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         seasonSlotId: row.id,
         slotDefinitionId: row.sportLeagueCompetitionSlotId,
         key: row.definition.key,
+        slotKind: row.definition.slotKind,
+        slotName: row.definition.name,
         // A slot has one row other than NAME_PATTERN per provider mapping (the mappings' partial unique key).
         providerPlace: mappings.map(placeOfMappingRow).find((place) => place !== null) ?? null,
         // A Season slot has one link per provider mapping (the links' unique key).
