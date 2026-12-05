@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useState, type ReactNode } from 'react';
 import { Button, InlineError, Select } from '@/features/shared/ui';
 import { PREVIEW_EXTEND_MONTHS, previewExtendMonthsLabel } from './preview-extend-months';
@@ -51,7 +52,7 @@ export function ExtendGiftForm({
           ))}
         </Select>
         <Button data-testid={`${testId}-submit`} disabled={isPending} size="sm" type="submit" variant="secondary">
-          {isPending ? 'Extending...' : 'Extend'}
+          {isPending ? displayString('page.plans.extendGiftExtending') : displayString('page.plans.extendGiftExtend')}
         </Button>
       </div>
       {errorMessage ? <InlineError>{errorMessage}</InlineError> : null}

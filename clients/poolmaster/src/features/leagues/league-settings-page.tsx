@@ -6,7 +6,7 @@ import {
   formatDateDisplay,
   IconAvatar,
   LinkButton,
-  LOADING_TEXT,
+  loadingText,
   LockedSection,
   Notice,
   PageHeader,
@@ -89,7 +89,7 @@ export function LeagueSettingsPage() {
   // only that this plan leaves it out.
   const includedWith = (features: readonly PlanFeature[]) => {
     if (plansQuery.isPending) {
-      return LOADING_TEXT;
+      return loadingText();
     }
     const plan = plansQuery.data ? lowestPlanIncluding(plansQuery.data.plans, features) : null;
     return plan ? displayString('page.leagues.settingsIncludedWith', { plan: enumLabel('LeaguePlan', plan) }) : displayString('page.leagues.settingsNotIncluded');
@@ -194,7 +194,7 @@ export function LeagueSettingsPage() {
             name="Commissioners"
             testId="league-settings-commissioners"
             value={!members
-              ? <Text variant="meta">{LOADING_TEXT}</Text>
+              ? <Text variant="meta">{loadingText()}</Text>
               : commissionerNames.join(', ')}
           />
         </SectionRows>
@@ -228,13 +228,13 @@ export function LeagueSettingsPage() {
               layout="setting"
               name="Points"
               testId="league-settings-points-table"
-              value={profileNames.points ?? <Text variant="meta">{LOADING_TEXT}</Text>}
+              value={profileNames.points ?? <Text variant="meta">{loadingText()}</Text>}
             />
             <SectionRow
               layout="setting"
               name="Contests counted"
               testId="league-settings-contests-counted"
-              value={profileNames.championship ?? <Text variant="meta">{LOADING_TEXT}</Text>}
+              value={profileNames.championship ?? <Text variant="meta">{loadingText()}</Text>}
             />
             {hasPlanFeature(league, PlanFeature.RECORD_BOOK) ? (
               <SectionRow
@@ -276,7 +276,7 @@ export function LeagueSettingsPage() {
               testId="league-settings-event-emails-sport-leagues"
               value={sportLeaguesQuery.data
                 ? describeEventEmailSportLeagues(sportLeaguesQuery.data, league.mutedSportLeagueIds)
-                : <span className="text-muted-foreground">{sportLeaguesQuery.isError ? displayString('page.leagues.settingsUnavailable') : LOADING_TEXT}</span>}
+                : <span className="text-muted-foreground">{sportLeaguesQuery.isError ? displayString('page.leagues.settingsUnavailable') : loadingText()}</span>}
             />
             {hasWeeklyDigest(league) ? (
               <SectionRow

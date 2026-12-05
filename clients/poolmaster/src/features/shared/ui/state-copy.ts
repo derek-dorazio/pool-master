@@ -1,8 +1,15 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 /** What a loading spot says when it has nothing more specific to say. */
-export const LOADING_TEXT = "Loading...";
+export function loadingText(): string {
+  return displayString('page.shared.stateLoading');
+}
 
 /** What a failed read says when it has nothing more specific to say. */
-export const QUERY_ERROR_TEXT = "We couldn't load this right now.";
+export function queryErrorText(): string {
+  return displayString('page.shared.stateQueryError');
+}
 
 /** The button on every failed read that runs it again. */
-export const RETRY_LABEL = "Retry";
+export function defaultRetryLabel(): string {
+  return displayString('page.shared.stateRetry');
+}

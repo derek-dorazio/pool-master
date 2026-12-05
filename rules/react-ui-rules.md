@@ -519,10 +519,10 @@ accumulate.
 - Display formatting lives in one module, `features/shared/ui/format.ts`
   (exported from `@/features/shared/ui`), and nowhere else (#1587). It writes
   places (`formatOrdinal` "1st", `formatPlace` "T2"), whole numbers
-  (`formatNumber`), counts with their noun (`formatCount` "1,000 entries"),
-  cup points in tenths (`formatCupPoints`), US-dollar prices (`formatMoneyCents`),
+  (`formatNumber`), cup points in tenths (`formatCupPoints`), US-dollar prices (`formatMoneyCents`),
   a list a form box reads back (`formatNumberList`), and re-exports the date
-  formatters. Numbers follow the viewer's locale, `useDisplayPreferences().locale`
+  formatters. A count with its noun ("1,000 entries") is a display string with
+  `_one`/`_other` forms, given `count` and the formatted number as `n`. Numbers follow the viewer's locale, `useDisplayPreferences().locale`
   (en-US when they have none): a German viewer sees "1.000". A view function
   that writes a number takes the `locale` as an argument rather than fixing one.
   Golf to-par ("-36", "E") stays with the sport scoring definitions. The

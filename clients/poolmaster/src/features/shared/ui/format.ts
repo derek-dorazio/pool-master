@@ -6,9 +6,11 @@
  *
  * Numbers follow the viewer's locale, as dates already do: the `locale` on their display
  * preferences (`useDisplayPreferences().locale`), which is en-US when they haven't set one.
- * A UK viewer sees "1,000"; a German one "1.000". Places stay English ordinals ("1st",
- * "T2"), because the app is written in English.
+ * A UK viewer sees "1,000"; a German one "1.000". Places ("1st", "T2") and counted nouns
+ * read display strings, with the ordinal form chosen by the language's own ordinal rules.
  */
+import { displayString, SOURCE_LOCALE, type DisplayStringKey } from "@poolmaster/shared/display-strings";
+
 export {
   formatDateDisplay,
   formatDateTimeDisplay,
@@ -48,15 +50,6 @@ export function formatNumber(value: number, locale: string): string {
   return numberFormat("whole", locale).format(value);
 }
 
-/**
- * A count with its noun, the count in the viewer's locale: "1 entry", "1,000 entries". Screens use
- * this one; `pluralize` in `@poolmaster/shared/domain` is the locale-free twin for server text
- * such as emails and rules copy. Don't add a third.
- */
-export function formatCount(count: number, singular: string, locale: string, plural = `${singular}s`): string {
-  return `${formatNumber(count, locale)} ${count === 1 ? singular : plural}`;
-}
-
 /** Cup points arrive in tenths of a point: 6125 reads "612.5", 6000 reads "600". */
 export function formatCupPoints(tenths: number, locale: string): string {
   return numberFormat("tenths", locale).format(tenths / 10);
@@ -69,7 +62,7 @@ export function formatRating(rating: number, locale: string): string {
 
 /** Cup points with their noun: "1 point", "612.5 points". */
 export function formatCupPointsCount(tenths: number, locale: string): string {
-  return `${formatCupPoints(tenths, locale)} ${tenths === 10 ? "point" : "points"}`;
+  return displayString("page.shared.cupPoints", { count: tenths / 10, n: formatCupPoints(tenths, locale) }, locale);
 }
 
 /** A price in US cents, in the viewer's locale: "$10", "$12.50" (en-US), "US$10" (en-GB). */
@@ -95,14 +88,35 @@ export function formatOrList(items: readonly string[], locale?: string): string 
   return new Intl.ListFormat(locale, { style: "long", type: "disjunction" }).format(items);
 }
 
-/** A place as an ordinal: "1st", "2nd", "3rd", "11th", "22nd". */
-export function formatOrdinal(place: number): string {
-  const lastTwo = place % 100;
-  if (lastTwo >= 11 && lastTwo <= 13) {
-    return `${place}th`;
+/** The ordinal display string for each of a language's ordinal plural categories. */
+const ORDINAL_KEYS = {
+  zero: "page.shared.ordinalOther",
+  one: "page.shared.ordinalOne",
+  two: "page.shared.ordinalTwo",
+  few: "page.shared.ordinalFew",
+  many: "page.shared.ordinalOther",
+  other: "page.shared.ordinalOther",
+} as const satisfies Record<Intl.LDMLPluralRule, DisplayStringKey>;
+
+const ordinalRules = new Map<string, Intl.PluralRules>();
+
+/** One `Intl.PluralRules` per locale, for ordinals. */
+function ordinalRule(locale: string): Intl.PluralRules {
+  let rules = ordinalRules.get(locale);
+  if (!rules) {
+    rules = new Intl.PluralRules(locale, { type: "ordinal" });
+    ordinalRules.set(locale, rules);
   }
-  const suffix: Readonly<Record<number, string>> = { 1: "st", 2: "nd", 3: "rd" };
-  return `${place}${suffix[place % 10] ?? "th"}`;
+  return rules;
+}
+
+/**
+ * A place as an ordinal: "1st", "2nd", "3rd", "11th", "22nd". The viewer's language's ordinal
+ * rules (`Intl.PluralRules`) pick the form and the display strings give its words, as the
+ * emails do; the app's own language when no locale is given.
+ */
+export function formatOrdinal(place: number, locale?: string): string {
+  return displayString(ORDINAL_KEYS[ordinalRule(locale ?? SOURCE_LOCALE).select(place)], { n: place }, locale);
 }
 
 /** A ranked row's place as the server sends it: its number, and whether another row shares it. */
@@ -110,7 +124,7 @@ export type PlaceRow = { position: number; tied: boolean };
 
 /** A place as a sentence reads it: "6th", or "T2" for a shared 2nd. */
 export function formatPlace(row: PlaceRow): string {
-  return row.tied ? `T${row.position}` : formatOrdinal(row.position);
+  return row.tied ? displayString("page.shared.placeTied", { n: row.position }) : formatOrdinal(row.position);
 }
 
 /** An entry to give a short code on a board: its id and the name the code is made from. */

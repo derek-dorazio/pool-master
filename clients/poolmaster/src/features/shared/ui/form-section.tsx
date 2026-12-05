@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useId, type ReactNode } from "react";
 import { HelpTip } from "./help-tip";
 import { Heading } from "./heading";
@@ -40,11 +41,11 @@ export function FormSection({
           </span>
         ) : null}
         <Heading id={titleId} level={3} size="base" tone="inherit" variant="card">
-          {step !== undefined ? <span className="sr-only">{`Step ${String(step)}: `}</span> : null}
+          {step !== undefined ? <span className="sr-only">{displayString('page.shared.formSectionStep', { step: String(step) })}</span> : null}
           {title}
         </Heading>
         {help ? (
-          <HelpTip className="-my-2 shrink-0" label={`About ${title}`} testId={testId ? `${testId}-help` : "form-section-help"}>
+          <HelpTip className="-my-2 shrink-0" label={displayString('page.shared.aboutLabel', { label: title })} testId={testId ? `${testId}-help` : "form-section-help"}>
             {help}
           </HelpTip>
         ) : null}

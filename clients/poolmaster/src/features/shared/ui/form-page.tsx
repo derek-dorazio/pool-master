@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ReactNode, SubmitEventHandler } from "react";
 import { Notice } from "./notice";
 import { Button, LinkButton } from "./button";
@@ -59,7 +60,7 @@ export function FormPage({
         meta={meta}
         title={title}
         titleAside={help ? (
-          <HelpTip className="-my-2" label="How this form works" testId={testId ? `${testId}-help` : "form-page-help"}>
+          <HelpTip className="-my-2" label={displayString('page.shared.formHowThisForm')} testId={testId ? `${testId}-help` : "form-page-help"}>
             {help}
           </HelpTip>
         ) : null}
@@ -70,7 +71,7 @@ export function FormPage({
       <div className="flex flex-wrap items-center justify-end gap-3">
         {extraAction}
         <LinkButton isDisabled={isPending} to={cancelTo} variant="secondary">
-          Cancel
+          {displayString('page.shared.filterPopupCancel')}
         </LinkButton>
         <Button
           data-testid={submitTestId}

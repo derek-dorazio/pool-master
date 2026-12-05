@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { undoEmailChange } from "@/lib/api";
 import { extractErrorMessage, hasErrorCode, throwApiError } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
@@ -44,11 +45,11 @@ export function UndoEmailChangePage() {
   if (!token || hasErrorCode(undoMutation.error, "EMAIL_CHANGE_UNDO_LINK_INVALID")) {
     return (
       <StatusPage
-        body="Links to put an address back work once, for a short time."
+        body={displayString('page.auth.undoEmailChangeLinksToPut')}
         bodyTestId="undo-email-change-link-invalid"
         kind="expired"
         testId="undo-email-change-dead-link"
-        title="This link has expired"
+        title={displayString('page.auth.resetPasswordThisLinkHas')}
       />
     );
   }
@@ -58,14 +59,14 @@ export function UndoEmailChangePage() {
       <StatusPage
         action={(
           <LinkButton data-testid="undo-email-change-reset-password" to={FORGOT_PASSWORD_PATH}>
-            Set a new password
+            {displayString('page.auth.undoEmailChangeSetANew')}
           </LinkButton>
         )}
-        body="Everyone is signed out and the old password no longer works. Set a new one to sign in."
+        body={displayString('page.auth.undoEmailChangeEveryoneIsSigned')}
         bodyTestId="undo-email-change-done"
         kind="done"
         testId="undo-email-change-done-page"
-        title="Your email address is back"
+        title={displayString('page.auth.undoEmailChangeYourEmailAddress')}
       />
     );
   }
@@ -78,13 +79,13 @@ export function UndoEmailChangePage() {
           disabled={undoMutation.isPending}
           onClick={() => undoMutation.mutate(token)}
         >
-          {undoMutation.isPending ? "Putting it back..." : "Put my address back"}
+          {undoMutation.isPending ? displayString('page.auth.undoEmailChangePuttingItBack') : displayString('page.auth.undoEmailChangePutMyAddress')}
         </Button>
       )}
-      body="Everyone is signed out, you included, and you'll set a new password."
+      body={displayString('page.auth.undoEmailChangeEveryoneIsSigned2')}
       kind="confirm"
       testId="undo-email-change-confirm"
-      title="Put your email address back"
+      title={displayString('page.auth.undoEmailChangePutYourEmail')}
     >
       {undoMutation.isError ? (
         <Notice data-testid="undo-email-change-error" tone="danger">

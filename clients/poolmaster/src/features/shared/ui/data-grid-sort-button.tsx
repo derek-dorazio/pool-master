@@ -1,9 +1,12 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { SortDirection } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import type { ReactNode } from "react";
 import { cn } from "./class-names";
 
-const SORTED_WORDS: Record<SortDirection, string> = { asc: "sorted ascending", desc: "sorted descending" };
+function sortedWords(direction: SortDirection): string {
+  return direction === "asc" ? displayString('page.shared.sortedAscending') : displayString('page.shared.sortedDescending');
+}
 
 /**
  * A column's name in its header, as the button that sorts by it: ascending, then descending, then
@@ -47,7 +50,7 @@ export function DataGridSortButton({
   const name = (
     <>
       <span>{children}</span>
-      <span className="sr-only">{direction ? `, ${SORTED_WORDS[direction]}` : ""}</span>
+      <span className="sr-only">{direction ? `, ${sortedWords(direction)}` : ""}</span>
     </>
   );
   if (!info) {

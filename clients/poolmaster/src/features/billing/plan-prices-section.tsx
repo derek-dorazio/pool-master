@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { LeaguePlan } from '@poolmaster/shared/domain';
 import { useMemo, useState } from 'react';
 import { DataGrid, QueryState, SectionCard, useDisplayPreferences } from '@/features/shared/ui';
@@ -24,17 +25,17 @@ export function PlanPricesSection() {
   const openRow = rows.find((row) => row.plan === openPlan);
 
   return (
-    <SectionCard padded testId="root-admin-plan-prices" title="Plan prices">
+    <SectionCard padded testId="root-admin-plan-prices" title={displayString('page.billing.planPricesPlanPrices')}>
       <QueryState
-        error={extractErrorMessage(billingQuery.error, { fallback: 'We could not load the plan prices right now.' })}
-        loading="Loading plan prices..."
+        error={extractErrorMessage(billingQuery.error, { fallback: displayString('page.billing.planPricesWeCouldNot') })}
+        loading={displayString('page.billing.planPricesLoadingPlanPrices')}
         query={billingQuery}
         testId="root-admin-plan-prices-state"
       >
         {() => (
           <QueryState
-            error={extractErrorMessage(plansQuery.error, { fallback: 'We could not load the plans\' entries right now.' })}
-            loading="Loading plans..."
+            error={extractErrorMessage(plansQuery.error, { fallback: displayString('page.billing.planPricesWeCouldNot2') })}
+            loading={displayString('page.billing.planPricesLoadingPlans')}
             query={plansQuery}
             testId="root-admin-plan-prices-plans-state"
           >
@@ -42,7 +43,7 @@ export function PlanPricesSection() {
               <DataGrid
                 columns={columns}
                 data={rows}
-                emptyMessage="No plans."
+                emptyMessage={displayString('page.billing.planPricesNoPlans')}
                 filterTestIdPrefix="root-admin-plan-prices-filter"
                 getRowId={(row) => row.plan}
                 openRowDialog={(row) => setOpenPlan(row.plan)}

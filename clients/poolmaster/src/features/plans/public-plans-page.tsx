@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo } from 'react';
 import { PlanFeatureGroup } from '@poolmaster/shared/domain';
 import { useAuth } from '@/features/auth/auth-context';
@@ -63,9 +64,9 @@ export function PublicPlansPage() {
   }, [logger, plansQuery.error, plansQuery.isError]);
 
   const action = (testId: string) => auth.isAuthenticated ? (
-    <LinkButton data-testid={testId} to={choosePlanPath}>Choose for a league</LinkButton>
+    <LinkButton data-testid={testId} to={choosePlanPath}>{displayString('page.plans.publicPlansChooseForA')}</LinkButton>
   ) : (
-    <LinkButton data-testid={testId} state={{ authMode: 'register' }} to="/">Start free</LinkButton>
+    <LinkButton data-testid={testId} state={{ authMode: 'register' }} to="/">{displayString('page.plans.publicPlansStartFree')}</LinkButton>
   );
 
   const offer = plansQuery.data ? previewOffer(plansQuery.data, locale) : null;
@@ -76,13 +77,13 @@ export function PublicPlansPage() {
         actions={action('public-plans-start')}
         meta={offer ? `${offer} · ${EVERY_PLAN}` : EVERY_PLAN}
         testId="public-plans-header"
-        title="Plans"
+        title={displayString('page.plans.publicPlansPlans')}
       />
 
       {plansQuery.isLoading ? (
-        <LoadingState body="Loading the plans..." />
+        <LoadingState body={displayString('page.plans.leaguePlanLoadingThePlans')} />
       ) : plansQuery.isError || !plansQuery.data ? (
-        <ErrorState body="We couldn't load the plans." onRetry={() => void plansQuery.refetch()} />
+        <ErrorState body={displayString('page.plans.leaguePlanWeCouldnT2')} onRetry={() => void plansQuery.refetch()} />
       ) : (
         <>
           <PlanCards
@@ -90,21 +91,21 @@ export function PublicPlansPage() {
             featureGroups={plansQuery.data.featureGroups}
             plans={plansQuery.data.plans}
             renderAction={(plan) => plansQuery.data.plans.find((each) => each.plan === plan)?.commissionerSelectable === false ? (
-              <Chip className="self-start" data-testid={`public-plans-card-${plan}-coming-soon`}>Coming soon</Chip>
+              <Chip className="self-start" data-testid={`public-plans-card-${plan}-coming-soon`}>{displayString('page.plans.leaguePlanComingSoon')}</Chip>
             ) : action(`public-plans-card-${plan}-start`)}
           />
-          <SectionCard testId="public-plans-compare" title="Compare plans">
+          <SectionCard testId="public-plans-compare" title={displayString('page.plans.leaguePlanComparePlans')}>
             <PlanComparisonTable featureGroups={plansQuery.data.featureGroups} highlightedPlan={plansQuery.data.previewPlan} initiallyFolded={[PlanFeatureGroup.EMAILS]} plans={plansQuery.data.plans} />
           </SectionCard>
         </>
       )}
 
-      <SectionCard testId="public-plans-questions" title="Questions">
+      <SectionCard testId="public-plans-questions" title={displayString('page.plans.publicPlansQuestions')}>
         <FaqList items={QUESTIONS} testId="public-plans-question" />
       </SectionCard>
 
       {auth.isAuthenticated ? null : (
-        <LandingSection testId="public-plans-cta" title="Start your league today">
+        <LandingSection testId="public-plans-cta" title={displayString('page.plans.publicPlansStartYourLeague')}>
           {action('public-plans-start-footer')}
         </LandingSection>
       )}

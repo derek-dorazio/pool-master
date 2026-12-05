@@ -48,7 +48,6 @@ export {
 } from "./date-time-format";
 export { DisplayPreferencesContext, useDisplayPreferences } from "./display-preferences";
 export {
-  formatCount,
   formatCupPoints,
   formatCupPointsCount,
   formatRating,
@@ -92,7 +91,7 @@ export { ServerErrorBar } from "./server-error";
 export { Switch, type SwitchProps } from "./switch";
 export { EmptyState, ErrorState, InlineError, LoadingState, QueryState } from "./state";
 export { refetchFailed } from "./refetch-failed";
-export { LOADING_TEXT, QUERY_ERROR_TEXT, RETRY_LABEL } from "./state-copy";
+export { defaultRetryLabel, loadingText, queryErrorText } from "./state-copy";
 export { ProgressIndicator } from "./progress";
 export {
   SegmentedControl,

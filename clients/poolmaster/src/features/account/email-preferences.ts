@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import type { EmailPreferencesResponse } from '@poolmaster/shared/dto';
 import { OptionalEmailCategory } from '@poolmaster/shared/domain';
@@ -13,19 +14,29 @@ import { SELF_USER_ID } from './user-routing';
  */
 export const EMAIL_CATEGORY_COPY: Record<OptionalEmailCategory, { description: string }> = {
   [OptionalEmailCategory.COMMISSIONER_UPDATES]: {
-    description: 'For commissioners: new members, pending invitations, upcoming events to set up contests for, and settling up.',
+    get description() {
+      return displayString('page.account.emailCategoryCommissionerUpdatesDescription');
+    },
   },
   [OptionalEmailCategory.CONTEST_UPDATES]: {
-    description: 'New contests, entry reminders before picks close, and changes to your picks.',
+    get description() {
+      return displayString('page.account.emailCategoryContestUpdatesDescription');
+    },
   },
   [OptionalEmailCategory.LIVE_STANDINGS]: {
-    description: 'When a contest goes live, and the standings while it runs.',
+    get description() {
+      return displayString('page.account.emailCategoryLiveStandingsDescription');
+    },
   },
   [OptionalEmailCategory.RESULTS]: {
-    description: 'Final standings and winners when a contest ends.',
+    get description() {
+      return displayString('page.account.emailCategoryResultsDescription');
+    },
   },
   [OptionalEmailCategory.RECEIPTS]: {
-    description: 'A copy of your picks each time you submit them.',
+    get description() {
+      return displayString('page.account.emailCategoryReceiptsDescription');
+    },
   },
 };
 

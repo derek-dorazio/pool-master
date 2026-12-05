@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import * as Dialog from "@radix-ui/react-dialog";
 import { X } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode } from "react";
@@ -35,7 +36,7 @@ const modalSizeClassNames = {
 export function Modal({
   children,
   className,
-  closeLabel = "Close modal",
+  closeLabel = displayString('page.shared.modalClose'),
   contentClassName,
   description,
   descriptionId,

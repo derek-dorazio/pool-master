@@ -1,19 +1,34 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { AuthProvider, type EmailSuppressionReason } from '@poolmaster/shared/domain';
 
-/** How the account header names the sign-in method, as a whole sentence. Page sentences, which move to the display strings later (#1962). */
+/** How the account header names the sign-in method, as a whole sentence. */
 export const SIGN_IN_METHOD_SENTENCES: Record<AuthProvider, string> = {
-  [AuthProvider.EMAIL]: 'Signs in with email',
-  [AuthProvider.GOOGLE]: 'Signs in with Google',
-  [AuthProvider.APPLE]: 'Signs in with Apple',
+  get [AuthProvider.EMAIL]() {
+    return displayString('page.account.signInMethodEmail');
+  },
+  get [AuthProvider.GOOGLE]() {
+    return displayString('page.account.signInMethodGoogle');
+  },
+  get [AuthProvider.APPLE]() {
+    return displayString('page.account.signInMethodApple');
+  },
 };
 
 /** What a choice left to the device reads as, for the clock, the locale and the theme. */
-export const MATCH_MY_DEVICE = 'Match my device';
+export function matchMyDevice(): string {
+  return displayString('page.account.matchMyDevice');
+}
 
 export const EMAIL_SUPPRESSION_MESSAGES: Record<EmailSuppressionReason, string> = {
-  BOUNCE: 'Email to your address bounced, so we have stopped emailing you. Change your email under Profile to start again.',
-  COMPLAINT: 'An email from us was marked as spam, so we have stopped emailing you. Change your email under Profile to start again.',
+  get BOUNCE() {
+    return displayString('page.account.suppressionBounce');
+  },
+  get COMPLAINT() {
+    return displayString('page.account.suppressionComplaint');
+  },
 };
 
 /** The fallback for an account action the server refused without saying why. */
-export const ACCOUNT_ACTION_ERROR = 'We could not complete that account action. Please try again.';
+export function accountActionError(): string {
+  return displayString('page.account.accountActionError');
+}

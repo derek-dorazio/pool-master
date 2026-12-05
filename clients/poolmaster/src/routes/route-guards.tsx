@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useState } from 'react';
 import { Navigate, Outlet, useLocation, useParams } from 'react-router';
 import { useAuth } from '@/features/auth/auth-context';
@@ -71,7 +72,7 @@ export function MemberRouteGuard() {
 
   if (auth.isLoading) {
     return (
-      <LoadingState body={`Loading your ${PRODUCT_NAME} session...`} testId="member-route-loading" />
+      <LoadingState body={displayString('page.shared.routeLoadingSession', { product: PRODUCT_NAME })} testId="member-route-loading" />
     );
   }
 
@@ -150,7 +151,7 @@ export function CommissionerRouteGuard() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const location = useLocation();
   const { query, viewer } = useLeagueContext(leagueCode);
-  const leagueContext = useLeagueContextGuard(query, { loadingBody: 'Loading Commissioner tools...' });
+  const leagueContext = useLeagueContextGuard(query, { loadingBody: displayString('page.shared.routeGuardsLoadingCommissionerTools') });
   const isReady = leagueContext.state === 'ready';
   const isAllowed = viewer.isCommissioner || viewer.isRootAdmin;
   const logger = useMemo(() => getLogger().child({

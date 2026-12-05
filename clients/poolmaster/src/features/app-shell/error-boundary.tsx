@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ErrorInfo, ReactNode } from 'react';
 import { Component } from 'react';
 import { Button, StatusPage } from '@/features/shared/ui';
@@ -45,13 +46,13 @@ export class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundarySt
         <StatusPage
           action={(
             <Button onClick={this.handleReload} type="button">
-              Reload
+              {displayString('page.appShell.errorBoundaryReload')}
             </Button>
           )}
-          body="Reload to try again."
+          body={displayString('page.appShell.errorBoundaryReloadToTry')}
           kind="error"
           testId="error-boundary"
-          title="Something went wrong"
+          title={displayString('page.appShell.errorBoundarySomethingWentWrong')}
         />
       );
     }
