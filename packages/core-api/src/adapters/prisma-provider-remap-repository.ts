@@ -30,6 +30,11 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
     return this.findMappingWhere({ providerLeagueId, sportLeagueId });
   }
 
+  async findMappedProviderLeagueIds(sportLeagueId: string): Promise<string[]> {
+    const rows = await this.prisma.sportLeagueProviderMapping.findMany({ where: { sportLeagueId }, select: { providerLeagueId: true } });
+    return rows.map((row) => row.providerLeagueId);
+  }
+
   async findLatestRemapStatus(sportLeagueId: string, providerLeagueId: string): Promise<BackgroundJobStatus | null> {
     const mapping = await this.prisma.sportLeagueProviderMapping.findFirst({ where: { sportLeagueId, providerLeagueId }, select: { id: true } });
     if (mapping === null) return null;

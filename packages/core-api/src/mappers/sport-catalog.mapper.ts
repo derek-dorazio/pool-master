@@ -138,7 +138,7 @@ export function mapSportLeagueIssueToDto(issue: SportLeagueIssue): SportLeagueIs
 
 /** A provider league a sport league may sync from (#2064). */
 export function mapSyncableProviderLeagueToDto(league: SyncableProviderLeague): SyncableProviderLeagueDto {
-  return { providerLeagueId: league.providerLeagueId, providerLeagueName: league.providerLeagueName, providerName: league.providerName };
+  return { providerLeagueId: league.providerLeagueId, providerLeagueName: league.providerLeagueName, providerName: league.providerName, remapTarget: league.remapTarget };
 }
 
 export function mapSportLeagueSyncToDto(sync: SportLeagueSync): SportLeagueSyncDto {

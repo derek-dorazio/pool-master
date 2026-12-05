@@ -10457,6 +10457,8 @@ export interface components {
             providerLeagueName: string;
             /** @description Its provider's name. */
             providerName: string;
+            /** @description Whether Run re-mapping (`queueProviderRemap`) may target it: the sport league syncs from another provider league and is already mapped to this one. False for the one it syncs from, for every one when it syncs from none, and for one it has no mapping to (a new provider's mapping comes with the migration that adds it); the re-map refuses those. */
+            remapTarget: boolean;
         };
         /** @description The provider leagues a sport league may sync from: each plays its sport, and it and its provider are switched on and running. */
         SyncableProviderLeagueListResponse: {
@@ -10471,6 +10473,8 @@ export interface components {
                 providerLeagueName: string;
                 /** @description Its provider's name. */
                 providerName: string;
+                /** @description Whether Run re-mapping (`queueProviderRemap`) may target it: the sport league syncs from another provider league and is already mapped to this one. False for the one it syncs from, for every one when it syncs from none, and for one it has no mapping to (a new provider's mapping comes with the migration that adds it); the re-map refuses those. */
+                remapTarget: boolean;
             }[];
         };
         /** @description One event on the League page's Events grid. */

@@ -102,6 +102,11 @@ export interface SyncableProviderLeague {
   providerLeagueId: string;
   providerLeagueName: string;
   providerName: string;
+  /**
+   * Whether Run re-mapping may target it (#2032): the league syncs from another provider league
+   * and is already mapped to this one. A new provider's mapping comes with the migration that adds it.
+   */
+  remapTarget: boolean;
 }
 
 export interface SportLeagueServiceDeps {
@@ -123,8 +128,8 @@ export interface SportLeagueServiceDeps {
   platformRatingProfiles: Pick<PlatformRatingProfileRepository, 'exists'>;
   /** The open ERROR findings that hold a provider switch back (#2032). */
   findings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
-  /** The re-map onto the provider league a switch waits to have finished (#2032). */
-  remapRuns: Pick<ProviderRemapRepository, 'findLatestRemapStatus'>;
+  /** The re-map onto the provider league a switch waits to have finished, and the provider leagues a re-map may target (#2032). */
+  remapRuns: Pick<ProviderRemapRepository, 'findLatestRemapStatus' | 'findMappedProviderLeagueIds'>;
   now?: () => Date;
   logger?: FastifyBaseLogger;
 }
@@ -352,8 +357,8 @@ export class SportLeagueService {
 
   /**
    * The provider leagues a sport league may sync from (#2064): those the write would accept, each
-   * with its provider's name, by provider then league name. 404 SPORT_LEAGUE_NOT_FOUND for an
-   * unknown sport league.
+   * with its provider's name and whether a re-map may target it, by provider then league name.
+   * 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league.
    */
   async listSyncableProviderLeagues(sportLeagueId: string): Promise<SyncableProviderLeague[]> {
     const sportLeague = await this.deps.sportLeagues.findById(sportLeagueId);
@@ -361,9 +366,17 @@ export class SportLeagueService {
       throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     }
     const sport = (await this.deps.sports.findById(sportLeague.sportId))?.sport ?? null;
+    const selectedId = sportLeague.selectedProviderMapping?.providerLeagueId ?? null;
+    // An unsynced league has nothing to switch from, so it re-maps onto none (PROVIDER_REMAP_NOT_A_SWITCH).
+    const mapped = new Set(selectedId === null ? [] : await this.deps.remapRuns.findMappedProviderLeagueIds(sportLeague.id));
     return this.deps.providers.allLeagues()
       .filter((found) => this.syncRefusal(sport, found) === null)
-      .map(({ provider, league }) => ({ providerLeagueId: league.id, providerLeagueName: league.name, providerName: provider.name }))
+      .map(({ provider, league }) => ({
+        providerLeagueId: league.id,
+        providerLeagueName: league.name,
+        providerName: provider.name,
+        remapTarget: league.id !== selectedId && mapped.has(league.id),
+      }))
       .sort((left, right) => left.providerName.localeCompare(right.providerName) || left.providerLeagueName.localeCompare(right.providerLeagueName));
   }
 

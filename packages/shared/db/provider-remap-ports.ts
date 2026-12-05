@@ -96,6 +96,8 @@ export interface ProviderRemapRepository {
   findMapping(sportLeagueId: string, mappingId: string): Promise<RemapProviderMapping | null>;
   /** A sport league's mapping to a provider league; null when it has none to that one. */
   findMappingOfProviderLeague(sportLeagueId: string, providerLeagueId: string): Promise<RemapProviderMapping | null>;
+  /** The provider leagues a sport league is mapped to, by id: the only ones a re-map may target. One read. */
+  findMappedProviderLeagueIds(sportLeagueId: string): Promise<string[]>;
   /**
    * The status of the league's newest re-map onto its mapping to the provider league (#2032), which
    * a switch waits on; null when none was queued, or the league is not mapped to it.

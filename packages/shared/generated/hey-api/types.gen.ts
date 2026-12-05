@@ -8201,6 +8201,10 @@ export type SyncableProviderLeagueDto = {
      * Its provider's name.
      */
     providerName: string;
+    /**
+     * Whether Run re-mapping (`queueProviderRemap`) may target it: the sport league syncs from another provider league and is already mapped to this one. False for the one it syncs from, for every one when it syncs from none, and for one it has no mapping to (a new provider's mapping comes with the migration that adds it); the re-map refuses those.
+     */
+    remapTarget: boolean;
 };
 
 /**
@@ -8223,6 +8227,10 @@ export type SyncableProviderLeagueListResponse = {
          * Its provider's name.
          */
         providerName: string;
+        /**
+         * Whether Run re-mapping (`queueProviderRemap`) may target it: the sport league syncs from another provider league and is already mapped to this one. False for the one it syncs from, for every one when it syncs from none, and for one it has no mapping to (a new provider's mapping comes with the migration that adds it); the re-map refuses those.
+         */
+        remapTarget: boolean;
     }>;
 };
 
