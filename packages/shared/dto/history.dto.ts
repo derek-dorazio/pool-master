@@ -220,7 +220,45 @@ export const PerpetualTrophyListResponseSchema = z.object({
 }).describe('The league\'s perpetual trophies.');
 export type PerpetualTrophyListResponse = z.infer<typeof PerpetualTrophyListResponseSchema>;
 
+const RecurringContestFinishDtoSchema = z.object({
+  contestId: z.uuid().describe('The contest the squad finished in.'),
+  place: z.number().int().min(1).describe('The squad\'s place from its best entry, 1 best.'),
+  tied: z.boolean().describe('Whether another squad shares this place.'),
+  rankedEntryCount: z.number().int().min(0).describe('Entries ranked in the contest.'),
+}).describe('A squad\'s finish in one Season\'s contest of a recurring contest.');
+
+const RecurringContestSeasonDtoSchema = z.object({
+  seasonId: z.uuid(),
+  seasonName: z.string().describe('The Season\'s name, such as "2025-26".'),
+  year: z.number().int().describe('The Season\'s championship year.'),
+  finishes: z.array(RecurringContestFinishDtoSchema).describe('The squad\'s finish in each of the Season\'s contests of it, usually one; empty when the squad did not play.'),
+}).describe('One Season the league ran a recurring contest, and how the squad did.');
+
+const RecurringContestHistoryDtoSchema = z.object({
+  templateId: z.uuid().describe('The contest setup (template): with `slotDefinitionIds`, the recurring contest\'s key, the same as its perpetual trophy\'s.'),
+  slotDefinitionIds: z.array(z.uuid()).describe('For a ONE_SLOT setup, the slot definitions its contests cover; empty for one keyed by its template alone.'),
+  name: z.string().describe('Its name, as its perpetual trophy is named, such as "Masters Tiered: 1 golfer per tier".'),
+  contestType: z.enum(ContestType),
+  seasons: z.array(RecurringContestSeasonDtoSchema).describe('Every Season the league ran it, newest first; a Season it did not run is left out.'),
+}).describe('A contest the league runs Season after Season, with a squad\'s place in each.');
+
+const RecurringSportLeagueDtoSchema = z.object({
+  sportLeagueId: z.uuid(),
+  sportLeagueName: z.string(),
+  recurringContests: z.array(RecurringContestHistoryDtoSchema).describe('Its recurring contests with finishes, in name order.'),
+}).describe('A sport league the league runs recurring contests in.');
+export type RecurringSportLeagueDto = z.infer<typeof RecurringSportLeagueDtoSchema>;
+
+export const SquadRecurringContestsResponseSchema = z.object({
+  sportLeagues: z.array(RecurringSportLeagueDtoSchema).describe('In sport league name order; only those with a recurring contest that has finishes.'),
+}).describe('A squad\'s history in each recurring contest, by sport league.');
+
 registerSchema('ListContestResultsQuery', ListContestResultsQuerySchema);
+registerSchema('RecurringContestFinishDto', RecurringContestFinishDtoSchema);
+registerSchema('RecurringContestSeasonDto', RecurringContestSeasonDtoSchema);
+registerSchema('RecurringContestHistoryDto', RecurringContestHistoryDtoSchema);
+registerSchema('RecurringSportLeagueDto', RecurringSportLeagueDtoSchema);
+registerSchema('SquadRecurringContestsResponse', SquadRecurringContestsResponseSchema);
 registerSchema('ContestResultSquadFinishDto', ContestResultSquadFinishDtoSchema);
 registerSchema('ContestResultSummaryDto', ContestResultSummaryDtoSchema);
 registerSchema('ContestResultListResponse', ContestResultListResponseSchema);

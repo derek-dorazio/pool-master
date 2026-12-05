@@ -104,11 +104,23 @@ describe('history handlers', () => {
   const thisYear = 2026;
   // A year is over once the league closed it (#2021); 2001 is long closed.
   const squadYear = (year: number) => ({ squad: { id: 's1' }, year, isOver: year < thisYear, championship: null, cups: [] });
+  const recurringSportLeague = {
+    sportLeagueId: 'pga',
+    sportLeagueName: 'PGA Tour',
+    recurringContests: [{
+      templateId: 'masters-tiered',
+      slotDefinitionIds: ['masters'],
+      name: 'Masters Tiered',
+      contestType: 'TIERED',
+      seasons: [{ seasonId: 'season-2026', seasonName: '2026', year: 2026, finishes: [{ contestId: 'contest-1', squadId: 's1', place: 2, tied: true, rankedEntryCount: 9 }] }],
+    }],
+  };
   const service = {
     getPerpetualTrophies: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     getRecords: jest.fn((..._args: unknown[]) => Promise.resolve([])),
     getSquadHistory: jest.fn((..._args: unknown[]) => Promise.resolve({ squad: { id: 's1' }, medals: [], trophies: [], years: [squadYear(thisYear), squadYear(2001)] })),
     getSquadYear: jest.fn((..._args: unknown[]) => Promise.resolve({ ...squadYear(thisYear), cups: [{ view: cupView, contestsCounted: 1, standing: null }] })),
+    getSquadRecurringContests: jest.fn((..._args: unknown[]) => Promise.resolve([recurringSportLeague])),
     getSummary: jest.fn((..._args: unknown[]) => Promise.resolve({ tiles: [], years: [] })),
     listYearContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
   };
@@ -170,8 +182,26 @@ describe('history handlers', () => {
     expect((history.body as { squadHistory: { years: unknown[] } }).squadHistory.years).toHaveLength(2);
   });
 
+  it('answers a squad\'s recurring contests by sport league, each Season with its finishes', async () => {
+    const answer = await callHandler(handlers.getSquadRecurringContests, stubRequest({ params: { id: 'league-1', squadId: 's1' } }));
+
+    expect(service.getSquadRecurringContests).toHaveBeenCalledWith('league-1', 's1');
+    expect(answer.body).toEqual({ sportLeagues: [{
+      sportLeagueId: 'pga',
+      sportLeagueName: 'PGA Tour',
+      recurringContests: [{
+        templateId: 'masters-tiered',
+        slotDefinitionIds: ['masters'],
+        name: 'Masters Tiered',
+        contestType: 'TIERED',
+        seasons: [{ seasonId: 'season-2026', seasonName: '2026', year: 2026, finishes: [{ contestId: 'contest-1', place: 2, tied: true, rankedEntryCount: 9 }] }],
+      }],
+    }] });
+  });
+
   it.each([
     ['getSquadHistory', 'getSquadHistory'],
+    ['getSquadRecurringContests', 'getSquadRecurringContests'],
     ['getSquadYear', 'getSquadYear'],
     ['listContestResults', 'listYearContests'],
   ] as const)('%s answers a squad that is not in the league with 404 SQUAD_NOT_FOUND and passes anything else on', async (handler, method) => {

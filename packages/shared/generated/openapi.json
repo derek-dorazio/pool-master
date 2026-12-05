@@ -82313,6 +82313,504 @@
         "additionalProperties": false,
         "description": "Which year's contests to list, for which squad or matrix cell, and whose finish each carries."
       },
+      "RecurringContestFinishDto": {
+        "type": "object",
+        "properties": {
+          "contestId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The contest the squad finished in."
+          },
+          "place": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "The squad's place from its best entry, 1 best."
+          },
+          "tied": {
+            "type": "boolean",
+            "description": "Whether another squad shares this place."
+          },
+          "rankedEntryCount": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991,
+            "description": "Entries ranked in the contest."
+          }
+        },
+        "required": [
+          "contestId",
+          "place",
+          "tied",
+          "rankedEntryCount"
+        ],
+        "additionalProperties": false,
+        "description": "A squad's finish in one Season's contest of a recurring contest."
+      },
+      "RecurringContestSeasonDto": {
+        "type": "object",
+        "properties": {
+          "seasonId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "seasonName": {
+            "type": "string",
+            "description": "The Season's name, such as \"2025-26\"."
+          },
+          "year": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The Season's championship year."
+          },
+          "finishes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contestId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The contest the squad finished in."
+                },
+                "place": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "The squad's place from its best entry, 1 best."
+                },
+                "tied": {
+                  "type": "boolean",
+                  "description": "Whether another squad shares this place."
+                },
+                "rankedEntryCount": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "Entries ranked in the contest."
+                }
+              },
+              "required": [
+                "contestId",
+                "place",
+                "tied",
+                "rankedEntryCount"
+              ],
+              "additionalProperties": false,
+              "description": "A squad's finish in one Season's contest of a recurring contest."
+            },
+            "description": "The squad's finish in each of the Season's contests of it, usually one; empty when the squad did not play."
+          }
+        },
+        "required": [
+          "seasonId",
+          "seasonName",
+          "year",
+          "finishes"
+        ],
+        "additionalProperties": false,
+        "description": "One Season the league ran a recurring contest, and how the squad did."
+      },
+      "RecurringContestHistoryDto": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The contest setup (template): with `slotDefinitionIds`, the recurring contest's key, the same as its perpetual trophy's."
+          },
+          "slotDefinitionIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "For a ONE_SLOT setup, the slot definitions its contests cover; empty for one keyed by its template alone."
+          },
+          "name": {
+            "type": "string",
+            "description": "Its name, as its perpetual trophy is named, such as \"Masters Tiered: 1 golfer per tier\"."
+          },
+          "contestType": {
+            "type": "string",
+            "enum": [
+              "TIERED",
+              "BUDGET_PICK",
+              "RANDOM_DRAW",
+              "PICK_EM",
+              "BRACKET",
+              "SURVIVOR",
+              "SQUARES",
+              "CLUTCH_CARD"
+            ]
+          },
+          "seasons": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "seasonId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "seasonName": {
+                  "type": "string",
+                  "description": "The Season's name, such as \"2025-26\"."
+                },
+                "year": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "The Season's championship year."
+                },
+                "finishes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "contestId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The contest the squad finished in."
+                      },
+                      "place": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "The squad's place from its best entry, 1 best."
+                      },
+                      "tied": {
+                        "type": "boolean",
+                        "description": "Whether another squad shares this place."
+                      },
+                      "rankedEntryCount": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Entries ranked in the contest."
+                      }
+                    },
+                    "required": [
+                      "contestId",
+                      "place",
+                      "tied",
+                      "rankedEntryCount"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A squad's finish in one Season's contest of a recurring contest."
+                  },
+                  "description": "The squad's finish in each of the Season's contests of it, usually one; empty when the squad did not play."
+                }
+              },
+              "required": [
+                "seasonId",
+                "seasonName",
+                "year",
+                "finishes"
+              ],
+              "additionalProperties": false,
+              "description": "One Season the league ran a recurring contest, and how the squad did."
+            },
+            "description": "Every Season the league ran it, newest first; a Season it did not run is left out."
+          }
+        },
+        "required": [
+          "templateId",
+          "slotDefinitionIds",
+          "name",
+          "contestType",
+          "seasons"
+        ],
+        "additionalProperties": false,
+        "description": "A contest the league runs Season after Season, with a squad's place in each."
+      },
+      "RecurringSportLeagueDto": {
+        "type": "object",
+        "properties": {
+          "sportLeagueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "sportLeagueName": {
+            "type": "string"
+          },
+          "recurringContests": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "templateId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The contest setup (template): with `slotDefinitionIds`, the recurring contest's key, the same as its perpetual trophy's."
+                },
+                "slotDefinitionIds": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "description": "For a ONE_SLOT setup, the slot definitions its contests cover; empty for one keyed by its template alone."
+                },
+                "name": {
+                  "type": "string",
+                  "description": "Its name, as its perpetual trophy is named, such as \"Masters Tiered: 1 golfer per tier\"."
+                },
+                "contestType": {
+                  "type": "string",
+                  "enum": [
+                    "TIERED",
+                    "BUDGET_PICK",
+                    "RANDOM_DRAW",
+                    "PICK_EM",
+                    "BRACKET",
+                    "SURVIVOR",
+                    "SQUARES",
+                    "CLUTCH_CARD"
+                  ]
+                },
+                "seasons": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "seasonId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "seasonName": {
+                        "type": "string",
+                        "description": "The Season's name, such as \"2025-26\"."
+                      },
+                      "year": {
+                        "type": "integer",
+                        "minimum": -9007199254740991,
+                        "maximum": 9007199254740991,
+                        "description": "The Season's championship year."
+                      },
+                      "finishes": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "contestId": {
+                              "type": "string",
+                              "format": "uuid",
+                              "description": "The contest the squad finished in."
+                            },
+                            "place": {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 9007199254740991,
+                              "description": "The squad's place from its best entry, 1 best."
+                            },
+                            "tied": {
+                              "type": "boolean",
+                              "description": "Whether another squad shares this place."
+                            },
+                            "rankedEntryCount": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 9007199254740991,
+                              "description": "Entries ranked in the contest."
+                            }
+                          },
+                          "required": [
+                            "contestId",
+                            "place",
+                            "tied",
+                            "rankedEntryCount"
+                          ],
+                          "additionalProperties": false,
+                          "description": "A squad's finish in one Season's contest of a recurring contest."
+                        },
+                        "description": "The squad's finish in each of the Season's contests of it, usually one; empty when the squad did not play."
+                      }
+                    },
+                    "required": [
+                      "seasonId",
+                      "seasonName",
+                      "year",
+                      "finishes"
+                    ],
+                    "additionalProperties": false,
+                    "description": "One Season the league ran a recurring contest, and how the squad did."
+                  },
+                  "description": "Every Season the league ran it, newest first; a Season it did not run is left out."
+                }
+              },
+              "required": [
+                "templateId",
+                "slotDefinitionIds",
+                "name",
+                "contestType",
+                "seasons"
+              ],
+              "additionalProperties": false,
+              "description": "A contest the league runs Season after Season, with a squad's place in each."
+            },
+            "description": "Its recurring contests with finishes, in name order."
+          }
+        },
+        "required": [
+          "sportLeagueId",
+          "sportLeagueName",
+          "recurringContests"
+        ],
+        "additionalProperties": false,
+        "description": "A sport league the league runs recurring contests in."
+      },
+      "SquadRecurringContestsResponse": {
+        "type": "object",
+        "properties": {
+          "sportLeagues": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "sportLeagueId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "sportLeagueName": {
+                  "type": "string"
+                },
+                "recurringContests": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "templateId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The contest setup (template): with `slotDefinitionIds`, the recurring contest's key, the same as its perpetual trophy's."
+                      },
+                      "slotDefinitionIds": {
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        "description": "For a ONE_SLOT setup, the slot definitions its contests cover; empty for one keyed by its template alone."
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "Its name, as its perpetual trophy is named, such as \"Masters Tiered: 1 golfer per tier\"."
+                      },
+                      "contestType": {
+                        "type": "string",
+                        "enum": [
+                          "TIERED",
+                          "BUDGET_PICK",
+                          "RANDOM_DRAW",
+                          "PICK_EM",
+                          "BRACKET",
+                          "SURVIVOR",
+                          "SQUARES",
+                          "CLUTCH_CARD"
+                        ]
+                      },
+                      "seasons": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "seasonId": {
+                              "type": "string",
+                              "format": "uuid"
+                            },
+                            "seasonName": {
+                              "type": "string",
+                              "description": "The Season's name, such as \"2025-26\"."
+                            },
+                            "year": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991,
+                              "description": "The Season's championship year."
+                            },
+                            "finishes": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "contestId": {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "description": "The contest the squad finished in."
+                                  },
+                                  "place": {
+                                    "type": "integer",
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991,
+                                    "description": "The squad's place from its best entry, 1 best."
+                                  },
+                                  "tied": {
+                                    "type": "boolean",
+                                    "description": "Whether another squad shares this place."
+                                  },
+                                  "rankedEntryCount": {
+                                    "type": "integer",
+                                    "minimum": 0,
+                                    "maximum": 9007199254740991,
+                                    "description": "Entries ranked in the contest."
+                                  }
+                                },
+                                "required": [
+                                  "contestId",
+                                  "place",
+                                  "tied",
+                                  "rankedEntryCount"
+                                ],
+                                "additionalProperties": false,
+                                "description": "A squad's finish in one Season's contest of a recurring contest."
+                              },
+                              "description": "The squad's finish in each of the Season's contests of it, usually one; empty when the squad did not play."
+                            }
+                          },
+                          "required": [
+                            "seasonId",
+                            "seasonName",
+                            "year",
+                            "finishes"
+                          ],
+                          "additionalProperties": false,
+                          "description": "One Season the league ran a recurring contest, and how the squad did."
+                        },
+                        "description": "Every Season the league ran it, newest first; a Season it did not run is left out."
+                      }
+                    },
+                    "required": [
+                      "templateId",
+                      "slotDefinitionIds",
+                      "name",
+                      "contestType",
+                      "seasons"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A contest the league runs Season after Season, with a squad's place in each."
+                  },
+                  "description": "Its recurring contests with finishes, in name order."
+                }
+              },
+              "required": [
+                "sportLeagueId",
+                "sportLeagueName",
+                "recurringContests"
+              ],
+              "additionalProperties": false,
+              "description": "A sport league the league runs recurring contests in."
+            },
+            "description": "In sport league name order; only those with a recurring contest that has finishes."
+          }
+        },
+        "required": [
+          "sportLeagues"
+        ],
+        "additionalProperties": false,
+        "description": "A squad's history in each recurring contest, by sport league."
+      },
       "ContestResultSquadFinishDto": {
         "type": "object",
         "properties": {
@@ -101132,6 +101630,76 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/SquadHistoryResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leagues/{id}/history/squads/{squadId}/recurring-contests": {
+      "get": {
+        "operationId": "getSquadRecurringContests",
+        "summary": "Get a squad's history in each recurring contest",
+        "tags": [
+          "History"
+        ],
+        "description": "A squad's place, Season by Season, in each contest the league runs again every Season (#1996), for its team page: grouped by sport league, then by recurring contest, the same identity as a perpetual trophy (its template and, for a ONE_SLOT contest, the slots it covers; squares have none). Each lists every Season the league ran it, newest first, with the squad's finish in each of its contests there, or none when the squad did not play; a Season the league did not run it is left out. Only recurring contests with finishes are listed. Worked out on read from the settled finishes. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too).",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "squadId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A squad's history in each recurring contest, by sport league.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SquadRecurringContestsResponse"
                 }
               }
             }

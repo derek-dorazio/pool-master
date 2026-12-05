@@ -36728,6 +36728,245 @@ export type ListContestResultsQuery = {
 };
 
 /**
+ * A squad's finish in one Season's contest of a recurring contest.
+ */
+export type RecurringContestFinishDto = {
+    /**
+     * The contest the squad finished in.
+     */
+    contestId: string;
+    /**
+     * The squad's place from its best entry, 1 best.
+     */
+    place: number;
+    /**
+     * Whether another squad shares this place.
+     */
+    tied: boolean;
+    /**
+     * Entries ranked in the contest.
+     */
+    rankedEntryCount: number;
+};
+
+/**
+ * One Season the league ran a recurring contest, and how the squad did.
+ */
+export type RecurringContestSeasonDto = {
+    seasonId: string;
+    /**
+     * The Season's name, such as "2025-26".
+     */
+    seasonName: string;
+    /**
+     * The Season's championship year.
+     */
+    year: number;
+    /**
+     * The squad's finish in each of the Season's contests of it, usually one; empty when the squad did not play.
+     */
+    finishes: Array<{
+        /**
+         * The contest the squad finished in.
+         */
+        contestId: string;
+        /**
+         * The squad's place from its best entry, 1 best.
+         */
+        place: number;
+        /**
+         * Whether another squad shares this place.
+         */
+        tied: boolean;
+        /**
+         * Entries ranked in the contest.
+         */
+        rankedEntryCount: number;
+    }>;
+};
+
+/**
+ * A contest the league runs Season after Season, with a squad's place in each.
+ */
+export type RecurringContestHistoryDto = {
+    /**
+     * The contest setup (template): with `slotDefinitionIds`, the recurring contest's key, the same as its perpetual trophy's.
+     */
+    templateId: string;
+    /**
+     * For a ONE_SLOT setup, the slot definitions its contests cover; empty for one keyed by its template alone.
+     */
+    slotDefinitionIds: Array<string>;
+    /**
+     * Its name, as its perpetual trophy is named, such as "Masters Tiered: 1 golfer per tier".
+     */
+    name: string;
+    contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+    /**
+     * Every Season the league ran it, newest first; a Season it did not run is left out.
+     */
+    seasons: Array<{
+        seasonId: string;
+        /**
+         * The Season's name, such as "2025-26".
+         */
+        seasonName: string;
+        /**
+         * The Season's championship year.
+         */
+        year: number;
+        /**
+         * The squad's finish in each of the Season's contests of it, usually one; empty when the squad did not play.
+         */
+        finishes: Array<{
+            /**
+             * The contest the squad finished in.
+             */
+            contestId: string;
+            /**
+             * The squad's place from its best entry, 1 best.
+             */
+            place: number;
+            /**
+             * Whether another squad shares this place.
+             */
+            tied: boolean;
+            /**
+             * Entries ranked in the contest.
+             */
+            rankedEntryCount: number;
+        }>;
+    }>;
+};
+
+/**
+ * A sport league the league runs recurring contests in.
+ */
+export type RecurringSportLeagueDto = {
+    sportLeagueId: string;
+    sportLeagueName: string;
+    /**
+     * Its recurring contests with finishes, in name order.
+     */
+    recurringContests: Array<{
+        /**
+         * The contest setup (template): with `slotDefinitionIds`, the recurring contest's key, the same as its perpetual trophy's.
+         */
+        templateId: string;
+        /**
+         * For a ONE_SLOT setup, the slot definitions its contests cover; empty for one keyed by its template alone.
+         */
+        slotDefinitionIds: Array<string>;
+        /**
+         * Its name, as its perpetual trophy is named, such as "Masters Tiered: 1 golfer per tier".
+         */
+        name: string;
+        contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+        /**
+         * Every Season the league ran it, newest first; a Season it did not run is left out.
+         */
+        seasons: Array<{
+            seasonId: string;
+            /**
+             * The Season's name, such as "2025-26".
+             */
+            seasonName: string;
+            /**
+             * The Season's championship year.
+             */
+            year: number;
+            /**
+             * The squad's finish in each of the Season's contests of it, usually one; empty when the squad did not play.
+             */
+            finishes: Array<{
+                /**
+                 * The contest the squad finished in.
+                 */
+                contestId: string;
+                /**
+                 * The squad's place from its best entry, 1 best.
+                 */
+                place: number;
+                /**
+                 * Whether another squad shares this place.
+                 */
+                tied: boolean;
+                /**
+                 * Entries ranked in the contest.
+                 */
+                rankedEntryCount: number;
+            }>;
+        }>;
+    }>;
+};
+
+/**
+ * A squad's history in each recurring contest, by sport league.
+ */
+export type SquadRecurringContestsResponse = {
+    /**
+     * In sport league name order; only those with a recurring contest that has finishes.
+     */
+    sportLeagues: Array<{
+        sportLeagueId: string;
+        sportLeagueName: string;
+        /**
+         * Its recurring contests with finishes, in name order.
+         */
+        recurringContests: Array<{
+            /**
+             * The contest setup (template): with `slotDefinitionIds`, the recurring contest's key, the same as its perpetual trophy's.
+             */
+            templateId: string;
+            /**
+             * For a ONE_SLOT setup, the slot definitions its contests cover; empty for one keyed by its template alone.
+             */
+            slotDefinitionIds: Array<string>;
+            /**
+             * Its name, as its perpetual trophy is named, such as "Masters Tiered: 1 golfer per tier".
+             */
+            name: string;
+            contestType: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SURVIVOR' | 'SQUARES' | 'CLUTCH_CARD';
+            /**
+             * Every Season the league ran it, newest first; a Season it did not run is left out.
+             */
+            seasons: Array<{
+                seasonId: string;
+                /**
+                 * The Season's name, such as "2025-26".
+                 */
+                seasonName: string;
+                /**
+                 * The Season's championship year.
+                 */
+                year: number;
+                /**
+                 * The squad's finish in each of the Season's contests of it, usually one; empty when the squad did not play.
+                 */
+                finishes: Array<{
+                    /**
+                     * The contest the squad finished in.
+                     */
+                    contestId: string;
+                    /**
+                     * The squad's place from its best entry, 1 best.
+                     */
+                    place: number;
+                    /**
+                     * Whether another squad shares this place.
+                     */
+                    tied: boolean;
+                    /**
+                     * Entries ranked in the contest.
+                     */
+                    rankedEntryCount: number;
+                }>;
+            }>;
+        }>;
+    }>;
+};
+
+/**
  * A squad's finish in one contest: the filtered squad's, or `finishOf`'s.
  */
 export type ContestResultSquadFinishDto = {
@@ -44617,6 +44856,42 @@ export type GetSquadHistoryResponses = {
 };
 
 export type GetSquadHistoryResponse = GetSquadHistoryResponses[keyof GetSquadHistoryResponses];
+
+export type GetSquadRecurringContestsData = {
+    body?: never;
+    path: {
+        id: string;
+        squadId: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/history/squads/{squadId}/recurring-contests';
+};
+
+export type GetSquadRecurringContestsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type GetSquadRecurringContestsError = GetSquadRecurringContestsErrors[keyof GetSquadRecurringContestsErrors];
+
+export type GetSquadRecurringContestsResponses = {
+    /**
+     * A squad's history in each recurring contest, by sport league.
+     */
+    200: SquadRecurringContestsResponse;
+};
+
+export type GetSquadRecurringContestsResponse = GetSquadRecurringContestsResponses[keyof GetSquadRecurringContestsResponses];
 
 export type GetSquadYearData = {
     body?: never;

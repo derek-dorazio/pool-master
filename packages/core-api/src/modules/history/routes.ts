@@ -145,6 +145,23 @@ export function historyModule(fastify: FastifyInstance, opts: MailModuleOptions 
     handler: handlers.getSquadHistory,
   });
 
+  fastify.get('/squads/:squadId/recurring-contests', {
+    schema: {
+      tags: ['History'],
+      summary: 'Get a squad\'s history in each recurring contest',
+      description: `A squad's place, Season by Season, in each contest the league runs again every Season (#1996), for its team page: grouped by sport league, then by recurring contest, the same identity as a perpetual trophy (its template and, for a ONE_SLOT contest, the slots it covers; squares have none). Each lists every Season the league ran it, newest first, with the squad's finish in each of its contests there, or none when the squad did not play; a Season the league did not run it is left out. Only recurring contests with finishes are listed. Worked out on read from the settled finishes. A squad of another league is 404 SQUAD_NOT_FOUND. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.TROPHY_SHELF])}`,
+      operationId: 'getSquadRecurringContests',
+      response: {
+        200: schemaRef('SquadRecurringContestsResponse'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    preHandler: [membersOnly, inPlan(PlanFeature.TROPHY_SHELF)],
+    handler: handlers.getSquadRecurringContests,
+  });
+
   fastify.get('/squads/:squadId', {
     schema: {
       tags: ['History'],

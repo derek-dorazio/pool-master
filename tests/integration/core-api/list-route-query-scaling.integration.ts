@@ -30,6 +30,7 @@ import {
   LeagueListResponseSchema,
   LeagueMembersResponseSchema,
   PerpetualTrophyListResponseSchema,
+  SquadRecurringContestsResponseSchema,
   RecordListResponseSchema,
   SportEventParticipantListResponseSchema,
   SquadHistoryResponseSchema,
@@ -514,6 +515,26 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
       seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1, recurring: true }),
       call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/history/trophies`, commissioner),
       rowsShown: (response) => okBody(response, PerpetualTrophyListResponseSchema).trophies.reduce((total, trophy) => total + trophy.plates.length, 0),
+    });
+  });
+
+  it("GET a team's recurring contests: the same statements for 2 Seasons' rows as for 20", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/squads/{squadId}/recurring-contests',
+      seed: (years) => seedTrophyRoom({ years, contestsPerYear: 1, recurring: true }),
+      call: ({ league, squads, commissioner }) => get(`/api/v1/leagues/${league.id}/history/squads/${squads[0].id}/recurring-contests`, commissioner),
+      rowsShown: (response) => okBody(response, SquadRecurringContestsResponseSchema).sportLeagues
+        .reduce((total, sportLeague) => total + sportLeague.recurringContests.reduce((sum, recurring) => sum + recurring.seasons.length, 0), 0),
+    });
+  });
+
+  it("GET a team's recurring contests: the same statements for 2 recurring contests as for 20", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/history/squads/{squadId}/recurring-contests',
+      seed: (contestsPerYear) => seedTrophyRoom({ years: 2, contestsPerYear, recurring: true }),
+      call: ({ league, squads, commissioner }) => get(`/api/v1/leagues/${league.id}/history/squads/${squads[0].id}/recurring-contests`, commissioner),
+      rowsShown: (response) => okBody(response, SquadRecurringContestsResponseSchema).sportLeagues
+        .reduce((total, sportLeague) => total + sportLeague.recurringContests.length, 0),
     });
   });
 
