@@ -151,6 +151,33 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
     })).resolves.toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
   });
 
+  it('a root admin\'s Run again of a contest job that failed for good settles the contest for the same Re-settle, and the close job then resolves the finding', async () => {
+    const corrected = await weekOneCorrected();
+    const prisma = getPrisma();
+    expect((await corrected.resettle()).statusCode).toBe(200);
+    await drainBackgroundJobs();
+    // The contest job failed for good: no re-settle recorded, its retries spent.
+    const contestJob = await prisma.backgroundJob.findFirstOrThrow({ where: { type: BackgroundJobType.RESETTLE_CONTEST } });
+    await prisma.backgroundJob.update({ where: { id: contestJob.id }, data: { status: BackgroundJobStatus.FAILED, attempts: 4, lastError: 'connection lost' } });
+    await prisma.contest.update({ where: { id: corrected.contest.id }, data: { resettledAt: null } });
+    await drainWithCloseJob();
+    const findingStatus = () => prisma.providerSyncFinding.findMany({
+      where: { kind: ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, seasonSlotId: corrected.week1Slot.seasonSlotId },
+      select: { status: true },
+    });
+    await expect(findingStatus()).resolves.toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
+
+    const retried = await getApp().inject({ method: 'POST', url: `/api/v1/activity/jobs/${contestJob.id}/retry`, headers: corrected.admin.headers, payload: {} });
+    expect(retried.statusCode).toBe(200);
+    await drainWithCloseJob();
+
+    const after = await prisma.backgroundJob.findUniqueOrThrow({ where: { id: contestJob.id }, select: { status: true, payload: true, lastError: true } });
+    expect(after).toEqual({ status: BackgroundJobStatus.SUCCEEDED, payload: contestJob.payload, lastError: null });
+    const { resettledAt } = await prisma.contest.findUniqueOrThrow({ where: { id: corrected.contest.id }, select: { resettledAt: true } });
+    expect(resettledAt).toBeInstanceOf(Date);
+    await expect(findingStatus()).resolves.toEqual([{ status: ProviderSyncFindingStatus.RESOLVED }]);
+  });
+
   it('answers 409 CHAMPIONSHIP_YEAR_CLOSED and changes nothing when the league has closed the contest\'s year', async () => {
     const corrected = await weekOneCorrected();
     const prisma = getPrisma();

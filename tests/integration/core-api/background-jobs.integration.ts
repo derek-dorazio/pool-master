@@ -453,6 +453,38 @@ describe('Activity reads and job results (#1819)', () => {
       .resolves.toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, changedCount: 3, errorType: null, result: { created: 3 } });
   });
 
+  it('requeues only a FAILED job for a root admin\'s retry: due now, tries reset, lease and finish cleared, payload, trigger and last error kept; two retries at once requeue it once (#2432)', async () => {
+    const jobs = repository();
+    const payload = syncPayload('retried');
+    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload, start: TEST_JOB_START });
+    const now = soonAfterQueued();
+    const [claimed] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + MINUTE) });
+    await jobs.markFailed(expectDefined(claimed), { error: 'feed down', errorType: JobErrorType.PROVIDER_ERROR, completedAt: now });
+    const retryAt = new Date(now.getTime() + MINUTE);
+
+    const [first, second] = await Promise.all([jobs.requeueFailed(claimed.id, retryAt), jobs.requeueFailed(claimed.id, retryAt)]);
+
+    expect([first.outcome, second.outcome].sort()).toEqual(['NOT_FAILED', 'REQUEUED']);
+    await expect(getPrisma().backgroundJob.findUniqueOrThrow({ where: { id: claimed.id } })).resolves.toMatchObject({
+      status: BackgroundJobStatus.QUEUED, runAt: retryAt, attempts: 0, leaseUntil: null, completedAt: null,
+      payload, trigger: TEST_JOB_START.trigger, lastError: 'feed down', errorType: JobErrorType.PROVIDER_ERROR,
+    });
+    await expect(jobs.requeueFailed(randomUUID(), retryAt)).resolves.toEqual({ outcome: 'NOT_FOUND' });
+  });
+
+  it('clears an earlier try\'s error when a retried job succeeds, so Activity shows no stale message (#2432)', async () => {
+    const jobs = repository();
+    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('recovered'), start: TEST_JOB_START });
+    const now = soonAfterQueued();
+    const [first] = await jobs.claimDue({ now, limit: 1, leaseUntil: new Date(now.getTime() + MINUTE) });
+    await jobs.markRetry(expectDefined(first), { runAt: now, error: 'provider timed out', errorType: JobErrorType.TIMEOUT });
+    const [second] = await jobs.claimDue({ now: new Date(now.getTime() + 1000), limit: 1, leaseUntil: new Date(now.getTime() + MINUTE) });
+
+    await jobs.markSucceeded(expectDefined(second), new Date(), { changedCount: 1 });
+
+    await expect(getPrisma().backgroundJob.findFirstOrThrow()).resolves.toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, lastError: null, errorType: null });
+  });
+
   it('lists a league\'s own jobs and its events\' jobs, newest first, inside the window, narrowed by type and status', async () => {
     const { sportLeague, event } = await leagueWithEvent();
     const other = await leagueWithEvent();

@@ -716,6 +716,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(systemEmailModule, { prefix: '/api/v1/platform/emails', systemEmails });
   const activity = new ActivityService({
     jobs: backgroundJobRepository,
+    retries: backgroundJobs,
     syncRuns: providerSyncRuns,
     sportEvents: new PrismaSportEventRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),

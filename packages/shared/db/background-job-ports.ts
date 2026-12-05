@@ -22,6 +22,12 @@ export type BackgroundJobScopeCount = {
 /** One claim of a job: the job and the attempt the claim counted. */
 export type BackgroundJobClaim = Pick<BackgroundJob, 'id' | 'attempts'>;
 
+/** What a retry of a FAILED job did (#2432). */
+export type BackgroundJobRequeue =
+  | { outcome: 'REQUEUED'; job: BackgroundJob }
+  | { outcome: 'NOT_FAILED' }
+  | { outcome: 'NOT_FOUND' };
+
 export interface BackgroundJobRepository {
   /**
    * Queues one job, unless a job waiting for its first try holds its dedupe key; resolves to whether it was
@@ -80,6 +86,14 @@ export interface BackgroundJobRepository {
   deleteClaimed(claim: BackgroundJobClaim): Promise<boolean>;
   /** FAILED for good at `completedAt`, with its error and its type (#1861). */
   markFailed(claim: BackgroundJobClaim, failed: { error: string; errorType: JobErrorType; completedAt: Date }): Promise<boolean>;
+  /**
+   * A root admin's retry of a FAILED job (#2432): back to QUEUED, due at `now`, with its attempts
+   * reset and its lease and finish time cleared. Its payload, trigger and starter are untouched,
+   * and its last error and its type stay until the next try. Writes only while the job is FAILED,
+   * so two retries requeue it once. Answers the requeued job (with its starter, as Activity reads
+   * it), NOT_FAILED for a job in any other status, or NOT_FOUND.
+   */
+  requeueFailed(jobId: string, now: Date): Promise<BackgroundJobRequeue>;
   /**
    * Deletes up to `limit` jobs in `status` (SUCCEEDED or FAILED) completed before `cutoff`;
    * returns how many. One batch per call.

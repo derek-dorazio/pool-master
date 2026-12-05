@@ -1,5 +1,6 @@
 import { expect } from '@jest/globals';
 import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, type BackgroundJob, type SportLeague } from '@poolmaster/shared/domain';
+import type { BackgroundJobRequeue } from '@poolmaster/shared/db';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
 
@@ -14,8 +15,9 @@ function job(id: string, scope: Pick<BackgroundJob, 'sportLeagueId' | 'sportEven
   return { id, type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: {}, status: BackgroundJobStatus.SUCCEEDED, runAt: NOW, attempts: 1, trigger: JobTrigger.SCHEDULE, createdAt: NOW, ...scope };
 }
 
-function build(jobs: BackgroundJob[] = []) {
+function build(jobs: BackgroundJob[] = [], requeue: BackgroundJobRequeue = { outcome: 'NOT_FOUND' }) {
   const findActivity = jest.fn().mockResolvedValue(jobs);
+  const requeueFailed = jest.fn().mockResolvedValue(requeue);
   const findByBackgroundJobIds = jest.fn().mockResolvedValue([
     { id: 'run-2', providerId: 'p', sport: 'GOLF', eventId: null, ...SCHEDULED_SCORES_RUN, backgroundJobId: 'job-1', status: 'COMPLETED', startedAt: null, completedAt: null, createdAt: NOW, payload: {} },
     { id: 'run-3', providerId: 'p', sport: 'GOLF', eventId: null, ...SCHEDULED_SCORES_RUN, backgroundJobId: 'job-1', status: 'FAILED', startedAt: null, completedAt: null, createdAt: NOW, payload: {} },
@@ -28,12 +30,13 @@ function build(jobs: BackgroundJob[] = []) {
   ));
   const service = new ActivityService({
     jobs: { findActivity },
+    retries: { requeueFailed },
     syncRuns: { findByBackgroundJobIds },
     sportEvents: { findLinks: findEvents },
     sportLeagues: { findByIds: findLeagues },
     now: () => NOW,
   });
-  return { service, findActivity, findByBackgroundJobIds, findEvents, findLeagues };
+  return { service, findActivity, findByBackgroundJobIds, findEvents, findLeagues, requeueFailed };
 }
 
 describe('ActivityService', () => {
@@ -109,6 +112,32 @@ describe('ActivityService', () => {
     await none.service.list({});
     expect(none.findEvents).not.toHaveBeenCalled();
     expect(none.findLeagues).not.toHaveBeenCalled();
+  });
+
+  it('lets a root admin retry a FAILED job and no other, deciding it once for every row (#2432)', async () => {
+    const { service } = build();
+    const statuses = [BackgroundJobStatus.QUEUED, BackgroundJobStatus.RUNNING, BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.FAILED];
+
+    const rows = await service.present(statuses.map((status) => ({ ...job(`job-${status}`), status })));
+
+    expect(rows.map((row) => [row.job.status, row.canRetry])).toEqual([
+      [BackgroundJobStatus.QUEUED, false], [BackgroundJobStatus.RUNNING, false], [BackgroundJobStatus.SUCCEEDED, false], [BackgroundJobStatus.FAILED, true],
+    ]);
+  });
+
+  it('answers a retried job as its Activity row, queued again (#2432)', async () => {
+    const requeued = { ...job('job-1', { sportLeagueId: 'league-1' }), status: BackgroundJobStatus.QUEUED, attempts: 0 };
+    const { service, requeueFailed } = build([], { outcome: 'REQUEUED', job: requeued });
+
+    const retried = await service.retry('job-1');
+
+    expect(requeueFailed).toHaveBeenCalledWith('job-1');
+    expect(retried).toMatchObject({ job: requeued, sportLeague: { id: 'league-1', name: 'NBA' }, canRetry: false });
+  });
+
+  it('refuses to retry a job that is not FAILED with 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist with 404 ACTIVITY_JOB_NOT_FOUND (#2432)', async () => {
+    await expect(build([], { outcome: 'NOT_FAILED' }).service.retry('job-1')).rejects.toMatchObject({ statusCode: 409, code: 'ACTIVITY_JOB_NOT_FAILED' });
+    await expect(build([], { outcome: 'NOT_FOUND' }).service.retry('job-1')).rejects.toMatchObject({ statusCode: 404, code: 'ACTIVITY_JOB_NOT_FOUND' });
   });
 
   it('answers a job whose league or event is gone with no name rather than failing', async () => {

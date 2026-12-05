@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   listActivity: vi.fn(),
   getProviderSyncRun: vi.fn(),
   listProviders: vi.fn(),
+  retryActivityJob: vi.fn(),
 }));
 
 bindApiMocks(mocks);
@@ -49,6 +50,7 @@ function job(overrides: Partial<ActivityJobDto> = {}): ActivityJobDto {
     errorType: null,
     result: null,
     syncRunIds: [],
+    canRetry: false,
     ...overrides,
   };
 }
@@ -72,6 +74,7 @@ const FAILED_SCORES = job({
   errorType: 'RATE_LIMITED',
   lastError: '429 Too Many Requests from BALLDONTLIE',
   durationSeconds: 31,
+  canRetry: true,
 });
 const COMMISSIONER_EMAIL = job({
   id: '00000000-0000-4000-8000-000000000004',
@@ -232,6 +235,48 @@ describe('Activity grid', () => {
     expect(dialog.getByText('429 Too Many Requests from BALLDONTLIE')).toBeInTheDocument();
     expect(dialog.getByText('3')).toBeInTheDocument();
     expect(dialog.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+
+  it('runs a failed job again after a yes, in the job dialog\'s place, and reads Activity again', async () => {
+    seed();
+    mocks.retryActivityJob.mockResolvedValue({ data: { job: { ...FAILED_SCORES, status: 'QUEUED', attempts: 0, canRetry: false } } });
+    renderWithClient(<RootAdminActivityPage />);
+
+    await userEvent.click(await screen.findByTestId(`activity-job-${FAILED_SCORES.id}`));
+    await userEvent.click(within(await screen.findByTestId('activity-job-dialog')).getByRole('button', { name: 'Run again' }));
+    const confirm = within(await screen.findByTestId('activity-retry-dialog'));
+    expect(screen.queryByTestId('activity-job-dialog')).not.toBeInTheDocument();
+    const reads = mocks.listActivity.mock.calls.length;
+    await userEvent.click(confirm.getByRole('button', { name: 'Run again' }));
+
+    await waitFor(() => expect(screen.queryByTestId('activity-retry-dialog')).not.toBeInTheDocument());
+    expect(mocks.retryActivityJob).toHaveBeenCalledWith({ path: { jobId: FAILED_SCORES.id } });
+    await waitFor(() => expect(mocks.listActivity.mock.calls.length).toBeGreaterThan(reads));
+  });
+
+  it('closes the retry confirm on Cancel without running the job again', async () => {
+    seed();
+    renderWithClient(<RootAdminActivityPage />);
+
+    await userEvent.click(await screen.findByTestId(`activity-job-${FAILED_SCORES.id}`));
+    await userEvent.click(within(await screen.findByTestId('activity-job-dialog')).getByRole('button', { name: 'Run again' }));
+    await userEvent.click(within(await screen.findByTestId('activity-retry-dialog')).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByTestId('activity-retry-dialog')).not.toBeInTheDocument());
+    expect(mocks.retryActivityJob).not.toHaveBeenCalled();
+  });
+
+  it('keeps the retry confirm open with the reason when the job is no longer failed', async () => {
+    seed();
+    mocks.retryActivityJob.mockResolvedValue({ error: { error: { code: 'ACTIVITY_JOB_NOT_FAILED', message: 'Background job is not FAILED, so it is not run again.' } } });
+    renderWithClient(<RootAdminActivityPage />);
+
+    await userEvent.click(await screen.findByTestId(`activity-job-${FAILED_SCORES.id}`));
+    await userEvent.click(within(await screen.findByTestId('activity-job-dialog')).getByRole('button', { name: 'Run again' }));
+    const confirm = within(await screen.findByTestId('activity-retry-dialog'));
+    await userEvent.click(confirm.getByRole('button', { name: 'Run again' }));
+
+    expect(await confirm.findByText(/Only a failed job can be run again/)).toBeInTheDocument();
   });
 
   it('names the admin in a job\'s dialog, and opens the sync run it ran in the dialog\'s place', async () => {

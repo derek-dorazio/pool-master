@@ -1061,6 +1061,8 @@ export const enUS = {
     ACCOUNT_USERNAME_TAKEN: 'Username is already in use.',
     ACTIVITY_RATE_LIMITED: 'Too many requests. Wait a minute and try again.',
     ACTIVITY_WINDOW_INVALID: 'Choose a valid date range.',
+    ACTIVITY_JOB_NOT_FAILED: 'Only a failed job can be run again. Refresh to see where it is now.',
+    ACTIVITY_JOB_NOT_FOUND: 'That job no longer exists.',
     AUTH_ACCESS_TOKEN_INVALID: 'Your session has expired. Sign in again.',
     AUTH_CSRF_INVALID: 'Your session could not be checked. Reload the page and try again.',
     AUTH_SESSION_REQUIRED: 'Sign in to continue.',

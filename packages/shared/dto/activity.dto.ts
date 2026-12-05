@@ -44,6 +44,7 @@ export const ActivityJobDtoSchema = z.object({
   errorType: JobErrorTypeSchema.nullable().describe('Why it did not do its work: set with lastError on a failed try (kept while it waits to be retried, and once FAILED), and on a SUCCEEDED job that was held back, such as a release whose checks failed (CHECK_FAILED). Null otherwise.'),
   result: JsonObjectSchema.nullable().describe('What its handler reported it did, once SUCCEEDED; null when it reported nothing. An events sync reports its created, updated and skipped counts and its run.'),
   syncRunIds: z.array(z.uuid()).describe('The provider sync runs the job ran, oldest first; read each with getProviderSyncRun. Empty for a job that is not a sync, or before a sync starts.'),
+  canRetry: z.boolean().describe('Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again.'),
 }).describe('One background job on the Activity grid.');
 export type ActivityJobDto = z.infer<typeof ActivityJobDtoSchema>;
 
@@ -62,6 +63,11 @@ export const ActivityListResponseSchema = z.object({
 }).describe('The jobs queued inside the window that match the filters, newest first.');
 export type ActivityListResponse = z.infer<typeof ActivityListResponseSchema>;
 
+const ActivityJobParamsSchema = z.object({
+  jobId: z.uuid(),
+}).describe('One background job, by its id.');
+export type ActivityJobParams = z.infer<typeof ActivityJobParamsSchema>;
+
 export const ActivityJobResponseSchema = z.object({
   job: ActivityJobDtoSchema,
 }).describe('One background job, as Activity shows it.');
@@ -71,3 +77,4 @@ registerSchema('ActivityJobDto', ActivityJobDtoSchema);
 registerSchema('ActivityListQuery', ActivityListQuerySchema);
 registerSchema('ActivityListResponse', ActivityListResponseSchema);
 registerSchema('ActivityJobResponse', ActivityJobResponseSchema);
+registerSchema('ActivityJobParams', ActivityJobParamsSchema);
