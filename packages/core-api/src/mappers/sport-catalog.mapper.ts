@@ -153,7 +153,8 @@ export function mapSportLeagueSyncToDto(sync: SportLeagueSync): SportLeagueSyncD
         status: sync.lastRun.status,
         createdAt: sync.lastRun.createdAt.toISOString(),
         startedAt: sync.lastRun.startedAt?.toISOString() ?? null,
-        summary: sync.lastRun.summary,
+        outcomeCode: sync.lastRun.outcomeCode,
+        errorMessage: sync.lastRun.errorMessage,
         changedCount: sync.lastRun.changedCount,
       },
   };

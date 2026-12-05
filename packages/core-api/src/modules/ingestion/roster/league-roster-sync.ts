@@ -32,6 +32,7 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncKind,
+  ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   type BackgroundJobOutcome,
   type ProviderCode,
@@ -109,7 +110,8 @@ export class LeagueRosterSync {
       status: ProviderSyncRunStatus.IN_PROGRESS,
       startedAt,
       completedAt: null,
-      summary: `Syncing ${sportLeague.name}'s roster.`,
+      outcomeCode: null,
+      errorMessage: null,
       stats: {},
       changedCount: null,
       errorCount: 0,
@@ -118,7 +120,7 @@ export class LeagueRosterSync {
 
     // Nothing works out a Season from the clock: with no current Season the provider has an id for, nothing is read.
     if (current === undefined || current.providerSeasonId === null) {
-      await this.complete(run, startedAt, `${sportLeague.name} has no current Season ${selected.providerName} has an id for, so no roster was read.`, emptyCounts());
+      await this.complete(run, startedAt, ProviderSyncRunOutcomeCode.NOTHING_MAPPED, emptyCounts());
       return { changedCount: 0, result: { syncRunId: run.id, ...emptyCounts() } };
     }
 
@@ -138,12 +140,7 @@ export class LeagueRosterSync {
       throw error;
     }
 
-    await this.complete(
-      run,
-      startedAt,
-      `Synced ${sportLeague.name}'s ${current.name} roster: ${String(counts.rostered)} of ${String(counts.listed)} players rostered, ${String(counts.rowsChanged)} rows changed, ${String(counts.playersCreated)} players new.`,
-      counts,
-    );
+    await this.complete(run, startedAt, null, counts);
     this.options.logger?.info({
       action: 'ingestion.rosterSync.completed',
       data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, sportLeagueSeasonId: current.id, syncRunId: run.id, ...counts },
@@ -277,12 +274,13 @@ export class LeagueRosterSync {
     };
   }
 
-  private async complete(run: ProviderSyncRun, startedAt: Date, summary: string, counts: RosterSyncCounts): Promise<void> {
+  private async complete(run: ProviderSyncRun, startedAt: Date, outcomeCode: ProviderSyncRunOutcomeCode | null, counts: RosterSyncCounts): Promise<void> {
     await this.options.syncRuns.update(run.id, {
       status: ProviderSyncRunStatus.COMPLETED,
       startedAt,
       completedAt: this.now(),
-      summary,
+      outcomeCode,
+      errorMessage: null,
       stats: { ...counts },
       changedCount: counts.rowsChanged + counts.playersCreated,
       errorCount: 0,
@@ -296,7 +294,8 @@ export class LeagueRosterSync {
       status: ProviderSyncRunStatus.FAILED,
       startedAt,
       completedAt: this.now(),
-      summary: `Failed: ${message}`,
+      outcomeCode: null,
+      errorMessage: message,
       stats: {},
       changedCount: null,
       errorCount: 1,

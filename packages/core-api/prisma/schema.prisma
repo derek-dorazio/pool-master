@@ -627,6 +627,16 @@ enum PrismaProviderSyncRunStatus {
   CANCELLED
 }
 
+/// Why a provider sync run ended as it did, where its status alone does not say (#2095).
+enum PrismaProviderSyncRunOutcomeCode {
+  /// It completed having read nothing: no Season of the league is mapped to the provider.
+  NOTHING_MAPPED
+  /// It completed having read nothing: the provider's plan has no player stats.
+  NO_PLAYER_STATS
+  /// It failed because an earlier try of its job stopped before it finished.
+  INTERRUPTED
+}
+
 /// What a provider sync run syncs (#1819): a sport league's events, one event's field, or one event's scores.
 enum PrismaProviderSyncKind {
   EVENTS
@@ -5690,10 +5700,10 @@ model SportLeagueSeasonCompetitionSlotGameProviderMapping {
 /// One run of a provider sync: what it read, what it changed and how it ended.
 /// Definitive for: a sync run and its diagnostics.
 model ProviderSyncRun {
-  id              String                      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id              String                            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The provider the run read (#2040).
   /// Source: FK (Provider). Write: ONCE.
-  providerId      String                      @map("provider_id") @db.Uuid
+  providerId      String                            @map("provider_id") @db.Uuid
   /// What the run syncs and what started it (#1819).
   /// Source: SYSTEM (the sync job). Write: ONCE.
   kind            PrismaProviderSyncKind
@@ -5703,37 +5713,43 @@ model ProviderSyncRun {
   /// event of a FIELD or SCORES run and that event's sport league (#1847). Null where the run's
   /// provider event is linked to no event of ours.
   /// Source: FK (SportLeague). Write: ONCE.
-  sportLeagueId   String?                     @map("sport_league_id") @db.Uuid
+  sportLeagueId   String?                           @map("sport_league_id") @db.Uuid
   /// Source: FK (SportEvent). Write: ONCE.
-  sportEventId    String?                     @map("sport_event_id") @db.Uuid
+  sportEventId    String?                           @map("sport_event_id") @db.Uuid
   /// The background job that ran it, so Activity opens a job's runs (#1819). Kept after the job is deleted.
   /// A job id with no foreign key, so the run outlives its job.
   /// Source: SYSTEM (the sync job). Write: ONCE.
-  backgroundJobId String?                     @map("background_job_id") @db.Uuid
+  backgroundJobId String?                           @map("background_job_id") @db.Uuid
   /// Source: SYSTEM (the sync run). Write: UPDATED.
   status          PrismaProviderSyncRunStatus
   /// Source: SYSTEM (the sync run). Write: ONCE.
-  startedAt       DateTime?                   @map("started_at") @db.Timestamptz
+  startedAt       DateTime?                         @map("started_at") @db.Timestamptz
   /// Source: SYSTEM (the sync run). Write: ONCE.
-  completedAt     DateTime?                   @map("completed_at") @db.Timestamptz
-  /// What the run did, in one line for the sync history (#1999).
+  completedAt     DateTime?                         @map("completed_at") @db.Timestamptz
+  /// Why the run ended as it did, where its status alone does not say (#2095): it read nothing because
+  /// nothing is mapped, the provider's plan has no player stats, or an earlier try stopped. Null for
+  /// a run whose status says it all. The web words it; the server never writes a sentence for a run.
   /// Source: SYSTEM (the sync run). Write: UPDATED.
-  summary         String                      @default("")
+  outcomeCode     PrismaProviderSyncRunOutcomeCode? @map("outcome_code")
+  /// A FAILED run's error, as the provider or the sync raised it (#2095); null for any other run,
+  /// which a check constraint holds.
+  /// Source: SYSTEM (the sync run). Write: UPDATED.
+  errorMessage    String?                           @map("error_message")
   /// Its numeric counts by name, for the root admin's diagnostics. Display only: nothing reads a count from it.
   /// Source: SYSTEM (the sync run). Write: UPDATED.
-  stats           Json                        @default("{}")
+  stats           Json                              @default("{}")
   /// The rows it created or updated; null until it completes, or when it counted none.
   /// Source: SYSTEM (the sync run). Write: UPDATED.
-  changedCount    Int?                        @map("changed_count")
+  changedCount    Int?                              @map("changed_count")
   /// The errors it hit; a FAILED run has at least one.
   /// Source: SYSTEM (the sync run). Write: UPDATED.
-  errorCount      Int                         @default(0) @map("error_count")
+  errorCount      Int                               @default(0) @map("error_count")
   /// The run's detailed diagnostics: the changed rows, the job record and the raw provider
   /// payload. Read one run at a time; the nightly cleanup clears it 30 days after submission
   /// and deletes the run after a year (#1174).
   /// Source: SYSTEM (the sync run; cleared by the nightly cleanup). Write: UPDATED.
-  detailsJson     Json?                       @map("details_json")
-  createdAt       DateTime                    @default(now()) @map("created_at") @db.Timestamptz
+  detailsJson     Json?                             @map("details_json")
+  createdAt       DateTime                          @default(now()) @map("created_at") @db.Timestamptz
 
   provider       Provider              @relation(fields: [providerId], references: [id], onDelete: Restrict)
   /// The run's sport league (#2042), which gives the run its sport; a run with none has no sport.

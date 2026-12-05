@@ -28,6 +28,9 @@ function daysAgo(days: number): Date {
   return new Date(NOW.getTime() - days * DAY_MS);
 }
 
+/** Each seeded run's label, by its id. */
+const labelOfRun = new Map<string, string>();
+
 async function seedRun(label: string, createdAt: Date, details: object | null = DETAILS) {
   const repo = new PrismaProviderSyncRunRepository(getAppPrisma());
   const run = await repo.create({
@@ -36,25 +39,26 @@ async function seedRun(label: string, createdAt: Date, details: object | null = 
     status: ProviderSyncRunStatus.COMPLETED,
     startedAt: null,
     completedAt: null,
-    ...syncRunOutcome({ summary: label }),
+    ...syncRunOutcome(),
     createdAt,
   });
+  labelOfRun.set(run.id, label);
   if (details) {
-    await repo.update(run.id, { status: ProviderSyncRunStatus.COMPLETED, ...syncRunOutcome({ summary: label }), details: { ...details } });
+    await repo.update(run.id, { status: ProviderSyncRunStatus.COMPLETED, ...syncRunOutcome(), details: { ...details } });
   }
   return run.id;
 }
 
 async function detailsByLabel(): Promise<Record<string, { details: Prisma.JsonValue }>> {
-  const rows = await getPrisma().providerSyncRun.findMany({ select: { detailsJson: true, summary: true } });
+  const rows = await getPrisma().providerSyncRun.findMany({ select: { id: true, detailsJson: true } });
   const byLabel: Record<string, { details: Prisma.JsonValue }> = {};
-  // A run's label is its summary, which retention keeps.
-  for (const row of rows) byLabel[row.summary] = { details: row.detailsJson };
+  // A run kept by retention keeps its id, which names its label.
+  for (const row of rows) byLabel[labelOfRun.get(row.id) ?? row.id] = { details: row.detailsJson };
   return byLabel;
 }
 
 describe('sync-run details retention (#1174)', () => {
-  it('clears the details of runs submitted more than 30 days ago and keeps their summary, and keeps newer runs\' details', async () => {
+  it('clears the details of runs submitted more than 30 days ago and keeps the runs, and keeps newer runs\' details', async () => {
     await seedRun('submitted-31-days-ago', daysAgo(31));
     await seedRun('submitted-36-days-ago', daysAgo(36));
     await seedRun('submitted-29-days-ago', daysAgo(29));

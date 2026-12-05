@@ -23,7 +23,8 @@ function createSyncRun(overrides: Partial<ProviderSyncRun> = {}): ProviderSyncRu
     completedAt: null,
     createdAt: new Date('2026-05-30T12:00:00.000Z'),
     kind: 'FIELD',
-    summary: 'Submitted Field sync for event-1.',
+    outcomeCode: null,
+    errorMessage: null,
     stats: {},
     changedCount: null,
     errorCount: 0,
@@ -157,7 +158,7 @@ describe('ProviderSyncRunLedger', () => {
     expect(syncRuns.jobs.rows).toEqual([expect.objectContaining({ payload: { ids: runs.map((run) => run.id) } })]);
   });
 
-  it('creates a scheduled run SUBMITTED, of the kind its feed syncs, with a summary naming the provider event and no counts yet', async () => {
+  it('creates a scheduled run SUBMITTED, of the kind its feed syncs, with no outcome, error or counts yet', async () => {
     const now = new Date('2026-05-30T12:00:00.000Z');
     const normalizedRequest = new SyncOrchestrator({ now: () => now }).normalizeRequest({
       source: 'SCHEDULED',
@@ -194,14 +195,15 @@ describe('ProviderSyncRunLedger', () => {
       createdAt: now,
       kind: 'FIELD',
       trigger: JobTrigger.SCHEDULE,
-      summary: 'Submitted Field sync for event-1.',
+      outcomeCode: null,
+      errorMessage: null,
       stats: {},
       changedCount: null,
       errorCount: 0,
     }));
   });
 
-  it('marks a run IN_PROGRESS as it starts, then COMPLETED with its summary, counts and changed rows', async () => {
+  it('marks a run IN_PROGRESS as it starts, then COMPLETED with no error, its counts and changed rows', async () => {
     const providerSyncRunUpdate = mockFn<ProviderSyncRunRepository['update']>(async () => undefined);
     const ledger = new ProviderSyncRunLedger({ create: jest.fn(), update: providerSyncRunUpdate, findAll: jest.fn(), findById: jest.fn(), findByBackgroundJobIds: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), clearDetailsBatchSubmittedBefore: jest.fn(), deleteBatchSubmittedBefore: jest.fn(), countFinishedByProvider: jest.fn() });
     const syncRun = createSyncRun();
@@ -213,7 +215,8 @@ describe('ProviderSyncRunLedger', () => {
       status: 'IN_PROGRESS',
       startedAt: expect.any(Date),
       completedAt: null,
-      summary: 'Started Field sync.',
+      outcomeCode: null,
+      errorMessage: null,
       changedCount: null,
       errorCount: 0,
       details: {
@@ -224,7 +227,8 @@ describe('ProviderSyncRunLedger', () => {
       status: 'COMPLETED',
       startedAt: expect.any(Date),
       completedAt: expect.any(Date),
-      summary: 'Completed Field sync for event-1 (3 records).',
+      outcomeCode: null,
+      errorMessage: null,
       stats: {
         events: 3,
         writeRows: 3,
@@ -284,7 +288,7 @@ describe('ProviderSyncRunLedger', () => {
     });
   });
 
-  it('marks a run FAILED, with the job\'s first error as its summary and no changed count, when the ingestion job fails', async () => {
+  it('marks a run FAILED, with the job\'s first error as its error message and no changed count, when the ingestion job fails', async () => {
     const providerSyncRunUpdate = mockFn<ProviderSyncRunRepository['update']>(async () => undefined);
     const ledger = new ProviderSyncRunLedger({ create: jest.fn(), update: providerSyncRunUpdate, findAll: jest.fn(), findById: jest.fn(), findByBackgroundJobIds: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), clearDetailsBatchSubmittedBefore: jest.fn(), deleteBatchSubmittedBefore: jest.fn(), countFinishedByProvider: jest.fn() });
     const syncRun = createSyncRun();
@@ -300,13 +304,14 @@ describe('ProviderSyncRunLedger', () => {
     expect(providerSyncRunUpdate).toHaveBeenNthCalledWith(2, syncRun.id, expect.objectContaining({
       status: 'FAILED',
       completedAt: expect.any(Date),
-      summary: 'Failed Field sync for event-1: No provider registered',
+      outcomeCode: null,
+      errorMessage: 'No provider registered',
       changedCount: null,
       errorCount: 1,
     }));
   });
 
-  it('marks a run FAILED with the error as its summary, and rethrows, when its feed throws', async () => {
+  it('marks a run FAILED with the error as its error message, and rethrows, when its feed throws', async () => {
     const providerSyncRunUpdate = mockFn<ProviderSyncRunRepository['update']>(async () => undefined);
     const ledger = new ProviderSyncRunLedger({ create: jest.fn(), update: providerSyncRunUpdate, findAll: jest.fn(), findById: jest.fn(), findByBackgroundJobIds: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), clearDetailsBatchSubmittedBefore: jest.fn(), deleteBatchSubmittedBefore: jest.fn(), countFinishedByProvider: jest.fn() });
     const syncRun = createSyncRun();
@@ -321,7 +326,8 @@ describe('ProviderSyncRunLedger', () => {
       status: 'FAILED',
       startedAt: expect.any(Date),
       completedAt: expect.any(Date),
-      summary: 'Failed Field sync: provider exploded',
+      outcomeCode: null,
+      errorMessage: 'provider exploded',
       changedCount: null,
       errorCount: 1,
       details: {
@@ -347,7 +353,8 @@ describe('ProviderSyncRunLedger', () => {
       status: 'FAILED',
       startedAt: expect.any(Date),
       completedAt: expect.any(Date),
-      summary: 'Failed Field sync: unsupported feed',
+      outcomeCode: null,
+      errorMessage: 'unsupported feed',
       errorCount: 1,
       details: {
         providerPayload: { rawCaptured: false, rawTruncated: false },

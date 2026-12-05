@@ -124,13 +124,16 @@ describe('sync row text', () => {
     status: 'COMPLETED',
     createdAt: '2027-03-01T12:00:00.000Z',
     startedAt: '2027-03-01T12:00:05.000Z',
-    summary: 'Imported 3 events',
+    outcomeCode: null,
+    errorMessage: null,
     changedCount: 3,
   };
 
-  it('says how the last run went: what it changed, or its summary when it counted nothing, or that none ran', () => {
+  it('says how the last run went from its codes and counts: what it changed, why it read nothing, its error, or that none ran', () => {
     expect(lastRunText({ lastRun: run }, PREFERENCES)).toMatch(/^Last run .* · done · 3 changed$/);
-    expect(lastRunText({ lastRun: { ...run, status: 'FAILED', changedCount: null, summary: '429 rate limit' } }, PREFERENCES)).toMatch(/· failed · 429 rate limit$/);
+    expect(lastRunText({ lastRun: { ...run, outcomeCode: 'NOTHING_MAPPED', changedCount: 0 } }, PREFERENCES)).toMatch(/· done · nothing mapped to read · 0 changed$/);
+    expect(lastRunText({ lastRun: { ...run, status: 'FAILED', changedCount: null, errorMessage: '429 rate limit' } }, PREFERENCES)).toMatch(/· failed · 429 rate limit$/);
+    expect(lastRunText({ lastRun: { ...run, status: 'FAILED', changedCount: null, outcomeCode: 'INTERRUPTED' } }, PREFERENCES)).toMatch(/· failed · stopped before it finished$/);
     expect(lastRunText({ lastRun: null }, PREFERENCES)).toBe('Never run');
   });
 

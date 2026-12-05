@@ -313,6 +313,11 @@ export const enUS = {
       FAILED: 'failed',
       CANCELLED: 'cancelled',
     },
+    ProviderSyncRunOutcomeCode: {
+      NOTHING_MAPPED: 'nothing mapped to read',
+      NO_PLAYER_STATS: 'the provider\'s plan has no player stats',
+      INTERRUPTED: 'stopped before it finished',
+    },
     ProviderSyncKind: {
       EVENTS: 'Event list',
       FIELD: 'Field',

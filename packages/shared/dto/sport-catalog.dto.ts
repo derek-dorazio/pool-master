@@ -27,6 +27,7 @@ import {
   ParticipantType,
   ProviderCode,
   ProviderSyncKind,
+  ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   ContestType,
   Sport,
@@ -181,7 +182,7 @@ const SportLeagueIssueTargetDtoSchema = z.object({
 }).describe('What an issue item links to.');
 
 const issueItemFields = {
-  label: z.string().describe('The item\'s name as data, never a sentence: a failed run\'s outcome summary as the sync history shows it (its sync kind when it has none), or an event\'s name.'),
+  label: z.string().describe('The item\'s name as data, never a sentence: a failed run\'s error as the provider or the sync raised it (its sync kind when it has none), or an event\'s name.'),
   occurredAt: DateTimeSchema.describe('When the run was written, or the event was last checked.'),
   target: SportLeagueIssueTargetDtoSchema,
 };
@@ -256,7 +257,8 @@ export const SportLeagueSyncDtoSchema = z.object({
     status: z.enum(ProviderSyncRunStatus),
     createdAt: DateTimeSchema.describe('When it was queued.'),
     startedAt: DateTimeSchema.nullable().describe('When it started; null while it waits.'),
-    summary: z.string().nullable().describe('Its outcome summary as the sync history shows it, as data; null when it has none.'),
+    outcomeCode: z.enum(ProviderSyncRunOutcomeCode).nullable().describe('Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).'),
+    errorMessage: z.string().nullable().describe('Its error, when it failed; null otherwise.'),
     changedCount: z.number().int().min(0).nullable().describe('Rows it created or updated; null unless it completed and counted them.'),
   }).nullable().describe('Its latest run; null before any.'),
 }).describe('One of a sport league\'s syncs, as the League page\'s Syncs card shows it.');

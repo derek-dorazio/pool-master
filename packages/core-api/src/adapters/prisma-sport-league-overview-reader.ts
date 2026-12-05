@@ -88,7 +88,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
   private async failedSyncs(): Promise<SportLeagueFailedSync[]> {
     const rows = await this.prisma.providerSyncFinding.findMany({
       where: { kind: ProviderSyncFindingKind.SYNC_FAILED, status: ProviderSyncFindingStatus.OPEN },
-      select: { sportLeagueId: true, syncKind: true, lastSeenAt: true, syncRun: { select: { id: true, summary: true } } },
+      select: { sportLeagueId: true, syncKind: true, lastSeenAt: true, syncRun: { select: { id: true, errorMessage: true } } },
       orderBy: { id: 'asc' },
     });
     return rows.map((row) => {
@@ -98,7 +98,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
         sportLeagueId: row.sportLeagueId,
         syncKind: row.syncKind,
         lastFailedAt: row.lastSeenAt,
-        run: row.syncRun === null ? null : { id: row.syncRun.id, summary: row.syncRun.summary === '' ? null : row.syncRun.summary },
+        run: row.syncRun === null ? null : { id: row.syncRun.id, errorMessage: row.syncRun.errorMessage },
       };
     });
   }

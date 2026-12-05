@@ -2786,7 +2786,7 @@ export const updateProviderLeague = <ThrowOnError extends boolean = false>(optio
 /**
  * List provider sync runs inside a time window
  *
- * The sync-run history, filtered by provider, sport and status and bounded by a submission-time window. `to` defaults to now and `from` to 6 hours before `to`; nothing pages the result. Newest submission first. Each run carries its summary only; read one run's detailed diagnostics with getProviderSyncRun.
+ * The sync-run history, filtered by provider, sport and status and bounded by a submission-time window. `to` defaults to now and `from` to 6 hours before `to`; nothing pages the result. Newest submission first. Each run carries its outcome only; read one run's detailed diagnostics with getProviderSyncRun.
  */
 export const listProviderSyncRuns = <ThrowOnError extends boolean = false>(options?: Options<ListProviderSyncRunsData, ThrowOnError>): RequestResult<ListProviderSyncRunsResponses, ListProviderSyncRunsErrors, ThrowOnError> => (options?.client ?? client).get<ListProviderSyncRunsResponses, ListProviderSyncRunsErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],
@@ -2797,7 +2797,7 @@ export const listProviderSyncRuns = <ThrowOnError extends boolean = false>(optio
 /**
  * Read one provider sync run with its detailed diagnostics
  *
- * One sync run's summary plus its detailed diagnostics: the rows the sync changed, the ingestion job record, and the raw provider payload. The diagnostics are null before the run starts and once they are cleared, 30 days after submission; the run itself is kept a year. 404 when there is no such run.
+ * One sync run's outcome plus its detailed diagnostics: the rows the sync changed, the ingestion job record, and the raw provider payload. The diagnostics are null before the run starts and once they are cleared, 30 days after submission; the run itself is kept a year. 404 when there is no such run.
  */
 export const getProviderSyncRun = <ThrowOnError extends boolean = false>(options: Options<GetProviderSyncRunData, ThrowOnError>): RequestResult<GetProviderSyncRunResponses, GetProviderSyncRunErrors, ThrowOnError> => (options.client ?? client).get<GetProviderSyncRunResponses, GetProviderSyncRunErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

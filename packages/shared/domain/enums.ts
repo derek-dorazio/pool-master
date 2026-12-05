@@ -1092,6 +1092,23 @@ export const ProviderSyncRunStatusOrder = explicitOrder<ProviderSyncRunStatus>({
   [ProviderSyncRunStatus.CANCELLED]: 4,
 });
 
+/** Why a provider sync run ended as it did, where its status alone does not say (#2095). */
+export const ProviderSyncRunOutcomeCode = {
+  /** It completed having read nothing: no Season of the league is mapped to the provider. */
+  NOTHING_MAPPED: 'NOTHING_MAPPED',
+  /** It completed having read nothing: the provider's plan has no player stats. */
+  NO_PLAYER_STATS: 'NO_PLAYER_STATS',
+  /** It failed because an earlier try of its job stopped before it finished. */
+  INTERRUPTED: 'INTERRUPTED',
+} as const;
+export type ProviderSyncRunOutcomeCode = (typeof ProviderSyncRunOutcomeCode)[keyof typeof ProviderSyncRunOutcomeCode];
+/** The order the values are declared in. */
+export const ProviderSyncRunOutcomeCodeOrder = explicitOrder<ProviderSyncRunOutcomeCode>({
+  [ProviderSyncRunOutcomeCode.NOTHING_MAPPED]: 0,
+  [ProviderSyncRunOutcomeCode.NO_PLAYER_STATS]: 1,
+  [ProviderSyncRunOutcomeCode.INTERRUPTED]: 2,
+});
+
 /** What a provider sync run syncs (#1819). */
 export const ProviderSyncKind = {
   /** A sport league's events for a year: created, kept current with the provider. */

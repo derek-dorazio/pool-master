@@ -48,7 +48,7 @@ function facts(overrides: Partial<SportLeagueOverviewFacts> = {}): SportLeagueOv
 
 /** An OPEN SYNC_FAILED finding of MLB's `kind` sync, with its latest failed run kept unless `run` says otherwise. */
 function failedSync(syncKind: ProviderSyncKind, overrides: Partial<SportLeagueFailedSync> = {}): SportLeagueFailedSync {
-  return { sportLeagueId: 'mlb', syncKind, lastFailedAt: at('2027-04-15T10:00:00.000Z'), run: { id: `run-${syncKind}`, summary: null }, ...overrides };
+  return { sportLeagueId: 'mlb', syncKind, lastFailedAt: at('2027-04-15T10:00:00.000Z'), run: { id: `run-${syncKind}`, errorMessage: null }, ...overrides };
 }
 
 const SYNCED = { leaguesWithSyncRuns: new Set(['mlb']) };
@@ -93,12 +93,12 @@ describe('sport league sync health', () => {
 });
 
 describe('sport league issues', () => {
-  it('lists a SYNC issue per open failed sync, event list first and then the latest failure, labelled by its run\'s summary or else its kind, targeting the run', () => {
+  it('lists a SYNC issue per open failed sync, event list first and then the latest failure, labelled by its run\'s error or else its kind, targeting the run', () => {
     const row = only(facts({
       ...SYNCED,
       failedSyncs: [
-        failedSync(ProviderSyncKind.SCORES, { run: { id: 'run-older', summary: 'Failed live scores sync.' }, lastFailedAt: at('2027-04-15T08:00:00.000Z') }),
-        failedSync(ProviderSyncKind.SCORES, { run: { id: 'run-newer', summary: 'Failed live scores sync: timeout' } }),
+        failedSync(ProviderSyncKind.SCORES, { run: { id: 'run-older', errorMessage: '503 unavailable' }, lastFailedAt: at('2027-04-15T08:00:00.000Z') }),
+        failedSync(ProviderSyncKind.SCORES, { run: { id: 'run-newer', errorMessage: 'timeout' } }),
         failedSync(ProviderSyncKind.EVENTS),
       ],
     }));
@@ -108,8 +108,8 @@ describe('sport league issues', () => {
       count: 3,
       items: [
         { label: 'EVENTS', occurredAt: at('2027-04-15T10:00:00.000Z'), target: { type: SportLeagueIssueTargetType.SYNC_RUN, id: 'run-EVENTS' }, syncKind: ProviderSyncKind.EVENTS },
-        { label: 'Failed live scores sync: timeout', occurredAt: at('2027-04-15T10:00:00.000Z'), target: { type: SportLeagueIssueTargetType.SYNC_RUN, id: 'run-newer' }, syncKind: ProviderSyncKind.SCORES },
-        { label: 'Failed live scores sync.', occurredAt: at('2027-04-15T08:00:00.000Z'), target: { type: SportLeagueIssueTargetType.SYNC_RUN, id: 'run-older' }, syncKind: ProviderSyncKind.SCORES },
+        { label: 'timeout', occurredAt: at('2027-04-15T10:00:00.000Z'), target: { type: SportLeagueIssueTargetType.SYNC_RUN, id: 'run-newer' }, syncKind: ProviderSyncKind.SCORES },
+        { label: '503 unavailable', occurredAt: at('2027-04-15T08:00:00.000Z'), target: { type: SportLeagueIssueTargetType.SYNC_RUN, id: 'run-older' }, syncKind: ProviderSyncKind.SCORES },
       ],
     }]);
   });
@@ -220,7 +220,7 @@ describe('SportLeagueOverviewService', () => {
 describe('mapSportLeagueOverviewToDto', () => {
   it('sends dates as ISO strings and each issue type with its own item fields, matching the published schema', () => {
     const row = only(facts({
-      failedSyncs: [failedSync(ProviderSyncKind.SCORES, { run: { id: 'run-SCORES', summary: 'Failed live scores sync.' } })],
+      failedSyncs: [failedSync(ProviderSyncKind.SCORES, { run: { id: 'run-SCORES', errorMessage: 'timeout' } })],
       heldEvents: [{ id: '5f0c8a8e-5a0e-4c1e-9d43-2f6f8e3e4b10', sportLeagueId: 'mlb', name: 'World Series', checkedAt: at('2027-04-15T09:00:00.000Z'), failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] }],
       currentSeasonSpans: new Map([['mlb', { start: at('2027-03-25T00:00:00.000Z'), end: at('2027-10-20T00:00:00.000Z') }]]),
       nextEventStarts: new Map([['mlb', at('2027-04-16T00:00:00.000Z')]]),
@@ -238,7 +238,7 @@ describe('mapSportLeagueOverviewToDto', () => {
       nextEventStartsAt: '2027-04-16T00:00:00.000Z',
       issues: [
         { type: 'FINDINGS', count: 2, items: [{ severity: 'ERROR', count: 2 }] },
-        { type: 'SYNC', count: 1, items: [{ label: 'Failed live scores sync.', occurredAt: '2027-04-15T10:00:00.000Z', syncKind: 'SCORES' }] },
+        { type: 'SYNC', count: 1, items: [{ label: 'timeout', occurredAt: '2027-04-15T10:00:00.000Z', syncKind: 'SCORES' }] },
         { type: 'RELEASE', count: 1, items: [{ label: 'World Series', failedChecks: ['TIERS_ASSIGNED'] }] },
       ],
     });
