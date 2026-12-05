@@ -22,9 +22,10 @@ export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
   {
     table: 'sport_league_season_competition_slots',
     sqlIncludes: '"status" IN (CAST($?::text AS "public"."PrismaSeasonSlotStatus")',
-    reason: "A league's current contests leave out a draft whose first covered slot has started (#2013): under way, or past its first game's start. Each draft's "
-      + 'covered slots are reached by key from contest_season_slots, and the test is on those few rows, so no index on status or start would serve it. The generic '
-      + "plan on the tests' near-empty tables walks the slots' league index instead; not yet measured at scale (#2272).",
+    reason: "A league's current contests leave out a draft whose first covered slot has started (#2013): under way, or past its first game's start. Measured "
+      + 'at scale (#2272: 100,000 contests, 200,000 covered slots, every seeded Season\'s 1,244 slots): Postgres hashes the started slots once, a whole read of '
+      + "this table in 0.3 ms, and joins them to the league's own covered slots, reached through the contests' league index (8 ms in all). The table holds one row "
+      + 'per Season slot of every sport league, about 1,200 a year, and half a Season\'s slots have started by mid-season, so no index on status or start would narrow it.',
   },
   {
     table: 'leagues',
