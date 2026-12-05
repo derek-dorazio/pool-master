@@ -8,10 +8,11 @@ import type { ProviderRosterPlayer } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { remapProviderJob, type RemapProviderJobPayload } from './provider-remap-job-requests';
 import { matchRemapGames, type RemapGameUnmatched } from './remap-game-match';
+import { isRemapTarget } from './remap-target';
 
 export interface ProviderRemapServiceDeps {
-  /** The switch, not the re-map, reads the newest re-map's status. */
-  remap: Omit<ProviderRemapRepository, 'findLatestRemapStatus'>;
+  /** The switch, not the re-map, reads the newest re-map's status; the settings list reads the mapped provider leagues. */
+  remap: Omit<ProviderRemapRepository, 'findLatestRemapStatus' | 'findMappedProviderLeagueIds'>;
   sportLeagues: { findById(id: string): Promise<SportLeague | null> };
   schedule: Pick<ProviderSeasonScheduleReader, 'listSeasonGamesAt' | 'listSeasonRosterAt'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveLeagueKindOfProviderNotSeenSince'>;
@@ -65,7 +66,7 @@ export class ProviderRemapService {
     if (league === null) throw new ProviderRemapError(`Sport league ${input.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
     const to = await this.deps.remap.findMappingOfProviderLeague(league.id, input.syncProviderLeagueId);
     if (to === null) throw new ProviderRemapError(`${league.name} is not mapped to provider league ${input.syncProviderLeagueId}.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
-    if (league.selectedProviderMapping === null || league.selectedProviderMapping.id === to.id) {
+    if (!isRemapTarget({ selectedProviderLeagueId: league.selectedProviderMapping?.providerLeagueId ?? null, providerLeagueId: to.providerLeagueId, mapped: true })) {
       throw new ProviderRemapError(`${league.name} does not sync from another provider league than ${to.providerLeagueName}, so there is nothing to re-map.`, 'PROVIDER_REMAP_NOT_A_SWITCH', 422);
     }
     // poolmaster-allow-direct-job: a root admin's Run re-mapping starts the league's re-map

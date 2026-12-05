@@ -230,6 +230,20 @@ describe('Provider switch (#2032)', () => {
 });
 
 describe('The re-map\'s reads (#2032)', () => {
+  it('lists the provider leagues a league is mapped to, its own and the new one, and none of another league\'s', async () => {
+    const league = await footballLeague();
+    // A second league mapped to the same two provider leagues: its rows must not be counted.
+    await footballLeague();
+    const repository = new PrismaProviderRemapRepository(getPrisma());
+    const current = await getPrisma().sportLeagueProviderMapping.findUniqueOrThrow({ where: { id: league.currentMappingId }, select: { providerLeagueId: true } });
+
+    const mapped = await repository.findMappedProviderLeagueIds(league.id);
+
+    expect(new Set(mapped)).toEqual(new Set([current.providerLeagueId, league.nextProviderLeagueId]));
+    expect(mapped).toHaveLength(2);
+    expect(await repository.findMappedProviderLeagueIds(randomUUID())).toEqual([]);
+  });
+
   it('reads a league\'s data, Games, players and confirmed slot games in the same number of queries whatever their count', async () => {
     const small = await footballLeague();
     const large = await footballLeague();

@@ -12,7 +12,7 @@ import {
   type SportEventRoundMatch,
   type SportEventRoundSlot,
 } from '@poolmaster/shared/domain';
-import { bracketRoundSlots, withSlotTiebreakers } from './round-slots';
+import { bracketRoundSlots, reseedingBracketRoundSlots, withSlotTiebreakers } from './round-slots';
 import { homeAwayOf, legacyMatch, withHomeAway } from './match-sides';
 
 const T0 = new Date('2027-01-01T00:00:00.000Z');
@@ -98,10 +98,11 @@ export const NFL_SEEDS: ReadonlyMap<string, number | null> = new Map(
 
 /**
  * An NFL-shaped playoff: seven seeds in each conference, the 1 seed on a bye, Wild Card games that
- * link nowhere (so the Divisional round is reseeded), and conference championships and a Super
- * Bowl fed by links.
+ * link nowhere, and conference championships and a Super Bowl fed by links. Every slot pairs its
+ * winners by reseeding, as the NFL's reference data marks them, so rounds 2 to 4 are reseeded (#1926).
  */
 export function nflPlayoff(sportEventId = 'event-nfl'): SportEventRoundMatch[] {
+  const slots = reseedingBracketRoundSlots(4, [1, 2, 3, 4]);
   return bracketMatches(sportEventId, [
     { matchNumber: 1, round: 1, home: 'AFC-2', away: 'AFC-7', region: 'AFC' },
     { matchNumber: 2, round: 1, home: 'AFC-3', away: 'AFC-6', region: 'AFC' },
@@ -116,7 +117,7 @@ export function nflPlayoff(sportEventId = 'event-nfl'): SportEventRoundMatch[] {
     { matchNumber: 11, round: 3, home: null, away: null, region: 'AFC', advancesTo: { matchNumber: 13, side: HOME } },
     { matchNumber: 12, round: 3, home: null, away: null, region: 'NFC', advancesTo: { matchNumber: 13, side: AWAY } },
     { matchNumber: 13, round: 4, home: null, away: null },
-  ]);
+  ], (roundNumber) => slots[roundNumber - 1]);
 }
 
 /** A game's result as an admin enters it. */

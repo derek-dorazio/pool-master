@@ -4856,7 +4856,8 @@ model SportLeagueCompetition {
   /// Source: MIGRATION. Write: ONCE.
   eventGrouping      PrismaEventGrouping          @map("event_grouping")
   /// Where this competition's field comes from (#2182, 10h.2d). FEED: the feed's
-  /// teams are the field. SEATS: the teams a root admin seats are (the CFP), so a seat write adds
+  /// teams are the field, and a draft's seated teams join it, losing it none (#1926: a team on a
+  /// bye plays no game the feed lists yet). SEATS: the teams a root admin seats are (the CFP), so a seat write adds
   /// or removes the seated team's field row, and the events sync makes an event's rows from its
   /// seats. On the competition, not the league, since one feed league holds both kinds.
   /// Source: MIGRATION. Write: ONCE.

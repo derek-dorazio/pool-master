@@ -269,6 +269,7 @@ const SyncableProviderLeagueDtoSchema = z.object({
   providerLeagueId: z.uuid().describe('The provider league, as `syncProviderLeagueId` takes it.'),
   providerLeagueName: z.string().describe('The provider\'s own name for the league.'),
   providerName: z.string().describe('Its provider\'s name.'),
+  remapTarget: z.boolean().describe('Whether Run re-mapping (`queueProviderRemap`) may target it: the sport league syncs from another provider league and is already mapped to this one. False for the one it syncs from, for every one when it syncs from none, and for one it has no mapping to (a new provider\'s mapping comes with the migration that adds it); the re-map refuses those.'),
 }).describe('A provider league the sport league may sync from.');
 export type SyncableProviderLeagueDto = z.infer<typeof SyncableProviderLeagueDtoSchema>;
 

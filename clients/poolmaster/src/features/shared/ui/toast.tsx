@@ -11,7 +11,9 @@ export function ToastViewport({
   return (
     <ToastPrimitive.Viewport
       className={cn(
-        "fixed bottom-4 right-4 z-50 flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-3",
+        // z-[60], above the dialogs' z-50: the viewport sits in the app root and a dialog is
+        // portalled after it, so at the same level a dialog's backdrop hid the toasts it raised.
+        "fixed bottom-4 right-4 z-[60] flex w-96 max-w-[calc(100vw-2rem)] flex-col gap-3",
         className,
       )}
       {...props}

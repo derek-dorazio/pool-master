@@ -1220,9 +1220,9 @@ async function cancelPostponedGamesFor(client: Client, eventId: string, event: S
  * the file whose kickoff (or, without one, the event's start) is at or before `through` and that
  * the site still has open. A round placed by reseeding (its sides wait on no link) takes the
  * server's proposed pairing first, the rule a real reseed follows, unless the site has placed it
- * already; each match's result then names the side as the match stands. Which rounds reseed is the
- * server's rule (reseededRounds in bracket-reseed.ts), read here from the file's links; keep the
- * two alike. Returns how many results went in.
+ * already; each match's result then names the side as the match stands. The server reads which
+ * rounds reseed from each round's slot pairing (#1926); the file shows such a round as a side with
+ * no player that no link fills. Returns how many results went in.
  */
 async function enterBracketResultsFor(client: Client, eventId: string, event: SportDataEvent, through: Date, eventStart: Date): Promise<number> {
   const matches = event.matches ?? [];

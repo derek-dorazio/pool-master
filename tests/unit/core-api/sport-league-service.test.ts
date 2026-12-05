@@ -87,7 +87,7 @@ function buildService(overrides: {
   platformScoringProfiles?: { exists: jest.Mock };
   platformRatingProfiles?: { exists: jest.Mock };
   findings?: { countOpen: jest.Mock; resolveOpenBelowError?: jest.Mock };
-  remapRuns?: { findLatestRemapStatus: jest.Mock };
+  remapRuns?: { findLatestRemapStatus: jest.Mock; findMappedProviderLeagueIds?: jest.Mock };
 } = {}) {
   const deps = {
     sports: fakeSportRepo({ findBySport: jest.fn().mockResolvedValue(GOLF), findAll: jest.fn().mockResolvedValue([GOLF, BASKETBALL]), ...overrides.sports }),
@@ -116,7 +116,10 @@ function buildService(overrides: {
     platformRatingProfiles: { exists: jest.fn().mockResolvedValue(true), ...overrides.platformRatingProfiles },
     findings: { countOpen: jest.fn().mockResolvedValue(0), resolveOpenBelowError: jest.fn().mockResolvedValue(0), ...overrides.findings },
     // The newest re-map onto the provider league a switch picks has finished, unless a test says not.
-    remapRuns: overrides.remapRuns ?? { findLatestRemapStatus: jest.fn().mockResolvedValue(BackgroundJobStatus.SUCCEEDED) },
+    remapRuns: {
+      findLatestRemapStatus: overrides.remapRuns?.findLatestRemapStatus ?? jest.fn().mockResolvedValue(BackgroundJobStatus.SUCCEEDED),
+      findMappedProviderLeagueIds: overrides.remapRuns?.findMappedProviderLeagueIds ?? jest.fn().mockResolvedValue([]),
+    },
   };
   return { service: new SportLeagueService(deps), deps };
 }
@@ -308,8 +311,40 @@ describe('SportLeagueService — event sync (ADR 0011)', () => {
     const { service } = buildService({ providers: golfProviders, sports: golfSport });
 
     await expect(service.listSyncableProviderLeagues('sl-pga')).resolves.toEqual([
-      { providerLeagueId: 'pl-pga', providerLeagueName: 'PGA', providerName: 'BALLDONTLIE' },
+      { providerLeagueId: 'pl-pga', providerLeagueName: 'PGA', providerName: 'BALLDONTLIE', remapTarget: false },
     ]);
+  });
+
+  it('marks as a re-map target only a provider league the synced league is already mapped to and does not sync from, so Run re-mapping offers nothing the re-map would refuse (#2032)', async () => {
+    const bothGolfProviders = registeredProviders({ [ProviderCode.BALLDONTLIE]: ['pga', 'lpga'] }, leagues);
+    const synced = { findById: jest.fn().mockResolvedValue(sportLeague({ selectedProviderMapping: SYNCED_TO_PGA })) };
+    const mappedToLpga = buildService({ providers: bothGolfProviders, sports: golfSport, sportLeagues: synced, remapRuns: {
+      findLatestRemapStatus: jest.fn(),
+      findMappedProviderLeagueIds: jest.fn().mockResolvedValue(['pl-pga', 'pl-lpga']),
+    } });
+    const mappedToOwnOnly = buildService({ providers: bothGolfProviders, sports: golfSport, sportLeagues: synced, remapRuns: {
+      findLatestRemapStatus: jest.fn(),
+      findMappedProviderLeagueIds: jest.fn().mockResolvedValue(['pl-pga']),
+    } });
+
+    const targetsOf = async (service: typeof mappedToLpga.service) => (await service.listSyncableProviderLeagues('sl-pga'))
+      .map((league) => [league.providerLeagueId, league.remapTarget]);
+    await expect(targetsOf(mappedToLpga.service)).resolves.toEqual(expect.arrayContaining([['pl-pga', false], ['pl-lpga', true]]));
+    await expect(targetsOf(mappedToOwnOnly.service)).resolves.toEqual(expect.arrayContaining([['pl-pga', false], ['pl-lpga', false]]));
+    expect(mappedToLpga.deps.remapRuns.findMappedProviderLeagueIds).toHaveBeenCalledWith('sl-pga');
+  });
+
+  it('marks no re-map target for a league no provider syncs, which has nothing to switch from, without reading its mappings', async () => {
+    const unsynced = { findById: jest.fn().mockResolvedValue(sportLeague({ selectedProviderMapping: null })) };
+    const { service, deps } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: unsynced, remapRuns: {
+      findLatestRemapStatus: jest.fn(),
+      findMappedProviderLeagueIds: jest.fn().mockResolvedValue(['pl-pga']),
+    } });
+
+    const listed = await service.listSyncableProviderLeagues('sl-pga');
+
+    expect(listed.every((league) => !league.remapTarget)).toBe(true);
+    expect(deps.remapRuns.findMappedProviderLeagueIds).not.toHaveBeenCalled();
   });
 
   it('answers 404 SPORT_LEAGUE_NOT_FOUND when listing syncable provider leagues for an unknown sport league', async () => {
