@@ -824,6 +824,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
       configuration: {
         contestType: 'PICK_EM',
         mode: 'CONFIDENCE',
+        rankedTopN: null,
         maxEntriesPerSquad: 1,
         scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 2, pickBasis: 'STRAIGHT_UP' } },
       },

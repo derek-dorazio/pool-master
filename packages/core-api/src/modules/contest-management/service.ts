@@ -555,6 +555,11 @@ export class ContestManagementService {
     return caps.get(first) ?? null;
   }
 
+  /** The league's weekly poll size, bounding a pick'em's top N (#2165); read only for a pick'em, the one contest type it bounds. */
+  private async pollRankCountOf(contest: Contest): Promise<number | null> {
+    return contest.contestType === ContestType.PICK_EM ? this.polls.findPollRankCountOfSeason(contest.sportLeagueSeasonId) : null;
+  }
+
   async getContest(contestId: string): Promise<ContestManagementDetailDto> {
     this.logger.debug({ contestId }, 'contest management get contest start');
     const contest = await this.contestRepo.findById(contestId);
@@ -582,7 +587,7 @@ export class ContestManagementService {
       await this.resolveContestSportEvents(contest),
       await this.contestSalaryCap(contest),
       await this.openBlockedBy(contest, configuration),
-      await this.polls.findPollRankCountOfSeason(contest.sportLeagueSeasonId),
+      await this.pollRankCountOf(contest),
     );
   }
 
@@ -658,7 +663,7 @@ export class ContestManagementService {
       await this.resolveContestSportEvents(contest),
       await this.contestSalaryCap(contest),
       await this.openBlockedBy(contest, refreshedConfiguration),
-      await this.polls.findPollRankCountOfSeason(contest.sportLeagueSeasonId),
+      await this.pollRankCountOf(contest),
     );
   }
 

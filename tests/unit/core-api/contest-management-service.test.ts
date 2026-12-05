@@ -96,10 +96,10 @@ function offeringLeagues(offering = true): ClutchCardOfferingReader {
 }
 
 /** The leagues' weekly poll sizes (#2165): none sends a poll unless a test names one. */
-function pollRankCounts(counts: Readonly<Record<string, number>> = {}): Pick<PollRankReader, 'findPollRankCounts' | 'findPollRankCountOfSeason'> {
+function pollRankCounts(counts: Readonly<Record<string, number>> = {}, seasonPollRankCount: number | null = null): Pick<PollRankReader, 'findPollRankCounts' | 'findPollRankCountOfSeason'> {
   return {
     findPollRankCounts: async (ids) => new Map(Object.entries(counts).filter(([id]) => ids.includes(id))),
-    findPollRankCountOfSeason: async () => null,
+    findPollRankCountOfSeason: jest.fn(async () => seasonPollRankCount),
   };
 }
 
@@ -750,6 +750,7 @@ describe('ContestManagementService', () => {
       sportEventIds?: string[];
       contestType?: ContestType;
       coveredSlots?: Array<Pick<ContestCoveredSlot, 'seasonSlotId' | 'slotDefinitionId' | 'sportEventId' | 'status' | 'startsAt' | 'isTestData'>>;
+      seasonPollRankCount?: number;
     }) {
       const contestCoreRepo = createContestRepo();
       const draft = {
@@ -773,10 +774,11 @@ describe('ContestManagementService', () => {
         return true;
       });
       const tiers = createSportEventTierServiceStub(options?.tierCount ?? 0);
+      const polls = pollRankCounts({}, options?.seasonPollRankCount ?? null);
       const service = new ContestManagementService({
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
-      polls: pollRankCounts(),
+      polls,
         contests: contestCoreRepo,
         configTemplates: createContestConfigTemplateRepo(),
         configurations: createContestConfigurationRepo(),
@@ -789,7 +791,7 @@ describe('ContestManagementService', () => {
         planEntitlements: platinumEntitlements(),
         championshipYears: noClosedYears,
       });
-      return { service, contestCoreRepo, tiers };
+      return { service, contestCoreRepo, tiers, polls };
     }
 
     /** The playoffs' slots in play order: the wild-card round's games decide the divisional round's teams. */
@@ -916,6 +918,15 @@ describe('ContestManagementService', () => {
       await expect(service.openContest('league-1', 'contest-1'))
         .rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
       expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+    });
+
+    it('bounds a pick\'em\'s top N on the manage page by its league\'s poll size, and reads no poll size for another contest type', async () => {
+      const pickEm = buildService({ contestType: ContestType.PICK_EM, seasonPollRankCount: 25 });
+      await expect(pickEm.service.getContest('contest-1')).resolves.toMatchObject({ rulesLimits: { rankedTopNMax: 25 } });
+
+      const tiered = buildService({ seasonPollRankCount: 25 });
+      await expect(tiered.service.getContest('contest-1')).resolves.toMatchObject({ rulesLimits: { rankedTopNMax: null } });
+      expect(tiered.polls.findPollRankCountOfSeason).not.toHaveBeenCalled();
     });
 
     it('tells the manage page a draft opens now, with openBlockedBy null, when Open would succeed (#2015)', async () => {
