@@ -469,8 +469,8 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       seeds: [1, 2, 3, 4, 5, 6, 7],
       rounds: 3,
       tierSize: 2,
-      // Wild Card, a Divisional round the pairing reseeds, and the conference final.
-      roundSlots: [{ slotKind: 'QUARTERFINAL' }, { slotKind: 'SEMIFINAL', pairing: 'RESEEDED' }, { slotKind: 'FINAL' }],
+      // Wild Card, whose slot pairs its winners by reseeding into the Divisional round (#1926), and the conference final.
+      roundSlots: [{ slotKind: 'QUARTERFINAL', pairing: 'RESEEDED' }, { slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL' }],
       matches: [
         wildCard(1, 2, 7), wildCard(2, 3, 6), wildCard(3, 4, 5),
         { matchNumber: 1, roundNumber: 2, home: 1, away: null, advancesTo: { ...at(3, 1), side: MatchSide.HOME }, seedGroupCode: 'AFC' },

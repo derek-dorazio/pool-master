@@ -142,7 +142,7 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
 
   // The provider leagues the league may sync from, as the API lists them (#2064).
   const providerLeagues = (providerLeaguesQuery.data ?? [])
-    .map((league) => ({ id: league.providerLeagueId, label: `${league.providerName} · ${league.providerLeagueName}` }));
+    .map((league) => ({ id: league.providerLeagueId, label: `${league.providerName} · ${league.providerLeagueName}`, remapTarget: league.remapTarget }));
   const selected = sportLeague.selectedProviderMapping;
   const selectedLabel = selected === null ? 'No provider' : `${selected.providerName} · ${selected.providerLeagueName}`;
   // poolmaster-allow-list-lookup: profiles are platform reference data, a handful of rows

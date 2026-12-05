@@ -1,7 +1,7 @@
 /**
  * The BALLDONTLIE NFL reads behind the adapter (#1496): a season's games as its one event (under
- * the provider's season id, #2182), an event's games and field by its slots' codes (a postseason's
- * field from the season's standings, for its seeds), every NFL team, and the active players'
+ * the provider's season id, #2182), an event's games and field by its slots' codes, the season's playoff
+ * seeds from its standings, every NFL team, and the active players'
  * roster (#2025). The games, teams, standings and active players endpoints name no paid tier in
  * the vendor's document.
  */
@@ -13,7 +13,6 @@ import { NFL_GAMES_ENDPOINT, nflPlayerListSchema, nflStandingListSchema, nflTeam
 import {
   allPostseason,
   toNflFieldParticipants,
-  toNflPlayoffField,
   toNflPlayoffSeeds,
   toNflPostseasonDetail,
   toNflRosterPlayer,
@@ -44,18 +43,14 @@ export class NflReader {
   }
 
   /**
-   * An event read by its slots' codes (#2182), from its games. A postseason event's teams are each
-   * conference's seeded teams from the season's standings, so the 1 seeds are in its field before
-   * they play (until the standings seed anyone, the NFL teams its games have so far); its bracket is
-   * the Season's seats, which a root admin sets. A week's teams are its games'.
+   * An event read by its slots' codes (#2182), from its games: its field is its games' teams. A
+   * postseason's field is the NFL teams its games have so far, so an all-star game's sides are no
+   * team of it; a team on a bye joins it from its Season seat (#1926), and its bracket is the
+   * Season's seats, which a root admin sets.
    */
-  async slotDetails(eventId: string, season: number, games: readonly NflGame[]): Promise<SportEventDetail> {
+  async slotDetails(eventId: string, games: readonly NflGame[]): Promise<SportEventDetail> {
     if (!allPostseason(games)) return toNflSlotDetail(this.sport, eventId, games);
-    const standings = await this.client.get(this.paths.standings, { season }, nflStandingListSchema);
-    const seeded = toNflPlayoffField(this.sport, standings.data, this.paths.standings);
-    // Before the standings seed anyone, the field is the NFL teams the games have so far.
-    const participants = seeded.length > 0 ? seeded : await this.nflTeamsPlaying(games);
-    return toNflPostseasonDetail(this.sport, eventId, games, participants);
+    return toNflPostseasonDetail(this.sport, eventId, games, await this.nflTeamsPlaying(games));
   }
 
   /**

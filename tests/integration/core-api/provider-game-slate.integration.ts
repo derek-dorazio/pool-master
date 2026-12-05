@@ -327,8 +327,9 @@ describe('Provider game slate (#1728)', () => {
         autoLifecycleEnabled: true,
     });
     const WEEK = 7 * 24 * HOUR;
-    // The Divisional round reseeds; each round is its own synced slot, so the event stays synced.
-    const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'QUARTERFINAL' }, { slotKind: 'SEMIFINAL', pairing: 'RESEEDED' }, { slotKind: 'FINAL', isNeutralSite: true }], { isTestData: false });
+    // The Wild Card slot pairs its winners by reseeding, so the Divisional round reseeds (#1926); the
+    // Divisional round links into the final. Each round is its own synced slot, so the event stays synced.
+    const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'QUARTERFINAL', pairing: 'RESEEDED' }, { slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL', isNeutralSite: true }], { isTestData: false });
     const eventSlots = await prisma.sportEventSlot.findMany({ where: { id: { in: eventSlotIds } }, select: { id: true, seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true } } } });
     const seasonSlotOf = new Map(eventSlots.map((eventSlot) => [eventSlot.id, eventSlot.seasonSlot]));
     await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(eventSlotIds.map((eventSlotId, index) => ({
@@ -671,7 +672,7 @@ describe('Provider game slate (#1728)', () => {
       expect(await fieldOf(event.id)).toEqual([1, 2, 3].map((seed) => participantOf.get(seed) ?? '').sort(byText));
     });
 
-    it('never puts a feed-fed competition\'s seated team on its field', async () => {
+    it('adds a feed-fed competition\'s seated team to its field, so a team on a bye is on it before its first game, and takes none of the feed\'s teams off', async () => {
       const { event, semifinal, participantOf } = await seatedPlayoff(new Set([1, 2, 3]));
       await getPrisma().sportEventParticipant.deleteMany({ where: { sportEventId: event.id, participantId: participantOf.get(4) } });
       const { seats } = integrationSportEventServices();
@@ -679,7 +680,7 @@ describe('Provider game slate (#1728)', () => {
 
       await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: participantOf.get(4) ?? '', seedGroupId: null }], 'root-admin');
 
-      expect(await fieldOf(event.id)).toEqual([1, 2, 3].map((seed) => participantOf.get(seed) ?? '').sort(byText));
+      expect(await fieldOf(event.id)).toEqual([1, 2, 3, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
     });
   });
 });

@@ -22,7 +22,7 @@ export function Toaster() {
           tone={toast.tone}
         />
       ))}
-      <ToastViewport />
+      <ToastViewport data-testid="app-toast-viewport" />
     </ToastProvider>
   );
 }

@@ -1,6 +1,6 @@
 import { bracketInput, homeAwayOf, legacyMatch, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { matchIsNeutralSite, matchPlaceOf, MatchEnding, MatchSide, MatchStatus, SlotPairing, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { matchIsNeutralSite, matchPlaceOf, MatchEnding, MatchSide, MatchStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
   findReseededPlaceGaps,
   findRoundMatchupProblems,
@@ -10,7 +10,7 @@ import {
   type RoundMatchup,
 } from '../../../packages/core-api/src/modules/events/bracket-reseed';
 import { findBracketProblems, type BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { bracketRoundSlots } from '../../support/round-slots';
+import { bracketRoundSlots, reseedingBracketRoundSlots } from '../../support/round-slots';
 import { expectDefined } from '../../support/expect-defined';
 
 // The pure rules of a reseeded bracket (#722), on an NFL-shaped playoff: seven seeds in each
@@ -18,8 +18,8 @@ import { expectDefined } from '../../support/expect-defined';
 // seed, and conference championships and a Super Bowl fed by links.
 
 /** Field row ids are the team's conference and seed: "AFC-1" is the AFC's 1 seed. */
-/** The NFL's postseason slots, every one RESEEDED, the Super Bowl its FINAL (#2006). */
-const NFL_ROUND_SLOTS = bracketRoundSlots(4, { pairing: SlotPairing.RESEEDED });
+/** The NFL's postseason slots, the Super Bowl its FINAL (#2006): the Divisional round and conference championships reseed (#1926). */
+const NFL_ROUND_SLOTS = reseedingBracketRoundSlots(4, [1, 2, 3, 4]);
 const seedOf = new Map(['AFC', 'NFC'].flatMap((conference) => [1, 2, 3, 4, 5, 6, 7].map((seed) => [`${conference}-${seed}`, seed] as const)));
 
 interface MatchSpec {
@@ -91,12 +91,18 @@ const UPSET_WEEKEND = new Map([[1, MatchSide.AWAY], [2, MatchSide.HOME], [3, Mat
 const pair = (matchNumber: number, home: string, away: string): RoundMatchup => ({ matchNumber, sides: [{ sideNumber: 1, sportEventParticipantId: away }, { sideNumber: 2, sportEventParticipantId: home }] });
 
 describe('reseededRounds', () => {
-  it('names only the round after the matches that link nowhere: the Divisional round, not the final', () => {
-    expect([...reseededRounds(nflPlayoff())]).toEqual([2]);
+  it('names each round after a slot the model pairs by reseeding, as the NFL\'s reference data marks all four: rounds 2 to 4, never the Wild Card, which no round feeds', () => {
+    expect([...reseededRounds(nflPlayoff())].sort((left, right) => left - right)).toEqual([2, 3, 4]);
   });
 
-  it('names no round in a bracket where every match but the final links on', () => {
-    expect(reseededRounds(nflPlayoff().filter((match) => match.roundNumber > 1)).size).toBe(0);
+  it('reads a slot\'s pairing as how its winners meet in the next round: a reseeding Wild Card slot reseeds the Divisional round, not itself', () => {
+    const slots = reseedingBracketRoundSlots(4, [1]);
+    expect([...reseededRounds(nflPlayoff().map((match) => ({ ...match, slot: slots[match.roundNumber - 1] })))]).toEqual([2]);
+  });
+
+  it('names no round of a bracket whose slots are all fixed, however its matches link', () => {
+    const fixed = bracketRoundSlots(4);
+    expect(reseededRounds(nflPlayoff().map((match) => ({ ...match, slot: fixed[match.roundNumber - 1] }))).size).toBe(0);
   });
 });
 
@@ -164,7 +170,7 @@ describe('an NFL bracket whose conference championships are reseeded too', () =>
     : match));
 
   it('names both the Divisional round and the conference championships as reseeded', () => {
-    expect([...reseededRounds(unlinkedDivisional())].sort((left, right) => left - right)).toEqual([2, 3]);
+    expect([...reseededRounds(unlinkedDivisional())].sort((left, right) => left - right)).toEqual([2, 3, 4]);
   });
 
   it('gives the 2 seed the home side over the 4 seed once the 4 seed knocks out the 1 seed', () => {
@@ -260,12 +266,13 @@ describe('findReseededPlaceGaps', () => {
     expect(findReseededPlaceGaps(noBye)).toEqual([{ roundNumber: 2, seedGroupId: 'AFC', seedGroupName: 'AFC', openPlaces: 4, winnersToCome: 3 }]);
   });
 
-  it('checks every reseeded round in order, here the Divisional round and the conference championships', () => {
+  it('checks every reseeded round in order, here the Divisional round, the conference championships and the Super Bowl, which loses its NFC place with the NFC game', () => {
     const unlinkedDivisional = nflPlayoff().map((match) => (match.roundNumber === 2 ? withHomeAway(match, { advancesToMatchId: null, advancesToSide: null }) : match));
 
     expect(findReseededPlaceGaps(unlinkedDivisional)).toEqual([]);
     expect(findReseededPlaceGaps(unlinkedDivisional.filter((match) => match.matchNumber !== 12))).toEqual([
       { roundNumber: 3, seedGroupId: 'NFC', seedGroupName: 'NFC', openPlaces: 0, winnersToCome: 2 },
+      { roundNumber: 4, seedGroupId: null, seedGroupName: null, openPlaces: 1, winnersToCome: 0 },
     ]);
   });
 
