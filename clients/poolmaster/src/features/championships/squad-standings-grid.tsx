@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { DataGrid } from '@/features/shared/ui';
 import type { SquadStandingColumn, SquadStandingRow } from './squad-standing-columns';
 
@@ -28,11 +29,11 @@ export function SquadStandingsGrid<Row extends SquadStandingRow>({
       headerTone="scoreboard"
       columns={columns}
       data={rows}
-      emptyMessage={rows.length ? 'No team matches that search.' : 'No teams in this league yet.'}
+      emptyMessage={rows.length ? displayString('page.championships.standingsGridNoTeamMatches') : displayString('page.championships.standingsGridNoTeamsIn')}
       getRowId={(row) => row.squadId}
-      jumpToRow={focusRow ? { rowId: focusRow.squadId, label: `Jump to ${focusRow.squadName}`, testId: `${testIdPrefix}-standings-jump` } : undefined}
+      jumpToRow={focusRow ? { rowId: focusRow.squadId, label: displayString('page.championships.standingsJumpTo', { team: focusRow.squadName }), testId: `${testIdPrefix}-standings-jump` } : undefined}
       rowTestId={(row) => `${testIdPrefix}-standing-${row.squadId}`}
-      search={searchable ? { label: 'Find a team', testId: `${testIdPrefix}-standings-search` } : undefined}
+      search={searchable ? { label: displayString('page.championships.standingsGridFindATeam'), testId: `${testIdPrefix}-standings-search` } : undefined}
       showColumnFilters={false}
       tableTestId={`${testIdPrefix}-standings`}
     />

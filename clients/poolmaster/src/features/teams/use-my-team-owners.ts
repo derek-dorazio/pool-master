@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useState } from 'react';
 import {
   type SquadDto,
@@ -41,7 +42,7 @@ export function useMyTeamOwners({
     mutationFn: async (email: string) => {
       const squadId = selectedTeam?.id;
       if (!squadId) {
-        throw new Error('Create your team before inviting a co-owner.');
+        throw new Error(displayString('page.teams.myTeamCreateYourTeam'));
       }
 
       const response = await createSquadOwnerInvitation({
@@ -57,7 +58,7 @@ export function useMyTeamOwners({
     },
     onSuccess: (_invitation, email) => {
       setCoOwnerEmail('');
-      showToast({ title: `Co-owner invite sent to ${email}`, tone: 'success' });
+      showToast({ title: displayString('page.teams.ownersInviteSent', { email }), tone: 'success' });
     },
     // An invitee who already has an account joins the league at once.
     invalidates: ownerChangeKeys,
@@ -67,7 +68,7 @@ export function useMyTeamOwners({
     mutationFn: async ({ userId, email }: { userId: string; email: string }) => {
       const squadId = selectedTeam?.id;
       if (!squadId) {
-        throw new Error('Create your team before replacing an owner.');
+        throw new Error(displayString('page.teams.myTeamCreateYourTeam2'));
       }
 
       const response = await replaceSquadOwner({

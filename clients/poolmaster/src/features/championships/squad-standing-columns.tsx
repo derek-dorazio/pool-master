@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { CupStandingRowDto } from '@/lib/api';
 import { formatCupPoints, Text } from '@/features/shared/ui';
@@ -35,7 +36,7 @@ export function squadStandingColumns<Row extends SquadStandingRow>({
     {
       id: 'place',
       meta: { type: { kind: 'number' } },
-      header: 'Place',
+      header: displayString('page.championships.standingColumnsPlace'),
       accessorFn: (row) => row.position,
       enableGlobalFilter: false,
       cell: ({ row }) => <Text variant="value" weight="semibold">{row.original.displayPosition}</Text>,
@@ -44,7 +45,7 @@ export function squadStandingColumns<Row extends SquadStandingRow>({
     {
       id: 'squad',
       meta: { type: { kind: 'text' } },
-      header: 'Team',
+      header: displayString('page.championships.standingColumnsTeam'),
       accessorFn: (row) => row.squadName,
       cell: ({ row }) => (
         <TeamName
@@ -60,7 +61,7 @@ export function squadStandingColumns<Row extends SquadStandingRow>({
     {
       id: 'points',
       meta: { type: { kind: 'number' } },
-      header: 'Points',
+      header: displayString('page.championships.championshipSettingsPoints'),
       accessorFn: (row) => row.points,
       enableGlobalFilter: false,
       cell: ({ row }) => <span className="score-total">{formatCupPoints(row.original.points, locale)}</span>,

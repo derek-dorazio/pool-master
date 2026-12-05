@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { PlanFeature, YearReviewStatus } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import { sendYearReview, type LeagueDto } from '@/lib/api';
@@ -34,7 +35,7 @@ export function YearReviewBanner({ isCommissioner, league }: { isCommissioner: b
   if (sendMutation.isSuccess) {
     return (
       <Notice data-testid="year-review-sent" tone="success">
-        {`The ${sendMutation.data.year} year in review is on its way to every team that placed.`}
+        {displayString('page.championships.reviewOnItsWay', { year: String(sendMutation.data.year) })}
       </Notice>
     );
   }
@@ -55,28 +56,28 @@ export function YearReviewBanner({ isCommissioner, league }: { isCommissioner: b
       <Notice
         action={(
           <Button data-testid="year-review-send" onClick={() => setIsConfirming(true)} size="sm" type="button">
-            {`Send the ${year} year in review`}
+            {displayString('page.championships.reviewSendButton', { year })}
           </Button>
         )}
         data-testid="year-review-ready"
-        title={`Your ${year} year in review is ready to send`}
+        title={displayString('page.championships.reviewReady', { year })}
       >
-        {`Each team's owners get an email with their team's ${year}: its championship place, contest medals, cups and trophies.`}
+        {displayString('page.championships.reviewBody', { year })}
       </Notice>
       <ConfirmDialog
-        confirmLabel="Send"
-        description={`Every team that placed in ${year} gets its year by email. It can be sent once.`}
+        confirmLabel={displayString('page.championships.yearReviewSend')}
+        description={displayString('page.championships.reviewConfirmDesc', { year })}
         isPending={sendMutation.isPending}
         onCancel={close}
         onConfirm={() => sendMutation.mutate(year)}
         onOpenChange={(open) => (open ? setIsConfirming(true) : close())}
         open={isConfirming}
-        pendingLabel="Sending..."
+        pendingLabel={displayString('page.championships.yearReviewSending')}
         testId="year-review-dialog"
-        title={`Send the ${year} year in review?`}
+        title={displayString('page.championships.reviewConfirmTitle', { year })}
       >
         {sendMutation.isError ? (
-          <Notice tone="danger">{extractErrorMessage(sendMutation.error, { fallback: 'We could not send the year in review.' })}</Notice>
+          <Notice tone="danger">{extractErrorMessage(sendMutation.error, { fallback: displayString('page.championships.reviewSendFailed') })}</Notice>
         ) : null}
       </ConfirmDialog>
     </>

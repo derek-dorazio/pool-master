@@ -1,6 +1,7 @@
+import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
 import type { RecordDto } from '@/lib/api';
 import { ErrorState, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
-import { RECORD_WORDING, describeHeldRecord, describeRecordStand, recordsHeldBy } from './record-book-view';
+import { describeHeldRecord, describeRecordStand, recordsHeldBy } from './record-book-view';
 import { useRecordsQuery } from './use-championship-query';
 
 /**
@@ -12,7 +13,7 @@ export function RecordBook({ leagueId }: { leagueId: string }) {
   const recordsQuery = useRecordsQuery(leagueId);
 
   if (recordsQuery.isError) {
-    return <ErrorState body="We couldn't load the record book." onRetry={() => void recordsQuery.refetch()} testId="record-book-error" />;
+    return <ErrorState body={displayString('page.championships.recordBookWeCouldnT')} onRetry={() => void recordsQuery.refetch()} testId="record-book-error" />;
   }
   const records = recordsQuery.data ?? [];
   const book = records.filter((record) => !record.isHallOfLame);
@@ -20,8 +21,8 @@ export function RecordBook({ leagueId }: { leagueId: string }) {
 
   return (
     <>
-      {book.length ? <RecordList records={book} testId="record-book" title="Record book" /> : null}
-      {hallOfLame.length ? <RecordList records={hallOfLame} testId="hall-of-lame" title="Hall of Lame" /> : null}
+      {book.length ? <RecordList records={book} testId="record-book" title={displayString('page.championships.championshipSettingsRecordBook')} /> : null}
+      {hallOfLame.length ? <RecordList records={hallOfLame} testId="hall-of-lame" title={displayString('page.championships.recordBookHallOfLame')} /> : null}
     </>
   );
 }
@@ -32,9 +33,9 @@ function RecordList({ records, testId, title }: { records: RecordDto[]; testId: 
       <SectionRows>
         {records.map((record) => (
           <SectionRow
-            facts={record.nextBest ? `Next best: ${describeRecordStand(record.type, record.nextBest)}` : undefined}
+            facts={record.nextBest ? displayString('page.championships.recordNextBest', { stand: describeRecordStand(record.type, record.nextBest) }) : undefined}
             key={record.type}
-            name={RECORD_WORDING[record.type].title}
+            name={enumLabel('RecordType', record.type)}
             testId={`record-${record.type}`}
             value={describeRecordStand(record.type, record.best)}
           />
@@ -53,7 +54,7 @@ export function SquadRecords({ leagueId, squadId }: { leagueId: string; squadId:
   const recordsQuery = useRecordsQuery(leagueId);
 
   if (recordsQuery.isError) {
-    return <ErrorState body="We couldn't load this team's records." onRetry={() => void recordsQuery.refetch()} testId="squad-records-error" />;
+    return <ErrorState body={displayString('page.championships.recordBookWeCouldnT2')} onRetry={() => void recordsQuery.refetch()} testId="squad-records-error" />;
   }
   const held = recordsHeldBy(recordsQuery.data ?? [], squadId);
   if (!held.length) {
@@ -61,12 +62,12 @@ export function SquadRecords({ leagueId, squadId }: { leagueId: string; squadId:
   }
 
   return (
-    <SectionCard testId="squad-records" title="Records">
+    <SectionCard testId="squad-records" title={displayString('page.championships.recordBookRecords')}>
       <SectionRows>
         {held.map((record) => (
           <SectionRow
             key={record.type}
-            name={RECORD_WORDING[record.type].title}
+            name={enumLabel('RecordType', record.type)}
             testId={`squad-record-${record.type}`}
             value={describeHeldRecord(record)}
           />

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Award } from 'lucide-react';
 import { ErrorState, Icon, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
 import { describePlateWinners, describeWonPlate, perpetualTrophyKey, type WonPlate } from './perpetual-trophy-view';
@@ -12,7 +13,7 @@ export function PerpetualTrophies({ leagueId }: { leagueId: string }) {
   const trophiesQuery = usePerpetualTrophiesQuery(leagueId);
 
   if (trophiesQuery.isError) {
-    return <ErrorState body="We couldn't load the perpetual trophies." onRetry={() => void trophiesQuery.refetch()} testId="perpetual-trophies-error" />;
+    return <ErrorState body={displayString('page.championships.perpetualTrophiesWeCouldnT')} onRetry={() => void trophiesQuery.refetch()} testId="perpetual-trophies-error" />;
   }
   const trophies = trophiesQuery.data ?? [];
   if (!trophies.length) {
@@ -20,7 +21,7 @@ export function PerpetualTrophies({ leagueId }: { leagueId: string }) {
   }
 
   return (
-    <SectionCard bare testId="perpetual-trophies" title="Perpetual trophies">
+    <SectionCard bare testId="perpetual-trophies" title={displayString('page.championships.perpetualTrophiesPerpetualTrophies')}>
       {trophies.map((trophy) => (
         <SectionCard
           headingLevel={3}

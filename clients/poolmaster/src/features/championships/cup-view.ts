@@ -1,4 +1,4 @@
-import { eventNameLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
 import { ContestStatus, CupContestCount, CupName, CupStatus } from '@poolmaster/shared/domain';
 import type { CupContestRowDto, CupDto, CupProjectedStandingDto, CupProjectionDto, CupStandingRowDto } from '@/lib/api';
 import { formatCupPoints, formatDateDisplay, formatPlace, type DisplayPreferences } from '@/features/shared/ui';
@@ -11,13 +11,12 @@ export type Movement = { label: string; description: string; direction: 'up' | '
 /** A squad's movement since before the latest counted contest: "▲2", "▼1", or "–" for none yet. */
 export function describeMovement(movement: number | null): Movement {
   if (movement === null || movement === 0) {
-    return { label: '–', description: movement === null ? 'No movement yet' : 'No change', direction: 'none' };
+    return { label: '–', description: movement === null ? displayString('page.championships.cupNoMovement') : displayString('page.championships.cupNoChange'), direction: 'none' };
   }
   const places = Math.abs(movement);
-  const noun = places === 1 ? 'place' : 'places';
   return movement > 0
-    ? { label: `▲${places}`, description: `Up ${places} ${noun}`, direction: 'up' }
-    : { label: `▼${places}`, description: `Down ${places} ${noun}`, direction: 'down' };
+    ? { label: `▲${places}`, description: displayString('page.championships.cupUp', { count: places }), direction: 'up' }
+    : { label: `▼${places}`, description: displayString('page.championships.cupDown', { count: places }), direction: 'down' };
 }
 
 /** Whether a cup has a projection to show: it is open and a contest it counts is live. */
@@ -37,12 +36,15 @@ export function formatProjectedStanding(
 /** The line over the standings that says what the greyed column is. */
 export function describeProjection(projection: CupProjectionDto): string {
   const names = joinNames(projection.contests.map((contest) => contest.name));
-  return `The greyed column shows where each team would stand if ${names} ended now.`;
+  return displayString('page.championships.cupProjection', { contests: names });
 }
 
 /** Names as a sentence lists them: "A", "A and B", "A, B and C". */
 export function joinNames(names: string[]) {
-  return names.length <= 2 ? names.join(' and ') : `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
+  if (names.length <= 1) return names.join('');
+  return names.length === 2
+    ? displayString('page.championships.cupJoinTwo', { first: names[0] ?? '', second: names[1] ?? '' })
+    : displayString('page.championships.cupJoinMany', { list: names.slice(0, -1).join(', '), last: names.at(-1) ?? '' });
 }
 
 export type CupContestState = {
@@ -56,15 +58,15 @@ export type CupContestState = {
 export function describeCupContest(contest: CupContestRowDto): CupContestState {
   switch (contest.count) {
     case CupContestCount.COUNTED:
-      return { label: 'Final', tone: 'final', note: `Won by ${joinNames(contest.winners.map((winner) => winner.squadName))}` };
+      return { label: displayString('page.championships.cupFinal'), tone: 'final', note: displayString('page.championships.cupWonBy', { names: joinNames(contest.winners.map((winner) => winner.squadName)) }) };
     case CupContestCount.NO_RESULT:
-      return { label: 'No result', tone: 'neutral', note: 'Every event was cancelled, so nobody placed' };
+      return { label: displayString('page.championships.cupNoResult'), tone: 'neutral', note: displayString('page.championships.viewAllCancelled') };
     case CupContestCount.NOT_FINAL:
       return contest.status === ContestStatus.ACTIVE
-        ? { label: 'Live', tone: 'live', note: 'Counts once it is final' }
-        : { label: 'Open', tone: 'active', note: 'Counts once it is final' };
+        ? { label: displayString('page.championships.cupLive'), tone: 'live', note: displayString('page.championships.cupCountsOnceFinal') }
+        : { label: displayString('page.championships.cupOpen'), tone: 'active', note: displayString('page.championships.cupCountsOnceFinal') };
     case CupContestCount.AFTER_CROWNING:
-      return { label: 'After crowning', tone: 'neutral', note: 'The cup was crowned before it went final, so it changes nothing' };
+      return { label: displayString('page.championships.cupAfterCrowning'), tone: 'neutral', note: displayString('page.championships.cupCrownedBefore') };
   }
 }
 
@@ -94,16 +96,16 @@ export function cupOfOldLink(cups: CupDto[], sportLeagueId: string): CupDto | un
  */
 export function describeCupCrowning(cup: CupDto, preferences: DisplayPreferences): string | null {
   if (cup.crownedAt) {
-    return `Crowned ${formatDateDisplay(cup.crownedAt, preferences)}`;
+    return displayString('page.championships.cupCrownedOn', { date: formatDateDisplay(cup.crownedAt, preferences) });
   }
   if (cup.isOver) {
-    return 'Crowning now';
+    return displayString('page.championships.cupCrowningNow');
   }
   if (!cup.expectedCrowningAt) {
     return null;
   }
   const date = formatDateDisplay(cup.expectedCrowningAt, preferences);
-  return cup.expectedCrowningEvent === null ? `Crowned ${date}` : `Crowned after the ${eventNameLabel(cup.expectedCrowningEvent)} (${date})`;
+  return cup.expectedCrowningEvent === null ? displayString('page.championships.cupCrownedOn', { date }) : displayString('page.championships.cupCrownedAfter', { event: eventNameLabel(cup.expectedCrowningEvent), date });
 }
 
 /** The squads in 1st, once any contest has counted; nobody leads a cup still at 0. */
@@ -139,17 +141,22 @@ export function buildRaceSeries(cup: CupDto, squads = RACE_CHART_SQUADS): RaceSe
 export function describeCupStanding(cup: CupDto, focus: { squadId: string | null; isViewer: boolean }): string {
   const leaders = cupLeaders(cup);
   if (!leaders.length) {
-    return 'No contest has counted yet';
+    return displayString('page.championships.cupNothingCounted');
   }
   const names = joinNames(leaders.map((row) => row.squadName));
   const isCrowned = cup.status === CupStatus.CROWNED;
   const leaderText = leaders.length === 1
-    ? `${names} ${isCrowned ? 'won' : 'leads'}`
-    : `${names} ${isCrowned ? 'share the cup' : 'share the lead'}`;
+    ? (isCrowned ? displayString('page.championships.cupWon', { names }) : displayString('page.championships.cupLeads', { names }))
+    : (isCrowned ? displayString('page.championships.cupShareCup', { names }) : displayString('page.championships.cupShareLead', { names }));
   const focusRow = cup.standings.find((row) => row.squadId === focus.squadId);
   if (!focusRow) {
     return leaderText;
   }
-  const verb = focus.isViewer ? (isCrowned ? 'you were' : 'you are') : `${focusRow.squadName} ${isCrowned ? 'was' : 'is'}`;
-  return `${leaderText} · ${verb} ${formatPlace(focusRow)}`;
+  const place = formatPlace(focusRow);
+  if (focus.isViewer) {
+    return isCrowned ? displayString('page.championships.cupYouWere', { leader: leaderText, place }) : displayString('page.championships.cupYouAre', { leader: leaderText, place });
+  }
+  return isCrowned
+    ? displayString('page.championships.cupTeamWas', { leader: leaderText, team: focusRow.squadName, place })
+    : displayString('page.championships.cupTeamIs', { leader: leaderText, team: focusRow.squadName, place });
 }

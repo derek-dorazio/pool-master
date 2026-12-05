@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { QueryKey } from '@tanstack/react-query';
 import { useState, type SubmitEvent } from 'react';
 import { generateInviteLink, sendLeagueInvitations, type LeagueInvitationDto } from '@/lib/api';
@@ -76,18 +77,18 @@ export function InvitesPageInvitePeopleSection({ invitationsKey, isInactiveLeagu
   const inviteResult = sendInviteMutation.data ? describeInviteResult(sendInviteMutation.data) : null;
 
   return (
-    <SectionCard testId="league-invite-people" title="Invite people">
+    <SectionCard testId="league-invite-people" title={displayString('page.teams.invitePeopleInvitePeople')}>
       <SectionStack>
         <form className="space-y-3 px-4 py-4" onSubmit={(event) => void handleSendInvite(event)}>
-          <FormField helperText="They get their own link by email." label="Invite by email">
+          <FormField helperText={displayString('page.teams.invitePeopleTheyGetTheir')} label={displayString('page.teams.invitePeopleInviteByEmail')}>
             <div className="flex flex-wrap gap-3">
               <Input
-                aria-label="Invite by email"
+                aria-label={displayString('page.teams.invitePeopleInviteByEmail')}
                 className="min-w-0 flex-[1_1_16rem]"
                 data-testid="league-invite-email"
                 disabled={isInactiveLeague}
                 onChange={(event) => setInviteEmail(event.target.value)}
-                placeholder="member@example.com"
+                placeholder={displayString('page.teams.invitePeopleMemberExampleCom')}
                 type="email"
                 value={inviteEmail}
               />
@@ -96,14 +97,14 @@ export function InvitesPageInvitePeopleSection({ invitationsKey, isInactiveLeagu
                 disabled={sendInviteMutation.isPending || !inviteEmail.trim() || isInactiveLeague}
                 type="submit"
               >
-                {sendInviteMutation.isPending ? 'Sending...' : 'Send invite'}
+                {sendInviteMutation.isPending ? displayString('page.teams.invitePeopleSending') : displayString('page.teams.invitePeopleSendInvite')}
               </Button>
             </div>
           </FormField>
           {inviteResult?.kind === 'notice' ? <Notice tone={inviteResult.tone}>{inviteResult.message}</Notice> : null}
           {sendInviteMutation.isError ? (
             <Notice tone="danger">
-              {extractErrorMessage(sendInviteMutation.error, { fallback: 'We could not send that invitation.' })}
+              {extractErrorMessage(sendInviteMutation.error, { fallback: displayString('page.teams.invitePeopleWeCouldNot') })}
             </Notice>
           ) : null}
         </form>
@@ -111,26 +112,26 @@ export function InvitesPageInvitePeopleSection({ invitationsKey, isInactiveLeagu
         <div className="space-y-3 px-4 py-4">
           <FormField
             helperText={joinLink
-              ? `Anyone with the link can join. ${joinedCount(joinLink.currentUses)}.`
-              : 'Anyone with the link can join.'}
-            label="Join link"
+              ? displayString('page.teams.invitePeopleAnyoneJoined', { joined: joinedCount(joinLink.currentUses) })
+              : displayString('page.teams.invitePeopleAnyoneWithThe')}
+            label={displayString('page.teams.invitePeopleJoinLink')}
           >
             <div className="flex flex-wrap gap-3">
               <Input
-                aria-label="Join link"
+                aria-label={displayString('page.teams.invitePeopleJoinLink')}
                 className="min-w-0 flex-[1_1_16rem] font-mono"
                 data-testid="league-join-url"
-                placeholder="No join link yet"
+                placeholder={displayString('page.teams.invitePeopleNoJoinLink')}
                 readOnly
                 value={joinUrl}
               />
               <div className="flex gap-2">
                 <CopyButton
                   disabled={!joinLink}
-                  failedMessage="Couldn't copy. Select the link and copy it by hand."
+                  failedMessage={displayString('page.teams.invitePeopleCouldnTCopy')}
                   iconOnly
                   key={joinUrl}
-                  label="Copy join link"
+                  label={displayString('page.teams.invitePeopleCopyJoinLink')}
                   testId="league-copy-join-url"
                   text={joinUrl}
                   variant="icon"
@@ -142,19 +143,19 @@ export function InvitesPageInvitePeopleSection({ invitationsKey, isInactiveLeagu
                   type="button"
                   variant="secondary"
                 >
-                  {inviteLinkMutation.isPending ? 'Creating...' : joinLink ? 'New link' : 'Create join link'}
+                  {inviteLinkMutation.isPending ? displayString('page.teams.createTeamCreating') : joinLink ? displayString('page.teams.invitePeopleNewLink') : displayString('page.teams.invitePeopleCreateJoinLink')}
                 </Button>
               </div>
             </div>
           </FormField>
           {inviteLinkMutation.isError ? (
             <Notice tone="danger">
-              {extractErrorMessage(inviteLinkMutation.error, { fallback: 'We could not create a join link.' })}
+              {extractErrorMessage(inviteLinkMutation.error, { fallback: displayString('page.teams.invitePeopleWeCouldNot2') })}
             </Notice>
           ) : null}
           {isInactiveLeague ? (
             <Text as="p" data-testid="league-invites-inactive" variant="meta">
-              This league is inactive, so nobody new can be invited.
+              {displayString('page.teams.invitePeopleThisLeagueIs')}
             </Text>
           ) : null}
         </div>

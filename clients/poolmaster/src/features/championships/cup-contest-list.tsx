@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { CupContestRowDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { SectionEmpty, SectionRows, StatusBadge } from '@/features/shared/ui';
@@ -10,7 +11,7 @@ import { describeCupContest } from './cup-view';
  */
 export function CupContestList({ contests, leagueCode }: { contests: CupContestRowDto[]; leagueCode: string }) {
   if (!contests.length) {
-    return <SectionEmpty>No contests in this cup yet.</SectionEmpty>;
+    return <SectionEmpty>{displayString('page.championships.cupContestNoContestsIn')}</SectionEmpty>;
   }
 
   return (

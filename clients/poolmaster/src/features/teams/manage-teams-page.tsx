@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { LeagueRole } from '@poolmaster/shared/domain';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
@@ -23,10 +24,10 @@ import { useLeagueSquadsQuery } from './use-league-squads-query';
 
 type TeamFilter = 'all' | 'commissioners' | 'inactive';
 
-const TEAM_FILTER_LABELS: Record<TeamFilter, string> = {
-  all: 'All',
-  commissioners: 'With a commissioner',
-  inactive: 'Inactive',
+const TEAM_FILTER_LABELS: Record<TeamFilter, () => string> = {
+  all: () => displayString('page.teams.teamsFilterAll'),
+  commissioners: () => displayString('page.teams.teamsFilterCommissioners'),
+  inactive: () => displayString('page.teams.teamsFilterInactive'),
 };
 
 const TEAM_FILTERS = Object.keys(TEAM_FILTER_LABELS).filter(isTeamFilter);
@@ -66,7 +67,7 @@ export function ManageTeamsPage() {
   const filterOptions = useMemo(
     () => TEAM_FILTERS.map((value) => ({
       count: rows.filter((row) => matchesTeamFilter(row, value)).length,
-      label: TEAM_FILTER_LABELS[value],
+      label: TEAM_FILTER_LABELS[value](),
       testId: `admin-teams-filter-${value}`,
       value,
     })),
@@ -78,12 +79,12 @@ export function ManageTeamsPage() {
       {
         id: 'owners',
         meta: { type: { kind: 'text' } },
-        header: 'Owners',
+        header: displayString('page.teams.teamOwnersOwners'),
         accessorFn: (row) => row.ownerNames,
         cell: ({ getValue, row }) => (
           <div className="flex flex-wrap items-center gap-2">
-            <span>{getValue() || 'No owners'}</span>
-            {row.original.hasCommissioner ? <Chip>Commissioner</Chip> : null}
+            <span>{getValue() || displayString('page.teams.manageTeamsNoOwners')}</span>
+            {row.original.hasCommissioner ? <Chip>{displayString('page.teams.manageTeamsCommissioner')}</Chip> : null}
           </div>
         ),
       },
@@ -100,40 +101,40 @@ export function ManageTeamsPage() {
       <PageHeader
         actions={(
           <LinkButton data-testid="admin-teams-invite" to={buildLeagueAdminInvitesPath(leagueCode)}>
-            Invite members
+            {displayString('page.teams.manageTeamsInviteMembers')}
           </LinkButton>
         )}
-        title="Members and owners"
+        title={displayString('page.teams.manageTeamsMembersAndOwners')}
       />
 
       {teamsQuery.isLoading ? (
-        <LoadingState rows={3} body="Loading members..." testId="admin-teams-loading" />
+        <LoadingState rows={3} body={displayString('page.teams.manageTeamsLoadingMembers')} testId="admin-teams-loading" />
       ) : teamsQuery.isError ? (
-        <ErrorState body="We couldn't load this league's members." onRetry={() => void teamsQuery.refetch()} title="Members unavailable" />
+        <ErrorState body={displayString('page.teams.manageTeamsWeCouldnT')} onRetry={() => void teamsQuery.refetch()} title={displayString('page.teams.manageTeamsMembersUnavailable')} />
       ) : (
         <DataGrid
           columns={columns}
           data={visibleRows}
-          emptyMessage={rows.length ? 'No members match.' : 'No one has joined this league yet.'}
+          emptyMessage={rows.length ? displayString('page.teams.manageTeamsNoMembersMatch') : displayString('page.teams.manageTeamsNoOneHas')}
           getRowId={(row) => row.team.id}
           getRowLink={(row) => buildLeagueAdminTeamPath(leagueCode, row.team.id)}
           rowActions={(row) => (
             <RowActionsMenu
               actions={[{
-                label: 'View team page',
+                label: displayString('page.teams.manageTeamsViewTeamPage'),
                 testId: `admin-team-actions-${row.team.id}-view`,
                 to: buildLeagueTeamHomePath(leagueCode, row.team.id),
               }]}
-              label={`Actions for ${row.team.name}`}
+              label={displayString('page.teams.rowActionsFor', { name: row.team.name })}
               testId={`admin-team-actions-${row.team.id}`}
             />
           )}
           rowTestId={(row) => `admin-team-${row.team.id}`}
-          search={{ label: 'Find a member or owner', testId: 'admin-teams-search' }}
+          search={{ label: displayString('page.teams.manageTeamsFindAMember'), testId: 'admin-teams-search' }}
           showColumnFilters={false}
           tableTestId="admin-teams-table"
           views={{
-            label: 'Members to show',
+            label: displayString('page.teams.manageTeamsMembersToShow'),
             onChange: (value) => {
               if (isTeamFilter(value)) {
                 setFilter(value);

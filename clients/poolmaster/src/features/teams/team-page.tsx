@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { LeagueRole } from '@poolmaster/shared/domain';
 import { Navigate, useParams } from 'react-router';
 import { SquadHistorySection } from '@/features/championships/squad-history-section';
@@ -10,20 +11,16 @@ import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import {
   Chip,
-  EmptyState,
-  ErrorState,
   PageHeader,
   LinkButton,
-  LoadingState,
-  PendingPage,
   SectionCard,
   SectionEmpty,
   SectionRow,
   SectionRows,
 } from '@/features/shared/ui';
-import { hasErrorCode } from '@/lib/errors';
 import { formatOwnerCount, getActiveOwners } from './team-directory';
 import { TeamAvatar } from './team-avatar';
+import { teamLoadState } from './team-load-state';
 import { useLeagueSquadQuery } from './use-league-squad-query';
 
 /**
@@ -37,29 +34,17 @@ export function TeamPage() {
   const leagueId = league?.id ?? '';
   const teamQuery = useLeagueSquadQuery(leagueId, teamId);
 
-  const leagueContext = useLeagueContextGuard(leagueQuery, { loadingBody: 'Loading this member...' });
+  const leagueContext = useLeagueContextGuard(leagueQuery, { loadingBody: displayString('page.teams.adminEditLoadingThisMember') });
   if (leagueContext.state === 'blocked' || !league) {
     return leagueContext.element;
   }
   if (teamId === viewer.mySquadId) {
     return <Navigate replace to={buildLeagueTeamPath(leagueCode)} />;
   }
-  if (teamQuery.isLoading) {
-    return <PendingPage spacing={8} testId="team-page-pending"><LoadingState body="Loading this member..." testId="team-page-loading" /></PendingPage>;
-  }
   const team = teamQuery.data;
-  if (teamQuery.isError && !hasErrorCode(teamQuery.error, 'SQUAD_NOT_FOUND')) {
-    return <PendingPage spacing={8} testId="team-page-pending"><ErrorState body="We couldn't load this member." onRetry={() => void teamQuery.refetch()} testId="team-page-error" title="Member unavailable" /></PendingPage>;
-  }
-  if (!team) {
-    return (
-      <EmptyState
-        action={<LinkButton to={buildLeagueTeamsPath(leagueCode)} variant="secondary">All members</LinkButton>}
-        body="They may have left or been removed."
-        testId="team-page-not-found"
-        title="This member isn't in this league"
-      />
-    );
+  const loadState = teamLoadState({ allMembersPath: buildLeagueTeamsPath(leagueCode), query: teamQuery, testId: 'team-page' });
+  if (loadState || !team) {
+    return loadState;
   }
 
   const owners = getActiveOwners(team);
@@ -74,28 +59,28 @@ export function TeamPage() {
             to={buildLeagueAdminTeamPath(leagueCode, team.id)}
             variant="secondary"
           >
-            Manage
+            {displayString('page.teams.teamManage')}
           </LinkButton>
         ) : undefined}
-        avatar={<TeamAvatar iconKey={team.iconKey} label={`${team.name} icon`} size="md" />}
-        meta={`${formatOwnerCount(team)}${team.isActive ? '' : ' · Inactive'}`}
+        avatar={<TeamAvatar iconKey={team.iconKey} label={displayString('page.teams.teamIcon', { team: team.name })} size="md" />}
+        meta={`${formatOwnerCount(team)}${team.isActive ? '' : displayString('page.teams.teamInactive')}`}
         testId="team-page-identity"
         title={team.name}
       />
 
-      <SectionCard testId="team-page-owners" title="Owners">
+      <SectionCard testId="team-page-owners" title={displayString('page.teams.teamOwnersOwners')}>
         {owners.length ? (
           <SectionRows>
             {owners.map((owner) => (
               <SectionRow
-                aside={owner.leagueRole === LeagueRole.COMMISSIONER ? <Chip>Commissioner</Chip> : null}
+                aside={owner.leagueRole === LeagueRole.COMMISSIONER ? <Chip>{displayString('page.teams.manageTeamsCommissioner')}</Chip> : null}
                 key={owner.userId}
                 name={owner.user.name}
               />
             ))}
           </SectionRows>
         ) : (
-          <SectionEmpty>{team.name} has no owners.</SectionEmpty>
+          <SectionEmpty>{displayString('page.teams.teamNoOwners', { team: team.name })}</SectionEmpty>
         )}
       </SectionCard>
 

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { LeagueRole } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import { changeMemberRole, removeSquadOwner } from '@/lib/api';
@@ -71,7 +72,7 @@ export function TeamOwnerActionMenu({
     onSuccess: (_membership, nextRole) => {
       setActiveAction(null);
       showToast({
-        title: nextRole === LeagueRole.COMMISSIONER ? `${ownerName} is now a commissioner` : `${ownerName} is now a member`,
+        title: nextRole === LeagueRole.COMMISSIONER ? displayString('page.teams.ownerNowCommissioner', { owner: ownerName }) : displayString('page.teams.ownerNowMember', { owner: ownerName }),
         tone: 'success',
       });
     },
@@ -92,24 +93,24 @@ export function TeamOwnerActionMenu({
     },
     onSuccess: () => {
       setActiveAction(null);
-      showToast({ title: `${ownerName} removed`, tone: 'success' });
+      showToast({ title: displayString('page.teams.ownerRemoved', { owner: ownerName }), tone: 'success' });
     },
     invalidates: ownerViewKeys,
   });
 
   const roleError = changeRoleMutation.error
-    ? extractErrorMessage(changeRoleMutation.error, { fallback: 'We could not update that league role.' })
+    ? extractErrorMessage(changeRoleMutation.error, { fallback: displayString('page.teams.teamOwnerWeCouldNot') })
     : null;
   const removeError = removeOwnerMutation.error
-    ? extractErrorMessage(removeOwnerMutation.error, { fallback: 'We could not remove that owner right now.' })
+    ? extractErrorMessage(removeOwnerMutation.error, { fallback: displayString('page.teams.teamOwnerWeCouldNot2') })
     : null;
   const actionIsPending = changeRoleMutation.isPending || removeOwnerMutation.isPending;
   const dialogTitle =
     activeAction === 'promote'
-      ? 'Make commissioner'
+      ? displayString('page.teams.teamOwnerMakeCommissioner')
       : activeAction === 'demote'
-        ? 'Remove as commissioner'
-        : 'Remove owner';
+        ? displayString('page.teams.teamOwnerRemoveAsCommissioner')
+        : displayString('page.teams.teamOwnerRemoveOwner');
   const dialogTestId = `${testPrefix}-dialog-${teamId}-${ownerUserId}`;
   const closeDialog = () => {
     // A failure belongs to that attempt; the next opening starts clean.
@@ -123,14 +124,14 @@ export function TeamOwnerActionMenu({
       <RowActionsMenu
         actions={[
           ...(canPromote
-            ? [{ label: 'Make commissioner', onSelect: () => setActiveAction('promote'), testId: `${testPrefix}-promote-${ownerKey}` }]
+            ? [{ label: displayString('page.teams.teamOwnerMakeCommissioner'), onSelect: () => setActiveAction('promote'), testId: `${testPrefix}-promote-${ownerKey}` }]
             : []),
           ...(canDemote
-            ? [{ label: 'Remove as commissioner', onSelect: () => setActiveAction('demote'), testId: `${testPrefix}-demote-${ownerKey}` }]
+            ? [{ label: displayString('page.teams.teamOwnerRemoveAsCommissioner'), onSelect: () => setActiveAction('demote'), testId: `${testPrefix}-demote-${ownerKey}` }]
             : []),
-          { label: 'Remove owner', onSelect: () => setActiveAction('remove'), testId: `${testPrefix}-remove-${ownerKey}`, tone: 'danger' },
+          { label: displayString('page.teams.teamOwnerRemoveOwner'), onSelect: () => setActiveAction('remove'), testId: `${testPrefix}-remove-${ownerKey}`, tone: 'danger' },
         ]}
-        label={`Actions for ${ownerName}`}
+        label={displayString('page.teams.rowActionsFor', { name: ownerName })}
         testId={`${testPrefix}-${ownerKey}`}
       />
 
@@ -139,7 +140,7 @@ export function TeamOwnerActionMenu({
           detailContent={canManageLeagueRole ? (
             <>
               <Text as="p">
-                {ownerName} is the only active owner, so removing them means inactivating. Use Inactivate in the Danger zone on the Manage page.
+                {displayString('page.teams.ownerOnlyInactivate', { owner: ownerName })}
               </Text>
               <LinkButton
                 className="mt-3"
@@ -148,12 +149,12 @@ export function TeamOwnerActionMenu({
                 to={buildLeagueAdminTeamPath(leagueCode, teamId)}
                 variant="secondary"
               >
-                Open the Manage page
+                {displayString('page.teams.teamOwnerOpenTheManage')}
               </LinkButton>
             </>
           ) : (
             <Text as="p">
-              {ownerName} is the only active owner, so they can&apos;t be removed. To step away from this league, use Leave league.
+              {displayString('page.teams.ownerOnlyCantRemove', { owner: ownerName })}
             </Text>
           )}
           onCancel={closeDialog}
@@ -163,20 +164,20 @@ export function TeamOwnerActionMenu({
           open
           size="sm"
           testId={dialogTestId}
-          title="Remove owner"
+          title={displayString('page.teams.teamOwnerRemoveOwner')}
         />
       ) : (
         <ConfirmDialog
-          confirmLabel={activeAction === 'promote' ? 'Make commissioner' : activeAction === 'demote' ? 'Remove as commissioner' : 'Remove'}
+          confirmLabel={activeAction === 'promote' ? displayString('page.teams.teamOwnerMakeCommissioner') : activeAction === 'demote' ? displayString('page.teams.teamOwnerRemoveAsCommissioner') : displayString('page.teams.teamOwnerRemove')}
           confirmTestId={activeAction ? `${testPrefix}-confirm-${activeAction}-${teamId}-${ownerUserId}` : undefined}
           description={
             activeAction === 'promote'
-              ? `${ownerName} will help you run this league, with the same Commissioner tools you have.`
+              ? displayString('page.teams.ownerPromoteDesc', { owner: ownerName })
               : activeAction === 'demote'
-                ? `${ownerName} stays in this league as a member, without the Commissioner tools.`
+                ? displayString('page.teams.ownerDemoteDesc', { owner: ownerName })
                 // #218: removal also ends their league membership, because a member with no
                 // squad is invisible on every surface that lists people in the league.
-                : `${ownerName} will stop being an owner and will leave this league. Their contest history stays, and rejoining restores it.`
+                : displayString('page.teams.ownerRemoveDesc', { owner: ownerName })
           }
           error={activeAction === 'remove' ? removeError : roleError}
           isPending={actionIsPending}
@@ -193,7 +194,7 @@ export function TeamOwnerActionMenu({
             if (!open) closeDialog();
           }}
           open={activeAction !== null}
-          pendingLabel={activeAction === 'remove' ? 'Removing...' : 'Saving...'}
+          pendingLabel={activeAction === 'remove' ? displayString('page.teams.teamOwnerRemoving') : displayString('page.teams.teamSaving')}
           testId={dialogTestId}
           title={dialogTitle}
           tone={activeAction === 'remove' ? 'danger' : 'default'}
