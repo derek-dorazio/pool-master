@@ -48,7 +48,7 @@ export const GamePickPreviewRequestSchema = z.object({
   sportEventId: z.uuid().describe('The event the setup is for: its games and lines are the ones shown.'),
   rules: z.discriminatedUnion('contestType', [
     PickEmContestRulesSchema,
-    // Last, with bracket, as in every rules union: see the note above `ContestRulesSchema`.
+    // Last, with bracket, as in every rules union: see the note above `ContestRules`.
     SurvivorContestRulesSchema,
     BracketContestRulesSchema,
   ]).describe('The setup\'s rules as the form holds them now, unsaved: a pick\'em, bracket or survivor setup.'),

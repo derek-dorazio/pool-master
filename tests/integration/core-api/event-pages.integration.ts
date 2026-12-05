@@ -24,6 +24,7 @@ import { sportPlay } from '../../support/sport-play';
 import { createMatchRow } from '../../support/match-rows';
 import { oneEventSlotId } from '../../support/test-slots';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { copiedRulesConfigurationId } from '../../support/rules-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -140,7 +141,7 @@ describe('Event page offers', () => {
         sortOrder: template.sortOrder,
         coverageMode: template.coverageMode,
         active: templateActive,
-        configJson: template.configJson ?? {},
+        rulesConfigurationId: await copiedRulesConfigurationId(prisma, template.rulesConfigurationId),
       },
     });
     const page = await prisma.eventPage.create({

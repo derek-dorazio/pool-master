@@ -7884,7 +7884,7 @@ export type SportLeagueOverviewDto = {
                 id: string;
             };
             /**
-             * The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none.
+             * The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none.
              */
             label: string;
             /**
@@ -8050,7 +8050,7 @@ export type SportLeagueOverviewListResponse = {
                     id: string;
                 };
                 /**
-                 * The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none.
+                 * The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none.
                  */
                 label: string;
                 /**
@@ -8166,9 +8166,13 @@ export type SportLeagueSyncDto = {
          */
         startedAt: string | null;
         /**
-         * Its outcome summary as the sync history shows it, as data; null when it has none.
+         * Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
          */
-        summary: string | null;
+        outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+        /**
+         * Its error, when it failed; null otherwise.
+         */
+        errorMessage: string | null;
         /**
          * Rows it created or updated; null unless it completed and counted them.
          */
@@ -8214,9 +8218,13 @@ export type SportLeagueSyncListResponse = {
              */
             startedAt: string | null;
             /**
-             * Its outcome summary as the sync history shows it, as data; null when it has none.
+             * Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
              */
-            summary: string | null;
+            outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+            /**
+             * Its error, when it failed; null otherwise.
+             */
+            errorMessage: string | null;
             /**
              * Rows it created or updated; null unless it completed and counted them.
              */
@@ -8381,7 +8389,7 @@ export type SportLeagueEventOverviewDto = {
                 id: string;
             };
             /**
-             * The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none.
+             * The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none.
              */
             label: string;
             /**
@@ -8564,7 +8572,7 @@ export type SportLeagueEventOverviewListResponse = {
                     id: string;
                 };
                 /**
-                 * The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none.
+                 * The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none.
                  */
                 label: string;
                 /**
@@ -8689,9 +8697,13 @@ export type SportEventOverviewDto = {
              */
             startedAt: string | null;
             /**
-             * Its outcome summary as the sync history shows it, as data; null when it has none.
+             * Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
              */
-            summary: string | null;
+            outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+            /**
+             * Its error, when it failed; null otherwise.
+             */
+            errorMessage: string | null;
             /**
              * Rows it created or updated; null unless it completed and counted them.
              */
@@ -8748,7 +8760,7 @@ export type SportEventOverviewDto = {
                 id: string;
             };
             /**
-             * The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none.
+             * The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none.
              */
             label: string;
             /**
@@ -8899,9 +8911,13 @@ export type SportEventOverviewResponse = {
                  */
                 startedAt: string | null;
                 /**
-                 * Its outcome summary as the sync history shows it, as data; null when it has none.
+                 * Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
                  */
-                summary: string | null;
+                outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+                /**
+                 * Its error, when it failed; null otherwise.
+                 */
+                errorMessage: string | null;
                 /**
                  * Rows it created or updated; null unless it completed and counted them.
                  */
@@ -8958,7 +8974,7 @@ export type SportEventOverviewResponse = {
                     id: string;
                 };
                 /**
-                 * The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none.
+                 * The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none.
                  */
                 label: string;
                 /**
@@ -39079,9 +39095,13 @@ export type ProviderSyncRunDto = {
      */
     createdAt: string;
     /**
-     * One line for the sync history: what the run did, or why it failed.
+     * Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
      */
-    summary: string;
+    outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+    /**
+     * A FAILED run's error, as the provider or the sync raised it; null for any other run.
+     */
+    errorMessage: string | null;
     /**
      * The run's numeric counts by name, for diagnostics; empty until it reports any.
      */
@@ -39099,7 +39119,7 @@ export type ProviderSyncRunDto = {
 };
 
 /**
- * One feed's sync against a provider, with its summary and its detailed diagnostics.
+ * One feed's sync against a provider, with its outcome and its detailed diagnostics.
  */
 export type ProviderSyncRunDetailDto = {
     id: string;
@@ -39153,9 +39173,13 @@ export type ProviderSyncRunDetailDto = {
      */
     createdAt: string;
     /**
-     * One line for the sync history: what the run did, or why it failed.
+     * Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
      */
-    summary: string;
+    outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+    /**
+     * A FAILED run's error, as the provider or the sync raised it; null for any other run.
+     */
+    errorMessage: string | null;
     /**
      * The run's numeric counts by name, for diagnostics; empty until it reports any.
      */
@@ -39347,7 +39371,7 @@ export type ProviderSyncRunListQuery = {
 };
 
 /**
- * Sync runs submitted inside the requested window, newest submission first, each with its summary only.
+ * Sync runs submitted inside the requested window, newest submission first, each with its outcome only.
  */
 export type ProviderSyncRunListResponse = {
     syncRuns: Array<{
@@ -39402,9 +39426,13 @@ export type ProviderSyncRunListResponse = {
          */
         createdAt: string;
         /**
-         * One line for the sync history: what the run did, or why it failed.
+         * Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
          */
-        summary: string;
+        outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+        /**
+         * A FAILED run's error, as the provider or the sync raised it; null for any other run.
+         */
+        errorMessage: string | null;
         /**
          * The run's numeric counts by name, for diagnostics; empty until it reports any.
          */
@@ -39491,9 +39519,13 @@ export type ProviderManualSyncSubmissionResponse = {
          */
         createdAt: string;
         /**
-         * One line for the sync history: what the run did, or why it failed.
+         * Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
          */
-        summary: string;
+        outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+        /**
+         * A FAILED run's error, as the provider or the sync raised it; null for any other run.
+         */
+        errorMessage: string | null;
         /**
          * The run's numeric counts by name, for diagnostics; empty until it reports any.
          */
@@ -48598,7 +48630,7 @@ export type ListProviderSyncRunsError = ListProviderSyncRunsErrors[keyof ListPro
 
 export type ListProviderSyncRunsResponses = {
     /**
-     * Sync runs submitted inside the requested window, newest submission first, each with its summary only.
+     * Sync runs submitted inside the requested window, newest submission first, each with its outcome only.
      */
     200: ProviderSyncRunListResponse;
 };
@@ -48633,7 +48665,7 @@ export type GetProviderSyncRunError = GetProviderSyncRunErrors[keyof GetProvider
 
 export type GetProviderSyncRunResponses = {
     /**
-     * One feed's sync against a provider, with its summary and its detailed diagnostics.
+     * One feed's sync against a provider, with its outcome and its detailed diagnostics.
      */
     200: ProviderSyncRunDetailDto;
 };

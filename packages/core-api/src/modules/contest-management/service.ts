@@ -102,7 +102,7 @@ import {
   GamePickBasis,
   isOverSportLeagueCap,
   PlanCap,
-  survivorLivesOf,
+  storedContestRules,
   hasSportEventStarted,
   tiebreakerKindIsRead,
   contestSetChoice,
@@ -449,7 +449,7 @@ export class ContestManagementService {
     assertRulesMatchContestType(resolvedConfiguration.configuration, contestType);
     this.assertOneEntryPerSquadForSquares(contestType, resolvedConfiguration.configuration.maxEntriesPerSquad);
     this.assertEventCountFitsContestType(contestType, sportEvents.length);
-    const { configJson, scoring } = await this.resolveContestRules(
+    const { rules, scoring } = await this.resolveContestRules(
       sportEvents,
       resolvedConfiguration.configuration,
       () => Promise.resolve(template),
@@ -498,7 +498,7 @@ export class ContestManagementService {
     await this.contestConfigurationRepo.create({
       contestId: contest.id,
       templateId: template.id,
-      configJson,
+      rules,
       maxEntriesPerSquad: resolvedConfiguration.configuration.maxEntriesPerSquad,
       scoring,
     }, template.tiebreaker);
@@ -622,13 +622,13 @@ export class ContestManagementService {
     assertRulesMatchContestType(input, contest.contestType);
     this.assertOneEntryPerSquadForSquares(contest.contestType, input.maxEntriesPerSquad);
     // A rules change that does not send scoring keeps the contest's (its place points, say).
-    const { configJson, scoring } = await this.resolveContestRules(await this.findContestSportEvents(contest), input, () => this.templateOf(contestId, configuration), {
+    const { rules, scoring } = await this.resolveContestRules(await this.findContestSportEvents(contest), input, () => this.templateOf(contestId, configuration), {
       requested: input.scoring,
       base: configuration.scoring,
     }, contestRoundCoverage(contest));
 
     await this.contestConfigurationRepo.update(configuration.id, {
-      configJson,
+      rules,
       maxEntriesPerSquad: input.maxEntriesPerSquad,
       ...(input.scoring !== undefined && { scoring }),
     });
@@ -679,14 +679,14 @@ export class ContestManagementService {
     }
 
     const sportEvents = await this.findContestSportEvents(contest);
-    const refusal = await this.openingRefusal(contest, sportEvents, contestCutoff(configuration.configJson, contest));
+    const refusal = await this.openingRefusal(contest, sportEvents, contestCutoff(configuration.rules, contest));
     if (refusal !== null) {
       this.logger.warn({ contestId, refusal }, 'contest management open contest refused');
       throw new ContestManagementError(OPEN_REFUSALS[refusal].message, OPEN_REFUSALS[refusal].code, 409);
     }
     // The events may have changed since the rules were saved: their tiers, or which golfers are
     // still in the field. Rules nobody could enter are refused here too.
-    await this.resolveContestRules(sportEvents, ensureTypedConfiguration(configuration), () => this.templateOf(contestId, configuration), {
+    await this.resolveContestRules(sportEvents, configuration.rules, () => this.templateOf(contestId, configuration), {
       base: configuration.scoring,
     }, contestRoundCoverage(contest));
 
@@ -762,7 +762,7 @@ export class ContestManagementService {
     const sportEvents = await this.assertSportEventsContestEligible(
       requestedIds,
       contest.contestType,
-      contestCutoff(configuration.configJson, contest),
+      contestCutoff(configuration.rules, contest),
     );
     // Every template is one sport league's (#1825), so the contest's league is its template's:
     // the new events keep to it.
@@ -789,7 +789,7 @@ export class ContestManagementService {
     );
     // The rules are checked against the new events as at create: a budget contest's roster must
     // fit under the new event's cap, which it reads from that event's slot and never stores (#2050).
-    await this.resolveContestRules(sportEvents, ensureTypedConfiguration(configuration), () => Promise.resolve(template), {
+    await this.resolveContestRules(sportEvents, configuration.rules, () => Promise.resolve(template), {
       base: configuration.scoring,
     }, { slotDefinitionIds: template.slots.map((slot) => slot.id) });
 
@@ -921,9 +921,9 @@ export class ContestManagementService {
    * the contest's events as Open does (`findContestSportEvents`), so an event gone is the same 404
    * here as there, never a check quietly skipped (#2302).
    */
-  private async openBlockedBy(contest: Contest, configuration: { configJson?: ContestRules }): Promise<ContestOpenRefusal | null> {
+  private async openBlockedBy(contest: Contest, configuration: { rules: ContestRules }): Promise<ContestOpenRefusal | null> {
     if (contest.status !== ContestStatus.DRAFT) return null;
-    return this.openingRefusal(contest, await this.findContestSportEvents(contest), contestCutoff(configuration.configJson, contest));
+    return this.openingRefusal(contest, await this.findContestSportEvents(contest), contestCutoff(configuration.rules, contest));
   }
 
   /**
@@ -1152,7 +1152,7 @@ export class ContestManagementService {
     template: () => Promise<Pick<ContestConfigTemplate, 'scoring'>>,
     scoringInput: ContestScoringInput,
     coverage: ContestRoundCoverage,
-  ): Promise<{ configJson: ContestRules; scoring: ContestScoring }> {
+  ): Promise<{ rules: ContestRules; scoring: ContestScoring }> {
     // One sport league, so one sport: the first event answers the sport's questions, and every
     // event is checked where the events can differ (tiers, prices, rounds).
     const sportEvent = this.assertOneSportLeague(sportEvents);
@@ -1180,7 +1180,7 @@ export class ContestManagementService {
         }
       }
       return {
-        configJson: { contestType: rules.contestType, mode: rules.mode },
+        rules: { contestType: rules.contestType, mode: rules.mode },
         scoring,
       };
     }
@@ -1194,7 +1194,7 @@ export class ContestManagementService {
         await this.assertEventGamesDecided(each.id, { openingRoundOnly: true });
       }
       return {
-        configJson: { contestType: rules.contestType, reuseTeamsOnceAllUsed: rules.reuseTeamsOnceAllUsed ?? true, lives: survivorLivesOf(rules) },
+        rules: storedContestRules(rules),
         scoring: this.resolveFixedScoring(sportEvent, scoringInput),
       };
     }
@@ -1202,7 +1202,7 @@ export class ContestManagementService {
       // A squares box wins by the game's score, not by a pick (#711): its setup scores by
       // SQUARES_PERIOD_WIN, which has no settings.
       return {
-        configJson: { contestType: rules.contestType, maxSquaresPerEntry: rules.maxSquaresPerEntry },
+        rules: { contestType: rules.contestType, maxSquaresPerEntry: rules.maxSquaresPerEntry },
         scoring: this.resolveFixedScoring(sportEvent, scoringInput),
       };
     }
@@ -1219,7 +1219,7 @@ export class ContestManagementService {
       case ContestType.TIERED:
         await this.assertTieredRulesFitTierCount(sportEvents.map((each) => each.id), rules, coverage, TierSetKind.FIELD);
         return {
-          configJson: {
+          rules: {
             contestType: rules.contestType,
             picksPerTier: rules.picksPerTier,
             countedScores: rules.countedScores,
@@ -1231,7 +1231,7 @@ export class ContestManagementService {
         // then its tiers are empty, as a tiered contest's are before its field is placed.
         await this.assertTieredRulesFitTierCount(sportEvents.map((each) => each.id), rules, coverage, TierSetKind.PLAYER);
         return {
-          configJson: {
+          rules: {
             contestType: rules.contestType,
             picksPerTier: rules.picksPerTier,
             countedScores: rules.countedScores,
@@ -1240,7 +1240,7 @@ export class ContestManagementService {
         };
       case ContestType.BUDGET_PICK:
         return {
-          configJson: await this.resolveBudgetRulesForEvents(sportEvents, rules, coverage),
+          rules: await this.resolveBudgetRulesForEvents(sportEvents, rules, coverage),
           scoring,
         };
       case ContestType.RANDOM_DRAW:
@@ -1253,7 +1253,7 @@ export class ContestManagementService {
           );
         }
         return {
-          configJson: {
+          rules: {
             contestType: rules.contestType,
             picksPerEntry: rules.picksPerEntry,
             countedScores: rules.countedScores,
@@ -1266,7 +1266,7 @@ export class ContestManagementService {
           await this.assertEventIsBracket(each.id);
         }
         return {
-          configJson: { contestType: rules.contestType },
+          rules: { contestType: rules.contestType },
           scoring,
         };
     }
@@ -1602,7 +1602,7 @@ function buildContestManagementDetail(
     id: string;
     contestId: string;
     templateId?: string | null;
-    configJson?: ContestRules;
+    rules: ContestRules;
     maxEntriesPerSquad?: number | null;
     scoring: ContestScoring;
     tiebreaker: ContestTiebreaker | null;
@@ -1611,7 +1611,6 @@ function buildContestManagementDetail(
   salaryCap: number | null,
   openBlockedBy: ContestOpenRefusal | null,
 ): ContestManagementDetailDto {
-  const configJson = ensureTypedConfiguration(configuration);
   return {
     id: contest.id,
     leagueId: contest.leagueId,
@@ -1631,31 +1630,10 @@ function buildContestManagementDetail(
     configuration: {
       id: configuration.id,
       contestId: configuration.contestId,
-      ...configJson,
+      ...configuration.rules,
+      maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null,
     },
   };
-}
-
-/**
- * A configuration's typed rules. Every tiered and budget configuration carries them: the one
- * create writes them, and #479's and #93's migrations wrote them for older rows.
- */
-function ensureTypedConfiguration(configuration: {
-  configJson?: ContestRules;
-  maxEntriesPerSquad?: number | null;
-}): ContestRules & {
-  maxEntriesPerSquad: number | null;
-} {
-  if (configuration.configJson) {
-    return {
-      ...configuration.configJson,
-      maxEntriesPerSquad: configuration.maxEntriesPerSquad ?? null,
-    };
-  }
-
-  throw new ContestManagementError(
-    'Contest configuration is missing typed golf contest data',
-  );
 }
 
 /**
@@ -1694,7 +1672,7 @@ async function resolveCreateConfiguration(
 
   return {
     template,
-    configuration: input.configuration ?? template.configJson,
+    configuration: input.configuration ?? { ...template.rules, maxEntriesPerSquad: template.maxEntriesPerSquad },
     scoring: input.configuration?.scoring,
   };
 }

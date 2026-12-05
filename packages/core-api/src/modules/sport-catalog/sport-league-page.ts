@@ -164,7 +164,7 @@ export function buildSportLeagueSyncs(
         mode,
         lastRun: run === null
           ? null
-          : { id: run.id, status: run.status, createdAt: run.createdAt, startedAt: run.startedAt, summary: run.summary, changedCount: run.changedCount },
+          : { id: run.id, status: run.status, createdAt: run.createdAt, startedAt: run.startedAt, outcomeCode: run.outcomeCode, errorMessage: run.errorMessage, changedCount: run.changedCount },
       };
     });
 }

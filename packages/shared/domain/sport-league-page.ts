@@ -8,6 +8,7 @@ import type {
   ProviderCode,
   ParticipantType,
   ProviderSyncKind,
+  ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   SlotKind,
   SportEventReleaseAtKind,
@@ -27,8 +28,10 @@ export interface SportLeagueSyncLastRun {
   createdAt: Date;
   /** When it started; null while it waits. */
   startedAt: Date | null;
-  /** Its outcome summary as the sync history shows it; null when it has none. */
-  summary: string | null;
+  /** Why it ended as it did, where its status alone does not say; null otherwise (#2095). */
+  outcomeCode: ProviderSyncRunOutcomeCode | null;
+  /** Its error, when it failed; null otherwise. */
+  errorMessage: string | null;
   /** Rows it created or updated; null when it failed, has not finished, or counted none. */
   changedCount: number | null;
 }

@@ -5,14 +5,15 @@
  * templates; a league a test made has none, so this adds them. Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import { LEAGUE_PLAY_BY_SCORING_FAMILY, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
+import { ContestType, LEAGUE_PLAY_BY_SCORING_FAMILY, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor } from './competitions';
 import { newScoringConfigurationId } from './scoring-configuration';
+import { newRulesConfigurationId, testRules } from './rules-configuration';
 
 type Db = Pick<PrismaClient,
   'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueCompetitionSlot' | 'sportLeagueCompetitionSlotProviderMapping' | 'sportLeagueSeasonPhase'
   | 'sportLeagueSeasonCompetition'
-  | 'sportLeagueSeasonCompetitionSlot' | 'contestConfigTemplate' | 'contestConfigTemplateSlot' | 'contestScoringConfiguration'>;
+  | 'sportLeagueSeasonCompetitionSlot' | 'contestConfigTemplate' | 'contestConfigTemplateSlot' | 'contestScoringConfiguration' | 'contestRulesConfiguration'>;
 
 let definitionCount = 0;
 
@@ -133,7 +134,7 @@ async function slotDefinitionFor(
         description: 'Lists the synced slots a test made.',
         sortOrder: 999,
         coverageMode: 'ONE_SLOT',
-        configJson: {},
+        rulesConfigurationId: await newRulesConfigurationId(prisma, testRules(ContestType.TIERED)),
       },
       update: {},
       select: { id: true },

@@ -1,5 +1,4 @@
 import type { FastifyBaseLogger } from 'fastify';
-import { enumLabel } from '@poolmaster/shared/display-strings';
 import type { ProviderSyncRunCreate, ProviderSyncRunRepository, ProviderSyncRunUpdate } from '@poolmaster/shared/db';
 import {
   IngestionJobStatus,
@@ -74,14 +73,14 @@ export class ProviderSyncRunLedger {
     options: { backgroundJobId?: string } = {},
   ): Promise<IngestionJobRecord> {
     const startedAt = new Date();
-    const label = syncLabel(syncRun.kind);
     const startedDetails = { providerPayload: uncapturedProviderPayload(syncRun.kind) };
 
     await this.syncRuns.update(syncRun.id, {
       status: ProviderSyncRunStatus.IN_PROGRESS,
       startedAt,
       completedAt: null,
-      summary: `Started ${label} sync.`,
+      outcomeCode: null,
+      errorMessage: null,
       stats: {},
       changedCount: null,
       errorCount: 0,
@@ -105,7 +104,7 @@ export class ProviderSyncRunLedger {
       }
       job = first;
       await this.syncRuns.update(syncRun.id, {
-        ...completedOutcome(job, syncRun),
+        ...completedOutcome(job),
         startedAt,
         completedAt: new Date(),
         details: {
@@ -179,7 +178,8 @@ export class ProviderSyncRunLedger {
       status: ProviderSyncRunStatus.FAILED,
       startedAt,
       completedAt: new Date(),
-      summary: `Failed ${syncLabel(syncRun.kind)} sync: ${errorMessageOf(error)}`,
+      outcomeCode: null,
+      errorMessage: errorMessageOf(error),
       stats: syncRun.stats,
       changedCount: null,
       errorCount: 1,
@@ -206,15 +206,12 @@ export class ProviderSyncRunLedger {
 }
 
 /** The outcome of a run whose feed answered: COMPLETED with what it changed, or FAILED as the feed's job failed. */
-function completedOutcome(job: IngestionJobRecord, syncRun: ProviderSyncRun): ProviderSyncRunUpdate {
+function completedOutcome(job: IngestionJobRecord): ProviderSyncRunUpdate {
   const failed = job.status === IngestionJobStatus.FAILED;
-  const label = syncLabel(syncRun.kind);
-  const target = syncRun.sportEventId ?? job.eventExternalId;
   return {
     status: failed ? ProviderSyncRunStatus.FAILED : ProviderSyncRunStatus.COMPLETED,
-    summary: failed
-      ? `Failed ${label} sync for ${target}: ${job.errorLog[0]?.error ?? 'Unknown ingestion failure'}`
-      : `Completed ${label} sync for ${target} (${String(job.recordsProcessed)} records).`,
+    outcomeCode: null,
+    errorMessage: failed ? job.errorLog[0]?.error ?? 'Unknown ingestion failure' : null,
     stats: job.stats ?? {},
     changedCount: failed ? null : syncChangedRows(job.writeDiagnostics),
     errorCount: failed ? Math.max(job.errors, 1) : job.errors,
@@ -272,11 +269,6 @@ function toSerializableJob(job: IngestionJobRecord): Record<string, unknown> {
   };
 }
 
-/** A run's sync, as its summary line names it: the kind's display label. */
-function syncLabel(kind: ProviderSyncKind): string {
-  return enumLabel('ProviderSyncKind', kind);
-}
-
 function errorMessageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -307,7 +299,7 @@ interface SubmissionInput {
 
 /** One SUBMITTED run per requested sync kind, as the sync history shows it before it starts. */
 function submissionRuns(input: SubmissionInput): ProviderSyncRunCreate[] {
-  const { sport, eventId, kinds } = input.normalizedRequest.scope;
+  const { sport, kinds } = input.normalizedRequest.scope;
   return kinds.map((kind) => {
     return {
       providerCode: requireProviderCodeOfSourceId(input.providerId),
@@ -320,7 +312,8 @@ function submissionRuns(input: SubmissionInput): ProviderSyncRunCreate[] {
       status: ProviderSyncRunStatus.SUBMITTED,
       startedAt: null,
       completedAt: null,
-      summary: `Submitted ${syncLabel(kind)} sync for ${eventId}.`,
+      outcomeCode: null,
+      errorMessage: null,
       stats: {},
       changedCount: null,
       errorCount: 0,

@@ -51,6 +51,8 @@ import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { roundSlot } from '../../support/round-slots';
 import { legacyMatch } from '../../support/match-sides';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { copiedRulesConfigurationId, newRulesConfigurationId, testRules } from '../../support/rules-configuration';
+import type { ContestConfigTemplateDto } from '@poolmaster/shared/dto';
 
 /** A seeded league's knockout slot definitions, in play order: each one's name (null for its kind's word), kind and pairing (#2006). */
 /** A league's postseason knockout rounds: its conference tournaments (a POSTSEASON_CONFERENCE phase) are read elsewhere. */
@@ -77,6 +79,12 @@ const SCORED_SPORTS = SUPPORTED_SPORTS;
 let templateScorings = new Map<string, ContestScoring>();
 
 /** A seeded template's scoring definition and settings. */
+/** Every seeded template's rules with its entries-per-team limit, as the template API answers them (#2120). */
+let templateRules = new Map<string, ContestConfigTemplateDto['configuration']>();
+function seededRulesOf(templateId: string): ContestConfigTemplateDto['configuration'] {
+  return expectDefined(templateRules.get(templateId), `template ${templateId}'s rules`);
+}
+
 function scoringOf(templateId: string): ContestScoring {
   return expectDefined(templateScorings.get(templateId), `template ${templateId}'s scoring`);
 }
@@ -122,7 +130,9 @@ function scoringDefinitionsFor(contestType: ContestType): readonly ScoringDefini
 
 beforeAll(async () => {
   await setupIntegrationTests();
-  templateScorings = new Map((await new PrismaContestConfigTemplateRepository(getAppPrisma()).list()).map((template) => [template.id, template.scoring]));
+  const seeded = await new PrismaContestConfigTemplateRepository(getAppPrisma()).list();
+  templateScorings = new Map(seeded.map((template) => [template.id, template.scoring]));
+  templateRules = new Map(seeded.map((template) => [template.id, { ...template.rules, maxEntriesPerSquad: template.maxEntriesPerSquad }]));
   // The cleanup every suite runs keeps a league that a template names, and its sport's row.
   await cleanupTestData();
 });
@@ -196,7 +206,7 @@ describe('Seeded contest templates and their sport leagues', () => {
     expect(new Set(templates.map((template) => template.sportLeague.name)))
       .toEqual(new Set(Object.keys(POINTS_BY_SERIES)));
     for (const template of templates) {
-      const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
+      const rules = ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
       expect(rules.contestType).toBe(template.contestType);
       expect(rules.maxEntriesPerSquad).toBe(1);
       expect(scoringOf(template.id)).toEqual(finishPointsScoring(POINTS_BY_SERIES[template.sportLeague.name]));
@@ -210,7 +220,7 @@ describe('Seeded contest templates and their sport leagues', () => {
     });
 
     const shapes = templates.map((template) => {
-      const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
+      const rules = ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
       switch (rules.contestType) {
         case ContestType.TIERED:
         case ContestType.CLUTCH_CARD:
@@ -271,7 +281,7 @@ describe('Golf and horse racing setups, one copy per sport league', () => {
       orderBy: [{ sortOrder: 'asc' }],
     });
     const byLeague = (name: string) => templates.filter((template) => template.sportLeague.name === name);
-    const shape = (template: (typeof templates)[number]) => [template.templateKey, template.isDefault, template.configJson];
+    const shape = (template: (typeof templates)[number]) => [template.templateKey, template.isDefault, seededRulesOf(template.id)];
 
     expect(byLeague('PGA TOUR').map((template) => template.templateKey)).toEqual([
       'golf-tiered-pick-6',
@@ -294,7 +304,7 @@ describe('Golf and horse racing setups, one copy per sport league', () => {
     });
 
     const shapes = templates.map((template) => {
-      const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
+      const rules = ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
       if (rules.contestType === ContestType.TIERED) return [template.sportLeague.name, template.templateKey, template.isDefault, rules.picksPerTier, rules.countedScores];
       if (rules.contestType === ContestType.BUDGET_PICK) return [template.sportLeague.name, template.templateKey, template.isDefault, rules.rosterSize, rules.countedScores];
       throw new Error(`${template.templateKey} is not a roster template`);
@@ -364,7 +374,7 @@ describe('Seeded cycling tours and their Top 10 templates', () => {
 
     expect(templates).toHaveLength(6);
     for (const template of templates) {
-      const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
+      const rules = ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
       expect(rules.contestType).toBe(template.contestType);
       expect(rules.maxEntriesPerSquad).toBe(1);
       expect(scoringOf(template.id)).toEqual(finishPointsScoring(CYCLING_TOP_10_POINTS));
@@ -378,7 +388,7 @@ describe('Seeded cycling tours and their Top 10 templates', () => {
     });
 
     const shapes = templates.map((template) => {
-      const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
+      const rules = ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
       switch (rules.contestType) {
         case ContestType.TIERED:
         case ContestType.CLUTCH_CARD:
@@ -449,7 +459,7 @@ describe('Seeded running series and their Top 10 templates', () => {
 
     expect(templates).toHaveLength(6);
     for (const template of templates) {
-      const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
+      const rules = ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
       expect(rules.contestType).toBe(template.contestType);
       expect(rules.maxEntriesPerSquad).toBe(1);
       expect(scoringOf(template.id)).toEqual(finishPointsScoring(RUNNING_TOP_10_POINTS));
@@ -463,7 +473,7 @@ describe('Seeded running series and their Top 10 templates', () => {
     });
 
     const shapes = templates.map((template) => {
-      const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
+      const rules = ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
       switch (rules.contestType) {
         case ContestType.TIERED:
         case ContestType.CLUTCH_CARD:
@@ -535,7 +545,7 @@ describe('Seeded NCAA basketball leagues and their knockout templates', () => {
 
     expect(templates).toHaveLength(16);
     for (const template of templates) {
-      const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
+      const rules = ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
       expect(rules.contestType).toBe(template.contestType);
       expect(rules.maxEntriesPerSquad).toBe(1);
       expect(scoringOf(template.id)).toEqual(knockoutPresetScoring(template.templateKey));
@@ -635,7 +645,7 @@ describe('Seeded soccer competitions and their knockout templates', () => {
       ];
     expect(templates.map((template) => [template.templateKey, template.contestType, template.coverageMode, template.isDefault])).toEqual(expected);
     for (const template of templates) {
-      const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
+      const rules = ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
       if (rules.contestType === ContestType.SURVIVOR) continue;
       expect(scoringOf(template.id)).toEqual(knockoutPresetScoring(template.templateKey));
       if (!template.templateKey.endsWith('-straight-up')) expect(roundPointsOf(scoringOf(template.id), roundValues.length)).toEqual(roundValues);
@@ -653,10 +663,10 @@ describe('Seeded soccer week templates', () => {
       orderBy: [{ sortOrder: 'asc' }],
     });
 
-    expect(templates.map((template) => [template.templateKey, template.contestType, template.coverageMode, template.isDefault, template.configJson])).toEqual([
+    expect(templates.map((template) => [template.templateKey, template.contestType, template.coverageMode, template.isDefault, seededRulesOf(template.id)])).toEqual([
       ['premier-league-pick-em-straight-up', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, true, { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', maxEntriesPerSquad: 1 }],
       ['premier-league-pick-em-confidence', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, false, { contestType: 'PICK_EM', mode: 'CONFIDENCE', maxEntriesPerSquad: 1 }],
-      ['premier-league-survivor', ContestType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, true, { contestType: 'SURVIVOR', reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 1 }],
+      ['premier-league-survivor', ContestType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, true, { contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 1 }],
     ]);
     expect(templates.map((template) => template.description).join(' ')).toMatch(/or a draw/);
   });
@@ -736,7 +746,7 @@ describe('Seeded tennis tours and their knockout templates', () => {
       [`${prefix}-bracket-doubling-upset-bonus`, ContestType.BRACKET, coverage, true],
     ]);
     for (const template of templates) {
-      const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
+      const rules = ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
       expect(scoringOf(template.id)).toEqual(knockoutPresetScoring(template.templateKey));
       if (!template.templateKey.endsWith('-straight-up')) expect(roundPointsOf(scoringOf(template.id), roundValues.length)).toEqual(roundValues);
       const counted = template.templateKey.includes('best-four') ? 4 : 6;
@@ -784,7 +794,7 @@ describe('The seeded NFL league and its knockout templates', () => {
       ['nfl-clutch-card-super-bowl', false, 'ONE_SLOT', ['FINAL']],
     ]);
     for (const template of templates) {
-      expect(ContestRulesWithEntryLimitSchema.parse(template.configJson)).toEqual({ contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 });
+      expect(ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id))).toEqual({ contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 });
       expect(scoringOf(template.id)).toEqual({ scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, settings: {} });
       expect(template.sportLeague.playerPlatformTierProfile?.code).toBe('CLUTCH_CARD_STARS');
     }
@@ -862,7 +872,7 @@ describe('The seeded NFL league and its knockout templates', () => {
       ['nfl-squares', Sport.FOOTBALL, ContestType.SQUARES, true, 'NFL'],
     ]);
     for (const template of templates) {
-      expect(ContestRulesWithEntryLimitSchema.parse(template.configJson))
+      expect(ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id)))
         .toEqual({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 });
     }
   });
@@ -976,7 +986,7 @@ describe('The other leagues\' Clutch Cards (26.2d)', () => {
 
       expect(templates.map((template) => [template.templateKey, template.isDefault, template.coverageMode, template.slots.map((slot) => slot.definition.key).sort()])).toEqual(cards);
       for (const template of templates) {
-        expect(ContestRulesWithEntryLimitSchema.parse(template.configJson)).toEqual({ contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 });
+        expect(ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id))).toEqual({ contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 });
         expect(scoringOf(template.id)).toEqual({ scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, settings: {} });
         expect(template.sportLeague.playerPlatformTierProfile?.code).toBe('CLUTCH_CARD_STARS');
       }
@@ -1019,7 +1029,7 @@ describe('Every seeded contest template, whatever its sport', () => {
 
     expect(new Set(templates.map((template) => template.sportLeague.sport.sport))).toEqual(new Set(SCORED_SPORTS));
     const problems = templates.flatMap((template) => {
-      const parsed = ContestRulesWithEntryLimitSchema.safeParse(template.configJson);
+      const parsed = ContestRulesWithEntryLimitSchema.safeParse(seededRulesOf(template.id));
       if (!parsed.success) {
         return [`${template.templateKey}: rules do not parse`];
       }
@@ -1044,7 +1054,7 @@ describe('Every seeded contest template, whatever its sport', () => {
     const templates = await activeTemplates();
 
     const problems = templates.flatMap((template) => {
-      const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
+      const rules = ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
       const held = (() => {
         switch (rules.contestType) {
           // A Clutch Card picks from its league's player tier set (#2030); a league offering it names a RATING-first profile of equal groups.
@@ -1085,7 +1095,7 @@ describe('Every seeded contest template, whatever its sport', () => {
 
   it('gives every tiered template a budget twin in its league, over the same slots with the same roster size, counted scores and scoring, with no exceptions', async () => {
     const templates = await activeTemplates();
-    const rulesOf = (template: (typeof templates)[number]) => ContestRulesWithEntryLimitSchema.parse(template.configJson);
+    const rulesOf = (template: (typeof templates)[number]) => ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
     const slotsOf = (template: (typeof templates)[number]) => template.slots.map((slot) => slot.sportLeagueCompetitionSlotId).sort().join(',');
 
     const untwinned = templates.flatMap((template) => {
@@ -1199,7 +1209,7 @@ describe('The seeded NBA and WNBA leagues and their knockout templates', () => {
       ...(rosterPicks === null ? [] : [[`${prefix}-tiered-pick-${rosterPicks}`, ContestType.TIERED, true]]),
     ]);
     for (const template of templates) {
-      const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
+      const rules = ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
       expect(scoringOf(template.id)).toEqual(knockoutPresetScoring(template.templateKey));
       if (!template.templateKey.endsWith('-straight-up')) expect(roundPointsOf(scoringOf(template.id), roundValues.length)).toEqual(roundValues);
       if (rules.contestType === ContestType.BUDGET_PICK) expect([rules.rosterSize, rules.countedScores]).toEqual([rosterPicks, rosterPicks]);
@@ -1239,7 +1249,7 @@ describe('The seeded NCAA Men\'s Football league and its knockout templates', ()
       ['cfp-tiered-pick-3', ContestType.TIERED, true],
     ]);
     for (const template of templates) {
-      const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
+      const rules = ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
       expect(scoringOf(template.id)).toEqual(knockoutPresetScoring(template.templateKey));
       if (rules.contestType === ContestType.TIERED) expect([rules.picksPerTier, rules.countedScores]).toEqual([1, 3]);
       if (rules.contestType === ContestType.BUDGET_PICK) expect([rules.rosterSize, rules.countedScores]).toEqual([3, 3]);
@@ -1274,7 +1284,7 @@ describe('The seeded NCAA Men\'s Football league and its knockout templates', ()
     ]);
     // The sweepstakes deals one bowl team each, and a bowl win scores its one round value.
     const sweepstakesTemplate = expectDefined(templates.find((template) => template.contestType === ContestType.RANDOM_DRAW), 'the bowls sweepstakes');
-    expect(ContestRulesWithEntryLimitSchema.parse(sweepstakesTemplate.configJson)).toMatchObject({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 });
+    expect(ContestRulesWithEntryLimitSchema.parse(seededRulesOf(sweepstakesTemplate.id))).toMatchObject({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 });
     expect(scoringOf(sweepstakesTemplate.id)).toEqual(knockoutPresetScoring(sweepstakesTemplate.templateKey));
   });
 });
@@ -1420,7 +1430,7 @@ describe('Seeded template coverage (#2010)', () => {
       data: {
         scoringConfigurationId: await newScoringConfigurationId(prisma),
         sportLeagueId: seeded.sportLeagueId, coverageMode: seeded.coverageMode, contestType: seeded.contestType,
-        templateKey: `second-default-${seeded.id}`, name: 'Second default', description: 'Refused', sortOrder: 99, isDefault: true, configJson: seeded.configJson ?? {},
+        templateKey: `second-default-${seeded.id}`, name: 'Second default', description: 'Refused', sortOrder: 99, isDefault: true, rulesConfigurationId: await copiedRulesConfigurationId(prisma, seeded.rulesConfigurationId),
       },
     })).rejects.toThrow();
   });
@@ -1432,7 +1442,7 @@ describe('Seeded template coverage (#2010)', () => {
       data: {
         scoringConfigurationId: await newScoringConfigurationId(prisma),
         sportLeagueId: seeded.sportLeagueId, coverageMode: seeded.coverageMode, contestType, templateKey: seeded.templateKey,
-        name: 'Same key', description: 'Copy', sortOrder: 99, isDefault: false, configJson: seeded.configJson ?? {},
+        name: 'Same key', description: 'Copy', sortOrder: 99, isDefault: false, rulesConfigurationId: await newRulesConfigurationId(prisma, testRules(contestType)),
       },
     });
 
@@ -1476,7 +1486,7 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
       orderBy: [{ sportLeague: { urlSegment: 'asc' } }, { sortOrder: 'asc' }],
     });
     return templates.flatMap((template) => {
-      const rules = ContestRulesWithEntryLimitSchema.parse(template.configJson);
+      const rules = ContestRulesWithEntryLimitSchema.parse(seededRulesOf(template.id));
       if (rules.contestType !== ContestType.RANDOM_DRAW && rules.contestType !== ContestType.BRACKET) return [];
       const scoring = scoringOf(template.id);
       if (scoring.scoringDefinition !== ScoringDefinition.KNOCKOUT_ROUND_POINTS) return [];
@@ -1521,13 +1531,6 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
 
     expect(groups.size).toBeGreaterThan(40);
     expect(problems).toEqual([]);
-  });
-
-  it('stores no template whose rules carry the retired bracket start round or tiers used, so every one parses under today\'s rules', async () => {
-    const templates = await getPrisma().contestConfigTemplate.findMany({ select: { templateKey: true, configJson: true } });
-
-    expect(templates.length).toBeGreaterThan(100);
-    expect(templates.filter((template) => !ContestRulesWithEntryLimitSchema.safeParse(template.configJson).success).map((template) => template.templateKey)).toEqual([]);
   });
 
   it('offers tiered and budget on a knockout of more than eight teams, one that has a round of 16 or an earlier round, and on none smaller', async () => {
@@ -1754,7 +1757,7 @@ describe('Against-the-spread pick\'em waits for a spread feed (#2360)', () => {
   it('offers no against-the-spread template on any league, an NFL week included, keeping each of them stored but switched off', async () => {
     const offered = await new PrismaContestConfigTemplateRepository(getAppPrisma()).list({ active: true });
     const nfl = expectDefined(await getPrisma().sportLeague.findFirst({ where: { sport: { sport: Sport.FOOTBALL }, name: 'NFL' }, select: { id: true } }));
-    const nflPickEm = offered.filter((template) => template.sportLeagueId === nfl.id && template.configJson.contestType === ContestType.PICK_EM);
+    const nflPickEm = offered.filter((template) => template.sportLeagueId === nfl.id && seededRulesOf(template.id).contestType === ContestType.PICK_EM);
 
     expect(nflPickEm.length).toBeGreaterThan(0);
     expect(offered.filter((template) => contestPickBasis(template.scoring) === GamePickBasis.AGAINST_THE_SPREAD).map((template) => template.templateKey)).toEqual([]);

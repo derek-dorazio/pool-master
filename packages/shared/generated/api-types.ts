@@ -3850,7 +3850,7 @@ export interface paths {
         };
         /**
          * List provider sync runs inside a time window
-         * @description The sync-run history, filtered by provider, sport and status and bounded by a submission-time window. `to` defaults to now and `from` to 6 hours before `to`; nothing pages the result. Newest submission first. Each run carries its summary only; read one run's detailed diagnostics with getProviderSyncRun.
+         * @description The sync-run history, filtered by provider, sport and status and bounded by a submission-time window. `to` defaults to now and `from` to 6 hours before `to`; nothing pages the result. Newest submission first. Each run carries its outcome only; read one run's detailed diagnostics with getProviderSyncRun.
          */
         get: operations["listProviderSyncRuns"];
         put?: never;
@@ -3870,7 +3870,7 @@ export interface paths {
         };
         /**
          * Read one provider sync run with its detailed diagnostics
-         * @description One sync run's summary plus its detailed diagnostics: the rows the sync changed, the ingestion job record, and the raw provider payload. The diagnostics are null before the run starts and once they are cleared, 30 days after submission; the run itself is kept a year. 404 when there is no such run.
+         * @description One sync run's outcome plus its detailed diagnostics: the rows the sync changed, the ingestion job record, and the raw provider payload. The diagnostics are null before the run starts and once they are cleared, 30 days after submission; the run itself is kept a year. 404 when there is no such run.
          */
         get: operations["getProviderSyncRun"];
         put?: never;
@@ -10180,7 +10180,7 @@ export interface components {
                          */
                         id: string;
                     };
-                    /** @description The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none. */
+                    /** @description The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none. */
                     label: string;
                     /**
                      * @description Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
@@ -10312,7 +10312,7 @@ export interface components {
                              */
                             id: string;
                         };
-                        /** @description The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none. */
+                        /** @description The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none. */
                         label: string;
                         /**
                          * @description Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
@@ -10416,8 +10416,13 @@ export interface components {
                  * @description When it started; null while it waits.
                  */
                 startedAt: string | null;
-                /** @description Its outcome summary as the sync history shows it, as data; null when it has none. */
-                summary: string | null;
+                /**
+                 * @description Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
+                 * @enum {string|null}
+                 */
+                outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+                /** @description Its error, when it failed; null otherwise. */
+                errorMessage: string | null;
                 /** @description Rows it created or updated; null unless it completed and counted them. */
                 changedCount: number | null;
             } | null;
@@ -10460,8 +10465,13 @@ export interface components {
                      * @description When it started; null while it waits.
                      */
                     startedAt: string | null;
-                    /** @description Its outcome summary as the sync history shows it, as data; null when it has none. */
-                    summary: string | null;
+                    /**
+                     * @description Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
+                     * @enum {string|null}
+                     */
+                    outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+                    /** @description Its error, when it failed; null otherwise. */
+                    errorMessage: string | null;
                     /** @description Rows it created or updated; null unless it completed and counted them. */
                     changedCount: number | null;
                 } | null;
@@ -10594,7 +10604,7 @@ export interface components {
                          */
                         id: string;
                     };
-                    /** @description The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none. */
+                    /** @description The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none. */
                     label: string;
                     /**
                      * @description Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
@@ -10748,7 +10758,7 @@ export interface components {
                              */
                             id: string;
                         };
-                        /** @description The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none. */
+                        /** @description The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none. */
                         label: string;
                         /**
                          * @description Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
@@ -10859,8 +10869,13 @@ export interface components {
                      * @description When it started; null while it waits.
                      */
                     startedAt: string | null;
-                    /** @description Its outcome summary as the sync history shows it, as data; null when it has none. */
-                    summary: string | null;
+                    /**
+                     * @description Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
+                     * @enum {string|null}
+                     */
+                    outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+                    /** @description Its error, when it failed; null otherwise. */
+                    errorMessage: string | null;
                     /** @description Rows it created or updated; null unless it completed and counted them. */
                     changedCount: number | null;
                 } | null;
@@ -10906,7 +10921,7 @@ export interface components {
                          */
                         id: string;
                     };
-                    /** @description The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none. */
+                    /** @description The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none. */
                     label: string;
                     /**
                      * @description Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
@@ -11039,8 +11054,13 @@ export interface components {
                          * @description When it started; null while it waits.
                          */
                         startedAt: string | null;
-                        /** @description Its outcome summary as the sync history shows it, as data; null when it has none. */
-                        summary: string | null;
+                        /**
+                         * @description Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
+                         * @enum {string|null}
+                         */
+                        outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+                        /** @description Its error, when it failed; null otherwise. */
+                        errorMessage: string | null;
                         /** @description Rows it created or updated; null unless it completed and counted them. */
                         changedCount: number | null;
                     } | null;
@@ -11086,7 +11106,7 @@ export interface components {
                              */
                             id: string;
                         };
-                        /** @description The run's outcome summary as the sync history shows it, as data, never a sentence; its sync kind when it has none. */
+                        /** @description The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none. */
                         label: string;
                         /**
                          * @description Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
@@ -32646,8 +32666,13 @@ export interface components {
              * @description When the run was submitted.
              */
             createdAt: string;
-            /** @description One line for the sync history: what the run did, or why it failed. */
-            summary: string;
+            /**
+             * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
+             * @enum {string|null}
+             */
+            outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+            /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
+            errorMessage: string | null;
             /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
             stats: {
                 [key: string]: number;
@@ -32657,7 +32682,7 @@ export interface components {
             /** @description The errors the run hit; a FAILED run has at least one. A problem the sync found is a sync finding, not part of the run. */
             errorCount: number;
         };
-        /** @description One feed's sync against a provider, with its summary and its detailed diagnostics. */
+        /** @description One feed's sync against a provider, with its outcome and its detailed diagnostics. */
         ProviderSyncRunDetailDto: {
             id: string;
             /**
@@ -32716,8 +32741,13 @@ export interface components {
              * @description When the run was submitted.
              */
             createdAt: string;
-            /** @description One line for the sync history: what the run did, or why it failed. */
-            summary: string;
+            /**
+             * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
+             * @enum {string|null}
+             */
+            outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+            /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
+            errorMessage: string | null;
             /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
             stats: {
                 [key: string]: number;
@@ -32857,7 +32887,7 @@ export interface components {
              */
             to?: string;
         };
-        /** @description Sync runs submitted inside the requested window, newest submission first, each with its summary only. */
+        /** @description Sync runs submitted inside the requested window, newest submission first, each with its outcome only. */
         ProviderSyncRunListResponse: {
             syncRuns: {
                 id: string;
@@ -32917,8 +32947,13 @@ export interface components {
                  * @description When the run was submitted.
                  */
                 createdAt: string;
-                /** @description One line for the sync history: what the run did, or why it failed. */
-                summary: string;
+                /**
+                 * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
+                 * @enum {string|null}
+                 */
+                outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+                /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
+                errorMessage: string | null;
                 /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
                 stats: {
                     [key: string]: number;
@@ -33000,8 +33035,13 @@ export interface components {
                  * @description When the run was submitted.
                  */
                 createdAt: string;
-                /** @description One line for the sync history: what the run did, or why it failed. */
-                summary: string;
+                /**
+                 * @description Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
+                 * @enum {string|null}
+                 */
+                outcomeCode: "NOTHING_MAPPED" | "NO_PLAYER_STATS" | "INTERRUPTED" | null;
+                /** @description A FAILED run's error, as the provider or the sync raised it; null for any other run. */
+                errorMessage: string | null;
                 /** @description The run's numeric counts by name, for diagnostics; empty until it reports any. */
                 stats: {
                     [key: string]: number;
@@ -45840,7 +45880,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Sync runs submitted inside the requested window, newest submission first, each with its summary only. */
+            /** @description Sync runs submitted inside the requested window, newest submission first, each with its outcome only. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45880,7 +45920,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description One feed's sync against a provider, with its summary and its detailed diagnostics. */
+            /** @description One feed's sync against a provider, with its outcome and its detailed diagnostics. */
             200: {
                 headers: {
                     [name: string]: unknown;

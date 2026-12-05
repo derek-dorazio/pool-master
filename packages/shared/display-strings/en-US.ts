@@ -258,6 +258,10 @@ export const enUS = {
       STRAIGHT_UP: 'Straight up',
       CONFIDENCE: 'Confidence',
     },
+    SurvivorTeamReuse: {
+      NEVER: 'Each team once',
+      AGAIN_ONCE_ALL_USED: 'Teams again once all are used',
+    },
     PickOutcome: {
       CORRECT: 'Correct',
       BUSTED: 'Busted',
@@ -308,6 +312,11 @@ export const enUS = {
       COMPLETED: 'done',
       FAILED: 'failed',
       CANCELLED: 'cancelled',
+    },
+    ProviderSyncRunOutcomeCode: {
+      NOTHING_MAPPED: 'nothing mapped to read',
+      NO_PLAYER_STATS: 'the provider\'s plan has no player stats',
+      INTERRUPTED: 'stopped before it finished',
     },
     ProviderSyncKind: {
       EVENTS: 'Event list',

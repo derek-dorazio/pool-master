@@ -20,6 +20,7 @@ import { freshEventEdition } from '../support/event-edition';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { participantLeagueId } from '../support/participant-league';
 import { sportRowKeys } from '../support/sport-rows';
+import { replaceContestRules } from '../support/rules-configuration';
 
 // The random draw (#601) end to end over HTTP: members enter, nobody can pick, the
 // commissioner's draw deals every entry its golfers, and the deal is then final and public.
@@ -58,7 +59,7 @@ async function seedRandomDrawFixture() {
     name: 'Draw Functional Contest',
     contestType: ContestType.RANDOM_DRAW,
     configuration: {
-      configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
+      rules: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
     },
   });
 
@@ -174,10 +175,7 @@ describe('SDK Functional: Sweepstakes', () => {
     const fixture = await seedRandomDrawFixture();
     const { contestId } = fixture;
     const prisma = getFunctionalPrisma();
-    await prisma.contestConfiguration.update({
-      where: { contestId },
-      data: { configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 } },
-    });
+    await replaceContestRules(prisma, contestId, { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 });
 
     const refused = await runContestDraw({ client: fixture.commissioner.client, path: { contestId } });
 

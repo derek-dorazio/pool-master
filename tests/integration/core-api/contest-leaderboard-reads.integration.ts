@@ -30,6 +30,7 @@ import { oneEventSlotId } from '../../support/test-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate, standingSlotOfEventRow } from '../../support/contest-rows';
 import { finishSlotsAndSettle } from '../finish-slots';
 import { newScoringConfigurationId, scoreContestByCorrectPick } from '../../support/scoring-configuration';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
 
 // The roster contest leaderboard's reads against real Postgres (#1162): however many events the
 // contest has, its entries come from one query and its picks from one more, and only the picks
@@ -128,7 +129,7 @@ async function fourMajors(status: ContestStatus, lastSettled: boolean) {
       scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 }),
     },
   });
   const settledAt = new Date();
@@ -213,7 +214,7 @@ async function golfContest(events: ReadonlyArray<{ event: { id: string } }>) {
       scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      configJson: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 },
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 }),
     },
   });
   /** An entry named `name` that picked those field rows in each event of `picks`, submitted when it picked in any. */

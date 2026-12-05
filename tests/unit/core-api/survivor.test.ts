@@ -94,7 +94,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     sportEventIds: [week1.id, week2.id, week3.id],
   });
   world.addConfiguration(contest.id, {
-    configJson: { contestType: ContestType.SURVIVOR, ...rules },
+    rules: { contestType: ContestType.SURVIVOR, ...rules },
   });
 
   /** The field row the team plays the game from. */
@@ -863,7 +863,7 @@ describe('ContestSettlementService — a survivor contest', () => {
       sportEventIds: [context.week1.id, context.week2.id, context.week3.id],
     });
     context.world.addConfiguration(second.id, {
-      configJson: { contestType: ContestType.SURVIVOR },
+      rules: { contestType: ContestType.SURVIVOR },
     });
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));

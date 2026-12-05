@@ -47,15 +47,16 @@ describe('contest leaderboard reads', () => {
     expect(configuration?.coverage).toEqual({ slotDefinitionIds: ['def-round-of-64', 'def-final'] });
   });
 
-  it('reads unset rules as null and the configuration\'s own scoring as the contest\'s', async () => {
+  it('reads the configuration\'s own rules and scoring as the contest\'s', async () => {
+    const rules = { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 } as const;
     const configuration = await loadContestScoringConfiguration({
       configurations: fakeContestConfigurationRepo({
-        findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', tiebreaker: null, scoring: GOLF_SCORING }),
+        findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', rules, tiebreaker: null, scoring: GOLF_SCORING }),
       }),
     }, CONTEST);
 
     expect(configuration).toEqual({
-      configJson: null,
+      rules,
       coverage: { slotDefinitionIds: ['def-tournament'] },
       tiebreaker: null,
       scoring: GOLF_SCORING,

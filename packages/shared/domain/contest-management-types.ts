@@ -16,7 +16,7 @@ import type {
 import type { EventWeekName } from './event-name';
 import type { SportEventProviderMapping } from './providers';
 import type { AutoReleaseCheck } from './sport-league-overview';
-import type { ContestRulesWithEntryLimit, ContestRules } from './contest-rules';
+import type { ContestRules } from './contest-rules';
 import type { ContestScoring } from './contest-scoring';
 import type { ScoringFamily } from './sports/scoring-family';
 import type { DomainEntity } from './types';
@@ -143,8 +143,11 @@ export interface ContestConfiguration extends DomainEntity {
   contestId: string;
   /** The template the contest was made from (#2014): every contest has one. */
   templateId: string;
-  /** The contest's rules; its `contestType` matches the contest's (#93). */
-  configJson?: ContestRules;
+  /**
+   * The contest's rules (#93, #2120), its own row copied from its template's (or the
+   * commissioner's choice) at creation; its `contestType` matches the contest's.
+   */
+  rules: ContestRules;
   minimumEntries?: number;
   maxEntriesPerSquad?: number | null;
   totalPrizePoolAmount?: number | null;
@@ -191,7 +194,10 @@ export interface ContestConfigTemplate extends DomainEntity {
   sortOrder: number;
   isDefault: boolean;
   active: boolean;
-  configJson: ContestRulesWithEntryLimit;
+  /** The rules a contest made from the template starts with, which it copies (#2120). */
+  rules: ContestRules;
+  /** The entries per team a contest made from it allows (#2120); null for no limit. */
+  maxEntriesPerSquad: number | null;
   /** How a contest made from the template scores, which it copies (#2018). */
   scoring: ContestScoring;
   /** The tiebreaker a contest made from the template copies (#2018); null when it has none. */

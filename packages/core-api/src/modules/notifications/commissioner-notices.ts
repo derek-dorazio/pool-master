@@ -590,7 +590,7 @@ export class CommissionerNotices implements DueNotifications {
     });
     if (starting.length === 0) return;
     const rulesByContest = new Map((await this.deps.configurations.findByContests(starting.map(({ contest }) => contest.id)))
-      .map((configuration) => [configuration.contestId, configuration.configJson]));
+      .map((configuration) => [configuration.contestId, configuration.rules]));
     const ruled = starting.flatMap(({ contest, first }) => {
       const rules = rulesByContest.get(contest.id);
       return rules ? [{ contest, first, rules }] : [];

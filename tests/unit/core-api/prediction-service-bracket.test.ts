@@ -83,7 +83,7 @@ function setup(options: {
     sportEventIds: [sportEvent.id],
   });
   world.addConfiguration(contest.id, {
-    configJson: { contestType: ContestType.BRACKET },
+    rules: { contestType: ContestType.BRACKET },
     tiebreaker: { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 },
     // 1, 2, 4 and 8 for a correct pick in rounds 1 to 4, and a point per seed of an upset.
     scoring: knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 1 }),

@@ -51,6 +51,7 @@ import { forgetStoredLeaderboards, passReadCacheTtl, restoreReadCacheClock } fro
 import { golfRoundsOf } from '../../support/live-score-rounds';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
 
 const providerId = 'balldontlie';
 /** The mock feed's golf events: the fake answers as BALLDONTLIE, and its event ids start `golf-`. */
@@ -221,7 +222,7 @@ async function waitForProviderSyncRuns(ids: string[]) {
     if (rows.length === ids.length && terminalRows.length === ids.length) {
       const failedRun = rows.find((row) => row.status === 'FAILED');
       if (failedRun) {
-        throw new Error(`Provider sync run ${failedRun.id} failed: ${JSON.stringify({ summary: failedRun.summary, details: failedRun.detailsJson })}`);
+        throw new Error(`Provider sync run ${failedRun.id} failed: ${JSON.stringify({ errorMessage: failedRun.errorMessage, details: failedRun.detailsJson })}`);
       }
       return rows.sort((left, right) => (idOrder.get(left.id) ?? 0) - (idOrder.get(right.id) ?? 0));
     }
@@ -244,7 +245,7 @@ async function waitForScheduledProviderSyncRuns(providerIdToFind: string, expect
     if (scheduledRows.length >= expectedRunCount && terminalRows.length >= expectedRunCount) {
       const failedRun = scheduledRows.find((row) => row.status === 'FAILED');
       if (failedRun) {
-        throw new Error(`Scheduled provider sync run ${failedRun.id} failed: ${JSON.stringify({ summary: failedRun.summary, details: failedRun.detailsJson })}`);
+        throw new Error(`Scheduled provider sync run ${failedRun.id} failed: ${JSON.stringify({ errorMessage: failedRun.errorMessage, details: failedRun.detailsJson })}`);
       }
       return scheduledRows;
     }
@@ -395,11 +396,11 @@ async function createGolfLiveContestConfiguration(contestId: string) {
       scoringConfigurationId: await newScoringConfigurationId(getPrisma(), { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } }),
       contestId,
       templateId: await contestTemplateId(getPrisma(), contestId),
-      configJson: {
+      rulesConfigurationId: await newRulesConfigurationId(getPrisma(), {
         contestType: 'TIERED',
         picksPerTier: 1,
         countedScores: 2,
-      },
+      }),
     },
   });
 }

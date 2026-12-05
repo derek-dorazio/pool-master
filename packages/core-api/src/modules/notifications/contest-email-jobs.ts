@@ -119,7 +119,7 @@ export class ContestEmailJobs {
       this.skipped('email.contestReopened.skipped', payload.contestId, 'Skipped the picks are open again email because its contest or event is gone');
       return NOTHING_SENT;
     }
-    const rules = contest.status === ContestStatus.OPEN ? (await this.deps.finalStandings.configurations.findByContest(contest.id))?.configJson : undefined;
+    const rules = contest.status === ContestStatus.OPEN ? (await this.deps.finalStandings.configurations.findByContest(contest.id))?.rules : undefined;
     const closesAt = rules === undefined ? null : await contestClosesAt(this.deps, contest, rules, sportEvent);
     if (closesAt?.getTime() !== new Date(payload.startsAt).getTime()) {
       this.skipped('email.contestReopened.skipped', payload.contestId, 'Skipped the picks are open again email because the contest is no longer open to that start');

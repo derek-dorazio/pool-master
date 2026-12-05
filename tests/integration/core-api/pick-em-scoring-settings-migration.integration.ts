@@ -24,7 +24,6 @@ async function seededTemplates() {
       id: true,
       templateKey: true,
       contestType: true,
-      configJson: true,
       scoringConfigurationId: true,
       scoringConfiguration: {
         select: {
@@ -71,15 +70,6 @@ describe('the pick\'em scoring settings migration', () => {
 
     expect(survivor.length).toBeGreaterThan(0);
     expect(survivor.filter((template) => template.scoringConfiguration.gamePoints !== null).map((template) => template.templateKey)).toEqual([]);
-  });
-
-  it('removes the spread flag from every template\'s and contest\'s rules, so the pick basis has one home', async () => {
-    const templates = await seededTemplates();
-    const configurations = await getPrisma().contestConfiguration.findMany({ select: { id: true, configJson: true } });
-    const namesTheFlag = (configJson: unknown) => typeof configJson === 'object' && configJson !== null && 'againstTheSpread' in configJson;
-
-    expect(templates.filter((template) => namesTheFlag(template.configJson)).map((template) => template.templateKey)).toEqual([]);
-    expect(configurations.filter((configuration) => namesTheFlag(configuration.configJson)).map((configuration) => configuration.id)).toEqual([]);
   });
 
   it('refuses a knockout row against the spread, and a correct-pick row with a round multiplier or an upset bonus', async () => {

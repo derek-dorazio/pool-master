@@ -6,9 +6,10 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import { copiedScoringConfigurationId } from './scoring-configuration';
+import { copiedRulesConfigurationId } from './rules-configuration';
 
 export async function copyContestSetups(
-  db: Pick<PrismaClient, 'sportLeague' | 'contestConfigTemplate' | 'contestScoringConfiguration' | 'contestScoringTiebreaker'>,
+  db: Pick<PrismaClient, 'sportLeague' | 'contestConfigTemplate' | 'contestScoringConfiguration' | 'contestScoringTiebreaker' | 'contestRulesConfiguration'>,
   input: { fromSportLeagueName: string; toSportLeagueId: string },
 ): Promise<void> {
   const to = await db.sportLeague.findUniqueOrThrow({ where: { id: input.toSportLeagueId }, select: { sportId: true } });
@@ -16,17 +17,20 @@ export async function copyContestSetups(
     where: { sportId_name: { sportId: to.sportId, name: input.fromSportLeagueName } },
     select: { contestConfigTemplates: true },
   });
-  // Each copy points at a scoring configuration of its own holding the same tiebreaker (#2018).
+  // Each copy points at a scoring configuration of its own holding the same tiebreaker (#2018),
   const scoringConfigurationIds = new Map<string, string>();
+  // and rules of its own (#2120).
+  const rulesConfigurationIds = new Map<string, string>();
   for (const template of from.contestConfigTemplates) {
     scoringConfigurationIds.set(template.id, await copiedScoringConfigurationId(db, template.scoringConfigurationId));
+    rulesConfigurationIds.set(template.id, await copiedRulesConfigurationId(db, template.rulesConfigurationId));
   }
   await db.contestConfigTemplate.createMany({
-    data: from.contestConfigTemplates.map(({ id, createdAt: _createdAt, updatedAt: _updatedAt, configJson, scoringConfigurationId: _scoringConfigurationId, ...template }) => ({
+    data: from.contestConfigTemplates.map(({ id, createdAt: _createdAt, updatedAt: _updatedAt, scoringConfigurationId: _scoringConfigurationId, rulesConfigurationId: _rulesConfigurationId, ...template }) => ({
       ...template,
-      configJson: configJson ?? {},
       sportLeagueId: input.toSportLeagueId,
       scoringConfigurationId: scoringConfigurationIds.get(id) as string,
+      rulesConfigurationId: rulesConfigurationIds.get(id) as string,
     })),
   });
 }
