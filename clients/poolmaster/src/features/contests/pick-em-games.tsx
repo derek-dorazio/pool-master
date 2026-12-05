@@ -60,19 +60,19 @@ function ConfidenceValue({
   if (!canChange || !game.pick) {
     return game.pick ? (
       <Text as="p" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-confidence-value`}>
-        {value === null ? 'Not ranked' : `Confidence ${value}`}
+        {value === null ? displayString('page.contests.gamesNotRanked') : displayString('page.contests.gamesConfidenceValue', { n: value })}
       </Text>
     ) : null;
   }
   return (
-    <FormField label="Confidence">
+    <FormField label={displayString('page.contests.gamesConfidence')}>
       <Select
         data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-confidence`}
         disabled={isBusy}
         onChange={(event) => onChange(game, event.target.value === '' ? null : Number(event.target.value))}
         value={value === null ? '' : String(value)}
       >
-        <option value="">Choose a value</option>
+        <option value="">{displayString('page.contests.gamesChooseValue')}</option>
         {confidenceOptions(gamePicks, game).map((option) => (
           <option key={option} value={option}>{option}</option>
         ))}
@@ -123,11 +123,11 @@ function PickEmGameCard({
       aside={(
         <>
           <EventScheduleChip status={game.status} testId={`pick-em-game-${game.roundNumber}-${game.matchNumber}-schedule`} />
-          {isTiebreakerGame ? <Chip tone="info">Tiebreaker game</Chip> : null}
+          {isTiebreakerGame ? <Chip tone="info">{displayString('page.contests.gamesTiebreakerGame')}</Chip> : null}
           {game.locked ? (
             <span className="inline-flex items-center gap-1" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-locked`}>
               <Lock aria-hidden size={13} />
-              Locked
+              {displayString('page.contests.gamesLocked')}
             </span>
           ) : null}
           {outcome ? <Chip data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-outcome`} tone={outcome.tone}>{outcome.label}</Chip> : null}
@@ -139,7 +139,7 @@ function PickEmGameCard({
       <div className="grid gap-2 sm:grid-cols-2">
         {gameTeams(game).map((team, index) => {
           if (!team) {
-            return <EmptyPickSlot key={index}>To be decided</EmptyPickSlot>;
+            return <EmptyPickSlot key={index}>{displayString('page.contests.gamesToBeDecided')}</EmptyPickSlot>;
           }
           const isPicked = !isHidden && team.sportEventParticipantId === pickedId;
           const spread = teamSpread(gamePicks, game, team);
@@ -164,7 +164,7 @@ function PickEmGameCard({
       </div>
       {isHidden ? (
         <Text as="p" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-hidden`} variant="meta">
-          This pick is shown at kickoff.
+          {displayString('page.contests.gamesShownAtKickoff')}
         </Text>
       ) : null}
       {gamePicks.mode === PickEmMode.CONFIDENCE && !isHidden ? (
@@ -173,7 +173,7 @@ function PickEmGameCard({
       {/* While the game can be picked, its tiebreaker is typed in the Name and submit card (#1769). */}
       {isTiebreakerGame && !choosable && (gamePicks.ownEntry || tiebreakerShown) ? (
         <Text as="p" data-testid="pick-em-tiebreaker-summary">
-          {tiebreakerShown ? `Tiebreaker: ${gamePicks.tiebreakerValue} total points.` : 'No tiebreaker was saved.'}
+          {tiebreakerShown ? displayString('page.contests.gamesTiebreakerSaved', { n: gamePicks.tiebreakerValue ?? '' }) : displayString('page.contests.entryNoTiebreaker')}
         </Text>
       ) : null}
     </GameCard>
@@ -209,7 +209,7 @@ export function PickEmGames({
     (left, right) => Date.parse(left.kickoff) - Date.parse(right.kickoff) || left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber,
   );
   if (games.length === 0) {
-    return <Text as="p" data-testid="pick-em-no-games" variant="meta">This week has no games to pick.</Text>;
+    return <Text as="p" data-testid="pick-em-no-games" variant="meta">{displayString('page.contests.gamesNoGames')}</Text>;
   }
   return (
     <ul className="grid gap-3 lg:grid-cols-2" data-testid="pick-em-games">

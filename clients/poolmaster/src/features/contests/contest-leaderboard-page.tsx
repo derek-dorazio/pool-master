@@ -1,4 +1,4 @@
-import { eventNameLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
 import { Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'react-router';
@@ -182,7 +182,7 @@ function PickRow({
             {cell.peek ? (
               <DetailsPeek
                 icon={cell.text ?? NO_SCORE}
-                label={`${cell.peek.title} stats`}
+                label={displayString('page.contests.boardPeekStats', { name: cell.peek.title })}
                 testId={`${cell.testId}-peek`}
                 trigger="text"
               >
@@ -225,7 +225,7 @@ function EntryBlock({
 }) {
   const picks = entry.picks.length === 0 ? (
     <p className="px-4 py-3 text-sm text-muted-foreground">
-      This entry has no scored picks yet.
+      {displayString('page.contests.boardNoScoredPicks')}
     </p>
   ) : (
     <div className="divide-y divide-border">
@@ -247,7 +247,7 @@ function EntryBlock({
       {/* #389: the grey entry bar opens and closes its own participant rows; the entry's (i) (#1564) sits above it. */}
       <ExpandableRow
         isOpen={!isCollapsed}
-        label={`Picks for ${entry.entryName}`}
+        label={displayString('page.contests.boardPicksFor', { name: entry.entryName })}
         look="bar"
         rowClassName={VISIBLE_WIDTH}
         rowTestId={`contest-leaderboard-entry-bar-${entry.entryId}`}
@@ -281,11 +281,11 @@ function EntryBlock({
                   {entry.events.map((event, index) => (
                     <span key={event.sportEventId}>
                       {index > 0 ? ' · ' : null}
-                      {`${eventLabelOf(contestEvents.get(event.sportEventId))}: ${event.displayPosition ?? NO_SCORE}, ${event.total ?? NO_SCORE}`}
+                      {displayString('page.contests.boardEventResult', { event: eventLabelOf(contestEvents.get(event.sportEventId)), position: event.displayPosition ?? NO_SCORE, total: event.total ?? NO_SCORE })}
                       {/* A final event's first place won it (#714): each major has its own winner. */}
                       {event.position === 1 && contestEvents.get(event.sportEventId)?.status === SportEventStatus.COMPLETED ? (
                         <Trophy
-                          aria-label="Event winner"
+                          aria-label={displayString('page.contests.boardEventWinner')}
                           className="ml-1 inline text-primary"
                           data-testid={`contest-leaderboard-event-winner-${event.sportEventId}-${entry.entryId}`}
                           size={12}
@@ -302,11 +302,11 @@ function EntryBlock({
                 <span className="flex items-center gap-2">
                   <Switch
                     checked={showStats}
-                    label={`Stats for ${entry.entryName}`}
+                    label={displayString('page.contests.boardStatsFor', { name: entry.entryName })}
                     onCheckedChange={onStatsChange}
                     testId={`contest-leaderboard-stats-${entry.entryId}`}
                   />
-                  <Text aria-hidden as="span" className="hidden sm:inline" size="xs" variant="label">Stats</Text>
+                  <Text aria-hidden as="span" className="hidden sm:inline" size="xs" variant="label">{displayString('page.contests.boardStats')}</Text>
                 </span>
               ) : null}
               <span
@@ -383,7 +383,7 @@ export function ContestLeaderboardPage() {
   );
 
   if (contestQuery.isLoading) {
-    return <PendingPage testId="contest-leaderboard-pending"><LoadingState body="Loading contest leaderboard..." /></PendingPage>;
+    return <PendingPage testId="contest-leaderboard-pending"><LoadingState body={displayString('page.contests.boardLoading')} /></PendingPage>;
   }
 
   if (contestQuery.data && isBracket) {
@@ -403,7 +403,7 @@ export function ContestLeaderboardPage() {
     return (
       <PendingPage testId="contest-leaderboard-pending">
         <ErrorState
-          body="We couldn't load this contest."
+          body={displayString('page.contests.boardLoadFailed')}
           onRetry={() => void contestQuery.refetch()}
         />
       </PendingPage>
@@ -438,7 +438,7 @@ export function ContestLeaderboardPage() {
   // the server cannot know M yet, the header says nothing rather than guess.
   const { count: countedPicks, pickCount } = leaderboardQuery.data.countingRule;
   const countingRule = pickCount !== null && countedPicks < pickCount
-    ? `Best ${String(countedPicks)} of ${String(pickCount)} ${participantNoun.many} count`
+    ? displayString('page.contests.boardCountingRule', { counted: countedPicks, total: pickCount, participants: participantNoun.many })
     : null;
 
   const allEntryIds = view.entries.map((entry) => entry.entryId);
@@ -472,7 +472,7 @@ export function ContestLeaderboardPage() {
       // #246 — an entry's standing is frozen at settlement while each participant's own score
       // stays live, so a late correction can make the two disagree on this very page. Say so
       // rather than let it read as a bug.
-      settledNote={`Final result, settled ${formatDateTimeDisplay(contest.endsAt, displayPreferences, 'at the end of the event')}. Entry standings are frozen at settlement; each pick's score shows current event data and can differ after a late score correction.`}
+      settledNote={displayString('page.contests.boardSettledNote', { when: formatDateTimeDisplay(contest.endsAt, displayPreferences, displayString('page.contests.boardAtEventEnd')) })}
     >
       <ContestEventSwitcher
         events={revealedEvents}
@@ -488,11 +488,11 @@ export function ContestLeaderboardPage() {
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap items-center gap-3">
               <Input
-                aria-label="Find an entry"
+                aria-label={displayString('page.contests.boardFindEntry')}
                 className="max-w-xs"
                 data-testid="contest-leaderboard-search"
                 onChange={(event) => setSearch(event.target.value)}
-                placeholder="Find an entry"
+                placeholder={displayString('page.contests.boardFindEntry')}
                 type="search"
                 value={search}
               />
@@ -513,7 +513,7 @@ export function ContestLeaderboardPage() {
                   size="sm"
                   variant="secondary"
                 >
-                  {statsRows.allOpen(openEntryIds) ? 'Hide all stats' : 'Show all stats'}
+                  {statsRows.allOpen(openEntryIds) ? displayString('page.contests.boardHideAllStats') : displayString('page.contests.boardShowAllStats')}
                 </Button>
               ) : null}
               <EntryDetailsToggle
@@ -535,14 +535,14 @@ export function ContestLeaderboardPage() {
               data-testid="contest-leaderboard-column-headers"
               style={{ gridTemplateColumns }}
             >
-              <span className={cn(PINNED_POSITION, 'rounded-l-lg bg-surface-inverse')}>Pos</span>
+              <span className={cn(PINNED_POSITION, 'rounded-l-lg bg-surface-inverse')}>{displayString('page.contests.boardPos')}</span>
               <span className={cn(PINNED_NAME, 'bg-surface-inverse')}>{upperFirst(participantNoun.one)}</span>
-              <span className="text-right">Tot</span>
+              <span className="text-right">{displayString('page.contests.boardTot')}</span>
               {view.detailColumns.map((column) => (
                 <span className="flex flex-col items-end gap-1 text-right" data-testid={column.testId} key={column.key}>
                   {column.label}
                   {column.isLive ? (
-                    <Chip className="px-1.5 py-0" data-testid={`${column.testId ?? column.key}-live`} tone="live">Live</Chip>
+                    <Chip className="px-1.5 py-0" data-testid={`${column.testId ?? column.key}-live`} tone="live">{displayString('page.contests.boardLive')}</Chip>
                   ) : null}
                 </span>
               ))}
@@ -550,9 +550,9 @@ export function ContestLeaderboardPage() {
 
             <div className="space-y-3" data-testid="contest-leaderboard-entries">
               {view.entries.length === 0 ? (
-                <EmptyState body="No entries." />
+                <EmptyState body={displayString('page.contests.boardNoEntries')} />
               ) : matchingEntries.length === 0 ? (
-                <EmptyState body="No entry matches that name." testId="contest-leaderboard-no-match" />
+                <EmptyState body={displayString('page.contests.boardNoMatch')} testId="contest-leaderboard-no-match" />
               ) : (
                 matchingEntries.map((entry) => (
                   <EntryBlock

@@ -1,4 +1,4 @@
-import { eventNameLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
 import { ContestStatus, formatContestTypeName  } from '@poolmaster/shared/domain';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
@@ -62,17 +62,17 @@ function compareHistoryRows(left: ContestRow, right: ContestRow) {
 
 function EventCell({ contest, event }: { contest: ContestDto; event: ContestEvent | null }) {
   if (!event) {
-    return <span className="text-muted-foreground">No event</span>;
+    return <span className="text-muted-foreground">{displayString('page.contests.contestsNoEvent')}</span>;
   }
   const when = contest.status === ContestStatus.OPEN
-    ? 'Entries close'
-    : contest.status === ContestStatus.DRAFT ? 'Starts' : 'Started';
+    ? displayString('page.contests.contestsEntriesClose')
+    : contest.status === ContestStatus.DRAFT ? displayString('page.contests.contestsStarts') : displayString('page.contests.contestsStarted');
 
   return (
     <div>
       <div>
         {eventNameLabel(event)}
-        {contest.sportEvents.length > 1 ? <span className="text-muted-foreground">{` and ${contest.sportEvents.length - 1} more`}</span> : null}
+        {contest.sportEvents.length > 1 ? <span className="text-muted-foreground">{displayString('page.contests.contestsAndMore', { n: contest.sportEvents.length - 1 })}</span> : null}
       </div>
       <div className="text-xs text-muted-foreground">
         {when} <DateDisplay tone="inherit" value={event.startDate} />
@@ -84,13 +84,13 @@ function EventCell({ contest, event }: { contest: ContestDto; event: ContestEven
 function EntriesCell({ contest, teamCount }: { contest: ContestDto; teamCount: number }) {
   const { locale } = useDisplayPreferences();
   if (contest.status === ContestStatus.DRAFT) {
-    return <span className="text-muted-foreground">Not open</span>;
+    return <span className="text-muted-foreground">{displayString('page.contests.contestsNotOpen')}</span>;
   }
   const entryCount = contest.entryCount ?? 0;
   return (
     <span className="tabular-nums">
       {formatNumber(entryCount, locale)}
-      {contest.status === ContestStatus.OPEN ? <span className="text-muted-foreground"> of {formatNumber(teamCount, locale)} members</span> : null}
+      {contest.status === ContestStatus.OPEN ? <span className="text-muted-foreground">{displayString('page.contests.contestsOfMembers', { total: formatNumber(teamCount, locale) })}</span> : null}
     </span>
   );
 }
@@ -138,7 +138,7 @@ export function ManageContestsPage() {
     () => [
       {
         id: 'contest',
-        header: 'Contest',
+        header: displayString('page.contests.contestsContest'),
         accessorFn: (row) => row.contest.name,
         enableSorting: false,
         cell: ({ row }) => (
@@ -150,21 +150,21 @@ export function ManageContestsPage() {
       },
       {
         id: 'status',
-        header: 'Status',
+        header: displayString('page.contests.contestsStatus'),
         enableSorting: false,
         enableGlobalFilter: false,
         cell: ({ row }) => <ContestStatusBadge status={row.original.contest.status} />,
       },
       {
         id: 'event',
-        header: 'Event',
+        header: displayString('page.contests.contestsEvent'),
         accessorFn: (row) => row.eventName,
         enableSorting: false,
         cell: ({ row }) => <EventCell contest={row.original.contest} event={row.original.event} />,
       },
       {
         id: 'entries',
-        header: 'Entries',
+        header: displayString('page.contests.contestsEntries'),
         enableSorting: false,
         enableGlobalFilter: false,
         cell: ({ row }) => <EntriesCell contest={row.original.contest} teamCount={teamCount} />,
@@ -193,47 +193,47 @@ export function ManageContestsPage() {
                 to={buildLeagueContestTypesPath(league.leagueCode)}
                 variant="secondary"
               >
-                Contest types
+                {displayString('page.contests.contestsContestTypes')}
               </LinkButton>
               <LinkButton
                 data-testid="manage-contests-create-link"
                 size="sm"
                 to={buildLeagueAdminContestCreatePath(league.leagueCode)}
               >
-                Create contest
+                {displayString('page.contests.contestsCreateContest')}
               </LinkButton>
             </>
           ) : (
-            <Chip tone="inactive">League inactive</Chip>
+            <Chip tone="inactive">{displayString('page.contests.contestsLeagueInactive')}</Chip>
           )
         }
-        title="Contests"
+        title={displayString('page.contests.contestsTitle')}
       />
 
       {isLoading ? (
-        <LoadingState rows={3} body="Loading contests..." />
+        <LoadingState rows={3} body={displayString('page.contests.contestsLoading')} />
       ) : isError ? (
-        <ErrorState body="We couldn't load contests for this league." onRetry={refetchFailed(contestsQuery, yearsQuery)} />
+        <ErrorState body={displayString('page.contests.contestsLoadFailed')} onRetry={refetchFailed(contestsQuery, yearsQuery)} />
       ) : !hasContests ? (
         <EmptyState
           action={
             league.isActive ? (
               <LinkButton to={buildLeagueAdminContestCreatePath(league.leagueCode)} variant="secondary">
-                Create contest
+                {displayString('page.contests.contestsCreateContest')}
               </LinkButton>
             ) : null
           }
-          body="Create the first contest for this league."
+          body={displayString('page.contests.contestsCreateFirst')}
           testId="manage-contests-empty"
-          title="No contests yet"
+          title={displayString('page.contests.contestsNoneYet')}
         />
       ) : (
         <DataGrid
           columns={columns}
           data={rows}
           emptyMessage={shownContests.length
-            ? 'No contest matches.'
-            : filter === 'active' ? 'No contests are in setup, open or live.' : 'No contest has finished yet.'}
+            ? displayString('page.contests.contestsNoMatch')
+            : filter === 'active' ? displayString('page.contests.contestsNoneActive') : displayString('page.contests.contestsNoneFinished')}
           getRowId={(row) => row.contest.id}
           getRowLink={(row) => buildLeagueAdminContestPath(leagueCode, row.contest.id)}
           rowActions={(row) => (
@@ -245,22 +245,22 @@ export function ManageContestsPage() {
             />
           )}
           rowTestId={(row) => `manage-contests-row-${row.contest.id}`}
-          search={{ label: 'Find a contest or event', testId: 'manage-contests-search' }}
+          search={{ label: displayString('page.contests.contestsFind'), testId: 'manage-contests-search' }}
           showColumnFilters={false}
           tableTestId="manage-contests-table"
           views={{
-            label: 'Contests to show',
+            label: displayString('page.contests.contestsToShow'),
             onChange: (value) => setFilter(value === 'history' ? 'history' : 'active'),
             options: [
               // poolmaster-allow-list-lookup: counts the league's current contests, listed right below it
-              { count: activeContests.length, label: 'Active', testId: 'manage-contests-filter-active', value: 'active' },
-              { label: 'History', testId: 'manage-contests-filter-history', value: 'history' },
+              { count: activeContests.length, label: displayString('page.contests.contestsActive'), testId: 'manage-contests-filter-active', value: 'active' },
+              { label: displayString('page.contests.contestsHistory'), testId: 'manage-contests-filter-history', value: 'history' },
             ],
             // The finished contests load a year at a time, in the card under the views.
             status: filter !== 'history' ? undefined : historyQuery.isError ? (
-              <ErrorState body={`We couldn't load the contests finished in ${year}.`} onRetry={() => void historyQuery.refetch()} size="inline" testId="manage-contests-history-error" />
+              <ErrorState body={displayString('page.contests.contestsHistoryLoadFailed', { year: year ?? '' })} onRetry={() => void historyQuery.refetch()} size="inline" testId="manage-contests-history-error" />
             ) : historyQuery.isLoading ? (
-              <LoadingState rows={3} body="Loading finished contests..." size="inline" />
+              <LoadingState rows={3} body={displayString('page.contests.contestsLoadingFinished')} size="inline" />
             ) : undefined,
             // History's season sits beside History, the view it narrows.
             end: filter === 'history' && year !== null ? (

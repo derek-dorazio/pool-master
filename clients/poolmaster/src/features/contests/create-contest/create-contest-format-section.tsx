@@ -43,9 +43,9 @@ function CoversChoice({
   }
   return (
     <div className="grid gap-2" data-testid="create-contest-covers">
-      <Text variant="meta">Covers</Text>
+      <Text variant="meta">{displayString('page.contests.createCovers')}</Text>
       {offerings.length < 2 ? <OfferingCoverage offering={selected} /> : (
-        <div aria-label="Covers" className="grid gap-2 md:grid-cols-2" role="radiogroup">
+        <div aria-label={displayString('page.contests.createCovers')} className="grid gap-2 md:grid-cols-2" role="radiogroup">
           {offerings.map((offering) => (
             <ChoiceCard
               isSelected={offering.startingSlotId === selected.startingSlotId}
@@ -98,12 +98,12 @@ export function CreateContestFormatSection({
   const { participant } = sportVocabulary(sport);
   return (
     <FormSection
-      help="The format is how members pick. A preset fills in its usual rules; you can change any of them in the next step."
+      help={displayString('page.contests.createFormatHelp')}
       step={2}
       testId="create-contest-format"
-      title="Format"
+      title={displayString('page.contests.createFormat')}
     >
-      <div aria-label="Format" className="grid gap-2 md:grid-cols-2" role="radiogroup">
+      <div aria-label={displayString('page.contests.createFormat')} className="grid gap-2 md:grid-cols-2" role="radiogroup">
         {formatChoicesFor(offeredContestTypes).map((choice) => {
           const isSelected = choice.contestType === contestType;
           // A budget contest needs a priced field; the card says so rather than vanishing.
@@ -118,7 +118,7 @@ export function CreateContestFormatSection({
               testId={`contest-format-${choice.contestType}`}
             >
               <ChoiceCardText
-                description={isUnavailable ? `This event’s ${participant.many} have no prices yet.` : choice.describe(participant)}
+                description={isUnavailable ? displayString('page.contests.createNoPrices', { participants: participant.many }) : choice.describe(participant)}
                 label={(
                   <>
                     <Icon aria-hidden size={16} />
@@ -131,9 +131,9 @@ export function CreateContestFormatSection({
         })}
       </div>
       <div className="grid gap-2">
-        <Text variant="meta">Start from</Text>
+        <Text variant="meta">{displayString('page.contests.createStartFrom')}</Text>
         {/* Each template by its own name and description (#802); every contest starts from one (#2014). */}
-        <div aria-label="Start from" className="grid gap-2 md:grid-cols-2" role="radiogroup">
+        <div aria-label={displayString('page.contests.createStartFrom')} className="grid gap-2 md:grid-cols-2" role="radiogroup">
           {presets.map((template) => (
             <ChoiceCard
               isSelected={template.id === selectedTemplateId}

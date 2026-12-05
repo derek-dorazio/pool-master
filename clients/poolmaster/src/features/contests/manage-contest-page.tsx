@@ -8,7 +8,7 @@ import {
   type SportNoun,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
-import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, slotLabel, displayString } from '@poolmaster/shared/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import { Lock, Trophy } from 'lucide-react';
 import { useState } from 'react';
@@ -52,8 +52,8 @@ function FixedNote() {
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground">
       <Lock aria-hidden size={13} />
-      Fixed
-      <HelpTip className="-my-2 -ml-2" label="Why this is fixed" testId="manage-contest-fixed-help">Set when the contest was created.</HelpTip>
+      {displayString('page.contests.manageFixed')}
+      <HelpTip className="-my-2 -ml-2" label={displayString('page.contests.manageWhyFixed')} testId="manage-contest-fixed-help">{displayString('page.contests.manageSetAtCreation')}</HelpTip>
     </span>
   );
 }
@@ -74,7 +74,7 @@ function ContestTiersSection({
 
   return (
     <SectionCard
-      help={`From the event, top tier first. Every contest on ${eventName} uses the same tiers. An admin sets them before the event is released.`}
+      help={displayString('page.contests.manageTiersHelp', { event: eventName })}
       testId="contest-tiers"
       title={title}
     >
@@ -84,14 +84,14 @@ function ContestTiersSection({
             <SectionRow
               layout="setting"
               key={tier.tierKey}
-              name={<Chip tone="info">Tier {tier.tierNumber}</Chip>}
+              name={<Chip tone="info">{displayString('page.contests.manageTierNumber', { n: tier.tierNumber })}</Chip>}
               testId={`contest-tier-${tier.tierNumber}`}
               value={pluralize(tier.assignments.length, noun.one, noun.many)}
             />
           ))}
         </SectionRows>
       ) : (
-        <SectionEmpty testId="contest-tiers-empty">No tiers yet.</SectionEmpty>
+        <SectionEmpty testId="contest-tiers-empty">{displayString('page.contests.manageNoTiers')}</SectionEmpty>
       )}
     </SectionCard>
   );
@@ -123,7 +123,7 @@ export function ManageContestPage() {
     return null;
   }
   if (contestQuery.isLoading || managedContestQuery.isLoading || eventQuery.isLoading) {
-    return <PendingPage spacing={8} testId="manage-contest-pending"><LoadingState body="Loading contest..." testId="manage-contest-loading" /></PendingPage>;
+    return <PendingPage spacing={8} testId="manage-contest-pending"><LoadingState body={displayString('page.contests.manageLoading')} testId="manage-contest-loading" /></PendingPage>;
   }
   // A contest that is gone answers CONTEST_NOT_FOUND; one of another league is not this league's either.
   const isContestMissing = hasErrorCode(contestQuery.error, 'CONTEST_NOT_FOUND')
@@ -132,7 +132,7 @@ export function ManageContestPage() {
     return (
       <PendingPage spacing={8} testId="manage-contest-pending">
         <ErrorState
-          body="We couldn't load this contest."
+          body={displayString('page.contests.manageLoadFailed')}
           onRetry={refetchFailed(contestQuery, managedContestQuery, eventQuery)}
           testId="manage-contest-error"
         />
@@ -144,10 +144,10 @@ export function ManageContestPage() {
   if (!contest || isContestMissing || !managedContest || !event) {
     return (
       <EmptyState
-        action={<LinkButton to={contestsPath} variant="secondary">All contests</LinkButton>}
-        body="It may have been deleted."
+        action={<LinkButton to={contestsPath} variant="secondary">{displayString('page.contests.manageAllContests')}</LinkButton>}
+        body={displayString('page.contests.manageMaybeDeleted')}
         testId="manage-contest-not-found"
-        title="This contest isn't in this league"
+        title={displayString('page.contests.manageNotInLeague')}
       />
     );
   }
@@ -177,7 +177,7 @@ export function ManageContestPage() {
         icon={<Trophy aria-hidden size={22} />}
         meta={(
           <span data-testid="manage-contest-event">
-            {eventNameLabel(event)} · Starts <DateDisplay tone="inherit" value={event.startDate} />
+            {eventNameLabel(event)} · {displayString('page.contests.manageStarts')} <DateDisplay tone="inherit" value={event.startDate} />
           </span>
         )}
         // The stage the lifecycle panel's track shows as current.
@@ -207,22 +207,22 @@ export function ManageContestPage() {
             to={buildLeagueAdminContestEditPath(leagueCode, contest.id)}
             variant="secondary"
           >
-            Edit
+            {displayString('page.contests.manageEdit')}
           </LinkButton>
         ) : (
           <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="manage-contest-locked">
             <Lock aria-hidden size={13} />
-            Locked
+            {displayString('page.contests.manageLocked')}
           </span>
         )}
         help={isNotOpen
-          ? 'What members will see when they enter.'
-          : 'Settings locked when you opened it to the league.'}
+          ? displayString('page.contests.manageSettingsHelpOpen')
+          : displayString('page.contests.manageSettingsHelpLocked')}
         testId="manage-contest-settings"
-        title="Contest"
+        title={displayString('page.contests.manageContest')}
       >
         <SectionRows>
-          <SectionRow layout="setting" name="Name" testId="manage-contest-name" value={<span className="font-semibold">{contest.name}</span>} />
+          <SectionRow layout="setting" name={displayString('page.contests.manageName')} testId="manage-contest-name" value={<span className="font-semibold">{contest.name}</span>} />
           <SectionRow
             layout="setting"
             // In Set up a one-event contest can move to another event of its Season (#2014); a
@@ -235,20 +235,20 @@ export function ManageContestPage() {
                 size="sm"
                 variant="secondary"
               >
-                Change
+                {displayString('page.contests.manageChange')}
               </Button>
             )) : undefined}
-            name={isMultiEvent ? 'Events' : 'Event'}
+            name={isMultiEvent ? displayString('page.contests.manageEvents') : displayString('page.contests.manageEvent')}
             testId="manage-contest-event-row"
             value={(
               <>
-                {isMultiEvent ? `${contest.sportEvents.length} events, listed below` : eventLabel}
+                {isMultiEvent ? displayString('page.contests.manageEventCount', { n: contest.sportEvents.length }) : eventLabel}
                 <Text as="div" variant="caption">
-                  {isMultiEvent ? 'The first event starts ' : 'Starts '}
+                  {isMultiEvent ? displayString('page.contests.manageFirstEventStarts') : displayString('page.contests.manageStarts')}{' '}
                   <DateDisplay tone="inherit" value={event.startDate} />.
                   {contest.contestType === ContestType.RANDOM_DRAW
-                    ? ' Entries close when you run the draw, which must be before then.'
-                    : ' Entries close then.'}
+                    ? ` ${displayString('page.contests.manageEntriesCloseAtDraw')}`
+                    : ` ${displayString('page.contests.manageEntriesCloseThen')}`}
                 </Text>
               </>
             )}
@@ -256,14 +256,14 @@ export function ManageContestPage() {
           <SectionRow
             layout="setting"
             aside={isNotOpen ? <FixedNote /> : undefined}
-            name="Format"
+            name={displayString('page.contests.manageFormat')}
             testId="manage-contest-format"
             value={formatContestTypeName(contest.contestType)}
           />
-          <SectionRow layout="setting" name="Rules" testId="manage-contest-rules" value={rules} />
+          <SectionRow layout="setting" name={displayString('page.contests.manageRules')} testId="manage-contest-rules" value={rules} />
           <SectionRow
             layout="setting"
-            name="Entries per member"
+            name={displayString('page.contests.manageEntriesPerMember')}
             testId="manage-contest-entries-per-team"
             value={formatEntriesPerTeam(configuration.maxEntriesPerSquad)}
           />
@@ -271,7 +271,7 @@ export function ManageContestPage() {
       </SectionCard>
 
       {contest.coveredSlots.length > 1 ? (
-        <SectionCard help="Set when the contest was created." testId="manage-contest-slot-list" title="Covers, in order">
+        <SectionCard help={displayString('page.contests.manageSetAtCreation')} testId="manage-contest-slot-list" title={displayString('page.contests.manageCoversInOrder')}>
           <SectionRows>
             {contest.coveredSlots.map((slot, index) => {
               const slotEvent = eventOfSlot(contest, slot);
@@ -302,7 +302,7 @@ export function ManageContestPage() {
           key={managedEvent.sportEventId}
           noun={sportVocabulary(event.sport).participant}
           tiers={managedEvent.effectiveTiers}
-          title={isMultiEvent ? `Tiers · ${eventNamesById.get(managedEvent.sportEventId) ?? eventNameLabel(event)}` : 'Tiers'}
+          title={isMultiEvent ? displayString('page.contests.manageEventTiers', { event: eventNamesById.get(managedEvent.sportEventId) ?? eventNameLabel(event) }) : displayString('page.contests.manageTiers')}
         />
       )) : null}
 
@@ -318,11 +318,11 @@ export function ManageContestPage() {
                   onClick={() => setIsDeleteOpen(true)}
                   variant="danger"
                 >
-                  Delete contest
+                  {displayString('page.contests.manageDeleteContest')}
                 </Button>
               )}
-              facts="Removes this contest for good. Possible only until you open it to the league."
-              name="Delete contest"
+              facts={displayString('page.contests.manageDeleteFacts')}
+              name={displayString('page.contests.manageDeleteContest')}
             />
           </SectionRows>
         </SectionCard>

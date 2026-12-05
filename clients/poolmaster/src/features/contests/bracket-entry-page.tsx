@@ -1,6 +1,6 @@
 import { useNavigate, useParams } from 'react-router';
 import { ContestEntryStatus } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { ContestDto } from '@/lib/api';
 import {
   Notice,
@@ -52,12 +52,12 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
   const name = useEntryName({ contestId, entryId, savedName: gamePicksQuery.data?.entryName ?? '' });
 
   if (gamePicksQuery.isLoading || entryQuery.isLoading) {
-    return <LoadingState body="Loading bracket..." />;
+    return <LoadingState body={displayString('page.contests.bracketLoading')} />;
   }
   if (gamePicksQuery.isError || !gamePicksQuery.data) {
     return (
       <ErrorState
-        body="We couldn't load this bracket."
+        body={displayString('page.contests.bracketLoadFailed')}
         onRetry={() => void gamePicksQuery.refetch()}
         testId="bracket-entry-error"
       />
@@ -98,17 +98,17 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
     // A submitted bracket returns to the contest's page (#1739).
     onSubmitted: () => void navigate(buildLeagueContestPath(leagueCode, contestId)),
     savedTiebreaker: gamePicks.tiebreakerValue,
-    submitFallback: 'We could not submit this bracket. Please try again.',
+    submitFallback: displayString('page.contests.bracketSubmitFailed'),
     submits,
     tiebreaker: gamePicks.tiebreaker,
     writes: { saveMutation, submitMutation, tiebreakerDraft },
   });
-  const pickError = isTiebreakerSave ? null : errorMessage(saveMutation.error, 'We could not save that pick. Please try again.');
+  const pickError = isTiebreakerSave ? null : errorMessage(saveMutation.error, displayString('page.contests.entrySaveFailed'));
   const stillToPick = gamePicks.gameCount - gamePicks.pickedCount;
   // What still blocks Submit, counting a tiebreaker typed but not yet saved: the button saves it first.
   const hint = stillToPick > 0
-    ? `Pick every ${match.one} to submit: ${stillToPick} still to pick.`
-    : gamePicks.tiebreaker !== null && (typedTiebreaker ?? gamePicks.tiebreakerValue) === null ? 'Enter your tiebreaker to submit.'
+    ? displayString('page.contests.bracketPickEvery', { match: match.one, n: stillToPick })
+    : gamePicks.tiebreaker !== null && (typedTiebreaker ?? gamePicks.tiebreakerValue) === null ? displayString('page.contests.bracketEnterTiebreaker')
     : canSubmit ? null : SUBMIT_CLOSED;
   const nameEditable = gamePicks.ownEntry && canRenameEntries(contest);
   const status = picksHidden ? null : gamePicks.status;
@@ -118,7 +118,7 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
       contest={contest}
       entry={entrySummary}
       leagueCode={leagueCode}
-      phaseLabel={isOpen ? `Open until ${closesAt}` : enumLabel('ContestStatus', contest.status)}
+      phaseLabel={isOpen ? displayString('page.contests.bracketOpenUntil', { closes: closesAt }) : enumLabel('ContestStatus', contest.status)}
       status={status}
       statusLine={entryStatusLine({ closes: closesAt, isOpen: canPick, status })}
       testId="bracket-entry-page"
@@ -127,15 +127,15 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
 
       {picksHidden ? (
         <Notice data-testid="bracket-picks-hidden">
-          {`This bracket stays hidden until ${closesAt}. Every bracket is revealed then.`}
+          {displayString('page.contests.bracketHidden', { closes: closesAt })}
         </Notice>
       ) : (
         <>
           <StatStrip
             items={[
-              { label: 'Picked', value: `${gamePicks.pickedCount} of ${gamePicks.gameCount}`, testId: 'bracket-picked-count' },
-              { label: 'Points', value: formatEntryScore(gamePicks.points), testId: 'bracket-points' },
-              { label: 'Max', value: formatEntryScore(gamePicks.maxPossiblePoints), testId: 'bracket-max-possible' },
+              { label: displayString('page.contests.entryPicked'), value: displayString('page.contests.entryPickedOf', { picked: gamePicks.pickedCount, total: gamePicks.gameCount }), testId: 'bracket-picked-count' },
+              { label: displayString('page.contests.entryPoints'), value: formatEntryScore(gamePicks.points), testId: 'bracket-points' },
+              { label: displayString('page.contests.entryMax'), value: formatEntryScore(gamePicks.maxPossiblePoints), testId: 'bracket-max-possible' },
             ]}
             testId="bracket-progress"
           />
@@ -144,11 +144,11 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
 
           <SectionCard
             headingLevel={3}
-            help={canPick ? `Pick the winner of each ${match.one}. A later ${match.one} offers the ${participant.many} you picked to get there, and changing a pick clears the later picks that depended on it. Picks lock at ${closesAt}.` : undefined}
-            helpLink={canPick ? { label: 'How to play', to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) } : undefined}
+            help={canPick ? displayString('page.contests.bracketHelp', { match: match.one, participants: participant.many, closes: closesAt }) : undefined}
+            helpLink={canPick ? { label: displayString('page.contests.entryHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) } : undefined}
             padded
             testId="bracket-picks"
-            title={canPick ? 'Fill in your bracket' : 'Bracket'}
+            title={canPick ? displayString('page.contests.bracketFillIn') : displayString('page.contests.bracketTitle')}
             titleTestId="contest-entry-builder-heading"
           >
             <BracketView
@@ -164,13 +164,13 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
               action={submits ? {
                 disabled: hint !== null || !canSubmit || tiebreakerInvalid || !name.isValid || isFinishing,
                 isBusy: isFinishing,
-                label: 'Submit bracket',
+                label: displayString('page.contests.bracketSubmit'),
                 onClick: () => void finish(),
                 testId: 'bracket-submit',
               } : isChanged ? {
                 disabled: tiebreakerInvalid || !name.isValid || isFinishing,
                 isBusy: isFinishing,
-                label: 'Save',
+                label: displayString('page.contests.entrySave'),
                 onClick: () => void finish(),
                 testId: 'bracket-save',
               } : null}
@@ -180,12 +180,11 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
               status={canPick ? entryFinishStatus({ closes: closesAt, hint, isSubmitted }) : enumLabel('ContestEntryStatus', gamePicks.status)}
               statusTestId="bracket-finish-status"
               testId="bracket-finish"
-              title="Name and submit"
             >
               {canPick && gamePicks.tiebreaker ? (
                 <TiebreakerNumberField
                   disabled={isFinishing}
-                  label={`Tiebreaker · total ${scoreUnit} in the final`}
+                  label={displayString('page.contests.bracketTiebreaker', { unit: scoreUnit })}
                   range={gamePicks.tiebreaker}
                   onChange={setTiebreakerDraft}
                   testId="bracket-tiebreaker-input"
