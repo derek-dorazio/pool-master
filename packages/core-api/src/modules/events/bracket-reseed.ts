@@ -6,7 +6,8 @@
  * A round is reseeded when the slot of the round before it pairs its winners by reseeding
  * (`SlotPairing.RESEEDED`). Its teams are
  * the winners of the round before plus any team placed straight into it (a bye), and each stays
- * in its own seed group (its region or conference). A side an earlier match's link fills keeps that winner.
+ * in its own seed group (its region or conference), unless the round has no match in that group and
+ * a league-wide one (a final between conference champions, #2557). A side an earlier match's link fills keeps that winner.
  */
 
 import { isMatchUnplayed, reseedsNextSlot, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatch, hasPeriodScores } from '@poolmaster/shared/domain';
@@ -88,7 +89,8 @@ export function findReseededPlaceGaps(bracket: readonly SportEventRoundMatch[]):
   const gaps: ReseededPlaceGap[] = [];
   for (const roundNumber of [...reseededRounds(bracket)].sort((left, right) => left - right)) {
     const round = bracket.filter((match) => match.roundNumber === roundNumber);
-    const unlinkedBefore = bracket.filter((match) => match.roundNumber === roundNumber - 1 && match.advancesToMatchId === null);
+    const unlinkedBefore = bracket.filter((match) => match.roundNumber === roundNumber - 1 && match.advancesToMatchId === null)
+      .map((match) => ({ ...match, ...groupInRound(round, match) }));
     for (const group of seedGroupsOf([...round, ...unlinkedBefore])) {
       const openPlaces = round
         .filter((match) => match.seedGroupId === group.seedGroupId)
@@ -99,6 +101,18 @@ export function findReseededPlaceGaps(bracket: readonly SportEventRoundMatch[]):
     }
   }
   return gaps;
+}
+
+/**
+ * The seed group a winner of `from` plays in within a reseeded round (#2557): its own match's group
+ * where the round has a match in that group; otherwise the round's league-wide matches (no group)
+ * where it has any, as a final between the winners of two groups does (the NFL's Super Bowl). A
+ * winner whose group has no match and no league-wide match to go to keeps its group, so the gap is
+ * named by it. One rule for every league.
+ */
+function groupInRound(round: readonly Pick<SportEventRoundMatch, 'seedGroupId'>[], from: Pick<SportEventRoundMatch, 'seedGroupId' | 'seedGroupName'>): { seedGroupId: string | null; seedGroupName: string | null } {
+  const leagueWide = !round.some((match) => match.seedGroupId === from.seedGroupId) && round.some((match) => match.seedGroupId === null);
+  return leagueWide ? { seedGroupId: null, seedGroupName: null } : { seedGroupId: from.seedGroupId, seedGroupName: from.seedGroupName };
 }
 
 /** The seed groups of some matches, each once by id in first-match order, with the name it shows. */
@@ -163,7 +177,7 @@ function enteringTeams(bracket: readonly SportEventRoundMatch[], roundNumber: nu
       const rowId = winnerOf(match);
       return rowId === null || fixed.has(rowId)
         ? []
-        : [{ sportEventParticipantId: rowId, seedNumber: seedOf.get(rowId) ?? null, seedGroupId: match.seedGroupId, seedGroupName: match.seedGroupName, fixedAt: null }];
+        : [{ sportEventParticipantId: rowId, seedNumber: seedOf.get(rowId) ?? null, ...groupInRound(round, match), fixedAt: null }];
     });
   return [...fixed.values(), ...winners];
 }
@@ -232,7 +246,7 @@ export function proposeRoundMatchups(
 /**
  * Everything wrong with a reseeded round's matchups as the admin sets them; empty when they
  * can be saved. Every match of the round is set once and nothing else; each team entering the
- * round plays once, in its own region; a team holding its place (a bye, a link's winner) keeps it.
+ * round plays once, in its own region (or a league-wide match, as `groupInRound` places it); a team holding its place (a bye, a link's winner) keeps it.
  */
 export function findRoundMatchupProblems(
   bracket: readonly SportEventRoundMatch[],
