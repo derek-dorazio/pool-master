@@ -143,8 +143,15 @@ export function contestRulesLimits(pollRankCount: number | null): ContestRulesLi
 /** Whether `rules` set a top N the league cannot take (#2165): it sends no poll, or ranks fewer teams. */
 export function rankedTopNUnavailable(rules: ContestRules, limits: Pick<ContestRulesLimits, 'rankedTopNMax'>): boolean {
   if (rules.contestType !== ContestType.PICK_EM) return false;
-  const topN = rules.rankedTopN ?? null;
-  return topN !== null && (limits.rankedTopNMax === null || topN > limits.rankedTopNMax);
+  return rankedTopNBeyondPoll(rules.rankedTopN ?? null, limits.rankedTopNMax);
+}
+
+/**
+ * Whether a ranked pick'em's top N is out of reach of a poll ranking `pollRankCount` teams, or of
+ * no poll at all (null); a top N of null counts every game and needs none (#2165, #2567).
+ */
+export function rankedTopNBeyondPoll(rankedTopN: number | null, pollRankCount: number | null): boolean {
+  return rankedTopN !== null && (pollRankCount === null || rankedTopN > pollRankCount);
 }
 
 /**

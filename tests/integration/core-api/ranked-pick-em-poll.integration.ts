@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { HomeAway, Sport } from '@poolmaster/shared/domain';
+import { ContestStatus, HomeAway, Sport } from '@poolmaster/shared/domain';
 import {
   PrismaPollRankReader,
   PrismaSportEventParticipantRepository,
@@ -14,6 +14,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
 import { fixtureSeasonId, keyedSlotDefinitionId, putEventInSlot } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
+import { createPickEmContestRow } from '../../support/ranked-pick-em-contests';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -111,6 +112,38 @@ describe('the weekly poll\'s size', () => {
     expect(await reader.findPollRankCounts([polled.sportLeague.id, unpolled.sportLeague.id])).toEqual(new Map([[polled.sportLeague.id, 25]]));
     expect(await reader.findPollRankCountOfSeason(polled.sportLeagueSeasonId)).toBe(25);
     expect(await reader.findPollRankCountOfSeason(unpolled.sportLeagueSeasonId)).toBeNull();
+  });
+});
+
+describe('what a provider switch reads of the poll (#2567)', () => {
+  it('reads a provider league\'s poll size, none for a feed that sends no poll or a provider league that does not exist', async () => {
+    const prisma = getPrisma();
+    const nfl = await prisma.providerLeague.findFirstOrThrow({ where: { code: 'nfl' }, select: { id: true } });
+    const reader = new PrismaPollRankReader(getAppPrisma());
+
+    expect(await reader.findPollRankCountOfProviderLeague(NCAAF_PROVIDER_LEAGUE_ID)).toBe(25);
+    expect(await reader.findPollRankCountOfProviderLeague(nfl.id)).toBeNull();
+    expect(await reader.findPollRankCountOfProviderLeague(randomUUID())).toBeNull();
+  });
+
+  it('lists a league\'s set up, open and live ranked pick\'em contests with their top N, and leaves out a final one, one counting every game and another league\'s', async () => {
+    const prisma = getPrisma();
+    const polled = await week({ polled: true });
+    const other = await week({ polled: true });
+    const contest = (name: string, status: ContestStatus, rankedTopN: number | null, of = polled) =>
+      createPickEmContestRow(prisma, { sportLeagueId: of.sportLeague.id, sportLeagueSeasonId: of.sportLeagueSeasonId, name, status, rankedTopN });
+    const open = await contest('Open Top 25', ContestStatus.OPEN, 25);
+    const live = await contest('Live Top 10', ContestStatus.ACTIVE, 10);
+    const draft = await contest('Draft Top 25', ContestStatus.DRAFT, 25);
+    await contest('Final Top 25', ContestStatus.COMPLETED, 25);
+    await contest('Open Every Game', ContestStatus.OPEN, null);
+    await contest('Other League Top 25', ContestStatus.OPEN, 25, other);
+
+    expect(await new PrismaPollRankReader(getAppPrisma()).findUnfinishedRankedContests(polled.sportLeague.id)).toEqual([
+      { id: draft.id, name: 'Draft Top 25', rankedTopN: 25 },
+      { id: live.id, name: 'Live Top 10', rankedTopN: 10 },
+      { id: open.id, name: 'Open Top 25', rankedTopN: 25 },
+    ]);
   });
 });
 

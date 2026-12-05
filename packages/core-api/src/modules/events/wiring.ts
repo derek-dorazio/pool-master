@@ -18,6 +18,7 @@ import { TestSeriesGameService } from './test-series-game-service';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   PrismaContestConfigurationRepository,
+  PrismaPollRankReader,
   PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestConfigTemplateRepository,
   PrismaContestRepository,
@@ -400,6 +401,7 @@ export function buildSportLeagueService(
     platformRatingProfiles: new PrismaPlatformRatingProfileRepository(prisma),
     findings: new PrismaProviderSyncFindingRepository(prisma),
     remapRuns: new PrismaProviderRemapRepository(prisma),
+    polls: new PrismaPollRankReader(prisma),
     logger,
   });
 }
