@@ -68,6 +68,7 @@ function setup() {
     seats: { matchHolders: async () => [] },
     lifecycle,
     contests: { recheckReminders: async () => undefined },
+    rescheduleNotices: { toldRecently: async () => new Set<string>() },
     now: () => NOW,
   });
   const jobRows = inMemoryBackgroundJobs(() => NOW);

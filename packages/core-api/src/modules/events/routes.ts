@@ -17,6 +17,7 @@ import { SeasonSlotWindowService } from './season-slot-window-service';
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance } from 'fastify';
 import type { ApiErrorCode } from '@poolmaster/shared/dto/api-error-codes';
+import type { EmailConfig } from '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
@@ -70,6 +71,8 @@ export interface EventsModuleOptions {
   slotResettles: Pick<SlotResettleService, 'preview' | 'resettle'>;
   /** The app's findings, for the event services the module builds when none are passed. */
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveLeagueValuesOfProvider' | 'holdGamePeriodsForRootAdmin' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource'>;
+  /** EMAIL_CONFIG as it stands, for the event services the module builds when none are passed (#1735). */
+  readEmailConfig: () => Pick<EmailConfig, 'rescheduleNoticeGapHours'>;
 }
 
 const TAGS = ['Events'];
@@ -121,7 +124,7 @@ export async function eventsModule(fastify: FastifyInstance, opts: EventsModuleO
   const eventLifecycle = opts.eventLifecycleService;
   const handler = createEventHandlers({
     services: opts.services ?? createSportEventServices(
-      prisma, fastify.log.child({ module: 'events.service' }), eventLifecycle, opts.domainEvents, opts.findings, undefined,
+      prisma, fastify.log.child({ module: 'events.service' }), eventLifecycle, opts.domainEvents, opts.findings, opts.readEmailConfig, undefined,
       // A root admin's seed load reads the league's provider through the app's registry (#2182).
       new ProviderSeasonScheduleReader(prisma, opts.providerRegistry),
     ),

@@ -1761,6 +1761,14 @@ export const ProviderSyncFindingKind = {
    * player id; raised by the re-map job, which resolves what a later run no longer finds.
    */
   REMAP_PLAYER_UNMATCHED: 'REMAP_PLAYER_UNMATCHED',
+  /**
+   * The feed moved a released event's start again within the email settings'
+   * `rescheduleNoticeGapHours` of the members being told of an earlier move (#1735): the new start
+   * is written, contests reopen as usual, but no second change email goes out. WARNING, so a root
+   * admin sees a feed that keeps moving an event. Subject: the league, the Provider and the event;
+   * raised by the events sync, and resolved by a full run that does not raise it again.
+   */
+  EVENT_START_FLAPPING: 'EVENT_START_FLAPPING',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -2984,6 +2992,29 @@ export const EmailSkipReason = {
 export type EmailSkipReason = (typeof EmailSkipReason)[keyof typeof EmailSkipReason];
 /** No natural order: A to Z by its display strings. */
 export const EmailSkipReasonOrder = alphabeticalOrder('EmailSkipReason');
+
+/**
+ * What happened to an event a contest is on (#845 C6, C7), told by a CONTEST_EVENT_CHANGED email
+ * and recorded on its outbox row (#1735), where the sync reads whether an event's move was told.
+ */
+export const ContestEventChangeKind = {
+  /** A released event's start moved. */
+  RESCHEDULED: 'RESCHEDULED',
+  /** It goes `CANCELLED`: it counts for nothing. */
+  CANCELLED: 'CANCELLED',
+  /**
+   * One of its slots' tiebreaker game was replaced by another (#2016): told only to the entries
+   * that guessed it, whose guess stays and reopens until the new game starts.
+   */
+  TIEBREAKER_GAME_CHANGED: 'TIEBREAKER_GAME_CHANGED',
+} as const;
+export type ContestEventChangeKind = (typeof ContestEventChangeKind)[keyof typeof ContestEventChangeKind];
+/** The order the values are declared in. */
+export const ContestEventChangeKindOrder = explicitOrder<ContestEventChangeKind>({
+  [ContestEventChangeKind.RESCHEDULED]: 0,
+  [ContestEventChangeKind.CANCELLED]: 1,
+  [ContestEventChangeKind.TIEBREAKER_GAME_CHANGED]: 2,
+});
 
 /** Why an address is on the email suppression list. */
 export const EmailSuppressionReason = {

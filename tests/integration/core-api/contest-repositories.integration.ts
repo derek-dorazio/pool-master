@@ -1452,6 +1452,58 @@ describe('EmailMessageRepository.findLeagueIdsByNotice (#893, #1169)', () => {
   });
 });
 
+describe('EmailMessageRepository.findEventsToldOfChangeSince (#1735)', () => {
+  it('finds each event with an event-changed email of the kind recorded since the moment, in any state, and none for another kind, an older email or an event not asked about', async () => {
+    const first = await createLeagueAndEvent();
+    const second = await createLeagueAndEvent();
+    const third = await createLeagueAndEvent();
+    const contest = await createContest(first.league.id, first.event.id, 'Moved');
+    const outbox = new PrismaEmailMessageRepository(getAppPrisma());
+    const record = (sportEventId: string, eventChangeKind: 'RESCHEDULED' | 'TIEBREAKER_GAME_CHANGED', user: string) => outbox.record({
+      templateKey: 'CONTEST_EVENT_CHANGED',
+      leagueId: first.league.id,
+      contestId: contest.id,
+      sportEventId,
+      eventChangeKind,
+      recipientEmail: `${user}-${first.suffix}@integration.test`,
+      idempotencyKey: `CONTEST_EVENT_CHANGED:${sportEventId}:${eventChangeKind}:${user}-${first.suffix}`,
+      fromName: 'Contest Repo League',
+      fromAddress: 'league@integration.test',
+      status: 'SKIPPED',
+      skipReason: 'OPTED_OUT',
+    });
+    const since = new Date(Date.now() - 60_000);
+    await record(first.event.id, 'RESCHEDULED', 'casey');
+    await record(first.event.id, 'RESCHEDULED', 'jordan');
+    // A tiebreaker swap is told by the same template; it is no move of the event's start.
+    await record(second.event.id, 'TIEBREAKER_GAME_CHANGED', 'casey');
+    const { message: older } = await record(third.event.id, 'RESCHEDULED', 'casey');
+    await getPrisma().emailMessage.update({ where: { id: older.id }, data: { createdAt: new Date(since.getTime() - 1) } });
+    const told = (sportEventIds: string[]) => outbox.findEventsToldOfChangeSince({ sportEventIds, eventChangeKind: 'RESCHEDULED', since });
+
+    await expect(told([first.event.id, second.event.id, third.event.id])).resolves.toEqual(new Set([first.event.id]));
+    await expect(told([second.event.id])).resolves.toEqual(new Set());
+  });
+
+  it('refuses an event change kind on any email but an event-changed one', async () => {
+    const { league, event, suffix } = await createLeagueAndEvent();
+    const outbox = new PrismaEmailMessageRepository(getAppPrisma());
+
+    await expect(outbox.record({
+      templateKey: 'EVENT_COMING_UP',
+      leagueId: league.id,
+      sportEventId: event.id,
+      eventChangeKind: 'RESCHEDULED',
+      recipientEmail: `kind-${suffix}@integration.test`,
+      idempotencyKey: `EVENT_COMING_UP:${event.id}:kind-${suffix}`,
+      fromName: 'Contest Repo League',
+      fromAddress: 'league@integration.test',
+      status: 'SKIPPED',
+      skipReason: 'OPTED_OUT',
+    })).rejects.toThrow(/email_messages_event_change_kind_check/);
+  });
+});
+
 describe('SportEventRepository.findAll start bounds (#893)', () => {
   it('finds the events starting from the first moment and before the second, leaving out one starting exactly at the second', async () => {
     const prisma = getPrisma();

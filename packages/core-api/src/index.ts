@@ -335,7 +335,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // One set of event services for the admin routes, the synced event creation sweep and the draft event notices.
-  const sportEventServices = createSportEventServices(prisma, app.log.child({ module: 'events.service' }), eventLifecycleService, domainEvents, syncFindings, providers, new ProviderSeasonScheduleReader(prisma, registry));
+  const sportEventServices = createSportEventServices(prisma, app.log.child({ module: 'events.service' }), eventLifecycleService, domainEvents, syncFindings, () => appSettings.get(EMAIL_SETTINGS), providers, new ProviderSeasonScheduleReader(prisma, registry));
   const memberJoined = createMemberJoinedNotices(prisma, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log });
   // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
   const cdn = createCdnInvalidator(process.env, app.log);
@@ -689,6 +689,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     cdn,
     domainEvents,
     services: sportEventServices,
+    readEmailConfig: () => appSettings.get(EMAIL_SETTINGS),
     webhookProviderIds,
     slotTiebreakers,
     slotStatuses,

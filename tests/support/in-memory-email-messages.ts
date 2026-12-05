@@ -156,6 +156,10 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
       return Promise.resolve(rows.some((row) =>
         row.contestId === contestId && row.templateKey === templateKey && row.noticeAbout === noticeAbout));
     },
+    findEventsToldOfChangeSince({ sportEventIds, eventChangeKind, since }) {
+      return Promise.resolve(new Set(rows.flatMap((row) =>
+        row.sportEventId !== undefined && sportEventIds.includes(row.sportEventId) && row.eventChangeKind === eventChangeKind && row.createdAt >= since ? [row.sportEventId] : [])));
+    },
     findLeagueIdsByNotice({ templateKey, noticeAbouts }) {
       return Promise.resolve(new Map(noticeAbouts.map((noticeAbout) => [noticeAbout, new Set(rows.flatMap((row) =>
         row.templateKey === templateKey && row.noticeAbout === noticeAbout && row.leagueId ? [row.leagueId] : []))])));

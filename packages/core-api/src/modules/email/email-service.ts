@@ -31,6 +31,7 @@ import {
   isKnownTimeZone,
   isOptionalEmailCategory,
   TimeFormat,
+  type ContestEventChangeKind,
   type EmailMessage,
   type LeaguePlan,
   type OptionalEmailCategory,
@@ -90,6 +91,8 @@ export interface EmailRefs {
   contestId?: string;
   entryId?: string;
   invitationId?: string;
+  /** A CONTEST_EVENT_CHANGED email's event and what happened to it (#1735), recorded on its row. */
+  eventChange?: { sportEventId: string; kind: ContestEventChangeKind };
 }
 
 type LeagueOf<Key extends SystemEmailTemplateKey> =
@@ -292,6 +295,8 @@ export class EmailService {
         recipientEmail: address,
         idempotencyKey: `${idempotencyKeyPrefix(templateKey, input.about)}${input.to.userId ?? address.toLowerCase()}`,
         noticeAbout: input.noticeAbout,
+        sportEventId: input.refs?.eventChange?.sportEventId,
+        eventChangeKind: input.refs?.eventChange?.kind,
         fromName: from.name,
         fromAddress: from.address,
       },

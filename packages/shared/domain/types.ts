@@ -11,6 +11,7 @@ import type {
   AuthProvider,
   UserStatus,
   ContestEntryStatus,
+  ContestEventChangeKind,
   ContestStatus,
   CupCoverage,
   CupName,
@@ -175,6 +176,9 @@ export interface EmailMessage extends DomainEntity {
   contestId?: string;
   entryId?: string;
   invitationId?: string;
+  /** A CONTEST_EVENT_CHANGED email's event and what happened to it (#1735); unset on any other. */
+  sportEventId?: string;
+  eventChangeKind?: ContestEventChangeKind;
   /** Template, what the email is about, and the recipient: one email per key, ever. */
   idempotencyKey: string;
   /** The subject a sweep asks "already told?" about (#1169); unset on an email no sweep checks for. */

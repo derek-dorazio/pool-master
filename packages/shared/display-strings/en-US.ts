@@ -428,6 +428,7 @@ export const enUS = {
       REMAP_MAPPING_MISSING: 'Mapping missing at the new provider',
       REMAP_GAME_UNMATCHED: 'Game not matched at the new provider',
       REMAP_PLAYER_UNMATCHED: 'Player not matched at the new provider',
+      EVENT_START_FLAPPING: 'Event start keeps moving',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',

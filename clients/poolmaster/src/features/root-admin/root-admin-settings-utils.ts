@@ -28,6 +28,7 @@ export function summarizeEmail(config: EmailConfig): SettingsSummaryItem[] {
     { id: 'sendRatePerSecond', label: 'Emails a second', value: String(config.sendRatePerSecond) },
     { id: 'entryReminderHours', label: 'Entry reminders', value: formatReminderHours(config.entryReminderHours) },
     { id: 'standingsBufferMinutes', label: 'Standings email delay', value: `${String(config.standingsBufferMinutes)} minutes` },
+    { id: 'rescheduleNoticeGapHours', label: 'Moved start emails', value: `At most one every ${String(config.rescheduleNoticeGapHours)} hours` },
     { id: 'weeklyDigestHour', label: 'Weekly digest hour', value: `Mondays at ${formatHour(config.weeklyDigestHour)} Eastern` },
   ];
 }

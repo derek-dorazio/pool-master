@@ -1,6 +1,5 @@
-import { CupTrophy, DigestEventState } from '@poolmaster/shared/domain';
+import { ContestEventChangeKind, CupTrophy, DigestEventState } from '@poolmaster/shared/domain';
 import {
-  ContestEventChangeKind,
   ContestResultsKind,
   EmailChangedBy,
   EntryReceiptKind,

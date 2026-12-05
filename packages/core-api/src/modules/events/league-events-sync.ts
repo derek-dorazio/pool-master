@@ -239,6 +239,8 @@ export class LeagueEventsSync {
     // Season resolves none, since another Season may still hold the place.
     if (payload.sportLeagueSeasonId === undefined) {
       await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
+      // Each event whose start this run did not move again within the gap stops flapping (#1735).
+      await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.EVENT_START_FLAPPING, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
     }
     const counts = countsOf(synced);
     await this.options.syncRuns.update(run.id, {
@@ -396,6 +398,17 @@ export class LeagueEventsSync {
     await this.checkSlotDates(sportLeagueId, providerId, season, imported.slotsNeedingDates);
     await this.checkConferenceTeams(sportLeagueId, providerId, season, imported.slotsWithoutConferenceTeams);
     const updated = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
+    // A start the feed moved again so soon after members were told that it sent no email (#1735):
+    // the root admin sees the feed keep moving it. A full run that moves it no more resolves it.
+    const flapping = updated.filter((change) => change.membersToldRecently);
+    if (flapping.length > 0) await this.options.findings.raiseOfSource(providerId, flapping.map((change) => ({
+      kind: ProviderSyncFindingKind.EVENT_START_FLAPPING,
+      severity: ProviderSyncFindingSeverity.WARNING,
+      sportLeagueId,
+      sportEventId: change.sportEventId,
+      providerValue: change.externalId,
+      providerValueName: null,
+    })));
     await this.checkCoveredEventsListed(sportLeagueId, providerId, season, providerEvents.length === 0, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
     return { sportLeagueSeasonId: season.id, seasonName: season.name, created: imported.created, skipped: imported.skipped, updated };
   }
