@@ -763,8 +763,8 @@ tested is `docs/EMAIL-DELIVERY.md`; this section is what an email looks like and
    trophy, a digest event's state), never finished words; the renderer reads the words with
    `enumLabel` and `displayString` in the recipient's language (`EmailRenderContext.language`,
    their account locale), per §16 *Display Strings*. The email's own sentences are display
-   strings too, under `email.<template>.*` (§16 item 3). The contest emails still type theirs
-   and move in #1962's next email PR; a new or changed sentence goes in the module.
+   strings too, under `email.<template>.*` (§16 item 3); the renderer types none, apart from
+   the emails only root admins get.
 
 ## 15. Showing More
 
