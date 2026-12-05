@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { PickEmMode, ContestType, type SportNoun, pluralize } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, type SportNoun, countParticipants } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import { z } from 'zod';
 import type { ContestRulesLimitsDto, TieredRosterChoiceDto } from '@/lib/api';
@@ -17,7 +17,7 @@ export type ContestRulesBounds = {
 
 /** "golfer", "6 golfers": a count in the sport's words. */
 function countOf(count: number, participant: SportNoun) {
-  return pluralize(count, participant.one, participant.many);
+  return countParticipants(count, participant);
 }
 
 /** The error for a count above its bound, or one that is no whole number. */

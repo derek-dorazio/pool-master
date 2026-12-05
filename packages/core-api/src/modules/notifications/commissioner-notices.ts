@@ -533,7 +533,7 @@ export class CommissionerNotices implements DueNotifications {
     const event = this.slotSetHeader(set, sportEvent, sportLeagueName);
     const eventPageUrl = this.eventPageUrl(pages, sportEvent);
     const fieldSize = fieldSizes.get(sportEvent.id) ?? 0;
-    const field = fieldSize > 0 ? countParticipants(fieldSize, sportVocabulary(eventSportDefinition(sportEvent)).participant) : null;
+    const sportDefinition = eventSportDefinition(sportEvent);
     const open = set.setups.filter(isOpen);
     for (const league of leagues) {
       // Each tile opens Create contest on its setup, at the slot its offering starts at.
@@ -552,7 +552,8 @@ export class CommissionerNotices implements DueNotifications {
             userName: formatPersonName(user),
             leagueName: league.name,
             event,
-            field,
+            // The field's size in the commissioner's locale (#1962).
+            field: fieldSize > 0 ? countParticipants(fieldSize, sportVocabulary(sportDefinition, user.locale).participant, user.locale) : null,
             setups,
             lastYear: lastYear.get(league.id) ?? [],
             eventPageUrl,

@@ -17,7 +17,6 @@ import {
   eventSportDefinition,
   formatContestRules,
   formatEntriesPerTeamSentence,
-  pluralize,
   ContestType,
   type SportEvent,
   type SportEventRoundMatch,
@@ -25,6 +24,7 @@ import {
   contestSetChoice,
   picksByTier,
 } from '@poolmaster/shared/domain';
+import { displayString } from '@poolmaster/shared/display-strings';
 import { ContestCutoffKind, contestCutoff, cutoffTiming } from '../contests/entry-window';
 import { readEventMatchesOnce, readEventsOnce, readOncePerKey, readTiersOnce } from '../events/event-reads';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
@@ -44,10 +44,10 @@ export interface ContestSummary {
   firstEvent: SportEvent;
   /** The first event's sport league's name; '' when it is gone. */
   sportLeagueName: string;
-  /** "Pick 1 golfer from each of 6 tiers. The best 4 scores count." */
-  rules: string;
-  /** "1 entry per member", or "No limit on entries per member". */
-  entriesPerMember: string;
+  /** "Pick 1 golfer from each of 6 tiers. The best 4 scores count.", in a recipient's locale (#1962). */
+  rules: (locale?: string | null) => string;
+  /** "1 entry per member", or "No limit on entries per member", in a recipient's locale. */
+  entriesPerMember: (locale?: string | null) => string;
   /** When the first event's picks close: its first covered Game or a squares game's kickoff; null while the slot it covers is not scheduled yet (#2013). */
   closesAt: Date | null;
 }
@@ -88,24 +88,21 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
     contestClosesAt(deps, contest, rules, first),
     deps.sportLeagues.findById(first.sportLeagueId),
   ]);
+  const tierCount = picksByTier(rules.contestType)
+    // The set the contest picks from: the first slot it covers holding one (#2044, #2030).
+    ? (await deps.tiers.getEffectiveTiersForSportEvent(first.id, contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))).length
+    : 0;
+  const sportDefinition = eventSportDefinition(first);
+  // A budget contest's cap is its first covered slot's pricing (#2050), never its rules'.
+  const salaryCap = rules.contestType === ContestType.BUDGET_PICK
+    ? (await deps.tiers.salaryCaps([first.id], contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))).get(first.id) ?? null
+    : null;
   return {
     sportEvents,
     firstEvent: first,
     sportLeagueName: sportLeague?.name ?? '',
-    rules: formatContestRules(
-      rules,
-      picksByTier(rules.contestType)
-        // The set the contest picks from: the first slot it covers holding one (#2044, #2030).
-        ? (await deps.tiers.getEffectiveTiersForSportEvent(first.id, contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))).length
-        : 0,
-      sportVocabulary(eventSportDefinition(first)).participant,
-      // A budget contest's cap is its first covered slot's pricing (#2050), never its rules'.
-      rules.contestType === ContestType.BUDGET_PICK
-        ? (await deps.tiers.salaryCaps([first.id], contestSetChoice(rules.contestType, contestRoundCoverage(contest).slotDefinitionIds))).get(first.id) ?? null
-        : null,
-      configuration.scoring,
-    ),
-    entriesPerMember: formatEntriesPerTeamSentence(configuration.maxEntriesPerSquad),
+    rules: (locale) => formatContestRules(rules, tierCount, sportVocabulary(sportDefinition, locale).participant, salaryCap, configuration.scoring, locale),
+    entriesPerMember: (locale) => formatEntriesPerTeamSentence(configuration.maxEntriesPerSquad, locale),
     closesAt,
   };
 }
@@ -139,12 +136,16 @@ export function contestClosesAtGiven(
   return cutoffTiming(contestCutoff(rules, contest), first, games).startDate;
 }
 
-/** How the event plays, as E1 lists it: "16 games" or "4 rounds"; null when neither is known. */
+/**
+ * How the event plays, as E1 lists it: "16 games" or "4 rounds", worded in a recipient's locale
+ * (#1962); null when neither is known.
+ */
 export async function describeEventFormat(
   deps: { matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'> },
   sportEvent: SportEvent,
-): Promise<string | null> {
-  const games = await deps.matches.findBySportEvent(sportEvent.id);
-  if (games.length > 0) return pluralize(games.length, 'game');
-  return sportEvent.roundCount === 0 ? null : pluralize(sportEvent.roundCount, 'round');
+): Promise<((locale?: string | null) => string) | null> {
+  const games = (await deps.matches.findBySportEvent(sportEvent.id)).length;
+  if (games > 0) return (locale) => displayString('word.gameCount', { count: games }, locale);
+  const rounds = sportEvent.roundCount;
+  return rounds === 0 ? null : (locale) => displayString('word.roundCount', { count: rounds }, locale);
 }

@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { pluralize, type SportNoun } from '@poolmaster/shared/domain';
+import { countParticipants, type SportNoun } from '@poolmaster/shared/domain';
 import type { SelectionStateResponse } from '@/lib/api';
 import { Notice, formatDateTimeDisplay, Text, Tile, useDisplayPreferences } from '@/features/shared/ui';
 import { selectionParticipantLabel } from './contest-sport';
@@ -32,7 +32,7 @@ export function DrawLineup({ noun, selectionState }: { noun: SportNoun; selectio
   if (!drawnAt) {
     return (
       <Notice data-testid="contest-entry-draw-pending" title={displayString('page.contests.drawWaiting')}>
-        {displayString('page.contests.drawNothingToPick', { picks: pluralize(rosterSize, noun.one, noun.many) })}
+        {displayString('page.contests.drawNothingToPick', { picks: countParticipants(rosterSize, noun) })}
       </Notice>
     );
   }
