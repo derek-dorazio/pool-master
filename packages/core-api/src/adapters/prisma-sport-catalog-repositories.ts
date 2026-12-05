@@ -1448,6 +1448,7 @@ const TIER_SLOT_SELECT = {
   id: true,
   sportEventId: true,
   tierSize: true,
+  tierSpread: true,
   salaryCap: true,
   pricingUnit: true,
   topSharePercent: true,
@@ -1494,7 +1495,7 @@ function toTierSlot(row: TierSlotRow, seasonSlot: SportLeagueSeasonSlot, set: { 
     slotDefinitionId: seasonSlot.slotDefinitionId,
     seasonSlotStatus: seasonSlot.status,
     ...set,
-    tierLayout: row.platformTierProfile === null ? null : slotTierLayoutOf(toPlatformTierProfile(row.platformTierProfile), row.tierSize),
+    tierLayout: row.platformTierProfile === null ? null : slotTierLayoutOf(toPlatformTierProfile(row.platformTierProfile), row.tierSize, row.tierSpread),
     pricing: toSlotPricing(row),
   };
 }
@@ -1658,7 +1659,7 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
       await rewriteValuations(tx, tierChanges(input.slot, input.assignments));
       await tx.sportEventSlot.update({
         where: { id: input.slot.id },
-        data: { platformTierProfileId: input.tierSettings.platformTierProfileId, tierSize: input.tierSettings.tierSize },
+        data: { platformTierProfileId: input.tierSettings.platformTierProfileId, tierSize: input.tierSettings.tierSize, tierSpread: input.tierSettings.spread },
       });
     }));
   }

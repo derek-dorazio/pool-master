@@ -78,7 +78,7 @@ describe('SportEventTierService — tiers', () => {
     expect(groups.map((group) => group.participants.length)).toEqual([2, 2, 2, 2, 2, 2]);
   });
 
-  it('places a 14-team, two-conference playoff field by seed range on a ranges profile: both 1 seeds in tier 1, seeds 2 to 4 in tier 2, the rest in tier 3, whatever their odds', async () => {
+  it('places a 14-team, two-conference playoff field by seed range on a ranges profile: both 1 seeds in tier 1, seeds 2 to 4 in tier 2, the rest in tier 3, whatever their odds, recording no spread', async () => {
     const { store, service } = setup();
     const league = store.addLeagueWithRangesTierProfile(
       [{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 2, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }],
@@ -102,6 +102,8 @@ describe('SportEventTierService — tiers', () => {
     ]);
     expect(store.valuationRows.every((valuation) => valuation.tierAssignedSource === 'AUTO_SEED')).toBe(true);
     expect(store.tierSetSlotOf(playoff.id).tierLayout).toMatchObject({ type: 'RANGES' });
+    // Each tier holds its range, so no spread applies and none is recorded (#1867).
+    expect(store.slotTierSettings.get(store.tierSetSlotOf(playoff.id).id)?.spread).toBeNull();
   });
 
   it('refuses (422 TIER_SIZE_NOT_FOR_RANGES) a tier size sent for a league whose tier profile is ranges, placing no one', async () => {
@@ -261,6 +263,30 @@ describe('SportEventTierService — assignment', () => {
     expect(groups.map((group) => group.participants.length)).toEqual(expected);
   });
 
+  it('records a field too small for the profile\'s size as spread evenly, with no tier size', async () => {
+    const { store, service } = setup();
+    const league = store.addLeagueWithPlatformTierProfile({ tierCount: 5, tierSize: 8 });
+    const event = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sportLeagueId: league.id });
+    await service.createDefaultTiers(league, [event.id]);
+    addFieldByOdds(store, event.id, 24);
+
+    await service.autoAssignTiers({ sportEventId: event.id });
+
+    expect(store.tierSetSlotOf(event.id).tierLayout).toMatchObject({ type: 'EQUAL_GROUPS', tierSize: null, spread: 'EVEN' });
+  });
+
+  it('records a field that fills the profile\'s tiers at its size as fixed size, with the profile\'s tier size', async () => {
+    const { store, service } = setup();
+    const league = store.addLeagueWithPlatformTierProfile({ tierCount: 5, tierSize: 8 });
+    const event = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sportLeagueId: league.id });
+    await service.createDefaultTiers(league, [event.id]);
+    addFieldByOdds(store, event.id, 40);
+
+    await service.autoAssignTiers({ sportEventId: event.id });
+
+    expect(store.tierSetSlotOf(event.id).tierLayout).toMatchObject({ type: 'EQUAL_GROUPS', tierSize: 8, spread: 'FIXED_SIZE' });
+  });
+
   it('orders by odds first when asked to, falling back to ranking on equal odds and to participant id when both tie', async () => {
     const { store, event, service } = setup();
     await store.addTiers(event.id, [TWO_TIERS[0]]);
@@ -404,7 +430,7 @@ describe('SportEventTierService — assignment', () => {
     expect(outOfTiers).toHaveLength(3);
     expect(outOfTiers.every((row) => row.tierAssignedSource === 'AUTO_ODDS')).toBe(true);
     expect(store.tierSetSlotOf(event.id).tierLayout).toEqual({
-      platformTierProfileId: league.platformTierProfileId, type: 'EQUAL_GROUPS', tierCount: 3, tierSize: 2, lastTier: 'CAPPED', lastTierMax: 2,
+      platformTierProfileId: league.platformTierProfileId, type: 'EQUAL_GROUPS', tierCount: 3, tierSize: 2, spread: 'FIXED_SIZE', lastTier: 'CAPPED', lastTierMax: 2,
     });
     const slot = store.tierSetSlotOf(event.id);
     await expect(store.sportEventRepo().countUntieredActiveParticipants([slot])).resolves.toEqual(new Map([[slot.id, 0]]));

@@ -219,7 +219,8 @@ describe('Loading a golf test seed through the admin API', () => {
     const second = await loadSportData(parsed(seed), { getClient, now: NOW, mode: LoadMode.APPLY });
 
     expect(changes(second)).toEqual([]);
-    expect(counts(second)).toEqual({ 'SPORT_LEAGUE SKIP': 1, 'PLAYER SKIP': 12, 'EVENT SKIP': 2, 'FIELD SKIP': 2 });
+    // A released event is the run's no longer, so its field is not read again (#1863).
+    expect(counts(second)).toEqual({ 'SPORT_LEAGUE SKIP': 1, 'PLAYER SKIP': 12, 'EVENT SKIP': 2 });
     expect(expectDefined((await listParticipants({ client: admin.client, query: { sportLeagueId: league.id } })).data).participants).toHaveLength(12);
     expect((await db.participant.findUniqueOrThrow({ where: { id: golferOne.id } })).ranking).toBe(99);
   });
@@ -531,5 +532,12 @@ describe('Filling an event from a test slate through the admin API', () => {
       await db.contest.delete({ where: { id: contestId } });
       await db.squad.delete({ where: { id: squad.id } });
     }
+  });
+
+  it('reinstates a player an earlier slate withdrew once a later slate lists them again', async () => {
+    const applied = await loadSportData(parsed(slate([6, 4, 2])), { getClient, now: NOW, mode: LoadMode.APPLY, event: eventName });
+
+    expect(changes(applied)).toContainEqual(fieldRow(`1 reinstated (${prefix} Golfer 2)`));
+    expect((await fieldOf(eventId)).get(`${prefix} Golfer 2`)).toMatchObject({ seedNumber: 3, status: 'ACTIVE' });
   });
 });

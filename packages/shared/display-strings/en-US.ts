@@ -1019,6 +1019,10 @@ export const enUS = {
       ALL_REMAINING: 'All remaining',
       CAPPED: 'Capped',
     },
+    TierSpread: {
+      FIXED_SIZE: 'Fixed size',
+      EVEN: 'Spread evenly',
+    },
     SportStat: {
       PASSING_TOUCHDOWNS: { name: 'Passing touchdowns', short: 'Pass TD' },
       RUSHING_TOUCHDOWNS: { name: 'Rushing touchdowns', short: 'Rush TD' },

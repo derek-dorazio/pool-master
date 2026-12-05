@@ -1593,6 +1593,13 @@ describe('Contract verification (root admin)', () => {
       });
       expect(autoTierRes.statusCode).toBe(200);
 
+      // Two golfers on two tiers is not the profile's six: the event records the field as spread
+      // evenly, with no tier size (#1867), and the response parses with the new field.
+      const tieredEventRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}`, headers: rootAdmin.headers });
+      expect(tieredEventRes.statusCode).toBe(200);
+      expect(SportEventResponseSchema.safeParse(tieredEventRes.json()).success).toBe(true);
+      expect(tieredEventRes.json<SportEventResponse>().event.tierLayout).toMatchObject({ type: 'EQUAL_GROUPS', tierSize: null, spread: 'EVEN' });
+
       // --- previewEventSlotPrices (200, 422): the price dialog's preview, priced by the API (#2107) ---
       const { salaryCap, unit, topSharePercent, floorSharePercent, steepness } = await standardPricingIn(getPrisma());
       const previewValues = { salaryCap, unit, topSharePercent, floorSharePercent, steepness };

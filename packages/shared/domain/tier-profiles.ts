@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { FieldOrderBasis, PlatformTierProfileLastTier, TierProfileType } from './enums';
+import { FieldOrderBasis, PlatformTierProfileLastTier, TierProfileType, TierSpread } from './enums';
 import type { DomainEntity } from './types';
 
 /**
@@ -77,22 +77,37 @@ const ProfileOfLayoutSchema = {
 
 /**
  * The tier layout an event's field was last auto-tiered with: its sport league's profile at the
- * time, with the tier size an admin sent instead, if any. Stored on the event with the tiers.
+ * time, with the tier size an admin sent instead, if any, and how the field was actually filled
+ * (#1867). Stored on the event with the tiers.
  */
 export const SlotTierLayoutSchema = z.discriminatedUnion('type', [
-  EqualGroupsLayoutSchema.extend(ProfileOfLayoutSchema),
+  EqualGroupsLayoutSchema.extend({
+    ...ProfileOfLayoutSchema,
+    tierSize: z.number().int().min(1).max(PLATFORM_TIER_PROFILE_TIER_SIZE_MAX).nullable()
+      .describe('How many participants each tier before the last took: the profile\'s size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.'),
+    spread: z.enum(TierSpread).nullable()
+      .describe('How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event\'s tier count is not the profile\'s or its field is too small for that size. Null for a set last auto-tiered before this was recorded.'),
+  }),
   RangesLayoutSchema.extend(ProfileOfLayoutSchema),
-]).describe('The tier layout an event slot\'s set was last auto-tiered with: its tier profile\'s, with any tier size an admin sent instead.');
+]).describe('The tier layout an event slot\'s set was last auto-tiered with: its tier profile\'s, with any tier size an admin sent instead, and how the field was filled.');
 export type SlotTierLayout = z.infer<typeof SlotTierLayoutSchema>;
 
-/** What an event slot keeps of the layout it was tiered with (#2044): the profile, and any tier size an admin sent instead (EQUAL_GROUPS only). */
+/**
+ * What an event slot keeps of the layout it was tiered with (#2044): the profile, any tier size an
+ * admin sent instead (EQUAL_GROUPS only), and how the field was filled (#1867).
+ */
 export interface SlotTierSettings {
   platformTierProfileId: string;
   tierSize: number | null;
+  /** EQUAL_GROUPS only; null for a RANGES layout, where each tier holds its range and no spread applies. */
+  spread: TierSpread | null;
 }
 
-/** The layout a slot was tiered with: its profile's own, with the slot's tier size where one was sent. */
-export function slotTierLayoutOf(profile: PlatformTierProfile, tierSize: number | null): SlotTierLayout {
+/**
+ * The layout a slot was tiered with: its profile's own, with the slot's tier size where one was
+ * sent, and the spread the placement recorded. An evenly spread field has no tier size.
+ */
+export function slotTierLayoutOf(profile: PlatformTierProfile, tierSize: number | null, spread: TierSpread | null): SlotTierLayout {
   const of = { platformTierProfileId: profile.id };
   return profile.type === TierProfileType.RANGES
     ? { type: TierProfileType.RANGES, ...of, ranges: profile.ranges.map(({ tierNumber, fromValue, toValue }) => ({ tierNumber, fromValue, toValue })) }
@@ -100,7 +115,8 @@ export function slotTierLayoutOf(profile: PlatformTierProfile, tierSize: number 
       type: TierProfileType.EQUAL_GROUPS,
       ...of,
       tierCount: profile.tierCount,
-      tierSize: tierSize ?? profile.tierSize,
+      tierSize: spread === TierSpread.EVEN ? null : tierSize ?? profile.tierSize,
+      spread,
       lastTier: profile.lastTier,
       lastTierMax: profile.lastTierMax,
     };
@@ -169,9 +185,6 @@ function placeInRanges(
   });
 }
 
-/** How a field was filled into its tiers. */
-export type TierSpread = 'FIXED_SIZE' | 'EVEN';
-
 /**
  * Each place in an ordered field's tier, by index into the event's tiers, or null for a place
  * beyond a capped last tier. `tierCount` is how many tiers the event has, which an admin may
@@ -194,7 +207,7 @@ function placeInTiers(
   const tierSize = requestedTierSize ?? (fitsLayout ? layout.tierSize : undefined);
   if (tierSize === undefined) {
     const tierIndexAt = evenSpreadTierIndex(fieldSize, tierCount);
-    return { tierIndexes: Array.from({ length: fieldSize }, (_, index) => tierIndexAt(index)), spread: 'EVEN', tierSize: null };
+    return { tierIndexes: Array.from({ length: fieldSize }, (_, index) => tierIndexAt(index)), spread: TierSpread.EVEN, tierSize: null };
   }
   const beforeLastTier = (tierCount - 1) * tierSize;
   const placesInTiers = layout.lastTier === PlatformTierProfileLastTier.CAPPED && layout.lastTierMax !== null
@@ -204,7 +217,7 @@ function placeInTiers(
     tierIndexes: Array.from({ length: fieldSize }, (_, index) => (index < placesInTiers
       ? Math.min(Math.floor(index / tierSize), tierCount - 1)
       : null)),
-    spread: 'FIXED_SIZE',
+    spread: TierSpread.FIXED_SIZE,
     tierSize,
   };
 }
@@ -219,9 +232,9 @@ export function placeByLayout(
   tierCount: number,
   firstSourceValues: ReadonlyArray<number | null | undefined>,
   requestedTierSize?: number,
-): { tierIndexes: Array<number | null>; spread: TierSpread; tierSize: number | null } {
+): { tierIndexes: Array<number | null>; spread: TierSpread | null; tierSize: number | null } {
   if (layout.type === TierProfileType.RANGES) {
-    return { tierIndexes: placeInRanges(layout.ranges, tierCount, firstSourceValues), spread: 'FIXED_SIZE', tierSize: null };
+    return { tierIndexes: placeInRanges(layout.ranges, tierCount, firstSourceValues), spread: null, tierSize: null };
   }
   return placeInTiers(layout, tierCount, firstSourceValues.length, requestedTierSize);
 }
