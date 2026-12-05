@@ -84,18 +84,27 @@ describe('hasTiebreakerGameStarted', () => {
 });
 
 describe('slotTiebreakerCandidates', () => {
-  const ranked = { id: 'ranked', ranked: true };
-  const unranked = { id: 'unranked', ranked: false };
+  const NOW = new Date('2027-09-15T12:00:00.000Z');
+  const ranked = { id: 'ranked', ranked: true, scheduledDate: new Date('2027-09-18T16:00:00.000Z') };
+  const unranked = { id: 'unranked', ranked: false, scheduledDate: new Date('2027-09-19T00:00:00.000Z') };
 
   it('offers every game of a slot that takes no poll', () => {
-    expect(slotTiebreakerCandidates(SlotPollStatus.NOT_POLLED, [ranked, unranked])).toEqual([ranked, unranked]);
+    expect(slotTiebreakerCandidates(SlotPollStatus.NOT_POLLED, [ranked, unranked], NOW)).toEqual([ranked, unranked]);
   });
 
   it('offers no game while a polled week waits for its poll, so the choice is not made and then switched', () => {
-    expect(slotTiebreakerCandidates(SlotPollStatus.AWAITED, [ranked, unranked])).toEqual([]);
+    expect(slotTiebreakerCandidates(SlotPollStatus.AWAITED, [ranked, unranked], NOW)).toEqual([]);
+  });
+
+  it('offers every game once a missing poll is within the poll-missing lead of the week\'s first game, so a contest picking every game keeps its tiebreaker', () => {
+    // The poll-missing lead is a day before the first game.
+    const leadBefore = new Date('2027-09-17T16:00:00.000Z');
+    expect(slotTiebreakerCandidates(SlotPollStatus.AWAITED, [ranked, unranked], new Date(leadBefore.getTime() - 60_000))).toEqual([]);
+    expect(slotTiebreakerCandidates(SlotPollStatus.AWAITED, [ranked, unranked], leadBefore)).toEqual([ranked, unranked]);
+    expect(slotTiebreakerCandidates(SlotPollStatus.AWAITED, [{ ...ranked, scheduledDate: null }], leadBefore)).toEqual([]);
   });
 
   it('offers only games with a ranked team once the week\'s poll is set', () => {
-    expect(slotTiebreakerCandidates(SlotPollStatus.SET, [ranked, unranked])).toEqual([ranked]);
+    expect(slotTiebreakerCandidates(SlotPollStatus.SET, [ranked, unranked], NOW)).toEqual([ranked]);
   });
 });

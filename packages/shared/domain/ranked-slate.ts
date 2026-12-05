@@ -33,6 +33,18 @@ export interface RankedSlate<Game extends SlateGame> {
   setAt: Date | null;
 }
 
+/**
+ * How long before a polled week's first game its poll counts as missing (#2165, plan L3): the
+ * sync raises POLL_MISSING from then, and the week's tiebreaker game stops waiting for the poll.
+ * One value, read by both through `isPollOverdue`.
+ */
+const POLL_MISSING_LEAD_HOURS = 24;
+
+/** Whether a week whose first game starts at `firstGameStart` is within the poll-missing lead of `now`, or past it; never for a week with no start yet. */
+export function isPollOverdue(firstGameStart: Date | null, now: Date): boolean {
+  return firstGameStart !== null && firstGameStart.getTime() - now.getTime() <= POLL_MISSING_LEAD_HOURS * 60 * 60 * 1000;
+}
+
 /** The polls by the week Season slot they are for. */
 export function pollsBySeasonSlot(polls: readonly SeasonSlotPoll[]): Map<string, SeasonSlotPoll> {
   return new Map(polls.map((poll) => [poll.seasonSlotId, poll]));

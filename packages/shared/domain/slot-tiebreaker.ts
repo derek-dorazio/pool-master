@@ -9,6 +9,7 @@
 
 import { MatchStatus } from './enums';
 import { isMatchUnplayed } from './match-status';
+import { isPollOverdue } from './ranked-slate';
 
 /** What the rule reads of one of a slot's Games. */
 export interface SlotTiebreakerCandidate {
@@ -66,17 +67,24 @@ export type SlotPollStatus = (typeof SlotPollStatus)[keyof typeof SlotPollStatus
  * The Games the rule chooses among (#2165): every one of a slot that takes no poll; none while a
  * polled week waits for its poll, so the rule does not choose and then switch once it arrives;
  * and once it is set, the Games with a ranked team, so a ranked pick'em's guess is on a ranked
- * game. A contest whose top N leaves that game out of its slate still guesses its total.
+ * game. A contest whose top N leaves that game out still guesses its total. A poll still missing
+ * within the poll-missing lead of the week's first game (`isPollOverdue`) stops the wait: every
+ * Game is offered, so a contest that picks every game still has its tiebreaker.
  */
-export function slotTiebreakerCandidates<Game extends { ranked: boolean }>(pollStatus: SlotPollStatus, games: readonly Game[]): Game[] {
+export function slotTiebreakerCandidates<Game extends { ranked: boolean; scheduledDate: Date | null }>(pollStatus: SlotPollStatus, games: readonly Game[], now: Date): Game[] {
   switch (pollStatus) {
     case SlotPollStatus.NOT_POLLED:
       return [...games];
     case SlotPollStatus.AWAITED:
-      return [];
+      return isPollOverdue(firstStart(games), now) ? [...games] : [];
     case SlotPollStatus.SET:
       return games.filter((game) => game.ranked);
   }
+}
+
+/** The earliest scheduled start among `games`; null when none has one. */
+function firstStart(games: readonly { scheduledDate: Date | null }[]): Date | null {
+  return games.reduce<Date | null>((first, game) => (game.scheduledDate !== null && (first === null || game.scheduledDate < first) ? game.scheduledDate : first), null);
 }
 
 /**
