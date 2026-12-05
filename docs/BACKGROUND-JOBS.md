@@ -104,6 +104,7 @@ so on purpose.
 | `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |
 | `CONTEST_RESULTS_CORRECTED` | `flag-crowned-cup-correction` | `FLAG_CROWNED_CUP_CORRECTION` |
 | `CUP_CROWNED` | `close-crowned-cup-year` | `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR` |
+| `SPORT_LEAGUE_SEASON_CREATED` | `sync-created-season` | `SYNC_LEAGUE_EVENTS` |
 <!-- domain-event-handlers:end -->
 
 Adding a follow-up to a change: a handler beside its job's builder in the module that owns the

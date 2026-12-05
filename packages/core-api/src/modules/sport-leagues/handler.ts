@@ -1,6 +1,9 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
+  CreateSportLeagueSeasonRequest,
+  CreatedSportLeagueSeasonResponse,
   CreateTestSlotRequest,
+  NextSportLeagueSeasonProposalResponse,
   SportLeagueListQuery,
   SportLeagueParticipantListQuery,
   SportLeagueListResponse,
@@ -20,6 +23,7 @@ import type {
 } from '@poolmaster/shared/dto/sport-catalog.dto';
 import type { ParticipantListResponse } from '@poolmaster/shared/dto/participants.dto';
 import { sendError } from '../../core/error-handler';
+import { requireAuthUser } from '../../plugins/auth-guard';
 import type { ReadCache } from '../../core/read-cache';
 import {
   mapParticipantToDto,
@@ -38,6 +42,7 @@ import {
 } from '../../mappers';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
 import type { SportLeagueOverviewService } from '../sport-catalog/sport-league-overview';
+import type { NextSeasonService } from '../sport-catalog/next-season-service';
 import { sportContestTypesOf, type SportLeagueService } from '../sport-catalog/sport-league-service';
 
 type SportLeagueParams = { Params: { sportLeagueId: string } };
@@ -51,6 +56,7 @@ export function buildSportLeagueHandlers(
   lists: ReadCache<SportLeagueListResponse>,
   overviews: SportLeagueOverviewService,
   page: SportLeaguePageService,
+  nextSeasons: NextSeasonService,
 ) {
   const notFound = (reply: FastifyReply, sportLeagueId: string) => sendError(reply, 404, 'SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
   return {
@@ -99,6 +105,27 @@ export function buildSportLeagueHandlers(
       const seasons = await page.listSeasons(request.params.sportLeagueId);
       if (seasons === null) return notFound(reply, request.params.sportLeagueId);
       return { seasons: seasons.map(mapSportLeagueSeasonToDto) } satisfies SportLeagueSeasonListResponse;
+    },
+
+    getNextSeasonProposal: async (request: FastifyRequest<SportLeagueParams>): Promise<NextSportLeagueSeasonProposalResponse> => {
+      const proposal = await nextSeasons.propose(request.params.sportLeagueId);
+      return {
+        previousName: proposal.previousName,
+        previousProviderSeasonId: proposal.previousProviderSeasonId,
+        championshipYear: proposal.championshipYear,
+        startsAt: proposal.startsAt?.toISOString() ?? null,
+        endsAt: proposal.endsAt?.toISOString() ?? null,
+      };
+    },
+
+    createSeason: async (request: FastifyRequest<SportLeagueParams & { Body: CreateSportLeagueSeasonRequest }>, reply: FastifyReply) => {
+      const { startsAt, endsAt, ...facts } = request.body;
+      const sportLeagueSeasonId = await nextSeasons.create(
+        request.params.sportLeagueId,
+        { ...facts, startsAt: new Date(startsAt), endsAt: new Date(endsAt) },
+        requireAuthUser(request).userId,
+      );
+      return reply.status(201).send({ sportLeagueSeasonId } satisfies CreatedSportLeagueSeasonResponse);
     },
 
     listSportLeagueOverviews: async (): Promise<SportLeagueOverviewListResponse> => {

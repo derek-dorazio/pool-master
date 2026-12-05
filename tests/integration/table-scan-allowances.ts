@@ -14,6 +14,20 @@ export interface TableScanAllowance {
 
 export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
   {
+    table: 'sport_league_competition_play_in_links',
+    sqlIncludes: 'WHERE ("public"."sport_league_competition_play_in_links"."slot_id" IN (',
+    reason: "Copying a league's play-in links into a Season (#2369) reads the links from or into any of the slots being made. Adding a whole Season (#1995) names "
+      + "every slot definition of the league, so the planner walks this table: definition rows set by migration, a handful per bracketed league (8 for March "
+      + 'Madness), never growing with Seasons or contests. Read once per Season added or synced slot made.',
+  },
+  {
+    table: 'sport_league_competition_slot_bracket_seats',
+    sqlIncludes: 'WHERE ("public"."sport_league_competition_play_in_links"."slot_id" IN (',
+    reason: "The same play-in link read (#2369, #1995) joins each link to the definition seat it feeds, to find links into the slots being made; with every "
+      + "slot definition of the league named, the planner walks this table too. It holds definition rows set by migration (156 seats for March Madness), "
+      + 'never growing with Seasons or contests.',
+  },
+  {
     table: 'users',
     sqlIncludes: 'WHERE is_root_admin = true AND status = $?::"UserStatus"',
     reason: "The last-root-admin rule locks the active root admins' rows in id order (#2474). The users index on (is_root_admin, status) reaches the handful of "

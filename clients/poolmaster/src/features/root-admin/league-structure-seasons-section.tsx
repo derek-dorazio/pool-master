@@ -51,7 +51,7 @@ function NeedsDatesBadge({ count }: { count: number }) {
 
 /**
  * The Structure tab's Seasons section (#2003): the league's Seasons, latest first, added by
- * migration, with the league's time zone above them; ⤢ opens one to read.
+ * migration or the Add next Season form, with the league's time zone above them; ⤢ opens one to read.
  */
 export function LeagueStructureSeasonsSection({ seasons, timeZone }: { seasons: readonly SportLeagueSeasonDto[]; timeZone: string }) {
   const [openSeasonId, setOpenSeasonId] = useState<string | null>(null);
@@ -76,7 +76,7 @@ export function LeagueStructureSeasonsSection({ seasons, timeZone }: { seasons: 
   );
 }
 
-/** A Season to read, with no Edit: migrations own these rows. */
+/** A Season to read, with no Edit: its facts are written once. */
 function SeasonDialog({ onClose, season }: { onClose: () => void; season: SportLeagueSeasonDto }) {
   const facts: Fact[] = [
     { id: 'name', label: 'Season', value: season.name },

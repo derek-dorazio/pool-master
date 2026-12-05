@@ -3,6 +3,7 @@ import { extractErrorMessage } from '@/lib/errors';
 import { useLeaguePage } from './league-page-context';
 import { LeagueStructureConferencesSection } from './league-structure-conferences-section';
 import { LeagueStructurePhasesSection } from './league-structure-phases-section';
+import { NextSeasonCreateForm } from './next-season-create-form';
 import { LeagueStructurePositionsSection } from './league-structure-positions-section';
 import { slotRowsOf } from './league-structure-rows';
 import { LeagueStructureSlotsSection } from './league-structure-slots-section';
@@ -14,7 +15,8 @@ import { useSportLeagueConferencesQuery, useSportLeaguePositionsQuery, useSportL
  * The League page's Structure tab (#2002): the league's
  * phases and slot definitions with their provider mappings, its playing positions with their
  * provider codes (#2001), its conferences with their divisions (#2052), then its Seasons and
- * their slots (#2003), read only, since migrations own them.
+ * their slots (#2003), read only, with the form that adds the next Season (#1995) for a league
+ * with a feed.
  */
 export function LeagueStructureTab() {
   const { sportLeague } = useLeaguePage();
@@ -63,6 +65,7 @@ export function LeagueStructureTab() {
         {(seasons) => (
           <div className="space-y-6" data-testid="root-admin-league-seasons">
             <LeagueStructureSeasonsSection seasons={seasons} timeZone={sportLeague.timeZone} />
+            {sportLeague.selectedProviderMapping === null ? null : <NextSeasonCreateForm sportLeagueId={sportLeague.id} timeZone={sportLeague.timeZone} />}
             <LeagueStructureSeasonSlotsSection seasons={seasons} sportLeagueId={sportLeague.id} timeZone={sportLeague.timeZone} />
           </div>
         )}

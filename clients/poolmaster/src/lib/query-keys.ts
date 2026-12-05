@@ -129,6 +129,8 @@ export const QueryKeys = {
   sportLeagues: {
     detail: (sportLeagueId: QueryKeyId) => ['poolmaster', 'sport-league', sportLeagueId] as const,
     seasons: (sportLeagueId: QueryKeyId) => ['poolmaster', 'sport-league', sportLeagueId, 'seasons'] as const,
+    /** Under `seasons`, so a new Season clears it with the list (#1995). */
+    nextSeasonProposal: (sportLeagueId: QueryKeyId) => ['poolmaster', 'sport-league', sportLeagueId, 'seasons', 'next-proposal'] as const,
     list: () => ['poolmaster', 'sport-leagues'] as const,
   },
   /** The public event pages (#1007): one by its address, and the active ones of a sport or all. */

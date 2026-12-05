@@ -5661,26 +5661,28 @@ model SportLeagueCompetitionSlotProviderMapping {
 }
 
 /// One real Season of a sport league (#2003, plan §2): its own identity, named and dated by the
-/// migration that adds it, never computed from a clock. The sync reads a Season only through a
-/// provider mapping (`SportLeagueSeasonProviderMapping`); a league with no Season to read raises a
-/// SEASON_MISSING finding until a migration adds the next one (#1995 defers a root admin action).
+/// migration that added it or the root admin who adds the next one (#1995, createSportLeagueSeason),
+/// never computed from a clock. The sync reads a Season only through a provider mapping
+/// (`SportLeagueSeasonProviderMapping`); a league with no Season to read raises a SEASON_MISSING
+/// finding until a root admin adds the next one, and the sync resolves it once a mapped Season
+/// covers today.
 /// Definitive for: a sport league's Season, its name, championship year and dates.
 model SportLeagueSeason {
   id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId    String   @map("sport_league_id") @db.Uuid
   /// What screens call it ("2025-26", "2026"), so no screen builds a Season label.
-  /// Source: MIGRATION. Write: ONCE.
+  /// Source: MIGRATION | ADMIN (the next Season, #1995). Write: ONCE.
   name             String   @db.VarChar(32)
   /// The year the Season is named for (Derek 2026-11-24): NFL 2025 is 2025, Super Bowl included;
   /// a season split over New Year (NBA 2025-26) is its end year; a calendar-year league's is its
-  /// year. Set by migration, never computed.
-  /// Source: MIGRATION. Write: ONCE.
+  /// year. Set with the Season, never computed.
+  /// Source: MIGRATION | ADMIN (the next Season, #1995). Write: ONCE.
   championshipYear Int      @map("championship_year")
   /// The Season's date span. A slot outside it raises a finding and never blocks a write.
-  /// Source: MIGRATION. Write: ONCE.
+  /// Source: MIGRATION | ADMIN (the next Season, #1995). Write: ONCE.
   startsAt         DateTime @map("starts_at") @db.Timestamptz
-  /// Source: MIGRATION. Write: ONCE.
+  /// Source: MIGRATION | ADMIN (the next Season, #1995). Write: ONCE.
   endsAt           DateTime @map("ends_at") @db.Timestamptz
   createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
@@ -5706,7 +5708,8 @@ model SportLeagueSeason {
 }
 
 /// A provider's own id for a Season (#2003, plan §6), keyed by the league's provider mapping: how
-/// the sync asks a feed for that Season. Set by migration with the Season.
+/// the sync asks a feed for that Season. Set with the Season: by its migration, or by the root admin
+/// who adds the next Season, for the league's selected provider mapping only (#1995).
 /// Definitive for: none, a provider mapping of SportLeagueSeason.
 model SportLeagueSeasonProviderMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -5717,7 +5720,7 @@ model SportLeagueSeasonProviderMapping {
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
   /// The provider's season id as it sends it (BALLDONTLIE's `season`).
-  /// Source: MIGRATION. Write: ONCE.
+  /// Source: MIGRATION | ADMIN (typed with the next Season, #1995). Write: ONCE.
   providerSeasonId             String   @map("provider_season_id") @db.VarChar(64)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz

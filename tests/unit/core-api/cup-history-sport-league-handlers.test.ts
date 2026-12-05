@@ -26,6 +26,7 @@ import type { PlanEntitlements } from '../../../packages/core-api/src/modules/pl
 import type { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { SportLeagueOverviewService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-overview';
 import { SportLeaguePageService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page';
+import type { NextSeasonService } from '../../../packages/core-api/src/modules/sport-catalog/next-season-service';
 import { buildSportLeagueHandlers } from '../../../packages/core-api/src/modules/sport-leagues/handler';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 
@@ -314,7 +315,14 @@ describe('sport league handlers', () => {
     },
     webhookProviderIds: () => [],
   });
-  const handlers = buildSportLeagueHandlers(service as unknown as SportLeagueService, new ReadCache<SportLeagueListResponse>(60_000), overviews, page);
+  const nextSeasons = {
+    propose: jest.fn((..._args: unknown[]) => Promise.resolve({
+      previousName: '2027-28', previousProviderSeasonId: '2027', championshipYear: 2029,
+      startsAt: new Date('2028-11-01T04:00:00.000Z'), endsAt: new Date('2029-05-01T03:59:59.999Z'),
+    })),
+    create: jest.fn((..._args: unknown[]) => Promise.resolve('season-new')),
+  };
+  const handlers = buildSportLeagueHandlers(service as unknown as SportLeagueService, new ReadCache<SportLeagueListResponse>(60_000), overviews, page, nextSeasons as unknown as NextSeasonService);
   const params = { sportLeagueId: 'sl1' };
 
   it('answers the root admin\'s overview with every sport league mapped to its row', async () => {
@@ -421,5 +429,25 @@ describe('sport league handlers', () => {
     for (const read of [handlers.listSyncs, handlers.listEventOverviews, handlers.listParticipantOverviews, handlers.getStructure, handlers.listPositions, handlers.listConferences]) {
       expect(await callHandler(read, stubRequest(missing))).toMatchObject({ statusCode: 404, body: { error: { code: 'SPORT_LEAGUE_NOT_FOUND' } } });
     }
+  });
+
+  it('answers the next Season proposal with its dates as instants, and a blank one as nulls', async () => {
+    const proposed = await callHandler(handlers.getNextSeasonProposal, stubRequest({ params }));
+    nextSeasons.propose.mockResolvedValueOnce({ previousName: null, previousProviderSeasonId: null, championshipYear: null, startsAt: null, endsAt: null } as never);
+    const blank = await callHandler(handlers.getNextSeasonProposal, stubRequest({ params }));
+
+    expect(proposed.body).toEqual({
+      previousName: '2027-28', previousProviderSeasonId: '2027', championshipYear: 2029,
+      startsAt: '2028-11-01T04:00:00.000Z', endsAt: '2029-05-01T03:59:59.999Z',
+    });
+    expect(blank.body).toEqual({ previousName: null, previousProviderSeasonId: null, championshipYear: null, startsAt: null, endsAt: null });
+  });
+
+  it('adds the next Season as the signed-in admin with its dates read as instants, answering 201 with its id', async () => {
+    const body = { name: '2028-29', championshipYear: 2029, startsAt: '2028-11-01T04:00:00.000Z', endsAt: '2029-05-01T03:59:59.999Z', providerSeasonId: '2028' };
+    const created = await callHandler(handlers.createSeason, stubRequest({ params, body, authUser: authUser('admin-1', { isRootAdmin: true }) }));
+
+    expect(created).toMatchObject({ statusCode: 201, body: { sportLeagueSeasonId: 'season-new' } });
+    expect(nextSeasons.create).toHaveBeenCalledWith('sl1', { ...body, startsAt: new Date(body.startsAt), endsAt: new Date(body.endsAt) }, 'admin-1');
   });
 });

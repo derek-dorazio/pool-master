@@ -1,0 +1,140 @@
+/**
+ * A root admin adds a sport league's next Season (#1995), so a new year never waits on a
+ * migration. The admin enters the Season's real-world facts (its name, championship year, dates
+ * and the provider's id for it); everything else is copied from the league's definitions in one
+ * write (`SportLeagueSeasonRepository.createNextSeason`). The proposal only prefills the form: the
+ * previous Season's championship year and dates moved on by the gap between the last two Seasons,
+ * and the previous name and provider id shown for reference, never parsed into new ones.
+ */
+
+import { randomUUID } from 'node:crypto';
+import type { FastifyBaseLogger } from 'fastify';
+import type { NextSeasonFacts, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import { currentSeasonOf } from '@poolmaster/shared/domain';
+import type { DomainEvents } from '../domain-events/domain-events';
+import { DomainEventType } from '../domain-events/domain-event';
+import { SportCatalogError } from './errors';
+
+export interface NextSeasonServiceDeps {
+  seasons: Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFacts' | 'createNextSeason'>;
+  domainEvents: Pick<DomainEvents, 'collect'>;
+  now?: () => Date;
+  logger?: FastifyBaseLogger;
+}
+
+/** What the next Season's form starts from; every proposed value null where nothing is proposed. */
+export interface NextSeasonProposal {
+  /** The latest Season's name, for reference: the admin types the new one. */
+  previousName: string | null;
+  /** The latest Season's id at the selected provider mapping, for reference. */
+  previousProviderSeasonId: string | null;
+  championshipYear: number | null;
+  startsAt: Date | null;
+  endsAt: Date | null;
+}
+
+export interface NextSeasonInput {
+  name: string;
+  championshipYear: number;
+  startsAt: Date;
+  endsAt: Date;
+  providerSeasonId: string;
+}
+
+/** `at` moved by whole years in UTC, as a Season's dates move from one year to the next. */
+function yearsLater(at: Date, years: number): Date {
+  const moved = new Date(at.getTime());
+  // poolmaster-allow-clock-year: moves a Season's own dates by the gap between its championship years, never reads the current year.
+  moved.setUTCFullYear(at.getUTCFullYear() + years);
+  return moved;
+}
+
+export class NextSeasonService {
+  constructor(private readonly deps: NextSeasonServiceDeps) {}
+
+  /** 404 SPORT_LEAGUE_NOT_FOUND. With fewer than two Seasons there is no gap, so nothing is proposed. */
+  async propose(sportLeagueId: string): Promise<NextSeasonProposal> {
+    const facts = await this.requireFacts(sportLeagueId);
+    if (facts.seasons.length === 0) return { previousName: null, previousProviderSeasonId: null, championshipYear: null, startsAt: null, endsAt: null };
+    // Latest first, by start: the order is the meaning.
+    const [latest, before] = facts.seasons;
+    const gap = facts.seasons.length < 2 ? 0 : latest.championshipYear - before.championshipYear;
+    return {
+      previousName: latest.name,
+      previousProviderSeasonId: latest.providerSeasonId,
+      championshipYear: gap > 0 ? latest.championshipYear + gap : null,
+      startsAt: gap > 0 ? yearsLater(latest.startsAt, gap) : null,
+      endsAt: gap > 0 ? yearsLater(latest.endsAt, gap) : null,
+    };
+  }
+
+  /**
+   * Adds the Season after the league's latest, with its follow-up events sync in the same write.
+   * 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league with no feed,
+   * SEASON_DATES_INVALID when it does not end after it starts, SEASON_NOT_AFTER_LATEST when its
+   * championship year or start is not after the latest Season's; 409 PROVIDER_SEASON_ID_TAKEN when
+   * another Season has the provider id, SEASON_EXISTS when a Season written meanwhile took either.
+   */
+  async create(sportLeagueId: string, input: NextSeasonInput, userId: string): Promise<string> {
+    const facts = await this.requireFacts(sportLeagueId);
+    const mappingId = facts.selectedProviderMappingId;
+    if (mappingId === null) {
+      throw new SportCatalogError(`${facts.sportLeagueName} has no feed, so it takes no Season.`, 'SPORT_LEAGUE_NOT_SYNCED', 422);
+    }
+    if (input.endsAt.getTime() <= input.startsAt.getTime()) {
+      throw new SportCatalogError('A Season must end after it starts.', 'SEASON_DATES_INVALID', 422);
+    }
+    // A Season is added at the end only: the championship year and the start order Seasons alike,
+    // so no later Season's slots or contests are ever re-ordered under it.
+    const [latest] = facts.seasons;
+    if (facts.seasons.length > 0 && (input.championshipYear <= latest.championshipYear || input.startsAt.getTime() <= latest.startsAt.getTime())) {
+      throw new SportCatalogError(
+        `The next Season must come after ${latest.name}: a later championship year than ${latest.championshipYear} and a later start.`,
+        'SEASON_NOT_AFTER_LATEST',
+        422,
+      );
+    }
+    const holder = facts.seasons.find((season) => season.providerSeasonId === input.providerSeasonId);
+    if (holder !== undefined) {
+      throw new SportCatalogError(`${holder.name} already has provider season id ${input.providerSeasonId}.`, 'PROVIDER_SEASON_ID_TAKEN', 409);
+    }
+
+    const sportLeagueSeasonId = randomUUID();
+    const currentSeasonId = await this.currentSeasonAfter(sportLeagueId, { id: sportLeagueSeasonId, startsAt: input.startsAt, endsAt: input.endsAt });
+    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId, sportLeagueSeasonId });
+    const outcome = await this.deps.seasons.createNextSeason({
+      id: sportLeagueSeasonId,
+      sportLeagueId,
+      sportLeagueProviderMappingId: mappingId,
+      ...input,
+      ...(currentSeasonId === undefined ? {} : { currentSeasonId }),
+    }, followUps.jobs);
+    if (outcome === 'CONFLICT') {
+      throw new SportCatalogError(`A Season of ${facts.sportLeagueName} with that championship year or provider id was added meanwhile.`, 'SEASON_EXISTS', 409);
+    }
+    followUps.queued();
+    this.deps.logger?.info(
+      { action: 'sportLeagues.season.created', sportLeagueId, sportLeagueSeasonId, userId, championshipYear: input.championshipYear, providerSeasonId: input.providerSeasonId },
+      'A root admin added a sport league\'s next Season',
+    );
+    return sportLeagueSeasonId;
+  }
+
+  private async requireFacts(sportLeagueId: string): Promise<NextSeasonFacts> {
+    const facts = await this.deps.seasons.findNextSeasonFacts(sportLeagueId);
+    if (facts === null) throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+    return facts;
+  }
+
+  /**
+   * The league's current Season once the new one exists, by the one rule (`currentSeasonOf`), when
+   * it moves: a Season already under way is current at once, not after the nightly recompute.
+   */
+  private async currentSeasonAfter(sportLeagueId: string, added: { id: string; startsAt: Date; endsAt: Date }): Promise<string | undefined> {
+    const leagues = await this.deps.seasons.findCurrentSeasonFacts(sportLeagueId);
+    if (leagues.length === 0) return undefined;
+    const [league] = leagues;
+    const next = currentSeasonOf([...league.seasons, { ...added, hasSyncedEvent: false }], (this.deps.now ?? (() => new Date()))());
+    return next === null || next === league.currentSeasonId ? undefined : next;
+  }
+}
