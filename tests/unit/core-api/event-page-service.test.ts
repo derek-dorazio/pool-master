@@ -119,6 +119,7 @@ function build(options: {
         return Promise.resolve(new Set(ids.filter((id) => options.offeringLeagueIds === undefined || options.offeringLeagueIds.includes(id))));
       },
     },
+    polls: { findPollRankCounts: () => Promise.resolve(new Map<string, number>()) },
     scoringProfiles: {
       findBySportLeague: (ids) => {
         reads.profiles += 1;

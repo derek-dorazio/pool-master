@@ -27,7 +27,7 @@ export type PickEmTeam = NonNullable<PickEmSide['team']>;
  */
 export type PickEmWeek = Pick<
   GamePicksResponse,
-  'againstTheSpread' | 'gameCount' | 'mode' | 'ownEntry' | 'contestType' | 'survivor' | 'tiebreakerMatchId' | 'tiebreaker' | 'tiebreakerValue'
+  'againstTheSpread' | 'gameCount' | 'mode' | 'ownEntry' | 'contestType' | 'slate' | 'survivor' | 'tiebreakerMatchId' | 'tiebreaker' | 'tiebreakerValue'
 > & { games: PickEmGame[] };
 type GamePickWrite = SaveGamePicksRequest['picks'][number];
 
@@ -66,6 +66,14 @@ export function teamSpread(
   }
   const onSpreadSide = team.sportEventParticipantId === spreadSide.team?.sportEventParticipantId;
   return formatSpread(onSpreadSide ? spreadSide.spread : -spreadSide.spread);
+}
+
+/**
+ * A team's rank in its week's poll in a ranked pick'em (#2165), as the API gives it on the side it
+ * really plays on; null when unranked, or in any other pool.
+ */
+export function teamPollRank(game: Pick<PickEmGame, 'sides'>, team: PickEmTeam): number | null {
+  return game.sides.find((side) => side.team?.sportEventParticipantId === team.sportEventParticipantId)?.pollRank ?? null;
 }
 
 /** The week's first kickoff: a draft week still unsubmitted then scores nothing. Null for a week with no games. */

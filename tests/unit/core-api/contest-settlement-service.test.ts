@@ -44,6 +44,7 @@ import {
 import { mockFn } from '../../support/mock-fn';
 import { testDomainEvents } from '../../support/domain-events';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
+import { NO_POLLS } from '../../support/poll-ranks';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
 import { CORRECT_PICK_SCORING, PICK_EM_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
@@ -178,6 +179,7 @@ function world({
   const service = new ContestSettlementService({
     domainEvents: testDomainEvents({ queue }),
     seats: NO_BRACKET_SEATS,
+    polls: NO_POLLS,
     squares: fakeSquaresRepo(),
     championship,
     sportEvents: fakeSportEventRepo({

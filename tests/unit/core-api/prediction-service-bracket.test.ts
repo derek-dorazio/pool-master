@@ -6,6 +6,7 @@
  * each test asserts the stored picks, the entry's status and the view rather than the calls.
  */
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
+import { NO_POLLS } from '../../support/poll-ranks';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf, predictedHomeAndAway, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
@@ -98,6 +99,7 @@ function setup(options: {
 
   let now = NOW;
   const service = new PredictionService({
+    polls: NO_POLLS,
     seats: eventSeats === null ? NO_BRACKET_SEATS : { findForEvent: async (id: string) => (id === sportEvent.id ? eventSeats : options.otherEventSeats ?? null) },
     domainEvents: testDomainEvents(),
     contests: world.contestRepo(),

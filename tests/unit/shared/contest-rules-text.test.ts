@@ -70,6 +70,11 @@ describe('formatContestRules — the other contest types', () => {
     expect(formatContestRules(rules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP }), 0, golfer, null, null)).toBe('Pick the winner of every game.');
   });
 
+  it('reads a ranked pick\'em as counting only the week\'s games with a team in its poll\'s top N, set when the poll comes out', () => {
+    expect(formatContestRules(rules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: 25 }), 0, golfer, null, null))
+      .toBe('Pick the winner of every game. Each week counts only the games with a team ranked in the top 25 of that week’s poll. The week’s games are set when its poll comes out.');
+  });
+
   it('reads a bracket as the whole bracket filled in before the first game', () => {
     expect(formatContestRules(rules({ contestType: ContestType.BRACKET }), 0, golfer, null, null)).toBe('Fill in the whole bracket before the first game: pick the winner of every game, all the way to the final.');
   });
@@ -93,8 +98,9 @@ describe('formatContestRules — the other contest types', () => {
 describe('contest rules labels', () => {
   it('formats the type, pick\'em rules, bracket start, entry limits and spreads as their choices read', () => {
     expect(formatContestTypeName(ContestType.RANDOM_DRAW)).toBe(enumLabel('ContestType', ContestType.RANDOM_DRAW));
-    expect(formatPickEmRulesName({ mode: PickEmMode.CONFIDENCE, againstTheSpread: true })).toBe('Confidence, against the spread');
-    expect(formatPickEmRulesName({ mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false })).toBe('Straight up');
+    expect(formatPickEmRulesName({ mode: PickEmMode.CONFIDENCE, againstTheSpread: true, rankedTopN: null })).toBe('Confidence, against the spread');
+    expect(formatPickEmRulesName({ mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: null })).toBe('Straight up');
+    expect(formatPickEmRulesName({ mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: 25 })).toBe('Straight up, Top 25 games');
     expect([formatEntriesPerTeam(null), formatEntriesPerTeam(3)]).toEqual(['No limit', '3']);
     expect([formatEntriesPerTeamSentence(undefined), formatEntriesPerTeamSentence(1), formatEntriesPerTeamSentence(3)])
       .toEqual(['No limit on entries per member', '1 entry per member', '3 entries per member']);

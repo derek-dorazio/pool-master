@@ -50,6 +50,7 @@ function previewGame(matchNumber: number, pick: PreviewGame['pick'] = null): Pre
     seedGroupName: null,
     sides: awayAtHomeSides(bills, chiefs),
     locked: false,
+    inSlate: true,
     pick,
   };
 }
@@ -60,6 +61,7 @@ function preview(overrides: Partial<GamePickPreviewResponse> = {}): GamePickPrev
     contestType: 'PICK_EM',
     mode: 'STRAIGHT_UP',
     againstTheSpread: false,
+    slate: null,
     pickedCount: 0,
     gameCount: 2,
     tiebreakerMatchId: 'match-2',

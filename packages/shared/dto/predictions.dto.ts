@@ -55,7 +55,14 @@ const GamePickSideDtoSchema = z.object({
   predictedTeam: GamePickTeamDtoSchema.nullable().describe('The team the entry\'s own picks put on this side, which its pick chooses between: in a bracket, the team it picked to win the game feeding this side (in a reseeded round, its picked winners paired by seed); otherwise the real team. Null until the picks that decide it are made. On another team\'s entry, the real team until the game is revealed.'),
   predictedFedSeat: GamePickFedSeatDtoSchema.nullable().describe('In a bracket, the play-in-fed seat the entry\'s own picks put on this side (10h.2f.2): on a first-round side a play-in feeds, and on a later side the entry picked that seat to reach. A pick of this side names the seat (`fedSeasonSeatId`). `predictedTeam` is the team that came through it once its play-in is final, else null. Null on every other side.'),
   spread: z.number().nullable().describe('The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2.'),
+  pollRank: z.number().int().min(1).nullable().describe('In a ranked pick\'em (#2165), the side\'s team\'s rank in its week\'s stored poll; null when it is unranked, while the poll is awaited, and in every other pool.'),
 }).describe('One side of a game on a pick screen (#2016).');
+
+export const GamePicksSlateDtoSchema = z.object({
+  rankedTopN: z.number().int().min(1).describe('The poll rank a game needs a team at or better than to be in the slate.'),
+  setAt: z.iso.datetime().nullable().describe('When the week\'s poll arrived and set the slate, which never moves after. Null while the poll is awaited: no game can be picked yet (422 PREDICTION_SLATE_NOT_SET).'),
+}).describe('A ranked pick\'em\'s week (#2165): only the games with a team ranked its top N or better in the week\'s poll are picked, scored and given confidence values.');
+export type GamePicksSlateDto = z.infer<typeof GamePicksSlateDtoSchema>;
 
 export const GamePickDtoSchema = z.object({
   sportEventParticipantId: z.uuid().nullable().describe('The team picked to win; null when the pick names a play-in-fed seat (`fedSeasonSeatId`).'),
@@ -82,6 +89,7 @@ export const GamePickGameDtoSchema = z.object({
   seedGroupName: z.string().nullable().describe('That group\'s name to show ("East", "AFC"): its name this Season where it takes one, else its own. Null with `seedGroupId`.'),
   sides: z.array(GamePickSideDtoSchema).describe('The game\'s two sides, side 1 then side 2 (#2016). A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home.'),
   locked: z.boolean().describe('Whether the game\'s pick can no longer change: it has kicked off, or the contest no longer takes picks.'),
+  inSlate: z.boolean().describe('Whether the game is in the week\'s slate (#2165): every game but in a ranked pick\'em, where only a game with a team ranked its top N is, and none while the poll is awaited. A game outside it takes no pick (422 PREDICTION_GAME_NOT_IN_SLATE) and counts for nothing.'),
   revealed: z.boolean().describe('Whether picks on this game are shown to the whole league: from its kickoff once the contest is live.'),
   pick: GamePickDtoSchema.nullable().describe('The entry\'s pick on the game. Null when it has none, and on another team\'s entry until the game is revealed.'),
 }).describe('One game of the event with the entry\'s pick on it.');
@@ -121,6 +129,7 @@ export const GamePicksResponseSchema = z.object({
   contestType: z.enum([ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR]),
   mode: z.enum(PickEmMode).nullable().describe('A pick\'em pool\'s mode; null in a bracket or survivor pool.'),
   againstTheSpread: z.boolean().describe('Whether picks are scored against each game\'s spread: a pick names the team that covers. Only a pick\'em pool can be.'),
+  slate: GamePicksSlateDtoSchema.nullable().describe('A ranked pick\'em\'s slate (#2165); null in every other pool, which picks every game.'),
   survivor: GamePicksSurvivorDtoSchema.nullable().describe('A survivor pool\'s season for the entry; null in the other pools.'),
   status: z.enum(ContestEntryStatus).describe('The entry\'s status on this entry slot: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted week counts.'),
   submittedAt: z.iso.datetime().nullable(),
@@ -234,6 +243,7 @@ export const PickEmLeaderboardResponseSchema = z.object({
   currentWeekId: z.uuid().nullable().describe('The week the board opens on and whose picks each entry carries, by its `contestSeasonSlotId` (18.A0): the latest week that has started, else the first. Null for a contest with no weeks.'),
   mode: z.enum(PickEmMode),
   againstTheSpread: z.boolean().describe('Whether picks are scored against each game\'s spread.'),
+  rankedTopN: z.number().int().min(1).nullable().describe('A ranked pick\'em\'s top N (#2165): each week counts only the games with a team ranked this or better in its poll. Null: every game counts.'),
   weeks: z.array(PickEmLeaderboardWeekDtoSchema).describe('The contest\'s weeks in its week order.'),
   entries: z.array(PickEmLeaderboardEntryDtoSchema).describe('The entries that submitted at least one week, best first.'),
 }).describe('A pick\'em contest\'s season leaderboard: the season total, each week\'s points and places, and the weekly winners.');
@@ -299,6 +309,7 @@ export const SurvivorLeaderboardResponseSchema = z.object({
 }).describe('A survivor contest\'s leaderboard: who is still in, and when each entry went out.');
 export type SurvivorLeaderboardResponse = z.infer<typeof SurvivorLeaderboardResponseSchema>;
 
+registerSchema('GamePicksSlateDto', GamePicksSlateDtoSchema);
 registerSchema('SaveGamePicksRequest', SaveGamePicksRequestSchema);
 registerSchema('SurvivorLeaderboardResponse', SurvivorLeaderboardResponseSchema);
 registerSchema('PickEmLeaderboardResponse', PickEmLeaderboardResponseSchema);

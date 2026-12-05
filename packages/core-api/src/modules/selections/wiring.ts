@@ -22,6 +22,7 @@ import {
   PrismaContestEntryStandingRepository,
   PrismaSquadMembershipRepository,
   PrismaSquaresRepository,
+  PrismaPollRankReader,
 } from '../../adapters';
 import { ContestEntryPickService } from '../contest-entry-picks';
 import { createContestService } from '../contests/wiring';
@@ -87,6 +88,7 @@ export function createPredictionService(
     participants: new PrismaParticipantRepository(prisma),
     predictions: new PrismaContestEntryRoundMatchPredictionRepository(prisma),
     seats: new PrismaBracketSeatRepository(prisma),
+    polls: new PrismaPollRankReader(prisma),
     ...(options.email && options.appBaseUrl !== undefined && {
       receipts: createEntryReceipts(prisma, { email: options.email, appBaseUrl: options.appBaseUrl, logger }),
     }),

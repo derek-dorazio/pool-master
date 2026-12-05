@@ -1,0 +1,18 @@
+import type { PollRankReader } from '@poolmaster/shared/db';
+import type { SeasonSlotPoll } from '@poolmaster/shared/domain';
+
+/**
+ * A week's stored polls as a ranked pick'em reads them (#2165), held in the test: `polls` for the
+ * events asked about, and each league's poll size in `counts`. No poll and no poll size by default,
+ * as every league but one with a weekly poll has.
+ */
+export function pollRanksOf(polls: readonly SeasonSlotPoll[] = [], counts: Readonly<Record<string, number>> = {}): PollRankReader {
+  return {
+    findPollRankCounts: async (ids) => new Map(Object.entries(counts).filter(([id]) => ids.includes(id))),
+    findPollRankCountOfSeason: async () => null,
+    findForEvents: async () => [...polls],
+  };
+}
+
+/** No league sends a poll, and no week has one (#2165): every pick'em picks every game. */
+export const NO_POLLS: PollRankReader = pollRanksOf();

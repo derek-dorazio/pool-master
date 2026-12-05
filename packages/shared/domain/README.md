@@ -36,6 +36,7 @@ are covered by the `sports/` row, not one row each.
 | Slot status from its matches, event status from its slots | `slot-status.ts` | `seasonSlotStatusOf`, `sportEventStatusOfSlots` |
 | Season competition status from its real slots, Season phase status from its competitions, a competition's champion from its FINAL | `season-competition-status.ts` | `seasonCompetitionStatusOf`, `seasonPhaseStatusOf`, `seasonChampionOf` |
 | A slot's tiebreaker game | `slot-tiebreaker.ts` | `chooseSlotTiebreakerGame` |
+| A ranked pick'em's slate: the week's games with a team ranked top N in the week's stored poll, and each side's rank | `ranked-slate.ts` | `rankedSlate`, `pollRankOf`, `isPollOverdue` (the poll-missing lead, read by the sync's POLL_MISSING and the tiebreaker's wait); the poll is `SportLeagueSeasonCompetitionSlotPollRank` rows, read through `PollRankReader` |
 | A contest tiebreaker: whether a guess is taken, the actual value, the distance and tie order, the guess as words | `contest-scoring.ts` | `tiebreakerGuessIssue`, `tiebreakerActual`, `winningScoreToPar`, `tiebreakerDistance`, `rankSortedStandings`, `formatTiebreakerGuess`; the kind and range are `ContestScoringTiebreaker` rows |
 | Event lifecycle transitions | `sport-event-lifecycle.ts` | `isDeclaredSportEventTransition` |
 | Release ready checks and the auto-release window | `release-checks.ts` | `releaseCheckHoldOf`, `isWithinAutoReleaseWindow` |

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ReactElement } from 'react';
 import {
   PickEmMode,
@@ -6,6 +7,7 @@ import {
   describeBracketRules,
   formatDollars,
   describePickEmMode,
+  describeRankedTopN,
   describeSurvivorRules,
   formatPickEmModeName,
 } from '@poolmaster/shared/domain';
@@ -178,14 +180,21 @@ const PICK_EM_MODES = Object.values(PickEmMode);
 
 const SURVIVOR_REUSE_TEAMS_HINT = 'Each entry starts again once it has picked every team. It matters only when the contest has more weeks than the league has teams.';
 
-/** The pick'em inputs (#716): straight up or ranked by confidence. Against the spread is the template's scoring (#2018). */
+/**
+ * The pick'em inputs (#716): straight up or ranked by confidence, and on a league whose feed sends
+ * a weekly poll, whether each week picks only its ranked games (#2165), up to the API's bound.
+ * Against the spread is the template's scoring (#2018).
+ */
 function PickEmRulesInputs({
+  limits,
   onChange,
   values,
 }: {
+  limits: ContestRulesLimitsDto | null;
   onChange: (next: Partial<ContestRulesValues>) => void;
   values: ContestRulesValues;
 }) {
+  const rankedTopNMax = limits?.rankedTopNMax ?? null;
   return (
     <div className="space-y-4">
       <FormField helperText={describePickEmMode(values.pickEmMode)} label="Mode">
@@ -205,6 +214,38 @@ function PickEmRulesInputs({
           value={values.pickEmMode}
         />
       </FormField>
+      {rankedTopNMax !== null && (
+        <Text as="div" className="space-y-3">
+          <label className="flex items-center gap-3">
+            <Checkbox
+              aria-describedby="contest-pick-em-ranked-hint"
+              checked={values.pickEmRanked}
+              data-testid="contest-pick-em-ranked"
+              onChange={(event) => onChange({
+                pickEmRanked: event.target.checked,
+                // Checked with nothing typed yet, it starts at the whole poll.
+                ...(event.target.checked && values.pickEmRankedTopN === '' && { pickEmRankedTopN: String(rankedTopNMax) }),
+              })}
+            />
+            <Text as="span" tone="default" weight="medium">{displayString('page.contests.rankedGamesOnly')}</Text>
+          </label>
+          <Text as="p" id="contest-pick-em-ranked-hint" size="inherit" tone="muted">
+            {describeRankedTopN(values.pickEmRanked ? Number(values.pickEmRankedTopN) || rankedTopNMax : rankedTopNMax)}
+          </Text>
+          {values.pickEmRanked && (
+            <FormField label={displayString('page.contests.rankedInTheTop')}>
+              <Input
+                data-testid="contest-pick-em-ranked-top-n"
+                max={rankedTopNMax}
+                min={1}
+                onChange={(event) => onChange({ pickEmRankedTopN: event.target.value })}
+                type="number"
+                value={values.pickEmRankedTopN}
+              />
+            </FormField>
+          )}
+        </Text>
+      )}
     </div>
   );
 }
@@ -245,8 +286,8 @@ const RULES_INPUTS: Record<EditableContestType, (props: RulesInputsProps) => Rea
   [ContestType.RANDOM_DRAW]: ({ bounds, onChange, participant, values }: RulesInputsProps) => (
     <RandomDrawRulesInputs limits={bounds.limits} onChange={onChange} participant={participant} values={values} />
   ),
-  [ContestType.PICK_EM]: ({ onChange, values }: RulesInputsProps) => (
-    <PickEmRulesInputs onChange={onChange} values={values} />
+  [ContestType.PICK_EM]: ({ bounds, onChange, values }: RulesInputsProps) => (
+    <PickEmRulesInputs limits={bounds.limits} onChange={onChange} values={values} />
   ),
   [ContestType.BRACKET]: () => <BracketRulesInputs />,
   [ContestType.SURVIVOR]: ({ bounds, onChange, values }: RulesInputsProps) => {

@@ -52,6 +52,7 @@ function game(matchNumber: number, kickoff: string, away: Team, home: Team, over
     seedGroupName: null,
     sides: awayAtHomeSides(away, home),
     locked: false,
+    inSlate: true,
     revealed: false,
     pick: null,
     ...overrides,
@@ -96,6 +97,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     contestType: 'PICK_EM',
     mode: 'STRAIGHT_UP',
     againstTheSpread: false,
+    slate: null,
     survivor: null,
     voidedPicks: [],
     status: 'DRAFT',
@@ -194,6 +196,7 @@ export function pickEmLeaderboardFixture(overrides: Partial<PickEmLeaderboardRes
     contestId: 'contest-1',
     mode: 'STRAIGHT_UP',
     againstTheSpread: false,
+    rankedTopN: null,
     weeks: [
       {
         contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', name: 'Week 1', startDate: WEEK_1_START, status: 'COMPLETED',

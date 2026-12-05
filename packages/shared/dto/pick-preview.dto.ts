@@ -13,7 +13,7 @@ import {
 } from '../domain/contest-rules';
 import { GamePickBasis, PickEmMode, ContestType } from '../domain/enums';
 import { SelectionBudgetLineupSummaryDtoSchema, SelectionGroupDtoSchema } from './selections.dto';
-import { GamePickDtoSchema, GamePickGameDtoSchema, GamePickWriteSchema } from './predictions.dto';
+import { GamePickDtoSchema, GamePickGameDtoSchema, GamePickWriteSchema, GamePicksSlateDtoSchema } from './predictions.dto';
 
 /** The most trial picks one preview read takes: a budget roster's ceiling is well under it. */
 export const PICK_PREVIEW_PICKS_MAX = 200;
@@ -84,6 +84,7 @@ export const GamePickPreviewResponseSchema = z.object({
   contestType: z.enum([ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR]),
   mode: z.enum(PickEmMode).nullable().describe('A pick\'em setup\'s mode; null in a bracket or survivor setup.'),
   againstTheSpread: z.boolean().describe('Whether picks would be scored against each game\'s spread. Only a pick\'em setup can be.'),
+  slate: GamePicksSlateDtoSchema.nullable().describe('A ranked pick\'em setup\'s slate (#2165) on the event\'s week as it stands; null for every other setup. A trial pick outside it is dropped.'),
   pickedCount: z.number().int().describe('How many games hold a trial pick that stands.'),
   gameCount: z.number().int(),
   tiebreakerMatchId: z.uuid().nullable().describe('The game an entry\'s tiebreaker would guess the total points of: a bracket\'s final, a pick\'em week\'s last game. Null where there is none.'),

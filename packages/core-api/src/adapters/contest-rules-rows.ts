@@ -16,7 +16,7 @@ export const RULES_CONFIGURATION_INCLUDE = {
   tierPicks: { select: { picksPerTier: true, countedScores: true } },
   budgetPick: { select: { rosterSize: true, countedScores: true } },
   randomDraw: { select: { picksPerEntry: true, countedScores: true } },
-  pickEm: { select: { mode: true } },
+  pickEm: { select: { mode: true, rankedTopN: true } },
   survivor: { select: { lives: true, teamReuse: true } },
   squares: { select: { maxSquaresPerEntry: true } },
 } as const satisfies Prisma.ContestRulesConfigurationInclude;
@@ -28,7 +28,7 @@ export interface RulesConfigurationRow {
   tierPicks: { picksPerTier: number; countedScores: number } | null;
   budgetPick: { rosterSize: number; countedScores: number } | null;
   randomDraw: { picksPerEntry: number; countedScores: number } | null;
-  pickEm: { mode: PickEmMode } | null;
+  pickEm: { mode: PickEmMode; rankedTopN: number | null } | null;
   survivor: { lives: number; teamReuse: SurvivorTeamReuse } | null;
   squares: { maxSquaresPerEntry: number } | null;
 }
@@ -55,8 +55,10 @@ export function toContestRules(row: RulesConfigurationRow): ContestRules {
       const draw = row.randomDraw ?? missing();
       return { contestType: row.contestType, picksPerEntry: draw.picksPerEntry, countedScores: draw.countedScores };
     }
-    case ContestType.PICK_EM:
-      return { contestType: row.contestType, mode: (row.pickEm ?? missing()).mode };
+    case ContestType.PICK_EM: {
+      const pickEm = row.pickEm ?? missing();
+      return { contestType: row.contestType, mode: pickEm.mode, rankedTopN: pickEm.rankedTopN };
+    }
     case ContestType.SURVIVOR: {
       const survivor = row.survivor ?? missing();
       return {
@@ -87,7 +89,7 @@ function settingsCreate(rules: ContestRules): Omit<Prisma.ContestRulesConfigurat
     case ContestType.RANDOM_DRAW:
       return { randomDraw: { create: { picksPerEntry: rules.picksPerEntry, countedScores: rules.countedScores } } };
     case ContestType.PICK_EM:
-      return { pickEm: { create: { mode: rules.mode } } };
+      return { pickEm: { create: { mode: rules.mode, rankedTopN: rules.rankedTopN ?? null } } };
     case ContestType.SURVIVOR: {
       if (rules.lives === undefined || rules.reuseTeamsOnceAllUsed === undefined) {
         throw new Error('Survivor rules are stored with their lives and team reuse set (storedContestRules)');

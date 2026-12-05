@@ -46,6 +46,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
     contestType: ContestType.PICK_EM,
     mode: PickEmMode.STRAIGHT_UP,
     againstTheSpread: false,
+    slate: null,
     pickedCount: withPick ? 1 : 0,
     gameCount: 1,
     tiebreakerMatchId: GAME,
@@ -53,10 +54,11 @@ function gamesPreview(withPick: boolean): GamesPreview {
       match: legacyMatch({ id: GAME, matchNumber: 1, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, isNeutralSite: false, homeSpread: null }),
       kickoff: KICKOFF,
       sides: [
-        { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: team(AWAY), predictedTeam: team(AWAY), predictedFedSeat: null, spread: null },
-        { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: team(HOME), predictedTeam: team(HOME), predictedFedSeat: null, spread: null },
+        { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: team(AWAY), predictedTeam: team(AWAY), predictedFedSeat: null, spread: null, pollRank: null },
+        { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: team(HOME), predictedTeam: team(HOME), predictedFedSeat: null, spread: null, pollRank: null },
       ],
       locked: false,
+      inSlate: true,
       pick: withPick ? { sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null } : null,
     }],
   };

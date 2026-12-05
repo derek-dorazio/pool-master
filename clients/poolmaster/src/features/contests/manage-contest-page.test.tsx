@@ -1059,6 +1059,7 @@ describe('Commissioner tools › Contests › one pick\'em contest › Edit', ()
       body: {
         contestType: 'PICK_EM',
         mode: 'STRAIGHT_UP',
+        rankedTopN: null,
         maxEntriesPerSquad: 1,
         scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 3, pickBasis: 'AGAINST_THE_SPREAD' } },
       },

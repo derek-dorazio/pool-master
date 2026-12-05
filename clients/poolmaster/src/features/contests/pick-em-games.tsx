@@ -5,6 +5,7 @@ import {
   Chip,
   formatDateTimeDisplay,
   FormField,
+  Notice,
   Select,
   Text,
   useDisplayPreferences,
@@ -14,7 +15,7 @@ import { EmptyPickSlot } from './empty-pick-slot';
 import { EventScheduleChip } from './event-schedule-chip';
 import { GameCard } from './game-card';
 import { PickedLine, PickOption } from './pick-option';
-import { confidenceOptions, gameTeams, isSurvivorWeek, teamUsedInWeek, teamSpread, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
+import { confidenceOptions, gameTeams, isSurvivorWeek, teamPollRank, teamUsedInWeek, teamSpread, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
 
 /**
  * How a pick stands against its game. A survivor pick reads its week as the API decides it
@@ -27,10 +28,19 @@ function pickOutcome(gamePicks: PickEmWeek, pick: NonNullable<PickEmGame['pick']
     : outcome;
 }
 
-/** The team's name, with its spread beside it when the pool is scored against the spread (#720). */
+/**
+ * The team's name, with its poll rank before it in a ranked pick'em (#2165), and its spread beside
+ * it when the pool is scored against the spread (#720).
+ */
 function TeamName({ game, spread, team }: { game: PickEmGame; spread: string | null; team: PickEmTeam }) {
+  const pollRank = teamPollRank(game, team);
   return (
     <span className="flex min-w-0 items-baseline gap-2">
+      {pollRank === null ? null : (
+        <Text className="shrink-0" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-rank-${team.sportEventParticipantId}`} variant="caption">
+          {displayString('page.contests.pollRank', { rank: pollRank })}
+        </Text>
+      )}
       <span className="truncate">{team.name}</span>
       {spread === null ? null : (
         <Text className="shrink-0 tabular-nums" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-spread-${team.sportEventParticipantId}`} variant="caption">
@@ -110,7 +120,8 @@ function PickEmGameCard({
   weekName: (weekNumber: number) => string;
 }) {
   const displayPreferences = useDisplayPreferences();
-  const choosable = canChange && !game.locked;
+  // A game outside a ranked pick'em's slate takes no pick and counts for nothing (#2165).
+  const choosable = canChange && !game.locked && game.inSlate;
   // Another entry's pick stays hidden until the game kicks off.
   const isHidden = !gamePicks.ownEntry && !game.revealed;
   const pickedId = game.pick?.sportEventParticipantId ?? null;
@@ -124,6 +135,9 @@ function PickEmGameCard({
         <>
           <EventScheduleChip status={game.status} testId={`pick-em-game-${game.roundNumber}-${game.matchNumber}-schedule`} />
           {isTiebreakerGame ? <Chip tone="info">Tiebreaker game</Chip> : null}
+          {!game.inSlate && gamePicks.slate?.setAt != null ? (
+            <Chip data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-not-in-slate`} tone="neutral">{displayString('page.contests.notInSlate', { topN: gamePicks.slate.rankedTopN })}</Chip>
+          ) : null}
           {game.locked ? (
             <span className="inline-flex items-center gap-1" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-locked`}>
               <Lock aria-hidden size={13} />
@@ -167,7 +181,7 @@ function PickEmGameCard({
           This pick is shown at kickoff.
         </Text>
       ) : null}
-      {gamePicks.mode === PickEmMode.CONFIDENCE && !isHidden ? (
+      {gamePicks.mode === PickEmMode.CONFIDENCE && !isHidden && game.inSlate ? (
         <ConfidenceValue canChange={choosable} game={game} gamePicks={gamePicks} isBusy={isBusy} onChange={onConfidence} />
       ) : null}
       {/* While the game can be picked, its tiebreaker is typed in the Name and submit card (#1769). */}
@@ -211,7 +225,19 @@ export function PickEmGames({
   if (games.length === 0) {
     return <Text as="p" data-testid="pick-em-no-games" variant="meta">This week has no games to pick.</Text>;
   }
+  const { slate } = gamePicks;
   return (
+    <>
+    {slate !== null && slate.setAt === null ? (
+      <Notice className="mb-3" data-testid="pick-em-slate-waiting" tone="info">
+        {displayString('page.contests.slateWaiting', { topN: slate.rankedTopN })}
+      </Notice>
+    ) : null}
+    {slate !== null && slate.setAt !== null ? (
+      <Text as="p" className="mb-3" data-testid="pick-em-slate-set" variant="meta">
+        {displayString('page.contests.slateSet', { count: gamePicks.gameCount, topN: slate.rankedTopN })}
+      </Text>
+    ) : null}
     <ul className="grid gap-3 lg:grid-cols-2" data-testid="pick-em-games">
       {games.map((game) => (
         <PickEmGameCard
@@ -226,5 +252,6 @@ export function PickEmGames({
         />
       ))}
     </ul>
+    </>
   );
 }

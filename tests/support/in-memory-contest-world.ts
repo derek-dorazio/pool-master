@@ -12,6 +12,7 @@
  * Scaffolding only: no assertions and no test-specific data here.
  */
 import { NO_BRACKET_SEATS } from './no-bracket-seats';
+import { NO_POLLS } from './poll-ranks';
 import { sportEventSlots, sportPlay } from './sport-play';
 import type {
   ContestConfigurationRepository,
@@ -1038,6 +1039,7 @@ export class InMemoryContestWorld {
       picks: this.pickRepo(),
       predictions: { findByEntriesAndEvent: async () => [], findByEntriesAndEvents: async () => [] },
       seats: NO_BRACKET_SEATS,
+      polls: NO_POLLS,
       expansions: {
         findHighestBands: async (contestIds) => new Map(contestIds.flatMap((contestId) => {
           const bands = this.contestExpansions.get(contestId) ?? [];

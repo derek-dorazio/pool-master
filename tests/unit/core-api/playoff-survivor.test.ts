@@ -14,6 +14,7 @@
  * picks T2: out in round 1.
  */
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
+import { NO_POLLS } from '../../support/poll-ranks';
 import { homeAwayOf, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
@@ -134,6 +135,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
   const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
   const predictions = new PredictionService({
     seats: NO_BRACKET_SEATS,
+    polls: NO_POLLS,
     domainEvents: testDomainEvents(),
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),

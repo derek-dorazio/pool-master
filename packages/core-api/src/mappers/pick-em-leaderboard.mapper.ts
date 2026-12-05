@@ -64,6 +64,8 @@ export interface PickEmLeaderboardModel {
   currentWeekId: string | null;
   mode: PickEmMode;
   againstTheSpread: boolean;
+  /** A ranked pick'em's top N (#2165); null counts every game. */
+  rankedTopN: number | null;
   weeks: PickEmLeaderboardWeekRow[];
   entries: PickEmLeaderboardEntryRow[];
 }
@@ -92,6 +94,7 @@ export function toPickEmLeaderboardResponse(model: PickEmLeaderboardModel): Pick
     currentWeekId: model.currentWeekId,
     mode: model.mode,
     againstTheSpread: model.againstTheSpread,
+    rankedTopN: model.rankedTopN,
     weeks: model.weeks.map((week) => ({
       ...week,
       startDate: week.startDate.toISOString(),

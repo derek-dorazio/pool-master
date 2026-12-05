@@ -111,6 +111,12 @@ export const CONTEST_SCORING_DEFINITION_NOT_ALLOWED = 'CONTEST_SCORING_DEFINITIO
 export const CONTEST_SPREAD_NOT_OFFERED = 'CONTEST_SPREAD_NOT_OFFERED';
 
 /**
+ * Error code for a ranked pick'em top N the contest's league cannot take (#2165): its feed sends no
+ * weekly poll, or the poll ranks fewer teams.
+ */
+export const PICK_EM_RANKED_TOP_N_UNAVAILABLE = 'PICK_EM_RANKED_TOP_N_UNAVAILABLE';
+
+/**
  * Error code for a configuration edit on a contest that is no longer DRAFT (#117). Opening a
  * contest to its league locks its configuration for good: members enter against those rules.
  */
@@ -237,6 +243,7 @@ const ContestRulesLimitsDtoSchema = registerSchema('ContestRulesLimitsDto', z.ob
   maxSquaresPerEntryMax: z.number().int().min(1).describe('The most boxes one squares entry may claim: the whole grid (SquaresContestRules.maxSquaresPerEntry).'),
   livesMax: z.number().int().min(1).describe('The most lives a survivor entry may have (SurvivorContestRules.lives); the form offers 1 up to this.'),
   livesDefault: z.number().int().min(1).describe('The lives a survivor entry has when the rules leave them out.'),
+  rankedTopNMax: z.number().int().min(1).nullable().describe("The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered."),
 }).describe('The bounds and defaults of the rules a commissioner sets (#2107), the same ones the API checks the rules against.'));
 export type ContestRulesLimitsDto = z.infer<typeof ContestRulesLimitsDtoSchema>;
 

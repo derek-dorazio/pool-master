@@ -27,6 +27,7 @@ import {
   PrismaSquadRepository,
   PrismaSquaresRepository,
   PrismaUserRepository,
+  PrismaPollRankReader,
 } from '../../adapters';
 import type { EmailService } from '../email';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
@@ -43,13 +44,14 @@ import { BackgroundJobQueue } from '../background-jobs';
 import type { DomainEvents } from '../domain-events';
 import { currentJobStart } from '../../core/job-start';
 
-/** The bracket, pick'em and survivor reads, plus the batched match read the season leaderboards take (#762). */
+/** The bracket, pick'em (with a ranked pick'em's polls, #2165) and survivor reads, plus the batched match read the season leaderboards take (#762). */
 function createContestLeaderboardReadDeps(
   prisma: PrismaClient,
 ): BracketStandingsReadDeps & {
   eventParticipants: EventFieldReads;
   matches: PrismaSportEventRoundMatchRepository;
   predictions: PrismaContestEntryRoundMatchPredictionRepository;
+  polls: PrismaPollRankReader;
 } {
   return {
     eventParticipants: createEventFieldReader(prisma),
@@ -60,6 +62,7 @@ function createContestLeaderboardReadDeps(
     predictions: new PrismaContestEntryRoundMatchPredictionRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     seats: new PrismaBracketSeatRepository(prisma),
+    polls: new PrismaPollRankReader(prisma),
   };
 }
 
