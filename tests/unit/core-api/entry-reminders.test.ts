@@ -12,6 +12,7 @@ import {
   MatchSide,
   MatchStatus,
   ContestType,
+  EmailSubjectKind,
   SlotKind,
   SportEventStatus,
   type Contest,
@@ -183,6 +184,11 @@ describe('EntryReminders.queueDue', () => {
     return outbox.rows.map((row) => row.recipientUserId ?? '').sort();
   }
 
+  /** What each recorded email is about, in the order recorded. */
+  function abouts() {
+    return outbox.rows.map((row) => outbox.abouts.get(row.id));
+  }
+
   it('reminds every active member of an open contest with nothing submitted, entered or not, and nobody who submitted, with the contest card and the entries so far', async () => {
     const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
     // The in-memory sport leagues are named by their ids.
@@ -222,9 +228,9 @@ describe('EntryReminders.queueDue', () => {
 
     await service.queueDue(before(CLOSES_AT, 24, 1));
     await service.queueDue(before(CLOSES_AT, 3, 1));
-    expect(outbox.rows.map((row) => row.idempotencyKey)).toEqual(
-      [48, 24, 3].map((hours) => `CONTEST_ENTRY_REMINDER:${[...world.contests.keys()][0]}:${event.id}:${String(hours)}h:${nora.user.id}`),
-    );
+    expect(remindedUserIds()).toEqual([nora.user.id, nora.user.id, nora.user.id]);
+    expect(abouts()).toEqual([48, 24, 3].map((hoursBefore) =>
+      ({ kind: EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, contestId: [...world.contests.keys()][0], sportEventId: event.id, hoursBefore })));
   });
 
   it('logs at info only the sweep that queues a reminder, not the later sweeps in its grace hour', async () => {
@@ -308,7 +314,7 @@ describe('EntryReminders.queueDue', () => {
 
     expect(remindedUserIds()).toEqual([drafting.user.id]);
     expect(outbox.rows[0]?.subject).toContain('Week 7 picks are open');
-    expect(outbox.rows[0]?.idempotencyKey).toContain(`${contest.id}:${expectDefined(world.entrySlotIdsOfContest(contest.id).at(1))}:opened`);
+    expect(abouts()).toEqual([{ kind: EmailSubjectKind.CONTEST_SLOT_OPENED, contestId: contest.id, contestSeasonSlotId: expectDefined(world.entrySlotIdsOfContest(contest.id).at(1)) }]);
   });
 
   it('sends no opened notice for a week whose first reminder is already due, which tells of it instead', async () => {
@@ -319,7 +325,7 @@ describe('EntryReminders.queueDue', () => {
     await reminders().queueDue(before(CLOSES_AT, 48, 1));
 
     expect(outbox.rows).toHaveLength(1);
-    expect(outbox.rows[0]?.idempotencyKey).toContain(':48h');
+    expect(abouts()).toEqual([expect.objectContaining({ kind: EmailSubjectKind.CONTEST_SLOT_COUNTDOWN, hoursBefore: 48 })]);
   });
 
   it('sends no opened notice for a contest\'s first week, which the new contest email told of, nor for a later week while it is still being picked', async () => {
@@ -361,7 +367,7 @@ describe('EntryReminders.queueDue', () => {
     await reminders().queueDue(now);
 
     expect(remindedUserIds()).toEqual([nora.user.id]);
-    expect(outbox.rows[0]?.idempotencyKey).toContain(settled.id);
+    expect(abouts()).toEqual([expect.objectContaining({ contestId: settled.id })]);
   });
 
   it('leaves out drawn contests and contests not yet open', async () => {
@@ -635,11 +641,7 @@ describe('EntryReminders.queueDue', () => {
       await reminders().queueDue(before(CLOSES_AT, hours, 1));
     }
 
-    expect(outbox.rows.map((row) => row.idempotencyKey)).toEqual([
-      expect.stringContaining(':48h:'),
-      expect.stringContaining(':24h:'),
-      expect.stringContaining(':3h:'),
-    ]);
+    expect(abouts().map((about) => about !== undefined && 'hoursBefore' in about ? about.hoursBefore : null)).toEqual([48, 24, 3]);
     expect(world.reminderChecks.get(contest.id)).toBeNull();
   });
 
@@ -725,7 +727,7 @@ describe('EntryReminders.queueDue', () => {
     const config = { ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), entryReminderHours: [72] };
 
     await reminders(config).queueDue(before(CLOSES_AT, 72, 1));
-    expect(outbox.rows.map((row) => row.idempotencyKey)).toEqual([expect.stringContaining(':72h:')]);
+    expect(abouts()).toEqual([expect.objectContaining({ hoursBefore: 72 })]);
 
     await reminders(config).queueDue(before(CLOSES_AT, 48, 1));
     expect(outbox.rows).toHaveLength(1);

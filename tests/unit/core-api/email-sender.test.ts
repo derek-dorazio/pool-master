@@ -37,7 +37,6 @@ function queued(index: number, overrides: Partial<QueuedRecord> = {}): QueuedRec
     recipientEmail: `member${String(index)}@gmail.com`,
     leagueId: 'league-1',
     about: NO_EMAIL_SUBJECT,
-    idempotencyKey: `LEAGUE_JOIN_SUCCESS:invite-1:user-${String(index)}`,
     fromName: 'Office League',
     fromAddress: 'office24@qa.example.com',
     status: 'QUEUED',
@@ -53,7 +52,6 @@ function queued(index: number, overrides: Partial<QueuedRecord> = {}): QueuedRec
 const RESET = {
   templateKey: 'PASSWORD_RESET' as const,
   leagueId: undefined,
-  idempotencyKey: 'PASSWORD_RESET:reset-1:user-1',
   fromName: 'Primetime Commissioner',
   fromAddress: 'noreply@qa.example.com',
 };
@@ -120,8 +118,8 @@ describe('email sender', () => {
     const time = clock();
     const outbox = inMemoryEmailMessages(time.now);
     const reset = { templateKey: 'PASSWORD_RESET' as const, leagueId: undefined, fromName: 'Primetime Commissioner', fromAddress: 'noreply@qa.example.com' };
-    await outbox.record(queued(1, { ...reset, idempotencyKey: 'PASSWORD_RESET:reset-1:user-1' }));
-    await outbox.record(queued(2, { ...reset, idempotencyKey: 'PASSWORD_RESET:reset-2:user-2' }));
+    await outbox.record(queued(1, { ...reset }));
+    await outbox.record(queued(2, { ...reset }));
     await outbox.record(queued(3));
     const { transport } = recordingTransport((message) => (
       message.to === 'member2@gmail.com' ? new MailDeliveryError('SES email submission failed', 'ses', new Error('Message rejected')) : undefined
@@ -170,7 +168,7 @@ describe('email sender', () => {
     const time = clock();
     const outbox = inMemoryEmailMessages(time.now);
     await outbox.record(queued(1));
-    await outbox.record(queued(2, { templateKey: 'LEAGUE_MEMBER_INVITE', idempotencyKey: 'LEAGUE_MEMBER_INVITE:invite-2:user-2' }));
+    await outbox.record(queued(2, { templateKey: 'LEAGUE_MEMBER_INVITE' }));
     const { transport, sent } = recordingTransport();
     const templates = { ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }).templates, LEAGUE_JOIN_SUCCESS: false };
 
@@ -185,7 +183,7 @@ describe('email sender', () => {
     const time = clock();
     const outbox = inMemoryEmailMessages(time.now);
     await outbox.record(queued(1));
-    await outbox.record(queued(2, { recipientEmail: 'tester@poolmaster.dev', idempotencyKey: 'LEAGUE_JOIN_SUCCESS:invite-1:user-2' }));
+    await outbox.record(queued(2, { recipientEmail: 'tester@poolmaster.dev' }));
     const { transport, sent } = recordingTransport();
 
     await sender({ outbox, transport, time, config: { allowedRecipients: ['@poolmaster.dev'] } }).drain();

@@ -17,7 +17,6 @@ async function sentEmail(outbox: InMemoryEmailMessages, to = 'member@gmail.com')
     recipientEmail: to,
     invitationId: 'invite-1',
     about: NO_EMAIL_SUBJECT,
-    idempotencyKey: `LEAGUE_MEMBER_INVITE:invite-1:${to}`,
     fromName: 'Office League',
     fromAddress: 'office24@qa.example.com',
     subject: 'Casey invited you',

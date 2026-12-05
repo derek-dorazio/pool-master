@@ -137,7 +137,6 @@ describe('email service: what it queues', () => {
     expect(again.id).toBe(first.id);
     expect(outbox.rows).toHaveLength(1);
     expect(outbox.rows[0]).toMatchObject({ subjectKind: EmailSubjectKind.LEAGUE_INVITATION_CODE, recipientKey: 'member@gmail.com' });
-    expect(outbox.rows[0].idempotencyKey).toBeUndefined();
     expect(onQueued).toHaveBeenCalledTimes(1);
   });
 

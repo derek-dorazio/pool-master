@@ -35,6 +35,7 @@ import {
   type User,
   ContestEventChangeKind,
 } from '@poolmaster/shared/domain';
+import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { areEventPicksOpen } from '../contests/entry-window';
 import type { SlotTiebreakerGameChange } from '../domain-events/domain-event';
@@ -58,8 +59,6 @@ import { describeEventFormat, shareSummaryReads, summarizeContest, type ContestS
 import { activeLeagueMembers, activeLeagueMembersWithRoles, commissionersAndEntrants, isCommissionerOrEntrant, type LeagueMemberDeps } from './league-members';
 import {
   contestEventChangedEmailsJob,
-  contestReopenedAbout,
-  sportEventChangeAbout,
   tiebreakerGameChangedEmailsJob,
   type ContestEventChangedEmailsJobPayload,
   type ContestReopenedEmailsJobPayload,
@@ -127,6 +126,26 @@ export interface SportEventChangedNotice {
 
 /** Only an open or live contest hears about its events: a finished one is done, and a draft one's commissioners aren't told. */
 const TOLD_OF_EVENT_CHANGES = [ContestStatus.OPEN, ContestStatus.ACTIVE];
+
+/**
+ * What a contest's event-changed email is about (#2418): a move from the start the change left to
+ * the start the email tells (the event's as the job reads it, which the events sync compares with
+ * its start, #1735), a cancellation at its start, or a slot's new tiebreaker game.
+ */
+function eventChangeSubject(
+  contestId: string,
+  sportEvent: Pick<SportEvent, 'id' | 'startDate'>,
+  change: ContestEventChangedEmailsJobPayload['change'],
+): EmailSubjectByTemplate['CONTEST_EVENT_CHANGED'] {
+  switch (change.kind) {
+    case ContestEventChangeKind.RESCHEDULED:
+      return { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId, sportEventId: sportEvent.id, previousStart: new Date(change.previousStart), startsAt: sportEvent.startDate };
+    case ContestEventChangeKind.CANCELLED:
+      return { kind: EmailSubjectKind.CONTEST_EVENT_START, contestId, sportEventId: sportEvent.id, startsAt: new Date(change.startsAt) };
+    case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED:
+      return { kind: EmailSubjectKind.CONTEST_TIEBREAKER_GAME, contestId, seasonSlotId: change.seasonSlotId, sportEventRoundMatchGameId: change.tiebreakerGameId };
+  }
+}
 
 export class ContestNotices implements ContestOpenedNotice, SportEventChangedNotice {
   constructor(private readonly deps: ContestNoticeDeps) {}
@@ -336,20 +355,13 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       return 0;
     }
     const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportLeague?.name ?? '');
-    const about = sportEventChangeAbout(sportEvent.id, change);
+    const about = eventChangeSubject(contest.id, sportEvent, change);
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     const recipients = members.filter(({ user, role }) => told.recipient(user.id, role)).map(({ user }) => user);
     return this.queueEach('CONTEST_EVENT_CHANGED', recipients, (user) => ({
       to: emailRecipientOf(user),
-      about: `${contest.id}:${about}`,
+      about,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-      // A move records the start the email tells, the event's as the job reads it (#1735).
-      refs: {
-        contestId: contest.id,
-        eventChange: change.kind === ContestEventChangeKind.RESCHEDULED
-          ? { sportEventId: sportEvent.id, kind: change.kind, startsAt: sportEvent.startDate }
-          : { sportEventId: sportEvent.id, kind: change.kind },
-      },
       data: { userName: formatPersonName(user), leagueName: league.name, contestName: contest.name, event, change: told.change, contestUrl },
     }));
   }
@@ -407,13 +419,12 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     }
     const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportLeague.name);
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
-    const about = contestReopenedAbout(reopen);
+    const about = { kind: EmailSubjectKind.CONTEST_EVENT_START, contestId: contest.id, sportEventId: sportEvent.id, startsAt: new Date(reopen.startsAt) } as const;
     const closesAt = new Date(reopen.startsAt);
     return this.queueEach('CONTEST_REOPENED', await activeLeagueMembers(this.deps, league.id), (user) => ({
       to: emailRecipientOf(user),
       about,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-      refs: { contestId: contest.id },
       data: { userName: formatPersonName(user), leagueName: league.name, contestName: contest.name, event, closesAt, contestUrl },
     }));
   }

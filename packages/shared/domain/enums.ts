@@ -3053,6 +3053,18 @@ export const EmailSubjectKind = {
   ENTRY: 'ENTRY',
   /** An entry's picks for one event, as submitted at one moment. */
   ENTRY_SUBMISSION: 'ENTRY_SUBMISSION',
+  CONTEST_ROUND: 'CONTEST_ROUND',
+  CONTEST_EVENT_RESCHEDULED: 'CONTEST_EVENT_RESCHEDULED',
+  CONTEST_EVENT_START: 'CONTEST_EVENT_START',
+  CONTEST_TIEBREAKER_GAME: 'CONTEST_TIEBREAKER_GAME',
+  CONTEST_SLOT_COUNTDOWN: 'CONTEST_SLOT_COUNTDOWN',
+  CONTEST_EVENT_COUNTDOWN: 'CONTEST_EVENT_COUNTDOWN',
+  CONTEST_SLOT_OPENED: 'CONTEST_SLOT_OPENED',
+  LEAGUE_SLOT_SET: 'LEAGUE_SLOT_SET',
+  LEAGUE_DAY: 'LEAGUE_DAY',
+  LEAGUE_MEMBERSHIP: 'LEAGUE_MEMBERSHIP',
+  LEAGUE_PLAN_RENEWAL: 'LEAGUE_PLAN_RENEWAL',
+  EVENT_COUNTDOWN: 'EVENT_COUNTDOWN',
 } as const;
 export type EmailSubjectKind = (typeof EmailSubjectKind)[keyof typeof EmailSubjectKind];
 /** The order the values are declared in. */
@@ -3071,6 +3083,18 @@ export const EmailSubjectKindOrder = explicitOrder<EmailSubjectKind>({
   [EmailSubjectKind.CONTEST_RESETTLE]: 11,
   [EmailSubjectKind.ENTRY]: 12,
   [EmailSubjectKind.ENTRY_SUBMISSION]: 13,
+  [EmailSubjectKind.CONTEST_ROUND]: 14,
+  [EmailSubjectKind.CONTEST_EVENT_RESCHEDULED]: 15,
+  [EmailSubjectKind.CONTEST_EVENT_START]: 16,
+  [EmailSubjectKind.CONTEST_TIEBREAKER_GAME]: 17,
+  [EmailSubjectKind.CONTEST_SLOT_COUNTDOWN]: 18,
+  [EmailSubjectKind.CONTEST_EVENT_COUNTDOWN]: 19,
+  [EmailSubjectKind.CONTEST_SLOT_OPENED]: 20,
+  [EmailSubjectKind.LEAGUE_SLOT_SET]: 21,
+  [EmailSubjectKind.LEAGUE_DAY]: 22,
+  [EmailSubjectKind.LEAGUE_MEMBERSHIP]: 23,
+  [EmailSubjectKind.LEAGUE_PLAN_RENEWAL]: 24,
+  [EmailSubjectKind.EVENT_COUNTDOWN]: 25,
 });
 
 /** Why an address is on the email suppression list. */

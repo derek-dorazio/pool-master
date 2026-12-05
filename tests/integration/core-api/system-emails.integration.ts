@@ -12,13 +12,17 @@ import {
   SystemEmailResendResponseSchema,
   type SystemEmailDto,
 } from '@poolmaster/shared/dto';
-import { EmailMessageStatus, EmailSkipReason, type EmailTemplateKey } from '@poolmaster/shared/domain';
+import { EmailMessageStatus, EmailSkipReason, EmailSubjectKind, type EmailSubject, type EmailTemplateKey } from '@poolmaster/shared/domain';
+import { PrismaEmailMessageRepository } from '../../../packages/core-api/src/adapters';
+import { contestOnEvents } from '../../support/contest-rows';
+import { freshEventEdition } from '../../support/event-edition';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
 import {
   cleanupTestData,
   createTestUser,
   deliverQueuedIntegrationEmail,
   getApp,
+  getAppPrisma,
   getPrisma,
   getSentMail,
   setupIntegrationTests,
@@ -29,39 +33,75 @@ import {
 type TestUser = Awaited<ReturnType<typeof createTestUser>>;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-/** Every row this file seeds starts its idempotency key so, and is deleted after. */
-const SEED_PREFIX = 'system-emails-integration:';
 
 let rootAdmin: TestUser;
+/** The league, event and contest every seeded email is about; its emails are deleted after. */
+let seeded: { leagueId: string; sportEventId: string; contestId: string };
 
 beforeAll(async () => {
   await setupIntegrationTests();
   rootAdmin = await createTestUser({ firstName: 'Notify', lastName: 'Admin', isRootAdmin: true });
+  const prisma = getPrisma();
+  const suffix = randomUUID().slice(0, 8).toUpperCase();
+  const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `SYSEM${suffix}`, name: `System Email League ${suffix}` } });
+  const event = await prisma.sportEvent.create({
+    data: { ...(await freshEventEdition(prisma)), name: `System Email Open ${suffix}`, startDate: new Date('2026-06-04T12:00:00.000Z'), status: 'SCHEDULED' },
+  });
+  const contest = await prisma.contest.create({
+    data: { leagueId: league.id, ...(await contestOnEvents(prisma, [event.id])), name: `System Email Contest ${suffix}`, status: 'OPEN', contestType: 'TIERED' },
+  });
+  seeded = { leagueId: league.id, sportEventId: event.id, contestId: contest.id };
 });
 afterAll(async () => {
-  await getPrisma().emailMessage.deleteMany({ where: { idempotencyKey: { startsWith: SEED_PREFIX } } });
+  await getPrisma().emailMessage.deleteMany({ where: { leagueId: seeded.leagueId } });
   await cleanupTestData();
   await teardownIntegrationTests();
 });
 
-/** One email as the sender leaves it: `status` at `sentAt`, its content kept unless `cleared`. */
+/** What a seeded email of `templateKey` is about: the file's contest, its event or its league. */
+type SeededTemplateKey = Extract<EmailTemplateKey, 'CONTEST_RESULTS' | 'CONTEST_OPENED' | 'CONTEST_STARTED_SUMMARY' | 'CONTEST_STANDINGS' | 'CONTEST_ENTRY_REMINDER' | 'LEAGUE_PLAN_PREVIEW_ENDING'>;
+
+function seededAbout(templateKey: SeededTemplateKey): EmailSubject {
+  const { leagueId, sportEventId, contestId } = seeded;
+  switch (templateKey) {
+    case 'CONTEST_RESULTS':
+    case 'CONTEST_OPENED':
+      return { kind: EmailSubjectKind.CONTEST, contestId };
+    case 'CONTEST_STARTED_SUMMARY':
+    case 'CONTEST_STANDINGS':
+      return { kind: EmailSubjectKind.CONTEST_EVENT, contestId, sportEventId };
+    case 'CONTEST_ENTRY_REMINDER':
+      return { kind: EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, contestId, sportEventId, hoursBefore: 24 };
+    case 'LEAGUE_PLAN_PREVIEW_ENDING':
+      return { kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, leagueId, renewsAt: new Date('2027-01-01T00:00:00.000Z'), reminderDays: 7 };
+  }
+}
+
+/**
+ * One email as the sender leaves it: `status` at `sentAt`, its content kept unless `cleared`.
+ * Each goes to an address of its own unless one is named, so no two are the same email.
+ */
 async function seedSent(
-  templateKey: EmailTemplateKey,
+  templateKey: SeededTemplateKey,
   sentAt: Date,
   options: { status?: EmailMessageStatus; cleared?: boolean; recipientEmail?: string; label?: string } = {},
 ): Promise<string> {
   const label = options.label ?? randomUUID();
   const skipped = options.status === EmailMessageStatus.SKIPPED;
   const cleared = skipped || options.cleared === true;
-  const row = await getPrisma().emailMessage.create({
+  const { message } = await new PrismaEmailMessageRepository(getAppPrisma()).record({
+    templateKey,
+    about: seededAbout(templateKey),
+    leagueId: seeded.leagueId,
+    recipientEmail: options.recipientEmail ?? `member-${label}@integration.test`,
+    fromName: 'Office League',
+    fromAddress: 'office24@integration.test',
+    status: 'SKIPPED',
+    skipReason: 'EMAIL_DISABLED',
+  });
+  const row = await getPrisma().emailMessage.update({
+    where: { id: message.id },
     data: {
-      templateKey,
-      recipientEmail: options.recipientEmail ?? 'member@integration.test',
-      subjectKind: 'NONE',
-      recipientKey: options.recipientEmail ?? 'member@integration.test',
-      idempotencyKey: `${SEED_PREFIX}${label}`,
-      fromName: 'Office League',
-      fromAddress: 'office24@integration.test',
       subject: cleared ? null : `Subject ${label}`,
       textBody: cleared ? null : `Text ${label}`,
       htmlBody: cleared ? null : `<html><body><p>HTML ${label}</p></body></html>`,
