@@ -268,7 +268,7 @@ async function windowedTournament() {
   return { event, externalId, rowOf, match };
 }
 
-/** The 2026 World Cup's three group matchday windows, as migration 20271219000900 sets them. */
+/** The 2026 World Cup's three group matchday windows, as migration 20271219001100 sets them. */
 const WINDOWS = [
   { startsAt: new Date('2026-06-11T10:00:00Z'), endsAt: new Date('2026-06-18T10:00:00Z') },
   { startsAt: new Date('2026-06-18T10:00:00Z'), endsAt: new Date('2026-06-24T10:00:00Z') },
