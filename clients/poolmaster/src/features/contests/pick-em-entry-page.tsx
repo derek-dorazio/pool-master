@@ -51,7 +51,7 @@ import {
   type PickEmTeam,
 } from './pick-em-week';
 import { useContestEntryQuery } from './use-contest-entries';
-import { gameEntryFinish, SUBMIT_CLOSED } from './game-entry-finish';
+import { gameEntryFinish, submitClosed } from './game-entry-finish';
 import { useEntryName } from './use-entry-name';
 import { useGamePicks } from './use-game-picks';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
@@ -212,7 +212,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   const hint = weekSubmitHint(
     { ...gamePicks, tiebreakerValue: typedTiebreaker ?? gamePicks.tiebreakerValue },
     { tiebreakerOpen: tiebreakerGameOpen },
-  ) ?? (canSubmit ? null : SUBMIT_CLOSED);
+  ) ?? (canSubmit ? null : submitClosed());
   const nameEditable = gamePicks.ownEntry && canRenameEntries(contest);
 
   return (

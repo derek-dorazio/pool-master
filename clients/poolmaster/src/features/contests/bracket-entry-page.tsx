@@ -22,7 +22,7 @@ import { useContestLeagueCode } from './use-contest-league';
 import { contestEventStart, contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
 import { canRenameEntries } from './contest-status';
 import { useContestEntryQuery } from './use-contest-entries';
-import { gameEntryFinish, SUBMIT_CLOSED } from './game-entry-finish';
+import { gameEntryFinish, submitClosed } from './game-entry-finish';
 import { useEntryName } from './use-entry-name';
 import { useGamePicks } from './use-game-picks';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
@@ -109,7 +109,7 @@ export function BracketEntryPage({ contest }: { contest: ContestDto }) {
   const hint = stillToPick > 0
     ? displayString('page.contests.bracketPickEvery', { match: match.one, n: stillToPick })
     : gamePicks.tiebreaker !== null && (typedTiebreaker ?? gamePicks.tiebreakerValue) === null ? displayString('page.contests.bracketEnterTiebreaker')
-    : canSubmit ? null : SUBMIT_CLOSED;
+    : canSubmit ? null : submitClosed();
   const nameEditable = gamePicks.ownEntry && canRenameEntries(contest);
   const status = picksHidden ? null : gamePicks.status;
 

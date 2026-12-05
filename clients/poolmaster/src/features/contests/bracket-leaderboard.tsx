@@ -7,7 +7,7 @@ import { Button, TeamLine } from '@/features/shared/ui';
 import { BracketEntryDialog, type BracketBoardRow } from './bracket-entry-dialog';
 import { formatPoints } from './bracket-layout';
 import { contestScoreUnit } from './contest-sport';
-import { SETTLED_NOTE, entryColumn, isMySquadsEntry, placeColumn, totalColumn } from './leaderboard-columns';
+import { settledNote, entryColumn, isMySquadsEntry, placeColumn, totalColumn } from './leaderboard-columns';
 import { LeaderboardFrame, ScoreboardGrid, YourBestNote } from './leaderboard-kit';
 import { CONTEST_TYPE_ICONS } from './contest-type-icons';
 import { useLeaderboardFallback } from './use-leaderboard-fallback';
@@ -156,7 +156,7 @@ export function BracketLeaderboard({ contest }: { contest: ContestDto }) {
         </>
       )}
       // A cancelled event's note stands in for the settled one: nothing was scored to freeze.
-      settledNote={board.eventCancelled ? null : SETTLED_NOTE}
+      settledNote={board.eventCancelled ? null : settledNote()}
     >
       <ScoreboardGrid
         trailing={<YourBestNote entries={board.entries} mySquadId={mySquadId} points={(entry) => entry.points} testId="bracket-leaderboard-my-best" />}

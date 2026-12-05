@@ -194,7 +194,7 @@ export function parseContestRules(
       return parseRandomDrawRules(values, bounds.limits, participant);
     // A Clutch Card picks players by tier, as a tiered contest picks its field (#2030).
     case ContestType.CLUTCH_CARD:
-      return parseTieredRules(values, bounds.tieredRosterChoices, CLUTCH_CARD_PICK, ContestType.CLUTCH_CARD);
+      return parseTieredRules(values, bounds.tieredRosterChoices, clutchCardPick(), ContestType.CLUTCH_CARD);
     case ContestType.PICK_EM:
       return parsePickEmRules(values);
     case ContestType.BRACKET:
@@ -207,7 +207,9 @@ export function parseContestRules(
 }
 
 /** What a Clutch Card picks (#2030): players, whatever the sport calls its competitors. */
-export const CLUTCH_CARD_PICK: SportNoun = { one: displayString('word.player', { count: 1 }), many: displayString('word.player', { count: 2 }) };
+export function clutchCardPick(): SportNoun {
+  return { one: displayString('word.player', { count: 1 }), many: displayString('word.player', { count: 2 }) };
+}
 
 /** "Golfers per entry", "Horses per entry": the roster-size field's label, in the sport's words. */
 export function perEntryLabel(participant: SportNoun) {

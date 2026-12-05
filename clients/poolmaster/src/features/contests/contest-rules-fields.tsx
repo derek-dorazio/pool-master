@@ -19,7 +19,7 @@ import {
   type ContestRulesBounds,
   type ContestRulesValues,
   type EditableContestType,
-  CLUTCH_CARD_PICK,
+  clutchCardPick,
 } from './contest-rules-form';
 
 function TieredRulesInputs({
@@ -236,7 +236,7 @@ const RULES_INPUTS: Record<EditableContestType, (props: RulesInputsProps) => Rea
     <TieredRulesInputs choices={bounds.tieredRosterChoices} onChange={onChange} participant={participant} tierCount={tierCount} values={values} />
   ),
   [ContestType.CLUTCH_CARD]: ({ bounds, onChange, tierCount, values }: RulesInputsProps) => (
-    <TieredRulesInputs choices={bounds.tieredRosterChoices} onChange={onChange} participant={CLUTCH_CARD_PICK} tierCount={tierCount} values={values} />
+    <TieredRulesInputs choices={bounds.tieredRosterChoices} onChange={onChange} participant={clutchCardPick()} tierCount={tierCount} values={values} />
   ),
   [ContestType.BUDGET_PICK]: ({ bounds, onChange, participant, salaryCap, values }: RulesInputsProps) => (
     <BudgetRulesInputs limits={bounds.limits} onChange={onChange} participant={participant} salaryCap={salaryCap} values={values} />

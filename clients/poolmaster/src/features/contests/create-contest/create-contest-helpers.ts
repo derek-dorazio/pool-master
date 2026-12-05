@@ -97,12 +97,12 @@ export function isCreatableContestType(contestType: ContestType): contestType is
 export const createContestFormSchema = z.object({
   ...CONTEST_RULES_FORM_SHAPE,
   ...SCORING_SETTINGS_FORM_SHAPE,
-  contestName: z.string().trim().min(1, displayString('page.contests.createNameRequired')),
+  contestName: z.string().trim().min(1, { error: () => displayString('page.contests.createNameRequired') }),
   selectedTemplateId: z.string(),
   contestType: z.enum(creatableContestTypes),
   /** The sport the commissioner chose; null until they choose one, when the first sport on offer stands. */
   sport: z.enum(Sport).nullable(),
-  sportEventId: z.string().min(1, displayString('page.contests.createChooseEvent')),
+  sportEventId: z.string().min(1, { error: () => displayString('page.contests.createChooseEvent') }),
   /** The game a squares contest is played on (#711); empty for every other format. */
   sportEventRoundMatchGameId: z.string(),
   /** The Season slot the chosen offering starts at (#2020), when its setup can start at more than one; empty for the first. */

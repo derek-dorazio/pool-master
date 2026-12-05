@@ -11,7 +11,9 @@ import { Text, cn } from '@/features/shared/ui';
 /** The columns every contest leaderboard shares (#1277), each test id under the board's prefix. */
 
 /** What a board says once its contest settles, unless it has words of its own. */
-export const SETTLED_NOTE = displayString('page.contests.lbSettledNote');
+export function settledNote(): string {
+  return displayString('page.contests.lbSettledNote');
+}
 
 /** A board row: one entry, placed, and the squad it belongs to where the board names one. */
 export type BoardRow = Pick<ContestEntryStandingDto, 'displayPosition' | 'entryId' | 'entryName'>

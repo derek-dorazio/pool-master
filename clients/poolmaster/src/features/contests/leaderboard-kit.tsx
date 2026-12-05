@@ -9,7 +9,7 @@ import { ContestPageFrame } from './contest-header';
 import { ContestStatusBadge } from './contest-status-badge';
 import { describeFinalStandings, type FinalRow } from './final-standings';
 import { contestSchedule } from './use-contest-schedule';
-import { SETTLED_NOTE, type BoardRow } from './leaderboard-columns';
+import { settledNote as defaultSettledNote, type BoardRow } from './leaderboard-columns';
 import { MyEntriesToggle } from './my-entries-toggle';
 import { useLinkedEntry } from './use-linked-entry';
 import { narrowToMyEntries, useMyEntriesFilter } from './use-my-entries-filter';
@@ -109,7 +109,7 @@ export function LeaderboardFrame({
   isUnscored = false,
   leagueCode,
   notes,
-  settledNote = SETTLED_NOTE,
+  settledNote = defaultSettledNote(),
   summary,
 }: {
   children: ReactNode;
@@ -121,7 +121,7 @@ export function LeaderboardFrame({
   leagueCode: string;
   /** The board's own lines under the title, such as the viewer's best place. */
   notes?: ReactNode;
-  /** The settled words: `SETTLED_NOTE` unless the board has words of its own, or null where a note of its own stands instead. */
+  /** The settled words: `defaultSettledNote()` unless the board has words of its own, or null where a note of its own stands instead. */
   settledNote?: ReactNode;
   summary?: ReactNode;
 }) {

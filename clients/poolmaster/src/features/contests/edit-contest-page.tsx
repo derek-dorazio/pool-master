@@ -56,7 +56,7 @@ import {
 const editContestFormSchema = z.object({
   ...CONTEST_RULES_FORM_SHAPE,
   ...SCORING_SETTINGS_FORM_SHAPE,
-  contestName: z.string().trim().min(1, displayString('page.contests.editNameRequired')),
+  contestName: z.string().trim().min(1, { error: () => displayString('page.contests.editNameRequired') }),
 });
 
 type EditContestFormValues = z.infer<typeof editContestFormSchema>;
