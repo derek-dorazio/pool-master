@@ -50,7 +50,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
   }
 
   async readCalendarInput(leagueId: string, now: Date): Promise<ChampionshipCalendarInput> {
-    const counted = { leagueId, NOT: neverOpeningDraft(now) };
+    const counted = { leagueId, NOT: neverOpeningDraft(now, leagueId) };
     // The years come grouped, so finished contests are never read row by row; only the year's
     // unfinished contests are, which settle away.
     const [seasons, unfinished, closedRows, currentSeasons] = await Promise.all([
@@ -110,7 +110,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
   }
 
   async readYearState({ leagueId, championshipYear }: LeagueChampionshipYearKey, now: Date): Promise<ChampionshipYearState> {
-    const counted = { leagueId, championshipYear, NOT: neverOpeningDraft(now) };
+    const counted = { leagueId, championshipYear, NOT: neverOpeningDraft(now, leagueId) };
     const contests = await this.prisma.contest.findMany({
       where: counted,
       select: { status: true, sportLeagueSeason: { select: { sportLeagueId: true } } },
