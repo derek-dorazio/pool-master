@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { ContestStatus } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import type { ContestDto } from '@/lib/api';
@@ -31,16 +32,16 @@ export function ManageContestsRowActions({
   const actions: RowAction[] = isNotOpen
     ? isLeagueActive
       ? [
-          { label: 'Open to league', onSelect: () => setDialog('open'), testId: `${testPrefix}-open` },
-          { label: 'Delete', onSelect: () => setDialog('delete'), testId: `${testPrefix}-delete`, tone: 'danger' },
+          { label: displayString('page.contests.openToLeague'), onSelect: () => setDialog('open'), testId: `${testPrefix}-open` },
+          { label: displayString('page.contests.manageRowDelete'), onSelect: () => setDialog('delete'), testId: `${testPrefix}-delete`, tone: 'danger' },
         ]
       : []
-    : [{ label: 'View as members see it', testId: `${testPrefix}-view`, to: buildLeagueContestPath(leagueCode, contest.id) }];
+    : [{ label: displayString('page.contests.manageRowView'), testId: `${testPrefix}-view`, to: buildLeagueContestPath(leagueCode, contest.id) }];
   const setDialogOpen = (which: Exclude<RowDialog, null>) => (open: boolean) => setDialog(open ? which : null);
 
   return (
     <>
-      <RowActionsMenu actions={actions} label={`Actions for ${contest.name}`} testId={testPrefix} />
+      <RowActionsMenu actions={actions} label={displayString('page.contests.manageRowActions', { contest: contest.name })} testId={testPrefix} />
       {isNotOpen ? (
         <>
           <OpenContestFromListDialog

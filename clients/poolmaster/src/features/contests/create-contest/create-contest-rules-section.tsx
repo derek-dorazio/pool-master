@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { type Sport, sportVocabulary } from '@poolmaster/shared/domain';
 import type { ReactElement } from 'react';
 import { FormSection, InlineError } from '@/features/shared/ui';
@@ -43,10 +44,10 @@ export function CreateContestRulesSection({
 }) {
   return (
     <FormSection
-      help="Starts from the preset you chose. Changing any rule makes the contest Custom."
+      help={displayString('page.contests.createRulesHelp')}
       step={3}
       testId="create-contest-rules"
-      title="Rules"
+      title={displayString('page.contests.createRulesTitle')}
     >
       <ContestRulesFields
         bounds={bounds}

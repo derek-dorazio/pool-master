@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ContestType } from '@poolmaster/shared/domain';
 import { FormatIllustration } from '@/features/contest-types/illustrations';
 import { SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
@@ -24,10 +25,10 @@ export function MemberPreview({
   /** The contest's format, whose picture leads the row and follows a change of format. */
   contestType: ContestType;
 }) {
-  const shownName = name.trim() || 'Untitled contest';
+  const shownName = name.trim() || displayString('page.contests.previewUntitled');
   const namesEvent = shownName.toLowerCase().includes(eventName.trim().toLowerCase());
   return (
-    <SectionCard testId="contest-members-will-see" title="Members will see">
+    <SectionCard testId="contest-members-will-see" title={displayString('page.contests.previewMembersWillSee')}>
       <SectionRows>
         <SectionRow
           facts={namesEvent ? undefined : <span data-testid="contest-members-will-see-event">{eventName}</span>}

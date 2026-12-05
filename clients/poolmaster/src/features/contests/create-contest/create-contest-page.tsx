@@ -1,4 +1,4 @@
-import { eventNameLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
 import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { CreateContestRequest } from '@poolmaster/shared/dto';
@@ -71,19 +71,19 @@ export function CreateContestPage() {
   const createMutation = useInvalidatingMutation({
     mutationFn: async (submitted: CreateContestFormValues) => {
       if (!league?.id) {
-        throw new Error('League detail is still loading.');
+        throw new Error(displayString('page.contests.createLeagueLoading'));
       }
       const event = selectableEvents.find((candidate) => candidate.id === submitted.sportEventId);
       if (!event) {
-        throw new Error('Choose a contest-ready event for the contest.');
+        throw new Error(displayString('page.contests.createChooseReadyEvent'));
       }
       if (!submitted.selectedTemplateId) {
-        throw new Error('Choose a setup to start from.');
+        throw new Error(displayString('page.contests.createChooseSetup'));
       }
       const template = draft.templatesQuery.data?.find((candidate) => candidate.id === submitted.selectedTemplateId);
       const offering = draft.selectedOffering;
       if (template === undefined || offering === null) {
-        throw new Error('Choose a setup to start from.');
+        throw new Error(displayString('page.contests.createChooseSetup'));
       }
       const parsed = parseContestRules(
         submitted,
@@ -159,7 +159,7 @@ export function CreateContestPage() {
   if (templatesQuery.isError) {
     return (
       <ErrorState
-        body="We couldn't load this contest's setup."
+        body={displayString('page.contests.createLoadFailed')}
         onRetry={() => void templatesQuery.refetch()}
         testId="create-contest-page-error"
       />
@@ -172,7 +172,7 @@ export function CreateContestPage() {
     ?? (createMutation.isError
       ? extractErrorMessage(createMutation.error, {
         context: 'contestSetup',
-        fallback: 'We could not create that contest. Please try again.',
+        fallback: displayString('page.contests.createFailed'),
       })
       : null);
   // A rule or scoring changed by hand edits the chosen setup's rules: every contest is made from a
@@ -182,7 +182,7 @@ export function CreateContestPage() {
   return (
     <FormPage
       cancelTo={buildLeagueAdminContestsPath(league.leagueCode)}
-      help="Only commissioners see it until you open it to the league."
+      help={displayString('page.contests.createHiddenHelp')}
       errorMessage={errorMessage}
       extraAction={(
         <PickPreviewAction
@@ -213,14 +213,14 @@ export function CreateContestPage() {
           createMutation.mutate(submitted);
         })(submitEvent);
       }}
-      pendingLabel="Creating..."
+      pendingLabel={displayString('page.contests.createCreating')}
       preview={selectedEvent && draft.memberRules !== null ? (
         <MemberPreview eventName={eventNameLabel(selectedEvent)} name={values.contestName} rules={draft.memberRules} contestType={values.contestType} />
       ) : null}
-      submitLabel="Create contest"
+      submitLabel={displayString('page.contests.createSubmit')}
       submitTestId="create-contest-submit"
       testId="create-contest-page"
-      title="Create contest"
+      title={displayString('page.contests.createSubmit')}
     >
       <CreateContestEventSection
         contestEvents={draft.contestEvents}

@@ -91,7 +91,7 @@ function describeOwnEntry(entry: ContestEntryDto, currentSlot: ContestCoveredSlo
 }
 
 function formatPickCount(count: number) {
-  return count === 1 ? '1 pick' : `${String(count)} picks`;
+  return displayString('page.contests.listPicks', { count });
 }
 
 /** The entry's picks in the event the page shows: a multi-event contest's entry holds each event's. */

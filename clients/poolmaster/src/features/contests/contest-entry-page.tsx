@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Navigate, useParams } from 'react-router';
 import { ContestType } from '@poolmaster/shared/domain';
 import { buildLeagueContestEntryLinkPath } from '@/features/leagues/league-routing';
@@ -21,7 +22,7 @@ export function ContestEntryPage() {
   const { contestId = '', entryId = '', leagueCode = '' } = useParams<{ contestId: string; entryId: string; leagueCode: string }>();
   const contestQuery = useContestQuery(contestId);
   if (contestQuery.isLoading) {
-    return <LoadingState body="Loading contest entry..." />;
+    return <LoadingState body={displayString('page.contests.entryLoading')} />;
   }
   if (contestQuery.data && isContestPickingOver(contestQuery.data)) {
     return <Navigate replace to={buildLeagueContestEntryLinkPath(leagueCode, contestId, entryId)} />;

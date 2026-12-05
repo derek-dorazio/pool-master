@@ -6,7 +6,7 @@
  * regional rounds. Everything here is derived from the game-pick read; nothing is stored.
  */
 import { PickOutcome } from '@poolmaster/shared/domain';
-import { enumLabel, roundLabels } from '@poolmaster/shared/display-strings';
+import { enumLabel, roundLabels, displayString } from '@poolmaster/shared/display-strings';
 import type { StatusBadgeProps } from '@/features/shared/ui';
 import type { PickEmGame } from './pick-em-week';
 
@@ -99,7 +99,7 @@ export function buildBracketRounds(games: readonly BracketGame[]): BracketRound[
 export function describeBracketClose(rounds: readonly BracketRound[], eventStart: string): string {
   // poolmaster-allow-position: buildBracketRounds returns rounds sorted by round number
   const first = rounds.at(0);
-  return first && first.roundNumber > 1 ? `the first game of the ${first.label}` : `the ${eventStart}`;
+  return first && first.roundNumber > 1 ? displayString('page.contests.layoutFirstGameOf', { round: first.label }) : displayString('page.contests.layoutThe', { eventStart });
 }
 
 /**
@@ -108,7 +108,7 @@ export function describeBracketClose(rounds: readonly BracketRound[], eventStart
  */
 export function describeOpenSide(round: Pick<BracketRound, 'roundNumber'>, rounds: readonly BracketRound[]): string {
   const previous = rounds.find((candidate) => candidate.roundNumber === round.roundNumber - 1);
-  return previous ? `${previous.label} winner` : 'To be decided';
+  return previous ? displayString('page.contests.layoutWinnerOf', { round: previous.label }) : displayString('page.contests.layoutToBeDecided');
 }
 
 const OUTCOME_TONES: Record<PickOutcome, NonNullable<StatusBadgeProps['tone']>> = {
@@ -124,14 +124,14 @@ export function describePickOutcome(pick: NonNullable<BracketGame['pick']>): { l
     return null;
   }
   const label = pick.outcome === PickOutcome.CORRECT && pick.points !== null
-    ? `${enumLabel('PickOutcome', pick.outcome)} · ${formatPoints(pick.points)}`
+    ? displayString('page.contests.layoutOutcomePoints', { outcome: enumLabel('PickOutcome', pick.outcome), points: formatPoints(pick.points) })
     : enumLabel('PickOutcome', pick.outcome);
   return { label, tone: OUTCOME_TONES[pick.outcome] };
 }
 
 /** "1 pt", "12 pts". */
 export function formatPoints(points: number): string {
-  return `${points} ${points === 1 ? 'pt' : 'pts'}`;
+  return displayString('page.contests.layoutPoints', { count: points });
 }
 
 /** What an entry has scored, once anyone can see it; a dash before. */
@@ -141,6 +141,6 @@ export function formatEntryScore(points: number | null): string {
 
 /** A locked bracket's tiebreaker, under its middle: "Tiebreaker: 148 total points in the final." */
 export function describeBracketTiebreaker(value: number | null, scoreUnit: string): string {
-  return value === null ? 'No tiebreaker was saved.' : `Tiebreaker: ${value} total ${scoreUnit} in the final.`;
+  return value === null ? displayString('page.contests.layoutNoTiebreaker') : displayString('page.contests.layoutTiebreaker', { value, unit: scoreUnit });
 }
 

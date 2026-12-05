@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useState, type ReactNode } from 'react';
 import { openContest } from '@/lib/api';
 import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
@@ -28,7 +29,7 @@ export function OpenContestAction({
         data-testid="contest-open-to-league"
         onClick={() => setIsConfirmOpen(true)}
       >
-        Open to league
+        {displayString('page.contests.openToLeague')}
       </Button>
       <OpenContestDialog
         contestId={contestId}
@@ -87,7 +88,7 @@ export function OpenContestDialog({
         'Opened contest to the league',
       );
       onOpenChange(false);
-      showToast({ title: `${contestName} is open to the league`, tone: 'success' });
+      showToast({ title: displayString('page.contests.openToast', { contest: contestName }), tone: 'success' });
     },
     invalidates: [
       QueryKeys.contests.list({ leagueId }),
@@ -113,15 +114,15 @@ export function OpenContestDialog({
 
   return (
     <ConfirmDialog
-      confirmLabel="Open to league"
+      confirmLabel={displayString('page.contests.openToLeague')}
       confirmTestId="contest-open-confirm"
       error={openContestMutation.isError
         ? extractErrorMessage(openContestMutation.error, {
           context: 'contestSetup',
-          fallback: 'We could not open that contest. Please try again.',
+          fallback: displayString('page.contests.openFailed'),
         })
         : null}
-      description="League members will be able to see this contest and enter it. Its name and settings can't change afterwards, and it can't be deleted or returned to a draft."
+      description={displayString('page.contests.openDescription')}
       isConfirmDisabled={isConfirmDisabled}
       isPending={openContestMutation.isPending}
       onCancel={closeDialog}
@@ -129,9 +130,9 @@ export function OpenContestDialog({
       // Opened from outside the dialog, so the one change it reports is a close (Escape).
       onOpenChange={closeDialog}
       open={open}
-      pendingLabel="Opening..."
+      pendingLabel={displayString('page.contests.openOpening')}
       testId="contest-open-dialog"
-      title="Open this contest to the league?"
+      title={displayString('page.contests.openTitle')}
     >
       {children}
     </ConfirmDialog>

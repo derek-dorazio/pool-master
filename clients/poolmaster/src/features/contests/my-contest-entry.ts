@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { ContestEntryStatus, ContestStatus } from '@poolmaster/shared/domain';
 import type { ContestDto, ContestEntryDto, ContestEntryPlaceDto } from '@/lib/api';
 import {
@@ -12,12 +13,12 @@ import { listedContestStartsAt } from './use-contest-schedule';
 export type MyEntriesState = 'loading' | 'failed' | 'ready';
 
 const ENTRY_STATE_NOTE = {
-  failed: "We couldn't check your entry.",
-  loading: 'Checking your entry...',
+  failed: () => displayString('page.contests.myEntryCheckFailed'),
+  loading: () => displayString('page.contests.myEntryChecking'),
 } as const;
 
 /** The pick screen of one of the viewer's entries: Edit picks once submitted, Finish your picks before. */
-export type EntryEditStep = { label: 'Edit picks' | 'Finish your picks'; to: string };
+export type EntryEditStep = { label: string; to: string };
 
 /**
  * The viewer's next step in one current contest (#1763), as League Home's row offers it:
@@ -61,7 +62,7 @@ export function contestCapacityCount(contest: Pick<ContestDto, 'allEntryCount' |
 function describeEditStep(leagueCode: string, contest: ContestDto, myEntries: readonly ContestEntryDto[]): EntryEditStep {
   // A contest picked slot by slot asks for picks week by week: this is about the current one.
   const isSubmitted = (entry: ContestEntryDto) => entryCurrentSlotStatus(entry, contest) === ContestEntryStatus.SUBMITTED;
-  const label = myEntries.some(isSubmitted) ? 'Edit picks' : 'Finish your picks';
+  const label = myEntries.some(isSubmitted) ? displayString('page.contests.myEntryEditPicks') : displayString('page.contests.myEntryFinishPicks');
   const onlyEntry = myEntries.length === 1 ? myEntries[0] : undefined;
   return {
     label,
@@ -96,11 +97,11 @@ export function describeContestNextStep({
     return { kind: 'none' };
   }
   if (!hasTeam) {
-    return { kind: 'note', note: 'Create your team to enter.' };
+    return { kind: 'note', note: displayString('page.contests.myEntryCreateTeam') };
   }
   // Until the entries are known, offering to make picks could start a second entry.
   if (entriesState !== 'ready') {
-    return { kind: 'note', note: ENTRY_STATE_NOTE[entriesState] };
+    return { kind: 'note', note: ENTRY_STATE_NOTE[entriesState]() };
   }
   const isFull = isContestFull(contest, contestCapacityCount(contest));
   if (myEntries?.length) {

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { ContestStatus } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { ContestDto, ContestEntryPlaceDto } from '@/lib/api';
 import { buildLeagueAdminContestPath, buildLeagueContestPath } from '@/features/leagues/league-routing';
 import {
@@ -10,7 +10,6 @@ import {
   SectionRow,
   SectionRows,
   StatusBadge,
-  formatCount,
   formatNumber,
   formatPlace,
   useDisplayPreferences,
@@ -91,24 +90,24 @@ export function CurrentContestList({
 function renderActions(step: ContestNextStep, contest: ContestDto, leagueCode: string, canExpand: boolean, testId: string) {
   switch (step.kind) {
     case 'start':
-      return <StartEntryButton contestId={contest.id} label="Make your picks" leagueCode={leagueCode} size="sm" testId={`${testId}-make-picks`} />;
+      return <StartEntryButton contestId={contest.id} label={displayString('page.contests.currentMakePicks')} leagueCode={leagueCode} size="sm" testId={`${testId}-make-picks`} />;
     case 'entered':
       return (
         <>
           <LinkButton data-testid={`${testId}-edit-picks`} size="sm" to={step.edit.to}>{step.edit.label}</LinkButton>
           {step.canAddEntry ? (
-            <StartEntryButton contestId={contest.id} label="Add entry" leagueCode={leagueCode} size="sm" testId={`${testId}-add-entry`} variant="secondary" />
+            <StartEntryButton contestId={contest.id} label={displayString('page.contests.currentAddEntry')} leagueCode={leagueCode} size="sm" testId={`${testId}-add-entry`} variant="secondary" />
           ) : null}
         </>
       );
     case 'full':
       return (
         <>
-          <StatusBadge data-testid={`${testId}-full`} tone="neutral">Full</StatusBadge>
+          <StatusBadge data-testid={`${testId}-full`} tone="neutral">{displayString('page.contests.currentFull')}</StatusBadge>
           {/* Members never see expansions or prices; its commissioners can expand it. */}
           {canExpand ? (
             <LinkButton data-testid={`${testId}-expand`} size="sm" to={buildLeagueAdminContestPath(leagueCode, contest.id)} variant="secondary">
-              Expand
+              {displayString('page.contests.currentExpand')}
             </LinkButton>
           ) : null}
         </>
@@ -148,18 +147,18 @@ function ContestStatusLine({
   }
   if (contest.status === ContestStatus.OPEN) {
     if (startsAt && step.kind !== 'none') {
-      parts.push({ key: 'closes', node: <>closes <DateDisplay timeStyle={null} tone="inherit" value={startsAt} /></> });
+      parts.push({ key: 'closes', node: <>{displayString('page.contests.currentCloses')} <DateDisplay timeStyle={null} tone="inherit" value={startsAt} /></> });
     }
-    parts.push({ key: 'entries', node: formatCount(entryCount, 'entry', locale, 'entries') });
+    parts.push({ key: 'entries', node: displayString('page.contests.currentEntries', { count: entryCount, n: formatNumber(entryCount, locale) }) });
   } else if (contest.status === ContestStatus.ACTIVE) {
     parts.push(step.kind === 'standing' && step.place
       ? { key: 'place', node: describePlaceOf(step.place, entryCount, locale) }
-      : { key: 'entries', node: formatCount(entryCount, 'entry', locale, 'entries') });
+      : { key: 'entries', node: displayString('page.contests.currentEntries', { count: entryCount, n: formatNumber(entryCount, locale) }) });
   } else if (startsAt) {
-    parts.push({ key: 'starts', node: <>starts <DateDisplay timeStyle={null} tone="inherit" value={startsAt} /></> });
+    parts.push({ key: 'starts', node: <>{displayString('page.contests.currentStarts')} <DateDisplay timeStyle={null} tone="inherit" value={startsAt} /></> });
   }
   if (myEntryCount > 1) {
-    parts.push({ key: 'mine', node: `Your ${formatNumber(myEntryCount, locale)} entries` });
+    parts.push({ key: 'mine', node: displayString('page.contests.currentYourEntries', { n: formatNumber(myEntryCount, locale) }) });
   }
 
   return (
@@ -176,5 +175,5 @@ function ContestStatusLine({
 
 /** "you're 3rd of 14": the viewer's best entry's place among the contest's entries. */
 function describePlaceOf(place: ContestEntryPlaceDto, entryCount: number, locale: string): string {
-  return `you're ${formatPlace(place)} of ${formatNumber(entryCount, locale)}`;
+  return displayString('page.contests.currentPlaceOf', { place: formatPlace(place), n: formatNumber(entryCount, locale) });
 }

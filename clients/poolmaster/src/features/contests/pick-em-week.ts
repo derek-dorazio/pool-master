@@ -83,7 +83,7 @@ export function firstKickoff(games: readonly PickEmGame[]): string | null {
 export function tiebreakerLabel(gamePicks: Pick<PickEmWeek, 'games' | 'tiebreakerMatchId' | 'tiebreaker'>, scoreUnit: string): string | null {
   // A contest with no tiebreaker asks for no guess (#2018).
   const game = gamePicks.tiebreaker === null ? null : tiebreakerGame(gamePicks);
-  return game ? `Tiebreaker · total ${scoreUnit}, ${describeMatchup(game)}` : null;
+  return game ? displayString('page.contests.weekTiebreakerLabel', { unit: scoreUnit, matchup: describeMatchup(game) }) : null;
 }
 
 /** The game whose total points the week's tiebreaker guesses, or null while the week has none. */
@@ -196,10 +196,10 @@ function confidenceHint(gamePicks: GamePicksResponse): string | null {
   const values = gamePicks.games.flatMap((game) => (game.pick ? [game.pick.confidence] : []));
   const missing = values.filter((value) => value === null).length;
   if (missing > 0) {
-    return `Rank every pick from 1 to ${gamePicks.gameCount}: ${missing} still to rank.`;
+    return displayString('page.contests.weekRankEvery', { total: gamePicks.gameCount, missing });
   }
   if (new Set(values).size < values.length) {
-    return `Use each value from 1 to ${gamePicks.gameCount} once: a value is on more than one pick.`;
+    return displayString('page.contests.weekUseOnce', { total: gamePicks.gameCount });
   }
   return null;
 }
@@ -211,11 +211,11 @@ export function weekSubmitHint(
   { tiebreakerOpen = true }: { tiebreakerOpen?: boolean } = {},
 ): string | null {
   if (isSurvivorWeek(gamePicks)) {
-    return gamePicks.pickedCount === 0 ? 'Pick one team to submit.' : null;
+    return gamePicks.pickedCount === 0 ? displayString('page.contests.weekPickOne') : null;
   }
   const stillToPick = gamePicks.gameCount - gamePicks.pickedCount;
   if (stillToPick > 0) {
-    return `Pick every game to submit: ${stillToPick} still to pick.`;
+    return displayString('page.contests.weekPickEvery', { n: stillToPick });
   }
   if (gamePicks.mode === PickEmMode.CONFIDENCE) {
     const hint = confidenceHint(gamePicks);
@@ -224,7 +224,7 @@ export function weekSubmitHint(
     }
   }
   if (gamePicks.tiebreaker !== null && gamePicks.tiebreakerValue === null && tiebreakerOpen) {
-    return 'Enter your tiebreaker to submit.';
+    return displayString('page.contests.weekEnterTiebreaker');
   }
   return null;
 }

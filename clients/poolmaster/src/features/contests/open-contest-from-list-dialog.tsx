@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import type { ContestDto } from '@/lib/api';
 import { CheckList, ErrorState, LoadingState, refetchFailed } from '@/features/shared/ui';
@@ -44,10 +45,10 @@ export function OpenContestFromListDialog({
       open={open}
     >
       {isLoading ? (
-        <LoadingState body="Checking the contest is ready..." size="plain" testId="contest-open-readiness-loading" />
+        <LoadingState body={displayString('page.contests.openChecking')} size="plain" testId="contest-open-readiness-loading" />
       ) : isError ? (
         <ErrorState
-          body="We couldn't check whether this contest is ready."
+          body={displayString('page.contests.openCheckFailed')}
           onRetry={refetchFailed(eventQuery, managedQuery)}
           size="plain"
           testId="contest-open-readiness-error"

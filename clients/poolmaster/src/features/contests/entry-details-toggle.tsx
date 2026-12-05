@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Button } from '@/features/shared/ui';
 
 /**
@@ -15,7 +16,7 @@ export function EntryDetailsToggle({
 }) {
   return (
     <Button data-testid={testId} onClick={() => onToggle(!allOpen)} size="sm" variant="secondary">
-      {allOpen ? 'Hide all details' : 'Show all details'}
+      {allOpen ? displayString('page.contests.detailsHideAll') : displayString('page.contests.detailsShowAll')}
     </Button>
   );
 }

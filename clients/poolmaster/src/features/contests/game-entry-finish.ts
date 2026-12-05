@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { extractErrorMessage } from '@/lib/errors';
 import type { ContestTiebreakerDto } from '@/lib/api';
 import { parseTiebreakerGuess } from './contest-tiebreaker';
@@ -5,7 +6,7 @@ import type { useEntryName } from './use-entry-name';
 import type { useGamePicks } from './use-game-picks';
 
 /** The card's hint when the server refuses a submit for a reason the page doesn't name, such as its first game having started. */
-export const SUBMIT_CLOSED = 'Submitting is closed.';
+export const SUBMIT_CLOSED = displayString('page.contests.finishSubmitClosed');
 
 type GamePicksWrites = Pick<ReturnType<typeof useGamePicks>, 'saveMutation' | 'submitMutation' | 'tiebreakerDraft'>;
 
@@ -70,7 +71,7 @@ export function gameEntryFinish({
     canSubmit: canSubmit || (savedTiebreaker === null && typedTiebreaker !== null),
     finish,
     finishError: errorMessage(submitMutation.error, submitFallback)
-      ?? (isTiebreakerSave ? errorMessage(saveMutation.error, 'We could not save your tiebreaker. Please try again.') : null)
+      ?? (isTiebreakerSave ? errorMessage(saveMutation.error, displayString('page.contests.finishTiebreakerFailed')) : null)
       ?? (name.rename.isError ? extractErrorMessage(name.rename.error) : null),
     isChanged: name.isChanged || tiebreakerChanged,
     isFinishing: saveMutation.isPending || name.rename.isPending || submitMutation.isPending,

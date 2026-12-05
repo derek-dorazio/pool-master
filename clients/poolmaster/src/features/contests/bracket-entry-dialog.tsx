@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import type { BracketLeaderboardResponse, ContestDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
@@ -17,9 +18,9 @@ function describeBracketStanding(row: BracketBoardRow): string {
   return [
     formatPlace(row),
     formatPoints(row.points),
-    `${row.correctPickCount} right`,
-    `${row.maxPossiblePoints} max`,
-    row.champion ? `Champion: ${row.champion.name}` : null,
+    displayString('page.contests.dialogRight', { n: row.correctPickCount }),
+    displayString('page.contests.dialogMax', { n: row.maxPossiblePoints }),
+    row.champion ? displayString('page.contests.dialogChampion', { team: row.champion.name }) : null,
   ].filter((part) => part !== null).join(' · ');
 }
 
@@ -29,14 +30,14 @@ function EntryBracket({ contest, entryId, isMine, sportEventId }: { contest: Con
   if (picksQuery.isError) {
     return (
       <ErrorState
-        body={extractErrorMessage(picksQuery.error, { fallback: 'We couldn\'t load this bracket.' })}
+        body={extractErrorMessage(picksQuery.error, { fallback: displayString('page.contests.dialogLoadFailed') })}
         onRetry={() => void picksQuery.refetch()}
         testId="bracket-dialog-error"
       />
     );
   }
   if (!picksQuery.data) {
-    return <LoadingState body="Loading bracket..." testId="bracket-dialog-loading" />;
+    return <LoadingState body={displayString('page.contests.bracketLoading')} testId="bracket-dialog-loading" />;
   }
   const { games, tiebreakerValue } = picksQuery.data;
   return (

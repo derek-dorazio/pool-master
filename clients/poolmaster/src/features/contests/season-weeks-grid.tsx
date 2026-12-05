@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -37,7 +38,7 @@ function OpenToggle({ entryName, isOpen, onToggle, testId }: { entryName: string
   return (
     <Button
       aria-expanded={isOpen}
-      aria-label={`Details for ${entryName}`}
+      aria-label={displayString('page.contests.weeksDetailsFor', { entry: entryName })}
       className="-my-1 flex-none"
       data-testid={testId}
       onClick={onToggle}
@@ -143,7 +144,7 @@ export function SeasonWeeksGrid<Row extends BoardRow, Week>({
         <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
           {weekHeading(week)}
           {currentWeek.isLive && currentWeek.id === id ? (
-            <Chip className="px-1.5 py-0" data-testid={`${testIdPrefix}-week-${id}-live`} tone="live">Live</Chip>
+            <Chip className="px-1.5 py-0" data-testid={`${testIdPrefix}-week-${id}-live`} tone="live">{displayString('page.contests.weeksLive')}</Chip>
           ) : null}
         </span>
       ),

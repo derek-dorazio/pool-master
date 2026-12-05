@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { formatTiebreakerGuess } from '@poolmaster/shared/domain';
 import type { ContestTiebreakerDto } from '@/lib/api';
 import type { EntryTiebreakerUi } from './scoring-family-ui/types';
@@ -30,9 +30,9 @@ export function entryTiebreakerUi(tiebreaker: ContestTiebreakerDto | null | unde
   const format = (value: number) => formatTiebreakerGuess(tiebreaker.kind, value);
   return {
     label,
-    placeholder: 'Select your guess',
+    placeholder: displayString('page.contests.tiebreakerSelectGuess'),
     options: Array.from({ length: tiebreaker.max - tiebreaker.min + 1 }, (_, index) => tiebreaker.max - index),
     format,
-    describe: (value) => `${label}: ${format(value)}`,
+    describe: (value) => displayString('page.contests.tiebreakerDescribe', { label, value: format(value) }),
   };
 }

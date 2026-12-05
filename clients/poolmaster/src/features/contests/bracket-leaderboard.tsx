@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import { ContestType, PickOutcome } from '@poolmaster/shared/domain';
 import { useState } from 'react';
@@ -53,12 +54,12 @@ function bracketColumns({
     isMine: isMySquadsEntry(mySquadId),
     leading: (row) => (
       <Button
-        aria-label={`View bracket: ${row.entryName}`}
+        aria-label={displayString('page.contests.boardViewBracketFor', { entry: row.entryName })}
         className="-my-2"
         data-testid={`${TEST_ID}-open-${row.entryId}`}
         onClick={() => onOpen(row)}
         size="xs"
-        title="View bracket"
+        title={displayString('page.contests.boardViewBracket')}
         type="button"
         variant="icon"
       >
@@ -79,7 +80,7 @@ function bracketColumns({
     },
     {
       id: 'champion',
-      header: 'Champion',
+      header: displayString('page.contests.boardChampion'),
       accessorFn: (row) => row.champion?.name ?? '',
       cell: ({ row }) => {
         const { champion, entryId } = row.original;
@@ -95,9 +96,9 @@ function bracketColumns({
         ) : <span data-testid={`${TEST_ID}-champion-${entryId}`}>—</span>;
       },
     },
-    totalColumn(TEST_ID, { header: 'Pts', id: 'points', value: (row) => row.points }),
-    figureColumn('right', 'Right', (row) => row.correctPickCount),
-    figureColumn('max', 'Max', (row) => row.maxPossiblePoints),
+    totalColumn(TEST_ID, { header: displayString('page.contests.boardPts'), id: 'points', value: (row) => row.points }),
+    figureColumn('right', displayString('page.contests.boardRight'), (row) => row.correctPickCount),
+    figureColumn('max', displayString('page.contests.boardMax'), (row) => row.maxPossiblePoints),
   ];
 }
 
@@ -148,7 +149,7 @@ export function BracketLeaderboard({ contest }: { contest: ContestDto }) {
         <>
           {board.finalTotalPoints !== null ? (
             <p data-testid="bracket-leaderboard-final-total">
-              {`The final scored ${board.finalTotalPoints} total ${contestScoreUnit(contest.sport)}: tiebreakers are measured against it.`}
+              {displayString('page.contests.boardFinalTotal', { points: board.finalTotalPoints, unit: contestScoreUnit(contest.sport) })}
             </p>
           ) : null}
           {/* A cancelled event is the contest page's shared schedule notice (#1768). */}
@@ -162,7 +163,7 @@ export function BracketLeaderboard({ contest }: { contest: ContestDto }) {
         columns={bracketColumns({ contestId, leagueCode, leagueId: contest.leagueId, mySquadId, onOpen: (row) => setOpenEntryId(row.entryId) })}
         data={board.entries}
         isMine={isMySquadsEntry(mySquadId)}
-        emptyMessage="No brackets were submitted in this contest."
+        emptyMessage={displayString('page.contests.boardNoBrackets')}
         rowTestIdPrefix="bracket-leaderboard-row"
         tableTestId="bracket-leaderboard-table"
       />

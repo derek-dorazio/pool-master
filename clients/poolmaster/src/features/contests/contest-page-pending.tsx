@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { ErrorState, LoadingState, PendingPage } from '@/features/shared/ui';
 
 /**
@@ -8,8 +9,8 @@ export function ContestPagePending({ isError, onRetry }: { isError: boolean; onR
   return (
     <PendingPage testId="contest-page-pending">
       {isError
-        ? <ErrorState body="We couldn't load this contest." onRetry={onRetry} />
-        : <LoadingState body="Loading contest..." />}
+        ? <ErrorState body={displayString('page.contests.pendingLoadFailed')} onRetry={onRetry} />
+        : <LoadingState body={displayString('page.contests.pendingLoading')} />}
     </PendingPage>
   );
 }

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ReactNode } from 'react';
 import { DateDisplay, SectionRow } from '@/features/shared/ui';
 
@@ -41,11 +42,11 @@ export function ContestRow({
 }) {
   const date = completedAt ? (
     <span data-testid={`${testId}-date`}>
-      Finished <DateDisplay tone="inherit" timeStyle={null} value={completedAt} />
+      {displayString('page.contests.rowFinished')} <DateDisplay tone="inherit" timeStyle={null} value={completedAt} />
     </span>
   ) : startsAt ? (
     <span data-testid={`${testId}-date`}>
-      Starts <DateDisplay tone="inherit" value={startsAt} />
+      {displayString('page.contests.rowStarts')} <DateDisplay tone="inherit" value={startsAt} />
     </span>
   ) : null;
   const facts = date || details ? (

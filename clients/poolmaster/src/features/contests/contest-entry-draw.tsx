@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { pluralize, type SportNoun } from '@poolmaster/shared/domain';
 import type { SelectionStateResponse } from '@/lib/api';
 import { Notice, formatDateTimeDisplay, Text, Tile, useDisplayPreferences } from '@/features/shared/ui';
@@ -30,9 +31,8 @@ export function DrawLineup({ noun, selectionState }: { noun: SportNoun; selectio
 
   if (!drawnAt) {
     return (
-      <Notice data-testid="contest-entry-draw-pending" title="Waiting for the draw">
-        There is nothing to pick in this contest. Once entries are in, the commissioner runs the
-        draw, which deals this entry {pluralize(rosterSize, noun.one, noun.many)} at random and enters it.
+      <Notice data-testid="contest-entry-draw-pending" title={displayString('page.contests.drawWaiting')}>
+        {displayString('page.contests.drawNothingToPick', { picks: pluralize(rosterSize, noun.one, noun.many) })}
       </Notice>
     );
   }
@@ -40,10 +40,10 @@ export function DrawLineup({ noun, selectionState }: { noun: SportNoun; selectio
   return (
     <div className="space-y-3">
       <Text as="p" data-testid="contest-entry-draw-done" variant="meta">
-        {`Dealt by the commissioner’s draw on ${formatDateTimeDisplay(drawnAt, displayPreferences)}. The draw is final.`}
+        {displayString('page.contests.drawDealtOn', { when: formatDateTimeDisplay(drawnAt, displayPreferences) })}
       </Text>
       <Tile padding="none">
-        <ul aria-label={`Dealt ${noun.many}`} className="divide-y divide-border">
+        <ul aria-label={displayString('page.contests.drawDealt', { participants: noun.many })} className="divide-y divide-border">
           {dealtGolfers.map((golfer) => (
             <li className="px-4 py-3" key={golfer.sportEventParticipantId}>
               <ParticipantLine

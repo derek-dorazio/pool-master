@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { SquaresBoardResponse, SquaresBoxDto } from '@/lib/api';
 import {
   BoardBand,
@@ -30,6 +31,12 @@ export type SquaresGridBoard = Pick<
   SquaresBoardResponse,
   'rowTeamName' | 'boxes' | 'gridSize' | 'digits' | 'entries' | 'liveBox' | 'columnTeamName' | 'periods' | 'winners'
 >;
+
+/** A box's label, with how to claim or clear it when the viewer can. */
+function withTap(label: string, tap: 'gridTapClear' | 'gridTapClaim' | null): string {
+  if (tap === 'gridTapClear') return displayString('page.contests.gridTapClear', { label });
+  return tap === 'gridTapClaim' ? displayString('page.contests.gridTapClaim', { label }) : label;
+}
 
 /**
  * The 10x10 squares board (#711, redesigned in #1758): side 2's team across the top and side 1's
@@ -64,8 +71,8 @@ export function SquaresGrid({
   const positions = squaresPositions(board.gridSize);
   // From every entry of the contest, not only those holding a box, so a code never changes as others claim.
   const initials = formatEntryInitials(board.entries.map((entry) => ({ id: entry.contestEntryId, name: entry.entryName })));
-  const homeTeam = board.columnTeamName ?? 'Home team';
-  const awayTeam = board.rowTeamName ?? 'Away team';
+  const homeTeam = board.columnTeamName ?? displayString('page.contests.gridHomeTeam');
+  const awayTeam = board.rowTeamName ?? displayString('page.contests.gridAwayTeam');
   const digit = (digits: readonly number[] | undefined, index: number) => (digits ? String(digits[index]) : '?');
   // The box's numbers once drawn: "Chiefs 7 · Eagles 3", the row side first.
   const numbersOf = (rowIndex: number, columnIndex: number) => (board.digits
@@ -76,7 +83,7 @@ export function SquaresGrid({
     // A linked entry is shown by its boxes, so landing on it scrolls to the board.
     <div className="space-y-1" data-entry-id={linkedEntryId ?? undefined} data-testid="squares-grid">
       <SimpleTable className="table-fixed border-separate border-spacing-0.5" density="compact">
-        <caption className="sr-only">{`${awayTeam} rows, ${homeTeam} columns`}</caption>
+        <caption className="sr-only">{displayString('page.contests.gridCaption', { away: awayTeam, home: homeTeam })}</caption>
         <colgroup>
           <col className="w-5" />
           <col className="w-5 sm:w-7" />
@@ -132,21 +139,21 @@ export function SquaresGrid({
                 const tags = won.map((periodNumber) => squaresMomentTag(periodNumber, board.periods));
                 // Two or more tags take Final's short form ("Q1/F"), so the tag stays inside its box on a phone.
                 const boxTags = won.map((periodNumber) => squaresMomentTag(periodNumber, board.periods, 'short'));
-                const place = `Row ${rowIndex + 1}, column ${columnIndex + 1}`;
-                const facts = [numbers, tags.length > 0 ? `won ${tags.join(', ')}` : null, isNow ? 'winning now' : null]
+                const place = displayString('page.contests.gridPlace', { row: rowIndex + 1, column: columnIndex + 1 });
+                const facts = [numbers, tags.length > 0 ? displayString('page.contests.gridWonPeriods', { periods: tags.join(', ') }) : null, isNow ? displayString('page.contests.gridWinningNow') : null]
                   .filter((part) => part !== null);
                 const peekFacts = [
-                  ...(numbers === null ? [] : [{ label: 'Numbers', value: numbers }]),
-                  ...(tags.length > 0 ? [{ label: 'Won', value: tags.join('/') }] : []),
-                  ...(isNow ? [{ label: 'Now', value: 'Winning this period' }] : []),
+                  ...(numbers === null ? [] : [{ label: displayString('page.contests.gridNumbers'), value: numbers }]),
+                  ...(tags.length > 0 ? [{ label: displayString('page.contests.winnersWon'), value: tags.join('/') }] : []),
+                  ...(isNow ? [{ label: displayString('page.contests.gridNow'), value: displayString('page.contests.gridWinningPeriod') }] : []),
                 ];
                 const label = box
-                  ? `${[`${place}: ${box.entryName}`, ...facts].join(', ')}${action === 'clear' ? '. Tap to clear.' : ''}`
-                  : `${[`${place}: empty`, ...facts].join(', ')}${action === 'claim' ? '. Tap to claim.' : ''}`;
+                  ? withTap([displayString('page.contests.gridBoxHeld', { place, entry: box.entryName }), ...facts].join(', '), action === 'clear' ? 'gridTapClear' : null)
+                  : withTap([displayString('page.contests.gridBoxEmpty', { place }), ...facts].join(', '), action === 'claim' ? 'gridTapClaim' : null);
                 const look = boardCellClassName({ isEmpty: box === null, isMine: isMine || isLinked, isWon: won.length > 0, isNow, isOnLiveLine: isLiveLine });
                 const tag = tags.length > 0
                   ? { label: tags.length > 1 ? boxTags.join('/') : tags[0], tone: 'won' as const }
-                  : isNow ? { label: 'Now', tone: 'now' as const } : undefined;
+                  : isNow ? { label: displayString('page.contests.gridNow'), tone: 'now' as const } : undefined;
                 const content = <BoardCellContent code={box ? initials.get(box.contestEntryId) ?? '' : ''} tag={tag} />;
                 const marks = {
                   'data-linked': isLinked || undefined,

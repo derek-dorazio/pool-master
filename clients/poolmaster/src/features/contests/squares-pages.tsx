@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { describeSquaresRules } from '@poolmaster/shared/domain';
 import type { ContestDto, SquaresBoardResponse } from '@/lib/api';
 import { LeaderboardFrame } from './leaderboard-kit';
@@ -25,7 +26,7 @@ export function SquaresLeaderboard({ contest }: { contest: ContestDto }) {
     <LeaderboardFrame
       contest={contest}
       leagueCode={leagueCode}
-      settledNote="Final result: the winners are frozen at settlement."
+      settledNote={displayString('page.contests.squaresSettledNote')}
       summary={(
         <span data-testid="squares-leaderboard-rules">{squaresRules(boardQuery.data)}</span>
       )}

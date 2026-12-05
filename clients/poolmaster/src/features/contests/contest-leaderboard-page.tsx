@@ -596,5 +596,5 @@ export function ContestLeaderboardPage() {
 
 /** An entry's event as its leaderboard row names it: its name (#2314), or the word for an event the contest no longer lists. */
 function eventLabelOf(event: ContestDto['sportEvents'][number] | undefined): string {
-  return event === undefined ? 'Event' : eventNameLabel(event);
+  return event === undefined ? displayString('page.contests.switcherEvent') : eventNameLabel(event);
 }

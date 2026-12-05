@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { PickEmMode, ContestType, type SportNoun, pluralize } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
 import { z } from 'zod';
@@ -21,7 +22,7 @@ function countOf(count: number, participant: SportNoun) {
 
 /** The error for a count above its bound, or one that is no whole number. */
 function outOfRange(label: string, max: number | undefined) {
-  return max === undefined ? `${label} must be a positive whole number.` : `${label} must be between 1 and ${String(max)}.`;
+  return max === undefined ? displayString('page.contests.rulesWholeNumber', { label }) : displayString('page.contests.rulesBetween', { label, max });
 }
 
 /** The contest types the rules fields can edit: one arm each of the configuration request. */
@@ -81,7 +82,7 @@ function withEntryLimit<T extends object>(values: ContestRulesValues, rules: T):
   }
   const maxEntriesPerSquad = parseWholeNumber(values.maxEntriesPerTeam);
   if (maxEntriesPerSquad === null) {
-    return { configuration: null, error: 'Entries per member must be a positive whole number.' };
+    return { configuration: null, error: displayString('page.contests.rulesWholeNumber', { label: displayString('page.contests.rulesEntriesPerMember') }) };
   }
   return { configuration: { ...rules, maxEntriesPerSquad }, error: null };
 }
@@ -100,15 +101,15 @@ function parseTieredRules(
   const picksPerTier = parseWholeNumber(values.picksPerTier);
   const choice = choices.find((candidate) => candidate.picksPerTier === picksPerTier);
   if (picksPerTier === null || (choices.length > 0 && choice === undefined)) {
-    return { configuration: null, error: outOfRange('Picks per tier', choices.at(-1)?.picksPerTier) };
+    return { configuration: null, error: outOfRange(displayString('page.contests.rulesPicksPerTier'), choices.at(-1)?.picksPerTier) };
   }
   const countedScores = parseWholeNumber(values.countedScores);
   if (countedScores === null || (choice !== undefined && countedScores > choice.rosterSize)) {
     return {
       configuration: null,
       error: choice === undefined
-        ? 'Scores that count must be a positive whole number.'
-        : `Scores that count must be between 1 and the ${countOf(choice.rosterSize, participant)} picked.`,
+        ? displayString('page.contests.rulesWholeNumber', { label: displayString('page.contests.rulesScoresThatCount') })
+        : displayString('page.contests.rulesCountPicked', { picks: countOf(choice.rosterSize, participant) }),
     };
   }
   return withEntryLimit(values, { contestType, picksPerTier, countedScores });
@@ -122,7 +123,7 @@ function parseBudgetRules(values: ContestRulesValues, limits: ContestRulesLimits
   }
   const countedScores = parseWholeNumber(values.countedScores);
   if (countedScores === null || countedScores > rosterSize) {
-    return { configuration: null, error: `Scores that count must be between 1 and the ${countOf(rosterSize, participant)} picked.` };
+    return { configuration: null, error: displayString('page.contests.rulesCountPicked', { picks: countOf(rosterSize, participant) }) };
   }
   return withEntryLimit(values, { contestType: ContestType.BUDGET_PICK, rosterSize, countedScores });
 }
@@ -135,7 +136,7 @@ function parseRandomDrawRules(values: ContestRulesValues, limits: ContestRulesLi
   }
   const countedScores = parseWholeNumber(values.countedScores);
   if (countedScores === null || countedScores > picksPerEntry) {
-    return { configuration: null, error: `Scores that count must be between 1 and the ${countOf(picksPerEntry, participant)} dealt.` };
+    return { configuration: null, error: displayString('page.contests.rulesCountDealt', { picks: countOf(picksPerEntry, participant) }) };
   }
   return withEntryLimit(values, { contestType: ContestType.RANDOM_DRAW, picksPerEntry, countedScores });
 }
@@ -169,7 +170,7 @@ function parseSurvivorRules(values: ContestRulesValues): RulesResult {
 function parseSquaresRules(values: ContestRulesValues, limits: ContestRulesLimitsDto | null): RulesResult {
   const maxSquaresPerEntry = parseWholeNumber(values.maxSquaresPerEntry);
   if (maxSquaresPerEntry === null || (limits !== null && maxSquaresPerEntry > limits.maxSquaresPerEntryMax)) {
-    return { configuration: null, error: outOfRange('Boxes per entry', limits?.maxSquaresPerEntryMax) };
+    return { configuration: null, error: outOfRange(displayString('page.contests.rulesBoxesPerEntry'), limits?.maxSquaresPerEntryMax) };
   }
   return { configuration: { contestType: ContestType.SQUARES, maxSquaresPerEntry, maxEntriesPerSquad: 1 }, error: null };
 }
@@ -206,11 +207,11 @@ export function parseContestRules(
 }
 
 /** What a Clutch Card picks (#2030): players, whatever the sport calls its competitors. */
-export const CLUTCH_CARD_PICK: SportNoun = { one: 'player', many: 'players' };
+export const CLUTCH_CARD_PICK: SportNoun = { one: displayString('word.player', { count: 1 }), many: displayString('word.player', { count: 2 }) };
 
 /** "Golfers per entry", "Horses per entry": the roster-size field's label, in the sport's words. */
 export function perEntryLabel(participant: SportNoun) {
-  return `${participant.many.charAt(0).toUpperCase()}${participant.many.slice(1)} per entry`;
+  return displayString('page.contests.rulesPerEntry', { participants: `${participant.many.charAt(0).toUpperCase()}${participant.many.slice(1)}` });
 }
 
 /**

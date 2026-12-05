@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ContestStatus } from '@poolmaster/shared/domain';
 import { useId, type ReactNode } from 'react';
 import { Heading, HelpTip, StageTrack, Text, Tile } from '@/features/shared/ui';
@@ -51,7 +52,7 @@ export function LifecyclePanel({
           {title}
         </Heading>
         {help ? (
-          <HelpTip className="-my-2 shrink-0" label="How this stage works" surface="inverse" testId="contest-status-card-help">
+          <HelpTip className="-my-2 shrink-0" label={displayString('page.contests.lifecycleHelp')} surface="inverse" testId="contest-status-card-help">
             {help}
           </HelpTip>
         ) : null}

@@ -44,7 +44,7 @@ export function contestScoreUnit(sport: Sport | null | undefined): string {
  * "Scratched" for a horse.
  */
 export function unavailableParticipantLabel(participant: SelectionParticipant, sport: Sport | null): string {
-  return participant.status ? formatParticipantStatusLabel(participant.status, sport) : 'Unavailable';
+  return participant.status ? formatParticipantStatusLabel(participant.status, sport) : displayString('page.contests.sportUnavailable');
 }
 
 /** A participant as the room names it: "(1) Duke" when the event seeds its field (#701), else the name. */
