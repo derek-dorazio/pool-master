@@ -23,6 +23,7 @@ import type {
 } from '@poolmaster/shared/dto/sport-catalog.dto';
 import type { ParticipantListResponse } from '@poolmaster/shared/dto/participants.dto';
 import { sendError } from '../../core/error-handler';
+import { requireAuthUser } from '../../plugins/auth-guard';
 import type { ReadCache } from '../../core/read-cache';
 import {
   mapParticipantToDto,
@@ -122,7 +123,7 @@ export function buildSportLeagueHandlers(
       const sportLeagueSeasonId = await nextSeasons.create(
         request.params.sportLeagueId,
         { ...facts, startsAt: new Date(startsAt), endsAt: new Date(endsAt) },
-        request.authUser?.userId ?? '',
+        requireAuthUser(request).userId,
       );
       return reply.status(201).send({ sportLeagueSeasonId } satisfies CreatedSportLeagueSeasonResponse);
     },

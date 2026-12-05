@@ -23,7 +23,8 @@ export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
   {
     table: 'sport_league_competition_slot_bracket_seats',
     sqlIncludes: 'WHERE ("public"."sport_league_competition_play_in_links"."slot_id" IN (',
-    reason: "The same play-in link copy (#2369, #1995), joining the definition seat a link feeds: definition rows set by migration (156 for March Madness), "
+    reason: "The same play-in link read (#2369, #1995) joins each link to the definition seat it feeds, to find links into the slots being made; with every "
+      + "slot definition of the league named, the planner walks this table too. It holds definition rows set by migration (156 seats for March Madness), "
       + 'never growing with Seasons or contests.',
   },
   {
