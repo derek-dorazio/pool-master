@@ -19,6 +19,7 @@ import {
   homeAwayOf,
   MatchSide,
   sideNumberOfMatchSide,
+  matchSpread,
   sideParticipantId,
   type MatchPlace,
   MatchPlaceMap,
@@ -123,7 +124,8 @@ export interface ProviderGameSlateInput {
  * would load them through `loadBracket`. Each provider game is matched to a stored match by its
  * two teams, whichever side each is on. While the event is a draft and the provider's pairings
  * differ from the stored ones, the slate replaces them: the provider wins, and nobody can have
- * picked yet. Otherwise each match is kept, with its sides and spread, and takes the provider's
+ * picked yet. A rebuilt match whose two teams the week already paired keeps its spread (#1737,
+ * `carrySpreads`). Otherwise each match is kept, with its sides and spread, and takes the provider's
  * kickoff if it has not started. A match the sync creates puts the provider's away team on side 1
  * and its home team on side 2 (#2046); a game the provider later lists the other way round changes
  * only where each side plays Game 1 (`homeAway`), never the sides. Once the event is released its
@@ -285,6 +287,7 @@ export class ProviderGameSlateService {
       if (!same) {
         await this.deps.bracket.loadBracket(event.id, load);
         if (seeded.kind === 'SEATED') await this.deps.seats.followLoadedBracket(event.id, seeded);
+        await this.carrySpreads(event, stored);
         this.deps.logger?.info(
           { sportEventId: event.id, providerId: input.providerId, externalId: input.externalId, matchCount: load.length, replaced: stored.length },
           'Loaded a synced event\'s games from its provider',
@@ -420,6 +423,32 @@ export class ProviderGameSlateService {
       this.deps.logger?.info({ sportEventId: event.id, roundNumber }, 'Placed a synced event\'s reseeded round from its provider\'s games');
     }
     return placed;
+  }
+
+  /**
+   * An admin's spreads on a draft's matches outlive a rebuild of its pairings (#1737): each rebuilt
+   * match whose round still pairs the same two teams takes the spread its match had, turned
+   * around when the two teams swap sides, so it still favours the same team. A pairing the rebuild
+   * made new has no spread. A draft has no picks, so the spread is only carried, never judged.
+   */
+  private async carrySpreads(event: SportEvent, before: readonly SportEventRoundMatch[]): Promise<void> {
+    const spreads = new Map<number, Map<string, { sideOne: string | null; spread: number }>>();
+    for (const match of before) {
+      const spread = matchSpread(match);
+      if (spread === null || !match.sides.every((side) => side.sportEventParticipantId !== null)) continue;
+      const round = spreads.get(match.roundNumber) ?? new Map<string, { sideOne: string | null; spread: number }>();
+      spreads.set(match.roundNumber, round.set(pairKey(match), { sideOne: sideParticipantId(match, 1), spread }));
+    }
+    if (spreads.size === 0) return;
+    const carried: MatchPlace[] = [];
+    for (const match of await this.deps.matches.findBySportEvent(event.id)) {
+      const kept = spreads.get(match.roundNumber)?.get(pairKey(match));
+      if (kept === undefined) continue;
+      const spread = sideParticipantId(match, 1) === kept.sideOne ? kept.spread : 0 - kept.spread;
+      await this.deps.bracket.updateMatch(event.id, matchPlaceOf(match), { spread });
+      carried.push(matchPlaceOf(match));
+    }
+    this.deps.logger?.info({ sportEventId: event.id, carried, dropped: [...spreads.values()].reduce((sum, round) => sum + round.size, 0) - carried.length }, 'Carried an admin\'s spreads onto a synced draft\'s rebuilt matches');
   }
 
   /**
