@@ -47,7 +47,7 @@ const CASES: DraftCase[] = [
 ];
 
 /** A draft tiered contest covering one slot of its own event, in a sport league of its own. */
-async function draftCovering(draft: DraftCase): Promise<string> {
+async function draftCovering(draft: DraftCase): Promise<{ contestId: string; leagueId: string }> {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
   const sport = await prisma.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
@@ -65,12 +65,12 @@ async function draftCovering(draft: DraftCase): Promise<string> {
       seasonSlots: { create: { sportLeagueSeasonCompetitionSlotId: seasonSlotId } },
     },
   });
-  return contest.id;
+  return { contestId: contest.id, leagueId: league.id };
 }
 
 describe('the computed cutoff and the never-opening draft SQL agree (#2015)', () => {
   it.each(CASES.map((draft) => [draft.name, draft] as const))('agree for a draft covering %s', async (_name, draft) => {
-    const contestId = await draftCovering(draft);
+    const { contestId, leagueId } = await draftCovering(draft);
     const contest = await new PrismaContestRepository(getAppPrisma()).findById(contestId);
     if (contest === null) throw new Error('The draft was not read back.');
     const [sportEventId] = contest.sportEventIds;
@@ -78,15 +78,15 @@ describe('the computed cutoff and the never-opening draft SQL agree (#2015)', ()
     if (sportEvent === null) throw new Error('The draft\'s event was not read back.');
 
     const pastCutoff = hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), NOW);
-    const hiddenBySql = await getPrisma().contest.count({ where: { id: contestId, ...neverOpeningDraft(NOW) } });
+    const hiddenBySql = await getPrisma().contest.count({ where: { id: contestId, ...neverOpeningDraft(NOW, leagueId) } });
 
     expect(hiddenBySql === 1).toBe(pastCutoff);
   });
 
   it('covers both answers, so the agreement is not one of every draft open or every draft closed', async () => {
     const answers = await Promise.all(CASES.map(async (draft) => {
-      const contestId = await draftCovering(draft);
-      return (await getPrisma().contest.count({ where: { id: contestId, ...neverOpeningDraft(NOW) } })) === 1;
+      const { contestId, leagueId } = await draftCovering(draft);
+      return (await getPrisma().contest.count({ where: { id: contestId, ...neverOpeningDraft(NOW, leagueId) } })) === 1;
     }));
 
     expect(new Set(answers)).toEqual(new Set([true, false]));

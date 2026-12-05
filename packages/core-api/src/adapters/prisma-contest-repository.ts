@@ -169,7 +169,7 @@ export class PrismaContestRepository implements ContestRepository {
         leagueId,
         status: { in: [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE] },
         // A draft that can never open is left out (`neverOpeningDraft`).
-        NOT: neverOpeningDraft(now),
+        NOT: neverOpeningDraft(now, leagueId),
       },
       orderBy: { createdAt: 'desc' },
       include: CONTEST_INCLUDE,
