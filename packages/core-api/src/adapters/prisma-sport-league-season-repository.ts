@@ -23,6 +23,10 @@ import type {
   NextSeasonCreate,
   NextSeasonCreateOutcome,
   NextSeasonFacts,
+  SeasonProviderIdAdd,
+  SeasonProviderIdAddOutcome,
+  SeasonProviderIdFacts,
+  SeasonProviderIdLookup,
 } from '@poolmaster/shared/db';
 import { ratingWindowSeasonIds, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, type SportLeagueSeason, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
@@ -220,6 +224,39 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       throw error;
     }
     return 'CREATED';
+  }
+
+  async findSeasonProviderIdFacts(input: SeasonProviderIdLookup): Promise<SeasonProviderIdFacts | null> {
+    const { sportLeagueId, sportLeagueSeasonId, providerLeagueId, providerSeasonId } = input;
+    const [league, season, mapping] = await Promise.all([
+      this.prisma.sportLeague.findUnique({ where: { id: sportLeagueId }, select: { name: true } }),
+      this.prisma.sportLeagueSeason.findFirst({ where: { id: sportLeagueSeasonId, sportLeagueId }, select: { name: true } }),
+      this.prisma.sportLeagueProviderMapping.findFirst({ where: { sportLeagueId, providerLeagueId }, select: { id: true } }),
+    ]);
+    if (league === null) return null;
+    const ids = mapping === null ? [] : await this.prisma.sportLeagueSeasonProviderMapping.findMany({
+      where: { sportLeagueId, sportLeagueProviderMappingId: mapping.id, OR: [{ sportLeagueSeasonId }, { providerSeasonId }] },
+      select: { sportLeagueSeasonId: true, providerSeasonId: true, season: { select: { name: true } } },
+    });
+    return {
+      sportLeagueName: league.name,
+      seasonName: season?.name ?? null,
+      sportLeagueProviderMappingId: mapping?.id ?? null,
+      providerSeasonIdThere: ids.find((row) => row.sportLeagueSeasonId === sportLeagueSeasonId)?.providerSeasonId ?? null,
+      holderName: ids.find((row) => row.providerSeasonId === providerSeasonId)?.season.name ?? null,
+    };
+  }
+
+  async addSeasonProviderId(input: SeasonProviderIdAdd): Promise<SeasonProviderIdAddOutcome> {
+    try {
+      const row = await this.prisma.sportLeagueSeasonProviderMapping.create({ data: { ...input }, select: { id: true } });
+      return { outcome: 'ADDED', sportLeagueSeasonProviderMappingId: row.id };
+    } catch (error) {
+      // An id written meanwhile for the Season there, or the same id for another Season: the checks
+      // before the write found neither, so another admin's write won.
+      if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return { outcome: 'CONFLICT' };
+      throw error;
+    }
   }
 
   async findSlot(seasonSlotId: string): Promise<SeasonSlotWithEvent | null> {

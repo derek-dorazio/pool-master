@@ -22592,6 +22592,11 @@
           "providerName": {
             "type": "string"
           },
+          "providerLeagueId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The provider league the id is for (ProviderLeagueDto), as addSportLeagueSeasonProviderId takes it."
+          },
           "providerLeagueCode": {
             "type": "string",
             "description": "The provider's own code for the league, such as nfl."
@@ -22605,6 +22610,7 @@
           "id",
           "providerId",
           "providerName",
+          "providerLeagueId",
           "providerLeagueCode",
           "providerSeasonId"
         ],
@@ -23196,6 +23202,46 @@
         ],
         "additionalProperties": false,
         "description": "A root admin adds the league's next Season (#1995). Its phases, competitions, slots, bracket seats and play-in links are copied from the league's definitions."
+      },
+      "AddSportLeagueSeasonProviderIdRequest": {
+        "type": "object",
+        "properties": {
+          "providerLeagueId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "A provider league the sport league is mapped to (ProviderLeagueDto): 404 PROVIDER_LEAGUE_NOT_FOUND for one it is not mapped to."
+          },
+          "providerSeasonId": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "description": "That provider's id for the Season, as its feed names it: 409 PROVIDER_SEASON_ID_TAKEN when another Season of the league has it there.",
+            "x-transform": [
+              "trim"
+            ]
+          }
+        },
+        "required": [
+          "providerLeagueId",
+          "providerSeasonId"
+        ],
+        "additionalProperties": false,
+        "description": "A root admin enters a Season's id at one of the league's provider leagues that has none for it (#2596), so a later switch to that provider league can sync it."
+      },
+      "AddedSportLeagueSeasonProviderIdResponse": {
+        "type": "object",
+        "properties": {
+          "sportLeagueSeasonProviderMappingId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The new id's row; listSportLeagueSeasons lists it under the Season's providerMappings."
+          }
+        },
+        "required": [
+          "sportLeagueSeasonProviderMappingId"
+        ],
+        "additionalProperties": false,
+        "description": "The Season's id a root admin entered for a provider league (#2596)."
       },
       "NextSportLeagueSeasonProposalResponse": {
         "type": "object",
@@ -24140,6 +24186,11 @@
                 "providerName": {
                   "type": "string"
                 },
+                "providerLeagueId": {
+                  "type": "string",
+                  "format": "uuid",
+                  "description": "The provider league the id is for (ProviderLeagueDto), as addSportLeagueSeasonProviderId takes it."
+                },
                 "providerLeagueCode": {
                   "type": "string",
                   "description": "The provider's own code for the league, such as nfl."
@@ -24153,6 +24204,7 @@
                 "id",
                 "providerId",
                 "providerName",
+                "providerLeagueId",
                 "providerLeagueCode",
                 "providerSeasonId"
               ],
@@ -24569,6 +24621,11 @@
                       "providerName": {
                         "type": "string"
                       },
+                      "providerLeagueId": {
+                        "type": "string",
+                        "format": "uuid",
+                        "description": "The provider league the id is for (ProviderLeagueDto), as addSportLeagueSeasonProviderId takes it."
+                      },
                       "providerLeagueCode": {
                         "type": "string",
                         "description": "The provider's own code for the league, such as nfl."
@@ -24582,6 +24639,7 @@
                       "id",
                       "providerId",
                       "providerName",
+                      "providerLeagueId",
                       "providerLeagueCode",
                       "providerSeasonId"
                     ],
@@ -108577,6 +108635,118 @@
             }
           },
           "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/sport-leagues/{sportLeagueId}/seasons/{sportLeagueSeasonId}/provider-ids": {
+      "post": {
+        "operationId": "addSportLeagueSeasonProviderId",
+        "summary": "Enter a Season's id at another provider league of the sport league",
+        "tags": [
+          "Sport leagues"
+        ],
+        "description": "Writes a Season's id at one of the league's provider leagues that has none for it (#2596), as the admin enters it from that provider's feed: a Season added with createSportLeagueSeason has an id at the selected provider league only, and re-mapping onto another provider league raises a REMAP_MAPPING_MISSING ERROR for it, which holds the switch, until its id there is entered. Written once. 404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND for a Season not of the league, PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; 409 PROVIDER_SEASON_ID_SET when the Season has an id there already, PROVIDER_SEASON_ID_TAKEN when another Season of the league has that id there. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddSportLeagueSeasonProviderIdRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "sportLeagueSeasonId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": "The Season's id a root admin entered for a provider league (#2596).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AddedSportLeagueSeasonProviderIdResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {

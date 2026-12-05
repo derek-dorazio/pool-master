@@ -64,7 +64,7 @@ export function LeagueStructureTab() {
       >
         {(seasons) => (
           <div className="space-y-6" data-testid="root-admin-league-seasons">
-            <LeagueStructureSeasonsSection seasons={seasons} timeZone={sportLeague.timeZone} />
+            <LeagueStructureSeasonsSection seasons={seasons} sportLeagueId={sportLeague.id} timeZone={sportLeague.timeZone} />
             {sportLeague.selectedProviderMapping === null ? null : <NextSeasonCreateForm sportLeagueId={sportLeague.id} timeZone={sportLeague.timeZone} />}
             <LeagueStructureSeasonSlotsSection seasons={seasons} sportLeagueId={sportLeague.id} timeZone={sportLeague.timeZone} />
           </div>

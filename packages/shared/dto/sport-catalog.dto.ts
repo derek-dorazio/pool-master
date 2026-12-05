@@ -461,6 +461,7 @@ export const SportLeagueSeasonProviderMappingDtoSchema = z.object({
   id: z.uuid(),
   providerId: z.uuid(),
   providerName: z.string(),
+  providerLeagueId: z.uuid().describe('The provider league the id is for (ProviderLeagueDto), as addSportLeagueSeasonProviderId takes it.'),
   providerLeagueCode: z.string().describe('The provider\'s own code for the league, such as nfl.'),
   providerSeasonId: z.string().describe('The provider\'s own id for the Season, as the sync asks the feed for it.'),
 }).describe('A provider\'s id for one Season.');
@@ -692,7 +693,20 @@ registerSchema('SeasonSlotWindowResponse', SeasonSlotWindowResponseSchema);
 registerSchema('SportLeagueSeasonSlotDto', SportLeagueSeasonSlotDtoSchema);
 registerSchema('SportLeagueSeasonCompetitionSlotDto', SportLeagueSeasonCompetitionSlotDtoSchema);
 registerSchema('CreateTestSlotRequest', CreateTestSlotRequestSchema);
+const AddSportLeagueSeasonProviderIdRequestSchema = z.object({
+  providerLeagueId: z.uuid().describe('A provider league the sport league is mapped to (ProviderLeagueDto): 404 PROVIDER_LEAGUE_NOT_FOUND for one it is not mapped to.'),
+  providerSeasonId: z.string().trim().min(1).max(64).describe('That provider\'s id for the Season, as its feed names it: 409 PROVIDER_SEASON_ID_TAKEN when another Season of the league has it there.'),
+}).describe('A root admin enters a Season\'s id at one of the league\'s provider leagues that has none for it (#2596), so a later switch to that provider league can sync it.');
+export type AddSportLeagueSeasonProviderIdRequest = z.infer<typeof AddSportLeagueSeasonProviderIdRequestSchema>;
+
+const AddedSportLeagueSeasonProviderIdResponseSchema = z.object({
+  sportLeagueSeasonProviderMappingId: z.uuid().describe('The new id\'s row; listSportLeagueSeasons lists it under the Season\'s providerMappings.'),
+}).describe('The Season\'s id a root admin entered for a provider league (#2596).');
+export type AddedSportLeagueSeasonProviderIdResponse = z.infer<typeof AddedSportLeagueSeasonProviderIdResponseSchema>;
+
 registerSchema('CreateSportLeagueSeasonRequest', CreateSportLeagueSeasonRequestSchema);
+registerSchema('AddSportLeagueSeasonProviderIdRequest', AddSportLeagueSeasonProviderIdRequestSchema);
+registerSchema('AddedSportLeagueSeasonProviderIdResponse', AddedSportLeagueSeasonProviderIdResponseSchema);
 registerSchema('NextSportLeagueSeasonProposalResponse', NextSportLeagueSeasonProposalResponseSchema);
 registerSchema('CreatedSportLeagueSeasonResponse', CreatedSportLeagueSeasonResponseSchema);
 registerSchema('SportLeagueSeasonSlotResponse', SportLeagueSeasonSlotResponseSchema);

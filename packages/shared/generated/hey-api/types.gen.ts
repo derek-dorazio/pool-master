@@ -10160,6 +10160,10 @@ export type SportLeagueSeasonProviderMappingDto = {
     providerId: string;
     providerName: string;
     /**
+     * The provider league the id is for (ProviderLeagueDto), as addSportLeagueSeasonProviderId takes it.
+     */
+    providerLeagueId: string;
+    /**
      * The provider's own code for the league, such as nfl.
      */
     providerLeagueCode: string;
@@ -10440,6 +10444,30 @@ export type CreateSportLeagueSeasonRequest = {
      * The selected provider's id for the Season, as its feed names it: 409 PROVIDER_SEASON_ID_TAKEN when another Season has it.
      */
     providerSeasonId: string;
+};
+
+/**
+ * A root admin enters a Season's id at one of the league's provider leagues that has none for it (#2596), so a later switch to that provider league can sync it.
+ */
+export type AddSportLeagueSeasonProviderIdRequest = {
+    /**
+     * A provider league the sport league is mapped to (ProviderLeagueDto): 404 PROVIDER_LEAGUE_NOT_FOUND for one it is not mapped to.
+     */
+    providerLeagueId: string;
+    /**
+     * That provider's id for the Season, as its feed names it: 409 PROVIDER_SEASON_ID_TAKEN when another Season of the league has it there.
+     */
+    providerSeasonId: string;
+};
+
+/**
+ * The Season's id a root admin entered for a provider league (#2596).
+ */
+export type AddedSportLeagueSeasonProviderIdResponse = {
+    /**
+     * The new id's row; listSportLeagueSeasons lists it under the Season's providerMappings.
+     */
+    sportLeagueSeasonProviderMappingId: string;
 };
 
 /**
@@ -10864,6 +10892,10 @@ export type SportLeagueSeasonDto = {
         providerId: string;
         providerName: string;
         /**
+         * The provider league the id is for (ProviderLeagueDto), as addSportLeagueSeasonProviderId takes it.
+         */
+        providerLeagueId: string;
+        /**
          * The provider's own code for the league, such as nfl.
          */
         providerLeagueCode: string;
@@ -11055,6 +11087,10 @@ export type SportLeagueSeasonListResponse = {
             id: string;
             providerId: string;
             providerName: string;
+            /**
+             * The provider league the id is for (ProviderLeagueDto), as addSportLeagueSeasonProviderId takes it.
+             */
+            providerLeagueId: string;
             /**
              * The provider's own code for the league, such as nfl.
              */
@@ -48166,6 +48202,54 @@ export type GetNextSportLeagueSeasonProposalResponses = {
 };
 
 export type GetNextSportLeagueSeasonProposalResponse = GetNextSportLeagueSeasonProposalResponses[keyof GetNextSportLeagueSeasonProposalResponses];
+
+export type AddSportLeagueSeasonProviderIdData = {
+    body: AddSportLeagueSeasonProviderIdRequest;
+    path: {
+        sportLeagueId: string;
+        sportLeagueSeasonId: string;
+    };
+    query?: never;
+    url: '/api/v1/sport-leagues/{sportLeagueId}/seasons/{sportLeagueSeasonId}/provider-ids';
+};
+
+export type AddSportLeagueSeasonProviderIdErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type AddSportLeagueSeasonProviderIdError = AddSportLeagueSeasonProviderIdErrors[keyof AddSportLeagueSeasonProviderIdErrors];
+
+export type AddSportLeagueSeasonProviderIdResponses = {
+    /**
+     * The Season's id a root admin entered for a provider league (#2596).
+     */
+    201: AddedSportLeagueSeasonProviderIdResponse;
+};
+
+export type AddSportLeagueSeasonProviderIdResponse = AddSportLeagueSeasonProviderIdResponses[keyof AddSportLeagueSeasonProviderIdResponses];
 
 export type ListSportLeagueEventOverviewsData = {
     body?: never;

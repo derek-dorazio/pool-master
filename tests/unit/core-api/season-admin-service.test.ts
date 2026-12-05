@@ -1,6 +1,6 @@
-import type { NextSeasonCreate, NextSeasonFacts, NextSeasonFactsSeason, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { NextSeasonCreate, NextSeasonFacts, NextSeasonFactsSeason, SeasonProviderIdAdd, SeasonProviderIdAddOutcome, SeasonProviderIdFacts, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
-import { NextSeasonService, type NextSeasonInput } from '../../../packages/core-api/src/modules/sport-catalog/next-season-service';
+import { SeasonAdminService, type NextSeasonInput } from '../../../packages/core-api/src/modules/sport-catalog/season-admin-service';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events/domain-event';
 import { SportCatalogError } from '../../../packages/core-api/src/modules/sport-catalog/errors';
 
@@ -23,7 +23,7 @@ function season(championshipYear: number, overrides: Partial<NextSeasonFactsSeas
   };
 }
 
-function build(options: { seasons?: NextSeasonFactsSeason[]; selectedProviderMappingId?: string | null; found?: boolean; outcome?: 'CREATED' | 'CONFLICT'; now?: Date; currentSeasonId?: string | null } = {}) {
+function build(options: { seasons?: NextSeasonFactsSeason[]; selectedProviderMappingId?: string | null; found?: boolean; outcome?: 'CREATED' | 'CONFLICT'; now?: Date; currentSeasonId?: string | null; idFacts?: SeasonProviderIdFacts | null; idOutcome?: SeasonProviderIdAddOutcome } = {}) {
   const seasons = options.seasons ?? [season(2026), season(2022)];
   const facts: NextSeasonFacts = {
     sportLeagueId: LEAGUE_ID,
@@ -32,6 +32,7 @@ function build(options: { seasons?: NextSeasonFactsSeason[]; selectedProviderMap
     seasons,
   };
   const writes: Array<{ input: NextSeasonCreate; jobs: readonly unknown[] }> = [];
+  const idWrites: SeasonProviderIdAdd[] = [];
   const repo = {
     findNextSeasonFacts: jest.fn(async () => (options.found === false ? null : facts)),
     findCurrentSeasonFacts: jest.fn(async () => [{
@@ -43,19 +44,34 @@ function build(options: { seasons?: NextSeasonFactsSeason[]; selectedProviderMap
       writes.push({ input, jobs });
       return options.outcome ?? 'CREATED';
     }),
-  } satisfies Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFacts' | 'createNextSeason'>;
+    findSeasonProviderIdFacts: jest.fn(async () => (options.idFacts === undefined ? ID_FACTS : options.idFacts)),
+    addSeasonProviderId: jest.fn(async (input: SeasonProviderIdAdd): Promise<SeasonProviderIdAddOutcome> => {
+      idWrites.push(input);
+      return options.idOutcome ?? { outcome: 'ADDED', sportLeagueSeasonProviderMappingId: 'season-mapping-9' };
+    }),
+  } satisfies Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFacts' | 'createNextSeason' | 'findSeasonProviderIdFacts' | 'addSeasonProviderId'>;
   const queued = jest.fn();
   const job = { type: 'SYNC_LEAGUE_EVENTS' };
   const domainEvents = { collect: jest.fn(async () => ({ jobs: [job], queued })) };
   const logger = { info: jest.fn() } as unknown as FastifyBaseLogger;
-  const service = new NextSeasonService({
+  const service = new SeasonAdminService({
     seasons: repo,
     domainEvents: domainEvents as never,
     logger,
     now: () => options.now ?? new Date('2026-12-05T12:00:00Z'),
   });
-  return { service, repo, writes, domainEvents, queued, job, logger };
+  return { service, repo, writes, idWrites, domainEvents, queued, job, logger };
 }
+
+/** A Season added by #1995, with no id yet at the league's other provider league. */
+const ID_FACTS: SeasonProviderIdFacts = {
+  sportLeagueName: 'FIFA World Cup',
+  seasonName: '2030',
+  sportLeagueProviderMappingId: 'mapping-2',
+  providerSeasonIdThere: null,
+  holderName: null,
+};
+const ID_INPUT = { providerLeagueId: 'provider-league-2', providerSeasonId: 'wc-2030' };
 
 const NEXT: NextSeasonInput = {
   name: '2030',
@@ -72,7 +88,7 @@ async function refusal(promise: Promise<unknown>): Promise<{ code: string; statu
   return { code, statusCode };
 }
 
-describe('NextSeasonService.propose', () => {
+describe('SeasonAdminService.propose', () => {
   it('moves the latest Season\'s championship year and dates on by the gap between the last two (4 for a World Cup), and shows its name and provider id only for reference', async () => {
     const { service } = build();
 
@@ -104,7 +120,7 @@ describe('NextSeasonService.propose', () => {
   });
 });
 
-describe('NextSeasonService.create', () => {
+describe('SeasonAdminService.create', () => {
   it('writes the entered Season at the selected mapping with its events sync in the same write, wakes the sync only after it, and logs the admin who added it', async () => {
     const { service, writes, domainEvents, queued, job, logger, repo } = build();
 
@@ -168,5 +184,35 @@ describe('NextSeasonService.create', () => {
     await service.create(LEAGUE_ID, NEXT, 'admin-1');
 
     expect(writes).toHaveLength(1);
+  });
+});
+
+describe('SeasonAdminService.addProviderSeasonId (#2596)', () => {
+  it('writes the entered id at the league\'s mapping to that provider league and logs the admin', async () => {
+    const { service, idWrites, logger } = build();
+
+    expect(await service.addProviderSeasonId(LEAGUE_ID, 'season-2030', ID_INPUT, 'admin-1')).toBe('season-mapping-9');
+
+    expect(idWrites).toEqual([{ sportLeagueId: LEAGUE_ID, sportLeagueSeasonId: 'season-2030', sportLeagueProviderMappingId: 'mapping-2', providerSeasonId: 'wc-2030' }]);
+    expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'sportLeagues.season.providerIdAdded', userId: 'admin-1', providerSeasonId: 'wc-2030' }), expect.any(String));
+  });
+
+  it.each([
+    ['an unknown league', null, { code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 }],
+    ['a Season not of the league', { ...ID_FACTS, seasonName: null }, { code: 'SPORT_LEAGUE_SEASON_NOT_FOUND', statusCode: 404 }],
+    ['a provider league the league is not mapped to', { ...ID_FACTS, sportLeagueProviderMappingId: null }, { code: 'PROVIDER_LEAGUE_NOT_FOUND', statusCode: 404 }],
+    ['a Season with an id there already, which is written once', { ...ID_FACTS, providerSeasonIdThere: 'wc-2030' }, { code: 'PROVIDER_SEASON_ID_SET', statusCode: 409 }],
+    ['an id another Season has there', { ...ID_FACTS, holderName: '2026' }, { code: 'PROVIDER_SEASON_ID_TAKEN', statusCode: 409 }],
+  ])('refuses %s and writes nothing', async (_case, idFacts, expected) => {
+    const { service, idWrites } = build({ idFacts });
+
+    expect(await refusal(service.addProviderSeasonId(LEAGUE_ID, 'season-2030', ID_INPUT, 'admin-1'))).toEqual(expected);
+    expect(idWrites).toEqual([]);
+  });
+
+  it('answers 409 PROVIDER_SEASON_ID_SET when an id written meanwhile won the write', async () => {
+    const { service } = build({ idOutcome: { outcome: 'CONFLICT' } });
+
+    expect(await refusal(service.addProviderSeasonId(LEAGUE_ID, 'season-2030', ID_INPUT, 'admin-1'))).toEqual({ code: 'PROVIDER_SEASON_ID_SET', statusCode: 409 });
   });
 });

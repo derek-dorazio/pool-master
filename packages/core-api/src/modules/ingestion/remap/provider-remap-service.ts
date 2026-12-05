@@ -165,7 +165,8 @@ export class ProviderRemapService {
    * M1: each Season's Games still without an id at the new provider, matched against one read of
    * that Season's games there. The matches are written in one go, and so is each event whose
    * matched Games all sit under one event there. A Season the new provider has no id for is left to its mapping
-   * finding.
+   * finding (`findMissingDataMappings`' REMAP_MAPPING_MISSING ERROR), which holds the switch until a
+   * root admin enters the id (#2596).
    */
   private async remapGames(from: RemapProviderMapping, to: RemapProviderMapping): Promise<{ mapped: number; unmatched: RemapGameUnmatched[] }> {
     const seasons = await this.deps.remap.findGamesToRemap(from, to);
