@@ -890,10 +890,6 @@ type EmailTemplateRegistry = {
   [Key in SystemEmailTemplateKey]: EmailTemplateDefinition<Key>;
 };
 
-/** System email has no Reply-To (#844), so a reply bounces; the footer says so. */
-const NOT_MONITORED = 'Replies to this email aren\'t read.';
-const STOP_THESE_EMAILS = 'Stop these emails';
-
 /** The email's width; the event picture is drawn at twice it. */
 const EMAIL_WIDTH = 640;
 
@@ -1175,35 +1171,37 @@ function renderLeagueMemberInviteEmail(
   data: LeagueMemberInviteEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
+  const { language } = context;
   const expiresLine = formatOptionalDay(data.expiresAt, context);
-  const subject = `${data.inviterName} invited you to ${data.leagueName}`;
+  const subject = displayString('email.leagueMemberInvite.subject', { inviter: data.inviterName, league: data.leagueName }, language);
+  const message = data.message?.trim() ? data.message : null;
+  const join = displayString('email.leagueMemberInvite.join', undefined, language);
+  const details: Array<[string, string]> = [
+    [displayString('email.common.leagueCode', undefined, language), data.leagueCode],
+    [displayString('email.common.inviteEmail', undefined, language), data.recipientEmail],
+    ...(expiresLine ? ([[displayString('email.common.expires', undefined, language), expiresLine]] as Array<[string, string]>) : []),
+  ];
   const bodyBlocks = [
-    paragraph(`${escapeHtml(data.inviterName)} invited you to join ${strong(data.leagueName)}.`),
-    ...(data.message?.trim()
-      ? [paragraph(`Message from ${escapeHtml(data.inviterName)}: ${escapeHtml(data.message)}`)]
-      : []),
-    detailList([
-      ['League code', data.leagueCode],
-      ['Invite email', data.recipientEmail],
-      ...(expiresLine ? ([['Expires', expiresLine]] as Array<[string, string]>) : []),
-    ]),
-    button('Join league', data.inviteUrl),
+    paragraph(displayString('email.leagueMemberInvite.invited', { inviter: escapeHtml(data.inviterName), league: strong(data.leagueName) }, language)),
+    ...(message === null
+      ? []
+      : [paragraph(displayString('email.leagueMemberInvite.message', { inviter: escapeHtml(data.inviterName), message: escapeHtml(message) }, language))]),
+    detailList(details),
+    button(join, data.inviteUrl),
   ].join('');
   const textLines = [
-    `${data.inviterName} invited you to join ${data.leagueName}.`,
-    ...(data.message?.trim() ? [`Message from ${data.inviterName}: ${data.message}`] : []),
-    `League code: ${data.leagueCode}`,
-    `Invite email: ${data.recipientEmail}`,
-    ...(expiresLine ? [`Expires: ${expiresLine}`] : []),
-    `Join league: ${data.inviteUrl}`,
+    displayString('email.leagueMemberInvite.invited', { inviter: data.inviterName, league: data.leagueName }, language),
+    ...(message === null ? [] : [displayString('email.leagueMemberInvite.message', { inviter: data.inviterName, message }, language)]),
+    ...details.map(([label, value]) => `${label}: ${value}`),
+    `${join}: ${data.inviteUrl}`,
   ];
 
   return buildMessage(context, {
     templateKey: 'LEAGUE_MEMBER_INVITE',
     leagueName: data.leagueName,
     subject,
-    preheader: `Join ${data.leagueName} on ${PRODUCT_NAME}.`,
-    title: 'League invitation',
+    preheader: displayString('email.leagueMemberInvite.preheader', { league: data.leagueName, product: PRODUCT_NAME }, language),
+    title: displayString('email.leagueMemberInvite.title', undefined, language),
     bodyBlocks,
     textLines,
   });
@@ -1213,88 +1211,97 @@ function renderLeagueJoinSuccessEmail(
   data: LeagueJoinSuccessEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const subject = `Welcome to ${data.leagueName}`;
+  const { language } = context;
+  const subject = displayString('email.leagueJoinSuccess.subject', { league: data.leagueName }, language);
+  const leagueCode = displayString('email.common.leagueCode', undefined, language);
+  const playingAs = displayString('email.leagueJoinSuccess.playingAs', undefined, language);
+  const openForEntries = displayString('email.leagueJoinSuccess.openForEntries', undefined, language);
+  const openLeague = displayString('email.common.openLeague', undefined, language);
   const bodyBlocks = [
-    paragraph(
-      `${escapeHtml(data.userName)}, your account is registered and you joined ${strong(data.leagueName)}.`,
-    ),
+    paragraph(displayString('email.leagueJoinSuccess.joined', { name: escapeHtml(data.userName), league: strong(data.leagueName) }, language)),
     detailList([
-      ['League', data.leagueName],
-      ['League code', data.leagueCode],
-      ...(data.teamName ? ([['Playing as', data.teamName]] as Array<[string, string]>) : []),
+      [displayString('email.leagueJoinSuccess.league', undefined, language), data.leagueName],
+      [leagueCode, data.leagueCode],
+      ...(data.teamName ? ([[playingAs, data.teamName]] as Array<[string, string]>) : []),
     ]),
     ...(data.openContests.length > 0
       ? [
-        sectionTitle('Open for entries'),
+        sectionTitle(openForEntries),
         paragraph(data.openContests
           .map((contest) => `<a href="${escapeAttribute(contest.url)}" style="color:${EMAIL_THEME.navy};">${escapeHtml(contest.name)}</a>`)
           .join('<br>')),
       ]
       : []),
-    button('Open league', data.leagueHomeUrl),
+    button(openLeague, data.leagueHomeUrl),
   ].join('');
   const textLines = [
-    `${data.userName}, your account is registered and you joined ${data.leagueName}.`,
-    `League code: ${data.leagueCode}`,
-    ...(data.teamName ? [`Playing as: ${data.teamName}`] : []),
+    displayString('email.leagueJoinSuccess.joined', { name: data.userName, league: data.leagueName }, language),
+    `${leagueCode}: ${data.leagueCode}`,
+    ...(data.teamName ? [`${playingAs}: ${data.teamName}`] : []),
     ...(data.openContests.length > 0
-      ? ['', 'Open for entries:', ...data.openContests.map((contest) => `${contest.name}: ${contest.url}`), '']
+      ? ['', `${openForEntries}:`, ...data.openContests.map((contest) => `${contest.name}: ${contest.url}`), '']
       : []),
-    `Open league: ${data.leagueHomeUrl}`,
+    `${openLeague}: ${data.leagueHomeUrl}`,
   ];
 
   return buildMessage(context, {
     templateKey: 'LEAGUE_JOIN_SUCCESS',
     leagueName: data.leagueName,
     subject,
-    preheader: `Your ${PRODUCT_NAME} account is ready.`,
-    title: 'You are in',
+    preheader: displayString('email.leagueJoinSuccess.preheader', { product: PRODUCT_NAME }, language),
+    title: displayString('email.leagueJoinSuccess.title', undefined, language),
     bodyBlocks,
     textLines,
   });
 }
 
-function joinedMemberLine(member: JoinedMember): string {
-  return member.squadName === null ? member.name : `${member.name} (${member.squadName})`;
+function joinedMemberLine(member: JoinedMember, language: string | undefined): string {
+  return member.squadName === null
+    ? member.name
+    : displayString('email.leagueMemberJoined.memberWithTeam', { name: member.name, team: member.squadName }, language);
 }
 
 function renderLeagueMemberJoinedEmail(
   data: LeagueMemberJoinedEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const members = data.memberCount === 1 ? '1 member' : `${data.memberCount} members`;
+  const { language } = context;
+  const members = displayString('email.leagueMemberJoined.members', { count: data.memberCount }, language);
   // An email sent at once is about the one join that sent it.
   const single = data.timing === MemberJoinedTiming.AT_ONCE;
   const first = data.joined[0];
   const subject = single
-    ? `${first.name} joined ${data.leagueName}`
-    : `${data.joined.length} more joined ${data.leagueName}`;
-  const intro = single
-    ? `${first.name} joined ${data.leagueName}${first.squadName === null ? '' : ` as ${first.squadName}`}.`
-    : `After the first three, ${data.joined.length === 1 ? 'one more person' : `${data.joined.length} more people`} joined ${data.leagueName} yesterday:`;
-  const total = `The league has ${members} now.`;
+    ? displayString('email.leagueMemberJoined.subjectOne', { name: first.name, league: data.leagueName }, language)
+    : displayString('email.leagueMemberJoined.subjectMore', { count: data.joined.length, league: data.leagueName }, language);
+  const intro = !single
+    ? displayString('email.leagueMemberJoined.joinedYesterday', { count: data.joined.length, league: data.leagueName }, language)
+    : first.squadName === null
+      ? displayString('email.leagueMemberJoined.joined', { name: first.name, league: data.leagueName }, language)
+      : displayString('email.leagueMemberJoined.joinedAs', { name: first.name, league: data.leagueName, team: first.squadName }, language);
+  const total = displayString('email.leagueMemberJoined.total', { members }, language);
+  const membersAndOwners = displayString('email.leagueMemberJoined.membersAndOwners', undefined, language);
   return buildMessage(context, {
     templateKey: 'LEAGUE_MEMBER_JOINED',
     leagueName: data.leagueName,
     subject,
     preheader: `${intro} ${total}`,
-    title: 'New member',
+    title: displayString('email.leagueMemberJoined.title', undefined, language),
     bodyBlocks: [
-      paragraph(`Hi ${escapeHtml(data.userName)},`),
+      paragraph(greeting(data.userName, language, escapeHtml)),
       paragraph(escapeHtml(intro)),
-      ...(single ? [] : [paragraph(data.joined.map((member) => escapeHtml(joinedMemberLine(member))).join('<br>'))]),
+      ...(single ? [] : [paragraph(data.joined.map((member) => escapeHtml(joinedMemberLine(member, language))).join('<br>'))]),
       paragraph(escapeHtml(total)),
-      button('Members and owners', data.membersUrl),
+      button(membersAndOwners, data.membersUrl),
     ].join(''),
     textLines: [
-      `Hi ${data.userName},`,
+      greeting(data.userName, language),
       '',
       intro,
-      ...(single ? [] : data.joined.map(joinedMemberLine)),
+      ...(single ? [] : data.joined.map((member) => joinedMemberLine(member, language))),
       '',
       total,
       '',
-      `Members and owners: ${data.membersUrl}`,
+      `${membersAndOwners}: ${data.membersUrl}`,
     ],
   });
 }
@@ -1303,24 +1310,26 @@ function renderContestExpandedEmail(
   data: ContestExpandedEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const intro = `${data.contestName} was expanded to ${data.entriesPerContest} entries by ${data.expandedBy ?? PRODUCT_NAME}.`;
+  const { language } = context;
+  const intro = displayString('email.contestExpanded.expanded', { contest: data.contestName, entries: data.entriesPerContest, by: data.expandedBy ?? PRODUCT_NAME }, language);
+  const manage = displayString('email.contestExpanded.manageContest', undefined, language);
   return buildMessage(context, {
     templateKey: 'CONTEST_EXPANDED',
     leagueName: data.leagueName,
-    subject: `${data.contestName} now takes ${data.entriesPerContest} entries`,
+    subject: displayString('email.contestExpanded.subject', { contest: data.contestName, entries: data.entriesPerContest }, language),
     preheader: intro,
-    title: 'Contest expanded',
+    title: displayString('email.contestExpanded.title', undefined, language),
     bodyBlocks: [
-      paragraph(`Hi ${escapeHtml(data.userName)},`),
-      paragraph(`${escapeHtml(intro)} It's in ${escapeHtml(data.leagueName)}'s payment history.`),
-      button('Manage contest', data.contestUrl),
+      paragraph(greeting(data.userName, language, escapeHtml)),
+      paragraph(`${escapeHtml(intro)} ${displayString('email.contestExpanded.paymentHistory', { league: escapeHtml(data.leagueName) }, language)}`),
+      button(manage, data.contestUrl),
     ].join(''),
     textLines: [
-      `Hi ${data.userName},`,
+      greeting(data.userName, language),
       '',
-      `${intro} It's in ${data.leagueName}'s payment history.`,
+      `${intro} ${displayString('email.contestExpanded.paymentHistory', { league: data.leagueName }, language)}`,
       '',
-      `Manage contest: ${data.contestUrl}`,
+      `${manage}: ${data.contestUrl}`,
     ],
   });
 }
@@ -1329,31 +1338,37 @@ function renderLeaguePlanPreviewEndingEmail(
   data: LeaguePlanPreviewEndingEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const when = data.daysLeft === 1 ? 'tomorrow' : `in ${String(data.daysLeft)} days`;
-  const lead = `${data.leagueName} was gifted Premium for its preview period. The preview period ends ${when}, on ${formatDay(data.endsAt, context)}.`;
+  const { language } = context;
+  const when = data.daysLeft === 1
+    ? displayString('email.leaguePlanPreviewEnding.tomorrow', undefined, language)
+    : displayString('email.leaguePlanPreviewEnding.inDays', { count: String(data.daysLeft) }, language);
+  const lead = displayString('email.leaguePlanPreviewEnding.lead', { league: data.leagueName, when, day: formatDay(data.endsAt, context) }, language);
   const limits = [
-    ...(data.freeEntriesPerContest === null ? [] : [`up to ${data.freeEntriesPerContest.toLocaleString('en-US')} entries per contest`]),
-    ...(data.freeSportsLeaguesPerYear === null ? [] : [`${data.freeSportsLeaguesPerYear.toLocaleString('en-US')} sports leagues a year`]),
+    ...(data.freeEntriesPerContest === null ? [] : [displayString('email.leaguePlanPreviewEnding.entriesPerContest', { count: data.freeEntriesPerContest.toLocaleString('en-US') }, language)]),
+    ...(data.freeSportsLeaguesPerYear === null ? [] : [displayString('email.leaguePlanPreviewEnding.sportsLeaguesPerYear', { count: data.freeSportsLeaguesPerYear.toLocaleString('en-US') }, language)]),
   ];
-  const after = `After that, ${data.leagueName} moves to the Free plan${limits.length === 0 ? '' : `: ${limits.join(' and ')}`}.`;
-  const kept = 'Nothing is deleted: contests keep the entries they have, and Premium features are hidden, not removed.';
-  const enjoy = 'Enjoy the rest of your preview period.';
+  const after = limits.length === 0
+    ? displayString('email.leaguePlanPreviewEnding.after', { league: data.leagueName }, language)
+    : displayString('email.leaguePlanPreviewEnding.afterWithLimits', { league: data.leagueName, limits: listOf(limits, 'email.common.andList', language) }, language);
+  const kept = displayString('email.leaguePlanPreviewEnding.kept', undefined, language);
+  const enjoy = displayString('email.leaguePlanPreviewEnding.enjoy', undefined, language);
+  const seePlan = displayString('email.leaguePlanPreviewEnding.seePlan', undefined, language);
   return buildMessage(context, {
     templateKey: 'LEAGUE_PLAN_PREVIEW_ENDING',
     leagueName: data.leagueName,
-    subject: `${possessive(data.leagueName)} Premium preview period ends ${when}`,
+    subject: displayString('email.leaguePlanPreviewEnding.subject', { league: possessive(data.leagueName, language), when }, language),
     preheader: lead,
-    title: 'Premium preview period',
+    title: displayString('email.leaguePlanPreviewEnding.title', undefined, language),
     bodyBlocks: [
-      paragraph(`Hi ${escapeHtml(data.userName)},`),
+      paragraph(greeting(data.userName, language, escapeHtml)),
       paragraph(escapeHtml(lead)),
       paragraph(escapeHtml(after)),
       paragraph(escapeHtml(kept)),
       paragraph(escapeHtml(enjoy)),
-      button('See your plan', data.planUrl),
+      button(seePlan, data.planUrl),
     ].join(''),
     textLines: [
-      `Hi ${data.userName},`,
+      greeting(data.userName, language),
       '',
       lead,
       '',
@@ -1363,7 +1378,7 @@ function renderLeaguePlanPreviewEndingEmail(
       '',
       enjoy,
       '',
-      `See your plan: ${data.planUrl}`,
+      `${seePlan}: ${data.planUrl}`,
     ],
   });
 }
@@ -1372,32 +1387,34 @@ function renderSquadOwnerInviteEmail(
   data: SquadOwnerInviteEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
+  const { language } = context;
   const expiresLine = formatOptionalDay(data.expiresAt, context);
-  const own = data.soleOwner ? 'own' : 'co-own';
-  const intro = `${data.inviterName} invited you to ${own} ${data.squadName} in ${data.leagueName}.`;
-  const shared = data.soleOwner ? [] : ['Co-owners share the team: its entries, picks and results.'];
+  const invitedKey = data.soleOwner ? 'email.squadOwnerInvite.invitedToOwn' : 'email.squadOwnerInvite.invitedToCoOwn';
+  const intro = displayString(invitedKey, { inviter: data.inviterName, team: data.squadName, league: data.leagueName }, language);
+  const shared = data.soleOwner ? [] : [displayString('email.squadOwnerInvite.shared', undefined, language)];
+  const accept = displayString('email.squadOwnerInvite.accept', undefined, language);
   const details: Array<[string, string]> = [
-    ['League code', data.leagueCode],
-    ['Invite email', data.recipientEmail],
-    ...(expiresLine ? ([['Expires', expiresLine]] as Array<[string, string]>) : []),
+    [displayString('email.common.leagueCode', undefined, language), data.leagueCode],
+    [displayString('email.common.inviteEmail', undefined, language), data.recipientEmail],
+    ...(expiresLine ? ([[displayString('email.common.expires', undefined, language), expiresLine]] as Array<[string, string]>) : []),
   ];
   return buildMessage(context, {
     templateKey: 'SQUAD_OWNER_INVITE',
     leagueName: data.leagueName,
-    subject: `${data.inviterName} invited you to ${own} ${data.squadName}`,
+    subject: displayString(data.soleOwner ? 'email.squadOwnerInvite.subjectOwn' : 'email.squadOwnerInvite.subjectCoOwn', { inviter: data.inviterName, team: data.squadName }, language),
     preheader: intro,
-    title: data.soleOwner ? 'Team invitation' : 'Co-owner invitation',
+    title: displayString(data.soleOwner ? 'email.squadOwnerInvite.titleOwn' : 'email.squadOwnerInvite.titleCoOwn', undefined, language),
     bodyBlocks: [
-      paragraph(`${escapeHtml(data.inviterName)} invited you to ${own} ${strong(data.squadName)} in ${strong(data.leagueName)}.`),
+      paragraph(displayString(invitedKey, { inviter: escapeHtml(data.inviterName), team: strong(data.squadName), league: strong(data.leagueName) }, language)),
       ...shared.map((line) => paragraph(escapeHtml(line))),
       detailList(details),
-      button('Accept invitation', data.inviteUrl),
+      button(accept, data.inviteUrl),
     ].join(''),
     textLines: [
       intro,
       ...shared,
       ...details.map(([label, value]) => `${label}: ${value}`),
-      `Accept invitation: ${data.inviteUrl}`,
+      `${accept}: ${data.inviteUrl}`,
     ],
   });
 }
@@ -1406,29 +1423,32 @@ function renderSquadOwnerAddedEmail(
   data: SquadOwnerAddedEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const role = data.soleOwner ? 'made you the owner of' : 'added you as a co-owner of';
-  const added = `${data.inviterName} ${role} ${data.squadName} in ${data.leagueName}.`;
-  const shared = data.soleOwner ? [] : ['You share the team with its other owners: its entries, picks and results.'];
+  const { language } = context;
+  const addedKey = data.soleOwner ? 'email.squadOwnerAdded.madeOwner' : 'email.squadOwnerAdded.addedCoOwner';
+  const added = displayString(addedKey, { inviter: data.inviterName, team: data.squadName, league: data.leagueName }, language);
+  const shared = data.soleOwner ? [] : [displayString('email.squadOwnerAdded.shared', undefined, language)];
+  const leagueCode = displayString('email.common.leagueCode', undefined, language);
+  const openLeague = displayString('email.common.openLeague', undefined, language);
   return buildMessage(context, {
     templateKey: 'SQUAD_OWNER_ADDED',
     leagueName: data.leagueName,
-    subject: data.soleOwner ? `You own ${data.squadName}` : `You're a co-owner of ${data.squadName}`,
+    subject: displayString(data.soleOwner ? 'email.squadOwnerAdded.subjectOwn' : 'email.squadOwnerAdded.subjectCoOwn', { team: data.squadName }, language),
     preheader: added,
-    title: data.soleOwner ? 'You own a team' : 'You are a co-owner',
+    title: displayString(data.soleOwner ? 'email.squadOwnerAdded.titleOwn' : 'email.squadOwnerAdded.titleCoOwn', undefined, language),
     bodyBlocks: [
-      paragraph(`Hi ${escapeHtml(data.userName)},`),
-      paragraph(`${escapeHtml(data.inviterName)} ${role} ${strong(data.squadName)} in ${strong(data.leagueName)}.`),
+      paragraph(greeting(data.userName, language, escapeHtml)),
+      paragraph(displayString(addedKey, { inviter: escapeHtml(data.inviterName), team: strong(data.squadName), league: strong(data.leagueName) }, language)),
       ...shared.map((line) => paragraph(escapeHtml(line))),
-      detailList([['League code', data.leagueCode]]),
-      button('Open league', data.leagueHomeUrl),
+      detailList([[leagueCode, data.leagueCode]]),
+      button(openLeague, data.leagueHomeUrl),
     ].join(''),
     textLines: [
-      `Hi ${data.userName},`,
+      greeting(data.userName, language),
       '',
       added,
       ...shared,
-      `League code: ${data.leagueCode}`,
-      `Open league: ${data.leagueHomeUrl}`,
+      `${leagueCode}: ${data.leagueCode}`,
+      `${openLeague}: ${data.leagueHomeUrl}`,
     ],
   });
 }
@@ -2186,11 +2206,11 @@ function renderContestResultsCorrectedEmail(
 }
 
 /** "Green Jackets won Masters Pick 6." or "Green Jackets and Azalea tied for Masters Pick 6." */
-function previousWinnersSentence(previous: PreviousContestWinners): string {
+function previousWinnersSentence(previous: PreviousContestWinners, language: string | undefined): string {
   const { winners } = previous;
   return winners.length === 1
-    ? `${winners.join('')} won ${previous.contestName}.`
-    : `${winners.slice(0, -1).join(', ')} and ${winners.slice(-1).join('')} tied for ${previous.contestName}.`;
+    ? displayString('email.common.previousWinner', { winner: winners.join(''), contest: previous.contestName }, language)
+    : displayString('email.common.previousTie', { winners: listOf(winners, 'email.common.andList', language), contest: previous.contestName }, language);
 }
 
 function renderEventComingUpEmail(
@@ -2198,36 +2218,39 @@ function renderEventComingUpEmail(
   context: EmailRenderContext,
 ): SystemEmailMessage {
   const { event } = data;
+  const { language } = context;
   const sentences = [
-    `${event.eventName} starts ${formatDay(event.startsAt, context)}. Get ready to set up ${data.leagueName}'s contest.`,
-    ...(data.released ? [] : ["It isn't open for contests yet. We'll email you when it is."]),
+    displayString('email.eventComingUp.starts', { event: event.eventName, day: formatDay(event.startsAt, context), league: data.leagueName }, language),
+    ...(data.released ? [] : [displayString('email.eventComingUp.notReleased', undefined, language)]),
   ];
-  const setupsTitle = 'Ways to play';
-  const lastYear = data.lastYear.map(previousWinnersSentence);
-  const lastYearTitle = `Last year in ${data.leagueName}`;
+  const setupsTitle = displayString('email.eventComingUp.waysToPlay', undefined, language);
+  const lastYear = data.lastYear.map((previous) => previousWinnersSentence(previous, language));
+  const lastYearTitle = displayString('email.common.lastYearIn', { league: data.leagueName }, language);
+  const plan = displayString('email.eventComingUp.planContest', undefined, language);
+  const howItWorks = displayString('email.eventComingUp.howItWorks', undefined, language);
   return buildMessage(context, {
     templateKey: 'EVENT_COMING_UP',
-    subject: `Coming up: ${event.eventName}`,
+    subject: displayString('email.eventComingUp.subject', { event: event.eventName }, language),
     preheader: sentences[0] ?? event.eventName,
-    title: 'Coming up soon',
+    title: displayString('email.eventComingUp.title', undefined, language),
     leagueName: data.leagueName,
     eventHeader: event,
     notAffiliatedWith: [event.sportLeagueName],
     bodyBlocks: [
-      paragraph(`Hi ${escapeHtml(data.userName)},`),
+      paragraph(greeting(data.userName, language, escapeHtml)),
       ...sentences.map((sentence) => paragraph(escapeHtml(sentence))),
-      ...(data.setups.length > 0 ? [sectionTitle(setupsTitle), ...data.setups.map((tile) => contestTypeTile(tile, 'How it works'))] : []),
+      ...(data.setups.length > 0 ? [sectionTitle(setupsTitle), ...data.setups.map((tile) => contestTypeTile(tile, howItWorks))] : []),
       ...(lastYear.length > 0 ? [sectionTitle(lastYearTitle), ...lastYear.map((sentence) => paragraph(escapeHtml(sentence)))] : []),
-      button('Plan your contest', data.contestsUrl),
+      button(plan, data.contestsUrl),
     ].join(''),
     textLines: [
-      `Hi ${data.userName},`,
+      greeting(data.userName, language),
       '',
       ...sentences,
       ...(data.setups.length > 0 ? ['', `${setupsTitle}:`, ...data.setups.map(contestTypeTileLine)] : []),
       ...(lastYear.length > 0 ? ['', `${lastYearTitle}:`, ...lastYear] : []),
       '',
-      `Plan your contest: ${data.contestsUrl}`,
+      `${plan}: ${data.contestsUrl}`,
     ],
   });
 }
@@ -2237,35 +2260,38 @@ function renderEventReadyForContestsEmail(
   context: EmailRenderContext,
 ): SystemEmailMessage {
   const { event } = data;
-  const intro = `${event.eventName} is ready. Pick a way to play and set up ${data.leagueName}'s contest with it already chosen.`;
-  const setupsTitle = 'Choose a way to play';
-  const lastYear = data.lastYear.map(previousWinnersSentence);
-  const lastYearTitle = `Last year in ${data.leagueName}`;
-  const field = data.field === null ? null : `Field: ${data.field}`;
+  const { language } = context;
+  const intro = displayString('email.eventReadyForContests.intro', { event: event.eventName, league: data.leagueName }, language);
+  const setupsTitle = displayString('email.eventReadyForContests.chooseWayToPlay', undefined, language);
+  const lastYear = data.lastYear.map((previous) => previousWinnersSentence(previous, language));
+  const lastYearTitle = displayString('email.common.lastYearIn', { league: data.leagueName }, language);
+  const field = data.field === null ? null : displayString('email.eventReadyForContests.field', { field: data.field }, language);
+  const seeEveryWayToPlay = displayString('email.common.seeEveryWayToPlay', undefined, language);
+  const setUp = displayString('email.eventReadyForContests.setUp', undefined, language);
   return buildMessage(context, {
     templateKey: 'EVENT_READY_FOR_CONTESTS',
-    subject: `Ready for contests: ${event.eventName}`,
+    subject: displayString('email.eventReadyForContests.subject', { event: event.eventName }, language),
     preheader: intro,
-    title: 'Ready for contests',
+    title: displayString('email.eventReadyForContests.title', undefined, language),
     leagueName: data.leagueName,
     eventHeader: event,
     notAffiliatedWith: [event.sportLeagueName],
     bodyBlocks: [
-      paragraph(`Hi ${escapeHtml(data.userName)},`),
+      paragraph(greeting(data.userName, language, escapeHtml)),
       paragraph(escapeHtml(intro)),
-      ...(data.setups.length > 0 ? [sectionTitle(setupsTitle), ...data.setups.map((tile) => contestTypeTile(tile, 'Set up'))] : []),
+      ...(data.setups.length > 0 ? [sectionTitle(setupsTitle), ...data.setups.map((tile) => contestTypeTile(tile, setUp))] : []),
       ...(lastYear.length > 0 ? [sectionTitle(lastYearTitle), ...lastYear.map((sentence) => paragraph(escapeHtml(sentence)))] : []),
-      button(SEE_EVERY_WAY_TO_PLAY, data.eventPageUrl ?? data.contestTypesUrl),
+      button(seeEveryWayToPlay, data.eventPageUrl ?? data.contestTypesUrl),
       ...(field === null ? [] : [smallPrint(field)]),
     ].join(''),
     textLines: [
-      `Hi ${data.userName},`,
+      greeting(data.userName, language),
       '',
       intro,
       ...(data.setups.length > 0 ? ['', `${setupsTitle}:`, ...data.setups.map(contestTypeTileLine)] : []),
       ...(lastYear.length > 0 ? ['', `${lastYearTitle}:`, ...lastYear] : []),
       '',
-      `${SEE_EVERY_WAY_TO_PLAY}: ${data.eventPageUrl ?? data.contestTypesUrl}`,
+      `${seeEveryWayToPlay}: ${data.eventPageUrl ?? data.contestTypesUrl}`,
       ...(field === null ? [] : [field]),
     ],
   });
@@ -2280,7 +2306,7 @@ function digestEventHeading(event: WeeklyDigestEvent, dates: EmailDateStyle): st
 function digestEventBlock(event: WeeklyDigestEvent, dates: EmailReaderStyle): string {
   const stateWords = enumLabel('DigestEventState', event.state, { locale: dates.language });
   const state = event.state === DigestEventState.READY
-    ? `${escapeHtml(stateWords)}: <a href="${escapeAttribute(event.createContestUrl)}" style="color:${EMAIL_THEME.navy};">Create contest</a>`
+    ? `${escapeHtml(stateWords)}: <a href="${escapeAttribute(event.createContestUrl)}" style="color:${EMAIL_THEME.navy};">${escapeHtml(displayString('email.eventWeeklyDigest.createContest', undefined, dates.language))}</a>`
     : escapeHtml(stateWords);
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 16px;">
     <tr>
@@ -2301,9 +2327,9 @@ function digestEventTitle(event: WeeklyDigestEvent, dates: EmailDateStyle): stri
 function digestEventLines(event: WeeklyDigestEvent, dates: EmailReaderStyle): string[] {
   const stateWords = enumLabel('DigestEventState', event.state, { locale: dates.language });
   const state = event.state === DigestEventState.READY
-    ? `${stateWords}. Create contest: ${event.createContestUrl}`
+    ? `${stateWords}. ${displayString('email.eventWeeklyDigest.createContest', undefined, dates.language)}: ${event.createContestUrl}`
     : stateWords;
-  const page = event.eventPageUrl === null ? [] : [`${SEE_EVERY_WAY_TO_PLAY}: ${event.eventPageUrl}`];
+  const page = event.eventPageUrl === null ? [] : [`${displayString('email.common.seeEveryWayToPlay', undefined, dates.language)}: ${event.eventPageUrl}`];
   return [digestEventHeading(event, dates), state, ...page];
 }
 
@@ -2311,32 +2337,34 @@ function renderEventWeeklyDigestEmail(
   data: EventWeeklyDigestEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
+  const { language } = context;
   const count = data.thisWeek.length + data.nextWeek.length;
-  const intro = `${count === 1 ? 'One event starts' : `${count} events start`} in the next two weeks in the sport leagues you get event emails for.`;
+  const intro = displayString('email.eventWeeklyDigest.intro', { count }, language);
   const weeks = [
-    { title: displayString('word.thisWeek', undefined, context.language), events: data.thisWeek },
-    { title: displayString('word.nextWeek', undefined, context.language), events: data.nextWeek },
+    { title: displayString('word.thisWeek', undefined, language), events: data.thisWeek },
+    { title: displayString('word.nextWeek', undefined, language), events: data.nextWeek },
   ].filter((week) => week.events.length > 0);
+  const leagueContests = displayString('email.eventWeeklyDigest.leagueContests', undefined, language);
   return buildMessage(context, {
     templateKey: 'EVENT_WEEKLY_DIGEST',
-    subject: `Coming up for ${data.leagueName}: ${count === 1 ? '1 event' : `${count} events`}`,
+    subject: displayString('email.eventWeeklyDigest.subject', { league: data.leagueName, count }, language),
     preheader: intro,
-    title: 'Coming up',
+    title: displayString('email.eventWeeklyDigest.title', undefined, language),
     leagueName: data.leagueName,
     notAffiliatedWith: [...new Set([...data.thisWeek, ...data.nextWeek].map((event) => event.sportLeagueName))],
     bodyBlocks: [
-      paragraph(`Hi ${escapeHtml(data.userName)},`),
+      paragraph(greeting(data.userName, language, escapeHtml)),
       paragraph(escapeHtml(intro)),
       ...weeks.flatMap((week) => [sectionTitle(week.title), ...week.events.map((event) => digestEventBlock(event, context))]),
-      button('Your league\'s contests', data.contestsUrl),
+      button(leagueContests, data.contestsUrl),
     ].join(''),
     textLines: [
-      `Hi ${data.userName},`,
+      greeting(data.userName, language),
       '',
       intro,
       ...weeks.flatMap((week) => ['', `${week.title}:`, ...week.events.flatMap((event) => ['', ...digestEventLines(event, context)])]),
       '',
-      `Your league's contests: ${data.contestsUrl}`,
+      `${leagueContests}: ${data.contestsUrl}`,
     ],
   });
 }
@@ -2345,22 +2373,24 @@ function renderContestNotOpenEmail(
   data: ContestNotOpenEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
+  const { language } = context;
   const sentences = [
-    `${data.contestName} is still a draft, and its picks close ${formatInstant(data.closesAt, context)}.`,
-    "Members can't enter until you open it.",
+    displayString('email.contestNotOpen.stillDraft', { contest: data.contestName, when: formatInstant(data.closesAt, context) }, language),
+    displayString('email.contestNotOpen.cantEnter', undefined, language),
   ];
+  const openContest = displayString('email.contestNotOpen.openContest', undefined, language);
   return buildMessage(context, {
     templateKey: 'CONTEST_NOT_OPEN',
     leagueName: data.leagueName,
-    subject: `Not open yet: ${data.contestName}`,
+    subject: displayString('email.contestNotOpen.subject', { contest: data.contestName }, language),
     preheader: sentences.join(' '),
-    title: "Your contest isn't open yet",
+    title: displayString('email.contestNotOpen.title', undefined, language),
     bodyBlocks: [
-      paragraph(`Hi ${escapeHtml(data.userName)},`),
+      paragraph(greeting(data.userName, language, escapeHtml)),
       ...sentences.map((sentence) => paragraph(escapeHtml(sentence))),
-      button('Open contest', data.contestAdminUrl),
+      button(openContest, data.contestAdminUrl),
     ].join(''),
-    textLines: [`Hi ${data.userName},`, '', ...sentences, '', `Open contest: ${data.contestAdminUrl}`],
+    textLines: [greeting(data.userName, language), '', ...sentences, '', `${openContest}: ${data.contestAdminUrl}`],
   });
 }
 
@@ -2400,23 +2430,22 @@ function renderPasswordResetEmail(
   data: PasswordResetEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const subject = `Reset your ${PRODUCT_NAME} password`;
-  const expiryLine = `This link works once and expires in ${data.expiresInMinutes} minutes. `
-    + "If you didn't ask for this, you can ignore this email. Your password won't change.";
+  const { language } = context;
+  const subject = displayString('email.passwordReset.subject', { product: PRODUCT_NAME }, language);
+  const expiryLine = displayString('email.passwordReset.expiry', { minutes: data.expiresInMinutes }, language);
+  const choose = displayString('email.passwordReset.choose', undefined, language);
   const bodyBlocks = [
-    paragraph(`Hi ${escapeHtml(data.firstName)},`),
-    paragraph(
-      `We got a request to reset the password for your ${PRODUCT_NAME} account (${strong(data.username)}).`,
-    ),
-    button('Choose a new password', data.resetUrl),
+    paragraph(greeting(data.firstName, language, escapeHtml)),
+    paragraph(displayString('email.passwordReset.request', { product: PRODUCT_NAME, username: strong(data.username) }, language)),
+    button(choose, data.resetUrl),
     paragraph(escapeHtml(expiryLine)),
   ].join('');
   const textLines = [
-    `Hi ${data.firstName},`,
+    greeting(data.firstName, language),
     '',
-    `We got a request to reset the password for your ${PRODUCT_NAME} account (${data.username}).`,
+    displayString('email.passwordReset.request', { product: PRODUCT_NAME, username: data.username }, language),
     '',
-    `Choose a new password: ${data.resetUrl}`,
+    `${choose}: ${data.resetUrl}`,
     '',
     expiryLine,
   ];
@@ -2424,8 +2453,8 @@ function renderPasswordResetEmail(
   return buildMessage(context, {
     templateKey: 'PASSWORD_RESET',
     subject,
-    preheader: `Choose a new password. The link expires in ${data.expiresInMinutes} minutes.`,
-    title: 'Reset your password',
+    preheader: displayString('email.passwordReset.preheader', { minutes: data.expiresInMinutes }, language),
+    title: displayString('email.passwordReset.title', undefined, language),
     bodyBlocks,
     textLines,
   });
@@ -2435,28 +2464,29 @@ function renderPasswordChangedEmail(
   data: PasswordChangedEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const subject = `Your ${PRODUCT_NAME} password was changed`;
-  const changedSentence = `The password for your ${PRODUCT_NAME} account (${data.username}) was changed on ${formatInstant(data.changedAt, context)}.`;
+  const { language } = context;
+  const subject = displayString('email.passwordChanged.subject', { product: PRODUCT_NAME }, language);
+  const changedSentence = displayString('email.passwordChanged.changed', { product: PRODUCT_NAME, username: data.username, when: formatInstant(data.changedAt, context) }, language);
   const bodyBlocks = [
-    paragraph(`Hi ${escapeHtml(data.firstName)},`),
+    paragraph(greeting(data.firstName, language, escapeHtml)),
     paragraph(escapeHtml(changedSentence)),
-    paragraph("If this was you, there's nothing else to do. If this wasn't you, reset your password now."),
-    button('Reset your password', data.forgotPasswordUrl),
+    paragraph(escapeHtml(displayString('email.passwordChanged.ifNotYou', undefined, language))),
+    button(displayString('email.passwordChanged.reset', undefined, language), data.forgotPasswordUrl),
   ].join('');
   const textLines = [
-    `Hi ${data.firstName},`,
+    greeting(data.firstName, language),
     '',
     changedSentence,
     '',
-    "If this was you, there's nothing else to do. If this wasn't you, reset your password now:",
+    displayString('email.passwordChanged.ifNotYouText', undefined, language),
     data.forgotPasswordUrl,
   ];
 
   return buildMessage(context, {
     templateKey: 'PASSWORD_CHANGED',
     subject,
-    preheader: `Your ${PRODUCT_NAME} password was changed.`,
-    title: 'Password changed',
+    preheader: displayString('email.passwordChanged.preheader', { product: PRODUCT_NAME }, language),
+    title: displayString('email.passwordChanged.title', undefined, language),
     bodyBlocks,
     textLines,
   });
@@ -2466,37 +2496,37 @@ function renderEmailChangedEmail(
   data: EmailChangedEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const subject = `Your ${PRODUCT_NAME} email address was changed`;
-  const when = formatInstant(data.changedAt, context);
+  const { language } = context;
+  const subject = displayString('email.emailChanged.subject', { product: PRODUCT_NAME }, language);
+  const changed = { product: PRODUCT_NAME, username: data.username, email: data.newEmail, when: formatInstant(data.changedAt, context) };
   const changedSentence = data.changedBy === EmailChangedBy.ROOT_ADMIN
-    ? `A ${PRODUCT_NAME} admin changed the email address for your account (${data.username}) to ${data.newEmail} on ${when}.`
-    : `The email address for your ${PRODUCT_NAME} account (${data.username}) was changed to ${data.newEmail} on ${when}.`;
-  const lastEmailSentence = `${PRODUCT_NAME} sends everything to the new address now, so this is the last email to this one.`;
-  const undoDays = data.undoDays === 1 ? '1 day' : `${String(data.undoDays)} days`;
-  const undoSentence = `If this was you, there's nothing else to do. If this wasn't you, put this address back. The link works for ${undoDays}. It signs everyone out of your account and clears its password, and then you set a new one.`;
+    ? displayString('email.emailChanged.changedByAdmin', changed, language)
+    : displayString('email.emailChanged.changed', changed, language);
+  const lastEmailSentence = displayString('email.emailChanged.lastEmail', { product: PRODUCT_NAME }, language);
+  const undoSentence = displayString('email.emailChanged.undo', { count: data.undoDays }, language);
   const bodyBlocks = [
-    paragraph(`Hi ${escapeHtml(data.firstName)},`),
+    paragraph(greeting(data.firstName, language, escapeHtml)),
     paragraph(escapeHtml(changedSentence)),
     paragraph(escapeHtml(lastEmailSentence)),
     paragraph(escapeHtml(undoSentence)),
-    button('Put my address back', data.undoUrl),
+    button(displayString('email.emailChanged.putBack', undefined, language), data.undoUrl),
   ].join('');
   const textLines = [
-    `Hi ${data.firstName},`,
+    greeting(data.firstName, language),
     '',
     changedSentence,
     '',
     lastEmailSentence,
     '',
-    `${undoSentence} Put your address back:`,
+    `${undoSentence} ${displayString('email.emailChanged.putBackText', undefined, language)}`,
     data.undoUrl,
   ];
 
   return buildMessage(context, {
     templateKey: 'EMAIL_CHANGED',
     subject,
-    preheader: `Your ${PRODUCT_NAME} email address was changed to ${data.newEmail}.`,
-    title: 'Email address changed',
+    preheader: displayString('email.emailChanged.preheader', { product: PRODUCT_NAME, email: data.newEmail }, language),
+    title: displayString('email.emailChanged.title', undefined, language),
     bodyBlocks,
     textLines,
   });
@@ -2520,13 +2550,26 @@ function renderEmailTestEmail(
 }
 
 /** A name's possessive: "Casey Crushers'" for a name ending in s, "Birdie Brigade's" otherwise. */
-function possessive(name: string): string {
-  return name.endsWith('s') ? `${name}'` : `${name}'s`;
+function possessive(name: string, language: string | undefined): string {
+  return name.endsWith('s')
+    ? displayString('email.common.possessiveEndingInS', { name }, language)
+    : displayString('email.common.possessive', { name }, language);
+}
+
+/** "Hi Casey,", the name escaped for HTML when `escape` is given. */
+function greeting(name: string, language: string | undefined, escape: (value: string) => string = (value) => value): string {
+  return displayString('email.common.hi', { name: escape(name) }, language);
+}
+
+/** "A, B and C" (`email.common.andList`) or "A, B or C" (`email.common.orList`); one item alone. */
+function listOf(items: readonly string[], key: 'email.common.andList' | 'email.common.orList', language: string | undefined): string {
+  if (items.length < 2) return items.join('');
+  return displayString(key, { items: items.slice(0, -1).join(', '), last: items[items.length - 1] ?? '' }, language);
 }
 
 /** "2026 NFL Cup: 2nd of 12, 180 points · Champion", the trophy in its display string. */
 function yearInReviewPlaceLine(row: YearInReviewPlace, context: EmailRenderContext): string {
-  const line = `${row.name}: ${row.place} of ${String(row.squadCount)}, ${row.points} points`;
+  const line = displayString('email.yearInReview.placeLine', { name: row.name, place: row.place, count: String(row.squadCount), points: row.points }, context.language);
   return row.trophy === null ? line : `${line} · ${enumLabel('CupTrophy', row.trophy, { locale: context.language })}`;
 }
 
@@ -2534,44 +2577,47 @@ function renderYearInReviewEmail(
   data: YearInReviewEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
+  const { language } = context;
   const year = String(data.year);
-  const lead = `Here's how ${data.squadName} did in ${data.leagueName} in ${year}.`;
+  const lead = displayString('email.yearInReview.lead', { team: data.squadName, league: data.leagueName, year }, language);
   const championshipLine = data.championship === null
-    ? `No championship contest counted for ${data.squadName} in ${year}.`
+    ? displayString('email.yearInReview.noChampionship', { team: data.squadName, year }, language)
     : yearInReviewPlaceLine(data.championship, context);
   const medals: Array<[string, string]> = [
-    ['1sts', String(data.medals.firsts)],
-    ['2nds', String(data.medals.seconds)],
-    ['3rds', String(data.medals.thirds)],
-    ['Top 10s', String(data.medals.topTens)],
-    ['Contests played', String(data.medals.played)],
+    [displayString('email.yearInReview.firsts', undefined, language), String(data.medals.firsts)],
+    [displayString('email.yearInReview.seconds', undefined, language), String(data.medals.seconds)],
+    [displayString('email.yearInReview.thirds', undefined, language), String(data.medals.thirds)],
+    [displayString('email.yearInReview.topTens', undefined, language), String(data.medals.topTens)],
+    [displayString('email.yearInReview.played', undefined, language), String(data.medals.played)],
   ];
   const cupLines = data.cups.map((cup) => yearInReviewPlaceLine(cup, context));
-  const buttonLabel = `See your ${year}`;
+  const buttonLabel = displayString('email.yearInReview.seeYear', { year }, language);
+  const championship = displayString('email.yearInReview.championship', undefined, language);
+  const cups = displayString('email.yearInReview.cups', undefined, language);
   return buildMessage(context, {
     templateKey: 'YEAR_IN_REVIEW',
     leagueName: data.leagueName,
-    subject: `${possessive(data.squadName)} ${year} in ${data.leagueName}`,
+    subject: displayString('email.yearInReview.subject', { team: possessive(data.squadName, language), year, league: data.leagueName }, language),
     preheader: lead,
-    title: `Your ${year} year in review`,
+    title: displayString('email.yearInReview.title', { year }, language),
     bodyBlocks: [
-      paragraph(`Hi ${escapeHtml(data.userName)},`),
+      paragraph(greeting(data.userName, language, escapeHtml)),
       paragraph(escapeHtml(lead)),
-      sectionTitle('Championship'),
+      sectionTitle(championship),
       paragraph(escapeHtml(championshipLine)),
       detailList(medals),
-      ...(cupLines.length > 0 ? [sectionTitle('Cups'), ...cupLines.map((line) => paragraph(escapeHtml(line)))] : []),
+      ...(cupLines.length > 0 ? [sectionTitle(cups), ...cupLines.map((line) => paragraph(escapeHtml(line)))] : []),
       button(buttonLabel, data.squadYearUrl),
     ].join(''),
     textLines: [
-      `Hi ${data.userName},`,
+      greeting(data.userName, language),
       '',
       lead,
       '',
-      'Championship:',
+      `${championship}:`,
       championshipLine,
       ...medals.map(([label, value]) => `${label}: ${value}`),
-      ...(cupLines.length > 0 ? ['', 'Cups:', ...cupLines] : []),
+      ...(cupLines.length > 0 ? ['', `${cups}:`, ...cupLines] : []),
       '',
       `${buttonLabel}: ${data.squadYearUrl}`,
     ],
@@ -2596,9 +2642,14 @@ function buildMessage(context: EmailRenderContext, input: {
   /** The sport leagues an email names, for the footer's "Not affiliated with" line. */
   notAffiliatedWith?: string[];
 }): SystemEmailMessage {
+  const { language } = context;
   const notAffiliated = input.notAffiliatedWith
-    ? `Not affiliated with ${[...input.notAffiliatedWith.filter((name) => name !== ''), 'any sports league'].join(', ').replace(/, ([^,]*)$/, ' or $1')}.`
+    ? displayString('email.common.notAffiliatedWith', {
+      leagues: listOf([...input.notAffiliatedWith.filter((name) => name !== ''), displayString('email.common.anySportsLeague', undefined, language)], 'email.common.orList', language),
+    }, language)
     : undefined;
+  const notMonitored = displayString('email.common.notMonitored', undefined, language);
+  const stopTheseEmails = displayString('email.common.stopTheseEmails', undefined, language);
   return {
     templateKey: input.templateKey,
     subject: input.subject,
@@ -2613,9 +2664,9 @@ function buildMessage(context: EmailRenderContext, input: {
       '',
       ...input.textLines,
       '',
-      NOT_MONITORED,
+      notMonitored,
       ...(notAffiliated ? [notAffiliated] : []),
-      ...(context.unsubscribeUrl ? [`${STOP_THESE_EMAILS}: ${context.unsubscribeUrl}`] : []),
+      ...(context.unsubscribeUrl ? [`${stopTheseEmails}: ${context.unsubscribeUrl}`] : []),
     ].join('\n'),
     html: documentShell({
       preheader: input.preheader,
@@ -2625,6 +2676,9 @@ function buildMessage(context: EmailRenderContext, input: {
       header: emailHeader(input, context),
       notAffiliated,
       unsubscribeUrl: context.unsubscribeUrl,
+      sentBy: displayString('email.common.sentBy', { product: PRODUCT_NAME }, language),
+      notMonitored,
+      stopTheseEmails,
     }),
   };
 }
@@ -2638,9 +2692,13 @@ function documentShell(input: {
   header?: string;
   notAffiliated?: string;
   unsubscribeUrl?: string;
+  /** The footer's words, in the reader's language. */
+  sentBy: string;
+  notMonitored: string;
+  stopTheseEmails: string;
 }): string {
   const unsubscribe = input.unsubscribeUrl
-    ? `<br><a href="${escapeHtml(input.unsubscribeUrl)}" style="color:${EMAIL_THEME.onInverseSoft};">${STOP_THESE_EMAILS}</a>`
+    ? `<br><a href="${escapeHtml(input.unsubscribeUrl)}" style="color:${EMAIL_THEME.onInverseSoft};">${escapeHtml(input.stopTheseEmails)}</a>`
     : '';
   const notAffiliated = input.notAffiliated ? `<br>${escapeHtml(input.notAffiliated)}` : '';
   const heading = input.header
@@ -2678,7 +2736,7 @@ function documentShell(input: {
             </tr>
             <tr>
               <td style="background:${EMAIL_THEME.navyDeep};padding:20px 32px;color:${EMAIL_THEME.onInverseMuted};font-size:12px;line-height:1.5;">
-                Sent by ${PRODUCT_NAME}. Keep the office pool moving.<br>${escapeHtml(NOT_MONITORED)}${notAffiliated}${unsubscribe}
+                ${escapeHtml(input.sentBy)}<br>${escapeHtml(input.notMonitored)}${notAffiliated}${unsubscribe}
               </td>
             </tr>
           </table>
@@ -2910,9 +2968,6 @@ function contestTypeTile(tile: ContestSetupTile, action: string): string {
 function contestTypeTileLine(tile: ContestSetupTile): string {
   return `${tile.name}: ${tile.url}`;
 }
-
-/** Where an event email sends a reader to see every contest offered on the event. */
-const SEE_EVERY_WAY_TO_PLAY = 'See every way to play';
 
 /** A grey line under the button, for a fact that matters little: "Field: 89 golfers". */
 function smallPrint(content: string): string {
