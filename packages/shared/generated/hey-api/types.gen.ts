@@ -2128,6 +2128,10 @@ export type LeaguePayment = {
      */
     description: string;
     /**
+     * Why a root admin gave it free, for a grant: shown after the description as "given free by" the product. Null for anything else, and for a grant whose description already says so.
+     */
+    grantReason: string | null;
+    /**
      * The contest it was for; null when that contest was deleted.
      */
     contest: {
@@ -2170,6 +2174,10 @@ export type LeaguePaymentListResponse = {
          * What it was for, as written when it was paid: "Masters Pool: up to 200 entries, free while payments are off".
          */
         description: string;
+        /**
+         * Why a root admin gave it free, for a grant: shown after the description as "given free by" the product. Null for anything else, and for a grant whose description already says so.
+         */
+        grantReason: string | null;
         /**
          * The contest it was for; null when that contest was deleted.
          */

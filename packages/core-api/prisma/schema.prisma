@@ -1107,6 +1107,9 @@ model LeaguePayment {
   /// Source: SYSTEM (`ContestExpansionService`). Write: ONCE.
   amountCents Int                     @map("amount_cents")
   /// Written when the row is: "Masters pool: up to 200 entries, free while payments are off".
+  /// A grant's says only what it was for ("Masters pool: up to 200 entries"): the web adds "given
+  /// free by <product>" and the grant's reason (LeaguePaymentGrant) when it shows the line, so the
+  /// product's name is never stored (#1080).
   /// Source: SYSTEM (`ContestExpansionService`). Write: ONCE.
   description String
   /// Source: SYSTEM. Write: ONCE.
@@ -1116,11 +1119,36 @@ model LeaguePayment {
   contest   Contest?          @relation(fields: [contestId], references: [id], onDelete: SetNull)
   payer     User?             @relation("LeaguePaymentPayer", fields: [payerId], references: [id], onDelete: SetNull)
   expansion ContestExpansion?
+  grant     LeaguePaymentGrant?
 
+  /// The key a grant's own row hangs from, so only a grant line can have one (#1080).
+  @@unique([id, kind])
   @@index([leagueId, paidAt(sort: Desc)])
   @@index([payerId, paidAt(sort: Desc)])
   @@index([contestId])
   @@map("league_payments")
+}
+
+/// A root admin's grant of a contest expansion (#1080): why it was given free. One per
+/// CONTEST_EXPANSION_GRANT payment line, and only on such a line (a check holds `kind`). The web
+/// words the line "given free by <product>: <reason>" when it shows it. Grants written before
+/// #1080 (QA only) have no row here and keep the reason in their description, shown as written.
+/// Definitive for: why a grant was given.
+model LeaguePaymentGrant {
+  /// Source: FK (LeaguePayment). Write: ONCE.
+  leaguePaymentId String                  @id @map("league_payment_id") @db.Uuid
+  /// Always CONTEST_EXPANSION_GRANT (a check holds it): the payment's own kind, which the
+  /// foreign key hangs from, so the row can only belong to a grant.
+  /// Source: COPY (LeaguePayment.kind). Write: ONCE.
+  kind            PrismaLeaguePaymentKind
+  /// Why the root admin gave it free, as they wrote it.
+  /// Source: ADMIN (the grant's reason). Write: ONCE.
+  reason          String
+
+  payment LeaguePayment @relation(fields: [leaguePaymentId, kind], references: [id, kind], onDelete: Cascade, map: "league_payment_grants_league_payment_fkey")
+
+  @@unique([leaguePaymentId, kind])
+  @@map("league_payment_grants")
 }
 
 /// One raise of a contest's entry cap (#980), bought or given: the contest takes up to

@@ -28,6 +28,8 @@ export interface ContestExpansionWrite {
   amountCents: number;
   /** The history line's description, from the band the contest had when the write took its lock. */
   describe: (expandedTo: number | null) => string;
+  /** A grant's reason (#1080); null for anything but a grant. */
+  grantReason: string | null;
 }
 
 /**
@@ -67,6 +69,8 @@ export interface LeaguePaymentRecord {
   payer: PaymentPayer | null;
   amountCents: number;
   description: string;
+  /** A grant's reason (#1080); null for anything else, and for a grant written before #1080. */
+  grantReason: string | null;
   paidAt: Date;
 }
 

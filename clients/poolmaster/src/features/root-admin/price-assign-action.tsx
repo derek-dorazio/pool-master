@@ -18,6 +18,7 @@ import { extractErrorMessage, throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
+import { valuationWriteKeys } from './use-sport-event';
 import { sportLeagueQueryOptions } from '@/features/contests/use-bracket-round-label';
 import { usePlatformPricingProfilesQuery } from './use-profiles';
 import type { EventFieldEntry } from './event-field-patch';
@@ -141,12 +142,7 @@ export function PriceAssignAction({
       return response.data;
     },
     // Prices land on the field's valuations; the tournament carries its pricing and readiness.
-    invalidates: [
-      QueryKeys.rootAdmin.manageSport.tierSets(eventId),
-      QueryKeys.rootAdmin.manageSport.field(eventId),
-      QueryKeys.rootAdmin.manageSport.event(eventId),
-      QueryKeys.rootAdmin.manageSport.eventOverview(eventId),
-    ],
+    invalidates: valuationWriteKeys(eventId),
     onSuccess: () => setOpen(false),
     onError: (error) => {
       logger.warn({ action: 'event.prices.autoAssign.failed', err: error }, 'Price auto-assign was rejected');

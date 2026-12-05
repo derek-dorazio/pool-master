@@ -35,6 +35,19 @@ export function fieldWriteKeys(eventId: string) {
   ];
 }
 
+/**
+ * The reads an auto-assign of a slot's tiers or prices reaches (#1409): the assignments land on
+ * the field's valuations, and the event and its overview carry its pricing and readiness.
+ */
+export function valuationWriteKeys(eventId: string) {
+  return [
+    QueryKeys.rootAdmin.manageSport.tierSets(eventId),
+    QueryKeys.rootAdmin.manageSport.field(eventId),
+    QueryKeys.rootAdmin.manageSport.event(eventId),
+    QueryKeys.rootAdmin.manageSport.eventOverview(eventId),
+  ];
+}
+
 export function useSportEventQuery(eventId: string) {
   return useQuery({
     queryKey: QueryKeys.rootAdmin.manageSport.event(eventId),

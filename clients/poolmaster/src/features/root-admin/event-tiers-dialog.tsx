@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowDown, ArrowUp, X } from 'lucide-react';
+import { TierRowButtons } from './tier-row-buttons';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { replaceEventSlotTiers, type SportEventDto, type SportEventTierDto } from '@/lib/api';
 import { eventNameLabel, tierLabel } from '@poolmaster/shared/display-strings';
@@ -92,39 +92,7 @@ export function EventTiersDialog({
             {rows.fields.map((row, index) => (
               <div className="flex items-end gap-2" data-testid={`${testId}-row-${String(index)}`} key={row.id}>
                 <Text className="flex-1" data-testid={`${testId}-label-${String(index)}`}>{tierLabel(index + 1)}</Text>
-                <Button
-                  aria-label={`Move tier ${String(index + 1)} up`}
-                  data-testid={`${testId}-up-${String(index)}`}
-                  disabled={index === 0}
-                  onClick={() => rows.move(index, index - 1)}
-                  size="xs"
-                  type="button"
-                  variant="icon"
-                >
-                  <ArrowUp aria-hidden size={14} />
-                </Button>
-                <Button
-                  aria-label={`Move tier ${String(index + 1)} down`}
-                  data-testid={`${testId}-down-${String(index)}`}
-                  disabled={index === rows.fields.length - 1}
-                  onClick={() => rows.move(index, index + 1)}
-                  size="xs"
-                  type="button"
-                  variant="icon"
-                >
-                  <ArrowDown aria-hidden size={14} />
-                </Button>
-                <Button
-                  aria-label={`Remove tier ${String(index + 1)}`}
-                  data-testid={`${testId}-remove-${String(index)}`}
-                  disabled={rows.fields.length === 1}
-                  onClick={() => rows.remove(index)}
-                  size="xs"
-                  type="button"
-                  variant="icon"
-                >
-                  <X aria-hidden size={14} />
-                </Button>
+                <TierRowButtons count={rows.fields.length} index={index} move={(from, to) => rows.move(from, to)} remove={(at) => rows.remove(at)} testId={testId} />
               </div>
             ))}
             <div>

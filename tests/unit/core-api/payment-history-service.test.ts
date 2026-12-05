@@ -8,7 +8,7 @@ import { fakeLogger } from '../../support/fake-logger';
 
 const payer = { id: 'user-1', firstName: 'Casey', lastName: 'Commish', username: 'casey', email: 'casey@example.com' };
 const payment = (id: string, kind: LeaguePaymentKind): LeaguePaymentRecord =>
-  ({ id, kind, contest: null, payer, amountCents: 0, description: id, paidAt: new Date('2026-11-01') });
+  ({ id, kind, contest: null, payer, amountCents: 0, description: id, grantReason: kind === LeaguePaymentKind.CONTEST_EXPANSION_GRANT ? 'Charity' : null, paidAt: new Date('2026-11-01') });
 
 function service(rows: LeaguePaymentRecord[]) {
   const listForPayer = jest.fn().mockResolvedValue([]);

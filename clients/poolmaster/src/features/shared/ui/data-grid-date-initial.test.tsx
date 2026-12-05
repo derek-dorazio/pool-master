@@ -1,8 +1,9 @@
 import { createColumnHelper, type ColumnFiltersState } from "@tanstack/react-table";
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { DataGrid } from "./data-grid";
+import { filtersResolvedAt, hasClockSpan, type DateFilter } from "./data-grid-filters";
 
 // A date column that opens on a span, such as Activity's Started over the past day (#1887), and
 // the grid telling its page which filters it shows, so the page can read the window they cover.
@@ -91,5 +92,61 @@ describe("DataGrid date column that opens on a span", () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it("drops a row once a Past span left open moves past it, as the grid resolves the span again each minute", () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    try {
+      const opened = Date.parse("2026-11-19T12:00:00.000Z");
+      vi.setSystemTime(opened);
+      const pastHour = [
+        columnHelper.accessor("queuedAt", {
+          id: "started",
+          header: "Started",
+          meta: { type: { kind: "datetime", direction: "past", initial: { kind: "relative", toward: "past", amount: 1, unit: "h" } } },
+        }),
+      ];
+      const jobs = [
+        { id: "forty-minutes", queuedAt: new Date(opened - 40 * 60_000).toISOString() },
+        { id: "ten-minutes", queuedAt: new Date(opened - 10 * 60_000).toISOString() },
+      ];
+      render(<DataGrid columns={pastHour} data={jobs} emptyMessage="No jobs." getRowId={(job) => job.id} rowTestId={(job) => `row-${job.id}`} />);
+      expect(screen.getByTestId("row-forty-minutes")).toBeInTheDocument();
+
+      // Thirty minutes on, the first row is seventy minutes old: outside "Past 1 hour".
+      act(() => {
+        vi.advanceTimersByTime(30 * 60_000);
+      });
+
+      expect(screen.queryByTestId("row-forty-minutes")).not.toBeInTheDocument();
+      expect(screen.getByTestId("row-ten-minutes")).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe("filtersResolvedAt", () => {
+  const preferences = { timeZone: "UTC", locale: "en-US", hour12: undefined };
+  const filter = (span: DateFilter["span"]): { id: string; value: DateFilter } => ({
+    id: "started",
+    value: { kind: "date", span, from: 0, to: 0, timeZone: "UTC", match: "overlaps" },
+  });
+
+  it("resolves a Past span again at the new now, and leaves a picked range exactly as it was", () => {
+    const now = Date.parse("2026-11-19T12:00:00.000Z");
+    const between = filter({ kind: "between", from: "2026-11-01T00:00:00.000Z", to: "2026-11-02T00:00:00.000Z" });
+    const past = filter({ kind: "relative", toward: "past", amount: 2, unit: "h" });
+
+    const [movedPast, keptBetween] = filtersResolvedAt([past, between], now, preferences);
+
+    expect(movedPast.value).toMatchObject({ from: now - 2 * HOUR_MS, to: now });
+    expect(keptBetween).toBe(between);
+  });
+
+  it("finds a span that moves with the clock only among relative and calendar date filters", () => {
+    expect(hasClockSpan([filter({ kind: "between", from: null, to: "2026-11-02T00:00:00.000Z" })])).toBe(false);
+    expect(hasClockSpan([filter({ kind: "calendar", period: "today" })])).toBe(true);
+    expect(hasClockSpan([{ value: { kind: "enum", values: ["A"], match: "any" } }])).toBe(false);
   });
 });

@@ -89,6 +89,29 @@ describe('contest_expansions and league_payments', () => {
     })).rejects.toThrow(/contest_expansions_entries_per_contest_positive/);
   });
 
+  it('keeps a grant\'s reason in its own row, refuses one on a line that is not a grant, and drops it with its line', async () => {
+    const { league } = await createLeagueAndContest();
+    const prisma = getPrisma();
+    const line = { leagueId: league.id, amountCents: 0, description: 'Masters Pool: up to 300 entries' };
+
+    const grant = await prisma.leaguePayment.create({
+      data: { ...line, kind: LeaguePaymentKind.CONTEST_EXPANSION_GRANT, grant: { create: { reason: 'Charity' } } },
+      select: { id: true, grant: { select: { kind: true, reason: true } } },
+    });
+    expect(grant.grant).toEqual({ kind: LeaguePaymentKind.CONTEST_EXPANSION_GRANT, reason: 'Charity' });
+
+    // The row hangs from the line's (id, kind): a paid line's kind fails the kind check.
+    const paid = await prisma.leaguePayment.create({ data: { ...line, kind: LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF } });
+    await expect(prisma.leaguePaymentGrant.create({ data: { leaguePaymentId: paid.id, kind: LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF, reason: 'Charity' } }))
+      .rejects.toThrow(/league_payment_grants_kind_check/);
+    // And a grant's kind on a paid line's id has no line to hang from.
+    await expect(prisma.leaguePaymentGrant.create({ data: { leaguePaymentId: paid.id, kind: LeaguePaymentKind.CONTEST_EXPANSION_GRANT, reason: 'Charity' } }))
+      .rejects.toMatchObject({ code: 'P2003' });
+
+    await prisma.leaguePayment.delete({ where: { id: grant.id } });
+    await expect(prisma.leaguePaymentGrant.count({ where: { leaguePaymentId: grant.id } })).resolves.toBe(0);
+  });
+
   it('drops a deleted contest\'s expansions and keeps its payment history line, naming no contest', async () => {
     const { league, contest, payer } = await createLeagueAndContest();
     const expansion = await expand(league.id, contest.id, 200, payer.id);
@@ -124,6 +147,7 @@ describe('PrismaContestExpansionRepository (#987)', () => {
     kind: LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF,
     amountCents,
     describe: (expandedTo) => `${expandedTo ?? 'none'} to ${entriesPerContest}`,
+    grantReason: null,
   });
 
   it('reads a contest with no expansion and no entries as such', async () => {

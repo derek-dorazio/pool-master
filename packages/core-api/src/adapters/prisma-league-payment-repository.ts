@@ -7,7 +7,7 @@ export class PrismaLeaguePaymentRepository implements LeaguePaymentRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async listForLeague(leagueId: string): Promise<LeaguePaymentRecord[]> {
-    return this.prisma.leaguePayment.findMany({
+    const rows = await this.prisma.leaguePayment.findMany({
       where: { leagueId },
       orderBy: [{ paidAt: 'desc' }, { id: 'asc' }],
       select: {
@@ -16,10 +16,12 @@ export class PrismaLeaguePaymentRepository implements LeaguePaymentRepository {
         contest: { select: { id: true, status: true } },
         amountCents: true,
         description: true,
+        grant: { select: { reason: true } },
         paidAt: true,
         payer: { select: { id: true, firstName: true, lastName: true, username: true, email: true } },
       },
     });
+    return rows.map(({ grant, ...row }) => ({ ...row, grantReason: grant?.reason ?? null }));
   }
 
   async listForPayer(userId: string, kinds: readonly LeaguePaymentKind[]): Promise<PayerPaymentRecord[]> {

@@ -2453,6 +2453,7 @@ export const enUS = {
       expansionFreeWhileOff: '{{price}}, free while payments are off',
       paymentHistoryLeagueHelp: 'Every payment made in this league. Contest expansions are free for now and show as $0.',
       paymentHistoryMineHelp: 'What you have paid in your leagues. Contest expansions are free for now and show as $0.',
+      paymentGrantedFree: '{{description}}, given free by {{product}}: {{reason}}',
       priceDialogSaved: "Saved {{label}}'s prices",
       planPriceBand: '{{n}} for {{price}}',
       planPriceAboveBand: 'Above {{n}}, the band before.',

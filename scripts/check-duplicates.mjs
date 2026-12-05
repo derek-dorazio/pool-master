@@ -15,7 +15,8 @@
  * raising the ceiling, which a reviewer sees in the diff.
  */
 import { createRequire } from 'node:module';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -35,6 +36,34 @@ export const DETECTOR_OPTIONS = {
   format: ['typescript', 'tsx'],
   ignore: ['**/*.test.ts', '**/*.test.tsx', '**/test/**'],
 };
+
+/** The jscpd 5 command line for `DETECTOR_OPTIONS` (#1409): a JSON report written to `outputDir`. */
+export function detectorArgs(scannedPath, outputDir) {
+  return [
+    '--min-tokens', String(DETECTOR_OPTIONS.minTokens),
+    '--min-lines', String(DETECTOR_OPTIONS.minLines),
+    '--format', DETECTOR_OPTIONS.format.join(','),
+    '--ignore', DETECTOR_OPTIONS.ignore.join(','),
+    '--reporters', 'json',
+    '--output', outputDir,
+    '--silent',
+    scannedPath,
+  ];
+}
+
+/**
+ * The copies in a jscpd 5 JSON report, each file named from the repository root. The report
+ * names a file relative to the scanned path, so `scannedRoot` (relative to the repository) is
+ * put back in front.
+ */
+export function clonesFromReport(report, scannedRoot) {
+  return report.duplicates.map((duplicate) => ({
+    fileA: join(scannedRoot, duplicate.firstFile.name),
+    fileB: join(scannedRoot, duplicate.secondFile.name),
+    lineA: duplicate.firstFile.start,
+    lineB: duplicate.secondFile.start,
+  }));
+}
 
 /** The two files of a copy, sorted, as the baseline names them. */
 export function pairKey(fileA, fileB) {
@@ -109,20 +138,20 @@ export function describeRemoved({ key, count, allowed, ticket, reason }) {
 
 async function main() {
   const repoRoot = new URL('..', import.meta.url).pathname;
-  const { detectClones } = createRequire(import.meta.url)('jscpd');
+  // jscpd 5 is a prebuilt binary with no Node API: run it and read its JSON report (#1409).
+  const { runJscpd } = createRequire(import.meta.url)('jscpd');
   const started = Date.now();
-  const raw = await detectClones({
-    ...DETECTOR_OPTIONS,
-    path: [join(repoRoot, SCANNED_ROOT)],
-    reporters: [],
-    silent: true,
-  });
-  const clones = raw.map((clone) => ({
-    fileA: relative(repoRoot, clone.duplicationA.sourceId),
-    fileB: relative(repoRoot, clone.duplicationB.sourceId),
-    lineA: clone.duplicationA.start.line,
-    lineB: clone.duplicationB.start.line,
-  }));
+  const outputDir = mkdtempSync(join(tmpdir(), 'jscpd-'));
+  let clones;
+  try {
+    const run = runJscpd(detectorArgs(join(repoRoot, SCANNED_ROOT), outputDir), { encoding: 'utf8' });
+    if (run.error) throw run.error;
+    if (run.status !== 0) throw new Error(`jscpd exited ${String(run.status)}: ${run.stderr}`);
+    const report = JSON.parse(readFileSync(join(outputDir, 'jscpd-report.json'), 'utf8'));
+    clones = clonesFromReport(report, relative(repoRoot, join(repoRoot, SCANNED_ROOT)));
+  } finally {
+    rmSync(outputDir, { recursive: true, force: true });
+  }
   const baseline = JSON.parse(readFileSync(join(repoRoot, BASELINE_FILE), 'utf8')).pairs;
   const { added, removed } = compareWithBaseline(clones, baseline);
   const ceilingProblem = checkCeiling(baseline);
