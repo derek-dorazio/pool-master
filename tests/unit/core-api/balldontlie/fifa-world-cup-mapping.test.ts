@@ -113,11 +113,13 @@ describe('a World Cup edition as one event (10h.3a)', () => {
     expect(toWorldCupSeasonEvents(Sport.SOCCER, 2022, edition2022, null)[0].providerSlots.map((slot) => slot.place)).toEqual([post(2), post(5), post(6)]);
   });
 
-  it('spans an edition\'s event from its first group match kicking off in the Season\'s matchday windows, though that match places no slot (#2241)', () => {
+  it('spans an edition\'s event from its first group match kicking off in the Season\'s matchday windows, sent as a play with no place, its two teams and its id, for the window holding it to place the event on its matchday slot (#2241)', () => {
     const windows = { startsAt: new Date('2022-11-20T10:00:00Z'), endsAt: new Date('2022-12-03T10:00:00Z') };
     const [event] = toWorldCupSeasonEvents(Sport.SOCCER, 2022, edition2022, windows);
     expect(event.startDate).toEqual(new Date('2022-11-20T16:00:00.000Z'));
-    expect(event.providerSlots.map((slot) => slot.place)).toEqual([post(2), post(5), post(6)]);
+    expect(event.providerSlots.map((slot) => slot.place)).toEqual([null, post(2), post(5), post(6)]);
+    const kickoff = new Date('2022-11-20T16:00:00.000Z');
+    expect(event.providerSlots[0]).toEqual({ place: null, startsAt: kickoff, endsAt: kickoff, teams: ['29', '13'], gameIds: ['2201'] });
     expect(toWorldCupSeasonEvents(Sport.SOCCER, 2022, edition2022.filter((match) => match.group), windows).map((each) => each.externalId)).toEqual(['2022']);
   });
 

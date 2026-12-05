@@ -618,6 +618,21 @@ describe('LeagueEventsSync', () => {
         providerValue: '2026',
         providerValueName: 'Bowls, More bowls',
       }]);
+      expect(findings.resolveOfSource.mock.calls.some(([, filter]) => (filter as { kind?: string }).kind === ProviderSyncFindingKind.GAMES_UNPLACED)).toBe(false);
+    });
+
+    it('resolves a Season\'s GAMES_UNPLACED once a run places every game of it, as a tournament\'s second run does once its event has the field its group games are placed by (#2241)', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const pga = syncedLeague(seasons);
+      const { sync, findings } = build({ leagues: [pga], seasons });
+
+      await sync.run({ sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      const unplacedResolves = findings.resolveOfSource.mock.calls.filter(([, filter]) => (filter as { kind?: string }).kind === ProviderSyncFindingKind.GAMES_UNPLACED);
+      expect(unplacedResolves.length).toBeGreaterThan(0);
+      expect(unplacedResolves.every(([source, filter]) => source === 'balldontlie' && (filter as { sportLeagueId: string; providerValues: string[] }).sportLeagueId === pga.id
+        && (filter as { providerValues: string[] }).providerValues.length === 1)).toBe(true);
+      expect(findings.raiseOfSource.mock.calls.flatMap(([, raises]) => raises as Array<{ kind: string }>).some((raise) => raise.kind === ProviderSyncFindingKind.GAMES_UNPLACED)).toBe(false);
     });
 
     it('resolves, after a completed run of every Season it syncs, the league\'s SLOT_OUTSIDE_SEASON findings that run did not raise again, after raising the ones still outside', async () => {

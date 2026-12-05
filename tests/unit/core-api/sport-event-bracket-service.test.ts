@@ -658,3 +658,42 @@ describe('SportEventBracketService — leaderboard rebuild (#1466)', () => {
     expect(context.domainEvents.handedOutSportEventIds).toEqual([]);
   });
 });
+
+describe('SportEventBracketService.addRoundMatches (#2241)', () => {
+  const game = (matchNumber: number, home: string, away: string, advancesTo: HomeAwayBracketInput['advancesTo'] = null): BracketMatchInput =>
+    bracketInput({ matchNumber, roundNumber: 1, homeSportEventParticipantId: home, awaySportEventParticipantId: away, isNeutralSite: true, scheduledDate: null, advancesTo });
+
+  it('adds a later game to a round of games already written, numbered after it, keeping the stored game as it was', async () => {
+    const context = setup({ status: SportEventStatus.SCHEDULED });
+    await context.service.addRoundMatches(context.event.id, [game(1, context.duke.id, context.vermont.id)]);
+    const [first] = context.store.matchRows;
+
+    await context.service.addRoundMatches(context.event.id, [game(2, context.houston.id, context.texas.id)]);
+
+    expect(context.store.matchRows.map((match) => [match.id, match.matchNumber, homeAwayOf(match).homeSportEventParticipantId])).toEqual([
+      [first.id, 1, context.duke.id],
+      [expect.any(String), 2, context.houston.id],
+    ]);
+  });
+
+  it('refuses (422 BRACKET_INVALID) a game in a stored game\'s place, one naming a team that already plays the round, and one sending its winner on into a round of games, adding none', async () => {
+    const context = setup({ status: SportEventStatus.SCHEDULED });
+    await context.service.addRoundMatches(context.event.id, [game(1, context.duke.id, context.vermont.id)]);
+
+    await expect(context.service.addRoundMatches(context.event.id, [game(1, context.houston.id, context.texas.id)]))
+      .rejects.toMatchObject({ code: 'BRACKET_INVALID', statusCode: 422, message: expect.stringContaining('already holds a match') });
+    await expect(context.service.addRoundMatches(context.event.id, [game(2, context.duke.id, context.texas.id)]))
+      .rejects.toMatchObject({ code: 'BRACKET_INVALID', message: expect.stringContaining('names a team that already plays in round 1') });
+    await expect(context.service.addRoundMatches(context.event.id, [game(2, context.houston.id, context.texas.id, { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME })]))
+      .rejects.toMatchObject({ code: 'BRACKET_INVALID', message: expect.stringContaining('round 1 is a round of games') });
+    expect(context.store.matchRows).toHaveLength(1);
+  });
+
+  it('refuses (422 BRACKET_INVALID) a game in a round holding a bracket\'s linked matches', async () => {
+    const context = setup();
+    await context.service.loadBracket(context.event.id, onSides(bracketOf(context)));
+
+    await expect(context.service.addRoundMatches(context.event.id, [game(3, context.duke.id, context.texas.id)]))
+      .rejects.toMatchObject({ code: 'BRACKET_INVALID', message: expect.stringContaining('round 1 already holds a bracket\'s matches') });
+  });
+});

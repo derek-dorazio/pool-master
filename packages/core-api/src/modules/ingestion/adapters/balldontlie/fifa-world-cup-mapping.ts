@@ -18,7 +18,7 @@
  * (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { ProviderEventIdKind, type ProviderDateSpan, type Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type ProviderDateSpan, type ProviderSlotPlay, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -53,10 +53,32 @@ export function toWorldCupGamesEvent(sport: Sport, externalId: string, matches: 
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    providerSlots: slotPlaysOf(matches.flatMap((match, index) => {
-      const place = gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, match);
-      return place === null ? [] : [{ place, start: times[index] }];
-    })),
+    providerSlots: [
+      // A group match names no place (#2241): a play of its own, with its two teams and its id, which
+      // the Season slot whose date window holds it takes, placing the event on its group matchday.
+      // Its teams are always set; one without both would be no game to place.
+      ...matches.flatMap((match, index) => (gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, match) === null && match.home_team && match.away_team
+        ? [unplacedPlayOf(match, new Date(times[index]))] : [])),
+      ...slotPlaysOf(matches.flatMap((match, index) => {
+        const place = gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, match);
+        return place === null ? [] : [{ place, start: times[index] }];
+      })),
+    ].sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime()),
+  };
+}
+
+/** A match with no place as a play: its kick-off, its two teams' feed ids and its id. */
+function unplacedPlayOf(match: FifaMatch, startsAt: Date): ProviderSlotPlay {
+  const path = WORLD_CUP_MATCHES_ENDPOINT.path;
+  return {
+    place: null,
+    startsAt,
+    endsAt: startsAt,
+    teams: [
+      participantFeedId(required(match.home_team?.id, path, matchName(match), 'home team id')),
+      participantFeedId(required(match.away_team?.id, path, matchName(match), 'away team id')),
+    ],
+    gameIds: [String(required(match.id, path, matchName(match), 'id'))],
   };
 }
 

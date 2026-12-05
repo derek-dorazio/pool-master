@@ -2,6 +2,9 @@
 -- Euro and Copa America each play one POSTSEASON competition whose definitions are the knockout
 -- rounds and three group matchdays (WEEK_1 to WEEK_3, Part A). Their Seasons held only the
 -- knockout Season slots, so no template or event could cover a matchday.
+--
+-- Each league is named by its url_segment: its unique code, stored and never edited (unique
+-- across every sport, schema.prisma `SportLeague.urlSegment`), never by its name.
 
 -- 1. A real Season slot for each group matchday of the current and every later Season of the four
 --    leagues (current is the league's current_season_id, never whether the tournament is over).

@@ -39,6 +39,7 @@ import {
   type MatchPlace,
   MatchPlaceMap,
   matchPlaceOf,
+  matchParticipantIds,
   HomeAway,
   matchSpread,
   sideOfParticipant,
@@ -155,6 +156,21 @@ function homeAwayFitsSite(match: Pick<BracketMatchInput, 'sides' | 'isNeutralSit
 export function formsNoBracket<M extends { roundNumber: number }>(matches: readonly M[], links: (match: M) => boolean): boolean {
   // poolmaster-allow-position: any one match: every match must share its round number
   return matches.every((match) => !links(match) && match.roundNumber === matches[0]?.roundNumber);
+}
+
+/**
+ * Whether a round's stored matches are a round of games a later game can join (#2241): it holds
+ * matches, each with both teams, none sending its winner or loser on and none fed by another
+ * match. A tournament's group matchday is one, its games arriving as the feed places them; a
+ * bracket's round, whose matches are linked or wait for their teams, never is.
+ */
+export function roundTakesMoreGames(stored: readonly SportEventRoundMatch[], roundNumber: number): boolean {
+  const round = stored.filter((match) => match.roundNumber === roundNumber);
+  const ids = new Set(round.map((match) => match.id));
+  const fed = stored.some((match) => (match.advancesToMatchId !== null && ids.has(match.advancesToMatchId))
+    || (match.loserAdvancesToMatchId !== null && ids.has(match.loserAdvancesToMatchId)));
+  return round.length > 0 && !fed && round.every((match) => match.advancesToMatchId === null && match.loserAdvancesToMatchId === null
+    && match.sides.every((side) => side.sportEventParticipantId !== null));
 }
 
 /**
@@ -385,12 +401,14 @@ export class SportEventBracketService {
   }
 
   /**
-   * Adds the matches of rounds that hold none yet (#2241), all or none, leaving every stored match
-   * as it is: a tournament's group matchdays and knockout rounds as its feed places their games. It
-   * may run after release, since a round with no matches has no pick to change. 422 BRACKET_INVALID
-   * for a match in a round already holding matches, and for each problem `findBracketProblems`
-   * finds in a round's matches (a team named twice in one round, one off the field); a team plays
-   * once in each round, so the rounds are checked one by one.
+   * Adds matches to the bracket (#2241), all or none, leaving every stored match as it is: a
+   * tournament's group matchdays and knockout rounds as its feed places their games, and a game the
+   * feed places later in a round of games already written (`roundTakesMoreGames`). It may run after
+   * release, since a new match has no pick to change. 422 BRACKET_INVALID for a match in a round
+   * holding a bracket's matches, one in a stored match's place, one sending a winner or loser on
+   * into a round of games, one naming a team that already plays a stored match of its round, and
+   * each problem `findBracketProblems` finds in a round's new matches (a team named twice in one
+   * round, one off the field); a team plays once in each round, so the rounds are checked one by one.
    */
   async addRoundMatches(sportEventId: string, matches: readonly BracketMatchInput[]): Promise<SportEventRoundMatch[]> {
     await this.requireBracketEvent(sportEventId);
@@ -400,6 +418,7 @@ export class SportEventBracketService {
       this.deps.matches.findBySportEvent(sportEventId),
     ]);
     const storedRounds = new Set(stored.map((match) => match.roundNumber));
+    const storedPlaces = new MatchPlaceMap(stored.map((match) => [match, match] as const));
     const context = {
       roundNumbers: new Set(rounds.map((round) => round.roundNumber)),
       finalRoundNumbers: null,
@@ -407,9 +426,21 @@ export class SportEventBracketService {
       reseeds: reseedsOf(rounds),
     };
     const roundNumbers = [...new Set(matches.map((match) => match.roundNumber))].sort((left, right) => left - right);
-    const problems = roundNumbers.flatMap((roundNumber) => (storedRounds.has(roundNumber)
-      ? [`round ${roundNumber} already holds matches`]
-      : findBracketProblems(matches.filter((match) => match.roundNumber === roundNumber), context)));
+    const problems = roundNumbers.flatMap((roundNumber) => {
+      const added = matches.filter((match) => match.roundNumber === roundNumber);
+      if (!storedRounds.has(roundNumber)) return findBracketProblems(added, context);
+      if (!roundTakesMoreGames(stored, roundNumber)) return [`round ${roundNumber} already holds a bracket's matches`];
+      const playing = new Set(stored.filter((match) => match.roundNumber === roundNumber).flatMap(matchParticipantIds));
+      return [
+        ...added.flatMap((match) => [
+          ...(storedPlaces.has(match) ? [`${describeMatchPlace(match)} already holds a match`] : []),
+          ...(match.advancesTo !== null || (match.loserAdvancesTo ?? null) !== null ? [`${describeMatchPlace(match)} sends a team on, but round ${roundNumber} is a round of games`] : []),
+          ...(match.sides.some((side) => side.sportEventParticipantId !== null && playing.has(side.sportEventParticipantId))
+            ? [`${describeMatchPlace(match)} names a team that already plays in round ${roundNumber}`] : []),
+        ]),
+        ...findBracketProblems(added, context),
+      ];
+    });
     if (problems.length > 0) {
       this.deps.logger?.warn({ sportEventId, matches: matches.length, problems }, 'Refused new rounds with problems');
       throw new SportEventError(`The rounds cannot be added: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);

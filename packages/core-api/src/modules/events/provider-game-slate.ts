@@ -23,6 +23,7 @@ import {
   type MatchPlace,
   MatchPlaceMap,
   matchPlaceOf,
+  matchParticipantIds,
   SportEventStatus,
   type SportEvent,
   type SportEventRoundMatch,
@@ -36,7 +37,7 @@ import {
 import type { ProviderScheduledGame } from '../ingestion/core/provider-interface';
 import { reseededRounds, roundPlacementBlocker } from './bracket-reseed';
 import type { BracketSeatService } from './bracket-seat-service';
-import type { BracketMatchInput, BracketSideInput, SportEventBracketService } from './sport-event-bracket-service';
+import { roundTakesMoreGames, type BracketMatchInput, type BracketSideInput, type SportEventBracketService } from './sport-event-bracket-service';
 import type { SportEventRoundService } from './sport-event-round-service';
 
 /** The event's rounds as a slate places games in them: its neutral-site rounds, and the round each provider place's slot is. */
@@ -274,7 +275,7 @@ export class ProviderGameSlateService {
       // load only into a one-round event (a game week): on a longer event they are one round's
       // games, and loading them would wipe the bracket an admin built.
       const seeded = await this.deps.seats.seatedBracket(event, eventRounds.neutralRounds);
-      const load = seeded.kind === 'SEATED' ? seeded.bracket
+      const load = seeded.kind === 'SEATED' ? withFeedRounds(seeded.bracket, slate, feedPlacedRounds)
         : seeded.kind === 'UNREADABLE' || event.roundCount !== 1 ? null : slate;
       const same = load === null || (seeded.kind === 'SEATED' ? sameBracket(stored, load) : samePairings(stored, load));
       if (!same) {
@@ -286,7 +287,8 @@ export class ProviderGameSlateService {
         );
         return { outcome: 'LOADED', sportEventId: event.id, matchCount: load.length };
       }
-      // A seated event's bracket is its seats' alone, read or not: the feed opens none of its rounds.
+      // A seated event's draft loads its feed-placed rounds with its seats' bracket (`withFeedRounds`),
+      // and one whose seats cannot be read waits for them: the feed opens rounds only where there are none.
       const opened = seeded.kind === 'NONE' ? await this.openFeedRounds(event, stored, slate, feedPlacedRounds) : [];
       return this.updateMatches(event, opened.length === 0 ? stored : await this.deps.matches.findBySportEvent(event.id), slate, opened);
     }
@@ -297,12 +299,13 @@ export class ProviderGameSlateService {
   }
 
   /**
-   * Writes the matches of each round that holds none yet and whose games the feed itself placed
-   * (#2241): a tournament's group matchdays, placed by window, and its knockout rounds, by the
-   * places the feed names, as their games arrive, in a draft and after release alike. A round
-   * already holding matches is never touched, so released pairings stay fixed and a bracket an
-   * admin built or a seated one stays whole; a game placed only by its stored pair opens no round.
-   * Returns the matches written.
+   * Writes the feed's games in the rounds whose games the feed itself placed (#2241), in a draft and
+   * after release alike: each such round that holds no match yet (a tournament's group matchdays,
+   * placed by window, and its knockout rounds, by the places the feed names), and a game the feed
+   * places later in a round of games already written (`roundTakesMoreGames`), when neither of its
+   * teams plays a stored match of that round, numbered after the round's stored matches. A stored
+   * match is never touched, so released pairings stay fixed and a bracket an admin built or a seated
+   * one stays whole; a game placed only by its stored pair opens no round. Returns the matches written.
    */
   private async openFeedRounds(
     event: SportEvent,
@@ -311,7 +314,22 @@ export class ProviderGameSlateService {
     feedPlacedRounds: ReadonlySet<number>,
   ): Promise<MatchPlace[]> {
     const storedRounds = new Set(stored.map((match) => match.roundNumber));
-    const opened = slate.filter((match) => feedPlacedRounds.has(match.roundNumber) && !storedRounds.has(match.roundNumber));
+    const fresh = slate.filter((match) => feedPlacedRounds.has(match.roundNumber) && !storedRounds.has(match.roundNumber));
+    const joining = [...feedPlacedRounds]
+      .filter((roundNumber) => storedRounds.has(roundNumber) && roundTakesMoreGames(stored, roundNumber))
+      .flatMap((roundNumber) => {
+        const round = stored.filter((match) => match.roundNumber === roundNumber);
+        const playing = new Set(round.flatMap(matchParticipantIds));
+        let matchNumber = Math.max(...round.map((match) => match.matchNumber));
+        return slate
+          .filter((match) => match.roundNumber === roundNumber
+            && match.sides.every((side) => side.sportEventParticipantId !== null && !playing.has(side.sportEventParticipantId)))
+          .map((match) => {
+            matchNumber += 1;
+            return { ...match, matchNumber };
+          });
+      });
+    const opened = [...fresh, ...joining];
     if (opened.length === 0) return [];
     await this.deps.bracket.addRoundMatches(event.id, opened);
     this.deps.logger?.info(
@@ -410,11 +428,14 @@ export class ProviderGameSlateService {
     slate: readonly BracketMatchInput[],
     placed: readonly MatchPlace[],
   ): Promise<ProviderGameSlateOutcome> {
-    const storedByPair = new Map(stored.map((match) => [pairKey(match), match]));
+    // A game is its round's match of its two teams: a pair can meet in two rounds (a group game, then
+    // a knockout rematch), and a game the slate puts in a round is never another round's match.
+    const byRound = new Map<number, Map<string, SportEventRoundMatch>>();
+    for (const match of stored) byRound.set(match.roundNumber, (byRound.get(match.roundNumber) ?? new Map<string, SportEventRoundMatch>()).set(pairKey(match), match));
     const updated: MatchPlace[] = [...placed];
     const unmatched: string[] = [];
     for (const game of slate) {
-      const match = storedByPair.get(pairKey(game));
+      const match = byRound.get(game.roundNumber)?.get(pairKey(game));
       if (match === undefined) {
         unmatched.push(pairKey(game));
         continue;
@@ -518,6 +539,16 @@ function slateOf(
       };
     });
   return { matches, feedPlacedRounds };
+}
+
+/**
+ * A seated draft's bracket (#2241): its seats' rounds as the seats lay them, and the slate's
+ * feed-placed rounds the seats lay none of (a tournament's group matchdays, placed by window), so
+ * loading the seats never wipes the group stage, and the group stage is loaded with them.
+ */
+function withFeedRounds(seated: readonly BracketMatchInput[], slate: readonly BracketMatchInput[], feedPlacedRounds: ReadonlySet<number>): BracketMatchInput[] {
+  const seatedRounds = new Set(seated.map((match) => match.roundNumber));
+  return [...seated, ...slate.filter((match) => feedPlacedRounds.has(match.roundNumber) && !seatedRounds.has(match.roundNumber))];
 }
 
 function byRoundThenKickoff(left: { game: ProviderScheduledGame; roundNumber: number }, right: { game: ProviderScheduledGame; roundNumber: number }): number {

@@ -324,13 +324,21 @@ confirms nothing. In a seated event a window never places a game by its date (#2
 it that is not between two of its seeds is placed only where a root admin confirmed it (*The rest
 of a phase* below), or nowhere. A feed-fielded event has no seats (#2241: a soccer tournament,
 whose competition's `fieldSource` is FEED): its group matchdays are `DATE_WINDOW` slots of the
-tournament's one event, and the slate places a game the feed names no place for in the round whose
-window holds its kickoff. The order is the game's fed place, then a slot a root admin confirmed,
+tournament's one event. The adapter sends each group game as a play with no place, its two teams
+and its id, so the window holding it puts the event on its matchday slot (on the first run, before
+the event has a field, the games are unplaced and raise GAMES_UNPLACED; the next run places them,
+and a run that places every game of a Season resolves that finding). The slate places a game the
+feed names no place for in the round whose window holds its kickoff. The order is the game's fed place, then a slot a root admin confirmed,
 then the calendar week, then the window, then the stored match its two teams hold. The adapter
 reads the unplaced games only inside the Season's window span, so none is read for a Season with
 no windows. A round with no stored matches whose games are all placed by the feed (a fed place or
 a window) is written, in draft and after release (`addRoundMatches`): the group matchdays before
-the knockout, the Round of 32 once its teams are known, and a stored round is never touched. Its
+the knockout, the Round of 32 once its teams are known. A game placed later in a group matchday
+already written joins it, numbered after its stored games, when neither team plays a stored game of
+that matchday (`roundTakesMoreGames`: a round of unlinked games with both teams set); a stored match
+is never touched. A seated tournament (the World Cup's knockout seats) loads its draft's group
+matchdays with its seats' bracket, so a seats load never wipes them. A game updates its own round's
+match of its two teams, since a group pair can meet again in the knockout. Its
 group rounds send their winners nowhere and a team plays once in each, so a bracket load checks
 links and repeated teams in the knockout rounds only, and a group game can end level where its
 slot lets it (`canEndTied`), though the knockout forms a bracket. Games no slot places are not synced and raise one `GAMES_UNPLACED` INFO finding
