@@ -127,7 +127,7 @@ describe('Team lifecycle dialogs', () => {
     fireEvent.click(screen.getByTestId('open-inactivate'));
     fireEvent.click(await screen.findByTestId('my-team-confirm-inactivate'));
 
-    expect(await screen.findByText('Appoint another commissioner before the last commissioner leaves or steps down.')).toBeInTheDocument();
+    expect(await screen.findByText('Make someone else a commissioner first: a league always needs at least one.')).toBeInTheDocument();
     expect(screen.getByTestId('my-team-inactivate-dialog')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));

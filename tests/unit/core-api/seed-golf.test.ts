@@ -1042,3 +1042,32 @@ describe('test seed results as games are played', () => {
     });
   });
 });
+
+describe('BALLDONTLIE feed ids in the test data files', () => {
+  const synced: Array<[file: string, league: string, spotChecks: Record<string, string>]> = [
+    ['american-football-2025-nfl-weeks-test.json', 'NFL', { 'nfl-new-england-patriots': '1', 'nfl-denver-broncos': '15' }],
+    ['soccer-2025-premier-league-weeks-test.json', 'Premier League', { 'pl-arsenal': '2', 'pl-bournemouth': '1' }],
+    ['soccer-2026-premier-league-weeks-test.json', 'Premier League', { 'pl-arsenal': '2', 'pl-bournemouth': '1' }],
+    ['auto-racing-2026-test.json', 'Formula 1', { 'formula-1-max-verstappen': '21956', 'formula-1-lewis-hamilton': '21962' }],
+    ['basketball-2026-ncaa-tournaments-test.json', 'NCAA Women\'s Basketball', { 'ncaaw-uconn-huskies': '91', 'ncaaw-missouri-state-lady-bears': '162' }],
+    ['golf-2026.json', 'PGA TOUR', { 'pga-tour-scottie-scheffler': '185', 'pga-tour-cameron-davis': '35', 'pga-tour-nicolai-hojgaard': '84', 'pga-tour-rasmus-hojgaard': '83' }],
+  ];
+
+  it.each(synced)('%s names every %s player by a BALLDONTLIE id of its own, so the Load run binds the participants the feed syncs', (file, leagueName, spotChecks) => {
+    const league = expectDefined(readDataFile(file).sportLeagues.find((each) => each.name === leagueName));
+    const ids = league.players.map((player) => player.feedIds?.BALLDONTLIE);
+
+    expect(ids.every((id) => id !== undefined && /^\d+$/.test(id))).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const [key, id] of Object.entries(spotChecks)) {
+      expect([key, league.players.find((player) => player.key === key)?.feedIds]).toEqual([key, { BALLDONTLIE: id }]);
+    }
+  });
+
+  it('leaves the leagues no feed serves without feed ids, so they keep matching by key or name', () => {
+    const unsynced = (file: string, leagueName: string) => expectDefined(readDataFile(file).sportLeagues.find((each) => each.name === leagueName)).players;
+
+    expect([...unsynced('auto-racing-2026-test.json', 'NASCAR Cup Series'), ...unsynced('auto-racing-2026-test.json', 'IndyCar'), ...unsynced('golf-2026.json', 'LPGA Tour')]
+      .filter((player) => player.feedIds !== undefined)).toEqual([]);
+  });
+});

@@ -1,7 +1,6 @@
 import { BRAND_COLORS, EmailCategory, EmailTemplateKey, PLAN_FEATURE_GROUP, PlanFeature, PlanFeatureGroup } from '@poolmaster/shared/domain';
 import {
   EMAIL_SETTINGS,
-  ContestEventChangeKind,
   ContestResultsKind,
   EMAIL_TEMPLATES,
   EntryReceiptKind,
@@ -12,7 +11,7 @@ import {
   type SystemEmailTemplateKey,
 } from '../../../packages/core-api/src/modules/email';
 import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
-import { CupTrophy, DigestEventState } from '@poolmaster/shared/domain';
+import { ContestEventChangeKind, CupTrophy, DigestEventState } from '@poolmaster/shared/domain';
 import { EMAIL_TEMPLATE_FIXTURES } from '../../support/email-template-fixtures';
 
 const UTC = { timeZone: 'UTC' };

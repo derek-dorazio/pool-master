@@ -20,9 +20,10 @@ import {
   type SportEventRoundMatch,
   type SportLeague,
   UserStatus,
+  ContestEventChangeKind,
 } from '@poolmaster/shared/domain';
 import type { ContestFinalStandings } from '../../../packages/core-api/src/modules/contests/final-standings';
-import { ContestEventChangeKind, EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
+import { EMAIL_SETTINGS, EmailService } from '../../../packages/core-api/src/modules/email';
 import { ContestEmailJobs, ContestNotices, type ContestEventChangedEmailsJobPayload, type ContestNoticeDeps, type SportEventChange } from '../../../packages/core-api/src/modules/notifications';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { inMemoryBackgroundJobs, type InMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
@@ -893,7 +894,7 @@ describe('ContestNotices', () => {
       expect(outbox.rows.map((row) => row.subject)).toEqual(['New date: The Masters', 'New date: The Masters', 'New date: The Masters']);
     });
 
-    it('gives the old and new start of a moved event, keeps the picks open, and tells a second move again', async () => {
+    it('gives the old and new start of a moved event, keeps the picks open, records the event and change on the email, and tells a second move again', async () => {
       const league = world.addLeague();
       const newStart = new Date('2026-04-16T11:40:00.000Z');
       const masters = world.addSportEvent({ name: 'The Masters', startDate: newStart });
@@ -905,6 +906,8 @@ describe('ContestNotices', () => {
 
       expect(outbox.rows).toHaveLength(1);
       expect(outbox.rows[0]?.subject).toBe('New date: The Masters');
+      // The row names the event and the change, which the sync reads to space a feed's moves (#1735).
+      expect([outbox.rows[0]?.sportEventId, outbox.rows[0]?.eventChangeKind]).toEqual([masters.id, ContestEventChangeKind.RESCHEDULED]);
       expect(textTo(commissioner.user.id)).toContain('The Masters has moved from Thu, Apr 9, 2026');
       expect(textTo(commissioner.user.id)).toContain('to Thu, Apr 16, 2026');
       expect(textTo(commissioner.user.id)).toContain('Picks for Masters Pick 6 stay open until the new start.');

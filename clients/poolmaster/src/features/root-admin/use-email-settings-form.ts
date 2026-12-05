@@ -55,6 +55,12 @@ const emailErrors = numberFieldErrors({
     blank: 'Enter a number of minutes.',
     whole: 'Whole minutes only.',
   },
+  rescheduleNoticeGapHours: {
+    schema: EmailConfigSchema.shape.rescheduleNoticeGapHours,
+    range: (min, max) => `From ${min} to ${max} hours.`,
+    blank: 'Enter a number of hours.',
+    whole: 'Whole hours only.',
+  },
   weeklyDigestHour: {
     schema: EmailConfigSchema.shape.weeklyDigestHour,
     range: (min, max) => `An hour from ${min} to ${max}.`,

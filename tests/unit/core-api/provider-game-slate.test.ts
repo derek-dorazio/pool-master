@@ -195,6 +195,31 @@ describe('ProviderGameSlateService', () => {
     ]);
   });
 
+  it('carries the admin\'s spread onto the rebuilt match of an unchanged pairing when the provider\'s pairings change on a draft, turned around when home and away swap', async () => {
+    const { service, event, store, matchesNow, field } = setup();
+    await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: WEEK });
+    // The Bears, at home, are favoured by 3.5; the Packers give 6.5 at home.
+    store.matchRows = store.matchRows.map((match) => (withHomeAway(match, { homeSpread: match.matchNumber === 1 ? -3.5 : 6.5 })));
+
+    // The Packers game is dropped, so the week is rebuilt, and the Bears game is now at the Lions.
+    await expect(service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [game('g1', 'Lions', 'Bears', 0)] }))
+      .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 1 });
+
+    expect(await matchesNow()).toEqual([[1, field.Lions, field.Bears, KICKOFF.toISOString()]]);
+    // The Bears are still favoured by 3.5, now on the road: the Lions at home get +3.5.
+    expect(store.matchRows.map((match) => homeAwayOf(match).homeSpread)).toEqual([3.5]);
+  });
+
+  it('gives a rebuilt draft match no spread when its pairing is new, even if one of its teams had one', async () => {
+    const { service, event, store } = setup();
+    await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: WEEK });
+    store.matchRows = store.matchRows.map((match) => (withHomeAway(match, { homeSpread: match.matchNumber === 1 ? -3.5 : 6.5 })));
+
+    await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [game('g1', 'Bears', 'Packers', 0), game('g2', 'Lions', 'Vikings', 3)] });
+
+    expect(store.matchRows.map((match) => homeAwayOf(match).homeSpread)).toEqual([null, null]);
+  });
+
   it('keeps a draft match\'s sides and the admin\'s spread when the provider swaps home and away, changing only where each side plays Game 1', async () => {
     const { service, event, store, matchesNow, field } = setup();
     await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: WEEK });
