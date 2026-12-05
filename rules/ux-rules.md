@@ -831,7 +831,9 @@ sends codes and numbers, never these words.
    body, button and label) is an entry under `email.<template>.<key>`, `<template>` being its
    `EmailTemplateKey` in camel case (`email.leagueMemberInvite.subject`), and what every email
    shares (the footer, "Hi {{name}},", possessives) is under `email.common`; a list is joined with `Intl.ListFormat` in the reader's language. Emails only root
-   admins get (the email test, an event still in draft) are not localized. Placeholders and plurals
+   admins get (the email test, an event still in draft) are not localized. A sentence the shared
+   domain builds for both a page and an email (a contest's rules, `contest-rules-text.ts`) is one
+   entry under `word.<key>` (`word.rulesPickEm`), read with the caller's locale. Placeholders and plurals
    work as for `word.`. Brand strings stay in `brand.ts`. Root admin pages
    (`features/root-admin/**`) are not localized, since only the owner uses them (Derek,
    2026-12-04), and type their English in the page. The `poolmaster/no-inline-page-text` ESLint
