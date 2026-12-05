@@ -204,14 +204,21 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
 
   async findLastToldStarts(sportEventIds: readonly string[]): Promise<Map<string, Date>> {
     if (sportEventIds.length === 0) return new Map();
-    // Newest first, so each event's distinct row is its latest told move.
-    const rows = await this.prisma.emailMessage.findMany({
+    // Grouped in the database by event and told start, so a move told to many members is one row,
+    // not one per member and contest; each event keeps the start of its latest group.
+    const groups = await this.prisma.emailMessage.groupBy({
+      by: ['sportEventId', 'eventStartsAt'],
       where: { sportEventId: { in: [...sportEventIds] }, eventChangeKind: ContestEventChangeKind.RESCHEDULED, eventStartsAt: { not: null } },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      distinct: ['sportEventId'],
-      select: { sportEventId: true, eventStartsAt: true },
+      _max: { createdAt: true },
     });
-    return new Map(rows.flatMap((row) => (row.sportEventId === null || row.eventStartsAt === null ? [] : [[row.sportEventId, row.eventStartsAt] as const])));
+    const latest = new Map<string, { startsAt: Date; toldAt: Date }>();
+    for (const group of groups) {
+      const toldAt = group._max.createdAt;
+      if (group.sportEventId === null || group.eventStartsAt === null || toldAt === null) continue;
+      const kept = latest.get(group.sportEventId);
+      if (kept === undefined || toldAt > kept.toldAt) latest.set(group.sportEventId, { startsAt: group.eventStartsAt, toldAt });
+    }
+    return new Map([...latest].map(([sportEventId, { startsAt }]) => [sportEventId, startsAt]));
   }
 
   async findLeagueIdsByNotice(query: { templateKey: EmailTemplateKey; noticeAbouts: readonly string[] }): Promise<Map<string, Set<string>>> {
