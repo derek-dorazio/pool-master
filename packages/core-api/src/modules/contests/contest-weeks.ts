@@ -5,9 +5,9 @@
  * each of their slots is a week of its own. One read of the weeks for every board, screen and email.
  */
 import type { Contest, ContestCoveredSlot, SportEvent } from '@poolmaster/shared/domain';
-import { slotLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
 
-export interface ContestWeek<Event extends Pick<SportEvent, 'id' | 'name' | 'startDate'> = SportEvent> {
+export interface ContestWeek<Event extends Pick<SportEvent, 'id' | 'name' | 'weekName' | 'startDate'> = SportEvent> {
   slot: ContestCoveredSlot;
   event: Event;
   /**
@@ -15,14 +15,14 @@ export interface ContestWeek<Event extends Pick<SportEvent, 'id' | 'name' | 'sta
    * playoff's round, #785): the one place this is decided, which every screen and email reads.
    */
   roundOfEvent: boolean;
-  /** What the week is called: its slot's label when it is one of several of its event, else the event's name. */
+  /** What the week is called: its slot's label when it is one of several of its event, else the event's name (`eventNameLabel`, #2314). */
   name: string;
   /** The week's first kickoff: its slot's, else its event's while the sync has placed none. */
   startDate: Date;
 }
 
 /** The contest's weeks in play order: each covered slot an event of `eventsById` plays. A covered slot no event plays yet is no week so far. */
-export function contestWeeksOf<Event extends Pick<SportEvent, 'id' | 'name' | 'startDate'>>(
+export function contestWeeksOf<Event extends Pick<SportEvent, 'id' | 'name' | 'weekName' | 'startDate'>>(
   contest: Pick<Contest, 'coveredSlots'>,
   eventsById: ReadonlyMap<string, Event>,
 ): ContestWeek<Event>[] {
@@ -35,6 +35,6 @@ export function contestWeeksOf<Event extends Pick<SportEvent, 'id' | 'name' | 's
   return played.map(({ slot, event }) => {
     // Every played event has a count here, so a round of its event is one of several weeks of it.
     const roundOfEvent = weeksOfEvent.get(event.id) !== 1;
-    return { slot, event, roundOfEvent, name: roundOfEvent ? slotLabel(slot) : event.name, startDate: slot.startsAt ?? event.startDate };
+    return { slot, event, roundOfEvent, name: roundOfEvent ? slotLabel(slot) : eventNameLabel(event), startDate: slot.startsAt ?? event.startDate };
   });
 }

@@ -228,7 +228,7 @@ function primeMocks(opts?: {
           sportEventId: 'event-1',
           // The slot whose tier set the contest picks from on the event (#2044).
           tierSetSeasonSlotId: 'slot-1',
-          name: 'The Masters',
+          name: 'The Masters', weekName: null,
           startDate: opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z',
           endDate: opts?.eventEndDate ?? null,
           status: 'SCHEDULED',

@@ -10,7 +10,7 @@ export function toProviderSyncFindingDto(finding: ProviderSyncFinding): Provider
     severity: finding.severity,
     status: finding.status,
     sportLeague: { id: finding.sportLeague.id, name: finding.sportLeague.name, sport: finding.sportLeague.sport, sportUrlSegment: finding.sportLeague.sportUrlSegment },
-    sportEvent: finding.sportEvent === null ? null : { id: finding.sportEvent.id, name: finding.sportEvent.name },
+    sportEvent: finding.sportEvent === null ? null : { id: finding.sportEvent.id, name: finding.sportEvent.name, weekName: finding.sportEvent.weekName },
     provider: finding.provider === null ? null : { id: finding.provider.id, name: finding.provider.name },
     providerValue: finding.providerValue,
     providerValueName: finding.providerValueName,

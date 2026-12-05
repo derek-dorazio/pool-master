@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
 import {
   type SportEventReleaseMode,
@@ -45,7 +45,8 @@ export function leagueEventColumns({
 }) {
   const seasonName = new Map(seasons.map((season) => [season.id, season.name]));
   return [
-    columnHelper.accessor('name', {
+    columnHelper.accessor((event) => eventNameLabel(event), {
+      id: 'name',
       header: 'Event',
       meta: { info: 'The event. › opens its page.', type: { kind: 'text' } },
       cell: ({ getValue }) => <Text variant="strong">{getValue()}</Text>,
@@ -108,7 +109,7 @@ export function leagueEventColumns({
         },
       },
       enableSorting: false,
-      cell: ({ row }) => <SportLeagueIssueChips onOpenSyncRun={onOpenSyncRun} overview={{ ...row.original, sportUrlSegment }} />,
+      cell: ({ row }) => <SportLeagueIssueChips onOpenSyncRun={onOpenSyncRun} overview={{ ...row.original, name: eventNameLabel(row.original), sportUrlSegment }} />,
     }),
     columnHelper.accessor('lastSyncedAt', {
       header: 'Last synced',

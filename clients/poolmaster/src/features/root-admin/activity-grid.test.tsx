@@ -65,7 +65,7 @@ const FAILED_SCORES = job({
   status: 'FAILED',
   sportLeagueId: null,
   sportEventId: EVENT_ID,
-  sportEvent: { id: EVENT_ID, name: 'The Sentry 2027' },
+  sportEvent: { id: EVENT_ID, name: 'The Sentry 2027', weekName: null },
   trigger: 'WEBHOOK',
   attempts: 3,
   changedCount: null,

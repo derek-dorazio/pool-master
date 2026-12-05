@@ -12,6 +12,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { SYNC_PROVIDER_SELECT, syncProviderIdOf, syncProviderNameOf } from './prisma-sync-provider';
+import { eventNameIn, eventNamesOf } from './event-names';
 
 export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReader {
   constructor(private readonly prisma: PrismaClient) {}
@@ -57,6 +58,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
     // written before its events.
     const leagueOfSeason = seasonLeagues(await this.prisma.sportLeagueSeason.findMany({ select: { id: true, sportLeagueId: true } }));
 
+    const names = await eventNamesOf(this.prisma, heldEvents);
     return {
       leagues: leagues.map((league) => ({
         id: league.id,
@@ -73,7 +75,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
       heldEvents: heldEvents.flatMap((event) => {
         // The check constraint sets the time with the outcome.
         if (event.autoReleaseCheckedAt === null) return [];
-        return [{ id: event.id, sportLeagueId: leagueOfSeason(event.sportLeagueSeasonId), name: event.name, checkedAt: event.autoReleaseCheckedAt, failedChecks: event.autoReleaseFailedChecks }];
+        return [{ id: event.id, sportLeagueId: leagueOfSeason(event.sportLeagueSeasonId), ...eventNameIn(names, event.id), checkedAt: event.autoReleaseCheckedAt, failedChecks: event.autoReleaseFailedChecks }];
       }),
       eventCounts: eventCounts(countGroups, leagueOfSeason),
       currentSeasonSpans: new Map(leagues.flatMap((league) => (league.currentSeason === null

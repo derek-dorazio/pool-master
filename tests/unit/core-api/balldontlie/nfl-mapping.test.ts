@@ -63,10 +63,11 @@ describe('NFL events', () => {
     expect(() => weekEvent([{ ...weekFinal, date: undefined }])).toThrow('has no date');
   });
 
-  it('makes a season one event under the provider\'s season id, its regular season and postseason alike, a play per week named for its week and the postseason\'s named by none, so its competition names its event', () => {
+  it('makes a season one event under the provider\'s season id, its regular season and postseason alike, a play per week and one per postseason round, none of them named, since a week event\'s name is read from its slot (#2314)', () => {
     const events = toNflSportEvents(Sport.FOOTBALL, 2026, [...postseason2026, weekLive, weekFinal]);
     expect(events.map((event) => event.externalId)).toEqual(['2026']);
-    expect(events[0].providerSlots.map((play) => [play.place, play.name])).toEqual([[reg(12), 'NFL Week 12'], ...[...new Set(postseason2026.map((game) => game.week))].map((week) => [post(week ?? 0), undefined])]);
+    expect(events[0].providerSlots.map((play) => play.place)).toEqual([reg(12), ...[...new Set(postseason2026.map((game) => game.week))].map((week) => post(week ?? 0))]);
+    expect(events[0].providerSlots.every((play) => !('name' in play))).toBe(true);
   });
 
   it('makes no event of a season with no game yet, and refuses a game that does not say whether it is a postseason game', () => {

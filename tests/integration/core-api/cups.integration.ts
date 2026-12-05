@@ -359,11 +359,11 @@ describe('PrismaCupRepository (#841)', () => {
 
     const slots = await repo.findSeasonSlots([{ sportLeagueId: masters.sportLeagueId, championshipYear: 2026 }]);
 
-    const mastersSlot = slots.find((slot) => slot.eventName === masters.event.name);
+    const mastersSlot = slots.find((slot) => slot.event?.name === masters.event.name);
     expect(mastersSlot).toMatchObject({ sportLeagueId: masters.sportLeagueId, championshipYear: 2026, status: SeasonSlotStatus.COMPLETED, endsAt: new Date('2026-04-12T23:00:00.000Z') });
-    expect(slots.some((slot) => slot.eventName === open.event.name || slot.eventName === lastSeason.event.name)).toBe(false);
+    expect(slots.some((slot) => slot.event?.name === open.event.name || slot.event?.name === lastSeason.event.name)).toBe(false);
     await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: open.seasonSlotId }, data: { isTestData: false, label: null } });
-    expect((await repo.findSeasonSlots([{ sportLeagueId: masters.sportLeagueId, championshipYear: 2026 }])).find((slot) => slot.eventName === open.event.name))
+    expect((await repo.findSeasonSlots([{ sportLeagueId: masters.sportLeagueId, championshipYear: 2026 }])).find((slot) => slot.event?.name === open.event.name))
       .toMatchObject({ endsAt: new Date('2026-07-20T00:00:00.000Z') });
     await expect(repo.findSeasonSlots([])).resolves.toEqual([]);
   });

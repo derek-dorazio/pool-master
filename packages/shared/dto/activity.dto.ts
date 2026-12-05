@@ -4,7 +4,7 @@
  */
 import { z } from 'zod';
 import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobErrorType } from '@poolmaster/shared/domain';
-import { DateTimeSchema, JsonObjectSchema } from './common.dto';
+import { DateTimeSchema, JsonObjectSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { JobTriggerSchema } from './ingestion.dto';
 import { registerSchema } from './schema-registry';
 
@@ -26,7 +26,7 @@ export const ActivityJobDtoSchema = z.object({
   }).nullable().describe('The sport league the job is about, for display: its own league, or for a job on an event, the event\'s league. Null when it is about neither.'),
   sportEvent: z.object({
     id: z.uuid(),
-    name: z.string(),
+    ...EVENT_NAME_FIELDS,
   }).nullable().describe('The event the job is about, for display; null when it is about none.'),
   attempts: z.number().int().describe('Tries so far, counting one in progress.'),
   runAt: DateTimeSchema.describe('When it is or was due: first queued, or retried after a failed try.'),

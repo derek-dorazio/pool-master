@@ -7,6 +7,7 @@ import type { CupContest, CupContestFinish, CupKey, CupRepository, CupSeasonSlot
 import { ContestStatus, CupCoverage, CupStatus, type BackgroundJobRequest, type Cup, type CupDefinition, type CupStanding } from '@poolmaster/shared/domain';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { COVERED_SLOT_ORDER } from './prisma-contest-repository';
+import { eventNameIn, eventNamesOf } from './event-names';
 
 const CUP_SELECT = {
   id: true,
@@ -140,18 +141,19 @@ export class PrismaCupRepository implements CupRepository {
             status: true,
             endsAt: true,
             windowEndsAt: true,
-            eventSlot: { select: { sportEvent: { select: { name: true } } } },
+            eventSlot: { select: { sportEvent: { select: { id: true, name: true } } } },
           },
         },
       },
     });
+    const names = await eventNamesOf(this.prisma, rows.flatMap((season) => season.slots.flatMap((row) => (row.eventSlot === null ? [] : [row.eventSlot.sportEvent]))));
     return rows.flatMap((season) => season.slots.map((row) => ({
       sportLeagueId: row.sportLeagueId,
       championshipYear: season.championshipYear,
       slotDefinitionId: row.sportLeagueCompetitionSlotId,
       status: row.status,
       endsAt: row.endsAt ?? row.windowEndsAt,
-      eventName: row.eventSlot?.sportEvent.name ?? null,
+      event: row.eventSlot === null ? null : eventNameIn(names, row.eventSlot.sportEvent.id),
     })));
   }
 

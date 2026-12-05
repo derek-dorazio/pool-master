@@ -8,7 +8,7 @@ import {
   type SportNoun,
   sportVocabulary,
 } from '@poolmaster/shared/domain';
-import { slotLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import { Lock, Trophy } from 'lucide-react';
 import { useState } from 'react';
@@ -166,10 +166,10 @@ export function ManageContestPage() {
     managedContest.salaryCap,
     managedContest.scoring,
   );
-  const eventLabel = event.venue ? `${event.name} · ${event.venue}` : event.name;
+  const eventLabel = event.venue ? `${eventNameLabel(event)} · ${event.venue}` : eventNameLabel(event);
   const isMultiEvent = contest.sportEvents.length > 1;
   const canChangeEvent = !isMultiEvent && contest.contestType !== ContestType.SQUARES;
-  const eventNamesById = new Map(contest.sportEvents.map((sportEvent) => [sportEvent.sportEventId, sportEvent.name]));
+  const eventNamesById = new Map(contest.sportEvents.map((sportEvent) => [sportEvent.sportEventId, eventNameLabel(sportEvent)]));
 
   return (
     <section className="space-y-8" data-testid="manage-contest-page">
@@ -177,7 +177,7 @@ export function ManageContestPage() {
         icon={<Trophy aria-hidden size={22} />}
         meta={(
           <span data-testid="manage-contest-event">
-            {event.name} · Starts <DateDisplay tone="inherit" value={event.startDate} />
+            {eventNameLabel(event)} · Starts <DateDisplay tone="inherit" value={event.startDate} />
           </span>
         )}
         // The stage the lifecycle panel's track shows as current.
@@ -298,11 +298,11 @@ export function ManageContestPage() {
 
       {isTiered ? managedContest.sportEvents.map((managedEvent) => (
         <ContestTiersSection
-          eventName={eventNamesById.get(managedEvent.sportEventId) ?? event.name}
+          eventName={eventNamesById.get(managedEvent.sportEventId) ?? eventNameLabel(event)}
           key={managedEvent.sportEventId}
           noun={sportVocabulary(event.sport).participant}
           tiers={managedEvent.effectiveTiers}
-          title={isMultiEvent ? `Tiers · ${eventNamesById.get(managedEvent.sportEventId) ?? event.name}` : 'Tiers'}
+          title={isMultiEvent ? `Tiers · ${eventNamesById.get(managedEvent.sportEventId) ?? eventNameLabel(event)}` : 'Tiers'}
         />
       )) : null}
 

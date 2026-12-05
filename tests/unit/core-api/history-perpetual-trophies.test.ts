@@ -85,8 +85,8 @@ describe('perpetual trophies', () => {
 
   it('names a bracket by its event and a season-long pool by its sports league', () => {
     const trophies = buildPerpetualTrophies([
-      contest('bracket', 2025, { templateId: 'bracket', coverageMode: TemplateCoverageMode.ALL_LISTED, contestType: ContestType.BRACKET, templateName: 'Bracket', slotDefinitions: [], eventName: 'NFL Playoffs', sportLeagueName: 'NFL' }),
-      contest('season', 2025, { templateId: 'season', coverageMode: TemplateCoverageMode.FROM_SLOT, contestType: ContestType.SURVIVOR, templateName: 'Survivor', slotDefinitions: [], eventName: null, sportLeagueName: 'NFL' }),
+      contest('bracket', 2025, { templateId: 'bracket', coverageMode: TemplateCoverageMode.ALL_LISTED, contestType: ContestType.BRACKET, templateName: 'Bracket', slotDefinitions: [], event: { name: 'NFL Playoffs', weekName: null }, sportLeagueName: 'NFL' }),
+      contest('season', 2025, { templateId: 'season', coverageMode: TemplateCoverageMode.FROM_SLOT, contestType: ContestType.SURVIVOR, templateName: 'Survivor', slotDefinitions: [], event: null, sportLeagueName: 'NFL' }),
     ], []);
 
     expect(trophies.map((trophy) => trophy.name)).toEqual(['NFL Playoffs Bracket', 'NFL Survivor']);

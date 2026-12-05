@@ -113,7 +113,8 @@ function overviews(): SportLeagueOverviewDto[] {
           type: 'RELEASE',
           count: 1,
           items: [{
-            label: 'NBA Cup 2027',
+            name: 'NBA Cup 2027',
+            weekName: null,
             occurredAt: '2026-11-18T19:00:00.000Z',
             target: { type: 'SPORT_EVENT', id: 'evt-cup' },
             failedChecks: ['TIERS_ASSIGNED', 'PRICES_ASSIGNED'],

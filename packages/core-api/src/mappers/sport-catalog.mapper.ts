@@ -119,8 +119,7 @@ export function mapSportLeagueOverviewToDto(overview: SportLeagueOverview): Spor
 }
 
 export function mapSportLeagueIssueToDto(issue: SportLeagueIssue): SportLeagueIssueDto {
-  const item = (entry: { label: string; occurredAt: Date; target: SportLeagueIssueTarget }) => ({
-    label: entry.label,
+  const item = (entry: { occurredAt: Date; target: SportLeagueIssueTarget }) => ({
     occurredAt: entry.occurredAt.toISOString(),
     target: { type: entry.target.type, id: entry.target.id },
   });
@@ -128,9 +127,9 @@ export function mapSportLeagueIssueToDto(issue: SportLeagueIssue): SportLeagueIs
     case SportLeagueIssueType.FINDINGS:
       return { type: issue.type, count: issue.count, items: issue.items.map((entry) => ({ severity: entry.severity, count: entry.count })) };
     case SportLeagueIssueType.SYNC:
-      return { type: issue.type, count: issue.count, items: issue.items.map((entry) => ({ ...item(entry), syncKind: entry.syncKind })) };
+      return { type: issue.type, count: issue.count, items: issue.items.map((entry) => ({ ...item(entry), label: entry.label, syncKind: entry.syncKind })) };
     case SportLeagueIssueType.RELEASE:
-      return { type: issue.type, count: issue.count, items: issue.items.map((entry) => ({ ...item(entry), failedChecks: entry.failedChecks })) };
+      return { type: issue.type, count: issue.count, items: issue.items.map((entry) => ({ ...item(entry), name: entry.name, weekName: entry.weekName, failedChecks: entry.failedChecks })) };
     default:
       return assertNever(issue);
   }
@@ -197,6 +196,7 @@ export function mapSportLeagueEventOverviewToDto(event: SportLeagueEventOverview
   return {
     id: event.id,
     name: event.name,
+    weekName: event.weekName,
     sportLeagueSeasonId: event.sportLeagueSeasonId,
     startDate: event.startDate.toISOString(),
     endDate: event.endDate?.toISOString() ?? null,

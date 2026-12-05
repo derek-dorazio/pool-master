@@ -129,7 +129,7 @@ describe('PrismaSportLeagueOverviewReader', () => {
     ]);
     // The failed syncs with a kept run are the Sync chip's; the cleared one and the other kind are counted.
     expect(facts.openFindings.filter((count) => count.sportLeagueId === tour.id)).toEqual([{ sportLeagueId: tour.id, severity: ProviderSyncFindingSeverity.ERROR, count: 2 }]);
-    expect(facts.heldEvents).toEqual([{ id: held.id, sportLeagueId: tour.id, name: held.name, checkedAt: NOW, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] }]);
+    expect(facts.heldEvents).toEqual([{ id: held.id, sportLeagueId: tour.id, name: held.name, weekName: null, checkedAt: NOW, failedChecks: [ReleaseCheckKey.TIERS_ASSIGNED] }]);
     expect(facts.eventCounts.get(tour.id)).toBe(8);
     // The season is the current Season's own span, set by migration, not one drawn from its events (#2003).
     expect(facts.currentSeasonSpans.get(tour.id)).toEqual({ start: currentSeason.startsAt, end: currentSeason.endsAt });

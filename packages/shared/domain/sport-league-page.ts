@@ -18,6 +18,7 @@ import type {
   SportLeagueSyncMode,
 } from './enums';
 import type { AutoReleaseCheck, SportLeagueIssue } from './sport-league-overview';
+import type { EventNameFields } from './event-name';
 
 /** A sync's latest run, as the Syncs card shows it. */
 export interface SportLeagueSyncLastRun {
@@ -44,9 +45,8 @@ export interface SportLeagueSync {
 }
 
 /** One event on the League page's Events grid. */
-export interface SportLeagueEventOverview {
+export interface SportLeagueEventOverview extends EventNameFields {
   id: string;
-  name: string;
   /** The Season it is played in. */
   sportLeagueSeasonId: string;
   startDate: Date;

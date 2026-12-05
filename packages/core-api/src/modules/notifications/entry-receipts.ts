@@ -10,7 +10,7 @@
  * sends a second one. A squares draw is final, so its receipt is keyed by the entry alone.
  */
 
-import { roundLabels } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, roundLabels } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestEntryWithSquad,
@@ -251,7 +251,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
       case ContestType.PICK_EM:
         return {
           kind: EntryReceiptKind.GAME_PICKS,
-          eventName: sportEvent.name,
+          eventName: eventNameLabel(sportEvent),
           games: picked.flatMap((game): GamePickLine[] => {
             const confidence = view.mode === PickEmMode.CONFIDENCE ? game.pick?.confidence ?? undefined : undefined;
             const pick = describePick(game, view.againstTheSpread);
@@ -265,7 +265,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
       case ContestType.BRACKET:
         return {
           kind: EntryReceiptKind.BRACKET,
-          eventName: sportEvent.name,
+          eventName: eventNameLabel(sportEvent),
           rounds: bracketRounds(picked),
           // A bracket's picks lock together, at the event's start.
           changeUntil: view.picksCloseAt,
@@ -273,7 +273,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
       case ContestType.SURVIVOR:
         return {
           kind: EntryReceiptKind.SURVIVOR,
-          eventName: sportEvent.name,
+          eventName: eventNameLabel(sportEvent),
           picks: picked.flatMap((game) => {
             const team = describePick(game, false);
             return team === null ? [] : [{ team, matchup: describeMatchup(game), kickoff: game.kickoff }];

@@ -42,13 +42,13 @@
 
 import { describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, type ProviderCode, ScoringFamily, type MatchPlace, type Sport, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf } from '@poolmaster/shared/domain';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import type {
   AutoAssignSportEventPricesRequest,
   LoadSportEventBracketRequest,
   SeasonSlotBracketSeatsDto,
   SportEventBracketResponse,
   SportEventDto,
-  SportEventListResponse,
   SportLeagueDto,
   SportEventParticipantResponse,
   UpdateSportEventRoundMatchRequest,
@@ -155,7 +155,11 @@ export interface LoadSportDataOptions {
   resultsThrough?: Date;
 }
 
-type StoredEvent = SportEventListResponse['events'][number];
+/**
+ * A stored event as the loader matches it: by its shown name (#2314), which a week event builds
+ * from its league and week number rather than storing.
+ */
+type StoredEvent = SportEventDto & { name: string };
 type StoredFieldRow = SportEventParticipantResponse['participant'];
 type FieldPatch = UpdateSportEventParticipantsRequest['participants'][number];
 type StoredMatch = SportEventBracketResponse['matches'][number];
@@ -1057,7 +1061,7 @@ class Loader {
     const sportLeague = sportLeagues.find((candidate) => candidate.name.toLowerCase() === league.name.toLowerCase());
     if (!sportLeague) throw new Error(`No ${league.name} sport league on the site; a test slate fills an event that is already there.`);
     const { events } = await must(listEvents({ client, query: { sportLeagueId: sportLeague.id } }), `List ${league.name} events`);
-    const named = events.filter((candidate) => candidate.name.toLowerCase() === eventName.trim().toLowerCase());
+    const named = events.map(storedEventOf).filter((candidate) => candidate.name.toLowerCase() === eventName.trim().toLowerCase());
     const editable = named.filter((candidate) => EDITABLE_STATUSES.has(candidate.status));
     const at = { sportLeague: league.name, name: eventName };
     if (named.length === 0) throw new Error(`No ${league.name} event named ${eventName}.`);
@@ -1369,12 +1373,17 @@ async function setTestSlots(client: Client, stored: Pick<SportEventDto, 'id' | '
   return undefined;
 }
 
-async function currentSeasonEvents(client: Client, league: Pick<SportLeagueDto, 'id' | 'name' | 'currentSeasonId'>): Promise<SportEventDto[]> {
+/** An event read from the API with its shown name (#2314). */
+function storedEventOf(event: SportEventDto): StoredEvent {
+  return { ...event, name: eventNameLabel(event) };
+}
+
+async function currentSeasonEvents(client: Client, league: Pick<SportLeagueDto, 'id' | 'name' | 'currentSeasonId'>): Promise<StoredEvent[]> {
   if (league.currentSeasonId === null) {
     throw new Error(`${league.name} has no current Season: a sport league's Seasons are added by migration, not by test data.`);
   }
   const { events } = await must(listEvents({ client, query: { sportLeagueSeasonId: league.currentSeasonId } }), `List ${league.name} events`);
-  return events;
+  return events.map(storedEventOf);
 }
 
 /** Loads the file, or in a dry run reports what loading it would do. Returns one row per subject. */

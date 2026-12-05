@@ -20,6 +20,7 @@ import {
   type BackgroundJob,
   type BackgroundJobKind,
   type BackgroundJobStatus,
+  type EventNameFields,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { FINISHED_BACKGROUND_JOBS_KEPT_DAYS } from '../background-jobs/background-job-retention';
@@ -62,7 +63,8 @@ export interface ActivityJob {
   job: BackgroundJob;
   syncRunIds: string[];
   sportLeague: ActivityScopeName | null;
-  sportEvent: ActivityScopeName | null;
+  /** The event, named as every read names one (#2314). */
+  sportEvent: ({ id: string } & EventNameFields) | null;
 }
 
 /** The one read of background jobs for the Activity grid; every filtered view goes through it. */
@@ -123,7 +125,7 @@ export class ActivityService {
         job,
         syncRunIds: runIdsByJob.get(job.id) ?? [],
         sportLeague: league ? { id: league.id, name: league.name } : null,
-        sportEvent: event ? { id: event.id, name: event.name } : null,
+        sportEvent: event ? { id: event.id, name: event.name, weekName: event.weekName } : null,
       };
     });
   }

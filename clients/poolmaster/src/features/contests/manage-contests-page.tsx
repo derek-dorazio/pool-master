@@ -1,3 +1,4 @@
+import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { ContestStatus, formatContestTypeName  } from '@poolmaster/shared/domain';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
@@ -70,7 +71,7 @@ function EventCell({ contest, event }: { contest: ContestDto; event: ContestEven
   return (
     <div>
       <div>
-        {event.name}
+        {eventNameLabel(event)}
         {contest.sportEvents.length > 1 ? <span className="text-muted-foreground">{` and ${contest.sportEvents.length - 1} more`}</span> : null}
       </div>
       <div className="text-xs text-muted-foreground">
@@ -123,7 +124,7 @@ export function ManageContestsPage() {
       return {
         contest,
         event,
-        eventName: event?.name ?? '',
+        eventName: event === null ? '' : eventNameLabel(event),
         formatName: formatContestTypeName(contest.contestType),
       };
     });

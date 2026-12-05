@@ -30,7 +30,7 @@
  * whose places each email records for the next.
  */
 
-import { roundLabels } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, roundLabels } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestEntrySlotStandingRepository,
@@ -226,7 +226,7 @@ export class LiveStandings implements DueNotifications {
         board: (lastPositions) => this.rosterBoard(
           contest,
           sportEvent,
-          { kind: StandingsMomentKind.ROUND, eventName: sportEvent.name, roundNumber },
+          { kind: StandingsMomentKind.ROUND, eventName: eventNameLabel(sportEvent), roundNumber },
           lastPositions,
         ),
       });
@@ -245,10 +245,10 @@ export class LiveStandings implements DueNotifications {
     const { latest, next } = settled;
     const moment: StandingsMoment = {
       kind: StandingsMomentKind.EVENT,
-      eventName: latest.name,
+      eventName: eventNameLabel(latest),
       // A roster contest's picks for an event close at its start.
       nextEvent: {
-        name: next.name,
+        name: eventNameLabel(next),
         startsAt: next.startDate,
         ...(next.status === SportEventStatus.SCHEDULED && { picksCloseAt: next.startDate }),
       },
@@ -271,7 +271,7 @@ export class LiveStandings implements DueNotifications {
     if (!settled) return [];
     const { latest, next } = settled;
     // Each game's picks lock at its kickoff, so the week's first kickoff is when its first picks lock.
-    const nextWeek: StandingsNextWeek = { name: next.name, firstKickoffAt: next.startDate };
+    const nextWeek: StandingsNextWeek = { name: eventNameLabel(next), firstKickoffAt: next.startDate };
     return [{
       contest,
       sportEvent: latest,
@@ -306,7 +306,7 @@ export class LiveStandings implements DueNotifications {
       .at(0);
     const moment: StandingsMoment = {
       kind: StandingsMomentKind.BRACKET_ROUND,
-      eventName: sportEvent.name,
+      eventName: eventNameLabel(sportEvent),
       roundName: roundName(roundNumber),
       ...(nextStart !== undefined && { nextRound: { name: roundName(roundNumber + 1), startsAt: new Date(nextStart) } }),
     };
@@ -404,7 +404,7 @@ export class LiveStandings implements DueNotifications {
     return {
       momentFor: (ownsSquad, entryUrlOf) => ({
         kind: StandingsMomentKind.PICK_EM_WEEK,
-        eventName: sportEvent.name,
+        eventName: eventNameLabel(sportEvent),
         winners: leaderboard.entries
           .filter((entry) => winnerIds.has(entry.entryId))
           .map((entry) => ({ entryName: entry.entryName, squadName: entry.squadName })),
@@ -504,7 +504,7 @@ export class LiveStandings implements DueNotifications {
     return {
       momentFor: () => ({
         kind: StandingsMomentKind.SURVIVOR_WEEK,
-        eventName: sportEvent.name,
+        eventName: eventNameLabel(sportEvent),
         stillIn: lastWeek?.aliveCount ?? leaderboard.entries.filter((entry) => entry.alive).length,
         nextWeek,
       }),

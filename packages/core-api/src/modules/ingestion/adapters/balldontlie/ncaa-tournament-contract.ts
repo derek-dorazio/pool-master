@@ -17,7 +17,7 @@
 
 import { z } from 'zod';
 import { balldontliePaginationSchema, type BalldontliePage } from './balldontlie-client';
-import { competitionStatusStateSchema } from './competition-status';
+import { competitionStatusStateSchema, feedGameScoreSchema } from './competition-status';
 import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 import type { FeedPeriod } from './period-scores';
 
@@ -93,11 +93,11 @@ const ncaaGameFields = {
   season: z.number().int().optional(),
   status_state: competitionStatusStateSchema,
   /** The period in play, counted on from the last period of play into overtime. */
-  period: z.number().int().optional(),
+  period: z.number().int().nullable().optional(),
   home_team: ncaaTeamSchema.optional(),
   visitor_team: ncaaTeamSchema.optional(),
-  home_score: z.number().int().optional(),
-  away_score: z.number().int().optional(),
+  home_score: feedGameScoreSchema,
+  away_score: feedGameScoreSchema,
 };
 
 /** Each overtime's points from the two teams' lists, paired in the order played (#2476). */

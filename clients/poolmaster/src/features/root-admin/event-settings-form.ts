@@ -1,3 +1,4 @@
+import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { z } from 'zod';
 import type { SportEventDto, UpdateSportEventRequest } from '@/lib/api';
 
@@ -12,7 +13,7 @@ export type SettingsValues = z.infer<typeof settingsSchema>;
 
 export function valuesOf(event: SportEventDto): SettingsValues {
   return {
-    name: event.name,
+    name: eventNameLabel(event),
     venue: event.venue ?? '',
     location: event.location ?? '',
   };
