@@ -7,7 +7,7 @@
  * endpoint names no paid tier.
  */
 
-import type { Sport } from '@poolmaster/shared/domain';
+import type { ProviderDateSpan, Sport } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, ProviderPlayoffSeed, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
 import { fifaMatchListSchema, fifaStandingListSchema, fifaTeamListSchema, type FifaMatch } from './fifa-world-cup-contract';
@@ -32,18 +32,19 @@ export class WorldCupReader {
 
   /**
    * One edition's event, the edition the events sync asks for by the provider's own id for a
-   * Season (#2003), never a year worked out here. A match the vendor files under another edition
-   * is left out.
+   * Season (#2003), never a year worked out here, with its group matches in the Season's date
+   * windows' span (`span`, #2241, the owner's `readSeasonDateWindow`). A match the vendor files
+   * under another edition is left out.
    */
-  async seasonEvents(season: number): Promise<SportEvent[]> {
+  async seasonEvents(season: number, span: ProviderDateSpan | null): Promise<SportEvent[]> {
     const matches = await this.client.getAllPages(this.paths.games, { 'seasons[]': [season] }, fifaMatchListSchema);
-    return toWorldCupSeasonEvents(this.sport, season, matches.filter((match) => match.season?.year === season));
+    return toWorldCupSeasonEvents(this.sport, season, matches.filter((match) => match.season?.year === season), span);
   }
 
   /**
-   * A slot event's matches read by its slots' codes (#2182): its field the edition's teams (the
-   * competition's field is the feed's, 10h.3a), its games the coded matches with both teams decided.
-   * The event keeps the id it was asked by.
+   * A slot event's matches read by its slots' codes (#2182) and its windows (#2241): its field the
+   * edition's teams (the competition's field is the feed's, 10h.3a), its games the matches read with
+   * both teams decided. The event keeps the id it was asked by.
    */
   async slotDetails(eventId: string, season: number, matches: readonly FifaMatch[]): Promise<SportEventDetail> {
     const teams = await this.client.get(this.paths.teams, { 'seasons[]': [season] }, fifaTeamListSchema);

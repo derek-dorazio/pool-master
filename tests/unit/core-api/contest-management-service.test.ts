@@ -2858,7 +2858,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ templateId: PICK_EM_ATS_TEMPLATE_ID, configuration: pickEmRules }));
 
-    expect(reader.countGamesWithoutSpread).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111');
+    expect(reader.countGamesWithoutSpread).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111', expect.objectContaining({ slotDefinitionIds: expect.any(Array) }));
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null },
       scoring: PICK_EM_ATS_SCORING,
@@ -3546,15 +3546,15 @@ describe('createContestSportEventReader field, game and price reads', () => {
   });
 
   it('counts the games without a spread, leaving out a cancelled one, and lists the squares Game choices', async () => {
-    const reader = readerOver({
-      games: [
-        legacyMatch({ id: 'g1', status: MatchStatus.SCHEDULED, roundNumber: 1, homeSpread: null }),
-        legacyMatch({ id: 'g2', status: MatchStatus.SCHEDULED, roundNumber: 2, homeSpread: -3.5 }),
-        legacyMatch({ id: 'g3', status: MatchStatus.CANCELLED, roundNumber: 1, homeSpread: null }),
-      ],
-    });
+    const games = [
+      legacyMatch({ id: 'g1', status: MatchStatus.SCHEDULED, roundNumber: 1, homeSpread: null }),
+      legacyMatch({ id: 'g2', status: MatchStatus.SCHEDULED, roundNumber: 2, homeSpread: -3.5 }),
+      legacyMatch({ id: 'g3', status: MatchStatus.CANCELLED, roundNumber: 1, homeSpread: null }),
+    ];
+    const reader = readerOver({ games });
+    const everyRound = { slotDefinitionIds: games.map((game) => game.slot.slotDefinitionId) };
 
-    await expect(reader.countGamesWithoutSpread(EVENT)).resolves.toBe(1);
+    await expect(reader.countGamesWithoutSpread(EVENT, everyRound)).resolves.toBe(1);
     // None of the three has a kickoff yet, so the open two are offered by round.
     await expect(reader.findSquaresGameChoices(EVENT, new Date('2026-01-01T00:00:00.000Z')).then((choices) => choices.map(({ game }) => game.id))).resolves.toEqual(['g1-g1', 'g2-g1']);
   });
@@ -3599,6 +3599,17 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
 
   it('refuses knockout round points on an event whose rounds are all weeks', async () => {
     await expect(readerOver(GROUP_GAMES, ROUNDS.slice(0, 3)).reader.findKnockoutProblem(EVENT)).resolves.toBe('it plays no knockout round');
+  });
+
+  it('counts a matchday pick\'em\'s games in its covered matchday alone, so the knockout\'s undecided games never stop it, while a contest covering the final counts the final undecided', async () => {
+    const { reader } = readerOver([...GROUP_GAMES, ...KNOCKOUT_GAMES, ...THIRD_PLACE_GAME]);
+    const matchday1 = { slotDefinitionIds: [weekRoundSlot(1).slotDefinitionId] };
+    const final = { slotDefinitionIds: [roundSlot(SlotKind.FINAL).slotDefinitionId] };
+
+    await expect(reader.countGames(EVENT, matchday1)).resolves.toBe(1);
+    await expect(reader.countUndecidedGames(EVENT, matchday1)).resolves.toBe(0);
+    await expect(reader.countGamesWithoutSpread(EVENT, matchday1)).resolves.toBe(1);
+    await expect(reader.countUndecidedGames(EVENT, final)).resolves.toBe(1);
   });
 
   it('judges a placed knockout from its games alone, without reading the rounds, and fills it in as a bracket with the group and third-place games left out', async () => {
@@ -3654,10 +3665,11 @@ describe('createContestSportEventReader event and game counts', () => {
     addGame(store, event.id, { id: 'no-away', roundNumber: 2, away: null });
     addGame(store, event.id, { id: 'cancelled', roundNumber: 1, home: null, status: MatchStatus.CANCELLED });
     const reader = readerOn(store);
+    const everyRound = { slotDefinitionIds: (await store.matchRepo().findBySportEvent(event.id)).map((match) => match.slot.slotDefinitionId) };
 
-    await expect(reader.countGames(event.id)).resolves.toBe(3);
-    await expect(reader.countUndecidedGames(event.id)).resolves.toBe(2);
-    await expect(reader.countUndecidedGames(event.id, { openingRoundOnly: true })).resolves.toBe(1);
+    await expect(reader.countGames(event.id, everyRound)).resolves.toBe(3);
+    await expect(reader.countUndecidedGames(event.id, everyRound)).resolves.toBe(2);
+    await expect(reader.countUndecidedGames(event.id, everyRound, { openingRoundOnly: true })).resolves.toBe(1);
   });
 });
 

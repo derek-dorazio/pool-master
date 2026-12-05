@@ -74,6 +74,7 @@ import {
   hasPeriodScores,
   isPlayedByLosers,
   sidesSetAt,
+  playsKnockoutRounds,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from '../../events/errors';
 import type { EventLifecycleService } from '../../events/event-lifecycle-service';
@@ -300,7 +301,10 @@ export class MatchResultService {
     }
     const ending = input.ending ?? MatchEnding.PLAYED;
     const scoreProblem = describeScoreProblem(input, {
-      inBracket: !formsNoBracket(bracket, linksOn),
+      // A match is a bracket's where it plays a knockout round of an event whose games form one: a
+      // tournament's group matchday plays none (`playsKnockoutRounds`, #2241), so its games end level
+      // where their slot lets them.
+      inBracket: playsKnockoutRounds(match.slot.slotKind) && !formsNoBracket(bracket, linksOn),
       canEndTied: match.slot.canEndTied,
     }) ?? describeWalkoverPeriods(match, ending) ?? describeFinalBelowPeriods(match, input, match.slot.periods);
     if (scoreProblem) {

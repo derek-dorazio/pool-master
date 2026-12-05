@@ -151,10 +151,11 @@ interface LeagueReader {
    */
   weekReads?(eventId: string, season: number, weeks: readonly ProviderDateSpan[]): LeagueEventReads;
   /**
-   * The reads of an event by its Season slots' places (#2182), by the vendor's season; absent for
-   * a league whose events are not read by their slots.
+   * The reads of an event by its Season slots' places (#2182), by the vendor's season, with its
+   * games no place names in its date windows' span (`dateWindow`, #2241); absent for a league whose
+   * events are not read by their slots.
    */
-  slotReads?(eventId: string, season: number, places: readonly ProviderPlace[], seasonTypes: readonly ProviderSeasonType[]): LeagueEventReads;
+  slotReads?(eventId: string, season: number, places: readonly ProviderPlace[], seasonTypes: readonly ProviderSeasonType[], span: ProviderDateSpan | null): LeagueEventReads;
 }
 
 /**
@@ -170,12 +171,12 @@ function slotGameReads<Row>(
     scores(games: readonly Row[]): GameScoreUpdate[];
   },
 ): NonNullable<LeagueReader['slotReads']> {
-  return (eventId, season, places, seasonTypes) => ({
+  return (eventId, season, places, seasonTypes, span) => ({
     details: async () => {
-      const games = await readSlotGames(client, endpoint, season, places, seasonTypes);
+      const games = await readSlotGames(client, endpoint, season, places, seasonTypes, span);
       return games.length === 0 ? null : mapping.details(eventId, season, games);
     },
-    liveScores: async () => ({ category: 'GAME', games: mapping.scores(await readSlotGames(client, endpoint, season, places, seasonTypes)) }),
+    liveScores: async () => ({ category: 'GAME', games: mapping.scores(await readSlotGames(client, endpoint, season, places, seasonTypes, span)) }),
   });
 }
 
@@ -337,7 +338,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
         const reader = new WorldCupReader(this.client, sport, paths);
         // Every match is read by its slots' places (#2182, 10h.3a), never by an event id.
         return {
-          events: (_providerSeasonId, season) => reader.seasonEvents(season),
+          events: (_providerSeasonId, season, _seasonTypes, dateWindow) => reader.seasonEvents(season, dateWindow),
           participants: () => reader.teams(),
           playoffSeeds: (season) => reader.playoffSeeds(season),
           slotReads: slotGameReads(this.client, WORLD_CUP_MATCHES_ENDPOINT, {
@@ -561,7 +562,7 @@ export class BalldontlieAdapter implements SportDataProvider, ProviderPayloadDia
       return league.reader.weekReads(eventId, seasonOfId(providerSeasonId), scope.weeks.map(({ week }) => week));
     }
     if (providerSeasonId !== null && scope.slotPlaces.length > 0 && league.reader.slotReads !== undefined) {
-      return league.reader.slotReads(eventId, seasonOfId(providerSeasonId), scope.slotPlaces.map((slot) => slot.place), scope.seasonTypes);
+      return league.reader.slotReads(eventId, seasonOfId(providerSeasonId), scope.slotPlaces.map((slot) => slot.place), scope.seasonTypes, scope.dateWindow?.span ?? null);
     }
     if (providerSeasonId !== null && league.reader.seasonReads !== undefined) return league.reader.seasonReads(eventId, seasonOfId(providerSeasonId), scope.seasonTypes, scope.dateWindow);
     return league.reader.event?.(eventId) ?? null;

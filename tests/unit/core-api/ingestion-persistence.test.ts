@@ -342,20 +342,25 @@ describe('IngestionPersistence', () => {
       expect(cdn.calls).toEqual([[PublicReadPath.EVENT_PAGES]]);
     });
 
-    it('adds no feed team to the field of an event playing a slot placed by date window, whose field is the seeds placed on it (#1715)', async () => {
-      const createField = jest.fn().mockResolvedValue([]);
+    it('writes the whole feed\'s field and hands its games sync every feed game for an event of a feed-fielded competition, though its matchday slots are placed by date window (#2241)', async () => {
+      const createField = jest.fn().mockResolvedValue([{ id: 'sport-event-participant-1', participantId: 'participant-1' }]);
+      const domainEvents = new RecordingDomainEvents();
+      const games: SportEventDetail['games'] = [{ games: [{ providerGameId: 'match-1', gameNumber: 1 }], homeTeamExternalId: 'team-a', awayTeamExternalId: 'team-b', scheduledAt: new Date('2026-06-12T19:00:00.000Z') }];
       const prisma = fieldSyncPrisma({
         externalId: 'golfer-01',
         eventRow: linkedRow(),
-        linkedEvent: { id: 'sport-event-1', status: 'SCHEDULED', slots: [{ seasonSlot: { definition: { matchFormat: 'FIELD', competition: { fieldSource: 'FEED' }, providerMappings: [{ matchType: 'DATE_WINDOW' }] }, placedGames: [] } }], sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', sport: { sport: Sport.GOLF } } } },
+        linkedEvent: { id: 'sport-event-1', status: 'DRAFT', slots: [
+          { seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' }, providerMappings: [{ matchType: 'DATE_WINDOW' }] }, placedGames: [] } },
+          { seasonSlot: { definition: { matchFormat: 'HEAD_TO_HEAD', competition: { fieldSource: 'FEED' }, providerMappings: [] }, placedGames: [] } },
+        ], sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', sport: { sport: Sport.GOLF } } } },
         fieldRow: null,
         createField,
       });
 
-      const result = await new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), fakeLogger()).persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
+      await new IngestionPersistence(asPrismaClient(prisma), domainEvents, fakeLogger()).persistEventDetailWithDiagnostics({ ...detail, games }, JOB_SCOPE);
 
-      expect(createField).not.toHaveBeenCalled();
-      expect(result.value.sportEventParticipantsPersisted).toBe(0);
+      expect(createField).toHaveBeenCalled();
+      expect(domainEvents.collected).toContainEqual(expect.objectContaining({ type: DomainEventType.SPORT_EVENT_FIELD_SYNCED, games }));
     });
 
     it('adds no feed team to the field of an event whose competition takes its field from its seats, and hands its games sync no feed game, so the bracket is its seats\' (10h.2d)', async () => {

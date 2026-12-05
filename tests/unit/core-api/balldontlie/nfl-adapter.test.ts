@@ -77,9 +77,9 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes): { adapter: Ba
 const requestLine = (api: FakeBalldontlie) => api.requests.filter((request) => request.path.startsWith('/nfl/')).map((request) => `${request.path}?${decodeURIComponent(request.query.toString())}`);
 
 /** Week 12's feed scope: the NFL's 2026 Season and the week's slot code, a competition of an event per slot. */
-const WEEK_12 = { providerLeagueCode: 'nfl', seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [] };
+const WEEK_12 = { providerLeagueCode: 'nfl', seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-REG:12', place: reg(12) }], eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, weeks: [], windows: [] };
 /** The 2026 postseason's feed scope: its four slots' codes, a competition that is one event. */
-const POSTSEASON = { providerLeagueCode: 'nfl', seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-POST:1', place: post(1) }, { seasonSlotId: 'slot-POST:2', place: post(2) }, { seasonSlotId: 'slot-POST:3', place: post(3) }, { seasonSlotId: 'slot-POST:5', place: post(5) }], eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, weeks: [] };
+const POSTSEASON = { providerLeagueCode: 'nfl', seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2026', slotPlaces: [{ seasonSlotId: 'slot-POST:1', place: post(1) }, { seasonSlotId: 'slot-POST:2', place: post(2) }, { seasonSlotId: 'slot-POST:3', place: post(3) }, { seasonSlotId: 'slot-POST:5', place: post(5) }], eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, weeks: [], windows: [] };
 
 describe('BalldontlieAdapter (NFL)', () => {
   let restore: (() => void) | undefined;

@@ -1,6 +1,6 @@
 import { NO_CONTEST_ACTIVATION, testDomainEvents } from '../../support/domain-events';
 import { expect, jest } from '@jest/globals';
-import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSide, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, SeasonSlotStatus, isAtPlace, matchCompletedAt, matchPlaceOf, type MatchPlace, MatchEnding, PeriodUnit, type SlotPeriods, MatchSide, MatchSideOutcome, SlotKind, MatchStatus, ParticipantStandingStatus, PeriodKind, Sport, SportEventStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import type { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
@@ -404,6 +404,18 @@ describe('MatchResultService.recordResult', () => {
     await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, input)).rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID', statusCode: 422 });
     expect(store.matchRows.every((match) => match.status === MatchStatus.SCHEDULED)).toBe(true);
     expect(store.standingRows).toEqual([]);
+  });
+
+  it('saves a level result in a tournament\'s group matchday, a round of games that can end level and plays no knockout round, though the event\'s knockout rounds form a bracket (#2241)', async () => {
+    const { service, event, store } = await setup({ sport: Sport.SOCCER, periods: null });
+    // Round 1 is a group matchday: a WEEK slot whose games can end level.
+    for (const match of store.matchRows.filter((each) => each.roundNumber === 1)) {
+      match.slot = { ...match.slot, slotKind: SlotKind.WEEK, weekNumber: 1, canEndTied: true };
+    }
+
+    const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: null, homeScore: 1, awayScore: 1 });
+
+    expect(bracket.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))).toMatchObject({ status: MatchStatus.COMPLETED, homeScore: 1, awayScore: 1 });
   });
 
   it('refuses (422 MATCH_SIDES_NOT_SET) a match still waiting for a team', async () => {

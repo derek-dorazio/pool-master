@@ -320,16 +320,36 @@ places) is the slot's own: those games give the slot its dates, and the first on
 window confirms it. Any game in a window still places the event on its slot, so the event exists
 for its seeds to be placed, but a window holding only other games (a bowl between two unseeded
 schools on the first round's days, or anything before the seeds are placed) takes no dates and
-confirms nothing. A window never places a game by its date (#2349): a game in it that is not
-between two of its seeds is placed only where a root admin confirmed it (*The rest of a phase*
-below), or nowhere. Games no slot places are not synced and raise one `GAMES_UNPLACED` INFO finding
+confirms nothing. In a seated event a window never places a game by its date (#2349): a game in
+it that is not between two of its seeds is placed only where a root admin confirmed it (*The rest
+of a phase* below), or nowhere. A feed-fielded event has no seats (#2241: a soccer tournament,
+whose competition's `fieldSource` is FEED): its group matchdays are `DATE_WINDOW` slots of the
+tournament's one event. The adapter sends each group game as a play with no place, its two teams
+and its id, so the window holding it puts the event on its matchday slot (on the first run, before
+the event has a field, the games are unplaced and raise GAMES_UNPLACED; the next run places them,
+and a run that places every game of a Season resolves that finding). The slate places a game the
+feed names no place for in the round whose window holds its kickoff. The order is the game's fed place, then a slot a root admin confirmed,
+then the calendar week, then the window, then the stored match its two teams hold. The adapter
+reads the unplaced games only inside the Season's window span, so none is read for a Season with
+no windows. A round with no stored matches whose games are all placed by the feed (a fed place or
+a window) is written, in draft and after release (`addRoundMatches`): the group matchdays before
+the knockout, the Round of 32 once its teams are known. A game placed later in a group matchday
+already written joins it, numbered after its stored games, when neither team plays a stored game of
+that matchday (`roundTakesMoreGames`: a round of unlinked games with both teams set); a stored match
+is never touched. A seated tournament (the World Cup's knockout seats) loads its draft's group
+matchdays with its seats' bracket, so a seats load never wipes them. A game updates its own round's
+match of its two teams, since a group pair can meet again in the knockout. Its
+group rounds send their winners nowhere and a team plays once in each, so a bracket load checks
+links and repeated teams in the knockout rounds only, and a group game can end level where its
+slot lets it (`canEndTied`), though the knockout forms a bracket. Games no slot places are not synced and raise one `GAMES_UNPLACED` INFO finding
 per league and Season, counting only games inside the Season's span, so a waiver covers one
 Season's known bowls and never a later Season's gap (inclusion only: the other bowls share the
 playoff's days). A Season the sync reads with a date-window slot that has no window, or a tentative one,
 raises one `SLOT_DATES_NEEDED` WARNING naming the slots, which resolves once every window is
-confirmed; the Structure tab flags those slots (`needsDates`). An event's field is the seeds placed
-on it: an event playing a date-window slot takes no new team from its feed, and the feed only
-refreshes the rows already there (#1715). Any game placed outside its Season's span raises one
+confirmed; the Structure tab flags those slots (`needsDates`). A seated event's field is the seeds
+placed on it: it takes no new team from its feed, and the feed only refreshes the rows already
+there (#1715). An event with no seats and no slot placed by rest of phase takes its whole field and every
+game from its feed, date-window slots or not (#2241). Any game placed outside its Season's span raises one
 `SLOT_OUTSIDE_SEASON` WARNING per place and is still written. A completed run of every Season the
 league syncs raises again each place still outside, and resolves the rest (#2537): one a corrected
 Season row or a re-dated game cleared, and also one about a past Season the run no longer reads,

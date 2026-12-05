@@ -12,7 +12,7 @@ import type {
   PlayerTierSetRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import { tierSetSlotOf, TierSetKind, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread } from '@poolmaster/shared/domain';
+import { tierSetSlotOf, TierSetKind, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread, coversMatchRound, type ContestRoundCoverage } from '@poolmaster/shared/domain';
 import { findBracketProblem, findKnockoutProblem, knockoutGames } from '../scoring-families/head-to-head/bracket-picks';
 import { ContestCutoffKind, cutoffTiming, isSlotFieldDecided } from '../contests/entry-window';
 import { knockoutSeeds } from '../scoring-families/head-to-head/score-team';
@@ -37,6 +37,13 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
   matches: SportEventRoundMatchRepository;
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
 }): ContestCreateSportEventReader {
+  /**
+   * The event's games a contest covers (#2241), cancelled ones left out: those of its covered slots'
+   * rounds (`coversMatchRound`), so a matchday pick'em on a tournament's event asks about that
+   * matchday's games, never the knockout's still to be decided; every game for a null coverage.
+   */
+  const coveredGames = async (sportEventId: string, coverage: ContestRoundCoverage | null) =>
+    (await matches.findBySportEvent(sportEventId)).filter((match) => match.status !== MatchStatus.CANCELLED && (coverage === null || coversMatchRound(coverage, match)));
   /**
    * The events' states from one read each of the events and their loaded field
    * counts, however many events (#1355): a contest's events are all asked about at once.
@@ -77,16 +84,15 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       return eventValuations.flatMap((valuation) =>
         activeEntryIds.has(valuation.sportEventParticipantId) && valuation.price !== null ? [valuation.price] : []);
     },
-    countGames: async (sportEventId) =>
-      (await matches.findBySportEvent(sportEventId)).filter((match) => match.status !== MatchStatus.CANCELLED).length,
-    countUndecidedGames: async (sportEventId, options) => {
-      const games = (await matches.findBySportEvent(sportEventId)).filter((match) => match.status !== MatchStatus.CANCELLED);
+    countGames: async (sportEventId, coverage) => (await coveredGames(sportEventId, coverage)).length,
+    countUndecidedGames: async (sportEventId, coverage, options) => {
+      const games = await coveredGames(sportEventId, coverage);
       const openingRound = Math.min(...games.map((match) => match.roundNumber));
       return games.filter((match) => (options?.openingRoundOnly !== true || match.roundNumber === openingRound)
         && match.sides.some((side) => side.sportEventParticipantId === null)).length;
     },
-    countGamesWithoutSpread: async (sportEventId) =>
-      (await matches.findBySportEvent(sportEventId)).filter((match) => match.status !== MatchStatus.CANCELLED && matchSpread(match) === null).length,
+    countGamesWithoutSpread: async (sportEventId, coverage) =>
+      (await coveredGames(sportEventId, coverage)).filter((match) => matchSpread(match) === null).length,
     findBracketProblem: async (sportEventId) => {
       const [games, entries] = await Promise.all([matches.findBySportEvent(sportEventId), field.findBySportEvent(sportEventId)]);
       // The event's own bracket, every knockout round of it: whether its games form one is the
