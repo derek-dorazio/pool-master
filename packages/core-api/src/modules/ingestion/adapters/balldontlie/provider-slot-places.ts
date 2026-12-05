@@ -73,6 +73,12 @@ export interface GamesEndpoint<Row> {
    * Cup's `stage.order`, 10h.3a); absent where `place` is the number itself.
    */
   placeField?: string;
+  /**
+   * The field giving a game's start, an ISO time (#2241): read only for a game no place names, which
+   * is kept where its start falls in the event's date windows (a tournament's group match); absent
+   * for a league whose games are only read by their places.
+   */
+  start?: keyof Row;
 }
 
 /**
@@ -97,8 +103,10 @@ function placeIn(field: unknown, name: string): unknown {
 }
 
 /**
- * The games of a league's season whose place is one of `places` (#2182): the season's games read
- * through its endpoint row, each one's place read once and compared whole.
+ * The games of a league's season whose place is one of `places` (#2182), and those no place names
+ * whose start falls in `span`, the event's date windows (#2241): the season's games read through
+ * its endpoint row, each one's place read once and compared whole. With no span, or an endpoint
+ * naming no start field, a game no place names is left out.
  */
 export async function readSlotGames<Row>(
   client: BalldontlieClient,
@@ -106,12 +114,23 @@ export async function readSlotGames<Row>(
   season: number,
   places: readonly ProviderPlace[],
   seasonTypes: readonly ProviderSeasonType[],
+  span: ProviderDateSpan | null,
 ): Promise<Row[]> {
   const games = await readSeasonGames(client, endpoint, season, seasonTypes);
   return games.filter((game) => {
     const place = gamePlaceOf(endpoint, game);
-    return place !== null && places.some((each) => samePlace(each, place));
+    if (place !== null) return places.some((each) => samePlace(each, place));
+    const start = gameStartOf(endpoint, game);
+    return span !== null && start !== null && startsInSpan(start, span);
   });
+}
+
+/** A game's start in epoch milliseconds, from its endpoint row's start field; null where the row names none or the game has none. */
+export function gameStartOf<Row>(endpoint: GamesEndpoint<Row>, game: Row): number | null {
+  if (endpoint.start === undefined) return null;
+  const value: unknown = game[endpoint.start];
+  const start = typeof value === 'string' ? Date.parse(value) : Number.NaN;
+  return Number.isNaN(start) ? null : start;
 }
 
 /** A season's games of the season types its league's slot mappings name, read through its endpoint row (#2442). */
