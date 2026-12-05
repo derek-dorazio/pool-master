@@ -43,9 +43,9 @@ writes nothing. The workflow's summary shows the list with the file's scope and 
   league joins at the file's ranking; one already on it keeps the ranking it has.
 - A draft test event's field, odds, tiers, prices and stored scores are filled in; a run that
   stopped part-way is finished by the next.
-- An event that has started, finished, or was cancelled or postponed is never changed, beyond
-  the results of games played since (*Results go in as the games are played* below); a
-  difference there is listed as a conflict for an admin to look at.
+- A stored event is found by its name alone. A released event is never loaded again, beyond
+  the results of games played since (*Results go in as the games are played* below); a draft's
+  dates are its test slots', so a run never moves them (#1863).
 - A file only changes what its envelope's `contents` names.
 
 Running the same file again lists everything as a skip.
@@ -239,7 +239,8 @@ beside the real ones and always lie just ahead (#1524). The rule is
   results go in only once a run releases it.
 - **Results go in as the games are played** (#1720): a run enters a match's result only once its
   rolled kickoff (or, with none, the event's start) has passed, so a game still to come stays
-  open for picks and a squares board. Each run first catches up the test events earlier runs
+  open for picks and a squares board. A series' result (and its Games) goes in once its last
+  Game's rolled start has passed, not at Game 1 (#1722). Each run first catches up the test events earlier runs
   loaded: it enters the results of the games played since, moves an event that has started to
   In Progress, and moves it to Completed, which settles its contests, once every result is in
   (any other sport's event: once its end has passed). The report lists each as an event update,

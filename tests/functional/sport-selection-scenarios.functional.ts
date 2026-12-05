@@ -125,10 +125,9 @@ const SPORTS: readonly SportScenario[] = [
 ];
 
 /**
- * Each contest type's rows load into an event year of their own. The loader takes a stored event
- * of the same league and year that starts within a few days for the file's event renamed, and the
- * three rows of a sport load the same event on the same dates; a year apiece keeps them apart,
- * and far from any year another suite loads.
+ * Each contest type's rows load into an event year of their own. The three rows of a sport load
+ * the same event by the same name, and the loader finds a stored event by name; a year apiece
+ * keeps them apart, and far from any year another suite loads.
  */
 const SEASON_OF: Readonly<Record<(typeof CONTEST_TYPES)[number], number>> = {
   [ContestType.TIERED]: 2091,
