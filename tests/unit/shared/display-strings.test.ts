@@ -35,6 +35,7 @@ const enWithWords: DisplayStringsModule = {
   enum: { ...enUS.enum, Sport: { ...enUS.enum.Sport, FOOTBALL: { name: 'American football', short: 'Football' } } },
   word: { ...enUS.word, roundCount_one: '{{count}} round', roundCount_other: '{{count}} rounds', championship: { name: 'Championship', short: 'Champ' } },
   sport: { ...enUS.sport, GOLF: { ...enUS.sport.GOLF, eventStart: { name: 'first tee time', short: 'tee time' } } },
+  page: { contests: { picksLeft_one: '{{count}} pick left in {{contest}}', picksLeft_other: '{{count}} picks left in {{contest}}' } },
 };
 
 const strings = createDisplayStrings({ 'en-US': enWithWords, 'fr-FR': frFR });
@@ -108,6 +109,12 @@ describe('display string lookups', () => {
     expect(lookup('word.roundCount', { count: 0 })).toBe('0 rounds');
     expect(lookup('word.roundCount', { count: 0 }, 'fr-FR')).toBe('0 manche');
     expect(lookup('word.roundCount', { count: 2 }, 'fr-FR')).toBe('2 manches');
+  });
+
+  it('read a page\'s sentence under page.<feature>.<key>, with its placeholders filled and its plural chosen', () => {
+    expect(lookup('page.contests.picksLeft', { count: 1, contest: 'Masters Pick 6' })).toBe('1 pick left in Masters Pick 6');
+    expect(lookup('page.contests.picksLeft', { count: 3, contest: 'Masters Pick 6' })).toBe('3 picks left in Masters Pick 6');
+    expect(flattenDisplayStrings(enWithWords)['page.contests.picksLeft_other']).toBe('{{count}} picks left in {{contest}}');
   });
 
   it('read sport words by sport code and role, in the plural form the count asks for', () => {

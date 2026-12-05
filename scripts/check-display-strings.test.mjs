@@ -101,6 +101,13 @@ describe('check-display-strings (#1956)', () => {
     assert.deepEqual(failures, ['en-US: word.weekNumber is used nowhere. Delete it, or use it through displayString.']);
   });
 
+  it('lists a page sentence as page.<feature>.<key>, fails one no page shows, and passes one a page shows', () => {
+    const module = { ...COMPLETE, page: { contests: { makeYourPicks: 'Make your picks', entryCount_one: '{{count}} entry', entryCount_other: '{{count}} entries' } } };
+    assert.ok(flatKeys(module).includes('page.contests.makeYourPicks'));
+    const failures = unusedKeyFailures(module, ["displayString('page.contests.entryCount', { count })"]);
+    assert.deepEqual(failures, ['en-US: page.contests.makeYourPicks is used nowhere. Delete it, or use it through displayString.']);
+  });
+
   it('passes sport word entries and their roles\' generic words, read by role, and fails a sport entry whose role is not a sport word role', () => {
     const module = {
       ...COMPLETE,

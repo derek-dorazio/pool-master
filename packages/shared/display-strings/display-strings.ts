@@ -36,6 +36,8 @@ export type ErrorContext = {
   [C in keyof ErrorContexts]: Extract<keyof ErrorContexts[C], string>;
 }[keyof ErrorContexts];
 type SportKey = { [S in Extract<keyof SportWords, string>]: SectionKeys<SportWords[S], `sport.${S}.`> }[Extract<keyof SportWords, string>];
+type PageWords = typeof enUS.page;
+type PageKey = { [F in Extract<keyof PageWords, string>]: SectionKeys<PageWords[F], `page.${F}.`> }[Extract<keyof PageWords, string>];
 
 /** Every key a display string can be looked up by, by section; a wrong key fails the type check. */
 type KeysBySection = {
@@ -43,6 +45,7 @@ type KeysBySection = {
   error: ErrorKey | ErrorContextKey;
   word: SectionKeys<typeof enUS.word, 'word.'>;
   sport: SportKey;
+  page: PageKey;
 };
 export type DisplayStringKey = KeysBySection[keyof KeysBySection];
 
@@ -72,7 +75,9 @@ export type DisplayStringValuesFor<K extends DisplayStringKey> = K extends `word
     ? S extends keyof SportWords ? ValuesIn<SportWords[S], Base> : never
     : K extends `error.${infer C}.${infer Context}`
       ? C extends keyof ErrorContexts ? ValuesIn<ErrorContexts[C], Context> : never
-      : unknown;
+      : K extends `page.${infer F}.${infer Base}`
+        ? F extends keyof PageWords ? ValuesIn<PageWords[F], Base> : never
+        : unknown;
 
 /** `displayString`'s arguments after the key: values required exactly when the key has placeholders. */
 export type DisplayStringArgs<K extends DisplayStringKey> = keyof DisplayStringValuesFor<K> extends never
@@ -131,6 +136,9 @@ export function flattenDisplayStrings(module: DisplayStringsModule): Record<stri
       flat[`${section}.${code}.name`] = entry.name;
       flat[`${section}.${code}.description`] = entry.description;
     }
+  }
+  for (const [feature, keys] of Object.entries(module.page)) {
+    for (const [key, entry] of Object.entries(keys)) add(`page.${feature}.${key}`, entry);
   }
   for (const [kind, entry] of Object.entries(module.cupName)) {
     flat[`cupName.${kind}.name`] = entry.name;

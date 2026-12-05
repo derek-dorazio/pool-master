@@ -2049,4 +2049,6 @@ export const enUS = {
       description: 'The {{name}} only: the contests on it add points.',
     },
   },
+  // Each area's page sentences move here one PR at a time (#1962).
+  page: {},
 } as const satisfies DisplayStringsModule;
