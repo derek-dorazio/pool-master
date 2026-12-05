@@ -7,12 +7,13 @@
  * A handler that throws is tried again 1, 5 and 30 minutes later, then the job is FAILED with an
  * error log. An error that asks for its job to run later, such as a provider rate limiting the
  * call (league model slice 1c), queues it again for then without counting the try. A task that stops mid-job leaves it RUNNING until its lease ends, and the next claim
- * after that runs it again, so every handler is idempotent.
+ * after that runs it again, so every handler is idempotent. A job whose leases lapsed on every try is
+ * given up FAILED, and when its type records sync runs, the runs it left unfinished fail with it (#1828).
  */
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { BackgroundJobRepository } from '@poolmaster/shared/db';
-import { JobErrorType, type BackgroundJob, type BackgroundJobType, type JobTrigger } from '@poolmaster/shared/domain';
+import { BACKGROUND_JOB_RECORDS_SYNC_RUNS, JobErrorType, type BackgroundJob, type BackgroundJobType, type JobTrigger } from '@poolmaster/shared/domain';
 import { errorMessageWithCause } from '../../core/error-message';
 import { runWithJobStart, SYSTEM_START } from '../../core/job-start';
 import { jobDeferredUntilOf, jobErrorTypeOf } from './job-error-type';
@@ -82,6 +83,11 @@ export class PermanentBackgroundJobError extends Error {
 export interface BackgroundJobRunnerOptions {
   jobs: Pick<BackgroundJobRepository, 'claimDue' | 'markSucceeded' | 'renewLease' | 'markRetry' | 'markDeferred' | 'markWaiting' | 'markFailed' | 'deleteClaimed'>;
   handlers: BackgroundJobHandlers;
+  /**
+   * Fails the sync runs a job left unfinished (#1828), for a job given up after its leases kept
+   * lapsing whose type records sync runs (`BACKGROUND_JOB_RECORDS_SYNC_RUNS`); answers how many.
+   */
+  abandonedRuns?: { failRunsOfJob(job: BackgroundJob): Promise<number> };
   pollMs?: number;
   concurrency?: number;
   logger?: FastifyBaseLogger;
@@ -247,7 +253,11 @@ export class BackgroundJobRunner {
           this.lostClaim(job);
           return;
         }
-        this.options.logger?.error({ action: 'backgroundJobs.abandoned', data: refs }, 'Gave up on a background job whose leases kept lapsing');
+        const interruptedRunsFailed = await this.failAbandonedRuns(job);
+        this.options.logger?.error({
+          action: 'backgroundJobs.abandoned',
+          data: { ...refs, ...(interruptedRunsFailed !== null && { interruptedRunsFailed }) },
+        }, 'Gave up on a background job whose leases kept lapsing');
         return;
       }
       const parsed = BACKGROUND_JOB_PAYLOADS[job.type].safeParse(job.payload);
@@ -304,6 +314,25 @@ export class BackgroundJobRunner {
       }, 'Background job succeeded');
     } catch (err) {
       await this.recordFailure(job, err);
+    }
+  }
+
+  /**
+   * Fails the sync runs a given-up job left IN_PROGRESS (#1828), when its type records them; answers
+   * how many, or null when its type records none or the write failed. The job is FAILED already, so
+   * a failure here is logged, not thrown.
+   */
+  private async failAbandonedRuns(job: BackgroundJob): Promise<number | null> {
+    const abandonedRuns = this.options.abandonedRuns;
+    if (abandonedRuns === undefined || !BACKGROUND_JOB_RECORDS_SYNC_RUNS[job.type]) return null;
+    try {
+      return await abandonedRuns.failRunsOfJob(job);
+    } catch (err) {
+      this.options.logger?.error({
+        action: 'backgroundJobs.abandonedRunsFailed',
+        data: { jobId: job.id, type: job.type, error: errorMessageWithCause(err) },
+      }, 'Could not fail the sync runs of a background job given up on; they stay in progress');
+      return null;
     }
   }
 

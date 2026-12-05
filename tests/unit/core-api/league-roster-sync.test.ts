@@ -1,11 +1,12 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
-import { JobTrigger, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type SportLeague } from '@poolmaster/shared/domain';
+import { JobTrigger, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type SportLeague } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { buildProviderMapping, buildSportLeague } from '../../factories';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 
@@ -74,7 +75,7 @@ function build(options: {
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
     raise: jest.fn(async (..._input: unknown[]) => undefined),
     resolveOfLeague: jest.fn(async (..._input: unknown[]) => 0),
-    checkRunOutcome: jest.fn(async () => undefined),
+    checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined),
     playersHeldForMapping: jest.fn(async ({ providerValues }: { sportLeagueId: string; providerId: string; providerValues: readonly string[] }) => new Set(providerValues.filter((value) => (options.heldForMapping ?? []).includes(value)))),
   };
   const syncRuns = inMemorySyncRuns();
@@ -86,14 +87,50 @@ function build(options: {
     rosters,
     findings,
     syncRuns,
+    interruptedRuns: new ProviderSyncRunLedger(syncRuns, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) }),
     domainEvents: { collect },
     now: () => NOW,
   });
-  const run = () => sync.run({ sportLeagueId: league.id }, { jobId: randomUUID(), trigger: JobTrigger.SCHEDULE });
+  const run = (context: { jobId?: string; attempt?: number } = {}) => sync.run({ sportLeagueId: league.id }, { jobId: context.jobId ?? randomUUID(), attempt: context.attempt ?? 1, trigger: JobTrigger.SCHEDULE });
   return { run, league, seasons, writes, rosters, listSeasonRoster, findings, syncRuns, collect };
 }
 
 describe('LeagueRosterSync', () => {
+  it('on a retry, fails the run an earlier try left IN_PROGRESS as interrupted before recording its own (#1828)', async () => {
+    const { run, league, syncRuns, findings } = build({ roster: [player('33')] });
+    const jobId = randomUUID();
+    const stale = await syncRuns.create({
+      providerCode: ProviderCode.BALLDONTLIE, kind: ProviderSyncKind.ROSTER, trigger: JobTrigger.SCHEDULE,
+      sportLeagueId: league.id, sportEventId: null, backgroundJobId: jobId, status: ProviderSyncRunStatus.IN_PROGRESS,
+      startedAt: NOW, completedAt: null, outcomeCode: null, errorMessage: null, stats: {}, changedCount: null, errorCount: 0,
+    });
+
+    await run({ jobId, attempt: 2 });
+
+    expect(syncRuns.rows.map((row) => [row.id === stale.id, row.status, row.outcomeCode])).toEqual([
+      [true, ProviderSyncRunStatus.FAILED, ProviderSyncRunOutcomeCode.INTERRUPTED],
+      [false, ProviderSyncRunStatus.COMPLETED, null],
+    ]);
+    expect(findings.checkRunOutcome.mock.calls.map(([checked, outcome]) => [(checked as { id: string }).id === stale.id, outcome])).toEqual([
+      [true, ProviderSyncRunStatus.FAILED],
+      [false, ProviderSyncRunStatus.COMPLETED],
+    ]);
+  });
+
+  it('on a first try, leaves a run already IN_PROGRESS under its job alone', async () => {
+    const { run, league, syncRuns } = build({ roster: [player('33')] });
+    const jobId = randomUUID();
+    await syncRuns.create({
+      providerCode: ProviderCode.BALLDONTLIE, kind: ProviderSyncKind.ROSTER, trigger: JobTrigger.SCHEDULE,
+      sportLeagueId: league.id, sportEventId: null, backgroundJobId: jobId, status: ProviderSyncRunStatus.IN_PROGRESS,
+      startedAt: NOW, completedAt: null, outcomeCode: null, errorMessage: null, stats: {}, changedCount: null, errorCount: 0,
+    });
+
+    await run({ jobId, attempt: 1 });
+
+    expect(syncRuns.rows[0].status).toBe(ProviderSyncRunStatus.IN_PROGRESS);
+  });
+
   it('reads the roster of the league\'s current Season by the provider\'s id for it, not a season worked out from the clock', async () => {
     const later = season({ name: '2027', providerSeasonId: '2027' });
     const current = season({ providerSeasonId: '2026' });

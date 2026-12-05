@@ -13169,8 +13169,8 @@ export interface components {
                 type: "EQUAL_GROUPS";
                 /** @description How many tiers a new event starts with. */
                 tierCount: number;
-                /** @description How many participants auto-tiering puts in each tier before the last. */
-                tierSize: number;
+                /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+                tierSize: number | null;
                 /**
                  * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                  * @enum {string}
@@ -13183,6 +13183,11 @@ export interface components {
                  * @description The tier profile the layout came from: the sport league's when the set was tiered.
                  */
                 platformTierProfileId: string;
+                /**
+                 * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                 * @enum {string|null}
+                 */
+                spread: "FIXED_SIZE" | "EVEN" | null;
             } | null) | ({
                 /** @enum {string} */
                 type: "RANGES";
@@ -13295,8 +13300,8 @@ export interface components {
                 type: "EQUAL_GROUPS";
                 /** @description How many tiers a new event starts with. */
                 tierCount: number;
-                /** @description How many participants auto-tiering puts in each tier before the last. */
-                tierSize: number;
+                /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+                tierSize: number | null;
                 /**
                  * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                  * @enum {string}
@@ -13309,6 +13314,11 @@ export interface components {
                  * @description The tier profile the layout came from: the sport league's when the set was tiered.
                  */
                 platformTierProfileId: string;
+                /**
+                 * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                 * @enum {string|null}
+                 */
+                spread: "FIXED_SIZE" | "EVEN" | null;
             } | null) | ({
                 /** @enum {string} */
                 type: "RANGES";
@@ -13403,8 +13413,8 @@ export interface components {
                     type: "EQUAL_GROUPS";
                     /** @description How many tiers a new event starts with. */
                     tierCount: number;
-                    /** @description How many participants auto-tiering puts in each tier before the last. */
-                    tierSize: number;
+                    /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+                    tierSize: number | null;
                     /**
                      * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                      * @enum {string}
@@ -13417,6 +13427,11 @@ export interface components {
                      * @description The tier profile the layout came from: the sport league's when the set was tiered.
                      */
                     platformTierProfileId: string;
+                    /**
+                     * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                     * @enum {string|null}
+                     */
+                    spread: "FIXED_SIZE" | "EVEN" | null;
                 } | null) | ({
                     /** @enum {string} */
                     type: "RANGES";
@@ -13829,8 +13844,8 @@ export interface components {
                     type: "EQUAL_GROUPS";
                     /** @description How many tiers a new event starts with. */
                     tierCount: number;
-                    /** @description How many participants auto-tiering puts in each tier before the last. */
-                    tierSize: number;
+                    /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+                    tierSize: number | null;
                     /**
                      * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                      * @enum {string}
@@ -13843,6 +13858,11 @@ export interface components {
                      * @description The tier profile the layout came from: the sport league's when the set was tiered.
                      */
                     platformTierProfileId: string;
+                    /**
+                     * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                     * @enum {string|null}
+                     */
+                    spread: "FIXED_SIZE" | "EVEN" | null;
                 } | null) | ({
                     /** @enum {string} */
                     type: "RANGES";
@@ -13937,8 +13957,8 @@ export interface components {
                         type: "EQUAL_GROUPS";
                         /** @description How many tiers a new event starts with. */
                         tierCount: number;
-                        /** @description How many participants auto-tiering puts in each tier before the last. */
-                        tierSize: number;
+                        /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+                        tierSize: number | null;
                         /**
                          * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                          * @enum {string}
@@ -13951,6 +13971,11 @@ export interface components {
                          * @description The tier profile the layout came from: the sport league's when the set was tiered.
                          */
                         platformTierProfileId: string;
+                        /**
+                         * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                         * @enum {string|null}
+                         */
+                        spread: "FIXED_SIZE" | "EVEN" | null;
                     } | null) | ({
                         /** @enum {string} */
                         type: "RANGES";
@@ -14342,8 +14367,8 @@ export interface components {
                     type: "EQUAL_GROUPS";
                     /** @description How many tiers a new event starts with. */
                     tierCount: number;
-                    /** @description How many participants auto-tiering puts in each tier before the last. */
-                    tierSize: number;
+                    /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+                    tierSize: number | null;
                     /**
                      * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                      * @enum {string}
@@ -14356,6 +14381,11 @@ export interface components {
                      * @description The tier profile the layout came from: the sport league's when the set was tiered.
                      */
                     platformTierProfileId: string;
+                    /**
+                     * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                     * @enum {string|null}
+                     */
+                    spread: "FIXED_SIZE" | "EVEN" | null;
                 } | null) | ({
                     /** @enum {string} */
                     type: "RANGES";
@@ -14450,8 +14480,8 @@ export interface components {
                         type: "EQUAL_GROUPS";
                         /** @description How many tiers a new event starts with. */
                         tierCount: number;
-                        /** @description How many participants auto-tiering puts in each tier before the last. */
-                        tierSize: number;
+                        /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+                        tierSize: number | null;
                         /**
                          * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
                          * @enum {string}
@@ -14464,6 +14494,11 @@ export interface components {
                          * @description The tier profile the layout came from: the sport league's when the set was tiered.
                          */
                         platformTierProfileId: string;
+                        /**
+                         * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+                         * @enum {string|null}
+                         */
+                        spread: "FIXED_SIZE" | "EVEN" | null;
                     } | null) | ({
                         /** @enum {string} */
                         type: "RANGES";
@@ -15083,14 +15118,14 @@ export interface components {
              */
             platformPricingProfileId: string;
         };
-        /** @description The tier layout an event slot's set was last auto-tiered with: its tier profile's, with any tier size an admin sent instead. */
+        /** @description The tier layout an event slot's set was last auto-tiered with: its tier profile's, with any tier size an admin sent instead, and how the field was filled. */
         SlotTierLayout: {
             /** @enum {string} */
             type: "EQUAL_GROUPS";
             /** @description How many tiers a new event starts with. */
             tierCount: number;
-            /** @description How many participants auto-tiering puts in each tier before the last. */
-            tierSize: number;
+            /** @description How many participants each tier before the last took: the profile's size, or the one an admin sent. Null when the field was spread evenly, so no one size applies. */
+            tierSize: number | null;
             /**
              * @description What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.
              * @enum {string}
@@ -15103,6 +15138,11 @@ export interface components {
              * @description The tier profile the layout came from: the sport league's when the set was tiered.
              */
             platformTierProfileId: string;
+            /**
+             * @description How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event's tier count is not the profile's or its field is too small for that size. Null for a set last auto-tiered before this was recorded.
+             * @enum {string|null}
+             */
+            spread: "FIXED_SIZE" | "EVEN" | null;
         } | {
             /** @enum {string} */
             type: "RANGES";

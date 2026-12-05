@@ -23,6 +23,7 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
   const updates: Array<{ id: string; status: string; outcomeCode: string | null; errorMessage: string | null; stats: Record<string, number>; changedCount: number | null; errorCount: number }> = [];
   const checked: string[] = [];
   const asked: Array<readonly string[]> = [];
+  const interruptedRuns = { failInterruptedRunsOfJob: jest.fn(async (_jobId: string) => { asked.push(['interrupted runs failed']); return 1; }) };
   const sync = new EventBoxScoreSync({
     sportLeagues: { findById: () => Promise.resolve(league) },
     boxScores: {
@@ -43,13 +44,31 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
       },
     },
     findings: { checkRunOutcome: (_run, status) => { checked.push(status); return Promise.resolve(); } },
+    interruptedRuns,
     now: () => NOW,
   });
-  const run = () => sync.run({ sportLeagueId: LEAGUE_ID, sportEventId: EVENT_ID, sportEventRoundMatchGameIds: [GAME_ID] }, { jobId: 'job-1', trigger: JobTrigger.SCHEDULE });
-  return { run, created, updates, checked, asked };
+  const run = (attempt = 1) => sync.run({ sportLeagueId: LEAGUE_ID, sportEventId: EVENT_ID, sportEventRoundMatchGameIds: [GAME_ID] }, { jobId: 'job-1', attempt, trigger: JobTrigger.SCHEDULE });
+  return { run, created, updates, checked, asked, interruptedRuns };
 }
 
 describe('EventBoxScoreSync', () => {
+  it('on a retry, fails the run an earlier try of its job left in progress before it reads again (#1828)', async () => {
+    const { run, asked, interruptedRuns } = harness();
+
+    await run(2);
+
+    expect(interruptedRuns.failInterruptedRunsOfJob).toHaveBeenCalledWith('job-1');
+    expect(asked).toEqual([['interrupted runs failed'], [GAME_ID]]);
+  });
+
+  it('on a first try, fails no earlier run', async () => {
+    const { run, interruptedRuns } = harness();
+
+    await run(1);
+
+    expect(interruptedRuns.failInterruptedRunsOfJob).not.toHaveBeenCalled();
+  });
+
   it('reads the named Games\' box scores and completes one BOX_SCORES run of the event with what it wrote', async () => {
     const { run, created, updates, checked, asked } = harness();
 

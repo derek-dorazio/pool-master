@@ -42,22 +42,25 @@ function clock() {
 function setup(options: {
   handler?: (payload: SyncPayload, context: BackgroundJobContext) => Promise<BackgroundJobAnswer>;
   concurrency?: number;
+  failRunsOfJob?: (job: { id: string }) => Promise<number>;
 } = {}) {
   const time = clock();
   const jobs = inMemoryBackgroundJobs(time.now);
   const logger = fakeLogger();
   const handler = jest.fn(options.handler ?? (() => Promise.resolve({ changedCount: 0 })));
   const handlers: BackgroundJobHandlers = jobHandlers({ SYNC_EVENT_FIELD: handler });
+  const failRunsOfJob = jest.fn(options.failRunsOfJob ?? (() => Promise.resolve(1)));
   const runner = new BackgroundJobRunner({
     jobs,
     handlers,
+    abandonedRuns: { failRunsOfJob },
     concurrency: options.concurrency,
     logger,
     now: time.now,
     sleep: () => Promise.resolve(),
   });
   const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
-  return { time, jobs, logger, handler, runner, queue };
+  return { time, jobs, logger, handler, failRunsOfJob, runner, queue };
 }
 
 function only(jobs: InMemoryBackgroundJobs) {
@@ -446,6 +449,66 @@ describe('background job runner (#1440)', () => {
     expect(handler).not.toHaveBeenCalled();
     expect(only(jobs)).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 5, lastError: 'Gave up: every lease on this job lapsed', errorType: JobErrorType.TIMEOUT });
     expect(logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'backgroundJobs.abandoned' }), expect.any(String));
+  });
+
+  /** The data of the error the runner logged with `action`, or undefined when it logged none. */
+  function loggedErrorData(context: ReturnType<typeof setup>, action: string): unknown {
+    return context.logger.error.mock.calls
+      .map(([entry]) => entry as { action?: string; data?: unknown })
+      .find((entry) => entry.action === action)?.data;
+  }
+
+  /** Queues a job of `type` and lets its lease lapse on every try, so the next drain gives up on it. */
+  async function lapseEveryLease(context: ReturnType<typeof setup>, type: BackgroundJobType = BackgroundJobType.SYNC_EVENT_FIELD): Promise<string> {
+    const { jobs, time } = context;
+    await jobs.enqueue({ type, payload: syncPayload(), start: TEST_JOB_START });
+    for (let lapsed = 0; lapsed < 4; lapsed++) {
+      await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(time.now().getTime() + BACKGROUND_JOB_LEASE_MS) });
+      time.advance(BACKGROUND_JOB_LEASE_MS);
+    }
+    return only(jobs).id;
+  }
+
+  it('fails the sync runs a job of a run-recording type left in progress when it gives up on the job, and logs how many', async () => {
+    const context = setup({ failRunsOfJob: () => Promise.resolve(1) });
+    const jobId = await lapseEveryLease(context);
+
+    await context.runner.drain();
+
+    expect(context.failRunsOfJob).toHaveBeenCalledTimes(1);
+    expect(context.failRunsOfJob.mock.calls[0]?.[0].id).toBe(jobId);
+    expect(only(context.jobs).status).toBe(BackgroundJobStatus.FAILED);
+    expect(loggedErrorData(context, 'backgroundJobs.abandoned')).toMatchObject({ jobId, interruptedRunsFailed: 1 });
+  });
+
+  it('touches no sync runs when it gives up on a job whose type records none', async () => {
+    const context = setup();
+    await lapseEveryLease(context, BackgroundJobType.SETTLE_CONTEST);
+
+    await context.runner.drain();
+
+    expect(only(context.jobs).status).toBe(BackgroundJobStatus.FAILED);
+    expect(context.failRunsOfJob).not.toHaveBeenCalled();
+  });
+
+  it('still leaves a given-up job FAILED, and logs the error, when failing its sync runs throws', async () => {
+    const context = setup({ failRunsOfJob: () => Promise.reject(new Error('database went away')) });
+    const jobId = await lapseEveryLease(context);
+
+    await context.runner.drain();
+
+    expect(only(context.jobs)).toMatchObject({ status: BackgroundJobStatus.FAILED, errorType: JobErrorType.TIMEOUT });
+    expect(loggedErrorData(context, 'backgroundJobs.abandonedRunsFailed')).toMatchObject({ jobId, error: 'database went away' });
+  });
+
+  it('touches no sync runs when another task claimed a lapsed job again before this one could give up on it', async () => {
+    const context = setup();
+    await lapseEveryLease(context);
+    jest.spyOn(context.jobs, 'markFailed').mockResolvedValueOnce(false);
+
+    await context.runner.drain();
+
+    expect(context.failRunsOfJob).not.toHaveBeenCalled();
   });
 
   it('claims no more jobs at a time than its concurrency, and still runs every due job in one drain', async () => {
