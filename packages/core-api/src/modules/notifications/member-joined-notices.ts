@@ -16,7 +16,8 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueMembershipRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
-import { LeagueRole, type League, type LeagueMembership, formatPersonName } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, emailDay, LeagueRole, type EmailSubjectOf, type League, type LeagueMembership, formatPersonName } from '@poolmaster/shared/domain';
+import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import {
   emailRecipientOf,
   buildLeagueMembersAdminUrl,
@@ -46,7 +47,7 @@ export interface MemberJoinedNoticeDeps extends LeagueMemberDeps {
   leagues: Pick<LeagueRepository, 'findById' | 'findByIds'>;
   /** Each joiner's squad, by name. */
   squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueUsersWithSquadName'>;
-  email: Pick<EmailService, 'send' | 'leaguesRecordedAbout'>;
+  email: Pick<EmailService, 'send' | 'toldAbout' | 'leaguesToldAbout'>;
   /** The next day's email goes at the overnight hour every scheduled league email uses. */
   readConfig: () => Pick<EmailConfig, 'weeklyDigestHour'>;
   appBaseUrl: string;
@@ -58,14 +59,13 @@ interface JoinNotice {
   league: League;
   timing: MemberJoinedTiming;
   joins: LeagueMembership[];
-  about: string;
-  /** What the sweep asks "already told?" about (#1169): the join for an at-once email, the day for the next day's. */
-  noticeAbout: string;
+  /** The join for an at-once email, the day for the next day's (#2418). */
+  about: EmailSubjectByTemplate['LEAGUE_MEMBER_JOINED'];
 }
 
-/** The at-once email's outbox subject for one join: the membership and when it joined, as a rejoin is a new join. */
-function atOnceAbout(membership: LeagueMembership): string {
-  return `${membership.id}:${String(membership.joinedAt.getTime())}`;
+/** The at-once email's subject for one join: the membership and when it joined, as a rejoin is a new join. */
+function atOnceAbout(membership: LeagueMembership): EmailSubjectOf<typeof EmailSubjectKind.LEAGUE_MEMBERSHIP> {
+  return { kind: EmailSubjectKind.LEAGUE_MEMBERSHIP, leagueMembershipId: membership.id, joinedAt: membership.joinedAt };
 }
 
 /** The day before `date` (YYYY-MM-DD), as YYYY-MM-DD. */
@@ -99,7 +99,7 @@ export class MemberJoinedNotices implements DueNotifications {
       if (position < 0 || position >= AT_ONCE_PER_DAY) return;
       const members = leagueMembersOf([league.id], memberships, await this.deps.users.findActiveByLeagues([league.id]));
       await this.sendEach(
-        [{ league, timing: MemberJoinedTiming.AT_ONCE, joins: [membership], about: atOnceAbout(membership), noticeAbout: atOnceAbout(membership) }],
+        [{ league, timing: MemberJoinedTiming.AT_ONCE, joins: [membership], about: atOnceAbout(membership) }],
         (_notice, error) => this.failedAtOnce(membership, error),
         members,
       );
@@ -134,14 +134,16 @@ export class MemberJoinedNotices implements DueNotifications {
       .map(([leagueId, memberships]) => ({ leagueId, joins: joinsOn(memberships, yesterday) }))
       .filter(({ joins }) => joins.length > 0);
     if (busy.length === 0) return;
-    const told = await this.deps.email.leaguesRecordedAbout('LEAGUE_MEMBER_JOINED', [
-      yesterday,
-      ...busy.flatMap(({ joins }) => joins.map(atOnceAbout)),
+    const day = emailDay(yesterday);
+    const joins = busy.flatMap(({ joins: leagueJoins }) => leagueJoins);
+    const [[toldYesterday], toldAtOnce] = await Promise.all([
+      this.deps.email.leaguesToldAbout('LEAGUE_MEMBER_JOINED', [{ kind: EmailSubjectKind.LEAGUE_DAY, day }]),
+      this.deps.email.toldAbout('LEAGUE_MEMBER_JOINED', joins.map(atOnceAbout)),
     ]);
-    const toldYesterday = told.get(yesterday);
+    const toldJoins = new Set(joins.filter((_join, index) => toldAtOnce[index]).map((join) => join.id));
     const due = busy
-      .filter(({ leagueId }) => !toldYesterday?.has(leagueId))
-      .map(({ leagueId, joins }) => ({ leagueId, untold: joins.filter((join) => !told.get(atOnceAbout(join))?.has(leagueId)) }))
+      .filter(({ leagueId }) => !toldYesterday.has(leagueId))
+      .map(({ leagueId, joins: leagueJoins }) => ({ leagueId, untold: leagueJoins.filter((join) => !toldJoins.has(join.id)) }))
       .filter(({ untold }) => untold.length > 0);
     if (due.length === 0) return;
     // Every due league is read once for the sweep, not once per league (#1255).
@@ -149,7 +151,7 @@ export class MemberJoinedNotices implements DueNotifications {
     const notices = due.flatMap(({ leagueId, untold }): JoinNotice[] => {
       const league = leagueById.get(leagueId);
       return league?.isActive
-        ? [{ league, timing: MemberJoinedTiming.NEXT_DAY, joins: untold, about: `${yesterday}:${leagueId}`, noticeAbout: yesterday }]
+        ? [{ league, timing: MemberJoinedTiming.NEXT_DAY, joins: untold, about: { kind: EmailSubjectKind.LEAGUE_DAY, leagueId, day } }]
         : [];
     });
     if (notices.length === 0) return;
@@ -189,7 +191,7 @@ export class MemberJoinedNotices implements DueNotifications {
   }
 
   private async send(
-    { league, timing, joins, about, noticeAbout }: JoinNotice,
+    { league, timing, joins, about }: JoinNotice,
     members: readonly LeagueMemberWithRole[],
     memberCount: number,
     squadNames: ReadonlyMap<string, string>,
@@ -204,7 +206,6 @@ export class MemberJoinedNotices implements DueNotifications {
       await this.deps.email.send('LEAGUE_MEMBER_JOINED', {
         to: emailRecipientOf(user),
         about,
-        noticeAbout,
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
         data: {
           userName: formatPersonName(user),

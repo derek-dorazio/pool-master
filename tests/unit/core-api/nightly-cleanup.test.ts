@@ -173,14 +173,14 @@ describe('email retention', () => {
       htmlBody: '<p>Hello</p>',
       dueAt: now,
     };
-    await outbox.record({ ...base, idempotencyKey: 'old' });
+    await outbox.record({ ...base, subject: 'Old' });
     now = new Date('2026-09-30T00:00:00.000Z');
-    await outbox.record({ ...base, idempotencyKey: 'kept' });
+    await outbox.record({ ...base, subject: 'Kept' });
 
     const deleted = await new EmailMessageRetention(outbox).purge(new Date('2026-10-29T08:00:00.000Z'));
 
     expect(deleted).toBe(1);
-    expect(outbox.rows.map((row) => row.idempotencyKey)).toEqual(['kept']);
+    expect(outbox.rows.map((row) => row.subject)).toEqual(['Kept']);
   });
 });
 

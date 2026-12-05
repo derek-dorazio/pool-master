@@ -5,7 +5,14 @@
  */
 
 import type { Prisma, PrismaClient } from '@prisma/client';
-import { EmailSubjectKind, type EmailSubject, type EmailSubjectOf, type EmailTemplateKey } from '@poolmaster/shared/domain';
+import {
+  EmailSubjectKind,
+  emailSlotSet,
+  type EmailLeagueSubjectQuery,
+  type EmailSubject,
+  type EmailSubjectOf,
+  type EmailTemplateKey,
+} from '@poolmaster/shared/domain';
 
 type Db = PrismaClient | Prisma.TransactionClient;
 
@@ -24,6 +31,9 @@ export interface EmailSubjectWrite extends EmailSubjectKey {
   emailMessageId: string;
 }
 
+/** What a sweep asks was told: a whole subject, or a league-scoped one in any league. */
+export type EmailSubjectMatch = EmailSubject | EmailLeagueSubjectQuery;
+
 const WRITTEN = { emailMessageId: true } as const;
 const FOUND = { emailMessageId: true, templateKey: true, recipientKey: true } as const;
 
@@ -31,6 +41,12 @@ const FOUND = { emailMessageId: true, templateKey: true, recipientKey: true } as
 function subjectOf<Kind extends TypedEmailSubjectKind>(kind: Kind, subject: EmailSubject): EmailSubjectOf<Kind> {
   if (subject.kind !== kind) throw new Error(`An email subject of kind ${subject.kind} was written as ${kind}`);
   return subject as EmailSubjectOf<Kind>;
+}
+
+/** `match` as the kind its table holds, whole or without its league. */
+function matchOf<Kind extends TypedEmailSubjectKind>(kind: Kind, match: EmailSubjectMatch): Extract<EmailSubjectMatch, { kind: Kind }> {
+  if (match.kind !== kind) throw new Error(`An email subject of kind ${match.kind} was asked about as ${kind}`);
+  return match as Extract<EmailSubjectMatch, { kind: Kind }>;
 }
 
 function keyOf(row: EmailSubjectWrite, kind: TypedEmailSubjectKind) {
@@ -169,6 +185,114 @@ export async function writeEmailSubjects(db: Db, kind: TypedEmailSubjectKind, ro
         skipDuplicates: true,
         select: WRITTEN,
       }));
+    case EmailSubjectKind.CONTEST_ROUND:
+      return ids(await db.emailSubjectContestRound.createManyAndReturn({
+        data: rows.map((row) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_ROUND, row.about);
+          return { ...keyOf(row, kind), contestId: s.contestId, sportEventRoundId: s.sportEventRoundId };
+        }),
+        skipDuplicates: true,
+        select: WRITTEN,
+      }));
+    case EmailSubjectKind.CONTEST_EVENT_RESCHEDULED:
+      return ids(await db.emailSubjectContestEventRescheduled.createManyAndReturn({
+        data: rows.map((row) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, row.about);
+          return { ...keyOf(row, kind), contestId: s.contestId, sportEventId: s.sportEventId, previousStart: s.previousStart, startsAt: s.startsAt };
+        }),
+        skipDuplicates: true,
+        select: WRITTEN,
+      }));
+    case EmailSubjectKind.CONTEST_EVENT_START:
+      return ids(await db.emailSubjectContestEventStart.createManyAndReturn({
+        data: rows.map((row) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_EVENT_START, row.about);
+          return { ...keyOf(row, kind), contestId: s.contestId, sportEventId: s.sportEventId, startsAt: s.startsAt };
+        }),
+        skipDuplicates: true,
+        select: WRITTEN,
+      }));
+    case EmailSubjectKind.CONTEST_TIEBREAKER_GAME:
+      return ids(await db.emailSubjectContestTiebreakerGame.createManyAndReturn({
+        data: rows.map((row) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_TIEBREAKER_GAME, row.about);
+          return { ...keyOf(row, kind), contestId: s.contestId, seasonSlotId: s.seasonSlotId, sportEventRoundMatchGameId: s.sportEventRoundMatchGameId };
+        }),
+        skipDuplicates: true,
+        select: WRITTEN,
+      }));
+    case EmailSubjectKind.CONTEST_SLOT_COUNTDOWN:
+      return ids(await db.emailSubjectContestSlotCountdown.createManyAndReturn({
+        data: rows.map((row) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_SLOT_COUNTDOWN, row.about);
+          return { ...keyOf(row, kind), contestId: s.contestId, contestSeasonSlotId: s.contestSeasonSlotId, hoursBefore: s.hoursBefore };
+        }),
+        skipDuplicates: true,
+        select: WRITTEN,
+      }));
+    case EmailSubjectKind.CONTEST_EVENT_COUNTDOWN:
+      return ids(await db.emailSubjectContestEventCountdown.createManyAndReturn({
+        data: rows.map((row) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, row.about);
+          return { ...keyOf(row, kind), contestId: s.contestId, sportEventId: s.sportEventId, hoursBefore: s.hoursBefore };
+        }),
+        skipDuplicates: true,
+        select: WRITTEN,
+      }));
+    case EmailSubjectKind.CONTEST_SLOT_OPENED:
+      return ids(await db.emailSubjectContestSlotOpened.createManyAndReturn({
+        data: rows.map((row) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_SLOT_OPENED, row.about);
+          return { ...keyOf(row, kind), contestId: s.contestId, contestSeasonSlotId: s.contestSeasonSlotId };
+        }),
+        skipDuplicates: true,
+        select: WRITTEN,
+      }));
+    case EmailSubjectKind.LEAGUE_SLOT_SET:
+      return ids(await db.emailSubjectLeagueSlotSet.createManyAndReturn({
+        data: rows.map((row) => {
+          const s = subjectOf(EmailSubjectKind.LEAGUE_SLOT_SET, row.about);
+          return { ...keyOf(row, kind), leagueId: s.leagueId, seasonSlotIds: [...s.seasonSlotIds] };
+        }),
+        skipDuplicates: true,
+        select: WRITTEN,
+      }));
+    case EmailSubjectKind.LEAGUE_DAY:
+      return ids(await db.emailSubjectLeagueDay.createManyAndReturn({
+        data: rows.map((row) => {
+          const s = subjectOf(EmailSubjectKind.LEAGUE_DAY, row.about);
+          return { ...keyOf(row, kind), leagueId: s.leagueId, day: s.day };
+        }),
+        skipDuplicates: true,
+        select: WRITTEN,
+      }));
+    case EmailSubjectKind.LEAGUE_MEMBERSHIP:
+      return ids(await db.emailSubjectLeagueMembership.createManyAndReturn({
+        data: rows.map((row) => {
+          const s = subjectOf(EmailSubjectKind.LEAGUE_MEMBERSHIP, row.about);
+          return { ...keyOf(row, kind), leagueMembershipId: s.leagueMembershipId, joinedAt: s.joinedAt };
+        }),
+        skipDuplicates: true,
+        select: WRITTEN,
+      }));
+    case EmailSubjectKind.LEAGUE_PLAN_RENEWAL:
+      return ids(await db.emailSubjectLeaguePlanRenewal.createManyAndReturn({
+        data: rows.map((row) => {
+          const s = subjectOf(EmailSubjectKind.LEAGUE_PLAN_RENEWAL, row.about);
+          return { ...keyOf(row, kind), leagueId: s.leagueId, renewsAt: s.renewsAt, reminderDays: s.reminderDays };
+        }),
+        skipDuplicates: true,
+        select: WRITTEN,
+      }));
+    case EmailSubjectKind.EVENT_COUNTDOWN:
+      return ids(await db.emailSubjectEventCountdown.createManyAndReturn({
+        data: rows.map((row) => {
+          const s = subjectOf(EmailSubjectKind.EVENT_COUNTDOWN, row.about);
+          return { ...keyOf(row, kind), sportEventId: s.sportEventId, startsAt: s.startsAt, daysLeft: s.daysLeft };
+        }),
+        skipDuplicates: true,
+        select: WRITTEN,
+      }));
   }
 }
 
@@ -283,5 +407,342 @@ export async function findEmailsBySubject(db: Db, kind: TypedEmailSubjectKind, k
         }) },
         select: { ...FOUND, entryId: true, sportEventId: true, submittedAt: true },
       })).map((row) => ({ ...foundOf(row), about: { kind, entryId: row.entryId, sportEventId: row.sportEventId, submittedAt: row.submittedAt } }));
+    case EmailSubjectKind.CONTEST_ROUND:
+      return (await db.emailSubjectContestRound.findMany({
+        where: { OR: keys.map((key) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_ROUND, key.about);
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, contestId: s.contestId, sportEventRoundId: s.sportEventRoundId };
+        }) },
+        select: { ...FOUND, contestId: true, sportEventRoundId: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, sportEventRoundId: row.sportEventRoundId } }));
+    case EmailSubjectKind.CONTEST_EVENT_RESCHEDULED:
+      return (await db.emailSubjectContestEventRescheduled.findMany({
+        where: { OR: keys.map((key) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, key.about);
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, contestId: s.contestId, sportEventId: s.sportEventId, previousStart: s.previousStart, startsAt: s.startsAt };
+        }) },
+        select: { ...FOUND, contestId: true, sportEventId: true, previousStart: true, startsAt: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, sportEventId: row.sportEventId, previousStart: row.previousStart, startsAt: row.startsAt } }));
+    case EmailSubjectKind.CONTEST_EVENT_START:
+      return (await db.emailSubjectContestEventStart.findMany({
+        where: { OR: keys.map((key) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_EVENT_START, key.about);
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, contestId: s.contestId, sportEventId: s.sportEventId, startsAt: s.startsAt };
+        }) },
+        select: { ...FOUND, contestId: true, sportEventId: true, startsAt: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, sportEventId: row.sportEventId, startsAt: row.startsAt } }));
+    case EmailSubjectKind.CONTEST_TIEBREAKER_GAME:
+      return (await db.emailSubjectContestTiebreakerGame.findMany({
+        where: { OR: keys.map((key) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_TIEBREAKER_GAME, key.about);
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, contestId: s.contestId, seasonSlotId: s.seasonSlotId, sportEventRoundMatchGameId: s.sportEventRoundMatchGameId };
+        }) },
+        select: { ...FOUND, contestId: true, seasonSlotId: true, sportEventRoundMatchGameId: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, seasonSlotId: row.seasonSlotId, sportEventRoundMatchGameId: row.sportEventRoundMatchGameId } }));
+    case EmailSubjectKind.CONTEST_SLOT_COUNTDOWN:
+      return (await db.emailSubjectContestSlotCountdown.findMany({
+        where: { OR: keys.map((key) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_SLOT_COUNTDOWN, key.about);
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, contestId: s.contestId, contestSeasonSlotId: s.contestSeasonSlotId, hoursBefore: s.hoursBefore };
+        }) },
+        select: { ...FOUND, contestId: true, contestSeasonSlotId: true, hoursBefore: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, contestSeasonSlotId: row.contestSeasonSlotId, hoursBefore: row.hoursBefore } }));
+    case EmailSubjectKind.CONTEST_EVENT_COUNTDOWN:
+      return (await db.emailSubjectContestEventCountdown.findMany({
+        where: { OR: keys.map((key) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, key.about);
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, contestId: s.contestId, sportEventId: s.sportEventId, hoursBefore: s.hoursBefore };
+        }) },
+        select: { ...FOUND, contestId: true, sportEventId: true, hoursBefore: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, sportEventId: row.sportEventId, hoursBefore: row.hoursBefore } }));
+    case EmailSubjectKind.CONTEST_SLOT_OPENED:
+      return (await db.emailSubjectContestSlotOpened.findMany({
+        where: { OR: keys.map((key) => {
+          const s = subjectOf(EmailSubjectKind.CONTEST_SLOT_OPENED, key.about);
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, contestId: s.contestId, contestSeasonSlotId: s.contestSeasonSlotId };
+        }) },
+        select: { ...FOUND, contestId: true, contestSeasonSlotId: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, contestSeasonSlotId: row.contestSeasonSlotId } }));
+    case EmailSubjectKind.LEAGUE_SLOT_SET:
+      return (await db.emailSubjectLeagueSlotSet.findMany({
+        where: { OR: keys.map((key) => {
+          const s = subjectOf(EmailSubjectKind.LEAGUE_SLOT_SET, key.about);
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, leagueId: s.leagueId, seasonSlotIds: { equals: [...s.seasonSlotIds] } };
+        }) },
+        select: { ...FOUND, leagueId: true, seasonSlotIds: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, leagueId: row.leagueId, seasonSlotIds: emailSlotSet(row.seasonSlotIds) } }));
+    case EmailSubjectKind.LEAGUE_DAY:
+      return (await db.emailSubjectLeagueDay.findMany({
+        where: { OR: keys.map((key) => {
+          const s = subjectOf(EmailSubjectKind.LEAGUE_DAY, key.about);
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, leagueId: s.leagueId, day: s.day };
+        }) },
+        select: { ...FOUND, leagueId: true, day: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, leagueId: row.leagueId, day: row.day } }));
+    case EmailSubjectKind.LEAGUE_MEMBERSHIP:
+      return (await db.emailSubjectLeagueMembership.findMany({
+        where: { OR: keys.map((key) => {
+          const s = subjectOf(EmailSubjectKind.LEAGUE_MEMBERSHIP, key.about);
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, leagueMembershipId: s.leagueMembershipId, joinedAt: s.joinedAt };
+        }) },
+        select: { ...FOUND, leagueMembershipId: true, joinedAt: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, leagueMembershipId: row.leagueMembershipId, joinedAt: row.joinedAt } }));
+    case EmailSubjectKind.LEAGUE_PLAN_RENEWAL:
+      return (await db.emailSubjectLeaguePlanRenewal.findMany({
+        where: { OR: keys.map((key) => {
+          const s = subjectOf(EmailSubjectKind.LEAGUE_PLAN_RENEWAL, key.about);
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, leagueId: s.leagueId, renewsAt: s.renewsAt, reminderDays: s.reminderDays };
+        }) },
+        select: { ...FOUND, leagueId: true, renewsAt: true, reminderDays: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, leagueId: row.leagueId, renewsAt: row.renewsAt, reminderDays: row.reminderDays } }));
+    case EmailSubjectKind.EVENT_COUNTDOWN:
+      return (await db.emailSubjectEventCountdown.findMany({
+        where: { OR: keys.map((key) => {
+          const s = subjectOf(EmailSubjectKind.EVENT_COUNTDOWN, key.about);
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, sportEventId: s.sportEventId, startsAt: s.startsAt, daysLeft: s.daysLeft };
+        }) },
+        select: { ...FOUND, sportEventId: true, startsAt: true, daysLeft: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, sportEventId: row.sportEventId, startsAt: row.startsAt, daysLeft: row.daysLeft } }));
+  }
+}
+
+/**
+ * The subjects of one kind any email of `templateKey` was recorded about, to anyone and in any
+ * state, among `abouts`, in one statement: each once. A league-scoped subject asked without its
+ * league matches it in every league, and answers each league's.
+ */
+export async function findSubjectsTold(
+  db: Db,
+  kind: TypedEmailSubjectKind,
+  templateKey: EmailTemplateKey,
+  abouts: readonly EmailSubjectMatch[],
+): Promise<EmailSubject[]> {
+  if (abouts.length === 0) return [];
+  switch (kind) {
+    case EmailSubjectKind.LEAGUE_INVITATION_CODE:
+      return (await db.emailSubjectLeagueInvitationCode.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.LEAGUE_INVITATION_CODE, about);
+          return { leagueInvitationId: s.leagueInvitationId, inviteCode: s.inviteCode };
+        }) },
+        distinct: ['leagueInvitationId', 'inviteCode'],
+        select: { leagueInvitationId: true, inviteCode: true },
+      })).map((row) => ({ kind, leagueInvitationId: row.leagueInvitationId, inviteCode: row.inviteCode }));
+    case EmailSubjectKind.LEAGUE_INVITATION:
+      return (await db.emailSubjectLeagueInvitation.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.LEAGUE_INVITATION, about);
+          return { leagueInvitationId: s.leagueInvitationId };
+        }) },
+        distinct: ['leagueInvitationId'],
+        select: { leagueInvitationId: true },
+      })).map((row) => ({ kind, leagueInvitationId: row.leagueInvitationId }));
+    case EmailSubjectKind.OWNER_INVITATION_CODE:
+      return (await db.emailSubjectOwnerInvitationCode.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.OWNER_INVITATION_CODE, about);
+          return { squadOwnerInvitationId: s.squadOwnerInvitationId, inviteCode: s.inviteCode };
+        }) },
+        distinct: ['squadOwnerInvitationId', 'inviteCode'],
+        select: { squadOwnerInvitationId: true, inviteCode: true },
+      })).map((row) => ({ kind, squadOwnerInvitationId: row.squadOwnerInvitationId, inviteCode: row.inviteCode }));
+    case EmailSubjectKind.OWNER_INVITATION:
+      return (await db.emailSubjectOwnerInvitation.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.OWNER_INVITATION, about);
+          return { squadOwnerInvitationId: s.squadOwnerInvitationId };
+        }) },
+        distinct: ['squadOwnerInvitationId'],
+        select: { squadOwnerInvitationId: true },
+      })).map((row) => ({ kind, squadOwnerInvitationId: row.squadOwnerInvitationId }));
+    case EmailSubjectKind.PASSWORD_RESET_TOKEN:
+      return (await db.emailSubjectPasswordResetToken.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.PASSWORD_RESET_TOKEN, about);
+          return { passwordResetTokenId: s.passwordResetTokenId };
+        }) },
+        distinct: ['passwordResetTokenId'],
+        select: { passwordResetTokenId: true },
+      })).map((row) => ({ kind, passwordResetTokenId: row.passwordResetTokenId }));
+    case EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN:
+      return (await db.emailSubjectEmailChangeUndoToken.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN, about);
+          return { emailChangeUndoTokenId: s.emailChangeUndoTokenId };
+        }) },
+        distinct: ['emailChangeUndoTokenId'],
+        select: { emailChangeUndoTokenId: true },
+      })).map((row) => ({ kind, emailChangeUndoTokenId: row.emailChangeUndoTokenId }));
+    case EmailSubjectKind.LEAGUE_YEAR:
+      return (await db.emailSubjectLeagueYear.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.LEAGUE_YEAR, about);
+          return { ...('leagueId' in s ? { leagueId: s.leagueId } : {}), championshipYear: s.championshipYear };
+        }) },
+        distinct: ['leagueId', 'championshipYear'],
+        select: { leagueId: true, championshipYear: true },
+      })).map((row) => ({ kind, leagueId: row.leagueId, championshipYear: row.championshipYear }));
+    case EmailSubjectKind.CONTEST:
+      return (await db.emailSubjectContest.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.CONTEST, about);
+          return { contestId: s.contestId };
+        }) },
+        distinct: ['contestId'],
+        select: { contestId: true },
+      })).map((row) => ({ kind, contestId: row.contestId }));
+    case EmailSubjectKind.CONTEST_EVENT:
+      return (await db.emailSubjectContestEvent.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.CONTEST_EVENT, about);
+          return { contestId: s.contestId, sportEventId: s.sportEventId };
+        }) },
+        distinct: ['contestId', 'sportEventId'],
+        select: { contestId: true, sportEventId: true },
+      })).map((row) => ({ kind, contestId: row.contestId, sportEventId: row.sportEventId }));
+    case EmailSubjectKind.CONTEST_ENTRIES_LIMIT:
+      return (await db.emailSubjectContestEntriesLimit.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.CONTEST_ENTRIES_LIMIT, about);
+          return { contestId: s.contestId, entriesPerContest: s.entriesPerContest };
+        }) },
+        distinct: ['contestId', 'entriesPerContest'],
+        select: { contestId: true, entriesPerContest: true },
+      })).map((row) => ({ kind, contestId: row.contestId, entriesPerContest: row.entriesPerContest }));
+    case EmailSubjectKind.CONTEST_RESETTLE:
+      return (await db.emailSubjectContestResettle.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.CONTEST_RESETTLE, about);
+          return { contestId: s.contestId, backgroundJobId: s.backgroundJobId };
+        }) },
+        distinct: ['contestId', 'backgroundJobId'],
+        select: { contestId: true, backgroundJobId: true },
+      })).map((row) => ({ kind, contestId: row.contestId, backgroundJobId: row.backgroundJobId }));
+    case EmailSubjectKind.ENTRY:
+      return (await db.emailSubjectEntry.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.ENTRY, about);
+          return { entryId: s.entryId };
+        }) },
+        distinct: ['entryId'],
+        select: { entryId: true },
+      })).map((row) => ({ kind, entryId: row.entryId }));
+    case EmailSubjectKind.ENTRY_SUBMISSION:
+      return (await db.emailSubjectEntrySubmission.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.ENTRY_SUBMISSION, about);
+          return { entryId: s.entryId, sportEventId: s.sportEventId, submittedAt: s.submittedAt };
+        }) },
+        distinct: ['entryId', 'sportEventId', 'submittedAt'],
+        select: { entryId: true, sportEventId: true, submittedAt: true },
+      })).map((row) => ({ kind, entryId: row.entryId, sportEventId: row.sportEventId, submittedAt: row.submittedAt }));
+    case EmailSubjectKind.CONTEST_ROUND:
+      return (await db.emailSubjectContestRound.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.CONTEST_ROUND, about);
+          return { contestId: s.contestId, sportEventRoundId: s.sportEventRoundId };
+        }) },
+        distinct: ['contestId', 'sportEventRoundId'],
+        select: { contestId: true, sportEventRoundId: true },
+      })).map((row) => ({ kind, contestId: row.contestId, sportEventRoundId: row.sportEventRoundId }));
+    case EmailSubjectKind.CONTEST_EVENT_RESCHEDULED:
+      return (await db.emailSubjectContestEventRescheduled.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, about);
+          return { contestId: s.contestId, sportEventId: s.sportEventId, previousStart: s.previousStart, startsAt: s.startsAt };
+        }) },
+        distinct: ['contestId', 'sportEventId', 'previousStart', 'startsAt'],
+        select: { contestId: true, sportEventId: true, previousStart: true, startsAt: true },
+      })).map((row) => ({ kind, contestId: row.contestId, sportEventId: row.sportEventId, previousStart: row.previousStart, startsAt: row.startsAt }));
+    case EmailSubjectKind.CONTEST_EVENT_START:
+      return (await db.emailSubjectContestEventStart.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.CONTEST_EVENT_START, about);
+          return { contestId: s.contestId, sportEventId: s.sportEventId, startsAt: s.startsAt };
+        }) },
+        distinct: ['contestId', 'sportEventId', 'startsAt'],
+        select: { contestId: true, sportEventId: true, startsAt: true },
+      })).map((row) => ({ kind, contestId: row.contestId, sportEventId: row.sportEventId, startsAt: row.startsAt }));
+    case EmailSubjectKind.CONTEST_TIEBREAKER_GAME:
+      return (await db.emailSubjectContestTiebreakerGame.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.CONTEST_TIEBREAKER_GAME, about);
+          return { contestId: s.contestId, seasonSlotId: s.seasonSlotId, sportEventRoundMatchGameId: s.sportEventRoundMatchGameId };
+        }) },
+        distinct: ['contestId', 'seasonSlotId', 'sportEventRoundMatchGameId'],
+        select: { contestId: true, seasonSlotId: true, sportEventRoundMatchGameId: true },
+      })).map((row) => ({ kind, contestId: row.contestId, seasonSlotId: row.seasonSlotId, sportEventRoundMatchGameId: row.sportEventRoundMatchGameId }));
+    case EmailSubjectKind.CONTEST_SLOT_COUNTDOWN:
+      return (await db.emailSubjectContestSlotCountdown.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.CONTEST_SLOT_COUNTDOWN, about);
+          return { contestId: s.contestId, contestSeasonSlotId: s.contestSeasonSlotId, hoursBefore: s.hoursBefore };
+        }) },
+        distinct: ['contestId', 'contestSeasonSlotId', 'hoursBefore'],
+        select: { contestId: true, contestSeasonSlotId: true, hoursBefore: true },
+      })).map((row) => ({ kind, contestId: row.contestId, contestSeasonSlotId: row.contestSeasonSlotId, hoursBefore: row.hoursBefore }));
+    case EmailSubjectKind.CONTEST_EVENT_COUNTDOWN:
+      return (await db.emailSubjectContestEventCountdown.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, about);
+          return { contestId: s.contestId, sportEventId: s.sportEventId, hoursBefore: s.hoursBefore };
+        }) },
+        distinct: ['contestId', 'sportEventId', 'hoursBefore'],
+        select: { contestId: true, sportEventId: true, hoursBefore: true },
+      })).map((row) => ({ kind, contestId: row.contestId, sportEventId: row.sportEventId, hoursBefore: row.hoursBefore }));
+    case EmailSubjectKind.CONTEST_SLOT_OPENED:
+      return (await db.emailSubjectContestSlotOpened.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.CONTEST_SLOT_OPENED, about);
+          return { contestId: s.contestId, contestSeasonSlotId: s.contestSeasonSlotId };
+        }) },
+        distinct: ['contestId', 'contestSeasonSlotId'],
+        select: { contestId: true, contestSeasonSlotId: true },
+      })).map((row) => ({ kind, contestId: row.contestId, contestSeasonSlotId: row.contestSeasonSlotId }));
+    case EmailSubjectKind.LEAGUE_SLOT_SET:
+      return (await db.emailSubjectLeagueSlotSet.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.LEAGUE_SLOT_SET, about);
+          return { ...('leagueId' in s ? { leagueId: s.leagueId } : {}), seasonSlotIds: { equals: [...s.seasonSlotIds] } };
+        }) },
+        distinct: ['leagueId', 'seasonSlotIds'],
+        select: { leagueId: true, seasonSlotIds: true },
+      })).map((row) => ({ kind, leagueId: row.leagueId, seasonSlotIds: emailSlotSet(row.seasonSlotIds) }));
+    case EmailSubjectKind.LEAGUE_DAY:
+      return (await db.emailSubjectLeagueDay.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.LEAGUE_DAY, about);
+          return { ...('leagueId' in s ? { leagueId: s.leagueId } : {}), day: s.day };
+        }) },
+        distinct: ['leagueId', 'day'],
+        select: { leagueId: true, day: true },
+      })).map((row) => ({ kind, leagueId: row.leagueId, day: row.day }));
+    case EmailSubjectKind.LEAGUE_MEMBERSHIP:
+      return (await db.emailSubjectLeagueMembership.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.LEAGUE_MEMBERSHIP, about);
+          return { leagueMembershipId: s.leagueMembershipId, joinedAt: s.joinedAt };
+        }) },
+        distinct: ['leagueMembershipId', 'joinedAt'],
+        select: { leagueMembershipId: true, joinedAt: true },
+      })).map((row) => ({ kind, leagueMembershipId: row.leagueMembershipId, joinedAt: row.joinedAt }));
+    case EmailSubjectKind.LEAGUE_PLAN_RENEWAL:
+      return (await db.emailSubjectLeaguePlanRenewal.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.LEAGUE_PLAN_RENEWAL, about);
+          return { ...('leagueId' in s ? { leagueId: s.leagueId } : {}), renewsAt: s.renewsAt, reminderDays: s.reminderDays };
+        }) },
+        distinct: ['leagueId', 'renewsAt', 'reminderDays'],
+        select: { leagueId: true, renewsAt: true, reminderDays: true },
+      })).map((row) => ({ kind, leagueId: row.leagueId, renewsAt: row.renewsAt, reminderDays: row.reminderDays }));
+    case EmailSubjectKind.EVENT_COUNTDOWN:
+      return (await db.emailSubjectEventCountdown.findMany({
+        where: { templateKey, OR: abouts.map((about) => {
+          const s = matchOf(EmailSubjectKind.EVENT_COUNTDOWN, about);
+          return { sportEventId: s.sportEventId, startsAt: s.startsAt, daysLeft: s.daysLeft };
+        }) },
+        distinct: ['sportEventId', 'startsAt', 'daysLeft'],
+        select: { sportEventId: true, startsAt: true, daysLeft: true },
+      })).map((row) => ({ kind, sportEventId: row.sportEventId, startsAt: row.startsAt, daysLeft: row.daysLeft }));
   }
 }

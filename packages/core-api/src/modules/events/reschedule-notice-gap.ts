@@ -3,20 +3,19 @@
  * moving an event (a vendor flapping between two times) would send a change email on every sweep.
  * The move is always written, so slots, Games and picks deadlines follow the feed; only the email
  * waits: once members are told of a move, the feed's next move inside EMAIL_CONFIG's
- * `rescheduleNoticeGapHours` sends none. Whether they were told is read from the outbox's typed
- * columns (`EmailMessage.sportEventId`, `eventChangeKind`), queued, sent or skipped alike. Once
- * the feed leaves the start where it is, the start it settled on is told, from the one members
- * were last told (`eventStartsAt`), so a held move never leaves them believing an older start.
+ * `rescheduleNoticeGapHours` sends none. Whether they were told is read from the move emails'
+ * subjects (`EmailSubjectContestEventRescheduled`, #2418), queued, sent or skipped alike. Once the
+ * feed leaves the start where it is, the start it settled on is told, from the one members were
+ * last told (the latest move's `startsAt`), so a held move never leaves them believing an older start.
  */
 
 import type { EmailMessageRepository } from '@poolmaster/shared/db';
-import { ContestEventChangeKind } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 
 const HOUR_MS = 3_600_000;
 
 export interface RescheduleNoticeGapDeps {
-  messages: Pick<EmailMessageRepository, 'findEventsToldOfChangeSince' | 'findLastToldStarts'>;
+  messages: Pick<EmailMessageRepository, 'findEventsToldOfMoveSince' | 'findLastToldStarts'>;
   readConfig: () => Pick<EmailConfig, 'rescheduleNoticeGapHours'>;
   now: () => Date;
 }
@@ -28,7 +27,7 @@ export class RescheduleNoticeGap {
   async toldRecently(sportEventIds: readonly string[]): Promise<Set<string>> {
     if (sportEventIds.length === 0) return new Set();
     const since = new Date(this.deps.now().getTime() - this.deps.readConfig().rescheduleNoticeGapHours * HOUR_MS);
-    return this.deps.messages.findEventsToldOfChangeSince({ sportEventIds, eventChangeKind: ContestEventChangeKind.RESCHEDULED, since });
+    return this.deps.messages.findEventsToldOfMoveSince({ sportEventIds, since });
   }
 
   /**
