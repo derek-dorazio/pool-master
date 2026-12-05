@@ -920,6 +920,11 @@ export const enUS = {
       SUCCEEDED: 'Done',
       FAILED: 'Failed',
     },
+    ContestEventChangeKind: {
+      RESCHEDULED: 'Rescheduled',
+      CANCELLED: 'Cancelled',
+      TIEBREAKER_GAME_CHANGED: 'Tiebreaker game changed',
+    },
     EmailSkipReason: {
       EMAIL_DISABLED: 'Email off',
       TEMPLATE_DISABLED: 'Email switched off',
