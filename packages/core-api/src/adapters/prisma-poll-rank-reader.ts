@@ -12,7 +12,8 @@ export class PrismaPollRankReader implements PollRankReader {
   async findPollRankCounts(sportLeagueIds: readonly string[]): Promise<Map<string, number>> {
     if (sportLeagueIds.length === 0) return new Map();
     const leagues = await this.prisma.sportLeague.findMany({
-      where: { id: { in: [...new Set(sportLeagueIds)] }, selectedProviderMapping: { is: { providerLeague: { pollRankCount: { not: null } } } } },
+      // A league with no feed, or a feed that sends no poll, comes back and is left out below.
+      where: { id: { in: [...new Set(sportLeagueIds)] } },
       select: { id: true, selectedProviderMapping: { select: { providerLeague: { select: { pollRankCount: true } } } } },
     });
     return new Map(leagues.flatMap((league) => {
@@ -56,6 +57,8 @@ export class PrismaPollRankReader implements PollRankReader {
     const rows = await this.prisma.sportLeagueSeasonCompetitionSlotPollRank.findMany({
       where: { seasonSlot: { eventSlot: { is: { sportEventId: { in: eventIds } } } } },
       select: { seasonSlotId: true, participantId: true, rank: true, createdAt: true, seasonSlot: { select: { eventSlot: { select: { sportEventId: true } } } } },
+      // Every row of a poll is written in one transaction; its earliest row, read first, is when it arrived.
+      orderBy: { createdAt: 'asc' },
     });
     if (rows.length === 0) return [];
     // The poll ranks teams; a week's games name its event's field rows.
@@ -72,8 +75,6 @@ export class PrismaPollRankReader implements PollRankReader {
     for (const row of rows) {
       const poll = polls.get(row.seasonSlotId) ?? { seasonSlotId: row.seasonSlotId, setAt: row.createdAt, ranks: new Map<string, number>() };
       polls.set(row.seasonSlotId, poll);
-      // Every row of a poll is written in one transaction; the earliest is when it arrived.
-      if (row.createdAt < poll.setAt) poll.setAt = row.createdAt;
       const sportEventId = row.seasonSlot.eventSlot?.sportEventId;
       const fieldRowId = sportEventId === undefined ? undefined : fieldRowOf.get(sportEventId)?.get(row.participantId);
       if (fieldRowId !== undefined) poll.ranks.set(fieldRowId, row.rank);
