@@ -98,7 +98,7 @@ describe('check-route-authorization (#193)', () => {
     assert.deepEqual(evaluateRoutes({ routes: byIdRoutes(fixed), optOuts: [entryOptOut] }), []);
   });
 
-  it('counts an onRequest hook, a shorthand property, a spread options object and a module-wide addHook as gates', () => {
+  it('counts an onRequest hook, a shorthand property, a spread options object, a module-wide addHook and restrictToRootAdmin as gates', () => {
     const routes = byIdRoutes(`
       export function seasonsModule(fastify) {
         const write = { onRequest: requireRootAdmin };
@@ -122,6 +122,24 @@ describe('check-route-authorization (#193)', () => {
       }
     `, 'platformModule', '/api/v1/platform');
     assert.equal(moduleWide[0].gated, true);
+
+    const restricted = byIdRoutes(`
+      export function activityModule(fastify) {
+        restrictToRootAdmin(fastify);
+        fastify.post('/jobs/:jobId/retry', { handler: h });
+      }
+    `, 'activityModule', '/api/v1/activity');
+    assert.equal(restricted[0].gated, true);
+  });
+
+  it('does not count restrictToRootAdmin on another instance as this module\'s gate', () => {
+    const routes = byIdRoutes(`
+      export function activityModule(fastify) {
+        restrictToRootAdmin(other);
+        fastify.post('/jobs/:jobId/retry', { handler: h });
+      }
+    `, 'activityModule', '/api/v1/activity');
+    assert.equal(routes[0].gated, false);
   });
 
   it('does not count a hook declared on another route, or a non-gate hook, as a gate', () => {

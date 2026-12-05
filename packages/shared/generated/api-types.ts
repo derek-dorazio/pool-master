@@ -356,7 +356,7 @@ export interface paths {
         put?: never;
         /**
          * Reset another user's password
-         * @description Generates a temporary password for the target user, revokes their live sessions, and returns the credential for the root admin to relay. Root admin only (A6).
+         * @description Generates a temporary password for the target user, revokes their live sessions, and returns the credential for the root admin to relay. Root admin only (A6). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["resetUserPassword"];
         delete?: never;
@@ -415,7 +415,7 @@ export interface paths {
         get?: never;
         /**
          * Set a user's status
-         * @description Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction, so a suspension takes effect at once; a suspended account cannot sign in, refresh a session or make any request until a root admin sets it back. Idempotent. Rejected for the last remaining active root admin.
+         * @description Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction, so a suspension takes effect at once; a suspended account cannot sign in, refresh a session or make any request until a root admin sets it back. Idempotent. Rejected for the last remaining active root admin. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["setUserStatus"];
         post?: never;
@@ -456,7 +456,7 @@ export interface paths {
         put?: never;
         /**
          * Grant or revoke the root-admin role
-         * @description Root admin only (A6). Self-demotion is permitted: the only rule is that the platform keeps an administrator, which the last-root-admin guard enforces for every caller. A demotion also revokes the subject's sessions so the removed authority cannot be used until re-login.
+         * @description Root admin only (A6). Self-demotion is permitted: the only rule is that the platform keeps an administrator, which the last-root-admin guard enforces for every caller. A demotion also revokes the subject's sessions so the removed authority cannot be used until re-login. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["setUserRootAdmin"];
         delete?: never;
@@ -634,7 +634,7 @@ export interface paths {
         put?: never;
         /**
          * Extend every running gifted plan
-         * @description Root admin only (#986). Moves the renewal date of every league whose gifted plan still runs out to `months` from now; a league whose date is already later keeps it. Each move is logged with who made it, from which date and to which. Returns how many leagues moved and the date they moved to.
+         * @description Root admin only (#986). Moves the renewal date of every league whose gifted plan still runs out to `months` from now; a league whose date is already later keeps it. Each move is logged with who made it, from which date and to which. Returns how many leagues moved and the date they moved to. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["extendRunningPlanRenewals"];
         delete?: never;
@@ -654,7 +654,7 @@ export interface paths {
         put?: never;
         /**
          * Extend the league's gifted plan
-         * @description Root admin only (#986). Moves the league's renewal date out to `months` from now, logged with who made it, from which date and to which; a date already later is kept and nothing is logged. A league below the gifted plan (`previewPlan` on listLeaguePlans) moves up to it, logged as a GIFT_RESTORED plan change (#2417); one at or above it keeps its plan. Returns the league with its new `planRenewsAt` and `giftEndsAt`. 404 LEAGUE_NOT_FOUND for a missing league.
+         * @description Root admin only (#986). Moves the league's renewal date out to `months` from now, logged with who made it, from which date and to which; a date already later is kept and nothing is logged. A league below the gifted plan (`previewPlan` on listLeaguePlans) moves up to it, logged as a GIFT_RESTORED plan change (#2417); one at or above it keeps its plan. Returns the league with its new `planRenewsAt` and `giftEndsAt`. 404 LEAGUE_NOT_FOUND for a missing league. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["extendLeaguePlanRenewal"];
         delete?: never;
@@ -984,7 +984,7 @@ export interface paths {
         put?: never;
         /**
          * Give a contest an expansion free
-         * @description A root admin raises the contest's entry cap to any number above it, free, with a reason, at any time (#987). The league's payment history records a $0 line with the reason. Root admin only. 409 CONTEST_EXPANSION_NOT_ABOVE_CAP when the number is not above the contest's cap, or the contest has no limit.
+         * @description A root admin raises the contest's entry cap to any number above it, free, with a reason, at any time (#987). The league's payment history records a $0 line with the reason. Root admin only. 409 CONTEST_EXPANSION_NOT_ABOVE_CAP when the number is not above the contest's cap, or the contest has no limit. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["grantContestExpansion"];
         delete?: never;
@@ -1033,7 +1033,7 @@ export interface paths {
         post?: never;
         /**
          * Permanently delete an inactive squad
-         * @description Permanently deletes an inactive squad and cascades related squad-owned data. This route is root-admin only and exists to support QA cleanup flows from the web app. Refused with 400 SQUAD_DELETE_REQUIRES_INACTIVE for an active squad, and with 400 SQUAD_DELETE_HAS_RESULTS for a squad with a place in a finished contest, whose results cups and championships keep.
+         * @description Permanently deletes an inactive squad and cascades related squad-owned data. This route is root-admin only and exists to support QA cleanup flows from the web app. Refused with 400 SQUAD_DELETE_REQUIRES_INACTIVE for an active squad, and with 400 SQUAD_DELETE_HAS_RESULTS for a squad with a place in a finished contest, whose results cups and championships keep. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         delete: operations["deleteLeagueSquad"];
         options?: never;
@@ -2041,7 +2041,7 @@ export interface paths {
         get?: never;
         /**
          * Update a contest configuration template
-         * @description Updates a seeded template that future contests are created from. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise); contests already created from it keep their own configuration. A configuration must be the template's own contest type's rules (422 CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH otherwise). The slots it lists must be its own sport league's (422 CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT), all in one competition for ALL_LISTED and FROM_SLOT, since no contest crosses competitions (422 CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS), and fit its coverage: ALL_LISTED lists one event's slots (422 CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS), and a bracket only knockout slots (422 CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT). A configuration's scoring settings must be the template's own scoring definition's (422 CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH otherwise). Setting isDefault unsets the default its sport league and contest type had.
+         * @description Updates a seeded template that future contests are created from. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise); contests already created from it keep their own configuration. A configuration must be the template's own contest type's rules (422 CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH otherwise). The slots it lists must be its own sport league's (422 CONTEST_CONFIG_TEMPLATE_UNKNOWN_SLOT), all in one competition for ALL_LISTED and FROM_SLOT, since no contest crosses competitions (422 CONTEST_CONFIG_TEMPLATE_SPANS_COMPETITIONS), and fit its coverage: ALL_LISTED lists one event's slots (422 CONTEST_CONFIG_TEMPLATE_ALL_LISTED_SPANS_EVENTS), and a bracket only knockout slots (422 CONTEST_CONFIG_TEMPLATE_BRACKET_OUTSIDE_KNOCKOUT). A configuration's scoring settings must be the template's own scoring definition's (422 CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH otherwise). Setting isDefault unsets the default its sport league and contest type had. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["updateContestConfigTemplate"];
         post?: never;
@@ -2066,7 +2066,7 @@ export interface paths {
         put?: never;
         /**
          * Create a test event on a test slot
-         * @description A test event (QA only, #2004), DRAFT, on a free test slot of its league's current Season: the sync makes every other event. Its league, Season and dates are the slot's, with its league's tiers, and its rounds are the body's `rounds` in one slot or one in each of several. 404 SEASON_SLOT_NOT_FOUND; 422 SEASON_SLOT_NOT_TEST for a slot the sync keeps, SEASON_SLOT_NOT_CURRENT outside the current Season, EVENT_ROUNDS_FROM_SLOTS for `rounds` with several slots; 409 SEASON_SLOT_TAKEN when it has an event. Root admin only.
+         * @description A test event (QA only, #2004), DRAFT, on a free test slot of its league's current Season: the sync makes every other event. Its league, Season and dates are the slot's, with its league's tiers, and its rounds are the body's `rounds` in one slot or one in each of several. 404 SEASON_SLOT_NOT_FOUND; 422 SEASON_SLOT_NOT_TEST for a slot the sync keeps, SEASON_SLOT_NOT_CURRENT outside the current Season, EVENT_ROUNDS_FROM_SLOTS for `rounds` with several slots; 409 SEASON_SLOT_TAKEN when it has an event. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["createEvent"];
         delete?: never;
@@ -2091,14 +2091,14 @@ export interface paths {
         post?: never;
         /**
          * Delete a sport event
-         * @description Deletes the event with its rounds, tiers and field. 409 EVENT_HAS_CONTESTS while any contest runs on it. Root admin only.
+         * @description Deletes the event with its rounds, tiers and field. 409 EVENT_HAS_CONTESTS while any contest runs on it. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         delete: operations["deleteEvent"];
         options?: never;
         head?: never;
         /**
          * Update a sport event
-         * @description Edits any event, linked to a provider or not; a provider never overwrites these fields. A new startDate moves every round by the same amount; a higher rounds count adds rounds, each a day after the one before. 400 SPORT_EVENT_START_NOT_PLACEHOLDER when tellMembers is false and the start being moved is not the noon-UTC date-only placeholder. 422 EVENT_DATES_FROM_SLOTS when startDate or endDate is sent for an event with Season slots, whose dates are its slots'. Root admin only.
+         * @description Edits any event, linked to a provider or not; a provider never overwrites these fields. A new startDate moves every round by the same amount; a higher rounds count adds rounds, each a day after the one before. 400 SPORT_EVENT_START_NOT_PLACEHOLDER when tellMembers is false and the start being moved is not the noon-UTC date-only placeholder. 422 EVENT_DATES_FROM_SLOTS when startDate or endDate is sent for an event with Season slots, whose dates are its slots'. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["updateEvent"];
         trace?: never;
@@ -2114,7 +2114,7 @@ export interface paths {
         put?: never;
         /**
          * Release a draft sport event for contests
-         * @description DRAFT → SCHEDULED. Commissioners can then see the event and build contests on it, and its tiers and prices are locked for good. Refused unless the field is loaded, every active participant has a tier and every tier has an active participant. An event released after its first slot started serves only its slots still to start, and its status then follows its slots (#2049). An event whose sport plays a bracket also needs its bracket complete (every side of every match named or filled by an earlier winner, every active field member in it, nobody withdrawn left in it), and its seeds lock at release. Root admin only.
+         * @description DRAFT → SCHEDULED. Commissioners can then see the event and build contests on it, and its tiers and prices are locked for good. Refused unless the field is loaded, every active participant has a tier and every tier has an active participant. An event released after its first slot started serves only its slots still to start, and its status then follows its slots (#2049). An event whose sport plays a bracket also needs its bracket complete (every side of every match named or filled by an earlier winner, every active field member in it, nobody withdrawn left in it), and its seeds lock at release. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["releaseEvent"];
         delete?: never;
@@ -2142,7 +2142,7 @@ export interface paths {
         head?: never;
         /**
          * Reschedule a sport event's rounds
-         * @description Moves existing rounds, all or none; 404 ROUND_NOT_FOUND for a round the event lacks. Root admin only.
+         * @description Moves existing rounds, all or none; 404 ROUND_NOT_FOUND for a round the event lacks. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["updateEventRounds"];
         trace?: never;
@@ -2156,7 +2156,7 @@ export interface paths {
         };
         /**
          * List the contests on a sport event
-         * @description Every customer contest run on the event, across every league, newest first and never paged, with its league, contest template, status and entry count. The root admin's Event page reads it; one read however many contests. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 120 reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.
+         * @description Every customer contest run on the event, across every league, newest first and never paged, with its league, contest template, status and entry count. The root admin's Event page reads it; one read however many contests. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listEventContests"];
         put?: never;
@@ -2176,7 +2176,7 @@ export interface paths {
         };
         /**
          * Get an event's syncs, health, issues, release and tier order
-         * @description The root admin's Event page header and sync rows (#1889), by the League page's rules applied to one event: its field and scores syncs from its own latest runs, its sync health, its issues (SYNC, RELEASE), its release mode and date, the value its active field is ordered by for tiers and prices, and each field row's feed id and when a sync last saw it. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 120 reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.
+         * @description The root admin's Event page header and sync rows (#1889), by the League page's rules applied to one event: its field and scores syncs from its own latest runs, its sync health, its issues (SYNC, RELEASE), its release mode and date, the value its active field is ordered by for tiers and prices, and each field row's feed id and when a sync last saw it. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["getEventOverview"];
         put?: never;
@@ -2196,7 +2196,7 @@ export interface paths {
         };
         /**
          * List a sport event's player rows
-         * @description The players of the event's field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event's Season. Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. With seasonSlotId, each row carries its tier in that slot's player set (#2054), the set a Clutch Card picks from. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 120 reads a minute from one address answer 429 EVENT_ADMIN_RATE_LIMITED.
+         * @description The players of the event's field teams (#2025), written by the field sync in a sport league with an active Clutch Card template: each with its team row and its position in the event's Season. Active and withdrawn, by team name then player name, never paged; empty for an event with no player rows. The field read (listEventParticipants) and every field check, count, tier and price leave them out. With seasonSlotId, each row carries its tier in that slot's player set (#2054), the set a Clutch Card picks from. A fixed number of reads however large the field. Root admin only: 403 ROOT_ADMIN_ACCESS_REQUIRED otherwise. 404 EVENT_NOT_FOUND for an unknown event. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listEventPlayerField"];
         put?: never;
@@ -2222,7 +2222,7 @@ export interface paths {
         put?: never;
         /**
          * Add participants to a sport event's field
-         * @description Any participants; ones already on the field are skipped. 422 TEST_PARTICIPANT_NOT_ON_TEST_SLOT for a test participant on an event the sync keeps: one joins only a test slot's event. Root admin only.
+         * @description Any participants; ones already on the field are skipped. 422 TEST_PARTICIPANT_NOT_ON_TEST_SLOT for a test participant on an event the sync keeps: one joins only a test slot's event. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["addEventParticipants"];
         delete?: never;
@@ -2230,7 +2230,7 @@ export interface paths {
         head?: never;
         /**
          * Update a sport event's field
-         * @description Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event's seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). 409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event's seed would change: its seeds come only from its Season bracket seats (10h.2c.5). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.
+         * @description Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. 409 SPORT_EVENT_TIERS_LOCKED when a released event's price or tier would change: its tiers and prices are locked. 409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event's seed would change: the upset bonus reads the seeds as they stood at release. 409 SPORT_EVENT_SEEDS_FROM_FEED when a synced event's seed would change: its seeds come only from its feed, and a missing one is a bracket seat (#2182). 409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event's seed would change: its seeds come only from its Season bracket seats (10h.2c.5). 422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["updateEventParticipants"];
         trace?: never;
@@ -2246,7 +2246,7 @@ export interface paths {
         put?: never;
         /**
          * Reload a sport event's field from its provider
-         * @description Queues a provider sync of the field and returns at once; reload the field once the sync runs complete. 409 EVENT_NOT_LINKED for an event with no provider; 422 EVENT_SYNC_KIND_UNAVAILABLE for a postponed or cancelled event, which no field sync runs on (#2238), or a completed event past its league's correction window, whose Season facts a sync must not rewrite (#2357). Root admin only.
+         * @description Queues a provider sync of the field and returns at once; reload the field once the sync runs complete. 409 EVENT_NOT_LINKED for an event with no provider; 422 EVENT_SYNC_KIND_UNAVAILABLE for a postponed or cancelled event, which no field sync runs on (#2238), or a completed event past its league's correction window, whose Season facts a sync must not rewrite (#2357). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["refreshEventParticipants"];
         delete?: never;
@@ -2267,7 +2267,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a participant from a sport event's field
-         * @description 409 EVENT_PARTICIPANT_HAS_PICKS once a contest entry has picked it — withdraw it instead. 409 EVENT_PARTICIPANT_IN_BRACKET while a bracket match names it. Root admin only.
+         * @description 409 EVENT_PARTICIPANT_HAS_PICKS once a contest entry has picked it — withdraw it instead. 409 EVENT_PARTICIPANT_IN_BRACKET while a bracket match names it. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         delete: operations["removeEventParticipant"];
         options?: never;
@@ -2309,7 +2309,7 @@ export interface paths {
         get: operations["listEventSlotTiers"];
         /**
          * Replace a sport event slot's tiers
-         * @description The slot's optional override of the tiers it copied from its sport league's tier profile. While no tier was placed by hand, the field is placed in the new tiers at once, as auto-assign does. Once one was (MANUAL), places are kept and 409 TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS answers a removal that would strand participants with no reassignOrphansTo. The set of the slot the event plays in this Season slot (#2044): a slot holds one when a contest of a tiered or budget template may start there (each slot a one-slot or from-slot template lists, the first a whole-event template lists), or it is the event's first slot and no such template lists any. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only.
+         * @description The slot's optional override of the tiers it copied from its sport league's tier profile. While no tier was placed by hand, the field is placed in the new tiers at once, as auto-assign does. Once one was (MANUAL), places are kept and 409 TIER_REPLACE_WOULD_ORPHAN_ASSIGNMENTS answers a removal that would strand participants with no reassignOrphansTo. The set of the slot the event plays in this Season slot (#2044): a slot holds one when a contest of a tiered or budget template may start there (each slot a one-slot or from-slot template lists, the first a whole-event template lists), or it is the event's first slot and no such template lists any. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["replaceEventSlotTiers"];
         post?: never;
@@ -2330,7 +2330,7 @@ export interface paths {
         put?: never;
         /**
          * Fill a sport event slot's tiers from its active field
-         * @description Fills the slot's tiers from the field still active when it starts: a later slot's set leaves out the participants who lost a decided match in an earlier slot. Returns the field with the slot's valuations. 409 FIELD_HAS_NO_ORDER when no active participant has a value for any source the league's tier profile lists: a field is never ordered by name. 422 TIER_SIZE_NOT_FOR_RANGES when a tier size is sent for a league whose tier profile is RANGES. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only.
+         * @description Fills the slot's tiers from the field still active when it starts: a later slot's set leaves out the participants who lost a decided match in an earlier slot. Returns the field with the slot's valuations. 409 FIELD_HAS_NO_ORDER when no active participant has a value for any source the league's tier profile lists: a field is never ordered by name. 422 TIER_SIZE_NOT_FOR_RANGES when a tier size is sent for a league whose tier profile is RANGES. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["autoAssignEventSlotTiers"];
         delete?: never;
@@ -2349,7 +2349,7 @@ export interface paths {
         get?: never;
         /**
          * Replace a sport event slot's tier assignments
-         * @description The drag-and-drop save of the slot's set, all or none. Returns the field with the slot's valuations. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only.
+         * @description The drag-and-drop save of the slot's set, all or none. Returns the field with the slot's valuations. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["replaceEventSlotTierAssignments"];
         post?: never;
@@ -2370,7 +2370,7 @@ export interface paths {
         put?: never;
         /**
          * Price a sport event slot's seeded field
-         * @description Prices the slot's active field on the budget curve with the values sent, in the order of the league's pricing profile's sources, and stores the values as the slot's pricing, with the profile they started from by id. Repeatable until the set locks. Returns the field with the slot's valuations. 422 PRICING_CONFIG_INVALID when the floor share is above the top share or the rounding unit is above the worst golfer's price (salaryCap × floorSharePercent / 100), which could round prices to $0. 409 FIELD_HAS_NO_ORDER when no active participant has a value for any source the league's pricing profile lists: a field is never ordered by name. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND when no pricing profile has the id sent. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only.
+         * @description Prices the slot's active field on the budget curve with the values sent, in the order of the league's pricing profile's sources, and stores the values as the slot's pricing, with the profile they started from by id. Repeatable until the set locks. Returns the field with the slot's valuations. 422 PRICING_CONFIG_INVALID when the floor share is above the top share or the rounding unit is above the worst golfer's price (salaryCap × floorSharePercent / 100), which could round prices to $0. 409 FIELD_HAS_NO_ORDER when no active participant has a value for any source the league's pricing profile lists: a field is never ordered by name. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND when no pricing profile has the id sent. 409 SPORT_EVENT_TIERS_LOCKED once the set is locked: the event's tier-set slot (its first slot holding a set) at release, any other slot once it starts. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["autoAssignEventSlotPrices"];
         delete?: never;
@@ -2388,7 +2388,7 @@ export interface paths {
         };
         /**
          * Preview a sport event slot's prices
-         * @description What pricing the slot's active field with the values sent would charge its best and worst participant, on the curve autoAssignEventSlotPrices uses (#2107). A read: nothing is written, so a locked set may be previewed. 422 PRICING_CONFIG_INVALID for values the assignment would refuse. 404 EVENT_NOT_FOUND or SPORT_EVENT_SLOT_NOT_FOUND. The set of the slot the event plays in this Season slot (#2044): a slot holds one when a contest of a tiered or budget template may start there (each slot a one-slot or from-slot template lists, the first a whole-event template lists), or it is the event's first slot and no such template lists any. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only.
+         * @description What pricing the slot's active field with the values sent would charge its best and worst participant, on the curve autoAssignEventSlotPrices uses (#2107). A read: nothing is written, so a locked set may be previewed. 422 PRICING_CONFIG_INVALID for values the assignment would refuse. 404 EVENT_NOT_FOUND or SPORT_EVENT_SLOT_NOT_FOUND. The set of the slot the event plays in this Season slot (#2044): a slot holds one when a contest of a tiered or budget template may start there (each slot a one-slot or from-slot template lists, the first a whole-event template lists), or it is the event's first slot and no such template lists any. 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["previewEventSlotPrices"];
         put?: never;
@@ -2410,7 +2410,7 @@ export interface paths {
         put?: never;
         /**
          * Preview a round of golf scores
-         * @description Resolves each row against the event's field and reports what it would change. Writes nothing. 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event's scheduled rounds. 422 EVENT_SCORING_FAMILY_MISMATCH when the event's sport is not scored by golf rounds (its scoring family is not stroke play). Root admin only.
+         * @description Resolves each row against the event's field and reports what it would change. Writes nothing. 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event's scheduled rounds. 422 EVENT_SCORING_FAMILY_MISMATCH when the event's sport is not scored by golf rounds (its scoring family is not stroke play). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["previewEventGolfRoundScores"];
         delete?: never;
@@ -2430,7 +2430,7 @@ export interface paths {
         put?: never;
         /**
          * Apply a round of golf scores
-         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. All or none; 422 ROUND_SCORE_ROWS_UNRESOLVED when any row does not resolve. 422 ROUND_THRU_BEYOND_HOLES when a row's holes completed are more than the round has (its slot's period count). 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event's scheduled rounds. 422 EVENT_SCORING_FAMILY_MISMATCH when the event's sport is not scored by golf rounds (its scoring family is not stroke play). Refreshes standings. Returns the field. Root admin only.
+         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. All or none; 422 ROUND_SCORE_ROWS_UNRESOLVED when any row does not resolve. 422 ROUND_THRU_BEYOND_HOLES when a row's holes completed are more than the round has (its slot's period count). 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event's scheduled rounds. 422 EVENT_SCORING_FAMILY_MISMATCH when the event's sport is not scored by golf rounds (its scoring family is not stroke play). Refreshes standings. Returns the field. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["applyEventGolfRoundScores"];
         delete?: never;
@@ -2454,7 +2454,7 @@ export interface paths {
         head?: never;
         /**
          * Correct one golfer's round
-         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Stores each value exactly as sent and derives none from another; omitted values keep what is stored. 422 ROUND_THRU_BEYOND_HOLES when thru is more than the round's holes (its slot's period count). 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event's scheduled rounds. 422 ROUND_VALUES_REQUIRED when the golfer has no stored round and the body omits strokes or scoreToPar; the server fills in neither. 422 EVENT_SCORING_FAMILY_MISMATCH when the event's sport is not scored by golf rounds (its scoring family is not stroke play). Refreshes standings. Root admin only.
+         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Stores each value exactly as sent and derives none from another; omitted values keep what is stored. 422 ROUND_THRU_BEYOND_HOLES when thru is more than the round's holes (its slot's period count). 422 ROUND_BEYOND_SCHEDULE when the round is beyond the event's scheduled rounds. 422 ROUND_VALUES_REQUIRED when the golfer has no stored round and the body omits strokes or scoreToPar; the server fills in neither. 422 EVENT_SCORING_FAMILY_MISMATCH when the event's sport is not scored by golf rounds (its scoring family is not stroke play). Refreshes standings. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["updateEventParticipantGolfRoundScore"];
         trace?: never;
@@ -2470,7 +2470,7 @@ export interface paths {
         put?: never;
         /**
          * Preview a race result
-         * @description Resolves each row against the event's field and reports what applying it would change, with each row's error and the order's as a whole. Writes nothing. 422 EVENT_SCORING_FAMILY_MISMATCH when the event's sport is not scored by finishing place (its scoring family is not finish position). Root admin only.
+         * @description Resolves each row against the event's field and reports what applying it would change, with each row's error and the order's as a whole. Writes nothing. 422 EVENT_SCORING_FAMILY_MISMATCH when the event's sport is not scored by finishing place (its scoring family is not finish position). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["previewEventRaceResults"];
         delete?: never;
@@ -2489,7 +2489,7 @@ export interface paths {
         get?: never;
         /**
          * Apply a race result
-         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Stores each runner's result exactly as sent, all or none; runners not named keep theirs. The official flag is set on every result of the race. Writes each runner's standing: its place (a dead heat sharing one, shown "T2"), COMPLETE once it started, WITHDRAWN when it did not start. 422 RACE_RESULT_ROWS_INVALID when a row does not resolve to one runner or carries a row error; 422 RACE_RESULT_POSITIONS_INVALID when the places do not run 1, 2, 3 ... (a dead heat repeats a place and skips the next); 422 RACE_RESULT_FIELD_INCOMPLETE when an official result leaves an active runner without a result or a finisher without a place; 422 EVENT_SCORING_FAMILY_MISMATCH when the event's sport is not scored by finishing place. Returns the field. Root admin only.
+         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Stores each runner's result exactly as sent, all or none; runners not named keep theirs. The official flag is set on every result of the race. Writes each runner's standing: its place (a dead heat sharing one, shown "T2"), COMPLETE once it started, WITHDRAWN when it did not start. 422 RACE_RESULT_ROWS_INVALID when a row does not resolve to one runner or carries a row error; 422 RACE_RESULT_POSITIONS_INVALID when the places do not run 1, 2, 3 ... (a dead heat repeats a place and skips the next); 422 RACE_RESULT_FIELD_INCOMPLETE when an official result leaves an active runner without a result or a finisher without a place; 422 EVENT_SCORING_FAMILY_MISMATCH when the event's sport is not scored by finishing place. Returns the field. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["applyEventRaceResults"];
         post?: never;
@@ -2509,7 +2509,7 @@ export interface paths {
         get?: never;
         /**
          * Write a test Game's box score
-         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Writes each player's stat line for one Game of a test event (#2031), through the one box score writer the feed's lines go through: each player's stored stats in the Game become exactly the line sent, players not named keep theirs, and the Game's players are scored again. A line goes on the side its player plays, else the side the player's rows in the Game are already on, else its team's side. A change to a Game a settled contest picking players covers raises STATS_CHANGED_AFTER_SETTLEMENT for a root admin. All or none: 404 BOX_SCORE_GAME_NOT_FOUND for a Game not in the event; 422 BOX_SCORE_PLAYER_NOT_IN_LEAGUE for a player or team not in the event's league; 422 BOX_SCORE_TEAM_NOT_IN_GAME for a line whose team is not a side of the Game. Root admin only.
+         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Writes each player's stat line for one Game of a test event (#2031), through the one box score writer the feed's lines go through: each player's stored stats in the Game become exactly the line sent, players not named keep theirs, and the Game's players are scored again. A line goes on the side its player plays, else the side the player's rows in the Game are already on, else its team's side. A change to a Game a settled contest picking players covers raises STATS_CHANGED_AFTER_SETTLEMENT for a root admin. All or none: 404 BOX_SCORE_GAME_NOT_FOUND for a Game not in the event; 422 BOX_SCORE_PLAYER_NOT_IN_LEAGUE for a player or team not in the event's league; 422 BOX_SCORE_TEAM_NOT_IN_GAME for a line whose team is not a side of the Game. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["writeEventGameBoxScore"];
         post?: never;
@@ -2533,7 +2533,7 @@ export interface paths {
         get: operations["getEventBracket"];
         /**
          * Load a sport event's bracket
-         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Replaces every match of the event with the matches sent, all or none. A side may be left empty while its team is not known; release needs the bracket complete. 409 SPORT_EVENT_BRACKET_LOCKED once the event is released. 422 BRACKET_INVALID, naming every problem, when a match number repeats within a round, a round is not the event's, a side names a field row the event lacks or one already named, a winner advances to a match that is missing or in an earlier round or to a side, games of one round feed each other in a circle, a winner advances to a side that names a team or that another match fills, or there is not exactly one final in the last round. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only.
+         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Replaces every match of the event with the matches sent, all or none. A side may be left empty while its team is not known; release needs the bracket complete. 409 SPORT_EVENT_BRACKET_LOCKED once the event is released. 422 BRACKET_INVALID, naming every problem, when a match number repeats within a round, a round is not the event's, a side names a field row the event lacks or one already named, a winner advances to a match that is missing or in an earlier round or to a side, games of one round feed each other in a circle, a winner advances to a side that names a team or that another match fills, or there is not exactly one final in the last round. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["loadEventBracket"];
         post?: never;
@@ -2572,7 +2572,7 @@ export interface paths {
         };
         /**
          * List a sport event's slot tiebreaker games
-         * @description Each slot the event covers, with its tiebreaker game (#2048): the one Game whose combined score every contest covering the slot guesses, chosen by the rule (the latest scheduled start, ties to the lower Game id) or by a root admin, and every Game played in the slot with whether it can be chosen now. A fixed number of reads however many slots and Games. 404 EVENT_NOT_FOUND. Root admin only.
+         * @description Each slot the event covers, with its tiebreaker game (#2048): the one Game whose combined score every contest covering the slot guesses, chosen by the rule (the latest scheduled start, ties to the lower Game id) or by a root admin, and every Game played in the slot with whether it can be chosen now. A fixed number of reads however many slots and Games. 404 EVENT_NOT_FOUND. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listEventSlotTiebreakers"];
         put?: never;
@@ -2593,7 +2593,7 @@ export interface paths {
         get?: never;
         /**
          * Choose a slot's tiebreaker game
-         * @description A root admin chooses which of the slot's Games every contest covering it guesses the combined score of (#2048), on a synced or a test event alike. The choice and who made it are kept and logged, and the rule leaves it alone until it starts; a cancelled or moved game is replaced by the rule's choice with a finding. Choosing the game already chosen records the choice. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 422 TIEBREAKER_GAME_NOT_IN_SLOT for a Game played elsewhere, TIEBREAKER_GAME_NOT_ELIGIBLE for one cancelled, moved or with no start. 409 TIEBREAKER_GAME_STARTED once the slot's game, or the one asked for, has started. Root admin only.
+         * @description A root admin chooses which of the slot's Games every contest covering it guesses the combined score of (#2048), on a synced or a test event alike. The choice and who made it are kept and logged, and the rule leaves it alone until it starts; a cancelled or moved game is replaced by the rule's choice with a finding. Choosing the game already chosen records the choice. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 422 TIEBREAKER_GAME_NOT_IN_SLOT for a Game played elsewhere, TIEBREAKER_GAME_NOT_ELIGIBLE for one cancelled, moved or with no start. 409 TIEBREAKER_GAME_STARTED once the slot's game, or the one asked for, has started. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["chooseEventSlotTiebreakerGame"];
         post?: never;
@@ -2612,12 +2612,12 @@ export interface paths {
         };
         /**
          * Get a Season slot's bracket seats
-         * @description The bracket seats on one Season slot (#2053), whether or not an event plays it yet: each seat's seed group, seed, match and team, and every team of the Season, which the seats are set from. A league whose feed sends no seeds has its seats set here before its postseason event exists, and a bye seat can take a team before the team plays. Empty for a slot with no seats. A fixed number of reads however many seats and teams. 404 SEASON_SLOT_NOT_FOUND. Root admin only.
+         * @description The bracket seats on one Season slot (#2053), whether or not an event plays it yet: each seat's seed group, seed, match and team, and every team of the Season, which the seats are set from. A league whose feed sends no seeds has its seats set here before its postseason event exists, and a bye seat can take a team before the team plays. Empty for a slot with no seats. A fixed number of reads however many seats and teams. 404 SEASON_SLOT_NOT_FOUND. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["getSeasonSlotBracketSeats"];
         /**
          * Set a Season slot's bracket seats
-         * @description A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, its field rows are read with the seats' seeds (a seat is a seed's one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats, BRACKET_SEAT_FED_BY_PLAY_IN for a team on a seat a play-in link fills, BRACKET_SEATS_SET_IN_FUTURE for a `teamsSetAt` after now. Root admin only.
+         * @description A root admin sets seats on one Season slot from the published bracket (#2053), all or none, before or after an event plays it: each to one of the Season's `teams`, or empty. Seats left out keep their team. The events sync places a series in the slot of the match its teams hold, so setting the first round's seats lets the postseason's event be made. Where an event plays the slot, its field rows are read with the seats' seeds (a seat is a seed's one home) and its BRACKET_SEATS_EMPTY finding follows. The change and who made it are logged. 404 as the read. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 BRACKET_SEAT_NOT_IN_SLOT for a seat of another slot, BRACKET_SEAT_TEAM_NOT_IN_SEASON for a team that is not one of the Season's, BRACKET_SEAT_TEAM_NOT_IN_GROUP for a team outside the seat's conference, BRACKET_SEAT_TEAM_TAKEN for a team that would hold two of the competition's seats, BRACKET_SEAT_FED_BY_PLAY_IN for a team on a seat a play-in link fills, BRACKET_SEATS_SET_IN_FUTURE for a `teamsSetAt` after now. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["setSeasonSlotBracketSeats"];
         post?: never;
@@ -2637,7 +2637,7 @@ export interface paths {
         get?: never;
         /**
          * Set where a play-in slot's matches send their winners and losers
-         * @description A root admin sets a PLAY_IN Season slot's links for its Season (10h.2f.2), replacing them all or none: where each play-in match's winner goes (a main-round seat, such as a First Four winner's round-of-64 seat, or a side of another play-in match) and where its loser goes (only another play-in match). Set with the seats from the published bracket. A seat a link fills holds no team of its own (422 BRACKET_SEAT_FED_BY_PLAY_IN on the seat PUT); its team arrives by the link. A link can be corrected until its match has a result: where an event plays the slot and its bracket is stored, each changed match's winner and loser columns are rewired in the same transaction. Where an event plays the slot, its BRACKET_SEATS_EMPTY finding follows: a main-round seat a play-in fills stops holding release once that play-in's teams are all seated. The change and who made it are logged. One statement per link and per match rewired. 404 SEASON_SLOT_NOT_FOUND. 409 SPORT_EVENT_BRACKET_LOCKED for a released event whose stored bracket has no match a new link fills. 422 PLAY_IN_DECIDED for a change to a match with a result, PLAY_IN_LINK_SLOT_NOT_PLAY_IN, PLAY_IN_LINK_TARGET_INVALID (not exactly one target, or a loser to a seat), PLAY_IN_LINK_LISTED_TWICE, PLAY_IN_LINK_MATCH_NOT_IN_SLOT, PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND (not a main-round seat of the Season competition that starts in a match), PLAY_IN_LINK_SEAT_TAKEN (the seat holds a team), PLAY_IN_LINK_SIDE_NOT_OPEN (a seated side, or the source match's own), PLAY_IN_LINK_TARGET_TAKEN (two links fill one place, or another play-in slot's link fills the seat), PLAY_IN_LINK_CYCLE. Root admin only.
+         * @description A root admin sets a PLAY_IN Season slot's links for its Season (10h.2f.2), replacing them all or none: where each play-in match's winner goes (a main-round seat, such as a First Four winner's round-of-64 seat, or a side of another play-in match) and where its loser goes (only another play-in match). Set with the seats from the published bracket. A seat a link fills holds no team of its own (422 BRACKET_SEAT_FED_BY_PLAY_IN on the seat PUT); its team arrives by the link. A link can be corrected until its match has a result: where an event plays the slot and its bracket is stored, each changed match's winner and loser columns are rewired in the same transaction. Where an event plays the slot, its BRACKET_SEATS_EMPTY finding follows: a main-round seat a play-in fills stops holding release once that play-in's teams are all seated. The change and who made it are logged. One statement per link and per match rewired. 404 SEASON_SLOT_NOT_FOUND. 409 SPORT_EVENT_BRACKET_LOCKED for a released event whose stored bracket has no match a new link fills. 422 PLAY_IN_DECIDED for a change to a match with a result, PLAY_IN_LINK_SLOT_NOT_PLAY_IN, PLAY_IN_LINK_TARGET_INVALID (not exactly one target, or a loser to a seat), PLAY_IN_LINK_LISTED_TWICE, PLAY_IN_LINK_MATCH_NOT_IN_SLOT, PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND (not a main-round seat of the Season competition that starts in a match), PLAY_IN_LINK_SEAT_TAKEN (the seat holds a team), PLAY_IN_LINK_SIDE_NOT_OPEN (a seated side, or the source match's own), PLAY_IN_LINK_TARGET_TAKEN (two links fill one place, or another play-in slot's link fills the seat), PLAY_IN_LINK_CYCLE. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["setSeasonSlotPlayInLinks"];
         post?: never;
@@ -2656,7 +2656,7 @@ export interface paths {
         };
         /**
          * Get a Season slot's seed groups and their names this Season
-         * @description Every seed group of the slot's competition (10h.2f), in bracket order: its code, its own name, whether it takes a name each Season, and that name. A fixed number of reads however many groups. 404 SEASON_SLOT_NOT_FOUND. Root admin only.
+         * @description Every seed group of the slot's competition (10h.2f), in bracket order: its code, its own name, whether it takes a name each Season, and that name. A fixed number of reads however many groups. 404 SEASON_SLOT_NOT_FOUND. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["getSeasonSeedGroups"];
         put?: never;
@@ -2677,7 +2677,7 @@ export interface paths {
         get?: never;
         /**
          * Name a Season slot's seed groups this Season
-         * @description A root admin names seed groups of the slot's competition for its Season (10h.2f), all or none: a March Madness region's name from the committee's bracket ("East"), or a women's regional's host city. Only a group that takes a name each Season (`namedPerSeason`) takes one; a seated event's SEATS_FILLED ready check waits for every such name. A name can be corrected at any time, release included: every match read shows the new name at once, since nothing copies it. A null name clears it; groups left out keep theirs. Answers every group of the competition. The change and who made it are logged. One statement per group named. 404 SEASON_SLOT_NOT_FOUND. 422 SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION, SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season. Root admin only.
+         * @description A root admin names seed groups of the slot's competition for its Season (10h.2f), all or none: a March Madness region's name from the committee's bracket ("East"), or a women's regional's host city. Only a group that takes a name each Season (`namedPerSeason`) takes one; a seated event's SEATS_FILLED ready check waits for every such name. A name can be corrected at any time, release included: every match read shows the new name at once, since nothing copies it. A null name clears it; groups left out keep theirs. Answers every group of the competition. The change and who made it are logged. One statement per group named. 404 SEASON_SLOT_NOT_FOUND. 422 SEED_GROUP_LISTED_TWICE, SEED_GROUP_NOT_IN_COMPETITION, SEED_GROUP_NOT_NAMED_PER_SEASON for a group whose name holds every Season. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["setSeasonSeedGroupNames"];
         post?: never;
@@ -2697,7 +2697,7 @@ export interface paths {
         get?: never;
         /**
          * Set a Season's teams
-         * @description A root admin sets teams of a Season, each in one of its league's conferences and optionally a division of it (10h.2c.5), all or none: the teams a bracket seat can hold. The team sync writes them for a synced league, and its next run wins over this write there; this is how test data, which no sync fills, gets them before its seats are set. Teams left out keep their rows; a team listed again moves to the conference and division given. Answers every team of the Season, by name. The change and who made it are logged. A fixed number of statements however many teams, but one per team moved. 404 SPORT_LEAGUE_SEASON_NOT_FOUND. 422 SEASON_TEAM_LISTED_TWICE, SEASON_TEAM_NOT_IN_LEAGUE for a participant that is not one of the league's teams, SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE, SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE. Root admin only.
+         * @description A root admin sets teams of a Season, each in one of its league's conferences and optionally a division of it (10h.2c.5), all or none: the teams a bracket seat can hold. The team sync writes them for a synced league, and its next run wins over this write there; this is how test data, which no sync fills, gets them before its seats are set. Teams left out keep their rows; a team listed again moves to the conference and division given. Answers every team of the Season, by name. The change and who made it are logged. A fixed number of statements however many teams, but one per team moved. 404 SPORT_LEAGUE_SEASON_NOT_FOUND. 422 SEASON_TEAM_LISTED_TWICE, SEASON_TEAM_NOT_IN_LEAGUE for a participant that is not one of the league's teams, SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE, SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["setSeasonTeams"];
         post?: never;
@@ -2718,7 +2718,7 @@ export interface paths {
         put?: never;
         /**
          * Load a Season slot's bracket seats from the provider's seeds
-         * @description A root admin loads one Season slot's seats from the playoff seeds the league's provider sends (#2182), with one read of the provider, through the same all-or-none write as the PUT, and answers the seats as the PUT does for review. Each seeded team takes the slot's seat with its seed in its group; a seat the provider seeds nowhere keeps its team. A seed whose team is not one of the Season's, or that fits no seat or more than one, is left for the admin to key in. Corrections go through the PUT. Nothing seeds a seat on its own: the provider is read only here. The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND, or PROVIDER_NOT_FOUND when the league's provider is not running here. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 PROVIDER_PLAYOFF_SEEDS_NOT_SENT when the league's provider sends no seeds (`providerSeeds` NOT_SENT), SPORT_LEAGUE_NOT_SYNCED for a league with no selected provider, SPORT_LEAGUE_SEASON_NOT_MAPPED for a Season the provider has no id for, PROVIDER_LEAGUE_REFUSED when the provider's plan refuses the read, PROVIDER_LEAGUE_UNKNOWN when the provider does not read the league. Root admin only.
+         * @description A root admin loads one Season slot's seats from the playoff seeds the league's provider sends (#2182), with one read of the provider, through the same all-or-none write as the PUT, and answers the seats as the PUT does for review. Each seeded team takes the slot's seat with its seed in its group; a seat the provider seeds nowhere keeps its team. A seed whose team is not one of the Season's, or that fits no seat or more than one, is left for the admin to key in. Corrections go through the PUT. Nothing seeds a seat on its own: the provider is read only here. The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND, or PROVIDER_NOT_FOUND when the league's provider is not running here. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. 422 PROVIDER_PLAYOFF_SEEDS_NOT_SENT when the league's provider sends no seeds (`providerSeeds` NOT_SENT), SPORT_LEAGUE_NOT_SYNCED for a league with no selected provider, SPORT_LEAGUE_SEASON_NOT_MAPPED for a Season the provider has no id for, PROVIDER_LEAGUE_REFUSED when the provider's plan refuses the read, PROVIDER_LEAGUE_UNKNOWN when the provider does not read the league. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["loadSeasonSlotProviderSeeds"];
         delete?: never;
@@ -2736,12 +2736,12 @@ export interface paths {
         };
         /**
          * Get a Season slot's confirmed games
-         * @description The games a root admin confirmed on one Season slot (#2349), with every game of the Season's feed that names no place of its own (a bowl, a conference title game), read from the provider now: each with its start, its teams, the slot it is confirmed on, and whether this slot's window proposes it. A game with no code is placed only by confirmation, never by its date, so these are what a root admin chooses from. A slot its provider places by code or seat is not `confirmable` and lists no games. 404 SEASON_SLOT_NOT_FOUND; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the Season, and PROVIDER_LEAGUE_REFUSED or PROVIDER_LEAGUE_UNKNOWN as the events sync. Root admin only.
+         * @description The games a root admin confirmed on one Season slot (#2349), with every game of the Season's feed that names no place of its own (a bowl, a conference title game), read from the provider now: each with its start, its teams, the slot it is confirmed on, and whether this slot's window proposes it. A game with no code is placed only by confirmation, never by its date, so these are what a root admin chooses from. A slot its provider places by code or seat is not `confirmable` and lists no games. 404 SEASON_SLOT_NOT_FOUND; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the Season, and PROVIDER_LEAGUE_REFUSED or PROVIDER_LEAGUE_UNKNOWN as the events sync. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["getSeasonSlotGames"];
         /**
          * Confirm a Season slot's games
-         * @description A root admin confirms the games one Season slot holds (#2349), from the published bowl and title-game schedule, by hand or through the skill: the slot keeps exactly `gameIds`, and a listed game confirmed on another slot moves here. The next events sync (or Sync now) places exactly these games and makes or keeps the slot's event; its field sync then makes the event's Matches from them. The sync never moves a confirmed game: a playoff slot that later seats its teams raises a GAME_PLACEMENT_CONFLICT finding instead. The change and who made it are logged. 404 and 422 as the read. 409 SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES for a slot its provider places by code or seat, SPORT_EVENT_GAMES_LOCKED once the event playing the slot is released, or when a listed game is confirmed on another slot whose event is released (nothing changes). 422 SEASON_SLOT_GAME_NOT_IN_FEED for an id that is not one of the Season's feed games with no place of its own. Root admin only.
+         * @description A root admin confirms the games one Season slot holds (#2349), from the published bowl and title-game schedule, by hand or through the skill: the slot keeps exactly `gameIds`, and a listed game confirmed on another slot moves here. The next events sync (or Sync now) places exactly these games and makes or keeps the slot's event; its field sync then makes the event's Matches from them. The sync never moves a confirmed game: a playoff slot that later seats its teams raises a GAME_PLACEMENT_CONFLICT finding instead. The change and who made it are logged. 404 and 422 as the read. 409 SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES for a slot its provider places by code or seat, SPORT_EVENT_GAMES_LOCKED once the event playing the slot is released, or when a listed game is confirmed on another slot whose event is released (nothing changes). 422 SEASON_SLOT_GAME_NOT_IN_FEED for an id that is not one of the Season's feed games with no place of its own. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["setSeasonSlotGames"];
         post?: never;
@@ -2766,7 +2766,7 @@ export interface paths {
         head?: never;
         /**
          * Set a Season slot's date window
-         * @description A root admin sets the date window of one Season slot its league's selected provider places by date window (#2149, the Season read's `placedByWindow`), from the league's published schedule: from (inclusive), to (exclusive), and whether it is the published dates (CONFIRMED) or a best guess (TENTATIVE). The three parts are written together. The next events sync places the slot's games by it, and resolves the Season's SLOT_DATES_NEEDED finding once every such slot is confirmed; the write runs no sync. The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot not placed by date window, and SEASON_SLOT_WINDOW_LOCKED once the slot has completed; 422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts, and SEASON_SLOT_WINDOW_OVERLAPS when it overlaps the window of another date-window slot of the same Season competition (the sync places a game in the first window holding it). Root admin only.
+         * @description A root admin sets the date window of one Season slot its league's selected provider places by date window (#2149, the Season read's `placedByWindow`), from the league's published schedule: from (inclusive), to (exclusive), and whether it is the published dates (CONFIRMED) or a best guess (TENTATIVE). The three parts are written together. The next events sync places the slot's games by it, and resolves the Season's SLOT_DATES_NEEDED finding once every such slot is confirmed; the write runs no sync. The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot not placed by date window, and SEASON_SLOT_WINDOW_LOCKED once the slot has completed; 422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts, and SEASON_SLOT_WINDOW_OVERLAPS when it overlaps the window of another date-window slot of the same Season competition (the sync places a game in the first window holding it). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["setSeasonSlotWindow"];
         trace?: never;
@@ -2782,7 +2782,7 @@ export interface paths {
         put?: never;
         /**
          * Set a slot's status
-         * @description A root admin starts, completes or cancels one of the event's slots by hand (#2013), on a synced or a test event alike: to one of the slot's allowedStatusMoves. The slot keeps who set it and when. Its follow-ups are written with it, as when its Matches move it: the event's status refresh and its contests going live. The event then takes the status its slots give it in this request, its automatic lifecycle on or off (a draft stays a draft), and the answer is the event. A slot set IN_PROGRESS goes back to SCHEDULED on the next refresh of its Matches if none has started, but the event and the contests it took live stay live; COMPLETED and CANCELLED are final. Setting the status it already has changes nothing. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status not in its allowedStatusMoves, or when the slot moved elsewhere while this ran. Root admin only.
+         * @description A root admin starts, completes or cancels one of the event's slots by hand (#2013), on a synced or a test event alike: to one of the slot's allowedStatusMoves. The slot keeps who set it and when. Its follow-ups are written with it, as when its Matches move it: the event's status refresh and its contests going live. The event then takes the status its slots give it in this request, its automatic lifecycle on or off (a draft stays a draft), and the answer is the event. A slot set IN_PROGRESS goes back to SCHEDULED on the next refresh of its Matches if none has started, but the event and the contests it took live stay live; COMPLETED and CANCELLED are final. Setting the status it already has changes nothing. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED for a status not in its allowedStatusMoves, or when the slot moved elsewhere while this ran. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["setEventSlotStatus"];
         delete?: never;
@@ -2800,13 +2800,13 @@ export interface paths {
         };
         /**
          * Preview a slot's Re-settle
-         * @description The contests a Re-settle of one of the event's slots would reach (18.B), for the root admin's confirm: every contest covering the slot but a draft, each with whether its league has closed its championship year (yearClosed), which Re-settle skips. Changes nothing. A fixed number of reads however many contests. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only.
+         * @description The contests a Re-settle of one of the event's slots would reach (18.B), for the root admin's confirm: every contest covering the slot but a draft, each with whether its league has closed its championship year (yearClosed), which Re-settle skips. Changes nothing. A fixed number of reads however many contests. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["previewEventSlotResettle"];
         put?: never;
         /**
          * Re-settle a slot
-         * @description A root admin re-settles one of the event's COMPLETED slots after a result in it was corrected (18.B, ADR 0013): every contest covering it is settled again from its results as they now stand, completed ones included, its standings, totals and championship finishes rewritten through the one settlement path, and its league's commissioners are told "Results corrected". A contest in a championship year its league has closed is skipped (yearClosed). The Re-settle is recorded with the root admin and the contests it changes, and runs in background jobs; once every contest is settled again, the slot's open findings that Re-settle corrects resolve. The answer lists the contests it reaches. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_NOT_COMPLETED for a slot not COMPLETED, and CHAMPIONSHIP_YEAR_CLOSED when every contest covering it is in a closed year. Root admin only.
+         * @description A root admin re-settles one of the event's COMPLETED slots after a result in it was corrected (18.B, ADR 0013): every contest covering it is settled again from its results as they now stand, completed ones included, its standings, totals and championship finishes rewritten through the one settlement path, and its league's commissioners are told "Results corrected". A contest in a championship year its league has closed is skipped (yearClosed). The Re-settle is recorded with the root admin and the contests it changes, and runs in background jobs; once every contest is settled again, the slot's open findings that Re-settle corrects resolve. The answer lists the contests it reaches. 404 EVENT_NOT_FOUND, and SEASON_SLOT_NOT_FOUND for a slot the event does not cover. 409 SEASON_SLOT_NOT_COMPLETED for a slot not COMPLETED, and CHAMPIONSHIP_YEAR_CLOSED when every contest covering it is in a closed year. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["resettleEventSlot"];
         delete?: never;
@@ -2830,7 +2830,7 @@ export interface paths {
         head?: never;
         /**
          * Edit one match of a sport event's bracket
-         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Values left out keep what is stored. The time and site can change at any point; the sides only until release (409 SPORT_EVENT_BRACKET_LOCKED). The home spread can change until release, and after it only while no entry has picked the game (409 MATCH_SPREAD_LOCKED), and never cleared (422 MATCH_SPREAD_REQUIRED). 422 BRACKET_INVALID when a side would name a field row the event lacks or one another match names, a side an earlier match's winner fills, or both sides one team. 404 BRACKET_MATCH_NOT_FOUND for a round and match number the bracket lacks. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Root admin only.
+         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Values left out keep what is stored. The time and site can change at any point; the sides only until release (409 SPORT_EVENT_BRACKET_LOCKED). The home spread can change until release, and after it only while no entry has picked the game (409 MATCH_SPREAD_LOCKED), and never cleared (422 MATCH_SPREAD_REQUIRED). 422 BRACKET_INVALID when a side would name a field row the event lacks or one another match names, a side an earlier match's winner fills, or both sides one team. 404 BRACKET_MATCH_NOT_FOUND for a round and match number the bracket lacks. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["updateEventBracketMatch"];
         trace?: never;
@@ -2845,7 +2845,7 @@ export interface paths {
         get?: never;
         /**
          * Enter a match's result
-         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Completes the match with its winner and scores, puts the winner on the side of the match it advances to, and rewrites every team's event standing from the bracket (the champion 1, a team that lost ELIMINATED). A week of games that forms no bracket ranks no team: a team is COMPLETE once its game is played or cancelled. A game of such a week can end in a tie (#792): a null winnerSideNumber with each side's score level. Re-sending a match's result changes it. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND. 422 MATCH_SIDES_NOT_SET while a side waits for an earlier winner. A bracket match level after extra time, in a sport settled by shoot-out, takes both shoot-out scores and the winner's is the higher; they are kept apart from the match score. A match that ended early says how (ending): after a RETIREMENT or DEFAULT the winner's score may be the lower, and a WALKOVER has no scores; its winner wins in full. 422 MATCH_RESULT_INVALID for one score without the other, a winner without the higher score in a match played to its end, a tie without level scores, a tie in a bracket match, shoot-out scores on a match that is not a level bracket match of such a sport, a tie or shoot-out that ended early, or a walkover with scores or period scores. 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED once the match its winner advanced to has a result or a period score. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only.
+         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Completes the match with its winner and scores, puts the winner on the side of the match it advances to, and rewrites every team's event standing from the bracket (the champion 1, a team that lost ELIMINATED). A week of games that forms no bracket ranks no team: a team is COMPLETE once its game is played or cancelled. A game of such a week can end in a tie (#792): a null winnerSideNumber with each side's score level. Re-sending a match's result changes it. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND. 422 MATCH_SIDES_NOT_SET while a side waits for an earlier winner. A bracket match level after extra time, in a sport settled by shoot-out, takes both shoot-out scores and the winner's is the higher; they are kept apart from the match score. A match that ended early says how (ending): after a RETIREMENT or DEFAULT the winner's score may be the lower, and a WALKOVER has no scores; its winner wins in full. 422 MATCH_RESULT_INVALID for one score without the other, a winner without the higher score in a match played to its end, a tie without level scores, a tie in a bracket match, shoot-out scores on a match that is not a level bracket match of such a sport, a tie or shoot-out that ended early, or a walkover with scores or period scores. 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED once the match its winner advanced to has a result or a period score. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["recordEventMatchResult"];
         post?: never;
@@ -2865,7 +2865,7 @@ export interface paths {
         get?: never;
         /**
          * Write a test series' Game
-         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Creates or corrects one Game of a test event's best-of series or two-legged tie (#2031): its time, its status and each side's score and home or away, all as sent, through the feed's own Game write. A decided Game is decided for the boards and contests that wait on it, as a fed one is. The series' result stays the match result route's and is never worked out from its Games. 404 BRACKET_MATCH_NOT_FOUND. 422 TEST_SERIES_GAME_INVALID for a single-game match (its Game 1 is the result route's), a game number past the slot's series length, a Game whose one before it is not there yet, a completion time sent with any status but COMPLETED or missing with it, a side that is not the match's, or a new time for a Game already made. Root admin only.
+         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Creates or corrects one Game of a test event's best-of series or two-legged tie (#2031): its time, its status and each side's score and home or away, all as sent, through the feed's own Game write. A decided Game is decided for the boards and contests that wait on it, as a fed one is. The series' result stays the match result route's and is never worked out from its Games. 404 BRACKET_MATCH_NOT_FOUND. 422 TEST_SERIES_GAME_INVALID for a single-game match (its Game 1 is the result route's), a game number past the slot's series length, a Game whose one before it is not there yet, a completion time sent with any status but COMPLETED or missing with it, a side that is not the match's, or a new time for a Game already made. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["writeTestSeriesGame"];
         post?: never;
@@ -2885,7 +2885,7 @@ export interface paths {
         get?: never;
         /**
          * Enter a game's score at the end of a period
-         * @description On a test event, the admin's own result path. On a synced event (#2476), a one-off remediation (ADR 0013) for a game whose feed sends its periods late or not at all: the Game's periods are then the admin's, and the scores sync leaves them as entered while the waived PERIOD_SCORES_DISAGREE finding it leaves on the Game stays waived; reopening or resolving that finding hands them back to the feed. The final score stays the feed's. Both sides' score at the end of one period before the last (the end of the first, second or third quarter in American football), as the scoreboard shows it. It can be entered while the game is played and corrected after it; re-sending it changes it. Squares pools read it. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID when the event's sport keeps no score by period, or for the last period or past it, whose score is the final result. 422 MATCH_SIDES_NOT_SET while a side waits for its team. 422 MATCH_PERIOD_SCORE_INVALID when a side's score is below its score at an earlier period's end, or above its score at a later one's or its final score, and for a game that was a walkover. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only.
+         * @description On a test event, the admin's own result path. On a synced event (#2476), a one-off remediation (ADR 0013) for a game whose feed sends its periods late or not at all: the Game's periods are then the admin's, and the scores sync leaves them as entered while the waived PERIOD_SCORES_DISAGREE finding it leaves on the Game stays waived; reopening or resolving that finding hands them back to the feed. The final score stays the feed's. Both sides' score at the end of one period before the last (the end of the first, second or third quarter in American football), as the scoreboard shows it. It can be entered while the game is played and corrected after it; re-sending it changes it. Squares pools read it. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID when the event's sport keeps no score by period, or for the last period or past it, whose score is the final result. 422 MATCH_SIDES_NOT_SET while a side waits for its team. 422 MATCH_PERIOD_SCORE_INVALID when a side's score is below its score at an earlier period's end, or above its score at a later one's or its final score, and for a game that was a walkover. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["recordEventMatchPeriodScore"];
         post?: never;
@@ -2906,7 +2906,7 @@ export interface paths {
         put?: never;
         /**
          * Cancel a game
-         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Calls off an unplayed game of a released week whose games form no bracket, such as a postponed NFL game: it counts for nothing in any contest, and is added to the week it moves to while that week is a draft. Cancelling a cancelled game changes nothing. 409 SPORT_EVENT_NOT_RELEASED for a draft, whose games are edited freely. 404 BRACKET_MATCH_NOT_FOUND. 409 MATCH_ALREADY_PLAYED for a game with a result. 422 MATCH_IN_BRACKET for a game of a bracket, which cannot lose one. Returns the games. Root admin only.
+         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Calls off an unplayed game of a released week whose games form no bracket, such as a postponed NFL game: it counts for nothing in any contest, and is added to the week it moves to while that week is a draft. Cancelling a cancelled game changes nothing. 409 SPORT_EVENT_NOT_RELEASED for a draft, whose games are edited freely. 404 BRACKET_MATCH_NOT_FOUND. 409 MATCH_ALREADY_PLAYED for a game with a result. 422 MATCH_IN_BRACKET for a game of a bracket, which cannot lose one. Returns the games. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["cancelEventMatch"];
         delete?: never;
@@ -2924,7 +2924,7 @@ export interface paths {
         };
         /**
          * Propose a reseeded round's matchups
-         * @description For a league that reseeds (the NFL after Wild Card weekend): in each region the best seed left hosts the worst and the second best the second worst; a bye or a linked winner keeps its place. Saves nothing. 422 BRACKET_NOT_RESEEDED when the event's league does not reseed or the round is not one placed by seed. 409 SPORT_EVENT_NOT_RELEASED for a draft. 409 BRACKET_ROUND_NOT_FINISHED while a match of the round before has no result; 409 BRACKET_ROUND_ALREADY_PLAYED once a match of the round has started or has a period score. 422 BRACKET_INVALID when the teams left do not fit the round. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Root admin only.
+         * @description For a league that reseeds (the NFL after Wild Card weekend): in each region the best seed left hosts the worst and the second best the second worst; a bye or a linked winner keeps its place. Saves nothing. 422 BRACKET_NOT_RESEEDED when the event's league does not reseed or the round is not one placed by seed. 409 SPORT_EVENT_NOT_RELEASED for a draft. 409 BRACKET_ROUND_NOT_FINISHED while a match of the round before has no result; 409 BRACKET_ROUND_ALREADY_PLAYED once a match of the round has started or has a period score. 422 BRACKET_INVALID when the teams left do not fit the round. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["proposeEventRoundMatchups"];
         put?: never;
@@ -2945,7 +2945,7 @@ export interface paths {
         get?: never;
         /**
          * Set a reseeded round's matchups
-         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Places both sides of every match of the round, all or none; it can be set again until the round starts. 422 BRACKET_NOT_RESEEDED when the event's league does not reseed or the round is not one placed by seed. 409 SPORT_EVENT_NOT_RELEASED for a draft. 409 BRACKET_ROUND_NOT_FINISHED while a match of the round before has no result; 409 BRACKET_ROUND_ALREADY_PLAYED once a match of the round has started or has a period score. 422 BRACKET_INVALID, naming every problem, when a match is left out or set twice, a team is not one left in the round or plays twice, a team leaves its region, or a bye or linked winner is moved. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only.
+         * @description Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Places both sides of every match of the round, all or none; it can be set again until the round starts. 422 BRACKET_NOT_RESEEDED when the event's league does not reseed or the round is not one placed by seed. 409 SPORT_EVENT_NOT_RELEASED for a draft. 409 BRACKET_ROUND_NOT_FINISHED while a match of the round before has no result; 409 BRACKET_ROUND_ALREADY_PLAYED once a match of the round has started or has a period score. 422 BRACKET_INVALID, naming every problem, when a match is left out or set twice, a team is not one left in the round or plays twice, a team leaves its region, or a bye or linked winner is moved. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["setEventRoundMatchups"];
         post?: never;
@@ -3004,7 +3004,7 @@ export interface paths {
         };
         /**
          * List every sport league with its health, issues and season
-         * @description The root admin's Sports page (#1847): every sport league, on or off, never paged, by sport (most popular first) then name. Each row carries its provider, sync health from the latest run of each of its syncs, its issues (failed syncs, draft events held by the automatic release), its season, its next event and its event count. No contest counts. Read from a fixed number of grouped queries, however many leagues. Root admin only.
+         * @description The root admin's Sports page (#1847): every sport league, on or off, never paged, by sport (most popular first) then name. Each row carries its provider, sync health from the latest run of each of its syncs, its issues (failed syncs, draft events held by the automatic release), its season, its next event and its event count. No contest counts. Read from a fixed number of grouped queries, however many leagues. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listSportLeagueOverviews"];
         put?: never;
@@ -3028,14 +3028,14 @@ export interface paths {
         post?: never;
         /**
          * Delete a sport league
-         * @description Deletes a sport league nothing uses any more and takes it out of every league's muted sport leagues. 409 SPORT_LEAGUE_IN_USE, naming what still uses it, while it has an event in any year, a contest setup, an event page offer, a league's cup or a participant: delete its events first; the others are reference data or league history, and the sport league stays. Root admin only.
+         * @description Deletes a sport league nothing uses any more and takes it out of every league's muted sport leagues. 409 SPORT_LEAGUE_IN_USE, naming what still uses it, while it has an event in any year, a contest setup, an event page offer, a league's cup or a participant: delete its events first; the others are reference data or league history, and the sport league stays. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         delete: operations["deleteSportLeague"];
         options?: never;
         head?: never;
         /**
          * Update a sport league
-         * @description The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running, 409 PROVIDER_SWITCH_NOT_READY when it switches a synced league to another provider league before the newest re-map of the league onto it has finished, or while the league has an open ERROR finding (#2032). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only.
+         * @description The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running, 409 PROVIDER_SWITCH_NOT_READY when it switches a synced league to another provider league before the newest re-map of the league onto it has finished, or while the league has an open ERROR finding (#2032). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["updateSportLeague"];
         trace?: never;
@@ -3051,7 +3051,7 @@ export interface paths {
         put?: never;
         /**
          * Add a test slot to the current Season
-         * @description A labelled test slot of one of the league's slot definitions, in its current Season (QA only, #2004): the sync never reads or writes it, and a test event is made on it (createEvent). It copies the definition's series format and pairing, and its dates are the test event's. 404 SPORT_LEAGUE_NOT_FOUND, SLOT_DEFINITION_NOT_FOUND; 422 SPORT_LEAGUE_HAS_NO_SEASON, TEST_SLOT_ENDS_BEFORE_START, SLOT_COMPETITION_NOT_IN_SEASON when the current Season lacks the competition of the definition; 409 TEST_SLOT_LABEL_TAKEN. Root admin only.
+         * @description A labelled test slot of one of the league's slot definitions, in its current Season (QA only, #2004): the sync never reads or writes it, and a test event is made on it (createEvent). It copies the definition's series format and pairing, and its dates are the test event's. 404 SPORT_LEAGUE_NOT_FOUND, SLOT_DEFINITION_NOT_FOUND; 422 SPORT_LEAGUE_HAS_NO_SEASON, TEST_SLOT_ENDS_BEFORE_START, SLOT_COMPETITION_NOT_IN_SEASON when the current Season lacks the competition of the definition; 409 TEST_SLOT_LABEL_TAKEN. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["createTestSlot"];
         delete?: never;
@@ -3072,7 +3072,7 @@ export interface paths {
         post?: never;
         /**
          * Remove a test slot
-         * @description Removes a test slot (QA only, #2075), all or nothing: the test event on it, the slot, and each test participant on that event's field that no other field holds; no other participant of the league. How a browser journey cleans up after itself. 404 SEASON_SLOT_NOT_FOUND for a slot that is not the league's; 422 SEASON_SLOT_NOT_TEST for a slot the sync keeps; 409 EVENT_HAS_CONTESTS while a contest covers its event. Root admin only.
+         * @description Removes a test slot (QA only, #2075), all or nothing: the test event on it, the slot, and each test participant on that event's field that no other field holds; no other participant of the league. How a browser journey cleans up after itself. 404 SEASON_SLOT_NOT_FOUND for a slot that is not the league's; 422 SEASON_SLOT_NOT_TEST for a slot the sync keeps; 409 EVENT_HAS_CONTESTS while a contest covers its event. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         delete: operations["deleteTestSlot"];
         options?: never;
@@ -3089,7 +3089,7 @@ export interface paths {
         };
         /**
          * List a sport league's syncs with their health, latest run and what drives them
-         * @description The League page's Syncs card (#1865): one row per sync kind (event list, fields, live scores and results), always all three. Health follows the Sports page's rule from that sync's latest run; live scores follow the webhook while the provider's webhooks are on, and every other sync runs on the one ingestion schedule. Root admin only.
+         * @description The League page's Syncs card (#1865): one row per sync kind (event list, fields, live scores and results), always all three. Health follows the Sports page's rule from that sync's latest run; live scores follow the webhook while the provider's webhooks are on, and every other sync runs on the one ingestion schedule. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listSportLeagueSyncs"];
         put?: never;
@@ -3109,7 +3109,7 @@ export interface paths {
         };
         /**
          * List the provider leagues a sport league may sync from
-         * @description The sport league settings' provider choices (#2064): every provider league that plays the league's sport and that, with its provider, is switched on and running, each with its provider's name, by provider then league name. The same rule as the sync provider write's 422 PROVIDER_SPORT_MISMATCH and PROVIDER_NOT_FOUND, so the list never offers one the write refuses. 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league. Root admin only.
+         * @description The sport league settings' provider choices (#2064): every provider league that plays the league's sport and that, with its provider, is switched on and running, each with its provider's name, by provider then league name. The same rule as the sync provider write's 422 PROVIDER_SPORT_MISMATCH and PROVIDER_NOT_FOUND, so the list never offers one the write refuses. 404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listSyncableProviderLeagues"];
         put?: never;
@@ -3129,7 +3129,7 @@ export interface paths {
         };
         /**
          * List a sport league's positions with their provider codes
-         * @description The League page's Structure tab (#2001): every playing position of the sport league, by display order, never paged, with whether its players can be picked into a field and each provider's codes for it. Set by migration; read-only. Read in a fixed number of queries. Root admin only.
+         * @description The League page's Structure tab (#2001): every playing position of the sport league, by display order, never paged, with whether its players can be picked into a field and each provider's codes for it. Set by migration; read-only. Read in a fixed number of queries. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listSportLeaguePositions"];
         put?: never;
@@ -3149,7 +3149,7 @@ export interface paths {
         };
         /**
          * List a sport league's conferences and divisions with their provider codes
-         * @description The League page's Structure tab (#2052): every conference of the sport league, by display order, never paged, each with its divisions and each provider's codes for both. Set by migration; read-only. Which conference a team is in is kept per Season by the events sync. Read in a fixed number of queries. Root admin only.
+         * @description The League page's Structure tab (#2052): every conference of the sport league, by display order, never paged, each with its divisions and each provider's codes for both. Set by migration; read-only. Which conference a team is in is kept per Season by the events sync. Read in a fixed number of queries. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listSportLeagueConferences"];
         put?: never;
@@ -3169,7 +3169,7 @@ export interface paths {
         };
         /**
          * Get a sport league's phases, competitions and slot definitions with their provider mappings
-         * @description The League page's Structure tab (#2002): the sport league's timeless phases, in the order a Season plays them, each with its competitions in order (#2153) and each competition's slot definitions in play order with their provider mappings. Set by migration, so there is no write. Read from a fixed number of queries, however many slots. Root admin only.
+         * @description The League page's Structure tab (#2002): the sport league's timeless phases, in the order a Season plays them, each with its competitions in order (#2153) and each competition's slot definitions in play order with their provider mappings. Set by migration, so there is no write. Read from a fixed number of queries, however many slots. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["getSportLeagueStructure"];
         put?: never;
@@ -3209,7 +3209,7 @@ export interface paths {
         };
         /**
          * List every event of a sport league with its release, field, issues and last sync
-         * @description The League page's Events grid (#1865): every event of the sport league, every year, never paged, by start. Each carries its release mode and date, its latest automatic release check, its field size, its own issues (SYNC, RELEASE) and when a sync last ran on it. Read from a fixed number of grouped queries, however many events. Root admin only.
+         * @description The League page's Events grid (#1865): every event of the sport league, every year, never paged, by start. Each carries its release mode and date, its latest automatic release check, its field size, its own issues (SYNC, RELEASE) and when a sync last ran on it. Read from a fixed number of grouped queries, however many events. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listSportLeagueEventOverviews"];
         put?: never;
@@ -3229,7 +3229,7 @@ export interface paths {
         };
         /**
          * List every participant of a sport league with its feed id and who added it
-         * @description The League page's Participants grid (#1865): every participant of the sport league, never paged, by name, with its provider's feed id, when a sync last saw it in the feed, and whether the feed or a root admin added it. Read in a fixed number of queries. Root admin only.
+         * @description The League page's Participants grid (#1865): every participant of the sport league, never paged, by name, with its provider's feed id, when a sync last saw it in the feed, and whether the feed or a root admin added it. Read in a fixed number of queries. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listSportLeagueParticipantOverviews"];
         put?: never;
@@ -3275,7 +3275,7 @@ export interface paths {
         head?: never;
         /**
          * Re-rank a sport league's participants
-         * @description Root admin only. All or none; every participant named must be the sport league's.
+         * @description Root admin only. All or none; every participant named must be the sport league's. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["updateSportLeagueParticipantRankings"];
         trace?: never;
@@ -3289,13 +3289,13 @@ export interface paths {
         };
         /**
          * List tier profiles
-         * @description Every tier profile, by name, each with how many sport leagues name it. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         * @description Every tier profile, by name, each with how many sport leagues name it. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listPlatformTierProfiles"];
         put?: never;
         /**
          * Create a tier profile
-         * @description 409 PLATFORM_TIER_PROFILE_CODE_TAKEN or PLATFORM_TIER_PROFILE_NAME_TAKEN when another tier profile has the code or the name; 422 PLATFORM_TIER_PROFILE_INVALID when lastTierMax is not set exactly for a CAPPED last tier. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         * @description 409 PLATFORM_TIER_PROFILE_CODE_TAKEN or PLATFORM_TIER_PROFILE_NAME_TAKEN when another tier profile has the code or the name; 422 PLATFORM_TIER_PROFILE_INVALID when lastTierMax is not set exactly for a CAPPED last tier. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["createPlatformTierProfile"];
         delete?: never;
@@ -3313,14 +3313,14 @@ export interface paths {
         };
         /**
          * Get a tier profile
-         * @description 404 PLATFORM_TIER_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         * @description 404 PLATFORM_TIER_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["getPlatformTierProfile"];
         put?: never;
         post?: never;
         /**
          * Delete a tier profile
-         * @description 409 PLATFORM_TIER_PROFILE_IN_USE while any sport league names it: point those leagues at another profile first. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         * @description 409 PLATFORM_TIER_PROFILE_IN_USE while any sport league names it: point those leagues at another profile first. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         delete: operations["deletePlatformTierProfile"];
         options?: never;
@@ -3337,13 +3337,13 @@ export interface paths {
         };
         /**
          * List pricing profiles
-         * @description Every pricing profile, by name, each with how many sport leagues name it. The price dialog on an event's Tiers page offers them. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         * @description Every pricing profile, by name, each with how many sport leagues name it. The price dialog on an event's Tiers page offers them. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listPlatformPricingProfiles"];
         put?: never;
         /**
          * Create a pricing profile
-         * @description 409 PLATFORM_PRICING_PROFILE_CODE_TAKEN or PLATFORM_PRICING_PROFILE_NAME_TAKEN when another pricing profile has the code or the name; 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other (a floor share above the top share, or a unit larger than the worst price). Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         * @description 409 PLATFORM_PRICING_PROFILE_CODE_TAKEN or PLATFORM_PRICING_PROFILE_NAME_TAKEN when another pricing profile has the code or the name; 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other (a floor share above the top share, or a unit larger than the worst price). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["createPlatformPricingProfile"];
         delete?: never;
@@ -3361,14 +3361,14 @@ export interface paths {
         };
         /**
          * Get a pricing profile
-         * @description 404 PLATFORM_PRICING_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         * @description 404 PLATFORM_PRICING_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["getPlatformPricingProfile"];
         put?: never;
         post?: never;
         /**
          * Delete a pricing profile
-         * @description 409 PLATFORM_PRICING_PROFILE_IN_USE while any sport league names it: point those leagues at another profile first. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         * @description 409 PLATFORM_PRICING_PROFILE_IN_USE while any sport league names it: point those leagues at another profile first. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND for an unknown profile. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         delete: operations["deletePlatformPricingProfile"];
         options?: never;
@@ -3385,7 +3385,7 @@ export interface paths {
         };
         /**
          * List scoring profiles
-         * @description Every scoring profile, by code, each with the stats it weighs and how many sport leagues name it. A migration seeds them; the app does not edit them. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         * @description Every scoring profile, by code, each with the stats it weighs and how many sport leagues name it. A migration seeds them; the app does not edit them. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listPlatformScoringProfiles"];
         put?: never;
@@ -3405,7 +3405,7 @@ export interface paths {
         };
         /**
          * List rating profiles
-         * @description Every rating profile, by code, each with its numbers and how many sport leagues name it. A migration seeds them and nothing edits them. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         * @description Every rating profile, by code, each with its numbers and how many sport leagues name it. A migration seeds them and nothing edits them. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listPlatformRatingProfiles"];
         put?: never;
@@ -3425,7 +3425,7 @@ export interface paths {
         };
         /**
          * List points profiles
-         * @description Every platform points profile, by code, each with its places and the points every place after them earns. A league's own custom points are left out. A migration seeds them and nothing edits them; a commissioner picks one in the league's championship settings. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         * @description Every platform points profile, by code, each with its places and the points every place after them earns. A league's own custom points are left out. A migration seeds them and nothing edits them; a commissioner picks one in the league's championship settings. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listPlatformPointsProfiles"];
         put?: never;
@@ -3445,7 +3445,7 @@ export interface paths {
         };
         /**
          * List platform championship profiles
-         * @description Every championship profile, by code, with which finishes it counts. A migration seeds them and nothing edits them; a commissioner picks one in the league's championship settings. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.
+         * @description Every championship profile, by code, with which finishes it counts. A migration seeds them and nothing edits them; a commissioner picks one in the league's championship settings. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listPlatformChampionshipProfiles"];
         put?: never;
@@ -3526,13 +3526,13 @@ export interface paths {
         };
         /**
          * List participants
-         * @description The participant catalog, narrowed by text and filters and never paged. `sportLeagueId` or a `q` of at least 3 characters is required, so the list never reads every sport league's catalog: 400 SEARCH_TERM_REQUIRED otherwise. It includes test participants (#2096), which no roster lists: the test-data loader finds its earlier ones here by name. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise): a league reads an event's field by the event, never the catalog (#1348).
+         * @description The participant catalog, narrowed by text and filters and never paged. `sportLeagueId` or a `q` of at least 3 characters is required, so the list never reads every sport league's catalog: 400 SEARCH_TERM_REQUIRED otherwise. It includes test participants (#2096), which no roster lists: the test-data loader finds its earlier ones here by name. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise): a league reads an event's field by the event, never the catalog (#1348). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listParticipants"];
         put?: never;
         /**
          * Create a participant
-         * @description Creates a participant of a sport league. A provider-synced league takes one with its sync provider's feed id, written with its provider mapping in one transaction, or a test participant (isTestData) for a test event's field; anything else is 409 PARTICIPANT_FEED_ID_REQUIRED, since the sync would make a second participant beside an unmapped one. A league with no feed takes one without a feed id. 404 SPORT_LEAGUE_NOT_FOUND; 409 PARTICIPANT_FEED_ID_TAKEN; 422 TEST_PARTICIPANT_FEED_ID for a test participant given a feed id, SPORT_LEAGUE_NOT_SYNCED for a feed id in a league with no feed. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise).
+         * @description Creates a participant of a sport league. A provider-synced league takes one with its sync provider's feed id, written with its provider mapping in one transaction, or a test participant (isTestData) for a test event's field; anything else is 409 PARTICIPANT_FEED_ID_REQUIRED, since the sync would make a second participant beside an unmapped one. A league with no feed takes one without a feed id. 404 SPORT_LEAGUE_NOT_FOUND; 409 PARTICIPANT_FEED_ID_TAKEN; 422 TEST_PARTICIPANT_FEED_ID for a test participant given a feed id, SPORT_LEAGUE_NOT_SYNCED for a feed id in a league with no feed. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["createParticipant"];
         delete?: never;
@@ -3550,7 +3550,7 @@ export interface paths {
         };
         /**
          * List a provider's identities for a sport league's participants
-         * @description Every identity one provider has for the participants of one sport league, by external id, never paged: how the Load test data run finds the participant a test player's feed id already belongs to in that league, so it never makes a second one beside the sync's (#1853). Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise).
+         * @description Every identity one provider has for the participants of one sport league, by external id, never paged: how the Load test data run finds the participant a test player's feed id already belongs to in that league, so it never makes a second one beside the sync's (#1853). Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listSportLeagueProviderMappings"];
         put?: never;
@@ -3577,14 +3577,14 @@ export interface paths {
         post?: never;
         /**
          * Delete a participant
-         * @description Deletes a participant no event field holds, with their provider identities. 409 PARTICIPANT_IN_USE while any event's field, in any year, has them: remove them from the field, or delete the event, first. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise).
+         * @description Deletes a participant no event field holds, with their provider identities. 409 PARTICIPANT_IN_USE while any event's field, in any year, has them: remove them from the field, or delete the event, first. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         delete: operations["deleteParticipant"];
         options?: never;
         head?: never;
         /**
          * Update a participant
-         * @description Updates mutable participant fields such as display metadata and identifiers. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise).
+         * @description Updates mutable participant fields such as display metadata and identifiers. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["updateParticipant"];
         trace?: never;
@@ -3598,13 +3598,13 @@ export interface paths {
         };
         /**
          * List a participant's provider identities
-         * @description How each provider knows the participant — the identities synced data is matched by. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise).
+         * @description How each provider knows the participant — the identities synced data is matched by. Root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED otherwise). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listParticipantProviderMappings"];
         put?: never;
         /**
          * Bind a provider identity to a participant
-         * @description How a competitor the provider could not match (listUnmappedProviderParticipants) gets their synced data: binds the provider's identifier to this participant with MANUAL confidence. An identity already bound to another participant moves here. 422 TEST_PARTICIPANT_FEED_ID for a test participant, which never has one. Root admin only.
+         * @description How a competitor the provider could not match (listUnmappedProviderParticipants) gets their synced data: binds the provider's identifier to this participant with MANUAL confidence. An identity already bound to another participant moves here. 422 TEST_PARTICIPANT_FEED_ID for a test participant, which never has one. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["bindParticipantProviderMapping"];
         delete?: never;
@@ -3622,7 +3622,7 @@ export interface paths {
         };
         /**
          * List settings groups
-         * @description Returns every settings group with its value in use, its defaults, whether the value is stored or the defaults, and who last saved it.
+         * @description Returns every settings group with its value in use, its defaults, whether the value is stored or the defaults, and who last saved it. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listSettingsGroups"];
         put?: never;
@@ -3642,12 +3642,12 @@ export interface paths {
         };
         /**
          * Get one settings group
-         * @description Returns one settings group by key.
+         * @description Returns one settings group by key. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["getSettingsGroup"];
         /**
          * Save a settings group
-         * @description Stores a whole new value for one settings group and records the change. Every core-api task uses it within 30 seconds. Refused with 409 SETTINGS_CONFLICT when `expectedUpdatedAt` is no longer the stored version, and with 400 when the value is invalid or `key` does not match the path.
+         * @description Stores a whole new value for one settings group and records the change. Every core-api task uses it within 30 seconds. Refused with 409 SETTINGS_CONFLICT when `expectedUpdatedAt` is no longer the stored version, and with 400 when the value is invalid or `key` does not match the path. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["updateSettingsGroup"];
         post?: never;
@@ -3668,7 +3668,7 @@ export interface paths {
         put?: never;
         /**
          * Reset a settings group to its defaults
-         * @description Stores the group's defaults as its value and records the change.
+         * @description Stores the group's defaults as its value and records the change. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["resetSettingsGroup"];
         delete?: never;
@@ -3686,7 +3686,7 @@ export interface paths {
         };
         /**
          * List recent changes to a settings group
-         * @description Returns the group's most recent saved changes, newest first, with who made each.
+         * @description Returns the group's most recent saved changes, newest first, with who made each. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listSettingsGroupHistory"];
         put?: never;
@@ -3706,12 +3706,12 @@ export interface paths {
         };
         /**
          * Get ingestion schedule configuration
-         * @description Returns the global ingestion scheduling configuration used by operational jobs and root-admin system configuration tools, with whether each sync kind runs and whether it has a switch.
+         * @description Returns the global ingestion scheduling configuration used by operational jobs and root-admin system configuration tools, with whether each sync kind runs and whether it has a switch. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["getIngestionSchedule"];
         /**
          * Update ingestion schedule configuration
-         * @description Updates the global feed-aware ingestion scheduling configuration for provider health checks and lifecycle-driven sync cadence.
+         * @description Updates the global feed-aware ingestion scheduling configuration for provider health checks and lifecycle-driven sync cadence. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["updateIngestionSchedule"];
         post?: never;
@@ -3732,7 +3732,7 @@ export interface paths {
         put?: never;
         /**
          * Reset ingestion schedule to defaults
-         * @description Resets ingestion scheduling back to the platform defaults.
+         * @description Resets ingestion scheduling back to the platform defaults. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["resetIngestionSchedule"];
         delete?: never;
@@ -3752,7 +3752,7 @@ export interface paths {
         put?: never;
         /**
          * Send a test email
-         * @description Root admin only. Sends one fixed test email to `to` the way every system email goes: it obeys "Send system email" and "Only send to", skips a suppressed address, and goes through the outbox and the configured provider. Waits for the sender's first try and returns where the email stands: SENT, SKIPPED with the reason, or QUEUED with the provider's error when that try failed and a retry is due.
+         * @description Root admin only. Sends one fixed test email to `to` the way every system email goes: it obeys "Send system email" and "Only send to", skips a suppressed address, and goes through the outbox and the configured provider. Waits for the sender's first try and returns where the email stands: SENT, SKIPPED with the reason, or QUEUED with the provider's error when that try failed and a retry is due. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["sendTestEmail"];
         delete?: never;
@@ -3770,7 +3770,7 @@ export interface paths {
         };
         /**
          * List the system emails
-         * @description Every system email, one per template key, with its plan feature, its On/Off status, how many were sent in the last 30 days, and when the last send and the newest send a preview can show went. Root admin only. More than 60 requests a minute from one address answer 429 SYSTEM_EMAIL_RATE_LIMITED.
+         * @description Every system email, one per template key, with its plan feature, its On/Off status, how many were sent in the last 30 days, and when the last send and the newest send a preview can show went. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listSystemEmails"];
         put?: never;
@@ -3790,7 +3790,7 @@ export interface paths {
         };
         /**
          * Get a system email's latest send
-         * @description The newest send of the email whose subject and HTML the outbox still keeps, exactly as it went, with its recipient masked. Root admin only. 404 SYSTEM_EMAIL_NOT_SENT when no send of the email in the last 30 days still keeps its content: never sent, content cleared 7 days after sending, or an email that carries a secret (a password reset) and keeps none. More than 60 requests a minute from one address answer 429 SYSTEM_EMAIL_RATE_LIMITED.
+         * @description The newest send of the email whose subject and HTML the outbox still keeps, exactly as it went, with its recipient masked. Root admin only. 404 SYSTEM_EMAIL_NOT_SENT when no send of the email in the last 30 days still keeps its content: never sent, content cleared 7 days after sending, or an email that carries a secret (a password reset) and keeps none. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["getSystemEmailLatestSend"];
         put?: never;
@@ -3812,7 +3812,7 @@ export interface paths {
         put?: never;
         /**
          * Send me a system email's latest send
-         * @description Queues a copy of the latest send (same sender, subject and HTML) to the calling root admin's own address through the outbox, a new email each press. It obeys "Send system email", the email's own switch, "Only send to" and the suppression list, and answers QUEUED or SKIPPED with the reason. Root admin only. 404 SYSTEM_EMAIL_NOT_SENT when no send of the email in the last 30 days still keeps its content: never sent, content cleared 7 days after sending, or an email that carries a secret (a password reset) and keeps none. More than 60 requests a minute from one address answer 429 SYSTEM_EMAIL_RATE_LIMITED.
+         * @description Queues a copy of the latest send (same sender, subject and HTML) to the calling root admin's own address through the outbox, a new email each press. It obeys "Send system email", the email's own switch, "Only send to" and the suppression list, and answers QUEUED or SKIPPED with the reason. Root admin only. 404 SYSTEM_EMAIL_NOT_SENT when no send of the email in the last 30 days still keeps its content: never sent, content cleared 7 days after sending, or an email that carries a secret (a password reset) and keeps none. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["sendSystemEmailLatestSendToMe"];
         delete?: never;
@@ -3830,7 +3830,7 @@ export interface paths {
         };
         /**
          * List sports-data providers with their live health and settings
-         * @description Every provider with a Provider row or running in this task, each with a live health check made for this request (none for one not running), the sports its adapter covers, how many of its events are scheduled or in progress, and its settings and leagues (#1997).
+         * @description Every provider with a Provider row or running in this task, each with a live health check made for this request (none for one not running), the sports its adapter covers, how many of its events are scheduled or in progress, and its settings and leagues (#1997). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listProviders"];
         put?: never;
@@ -3856,7 +3856,7 @@ export interface paths {
         head?: never;
         /**
          * Change a provider's settings
-         * @description The Providers page's edit (#1997); omitted fields are left alone. The base URL, rate and poll intervals are taken by every task within a minute; enabling and the leagues read take effect when the server tasks next start. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. Root admin only.
+         * @description The Providers page's edit (#1997); omitted fields are left alone. The base URL, rate and poll intervals are taken by every task within a minute; enabling and the leagues read take effect when the server tasks next start. 404 PROVIDER_NOT_FOUND when there is no such Provider row. 422 PROVIDER_WEBHOOK_SECRET_MISSING when webhooksEnabled is true while the provider's signing secret is not set in this environment. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["updateProviderSettings"];
         trace?: never;
@@ -3876,7 +3876,7 @@ export interface paths {
         head?: never;
         /**
          * Change one of a provider's leagues
-         * @description The Providers page's league edit (#1997); omitted fields are left alone. The quiet window and typical game length are taken by every task within a minute; enabling a league takes effect when the server tasks next start. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. Root admin only.
+         * @description The Providers page's league edit (#1997); omitted fields are left alone. The quiet window and typical game length are taken by every task within a minute; enabling a league takes effect when the server tasks next start. 404 PROVIDER_LEAGUE_NOT_FOUND when the provider has no such league. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["updateProviderLeague"];
         trace?: never;
@@ -3890,7 +3890,7 @@ export interface paths {
         };
         /**
          * List provider sync runs inside a time window
-         * @description The sync-run history, filtered by provider, sport and status and bounded by a submission-time window. `to` defaults to now and `from` to 6 hours before `to`; nothing pages the result. Newest submission first. Each run carries its outcome only; read one run's detailed diagnostics with getProviderSyncRun.
+         * @description The sync-run history, filtered by provider, sport and status and bounded by a submission-time window. `to` defaults to now and `from` to 6 hours before `to`; nothing pages the result. Newest submission first. Each run carries its outcome only; read one run's detailed diagnostics with getProviderSyncRun. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listProviderSyncRuns"];
         put?: never;
@@ -3910,7 +3910,7 @@ export interface paths {
         };
         /**
          * Read one provider sync run with its detailed diagnostics
-         * @description One sync run's outcome plus its detailed diagnostics: the rows the sync changed, the ingestion job record, and the raw provider payload. The diagnostics are null before the run starts and once they are cleared, 30 days after submission; the run itself is kept a year. 404 when there is no such run.
+         * @description One sync run's outcome plus its detailed diagnostics: the rows the sync changed, the ingestion job record, and the raw provider payload. The diagnostics are null before the run starts and once they are cleared, 30 days after submission; the run itself is kept a year. 404 when there is no such run. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["getProviderSyncRun"];
         put?: never;
@@ -3932,7 +3932,7 @@ export interface paths {
         put?: never;
         /**
          * Sync an event now
-         * @description Queues one sync run per requested event-level feed for the event, read from its sport league's provider by the id the events sync gave it, and answers at once (202); the runs execute in a background job. 404 EVENT_NOT_FOUND, or SPORT_PROVIDER_NOT_FOUND when that provider is not running here; 409 EVENT_NOT_LINKED for a test event, which no provider syncs; 422 EVENT_SYNC_KIND_UNAVAILABLE for a kind outside the event's syncKinds (#2238).
+         * @description Queues one sync run per requested event-level feed for the event, read from its sport league's provider by the id the events sync gave it, and answers at once (202); the runs execute in a background job. 404 EVENT_NOT_FOUND, or SPORT_PROVIDER_NOT_FOUND when that provider is not running here; 409 EVENT_NOT_LINKED for a test event, which no provider syncs; 422 EVENT_SYNC_KIND_UNAVAILABLE for a kind outside the event's syncKinds (#2238). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["submitEventSync"];
         delete?: never;
@@ -3952,7 +3952,7 @@ export interface paths {
         put?: never;
         /**
          * Sync a sport league's events now
-         * @description Queues the sport league's events sync as a background job, the same job its schedule queues every six hours, and answers it at once (202): the provider's events for each Season it reads (the named one, or the current Season and every later one), asked for by the provider's own id for the Season, become its events in that Season, and the ones already linked take the provider's name, venue and dates. The job records an EVENTS sync run with what it created, updated and skipped; follow it on Activity. When the league's sync is already waiting to run, answers that job. 404 SPORT_LEAGUE_NOT_FOUND, or SPORT_LEAGUE_SEASON_NOT_FOUND for a Season that is not the league's; 422 SPORT_LEAGUE_NOT_SYNCED when no provider syncs the league's events, SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the named Season.
+         * @description Queues the sport league's events sync as a background job, the same job its schedule queues every six hours, and answers it at once (202): the provider's events for each Season it reads (the named one, or the current Season and every later one), asked for by the provider's own id for the Season, become its events in that Season, and the ones already linked take the provider's name, venue and dates. The job records an EVENTS sync run with what it created, updated and skipped; follow it on Activity. When the league's sync is already waiting to run, answers that job. 404 SPORT_LEAGUE_NOT_FOUND, or SPORT_LEAGUE_SEASON_NOT_FOUND for a Season that is not the league's; 422 SPORT_LEAGUE_NOT_SYNCED when no provider syncs the league's events, SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the named Season. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["syncLeagueEvents"];
         delete?: never;
@@ -3972,7 +3972,7 @@ export interface paths {
         put?: never;
         /**
          * Re-map a sport league onto another provider league
-         * @description Queues the sport league's re-map onto another provider league it is mapped to (#2032), as a background job, and answers it at once (202). The job checks the data rows the new provider league must have, matches the league's Games by their two teams and day, its players by the id the new provider states for them at the current one, and the games root admins confirmed on slots, and writes each match for the new provider league. What it cannot match is a finding: an ERROR the provider switch waits on, or a WARNING on a new-provider player for "map to". Run it again after fixing; each run resolves what it no longer finds. When the same re-map is already waiting to run, answers that job. 404 SPORT_LEAGUE_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; 422 PROVIDER_REMAP_NOT_A_SWITCH when the league syncs from no provider league, or from that one.
+         * @description Queues the sport league's re-map onto another provider league it is mapped to (#2032), as a background job, and answers it at once (202). The job checks the data rows the new provider league must have, matches the league's Games by their two teams and day, its players by the id the new provider states for them at the current one, and the games root admins confirmed on slots, and writes each match for the new provider league. What it cannot match is a finding: an ERROR the provider switch waits on, or a WARNING on a new-provider player for "map to". Run it again after fixing; each run resolves what it no longer finds. When the same re-map is already waiting to run, answers that job. 404 SPORT_LEAGUE_NOT_FOUND, or PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; 422 PROVIDER_REMAP_NOT_A_SWITCH when the league syncs from no provider league, or from that one. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["queueProviderRemap"];
         delete?: never;
@@ -3990,7 +3990,7 @@ export interface paths {
         };
         /**
          * List sync findings
-         * @description Every sync finding kept, most recently seen first, each with its sport league, event, Provider and the actions it offers now (#1999). Nothing pages it: a resolved finding is deleted 90 days after it was resolved; open and waived ones are kept. More than 60 requests a minute from one address answer 429 SYNC_FINDINGS_RATE_LIMITED.
+         * @description Every sync finding kept, most recently seen first, each with its sport league, event, Provider and the actions it offers now (#1999). Nothing pages it: a resolved finding is deleted 90 days after it was resolved; open and waived ones are kept. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listProviderSyncFindings"];
         put?: never;
@@ -4010,7 +4010,7 @@ export interface paths {
         };
         /**
          * Get a sync finding
-         * @description One sync finding, as the Findings list has it. 404 SYNC_FINDING_NOT_FOUND. More than 60 requests a minute from one address answer 429 SYNC_FINDINGS_RATE_LIMITED.
+         * @description One sync finding, as the Findings list has it. 404 SYNC_FINDING_NOT_FOUND. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["getProviderSyncFinding"];
         put?: never;
@@ -4032,7 +4032,7 @@ export interface paths {
         put?: never;
         /**
          * Resolve, waive or reopen a sync finding
-         * @description Takes one of the finding's offered actions: RESOLVE, WAIVE with a note, or REOPEN (#1999). 404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now. 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED for WAIVE with no note. More than 60 requests a minute from one address answer 429 SYNC_FINDINGS_RATE_LIMITED.
+         * @description Takes one of the finding's offered actions: RESOLVE, WAIVE with a note, or REOPEN (#1999). 404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now. 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED for WAIVE with no note. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["changeProviderSyncFindingStatus"];
         delete?: never;
@@ -4052,7 +4052,7 @@ export interface paths {
         put?: never;
         /**
          * Map an unmapped participant finding to a participant
-         * @description An OPEN UNMAPPED_PARTICIPANT finding's fix (#1999): maps the feed's participant id (providerValue) from its Provider to a participant of its sport league, as bindParticipantProviderMapping does, and resolves the finding. 404 SYNC_FINDING_NOT_FOUND or PARTICIPANT_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer MAP_PARTICIPANT now. 422 SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE for a participant of another league. More than 60 requests a minute from one address answer 429 SYNC_FINDINGS_RATE_LIMITED.
+         * @description An OPEN UNMAPPED_PARTICIPANT finding's fix (#1999): maps the feed's participant id (providerValue) from its Provider to a participant of its sport league, as bindParticipantProviderMapping does, and resolves the finding. 404 SYNC_FINDING_NOT_FOUND or PARTICIPANT_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer MAP_PARTICIPANT now. 422 SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE for a participant of another league. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["mapProviderSyncFindingParticipant"];
         delete?: never;
@@ -4070,7 +4070,7 @@ export interface paths {
         };
         /**
          * List the slots a tournament name finding can be linked to
-         * @description What an OPEN SLOT_NAME_UNMATCHED finding's "link to existing" offers (#2011): every slot definition its sport league matches tournaments to by name through its mapping to the finding's Provider, by key, each with the names that already place a tournament on it. Read in a fixed number of queries. 404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer LINK_SLOT now. More than 60 requests a minute from one address answer 429 SYNC_FINDINGS_RATE_LIMITED.
+         * @description What an OPEN SLOT_NAME_UNMATCHED finding's "link to existing" offers (#2011): every slot definition its sport league matches tournaments to by name through its mapping to the finding's Provider, by key, each with the names that already place a tournament on it. Read in a fixed number of queries. 404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer LINK_SLOT now. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listProviderSyncFindingSlotChoices"];
         put?: never;
@@ -4092,7 +4092,7 @@ export interface paths {
         put?: never;
         /**
          * Re-run a sport league's player ratings from a finding
-         * @description An OPEN PLAYER_RATING_HISTORY_MISSING finding's fix (#2028): queues its sport league's rating job, one waiting at a time, and answers the finding as it is. The finding stays OPEN until a rating run finds the team's history. 404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer RERUN_RATINGS now. More than 60 requests a minute from one address answer 429 SYNC_FINDINGS_RATE_LIMITED.
+         * @description An OPEN PLAYER_RATING_HISTORY_MISSING finding's fix (#2028): queues its sport league's rating job, one waiting at a time, and answers the finding as it is. The finding stays OPEN until a rating run finds the team's history. 404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer RERUN_RATINGS now. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["rerunProviderSyncFindingRatings"];
         delete?: never;
@@ -4112,7 +4112,7 @@ export interface paths {
         put?: never;
         /**
          * Link a tournament name finding to an existing slot
-         * @description An OPEN SLOT_NAME_UNMATCHED finding's fix, "link to existing" (#2011): adds the tournament's normalized name (providerValue) as a NAME_PATTERN mapping of the chosen slot definition and resolves the finding; the next events sync links the tournament there. There is no "create new": slot definitions are set by migration. 404 SYNC_FINDING_NOT_FOUND, or SLOT_DEFINITION_NOT_FOUND for a slot listProviderSyncFindingSlotChoices does not offer. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer LINK_SLOT now, or SLOT_NAME_PATTERN_TAKEN when the name already places a tournament. More than 60 requests a minute from one address answer 429 SYNC_FINDINGS_RATE_LIMITED.
+         * @description An OPEN SLOT_NAME_UNMATCHED finding's fix, "link to existing" (#2011): adds the tournament's normalized name (providerValue) as a NAME_PATTERN mapping of the chosen slot definition and resolves the finding; the next events sync links the tournament there. There is no "create new": slot definitions are set by migration. 404 SYNC_FINDING_NOT_FOUND, or SLOT_DEFINITION_NOT_FOUND for a slot listProviderSyncFindingSlotChoices does not offer. 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer LINK_SLOT now, or SLOT_NAME_PATTERN_TAKEN when the name already places a tournament. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["linkProviderSyncFindingSlot"];
         delete?: never;
@@ -4130,7 +4130,7 @@ export interface paths {
         };
         /**
          * List background jobs for the Activity grid
-         * @description Every background job queued inside a window (syncs, emails, settlements, releases and the rest), filtered by kind, status, sport league and event, newest first. Nothing pages the result; the filters narrow it. `to` defaults to now; `from` to 24 hours before it, or to 30 days before it (every job kept) when a sportLeagueId or sportEventId narrows the read. A `from` after `to` answers 400 ACTIVITY_WINDOW_INVALID; more than 60 reads a minute from one address answer 429 ACTIVITY_RATE_LIMITED. A league's activity is its own jobs and the jobs on any of its events. Each sync job names the sync runs it ran; read one with getProviderSyncRun.
+         * @description Every background job queued inside a window (syncs, emails, settlements, releases and the rest), filtered by kind, status, sport league and event, newest first. Nothing pages the result; the filters narrow it. `to` defaults to now; `from` to 24 hours before it, or to 30 days before it (every job kept) when a sportLeagueId or sportEventId narrows the read. A `from` after `to` answers 400 ACTIVITY_WINDOW_INVALID. A league's activity is its own jobs and the jobs on any of its events. Each sync job names the sync runs it ran; read one with getProviderSyncRun. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listActivity"];
         put?: never;
@@ -4152,7 +4152,7 @@ export interface paths {
         put?: never;
         /**
          * Run a failed background job again
-         * @description Queues a FAILED job again (#2432): due now, its tries reset so it gets the runner's automatic retries once more, with its own payload, trigger and starter unchanged. Its last error stays until its next try. Every job type may be run again, as the runner already re-runs a failed try with the same payload. The job answers as its Activity row; canRetry on a row says whether this route takes it. A job that is not FAILED answers 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist 404 ACTIVITY_JOB_NOT_FOUND; more than 20 retries a minute from one address answer 429 ACTIVITY_RATE_LIMITED.
+         * @description Queues a FAILED job again (#2432): due now, its tries reset so it gets the runner's automatic retries once more, with its own payload, trigger and starter unchanged. Its last error stays until its next try. Every job type may be run again, as the runner already re-runs a failed try with the same payload. The job answers as its Activity row; canRetry on a row says whether this route takes it. A job that is not FAILED answers 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist 404 ACTIVITY_JOB_NOT_FOUND. More than 20 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["retryActivityJob"];
         delete?: never;
@@ -4170,7 +4170,7 @@ export interface paths {
         };
         /**
          * List every league for the Customers grid
-         * @description Every league on the platform, active or not, by name: never paged and never searched on the server, since the grid filters on the client. Each row carries its plan, owner (its longest-serving active commissioner), active member and open-or-live contest counts, and when its Premium preview ends. Read from four queries, however many leagues. Change the plan with updateLeaguePlan and the preview with extendLeaguePlanRenewal. Root admin only. More than 60 reads a minute from one address answer 429 CUSTOMERS_RATE_LIMITED.
+         * @description Every league on the platform, active or not, by name: never paged and never searched on the server, since the grid filters on the client. Each row carries its plan, owner (its longest-serving active commissioner), active member and open-or-live contest counts, and when its Premium preview ends. Read from four queries, however many leagues. Change the plan with updateLeaguePlan and the preview with extendLeaguePlanRenewal. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listCustomerLeagues"];
         put?: never;
@@ -4190,7 +4190,7 @@ export interface paths {
         };
         /**
          * List every user for the Customers grid
-         * @description Every user on the platform, active or not, by last then first name: never paged and never searched on the server, since the grid filters on the client. Each row carries its role, status, the leagues it is an active member of, when it joined and when it last signed in. Read from two queries, however many users. Change the name with updateUserProfile and the role with setUserRootAdmin. Root admin only. More than 60 reads a minute from one address answer 429 CUSTOMERS_RATE_LIMITED.
+         * @description Every user on the platform, active or not, by last then first name: never paged and never searched on the server, since the grid filters on the client. Each row carries its role, status, the leagues it is an active member of, when it joined and when it last signed in. Read from two queries, however many users. Change the name with updateUserProfile and the role with setUserRootAdmin. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         get: operations["listCustomerUsers"];
         put?: never;
@@ -34877,6 +34877,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     disableUser: {
@@ -35085,6 +35094,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     revokeUserSessions: {
@@ -35209,6 +35227,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -35700,6 +35727,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     extendLeaguePlanRenewal: {
@@ -35755,6 +35791,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -36623,6 +36668,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     listLeagueSquads: {
@@ -36854,6 +36908,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -39900,6 +39963,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     listEvents: {
@@ -40027,6 +40099,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     getEvent: {
@@ -40123,6 +40204,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     updateEvent: {
@@ -40194,6 +40284,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     releaseEvent: {
@@ -40254,6 +40353,15 @@ export interface operations {
             };
             /** @description SPORT_EVENT_NOT_READY: the field is not loaded, an active participant has no tier, a tier has no active participant, prices are not assigned or miss an active participant, a bracket event's bracket is incomplete, or, inside its sport league's automatic release window before its next slot to start, a slot that pairs by seed has an active participant with no seed (#2049). The rounds, provider-link and contest-setup ready checks hold only the automatic release (#1823). A late release is allowed: the event serves only its slots still to start. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -40347,6 +40455,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -40633,6 +40750,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     updateEventParticipants: {
@@ -40697,6 +40823,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -40771,6 +40906,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     removeEventParticipant: {
@@ -40821,6 +40965,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -40985,6 +41138,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     autoAssignEventSlotTiers: {
@@ -41050,6 +41212,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41129,6 +41300,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     autoAssignEventSlotPrices: {
@@ -41194,6 +41374,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41280,6 +41469,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     previewEventGolfRoundScores: {
@@ -41345,6 +41543,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41426,6 +41633,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41515,6 +41731,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     previewEventRaceResults: {
@@ -41579,6 +41804,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41666,6 +41900,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     writeEventGameBoxScore: {
@@ -41740,6 +41983,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -41876,6 +42128,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     listEventSquaresGames: {
@@ -41974,6 +42235,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     chooseEventSlotTiebreakerGame: {
@@ -42055,6 +42325,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     getSeasonSlotBracketSeats: {
@@ -42097,6 +42376,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42184,6 +42472,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     setSeasonSlotPlayInLinks: {
@@ -42264,6 +42561,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     getSeasonSeedGroups: {
@@ -42306,6 +42612,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42384,6 +42699,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     setSeasonTeams: {
@@ -42448,6 +42772,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42522,6 +42855,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     getSeasonSlotGames: {
@@ -42573,6 +42915,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42660,6 +43011,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     setSeasonSlotWindow: {
@@ -42740,6 +43100,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     setEventSlotStatus: {
@@ -42812,6 +43181,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     previewEventSlotResettle: {
@@ -42855,6 +43233,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -42914,6 +43301,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43003,6 +43399,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     recordEventMatchResult: {
@@ -43078,6 +43483,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43168,6 +43582,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     recordEventMatchPeriodScore: {
@@ -43251,6 +43674,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     cancelEventMatch: {
@@ -43320,6 +43752,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     proposeEventRoundMatchups: {
@@ -43381,6 +43822,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43462,6 +43912,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43561,6 +44020,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     getSportLeague: {
@@ -43639,6 +44107,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     updateSportLeague: {
@@ -43694,6 +44171,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43781,6 +44267,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     deleteTestSlot: {
@@ -43847,6 +44342,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     listSportLeagueSyncs: {
@@ -43889,6 +44393,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -43945,6 +44458,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     listSportLeaguePositions: {
@@ -43987,6 +44509,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44043,6 +44574,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     getSportLeagueStructure: {
@@ -44085,6 +44625,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44181,6 +44730,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     listSportLeagueParticipantOverviews: {
@@ -44223,6 +44781,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -44301,6 +44868,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45134,6 +45710,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     createParticipant: {
@@ -45194,6 +45779,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     listSportLeagueProviderMappings: {
@@ -45221,6 +45815,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45306,6 +45909,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     updateParticipant: {
@@ -45350,6 +45962,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     listParticipantProviderMappings: {
@@ -45383,6 +46004,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45452,6 +46082,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     listSettingsGroups: {
@@ -45483,6 +46122,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45533,6 +46181,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45612,6 +46269,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     resetSettingsGroup: {
@@ -45655,6 +46321,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45712,6 +46387,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     getIngestionSchedule: {
@@ -45743,6 +46427,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45792,6 +46485,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     resetIngestionSchedule: {
@@ -45823,6 +46525,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -45874,6 +46585,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46100,6 +46820,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     updateProviderSettings: {
@@ -46181,6 +46910,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     updateProviderLeague: {
@@ -46246,6 +46984,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     listProviderSyncRuns: {
@@ -46287,6 +47034,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46336,6 +47092,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -46414,6 +47179,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     syncLeagueEvents: {
@@ -46476,6 +47250,15 @@ export interface operations {
                     "application/json": components["schemas"]["ErrorEnvelope"];
                 };
             };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
         };
     };
     queueProviderRemap: {
@@ -46531,6 +47314,15 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
                 headers: {
                     [name: string]: unknown;
                 };

@@ -31,6 +31,7 @@ import { PasswordChangedNotifier } from '../auth/password-changed-notifier';
 import { EmailChangeUndoService } from '../auth/email-change-undo-service';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import type { EmailPreferencesService } from '../email/email-preferences-service';
+import { requireRootAdmin } from '../../core/root-admin-guard';
 
 export interface UsersModuleOptions extends MailModuleOptions {
   emailPreferences: EmailPreferencesService;
@@ -196,6 +197,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.post('/:userId/reset-password', {
+    onRequest: requireRootAdmin,
     schema: {
       tags: ['Users'],
       summary: "Reset another user's password",
@@ -235,6 +237,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.put('/:userId/status', {
+    onRequest: requireRootAdmin,
     schema: {
       tags: ['Users'],
       summary: "Set a user's status",
@@ -276,6 +279,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
   });
 
   fastify.post('/:userId/root-admin', {
+    onRequest: requireRootAdmin,
     schema: {
       tags: ['Users'],
       summary: 'Grant or revoke the root-admin role',

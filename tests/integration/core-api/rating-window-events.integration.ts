@@ -31,6 +31,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { recordStatements } from '../statement-log';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 
 beforeAll(() => setupIntegrationTests());
@@ -212,7 +213,9 @@ describe('the events sync\'s rating-window events', () => {
       orderBy: { scheduledDate: 'asc' },
     });
     expect(loaded).toEqual(games.map((game) => ({ scheduledDate: game.startsAt, eventSlot: { sportLeagueSeasonCompetitionSlotId: seasonSlotId }, providerMappings: [{ externalId: game.providerGameId }] })));
-    const unfilled = await new PrismaPlayerRatingRepository(getAppPrisma()).findUnfilledWeekSlots(league.id, current);
+    const { result: unfilled, statements } = await recordStatements(() => new PrismaPlayerRatingRepository(getAppPrisma()).findUnfilledWeekSlots(league.id, current));
     expect(unfilled.find((slot) => slot.seasonSlotId === seasonSlotId)?.event).toEqual({ sportEventId, hasGames: true });
+    // Whether a week has Games is read from its own slot's Games, never by counting every Game row.
+    expect(statements.map((statement) => statement.sql).filter((sql) => sql.includes('FROM "public"."sport_event_round_match_games" WHERE 1=1'))).toEqual([]);
   });
 });

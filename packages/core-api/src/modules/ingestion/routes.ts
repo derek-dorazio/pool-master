@@ -17,7 +17,7 @@ import '@poolmaster/shared/dto/ingestion.dto';
 import '@poolmaster/shared/dto/activity.dto';
 import type { LeagueEventsSyncRequest, ProviderRemapRequest } from '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { requireRootAdmin } from '../../core/root-admin-guard';
+import { restrictToRootAdmin } from '../../core/root-admin-guard';
 import type { ProviderRegistry } from './core/provider-registry';
 import type { IngestionService } from './ingestion-service';
 import type { ProviderSettingsService } from './provider-settings-service';
@@ -44,7 +44,7 @@ export interface IngestionModuleOptions {
 
 export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  fastify.addHook('onRequest', requireRootAdmin);
+  restrictToRootAdmin(fastify);
 
   const envelope = schemaRef('ErrorEnvelope');
   const errors = (...statuses: number[]) =>
