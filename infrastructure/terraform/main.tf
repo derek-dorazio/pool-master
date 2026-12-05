@@ -909,9 +909,11 @@ resource "aws_ecs_service" "core_api" {
 
   # #281 — core-api needs tens of seconds to boot Node, connect Prisma and build the
   # route tree. With the default of 0 the ALB can fail the target before it ever answers,
-  # which crash-loops like an application bug. 120 is the value set live on QA by hand
-  # during recovery; declaring it here keeps the next apply from reverting it to 0.
-  health_check_grace_period_seconds = 120
+  # which crash-loops like an application bug. 120 was set by hand during that recovery.
+  # On 2026-12-05 boot on 256 CPU took about 150 s from task start to listening, so every
+  # new task was killed just as it came up; 300 was set live on QA by hand and is declared
+  # here so the next apply keeps it.
+  health_check_grace_period_seconds = 300
 
   # #281 — without the circuit breaker, a deployment that never reaches steady state sits
   # IN_PROGRESS indefinitely and nothing escalates. With it, ECS fails the deployment and

@@ -440,6 +440,15 @@ describe('ProviderSyncFindingService league resolves by source', () => {
     expect(table.resolved).toEqual([{ kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: 'nfl', providerId: PROVIDER.id }]);
   });
 
+  it('resolves only the league\'s findings of the kind last raised before the time given, for a whole-league check that raised again what it still found', async () => {
+    const { findings, table } = service();
+    const runStartedAt = new Date('2026-12-05T00:00:00Z');
+
+    await findings.resolveOfSource(providerSourceIdOf(PROVIDER.code), { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: 'nfl', lastSeenBefore: runStartedAt });
+
+    expect(table.resolved).toEqual([{ kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: 'nfl', providerId: PROVIDER.id, lastSeenBefore: runStartedAt }]);
+  });
+
   it('resolves the Provider\'s SLOT_HAS_NO_GAMES findings but those of the Season slots still without Games, and none for a source id no Provider row has', async () => {
     const { findings, table } = service();
 
