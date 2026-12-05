@@ -1023,7 +1023,7 @@ export type BillingConfig = {
 };
 
 /**
- * Partial ingestion schedule update: only the sync kinds, states and properties it names change.
+ * Partial ingestion schedule update: only the sync kinds, states and properties it names, and the Season lead when given, change.
  */
 export type IngestionScheduleConfigPatch = {
     /**
@@ -1209,10 +1209,14 @@ export type IngestionScheduleConfigPatch = {
             };
         };
     };
+    /**
+     * How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.
+     */
+    seasonLeadDays?: number;
 };
 
 /**
- * Feed-aware ingestion scheduling configuration, one schedule for every sport league, keyed by sync kind.
+ * Feed-aware ingestion scheduling configuration, one schedule for every sport league: each sync kind's policy, and how long before a Season starts its league goes in season.
  */
 export type IngestionScheduleConfig = {
     /**
@@ -1407,6 +1411,10 @@ export type IngestionScheduleConfig = {
             };
         };
     };
+    /**
+     * How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.
+     */
+    seasonLeadDays: number;
 };
 
 /**
@@ -1459,7 +1467,7 @@ export type IngestionSyncSchedule = {
 };
 
 /**
- * The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch.
+ * The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead.
  */
 export type IngestionSchedule = {
     /**
@@ -1702,6 +1710,10 @@ export type IngestionSchedule = {
          */
         switchable: boolean;
     };
+    /**
+     * How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.
+     */
+    seasonLeadDays: number;
 };
 
 /**
@@ -23942,6 +23954,10 @@ export type SettingsGroup = {
                 };
             };
         };
+        /**
+         * How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.
+         */
+        seasonLeadDays: number;
     };
     /**
      * The value a reset would store.
@@ -24139,6 +24155,10 @@ export type SettingsGroup = {
                 };
             };
         };
+        /**
+         * How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.
+         */
+        seasonLeadDays: number;
     };
 } | {
     key: 'EMAIL_CONFIG';
@@ -25225,6 +25245,10 @@ export type SettingsGroupList = {
                     };
                 };
             };
+            /**
+             * How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.
+             */
+            seasonLeadDays: number;
         };
         /**
          * The value a reset would store.
@@ -25422,6 +25446,10 @@ export type SettingsGroupList = {
                     };
                 };
             };
+            /**
+             * How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.
+             */
+            seasonLeadDays: number;
         };
     } | {
         key: 'EMAIL_CONFIG';
@@ -26476,6 +26504,10 @@ export type SettingsGroupUpdateRequest = {
                 };
             };
         };
+        /**
+         * How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.
+         */
+        seasonLeadDays: number;
     };
     /**
      * The `updatedAt` the admin last read (null when nothing was stored). If another save has landed since, the update is refused with 409 SETTINGS_CONFLICT.
@@ -27098,6 +27130,10 @@ export type SettingsChange = {
                 };
             };
         };
+        /**
+         * How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.
+         */
+        seasonLeadDays: number;
     } | null;
     /**
      * The value the save stored.
@@ -27295,6 +27331,10 @@ export type SettingsChange = {
                 };
             };
         };
+        /**
+         * How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.
+         */
+        seasonLeadDays: number;
     };
 } | {
     key: 'EMAIL_CONFIG';
@@ -28337,6 +28377,10 @@ export type SettingsChangeList = {
                     };
                 };
             };
+            /**
+             * How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.
+             */
+            seasonLeadDays: number;
         } | null;
         /**
          * The value the save stored.
@@ -28534,6 +28578,10 @@ export type SettingsChangeList = {
                     };
                 };
             };
+            /**
+             * How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.
+             */
+            seasonLeadDays: number;
         };
     } | {
         key: 'EMAIL_CONFIG';
@@ -47938,7 +47986,7 @@ export type GetIngestionScheduleError = GetIngestionScheduleErrors[keyof GetInge
 
 export type GetIngestionScheduleResponses = {
     /**
-     * The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch.
+     * The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead.
      */
     200: IngestionSchedule;
 };
@@ -47967,7 +48015,7 @@ export type UpdateIngestionScheduleError = UpdateIngestionScheduleErrors[keyof U
 
 export type UpdateIngestionScheduleResponses = {
     /**
-     * The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch.
+     * The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead.
      */
     200: IngestionSchedule;
 };
@@ -47996,7 +48044,7 @@ export type ResetIngestionScheduleError = ResetIngestionScheduleErrors[keyof Res
 
 export type ResetIngestionScheduleResponses = {
     /**
-     * The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch.
+     * The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead.
      */
     200: IngestionSchedule;
 };

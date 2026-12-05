@@ -761,7 +761,7 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
     });
   });
 
-  it('GET a sport league\'s syncs: one row per sync kind, from the league with its sport and its sync provider (its selected mapping, provider league and provider, one read each, #1997), whether its mapping names position codes (one read, #2025), whether it offers a player-pick contest (one read, #2026), its tier profile\'s sources (two reads, #2160) and the latest run of each kind in eleven statements, however many runs (#1865)', async () => {
+  it('GET a sport league\'s syncs: one row per sync kind, from the league with its sport and its sync provider (its selected mapping one read, the provider league and provider from the rows the task holds, #1997, #2063), whether its mapping names position codes (one read, #2025), whether it offers a player-pick contest (one read, #2026), its tier profile\'s sources (two reads, #2160) and the latest run of each kind in nine statements, however many runs (#1865)', async () => {
     const prisma = getPrisma();
     const sport = await golf();
     const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `League Page Syncs ${randomUUID().slice(0, 8)}` } });
@@ -783,7 +783,7 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
         expect(syncs.map((sync) => [sync.kind, sync.health])).toEqual([['EVENTS', 'OK'], ['FIELD', 'OK'], ['SCORES', 'OK']]);
         return syncs.length;
       },
-      statements: 11,
+      statements: 9,
     });
   });
 
@@ -919,7 +919,7 @@ describe('fixed-length root admin lists cost the same statements every time', ()
     });
   });
 
-  it('GET the providers: one row per registered provider, with their events counted and dated in one grouped query each, their synced sport leagues read in one more with the provider each syncs from (its selected mapping, provider league and provider, one read each, #1997), and their rate-limited jobs counted in one grouped query, with their events read once for all of them, and their sync runs of the last hour counted in one grouped query for their health (#1999, no live provider call), without the rest of each row', async () => {
+  it('GET the providers: one row per registered provider, with their events counted and dated in one grouped query each, their synced sport leagues read in one more with the provider each syncs from (its selected mapping one read, the provider league and provider from the rows the task holds, #1997, #2063), and their rate-limited jobs counted in one grouped query, with their events read once for all of them, and their sync runs of the last hour counted in one grouped query for their health (#1999, no live provider call), without the rest of each row', async () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     await seedRateLimitedJobs();
     await expectFixedQueries({
@@ -931,9 +931,10 @@ describe('fixed-length root admin lists cost the same statements every time', ()
         expect(providers.map((summary) => [summary.providerId, summary.rateLimitedJobsLast24h])).toEqual([[provider.providerId, 3], [tennisProvider.providerId, 0]]);
         return providers.length;
       },
-      // The events' links read each event's provider ids, Season, league and its sync provider
-      // (mapping, provider league, provider): one read each for all of them (#2004).
-      statements: 16,
+      // The events' links read each event's provider ids, Season, league and its sync provider's
+      // mapping: one read each for all of them (#2004); the provider league and provider come from
+      // the rows the task holds (#2063).
+      statements: 12,
     });
   });
 });

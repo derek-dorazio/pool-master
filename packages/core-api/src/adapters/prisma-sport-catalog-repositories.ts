@@ -83,6 +83,7 @@ import { TIER_PROFILE_INCLUDE, toPlatformTierProfile } from './prisma-profile-re
 import { GAME_SIDE_RESULTS_INCLUDE, MATCH_INCLUDE, toGameSideResult, toSportEventRoundMatch } from './prisma-match-repositories';
 import { mapToParticipant } from './prisma-participant-repository';
 import { SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, syncProviderIdOf, syncProviderNameOf } from './prisma-sync-provider';
+import { catalogProviderLeague } from './provider-catalog';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
 import { COVERS_TEST_SLOT, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot, toSeasonSlot } from './season-slot-select';
@@ -100,14 +101,12 @@ type Db = PrismaClient;
 /** An active sport league whose events a provider's sync creates (ADR 0011): it has a selected provider mapping (#1997). */
 const EVENT_SYNCED_LEAGUE = { isActive: true, selectedProviderMappingId: { not: null } } satisfies Prisma.SportLeagueWhereInput;
 
-/** A sport league's selected provider mapping, with the names the screens show (#1997). */
+/**
+ * A sport league's selected provider mapping (#1997): its id and its provider league's id, whose
+ * names the screens show come from the provider rows the task holds (#2063).
+ */
 export const SELECTED_PROVIDER_MAPPING_INCLUDE = {
-  selectedProviderMapping: {
-    select: {
-      id: true,
-      providerLeague: { select: { id: true, code: true, name: true, provider: { select: { code: true, name: true } } } },
-    },
-  },
+  selectedProviderMapping: { select: { id: true, providerLeagueId: true } },
 } satisfies Prisma.SportLeagueInclude;
 
 type SportLeagueRow = Prisma.SportLeagueGetPayload<{ include: typeof SELECTED_PROVIDER_MAPPING_INCLUDE }>;
@@ -115,14 +114,15 @@ type SportLeagueRow = Prisma.SportLeagueGetPayload<{ include: typeof SELECTED_PR
 /** A sport league's selected provider mapping as the domain reads it; null when the league is not synced. */
 export function toSelectedProviderMapping(mapping: SportLeagueRow['selectedProviderMapping']): SportLeagueProviderMapping | null {
   if (mapping === null) return null;
+  const { provider, league } = catalogProviderLeague(mapping.providerLeagueId);
   return {
     id: mapping.id,
-    providerLeagueId: mapping.providerLeague.id,
-    providerLeagueCode: mapping.providerLeague.code,
-    providerLeagueName: mapping.providerLeague.name,
-    providerCode: mapping.providerLeague.provider.code,
-    providerName: mapping.providerLeague.provider.name,
-    providerId: providerSourceIdOf(mapping.providerLeague.provider.code),
+    providerLeagueId: league.id,
+    providerLeagueCode: league.code,
+    providerLeagueName: league.name,
+    providerCode: provider.code,
+    providerName: provider.name,
+    providerId: providerSourceIdOf(provider.code),
   };
 }
 

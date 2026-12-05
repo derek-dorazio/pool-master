@@ -27,8 +27,8 @@ const IngestionScheduleIntervalSchema = z.object({
 }).describe('How often a sync runs in one Season state: in minutes or in seconds, at least one.');
 
 /**
- * A sync kind's interval for each Season state (#2009): in season, while one of a league's
- * Seasons' spans holds now, and off season otherwise (`syncSeasonStateOf`).
+ * A sync kind's interval for each Season state (#2009): in season, from the schedule's Season lead
+ * before one of a league's Seasons starts until it ends, and off season otherwise (`syncSeasonStateOf`).
  */
 const IngestionSeasonIntervalsSchema = z.object({
   [SyncSeasonState.IN_SEASON]: IngestionScheduleIntervalSchema.describe('How often the sync runs for a league in season.'),
@@ -55,6 +55,15 @@ export const IngestionAlwaysOnSchedulePolicySchema = z.object({
   intervals: IngestionSeasonIntervalsSchema,
 }).describe('A sync kind\'s scheduling policy that has no switch: it always runs.');
 export type IngestionAlwaysOnSchedulePolicy = z.infer<typeof IngestionAlwaysOnSchedulePolicySchema>;
+
+/**
+ * How many days before a Season starts its league's syncs go in season (#2259): a league is in
+ * season from `startsAt` minus this lead until the Season ends (`syncSeasonStateOf`). Capped so a
+ * typo cannot keep every league in season all year.
+ */
+const SeasonLeadDaysSchema = z.number().int().min(0).max(60).describe(
+  'How many days before a Season starts its league counts as in season, so the opening slot\'s field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.',
+);
 
 const atLeastOneProperty = (value: object) => Object.keys(value).length > 0;
 const AT_LEAST_ONE_PROPERTY = { message: 'At least one scheduling property must be provided.' };
@@ -91,7 +100,8 @@ export const IngestionScheduleConfigSchema = z.object({
   [ProviderSyncKind.BOX_SCORES]: IngestionFeedSchedulePolicySchema.describe(
     'The BOX_SCORES sync: the box scores of each event with a Game a contest that picks players covers, in play, or final until the contest settles and for its provider league\'s stat correction window after, in a league offering such a contest.',
   ),
-}).describe('Feed-aware ingestion scheduling configuration, one schedule for every sport league, keyed by sync kind.');
+  seasonLeadDays: SeasonLeadDaysSchema,
+}).describe('Feed-aware ingestion scheduling configuration, one schedule for every sport league: each sync kind\'s policy, and how long before a Season starts its league goes in season.');
 export type IngestionScheduleConfig = z.infer<typeof IngestionScheduleConfigSchema>;
 
 export const IngestionScheduleConfigPatchSchema = z.object({
@@ -100,9 +110,10 @@ export const IngestionScheduleConfigPatchSchema = z.object({
   [ProviderSyncKind.SCORES]: IngestionFeedSchedulePolicyPatchSchema.optional(),
   [ProviderSyncKind.ROSTER]: IngestionAlwaysOnSchedulePolicyPatchSchema.optional(),
   [ProviderSyncKind.BOX_SCORES]: IngestionFeedSchedulePolicyPatchSchema.optional(),
+  seasonLeadDays: SeasonLeadDaysSchema.optional(),
 }).refine((value) => Object.keys(value).length > 0, {
   error: 'At least one ingestion schedule change must be provided.',
-}).describe('Partial ingestion schedule update: only the sync kinds, states and properties it names change.');
+}).describe('Partial ingestion schedule update: only the sync kinds, states and properties it names, and the Season lead when given, change.');
 export type IngestionScheduleConfigPatch = z.infer<typeof IngestionScheduleConfigPatchSchema>;
 
 export const IngestionSyncScheduleSchema = z.object({
@@ -120,7 +131,8 @@ export const IngestionScheduleSchema = z.object({
   [ProviderSyncKind.SCORES]: IngestionSyncScheduleSchema,
   [ProviderSyncKind.ROSTER]: IngestionSyncScheduleSchema,
   [ProviderSyncKind.BOX_SCORES]: IngestionSyncScheduleSchema,
-}).describe('The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch.');
+  seasonLeadDays: SeasonLeadDaysSchema,
+}).describe('The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead.');
 export type IngestionSchedule = z.infer<typeof IngestionScheduleSchema>;
 
 // --- Published contract (#192) -------------------------------------------------

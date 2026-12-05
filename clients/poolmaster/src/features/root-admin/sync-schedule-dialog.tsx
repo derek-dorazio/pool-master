@@ -1,12 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { updateIngestionSchedule, type IngestionScheduleConfigPatch, type SettingsActor } from '@/lib/api';
-import { Checkbox, DateDisplay, DetailEditModal, FormField, Input, showToast, Text } from '@/features/shared/ui';
-import { throwApiError } from '@/lib/errors';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
+import { type SettingsActor } from '@/lib/api';
+import { Checkbox, DateDisplay, DetailEditModal, FormField, Input, Text } from '@/features/shared/ui';
 import { enumLabel } from '@poolmaster/shared/display-strings';
+import { useIngestionScheduleSave } from './use-ingestion-schedule-save';
 import {
   SYNC_SEASON_STATES,
   syncScheduleFormSchema,
@@ -40,20 +38,7 @@ export function SyncScheduleDialog({
     mode: 'onChange',
   });
 
-  const saveMutation = useInvalidatingMutation({
-    mutationFn: async (patch: IngestionScheduleConfigPatch) => {
-      const response = await updateIngestionSchedule({ body: patch });
-      if (!response.data) {
-        throwApiError(response.error, 'Sync schedule update response is missing data.');
-      }
-      return response.data;
-    },
-    onSuccess: () => {
-      showToast({ title: `Saved the ${row.sync} schedule`, tone: 'success' });
-      setMode('view');
-    },
-    invalidates: [QueryKeys.rootAdmin.settings],
-  });
+  const saveMutation = useIngestionScheduleSave({ successTitle: `Saved the ${row.sync} schedule`, onSaved: () => setMode('view') });
 
   const cancelEdit = () => {
     form.reset(syncScheduleFormValues(row));
