@@ -190,18 +190,18 @@ export class AppSettingsService {
       action: 'appSettings.save.start',
       data: { key: group.key },
     }, 'Saving settings group');
-    const changed = group.followUps?.changed;
+    const followUpsOfGroup = group.followUps;
     const followUps = options.followUps;
     const result = await this.repository.save({
       configKey: group.key,
       configJson: parsed.data,
       changedById: options.changedById,
       expectedUpdatedAt: options.expectedUpdatedAt,
-      ...(changed !== undefined && followUps !== undefined && followUps.jobs.length > 0 && {
+      ...(followUpsOfGroup !== undefined && followUps !== undefined && followUps.jobs.length > 0 && {
         followUps: {
           jobs: followUps.jobs,
           // The stored value replaced, read as the group reads one: an invalid or missing one is the defaults.
-          when: (previousJson: unknown) => changed(parsed.data, this.readStored(group, previousJson) ?? entry.state.defaults as T),
+          when: (previousJson: unknown) => followUpsOfGroup.changed(parsed.data, this.readStored(group, previousJson) ?? entry.state.defaults as T),
         },
       }),
     });
