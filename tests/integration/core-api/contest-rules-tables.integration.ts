@@ -4,9 +4,10 @@
  * answers a survivor's rules with their lives and team reuse stored. No mocks.
  */
 import { expect } from '@jest/globals';
-import { ContestType, PickEmMode, SurvivorTeamReuse } from '@poolmaster/shared/domain';
+import { ContestType, PickEmMode, SurvivorTeamReuse, type ContestRules } from '@poolmaster/shared/domain';
 import { ContestConfigTemplateResponseSchema, type ContestConfigTemplateResponse } from '@poolmaster/shared/dto';
 import { cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { replaceRules } from '../../../packages/core-api/src/adapters/contest-rules-rows';
 import { newRulesConfigurationId, restoreTemplateRules, storedRulesOf, testRules } from '../../support/rules-configuration';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 
@@ -61,6 +62,35 @@ describe('the contest rules tables refuse settings their contest type does not h
 
     await expect(template(await newRulesConfigurationId(prisma, testRules(ContestType.BUDGET_PICK)), null)).rejects.toThrow(/Foreign key constraint/);
     await expect(template(await newRulesConfigurationId(prisma, testRules(ContestType.TIERED)), 0)).rejects.toThrow(/max_entries_per_squad_check/);
+  });
+});
+
+describe('replacing a rules configuration\'s settings in place (#2120)', () => {
+  it.each<[string, ContestRules]>([
+    ['tiered', { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 }],
+    ['Clutch Card', { contestType: ContestType.CLUTCH_CARD, picksPerTier: 2, countedScores: 3 }],
+    ['budget', { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 }],
+    ['random draw', { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 }],
+    ['pick\'em', { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE }],
+    ['survivor', { contestType: ContestType.SURVIVOR, lives: 2, reuseTeamsOnceAllUsed: false }],
+    ['squares', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }],
+    ['bracket', { contestType: ContestType.BRACKET }],
+  ])('stores the new %s settings in place of the old, and reads them back', async (_name, rules) => {
+    const prisma = getPrisma();
+    const rulesConfigurationId = await newRulesConfigurationId(prisma, testRules(rules.contestType));
+
+    await prisma.$transaction((tx) => replaceRules(tx, rulesConfigurationId, rules));
+
+    await expect(storedRulesOf(prisma, rulesConfigurationId)).resolves.toEqual(rules);
+  });
+
+  it('refuses rules of another contest type than the configuration\'s, leaving its settings as they were', async () => {
+    const prisma = getPrisma();
+    const rulesConfigurationId = await newRulesConfigurationId(prisma, testRules(ContestType.TIERED));
+
+    await expect(prisma.$transaction((tx) => replaceRules(tx, rulesConfigurationId, testRules(ContestType.BUDGET_PICK)))).rejects.toThrow();
+
+    await expect(storedRulesOf(prisma, rulesConfigurationId)).resolves.toEqual(testRules(ContestType.TIERED));
   });
 });
 
