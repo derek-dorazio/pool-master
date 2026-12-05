@@ -28,6 +28,7 @@ import { SYNCED_PROVIDER_ID } from '../../support/league-sync';
 import { get, okBody } from '../list-route-seeds';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import type { TestUserResult } from '../helpers';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 
 // The events sync matching a provider's games to Season slots by the code the provider names their
 // place by (league model slice 8, #2005), against real Postgres. The provider's slate is the one
@@ -106,6 +107,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
     findings: integrationSyncFindings(prisma, undefined, now),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
     syncRuns: new PrismaProviderSyncRunRepository(prisma),
+    interruptedRuns: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma)),
     jobs: backgroundJobs.queue,
     now,
   });

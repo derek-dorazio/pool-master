@@ -9,9 +9,11 @@ import { expect } from '@jest/globals';
 import type { PrismaClient } from '@prisma/client';
 import {
   BackgroundJobStatus,
+  BackgroundJobType,
   JobTrigger,
   ProviderCode,
   ProviderSyncKind,
+  ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   Sport,
   type SportEvent,
@@ -25,6 +27,7 @@ import { memoizedRead, ReadMemoKey, runWithReadMemo } from '../../../packages/co
 import type { IngestionJobRecord } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { EventSyncJobs } from '../../../packages/core-api/src/modules/ingestion/event-sync-jobs';
+import { submittedSyncRunIdsOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { IngestionService } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -185,8 +188,8 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     const interrupted = runs.rows.find((run) => run.id === started.id);
     expect(interrupted?.status).toBe(ProviderSyncRunStatus.FAILED);
     expect(interrupted?.completedAt).toBeInstanceOf(Date);
-    const failedWith = runs.update.mock.calls.find(([id, update]) => id === started.id && update.status === ProviderSyncRunStatus.FAILED)?.[1];
-    expect(JSON.stringify(failedWith?.details)).toContain('Interrupted');
+    expect(interrupted?.outcomeCode).toBe(ProviderSyncRunOutcomeCode.INTERRUPTED);
+    expect(interrupted?.errorMessage).toContain('Interrupted');
   });
 
   it('on a first try, leaves a run already IN_PROGRESS alone, since only a retry can know an earlier try stopped', async () => {
@@ -330,5 +333,15 @@ describe('an event sync job whose event cannot be synced', () => {
     await expect(unlinked.eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID }, firstTry)).rejects.toBeInstanceOf(PermanentBackgroundJobError);
     expect(gone.runEventSync).not.toHaveBeenCalled();
     expect(unlinked.runEventSync).not.toHaveBeenCalled();
+  });
+});
+
+describe('the run a Sync now job names (#1828)', () => {
+  it('answers the SUBMITTED run an event sync job\'s payload names, and none for a job that records its own run or another type', () => {
+    const syncRunId = '00000000-0000-4000-8000-000000000042';
+    expect(submittedSyncRunIdsOf({ type: BackgroundJobType.SYNC_EVENT_SCORES, payload: { sportEventId: EVENT_ID, syncRunId } })).toEqual([syncRunId]);
+    expect(submittedSyncRunIdsOf({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: { sportEventId: EVENT_ID } })).toEqual([]);
+    expect(submittedSyncRunIdsOf({ type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: { sportEventId: EVENT_ID, syncRunId } })).toEqual([]);
+    expect(submittedSyncRunIdsOf({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: { sportEventId: 'not-an-id', syncRunId } })).toEqual([]);
   });
 });

@@ -19,7 +19,6 @@ import {
   ProviderSyncKind,
   ProviderSyncRunStatus,
   type BackgroundJobOutcome,
-  type ProviderSyncRun,
   type Sport,
 } from '@poolmaster/shared/domain';
 import type { IngestionScheduleConfig } from '@poolmaster/shared/dto/config.dto';
@@ -35,8 +34,8 @@ import { SyncRunOutcomeUnrecordedError, type ProviderSyncRunLedger } from './per
 export interface EventSyncJobsDependencies {
   sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope'>;
   feeds: Pick<EventFeedSync, 'runEventSync'>;
-  syncRuns: Pick<ProviderSyncRunRepository, 'findManyByIds' | 'findByBackgroundJobIds'>;
-  syncRunLedger: Pick<ProviderSyncRunLedger, 'createSubmissions' | 'executeFeedRun' | 'failSubmittedRun'>;
+  syncRuns: Pick<ProviderSyncRunRepository, 'findManyByIds'>;
+  syncRunLedger: Pick<ProviderSyncRunLedger, 'createSubmissions' | 'executeFeedRun' | 'failInterruptedRuns' | 'failInterruptedRunsOfJob'>;
   registry: Pick<ProviderRegistry, 'bySourceId'>;
   /** The ingestion schedule: a webhook's or the tick's scores job runs only while live scores are on. */
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
@@ -46,7 +45,6 @@ export interface EventSyncJobsDependencies {
 }
 
 const NOTHING_CHANGED: BackgroundJobOutcome = { changedCount: 0 };
-const INTERRUPTED = 'Interrupted: an earlier try of this sync stopped before the feed finished';
 
 /** The handlers of the event field and scores sync jobs; every trigger queues these same jobs. */
 export class EventSyncJobs {
@@ -88,7 +86,7 @@ export class EventSyncJobs {
       this.deps.logger?.info({ ...scope, kind, sportEventId: event.id }, 'Skipped an event scores sync because live score syncs are off');
       return NOTHING_CHANGED;
     }
-    if (context.attempt > 1) await this.failInterruptedRuns(context.jobId);
+    if (context.attempt > 1) await this.deps.syncRunLedger.failInterruptedRunsOfJob(context.jobId);
 
     const normalizedRequest = this.normalized(context.trigger, { ...scope, kind });
     const syncRun = (await this.deps.syncRunLedger.createSubmissions({
@@ -120,11 +118,7 @@ export class EventSyncJobs {
   ): Promise<BackgroundJobOutcome> {
     const syncRun = (await this.deps.syncRuns.findManyByIds([syncRunId])).at(0);
     if (syncRun?.status === ProviderSyncRunStatus.IN_PROGRESS && context.attempt > 1) {
-      await this.deps.syncRunLedger.failSubmittedRun(
-        syncRun,
-        new Error(INTERRUPTED),
-        syncRun.startedAt,
-      );
+      await this.deps.syncRunLedger.failInterruptedRuns([syncRun]);
       return NOTHING_CHANGED;
     }
     if (syncRun?.status !== ProviderSyncRunStatus.SUBMITTED) {
@@ -141,18 +135,6 @@ export class EventSyncJobs {
       if (error instanceof SyncRunOutcomeUnrecordedError) throw error;
       this.deps.logger?.error({ ...scope, syncRunId, error }, 'A Sync now feed failed; its run is marked FAILED');
       return NOTHING_CHANGED;
-    }
-  }
-
-  /**
-   * The run an earlier try of a scheduled or webhook job left IN_PROGRESS: marked FAILED as
-   * interrupted through the ledger, so it opens its SYNC_FAILED finding like any failed run.
-   */
-  private async failInterruptedRuns(jobId: string): Promise<void> {
-    const interrupted = (await this.deps.syncRuns.findByBackgroundJobIds([jobId]))
-      .filter((run: ProviderSyncRun) => run.status === ProviderSyncRunStatus.IN_PROGRESS);
-    for (const run of interrupted) {
-      await this.deps.syncRunLedger.failSubmittedRun(run, new Error(INTERRUPTED), run.startedAt);
     }
   }
 

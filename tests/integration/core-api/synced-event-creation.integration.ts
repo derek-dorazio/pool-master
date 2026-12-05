@@ -19,6 +19,7 @@ import { testSlotId } from '../../support/test-slots';
 import { syncSlotsFor } from '../../support/sync-slots';
 import { vendor } from '../../support/provider-places';
 import { contestOnEvents } from '../../support/contest-rows';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 
 // A synced sport league's events created by the sync tick (ADR 0011, #1725, #2009) against real
 // Postgres: the tick queues one events sync job per synced league (#1819), the job runner runs
@@ -88,6 +89,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: bool
     findings: integrationSyncFindings(prisma),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
     syncRuns: new PrismaProviderSyncRunRepository(prisma),
+    interruptedRuns: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma)),
     jobs: backgroundJobs.queue,
     now: () => NOW,
   });
