@@ -10,13 +10,13 @@
  * id is bound to the one the run finds or creates, so the sync and the test data share it.
  *
  * Re-entrant: each run compares the file with the site and fills in what differs. A missing
- * sport league, player, event or field entry is added; an event's name, dates, venue,
- * location, rounds or par that differ are updated; a field entry's ranking and seed are set;
- * a player the file drops from a field is marked withdrawn, never removed. An event that has
- * started (or was cancelled or postponed) is never changed: a difference there is reported
- * as a conflict. A player's existing league ranking is left alone, so a hand edit survives.
- * Running the same file twice reports everything as a skip. A dry run reads the site and
- * reports the same rows without writing.
+ * sport league, player, event or field entry is added, and a stored event is found by its name
+ * alone. A draft event's venue and location that differ are updated (its dates are its test
+ * slots'); a field entry's ranking and seed are set; a player the file drops from a field is
+ * marked withdrawn, never removed. A released event is never loaded again: its results go in
+ * as its games are played (catchUpTestEvents). A player's existing league ranking is left alone,
+ * so a hand edit survives. Running the same file twice reports everything as a skip. A dry run
+ * reads the site and reports the same rows without writing.
  *
  * What a run may change is limited by the file's `scope.contents`: a file without SCHEDULE
  * never edits an event, so a file with just next week's fields cannot rewrite the schedule.
@@ -28,10 +28,8 @@
  * official result). A
  * draft that an earlier run stopped part-way through is finished the same way.
  *
- * A file with BRACKET in its contents also loads each event's bracket, after its field. Before
- * release a bracket that differs anywhere is loaded whole again, as the admin's Load bracket
- * does. Release locks a bracket event's pairings and seeds, and results fill its later sides, so
- * after release only a match's time and site are changed, and a field that differs is a conflict.
+ * A file with BRACKET in its contents also loads each event's bracket, after its field. A draft's
+ * bracket that differs anywhere is loaded whole again, as the admin's Load bracket does.
  *
  * A test slate (isTestSlate) fills the field of one event already on the site, named by the
  * run, with the slate's players in file order; it never creates a sport league or an event.
@@ -51,7 +49,6 @@ import type {
   SportEventDto,
   SportLeagueDto,
   SportEventParticipantResponse,
-  UpdateSportEventRoundMatchRequest,
   UpdateSportEventParticipantsRequest,
   UpdateSportEventRequest,
 } from '@poolmaster/shared/generated/hey-api';
@@ -97,7 +94,6 @@ import {
   setSeasonSlotPlayInLinks,
   setSeasonTeams,
   updateEvent,
-  updateEventBracketMatch,
   updateEventParticipants,
   writeEventGameBoxScore,
 } from '@poolmaster/shared/generated/hey-api';
@@ -111,6 +107,7 @@ import {
   selectTestSeedEvents,
   shiftedEventDates,
   shiftedMatchTimes,
+  fileEventOnSite,
   type StoredTestEvent,
   testEventTransitions,
   reusableTestSlot,
@@ -119,7 +116,6 @@ import {
   type TestSeedSelection,
 } from './seed-golf-data';
 import {
-  isTestEventName,
   isTestSlate,
   SportDataContent,
   type SportDataEvent,
@@ -169,9 +165,6 @@ type FieldSource = Pick<SportDataEvent, 'name' | 'field' | 'playInLinks'>;
 
 /** An event that has started, or will not run as scheduled: the loader leaves it alone. */
 const EDITABLE_STATUSES: ReadonlySet<StoredEvent['status']> = new Set([SportEventStatus.DRAFT, SportEventStatus.SCHEDULED]);
-/** How far a renamed event's start may be from the file's and still be the same event. */
-const RENAME_MATCH_DAYS = 3;
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 interface SdkResult<T> {
   data?: T;
@@ -263,10 +256,6 @@ function splitName(name: string): { firstName: string; lastName: string } {
   return space < 0 ? { firstName: name, lastName: name } : { firstName: name.slice(0, space), lastName: name.slice(space + 1) };
 }
 
-function day(iso: string | null): string | null {
-  return iso === null ? null : iso.slice(0, 10);
-}
-
 function names(list: readonly string[]): string {
   return list.length <= 5 ? list.join(', ') : `${list.slice(0, 5).join(', ')} and ${list.length - 5} more`;
 }
@@ -288,20 +277,17 @@ function matchList(places: readonly MatchPlace[]): string {
 }
 
 /**
- * What the file would change on an event's bracket, each match found by its round and number. Before
- * release (`locked` false) any difference in a match's sides, site, time, link or region, or a match
- * only one side has, means loading the bracket whole again. After release pairings are locked, so
- * only each match's site and time are changed, as one edit per match. A match only one side has, or
- * a changed link, region or named side, is then a conflict. Results fill the later sides, so only the sides the
- * file names are compared.
+ * What the file would change on a draft event's bracket, each match found by its round and number:
+ * any difference in a match's sides, site, time, link or region, or a match only one side has,
+ * means loading the bracket whole again. Results fill the later sides, so only the sides the file
+ * names are compared. A released event is never loaded again (#1863), so pairings are never locked here.
  */
 function bracketChanges(
   matches: readonly SportDataMatch[],
   participantIds: ReadonlyMap<string, string | null>,
   storedField: readonly StoredFieldRow[],
   storedBracket: readonly StoredMatch[],
-  { locked }: { locked: boolean },
-): { changes: string[]; conflicts: string[]; edits: Array<{ place: MatchPlace; edit: UpdateSportEventRoundMatchRequest }> } {
+): string[] {
   const byPlace = new MatchPlaceMap(storedBracket.map((match) => [match, match] as const));
   const placeById = new Map(storedBracket.map((match) => [match.id, matchPlaceOf(match)]));
   const participantOfRow = new Map(storedField.map((row) => [row.id, row.participantId]));
@@ -324,29 +310,7 @@ function bracketChanges(
   /** The team on a stored match's side. */
   const storedRow = (stored: StoredMatch, sideNumber: number): string | null => stored.sides.find((side) => side.sideNumber === sideNumber)?.sportEventParticipantId ?? null;
 
-  if (locked) {
-    const repaired = matches.filter((match) => {
-      const stored = byPlace.get(match);
-      return stored !== undefined && (!sameLink(match, stored)
-        || match.sides.some((side) => side.player !== null && !sameSide(side.player, storedRow(stored, side.sideNumber))));
-    }).map(matchPlaceOf);
-    const conflicts = [
-      ...(missing.length > 0 ? [`${matchList(missing)} not on the site`] : []),
-      ...(extra.length > 0 ? [`${matchList(extra)} not in the file`] : []),
-      ...(repaired.length > 0 ? [`pairing, link or region of ${matchList(repaired)} differs`] : []),
-    ];
-    const edits = matches.flatMap((match) => {
-      const stored = byPlace.get(match);
-      if (!stored) return [];
-      const edit: UpdateSportEventRoundMatchRequest = {};
-      if (stored.isNeutralSite !== match.isNeutralSite) edit.isNeutralSite = match.isNeutralSite;
-      if (match.scheduledAt !== undefined && timeMoved(match, stored)) edit.scheduledDate = new Date(match.scheduledAt).toISOString();
-      return Object.keys(edit).length > 0 ? [{ place: matchPlaceOf(match), edit }] : [];
-    });
-    return { changes: edits.length > 0 ? [`time or site of ${matchList(edits.map((entry) => entry.place))}`] : [], conflicts, edits };
-  }
-
-  if (storedBracket.length === 0) return { changes: [`${matches.length} matches`], conflicts: [], edits: [] };
+  if (storedBracket.length === 0) return [`${matches.length} matches`];
   const changed = matches.filter((match) => {
     const stored = byPlace.get(match);
     if (!stored) return false;
@@ -360,7 +324,7 @@ function bracketChanges(
     ...(missing.length > 0 ? [`${matchList(missing)} added`] : []),
     ...(extra.length > 0 ? [`${matchList(extra)} removed`] : []),
   ];
-  return { changes: changes.length > 0 ? [...changes, 'bracket loaded whole again'] : [], conflicts: [], edits: [] };
+  return changes.length > 0 ? [...changes, 'bracket loaded whole again'] : [];
 }
 
 class Loader {
@@ -574,32 +538,15 @@ class Loader {
   }
 
   /**
-   * Each file event's stored event: same name (any case), else the one unclaimed event whose
-   * start is within a few days, which is how a sponsor's rename is found. A test event
-   * ("Test- ...") is only ever matched with a test event, so a run never renames or rewrites the
-   * real events the provider sync created beside it (#1524).
+   * Each file event's stored event: the one of the same name (any case). A test seed names its
+   * own events ("Test- ...", a later copy numbered), so a run finds what an earlier one loaded by
+   * name alone and never takes another event for a renamed one (#1863).
    */
   private matchEvents(league: SportDataLeague, stored: readonly StoredEvent[]): Map<SportDataEvent, StoredEvent> {
     const matches = new Map<SportDataEvent, StoredEvent>();
-    const claimed = new Set<string>();
     for (const event of league.events) {
       const byName = stored.find((candidate) => candidate.name.toLowerCase() === event.name.toLowerCase());
-      if (byName) {
-        matches.set(event, byName);
-        claimed.add(byName.id);
-      }
-    }
-    for (const event of league.events) {
-      if (matches.has(event)) continue;
-      const start = Date.parse(shiftedEventDates(event, this.offsetDays).startDate);
-      const near = stored.filter((candidate) => !claimed.has(candidate.id)
-        && isTestEventName(candidate.name) === isTestEventName(event.name)
-        && !league.events.some((other) => other.name.toLowerCase() === candidate.name.toLowerCase())
-        && Math.abs(Date.parse(candidate.startDate) - start) <= RENAME_MATCH_DAYS * DAY_MS);
-      if (near.length === 1) {
-        matches.set(event, near[0]);
-        claimed.add(near[0].id);
-      }
+      if (byName) matches.set(event, byName);
     }
     return matches;
   }
@@ -608,33 +555,12 @@ class Loader {
   private eventChanges(event: SportDataEvent, stored: StoredEvent): { body: UpdateSportEventRequest; changes: string[] } {
     const body: UpdateSportEventRequest = {};
     const changes: string[] = [];
-    const dates = shiftedEventDates(event, this.offsetDays);
     if (stored.name !== event.name) {
       body.name = event.name;
       changes.push(`name ${stored.name} → ${event.name}`);
     }
-    // A released test event keeps the dates its own run gave it; only a draft moves to this run's.
-    // An event on a test slot takes its dates from the slot, which an edit cannot move (#2004).
-    const compareDates = stored.slots.length === 0 && (!this.testSeed || stored.status === SportEventStatus.DRAFT);
-    // A file that gives the exact start (a post time) moves a start on the same day too.
-    const startChanged = event.startsAt === undefined
-      ? day(stored.startDate) !== day(dates.startDate)
-      : Date.parse(stored.startDate) !== Date.parse(dates.startDate);
-    if (compareDates && startChanged) {
-      body.startDate = dates.startDate;
-      // The real start time of an event stored at its date-only placeholder (noon UTC) is a data
-      // correction, not a move: its leagues are not told (#1042).
-      const fillsInTime = event.startsAt !== undefined
-        && Date.parse(stored.startDate) === Date.parse(shiftedEventDates({ ...event, startsAt: undefined }, this.offsetDays).startDate);
-      if (fillsInTime) body.tellMembers = false;
-      changes.push(event.startsAt === undefined
-        ? `start ${day(stored.startDate)} → ${day(dates.startDate)}`
-        : `start ${stored.startDate} → ${dates.startDate}${fillsInTime ? ' (time filled in, leagues not told)' : ''}`);
-    }
-    if (compareDates && day(stored.endDate) !== day(dates.endDate)) {
-      body.endDate = dates.endDate;
-      changes.push(`end ${day(stored.endDate) ?? 'none'} → ${day(dates.endDate)}`);
-    }
+    // A test event sits on its test slots and takes its dates from them (#2004), which an edit
+    // cannot move, so the file's dates are never compared here (#1863).
     // The run enters a test event's results and moves its slots on itself (catchUpTestEvents), so
     // its results never move it first (#2013).
     if (stored.autoLifecycleEnabled) {
@@ -783,69 +709,39 @@ class Loader {
       return;
     }
 
-    const editable = EDITABLE_STATUSES.has(stored.status);
-    // Release locks a bracket event's pairings, seeds and play-in places with its field.
-    const bracketLocked = stored.playsMatches && stored.status !== SportEventStatus.DRAFT;
+    // A released test event is the run's no longer: its results go in as its games are played
+    // (catchUpTestEvents), and a run changes only a draft an earlier run left (#1863).
+    if (stored.status !== SportEventStatus.DRAFT) {
+      this.report({ ...at, subject: LoadSubject.EVENT, action: LoadAction.SKIP, detail: null });
+      return;
+    }
     const eventPlan = loadsSchedule ? this.eventChanges(event, stored) : { body: {}, changes: [] };
     const storedField = loadsField || loadsBracket
       ? (await must(listEventParticipants({ client, path: { eventId: stored.id } }), `Read the field of ${event.name}`)).participants
       : [];
-    const storedBracket = loadsBracket || (loadsField && bracketLocked)
+    const storedBracket = loadsBracket
       ? (await must(getEventBracket({ client, path: { eventId: stored.id } }), `Read the bracket of ${event.name}`)).matches
       : [];
     const fieldPlan = loadsField ? this.fieldChanges(league, event, participantIds, storedField) : null;
-    const bracketPlan = loadsBracket ? bracketChanges(matches, participantIds, storedField, storedBracket, { locked: bracketLocked }) : null;
-    const finishesDraft = stored.status === SportEventStatus.DRAFT;
+    const bracketPlan = loadsBracket ? bracketChanges(matches, participantIds, storedField, storedBracket) : null;
 
-    if (!editable) {
-      const differences = [...eventPlan.changes, ...(fieldPlan?.changes ?? [])];
-      this.report({
-        ...at,
-        subject: LoadSubject.EVENT,
-        action: differences.length > 0 ? LoadAction.CONFLICT : LoadAction.SKIP,
-        detail: differences.length > 0 ? `${stored.status}, so not changed: ${differences.join('; ')}` : null,
-      });
-      return;
-    }
-
-    const eventDetail = [
-      ...eventPlan.changes,
-      ...(finishesDraft ? [`finishes the draft: odds, tiers, prices, scores${this.releaseTestEvents ? ', release' : ''}`] : []),
-    ];
-    this.report({ ...at, subject: LoadSubject.EVENT, action: eventDetail.length > 0 ? LoadAction.UPDATE : LoadAction.SKIP, detail: eventDetail.join('; ') || null });
-    const writesField = fieldPlan !== null && fieldPlan.changes.length > 0 && !bracketLocked;
+    const eventDetail = [...eventPlan.changes, `finishes the draft: odds, tiers, prices, scores${this.releaseTestEvents ? ', release' : ''}`];
+    this.report({ ...at, subject: LoadSubject.EVENT, action: LoadAction.UPDATE, detail: eventDetail.join('; ') });
     if (fieldPlan) {
-      const action = fieldPlan.changes.length === 0 ? LoadAction.SKIP : bracketLocked ? LoadAction.CONFLICT : LoadAction.UPDATE;
-      const detail = action === LoadAction.CONFLICT
-        ? `${stored.status}, so the field is locked with its bracket: ${fieldPlan.changes.join('; ')}`
-        : fieldPlan.changes.join('; ') || null;
-      this.report({ ...at, subject: LoadSubject.FIELD, action, detail });
+      this.report({ ...at, subject: LoadSubject.FIELD, action: fieldPlan.changes.length > 0 ? LoadAction.UPDATE : LoadAction.SKIP, detail: fieldPlan.changes.join('; ') || null });
     }
     if (bracketPlan) {
-      const action = bracketPlan.conflicts.length > 0 ? LoadAction.CONFLICT
-        : bracketPlan.changes.length === 0 ? LoadAction.SKIP
-          : storedBracket.length === 0 ? LoadAction.ADD : LoadAction.UPDATE;
-      const detail = action === LoadAction.CONFLICT
-        ? `${stored.status}, so the bracket is not changed: ${[...bracketPlan.conflicts, ...bracketPlan.changes].join('; ')}`
-        : bracketPlan.changes.join('; ') || null;
-      this.report({ ...at, subject: LoadSubject.BRACKET, action, detail });
+      const action = bracketPlan.length === 0 ? LoadAction.SKIP : storedBracket.length === 0 ? LoadAction.ADD : LoadAction.UPDATE;
+      this.report({ ...at, subject: LoadSubject.BRACKET, action, detail: bracketPlan.join('; ') || null });
     }
     if (!this.apply) return;
     if (eventPlan.changes.length > 0) {
       await must(updateEvent({ client, path: { eventId: stored.id }, body: eventPlan.body }), `Update ${event.name}`);
     }
-    if (fieldPlan && writesField) await this.writeField(client, stored.id, league, event, participantIds, storedField);
+    if (fieldPlan && fieldPlan.changes.length > 0) await this.writeField(client, stored.id, league, event, participantIds, storedField);
     if (event.seedGroupNames !== undefined) await this.nameSeedGroups(client, stored.id, event, event.seedGroupNames);
-    if (bracketPlan && bracketPlan.conflicts.length === 0 && bracketPlan.changes.length > 0) {
-      if (bracketLocked) {
-        for (const { place, edit } of bracketPlan.edits) {
-          await must(updateEventBracketMatch({ client, path: { eventId: stored.id, ...place }, body: edit }), `Update ${describeMatchPlace(place)} of ${event.name}`);
-        }
-      } else {
-        await this.writeBracket(client, stored.id, event, participantIds, storedBracket);
-      }
-    }
-    if (finishesDraft) await this.finishTestEvent(client, stored, league, event, participantIds);
+    if (bracketPlan && bracketPlan.length > 0) await this.writeBracket(client, stored.id, event, participantIds, storedBracket);
+    await this.finishTestEvent(client, stored, league, event, participantIds);
   }
 
   /** The Standard pricing profile, read on first use and kept for the rest of the run. */
@@ -1300,7 +1196,8 @@ export async function catchUpTestEvents(
         const decided = new MatchPlaceMap([...due, ...bracket.matches.filter((match) => match.status !== MatchStatus.SCHEDULED)].map((match) => [match, true] as const));
         everyResultIn = (fileEvent.matches ?? []).every((match) => match.result === undefined || decided.has(match));
         if (due.length > 0) {
-          if (apply) await enterBracketResultsFor(client, stored.id, { ...fileEvent, name: stored.name }, through, eventStart);
+          // The Games go where the site has the event, as the first run's shift put them (#1722).
+          if (apply) await enterBracketResultsFor(client, stored.id, { ...fileEventOnSite(fileEvent, eventStart), name: stored.name }, through, eventStart);
           details.push(`${due.length} ${due.length === 1 ? 'result' : 'results'} entered`);
           if (file.scope.contents.includes(SportDataContent.BOX_SCORES) && (fileEvent.boxScores ?? []).length > 0) {
             const written = apply ? await enterBoxScoresFor(client, stored.id, { ...fileEvent, name: stored.name }, league.rosterPlayers ?? [], await participantIdsOnSite(client, league, siteLeague.id)) : 0;
