@@ -62,7 +62,7 @@ import {
   type SportEventTierSlot,
   type PlatformPricingProfile,
   type PlatformTierProfile,
-  type TierSpread,
+  TierSpread,
   SportEventParticipantStatus,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
@@ -434,7 +434,8 @@ export class SportEventTierService {
       return;
     }
     const { ordered, source, firstSource } = requireFieldOrder(order, event.id);
-    const { placements, tierSettings, spread } = tierPlacements(profile, tiers, ordered, firstSource, source, tierSize);
+    const { placements, tierSettings } = tierPlacements(profile, tiers, ordered, firstSource, source, tierSize);
+    const { spread } = tierSettings;
     await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: placements });
     this.deps.logger?.info(
       {
@@ -442,7 +443,7 @@ export class SportEventTierService {
         sportEventSlotId: slot.id,
         source,
         platformTierProfileId: profile.id,
-        tierSize: profile.type === TierProfileType.EQUAL_GROUPS && spread !== 'EVEN' ? tierSize ?? profile.tierSize : null,
+        tierSize: profile.type === TierProfileType.EQUAL_GROUPS && spread !== TierSpread.EVEN ? tierSize ?? profile.tierSize : null,
         spread,
         tierCount: tiers.length,
         assignedCount: placements.filter((placement) => placement.sportEventSlotTierId !== null).length,
@@ -677,7 +678,7 @@ export class SportEventTierService {
       tiersResult = { result: 'NO_TIERS' };
     } else {
       const { placements, tierSettings } = tierPlacements(platformTierProfile, tiers, ordered, tierOrder.firstSource, source);
-      const unchanged = tieredWithProfileAlone(slot, platformTierProfile) && placements.every((placement) => {
+      const unchanged = tieredWithProfileAlone(slot, platformTierProfile, tierSettings.spread) && placements.every((placement) => {
         const current = stored.get(placement.sportEventParticipantId);
         return (current?.sportEventSlotTierId ?? null) === placement.sportEventSlotTierId
           && current?.tierOrderIndex === placement.tierOrderIndex
@@ -853,7 +854,7 @@ function tierPlacements(
   firstSource: FieldOrderBasis,
   source: ValuationSource,
   requestedTierSize?: number,
-): { placements: TierAssignment[]; tierSettings: SlotTierSettings; spread: TierSpread } {
+): { placements: TierAssignment[]; tierSettings: SlotTierSettings } {
   const { tierIndexes, spread } = placeByLayout(profile, tiers.length, ordered.map((entry) => fieldOrderValue({ ...entry, name: '' }, firstSource)), requestedTierSize);
   return {
     placements: ordered.map((entry, index) => {
@@ -865,19 +866,21 @@ function tierPlacements(
         source,
       };
     }),
-    tierSettings: { platformTierProfileId: profile.id, tierSize: requestedTierSize ?? null },
-    spread,
+    tierSettings: { platformTierProfileId: profile.id, tierSize: requestedTierSize ?? null, spread },
   };
 }
 
 /**
- * Whether the slot records `profile` with no tier size of an admin's (#2044), the settings a sync
- * tiers with, so a re-run that places the same writes nothing.
+ * Whether the slot records `profile` with no tier size of an admin's (#2044), and the spread this
+ * placement used (#1867), the settings a sync tiers with, so a re-run that places the same writes
+ * nothing.
  */
-function tieredWithProfileAlone(slot: SportEventTierSlot, profile: PlatformTierProfile): boolean {
+function tieredWithProfileAlone(slot: SportEventTierSlot, profile: PlatformTierProfile, spread: TierSpread): boolean {
   const layout = slot.tierLayout;
   if (layout === null || layout.platformTierProfileId !== profile.id) return false;
-  return layout.type === TierProfileType.RANGES || profile.type !== TierProfileType.EQUAL_GROUPS || layout.tierSize === profile.tierSize;
+  if (layout.type === TierProfileType.RANGES || profile.type !== TierProfileType.EQUAL_GROUPS) return true;
+  if (layout.spread !== spread) return false;
+  return spread === TierSpread.EVEN || layout.tierSize === profile.tierSize;
 }
 
 /** Each ordered field row's price on the budget curve (#93). */

@@ -1,4 +1,4 @@
-import { SportEventStatus, type BudgetPricingProfile } from '@poolmaster/shared/domain';
+import { SportEventStatus, TierSpread, type BudgetPricingProfile } from '@poolmaster/shared/domain';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import {
   SyncedFieldValuationService,
@@ -114,13 +114,26 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
     expect(store.valuationRows.every((row) => (row.price as number) <= 5000 && (row.price as number) % 10 === 0)).toBe(true);
   });
 
+  it('re-tiers a field whose recorded spread is not the one placement uses, so the layout records how the field was really filled', async () => {
+    const { store, event, valuation } = await setup();
+    await valuation.afterFieldLoad({ sportEventId: event.id, ...SYNCED });
+    const slotId = store.tierSetSlotOf(event.id).id;
+    const recorded = expectDefined(store.slotTierSettings.get(slotId), 'the first sync recorded the layout');
+    store.slotTierSettings.set(slotId, { ...recorded, spread: TierSpread.FIXED_SIZE });
+
+    const outcome = await valuation.afterFieldLoad({ sportEventId: event.id, ...SYNCED });
+
+    expect(outcome).toMatchObject({ tiers: { result: 'MADE' } });
+    expect(store.tierSetSlotOf(event.id).tierLayout).toMatchObject({ tierSize: null, spread: TierSpread.EVEN });
+  });
+
   it('records on the event the tier layout it was tiered with, naming the league\'s tier profile by id', async () => {
     const { store, event, valuation } = await setup();
 
     await valuation.afterFieldLoad({ sportEventId: event.id, ...SYNCED });
 
     expect(store.tierSetSlotOf(event.id).tierLayout).toEqual({
-      platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, type: 'EQUAL_GROUPS', tierCount: 6, tierSize: 10, lastTier: 'ALL_REMAINING', lastTierMax: null,
+      platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, type: 'EQUAL_GROUPS', tierCount: 6, tierSize: null, spread: 'EVEN', lastTier: 'ALL_REMAINING', lastTierMax: null,
     });
   });
 

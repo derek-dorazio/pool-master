@@ -1612,6 +1612,16 @@ model SportLeague {
   @@map("sport_leagues")
 }
 
+/// How auto-tiering filled an event's field into its tiers (#1867): TierSpread, in its declared
+/// order.
+enum PrismaTierSpread {
+  /// Each tier but the last at the layout's size, or the size an admin sent.
+  FIXED_SIZE
+  /// Spread evenly, larger tiers first: the event's tier count is not the layout's, or its field
+  /// is too small for that size.
+  EVEN
+}
+
 /// What a tier profile's last tier takes (#1844).
 enum PrismaPlatformTierProfileLastTier {
   /// Everyone left after the tiers before it are filled.
@@ -3616,50 +3626,55 @@ model SportEventProviderMapping {
 /// at most one event.
 /// Definitive for: which Season slot an event covers, the slot's tiebreaker game, and how its field was last tiered and priced.
 model SportEventSlot {
-  id                                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                                 String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (SportEvent). Write: ONCE.
-  sportEventId                       String    @map("sport_event_id") @db.Uuid
+  sportEventId                       String            @map("sport_event_id") @db.Uuid
   /// Source: COPY (SportEvent.sportLeagueSeasonId). Write: ONCE.
-  sportLeagueSeasonId                String    @map("sport_league_season_id") @db.Uuid
+  sportLeagueSeasonId                String            @map("sport_league_season_id") @db.Uuid
   /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
-  sportLeagueSeasonCompetitionSlotId String    @map("sport_league_season_competition_slot_id") @db.Uuid
+  sportLeagueSeasonCompetitionSlotId String            @map("sport_league_season_competition_slot_id") @db.Uuid
   /// The slot's tiebreaker game (#2048): the one Game whose combined score every contest covering
   /// the slot guesses. Set by one rule (the latest scheduled start, ties to the lower Game id, an
   /// unscheduled Game after every scheduled one, the later round first) once the slot has a Game,
   /// and chosen again on each schedule change until it starts;
   /// written only by `SlotTiebreakerService`, which keeps it one of the slot's own Games.
   /// Source: COMPUTED (`SlotTiebreakerService`) | ADMIN (choose the tiebreaker game). Write: UPDATED.
-  tiebreakerGameId                   String?   @unique @map("tiebreaker_game_id") @db.Uuid
+  tiebreakerGameId                   String?           @unique @map("tiebreaker_game_id") @db.Uuid
   /// When a root admin chose the tiebreaker game by hand; null while the rule chose it. A chosen
   /// game stays until it starts, unless it is cancelled or moved, when the rule chooses again.
   /// Source: SYSTEM (when a root admin chose it). Write: UPDATED.
-  tiebreakerGameChosenAt             DateTime? @map("tiebreaker_game_chosen_at") @db.Timestamptz
+  tiebreakerGameChosenAt             DateTime?         @map("tiebreaker_game_chosen_at") @db.Timestamptz
   /// The root admin who chose it; null while the rule chose it.
   /// Source: FK (User). Write: UPDATED.
-  tiebreakerGameChosenByUserId       String?   @map("tiebreaker_game_chosen_by_user_id") @db.Uuid
+  tiebreakerGameChosenByUserId       String?           @map("tiebreaker_game_chosen_by_user_id") @db.Uuid
   /// The tier profile the slot's team tier set was last auto-tiered with (#2044): its sport
   /// league's at the time. Null until the set is first auto-tiered; written with the tiers. The
   /// layout is the profile's own, read from it.
   /// Source: COPY (SportLeague.platformTierProfileId, when auto-tiered). Write: UPDATED.
-  platformTierProfileId              String?   @map("platform_tier_profile_id") @db.Uuid
+  platformTierProfileId              String?           @map("platform_tier_profile_id") @db.Uuid
   /// The tier size an admin sent to Auto-assign tiers instead of the profile's (EQUAL_GROUPS only);
   /// null for the profile's size.
   /// Source: ADMIN (Auto-assign tiers). Write: UPDATED.
-  tierSize                           Int?      @map("tier_size")
+  tierSize                           Int?              @map("tier_size")
+  /// How the last auto-tiering filled the field (#1867): at the layout's size, or spread evenly
+  /// because the event's tier count or field did not fit it. Null until the set is first
+  /// auto-tiered, or for a set last tiered before it was recorded; written with the tiers.
+  /// Source: SYSTEM (auto-tiering's placement). Write: UPDATED.
+  tierSpread                         PrismaTierSpread? @map("tier_spread")
   /// The pricing profile the slot's set was last priced from (#2044), and the five values it was
   /// priced with, which an admin may have changed before pricing. All six are null until the set
   /// is priced, and set together (a check constraint); written with the prices. The salary cap is
   /// the cap of every budget contest the set values.
   /// Source: COPY (SportLeague.platformPricingProfileId) | ADMIN (pricing dialog). Write: UPDATED.
-  platformPricingProfileId           String?   @map("platform_pricing_profile_id") @db.Uuid
+  platformPricingProfileId           String?           @map("platform_pricing_profile_id") @db.Uuid
   /// Source: COPY (PlatformPricingProfile.salaryCap) | ADMIN (pricing dialog). Write: UPDATED.
-  salaryCap                          Int?      @map("salary_cap")
+  salaryCap                          Int?              @map("salary_cap")
   /// Source: COPY (PlatformPricingProfile.unit) | ADMIN (pricing dialog). Write: UPDATED.
-  pricingUnit                        Int?      @map("pricing_unit")
+  pricingUnit                        Int?              @map("pricing_unit")
   /// Source: COPY (PlatformPricingProfile.topSharePercent) | ADMIN (pricing dialog). Write: UPDATED.
-  topSharePercent                    Float?    @map("top_share_percent")
+  topSharePercent                    Float?            @map("top_share_percent")
   /// Source: COPY (PlatformPricingProfile.floorSharePercent) | ADMIN (pricing dialog). Write: UPDATED.
-  floorSharePercent                  Float?    @map("floor_share_percent")
+  floorSharePercent                  Float?            @map("floor_share_percent")
   /// Source: COPY (PlatformPricingProfile.steepness) | ADMIN (pricing dialog). Write: UPDATED.
   steepness                          Float?
   /// When the provider's feed called the slot's play final (a golf tournament's FINAL status,
@@ -3667,8 +3682,8 @@ model SportEventSlot {
   /// having no known last round: on what was played, or CANCELLED when every round was cancelled.
   /// It holds either call; a screen that must say "called off" reads that from the Games (some CANCELLED).
   /// Source: FEED (the provider event's final or called-off status). Write: ONCE.
-  feedFinalAt                        DateTime? @map("feed_final_at") @db.Timestamptz
-  createdAt                          DateTime  @default(now()) @map("created_at") @db.Timestamptz
+  feedFinalAt                        DateTime?         @map("feed_final_at") @db.Timestamptz
+  createdAt                          DateTime          @default(now()) @map("created_at") @db.Timestamptz
 
   sportEvent             SportEvent                       @relation(fields: [sportEventId, sportLeagueSeasonId], references: [id, sportLeagueSeasonId], onDelete: Cascade, map: "sport_event_slots_event_fkey")
   seasonSlot             SportLeagueSeasonCompetitionSlot @relation(fields: [sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, id], onDelete: Restrict, map: "sport_event_slots_season_slot_fkey")

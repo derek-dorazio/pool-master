@@ -156,6 +156,7 @@ export type SharedEnums = {
   TrophyKind: Enums.TrophyKind;
   YearReviewStatus: Enums.YearReviewStatus;
   PlatformTierProfileLastTier: Enums.PlatformTierProfileLastTier;
+  TierSpread: Enums.TierSpread;
   SportStat: Enums.SportStat;
   FieldOrderBasis: Enums.FieldOrderBasis;
   TierProfileType: Enums.TierProfileType;

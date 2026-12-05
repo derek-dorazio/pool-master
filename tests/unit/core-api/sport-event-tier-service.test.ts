@@ -261,6 +261,30 @@ describe('SportEventTierService — assignment', () => {
     expect(groups.map((group) => group.participants.length)).toEqual(expected);
   });
 
+  it('records a field too small for the profile\'s size as spread evenly, with no tier size', async () => {
+    const { store, service } = setup();
+    const league = store.addLeagueWithPlatformTierProfile({ tierCount: 5, tierSize: 8 });
+    const event = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sportLeagueId: league.id });
+    await service.createDefaultTiers(league, [event.id]);
+    addFieldByOdds(store, event.id, 24);
+
+    await service.autoAssignTiers({ sportEventId: event.id });
+
+    expect(store.tierSetSlotOf(event.id).tierLayout).toMatchObject({ type: 'EQUAL_GROUPS', tierSize: null, spread: 'EVEN' });
+  });
+
+  it('records a field that fills the profile\'s tiers at its size as fixed size, with the profile\'s tier size', async () => {
+    const { store, service } = setup();
+    const league = store.addLeagueWithPlatformTierProfile({ tierCount: 5, tierSize: 8 });
+    const event = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sportLeagueId: league.id });
+    await service.createDefaultTiers(league, [event.id]);
+    addFieldByOdds(store, event.id, 40);
+
+    await service.autoAssignTiers({ sportEventId: event.id });
+
+    expect(store.tierSetSlotOf(event.id).tierLayout).toMatchObject({ type: 'EQUAL_GROUPS', tierSize: 8, spread: 'FIXED_SIZE' });
+  });
+
   it('orders by odds first when asked to, falling back to ranking on equal odds and to participant id when both tie', async () => {
     const { store, event, service } = setup();
     await store.addTiers(event.id, [TWO_TIERS[0]]);
@@ -404,7 +428,7 @@ describe('SportEventTierService — assignment', () => {
     expect(outOfTiers).toHaveLength(3);
     expect(outOfTiers.every((row) => row.tierAssignedSource === 'AUTO_ODDS')).toBe(true);
     expect(store.tierSetSlotOf(event.id).tierLayout).toEqual({
-      platformTierProfileId: league.platformTierProfileId, type: 'EQUAL_GROUPS', tierCount: 3, tierSize: 2, lastTier: 'CAPPED', lastTierMax: 2,
+      platformTierProfileId: league.platformTierProfileId, type: 'EQUAL_GROUPS', tierCount: 3, tierSize: 2, spread: 'FIXED_SIZE', lastTier: 'CAPPED', lastTierMax: 2,
     });
     const slot = store.tierSetSlotOf(event.id);
     await expect(store.sportEventRepo().countUntieredActiveParticipants([slot])).resolves.toEqual(new Map([[slot.id, 0]]));
