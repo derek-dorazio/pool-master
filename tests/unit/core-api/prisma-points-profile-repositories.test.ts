@@ -47,6 +47,16 @@ describe('the points profile adapter', () => {
     expect(prisma.platformPointsProfile.create).toHaveBeenCalledTimes(1);
   });
 
+  it('answers the platform profiles, and refuses an unowned row with no code rather than leave it out', async () => {
+    const standard = { id: 'standard', code: 'STANDARD', kind: 'TABLE', pointsAfterTable: 5, ownerLeagueId: null, places: placesOf([100, 80]) };
+
+    const listed = await new PrismaPointsProfileRepository(asPrismaClient(prismaDouble({ own: [standard] }))).findPlatform();
+    const broken = new PrismaPointsProfileRepository(asPrismaClient(prismaDouble({ own: [standard, { ...standard, id: 'nameless', code: null }] })));
+
+    expect(listed.map((profile) => profile.code)).toEqual(['STANDARD']);
+    await expect(broken.findPlatform()).rejects.toThrow('Platform points profile nameless has no code.');
+  });
+
   it('answers no profiles for no ids without reading', async () => {
     const prisma = prismaDouble();
 

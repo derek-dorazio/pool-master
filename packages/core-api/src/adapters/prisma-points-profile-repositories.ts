@@ -49,7 +49,12 @@ export class PrismaPointsProfileRepository implements PointsProfileRepository {
 
   async findPlatform(): Promise<PlatformPointsProfile[]> {
     const rows = await this.prisma.platformPointsProfile.findMany({ where: { ownerLeagueId: null }, orderBy: { code: 'asc' }, include: POINTS_PROFILE_INCLUDE });
-    return rows.map(toPointsProfile).filter(isPlatformPointsProfile);
+    return rows.map((row) => {
+      const profile = toPointsProfile(row);
+      // A database check sets a code exactly when no league owns the profile, so this never fails.
+      if (!isPlatformPointsProfile(profile)) throw new Error(`Platform points profile ${profile.id} has no code.`);
+      return profile;
+    });
   }
 
   async findByIds(ids: readonly string[]): Promise<PointsProfile[]> {
