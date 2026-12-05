@@ -432,27 +432,6 @@ export type PeriodUnit = (typeof PeriodUnit)[keyof typeof PeriodUnit];
 /** No natural order: A to Z by its display strings. */
 export const PeriodUnitOrder = alphabeticalOrder('PeriodUnit');
 
-export const InjuryStatusCode = {
-  HEALTHY: 'HEALTHY',
-  QUESTIONABLE: 'QUESTIONABLE',
-  DOUBTFUL: 'DOUBTFUL',
-  OUT: 'OUT',
-  WITHDRAWN: 'WITHDRAWN',
-  SUSPENDED: 'SUSPENDED',
-  SCRATCHED: 'SCRATCHED',
-} as const;
-export type InjuryStatusCode = (typeof InjuryStatusCode)[keyof typeof InjuryStatusCode];
-/** The order the values are declared in. */
-export const InjuryStatusCodeOrder = explicitOrder<InjuryStatusCode>({
-  [InjuryStatusCode.HEALTHY]: 0,
-  [InjuryStatusCode.QUESTIONABLE]: 1,
-  [InjuryStatusCode.DOUBTFUL]: 2,
-  [InjuryStatusCode.OUT]: 3,
-  [InjuryStatusCode.WITHDRAWN]: 4,
-  [InjuryStatusCode.SUSPENDED]: 5,
-  [InjuryStatusCode.SCRATCHED]: 6,
-});
-
 export const FormTrend = {
   RISING: 'RISING',
   STABLE: 'STABLE',

@@ -211,7 +211,7 @@ describe('sport league handlers', () => {
   const sportLeague = { id: 'sl1', sport: Sport.GOLF, contestTypes: [], createdAt: AT, updatedAt: AT };
   const participant = {
     id: 'p1', sportLeagueId: 'sl1', ranking: 1, name: 'One', participantType: 'INDIVIDUAL', status: 'ACTIVE', externalIds: {},
-    injuryStatus: { status: null, detail: null, expectedReturn: null, updatedAt: null }, createdAt: AT, updatedAt: AT,
+    createdAt: AT, updatedAt: AT,
   };
   const testSlot = {
     id: 'slot-1', slotDefinitionId: 'def-1', key: 'test-1', slotKind: SlotKind.TOURNAMENT, weekNumber: null, name: null,

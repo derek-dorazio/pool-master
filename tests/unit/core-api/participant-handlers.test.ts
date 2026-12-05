@@ -4,7 +4,7 @@
  * handler does not own reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { InjuryStatusCode, ParticipantStatus } from '@poolmaster/shared/domain';
+import { ParticipantStatus } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { createParticipantHandlers } from '../../../packages/core-api/src/modules/participants/handler';
 import { ParticipantNotFoundError, ProviderNotFoundError, type ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
@@ -18,7 +18,6 @@ const participant = {
   name: 'Scottie Scheffler',
   participantType: 'INDIVIDUAL',
   status: ParticipantStatus.ACTIVE,
-  injuryStatus: { status: InjuryStatusCode.HEALTHY },
   createdAt: AT,
   updatedAt: AT,
 };

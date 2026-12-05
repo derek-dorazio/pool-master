@@ -1972,9 +1972,6 @@ model Participant {
   abbreviation String?                 @db.VarChar(10)
   /// Source: FEED (ACTIVE or INACTIVE from the provider participant's status) | ADMIN (participant edit). Write: SYNCED.
   status       PrismaParticipantStatus @default(ACTIVE)
-  /// HEALTHY at creation; no sync writes it.
-  /// Source: ADMIN (participant edit). Write: UPDATED.
-  injuryStatus Json                    @default("{\"status\": \"HEALTHY\"}") @map("injury_status")
   /// A test participant (QA only, #2096), marked as test slots are: made for a test slot's field,
   /// the one participant a provider-synced league takes without a feed id. It joins only a test
   /// slot's field, never gets a provider mapping, and no roster or sync reads it.

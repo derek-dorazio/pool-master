@@ -21,7 +21,6 @@ import type {
   EmailSuppressionReason,
   EmailTemplateKey,
   EventEmailDelivery,
-  InjuryStatusCode,
   InvitationStatus,
   InviteType,
   LeagueIconKey,
@@ -242,21 +241,11 @@ export interface Participant extends DomainEntity {
   /** A team's abbreviation as its feed sends it (KC); a player's team and position are their roster row's (#2025). */
   abbreviation?: string;
   status: ParticipantStatus;
-  injuryStatus: InjuryStatus;
   /**
    * A test participant (QA only, #2096), made for a test slot's field: it joins only a test slot's
    * field, never gets a provider mapping, and no roster or sync reads it.
    */
   isTestData: boolean;
-}
-
-/** Injury or availability status captured for a participant. */
-export interface InjuryStatus {
-  status: InjuryStatusCode;
-  detail?: string;
-  expectedReturn?: Date;
-  updatedAt?: Date;
-  source?: string;
 }
 
 /**
