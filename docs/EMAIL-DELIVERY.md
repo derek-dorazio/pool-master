@@ -25,11 +25,14 @@ Every email is a row in `email_messages` (#844 slice 3), one per recipient:
 
 - **Queued** (`QUEUED`) with its subject and bodies rendered at queue time, so what is sent is
   what was stored; or **skipped** (`SKIPPED`) with the reason and no content.
-- **Once per key.** Each caller passes what the email is about (an invitation and its code, an
-  entry's submission, a contest's start); with the template and the recipient (their user id,
-  or the address for an invite) it makes `idempotency_key`, which is unique. A retried action,
-  a second sweep or a double click records nothing new. A resend is a new invite code, so a
-  new email.
+- **Once per subject** (#2418). Each caller passes what the email is about as a typed subject
+  (`EmailSubject`: an invitation and its code, an entry's submission, a contest), recorded in
+  that kind's own `email_subject_*` table. The table's unique key, the template, the recipient
+  (`recipient_key`: their user id, or the lowercased address for an invite) and the subject's
+  columns, records the same email once. A retried action, a second sweep or a double click
+  records nothing new. A resend is a new invite code, so a new email. An email about nothing
+  (`NONE`, such as a test email or an admin's copy) is never refused as a repeat. Templates not
+  moved yet still build `idempotency_key` from strings (PENDING REFACTOR #2418, part 2).
 - **What a notice is about** (`notice_about`, #1169). A sweep's notice also records its subject
   without the league or recipient: the sport event, the contest, the digest's Monday, the join,
   or the day of a busy day's joins. A sweep asks "already told?" for all its subjects in one
@@ -359,8 +362,8 @@ The root admin's Notifications page (#1870) reads `/api/v1/platform/emails`:
   recipient field is not privacy protection: the body still greets the member by name and names
   their team, which a root admin may see.
 - `POST /:templateKey/latest-send/send-to-me` records a copy of that send to the calling admin
-  (`EmailService.sendCopy`): the same template key, sender, subject and bodies, a fresh
-  idempotency key per press, no league or contest ref and no `List-Unsubscribe` header. It obeys
+  (`EmailService.sendCopy`): the same template key, sender, subject and bodies, about nothing,
+  so each press is its own email, no league or contest ref and no `List-Unsubscribe` header. It obeys
   the overall switch, the email's own switch, "Only send to" and the suppression list, but not the
   league plan or opt-outs, which belong to the first recipient.
 
@@ -369,8 +372,8 @@ Both the preview and the copy are without the links that act for the first recip
 its whole authority) and a league or co-owner invitation's link (its invite code) become `#` in
 the HTML and "(link removed in this copy)" in the text. Every other link is kept.
 
-A copy is keyed `<KEY>:admin-copy:…` (`ADMIN_COPY_KEY_MARKER`), and both reads leave such rows
-out: a copy never counts as a send, never becomes the last send, and is never previewed, so
+A copy is about nothing (subject NONE) and points at the email it copies
+(`adminCopyOfEmailMessageId`, #2418), and both reads leave such rows out: a copy never counts as a send, never becomes the last send, and is never previewed, so
 pressing Send me this email doesn't make an email look as if it went out today.
 
 An email's status is changed with the EMAIL_CONFIG settings update, as before.
@@ -487,7 +490,7 @@ queues its receipts in one batch as it answers. A sweepstakes draw only marks it
 recording the event it dealt (`contest_draws.receipts_pending_sport_event_id`, #1171): the next
 receipts sweep (`DRAW_RECEIPTS`, a clock-driven email sweep), up to five minutes later, queues every dealt entry's receipt for that event in one
 batch, even once the event has started, and clears the mark. A sweep that cannot queue
-them keeps the mark and the next sweep tries again; the idempotency key keeps a receipt from
+them keeps the mark and the next sweep tries again; the receipt's subject (the entry's submission for the event) keeps it from
 going twice.
 
 "New contest open" emails (#845) are queued when a commissioner opens a contest (`DRAFT` to
@@ -614,8 +617,8 @@ placed first when they tie), the final top 10 and anyone tied with the 10th, the
 entries placed below them, each total as the contest scores it. The owners of a winning entry
 are congratulated at the top. A
 contest that completes with no places (every event cancelled, a squares game never played)
-instead tells its commissioners and the members with an entry that it ended with no scores. The
-idempotency key (contest, person) sends it once, even to a contest settled again after being
+instead tells its commissioners and the members with an entry that it ended with no scores. Its
+subject (the contest, per person) sends it once, even to a contest settled again after being
 moved back out of `COMPLETED`. Prizes are not in it yet (catalog row F4). When every event was
 cancelled it says so, naming the event of a one-event contest ("The Masters was cancelled, so
 Masters Pick 6 ends with no scores"). A contest whose last event to play is cancelled gets no
@@ -666,8 +669,8 @@ Results corrected (`CONTEST_RESULTS_CORRECTED`, 18.B) goes when a root admin re-
 Season slot after a result in it was corrected: each `RESETTLE_CONTEST` job writes one
 `CONTEST_RESULTS_CORRECTED_EMAILS` job as it sets `Contest.resettledAt`, and the job tells the
 league's commissioners, once each, that the slot was settled again and the standings and finishes
-now count the corrected result, with a See the standings button. Its idempotency key is the
-contest job's id, so it is sent once per contest job, and a later Re-settle of the same slot tells
+now count the corrected result, with a See the standings button. Its subject is the
+contest and its job, so it is sent once per contest job, and a later Re-settle of the same slot tells
 them again. It is in the
 Commissioner updates category, with no plan feature, so every league's commissioners get it.
 
@@ -744,7 +747,7 @@ contest, its new entry cap and who expanded it, that it is in the payment histor
 Manage contest. Whoever expanded it is not told; a root admin's free grant names Poolmaster
 rather than the admin and goes to every commissioner. It is queued after the expansion is
 written, and a failure is logged rather than failing the expansion; an inactive league sends
-none. An expansion only ever raises a contest's cap, so the idempotency key is the contest and
+none. An expansion only ever raises a contest's cap, so its subject is the contest and
 its new cap, per person.
 
 Event still in draft emails (`EVENT_STILL_DRAFT`, #845 G1, category Root admin, which can't be
@@ -771,7 +774,7 @@ its latest championship year closes (#2021: every contest in it final and every 
 finished), never on a date. Each active owner of an active squad that placed that year gets
 its year: championship place and points (with its trophy once the year is over), its contest
 1sts, 2nds and 3rds and contests played, each cup it placed in, and a link to its squad page for
-that year. The idempotency key (league, year, person) sends each once; the emails are recorded
+that year. Its subject (league, year, per person) sends each once; the emails are recorded
 before the league's `league_year_reviews` row, so a send that fails partway can be pressed again.
 
 If the outbox cannot record a welcome, a receipt, a new contest, a contest-started, a final results or an event changed email, the action that

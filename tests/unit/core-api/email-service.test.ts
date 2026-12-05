@@ -1,4 +1,4 @@
-import { LeaguePlan, PlanFeature, TimeFormat, type EmailSkipReason } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, LeaguePlan, NO_EMAIL_SUBJECT, PlanFeature, TimeFormat, type EmailSkipReason } from '@poolmaster/shared/domain';
 import type { EmailConfig, PlanConfig } from '@poolmaster/shared/dto';
 import {
   EMAIL_SETTINGS,
@@ -25,10 +25,15 @@ import {
 const LEAGUE: EmailLeague = { id: 'league-1', name: 'Office League', leagueCode: 'OFFICE24', plan: LeaguePlan.PLATINUM };
 const NOW = new Date('2026-10-22T12:00:00.000Z');
 
+/** Invitation 1's invite email carrying `inviteCode`. */
+function inviteAbout(inviteCode: string): EmailSendInput<'LEAGUE_MEMBER_INVITE'>['about'] {
+  return { kind: EmailSubjectKind.LEAGUE_INVITATION_CODE, leagueInvitationId: 'invite-1', inviteCode };
+}
+
 function invite(to: string, overrides: Partial<EmailSendInput<'LEAGUE_MEMBER_INVITE'>> = {}): EmailSendInput<'LEAGUE_MEMBER_INVITE'> {
   return {
     to: { email: to },
-    about: 'invite-1:abc',
+    about: inviteAbout('abc'),
     league: LEAGUE,
     refs: { invitationId: 'invite-1' },
     data: {
@@ -47,9 +52,9 @@ function invite(to: string, overrides: Partial<EmailSendInput<'LEAGUE_MEMBER_INV
 function entryReceipt(userId: string | undefined, league = LEAGUE): EmailSendInput<'CONTEST_ENTRY_COMPLETED'> {
   return {
     to: { email: 'member@gmail.com', userId },
-    about: 'entry-1:2026-10-22T12:00:00.000Z',
+    about: { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId: 'entry-1', sportEventId: 'event-1', submittedAt: NOW },
     league,
-    refs: { contestId: 'contest-1', entryId: 'entry-1' },
+    refs: { contestId: 'contest-1' },
     data: {
       userName: 'Morgan Member',
       leagueName: LEAGUE.name,
@@ -131,7 +136,8 @@ describe('email service: what it queues', () => {
 
     expect(again.id).toBe(first.id);
     expect(outbox.rows).toHaveLength(1);
-    expect(outbox.rows[0].idempotencyKey).toBe('LEAGUE_MEMBER_INVITE:invite-1:abc:member@gmail.com');
+    expect(outbox.rows[0]).toMatchObject({ subjectKind: EmailSubjectKind.LEAGUE_INVITATION_CODE, recipientKey: 'member@gmail.com' });
+    expect(outbox.rows[0].idempotencyKey).toBeUndefined();
     expect(onQueued).toHaveBeenCalledTimes(1);
   });
 
@@ -140,21 +146,19 @@ describe('email service: what it queues', () => {
 
     await service({ outbox }).send('LEAGUE_MEMBER_INVITE', invite('member@gmail.com', {
       to: { email: 'member@gmail.com', userId: 'user-7' },
-      about: 'invite-1',
     }));
 
-    expect(outbox.rows[0]).toMatchObject({ recipientUserId: 'user-7', idempotencyKey: 'LEAGUE_MEMBER_INVITE:invite-1:user-7' });
+    expect(outbox.rows[0]).toMatchObject({ recipientUserId: 'user-7', recipientKey: 'user-7' });
   });
 
   it('queues a new subject as a new email', async () => {
     const outbox = inMemoryEmailMessages();
     const email = service({ outbox });
 
-    await email.send('LEAGUE_MEMBER_INVITE', invite('member@gmail.com', { about: 'invite-1:code-a' }));
-    await email.send('LEAGUE_MEMBER_INVITE', invite('member@gmail.com', { about: 'invite-1:code-b' }));
+    await email.send('LEAGUE_MEMBER_INVITE', invite('member@gmail.com', { about: inviteAbout('code-a') }));
+    await email.send('LEAGUE_MEMBER_INVITE', invite('member@gmail.com', { about: inviteAbout('code-b') }));
 
     expect(outbox.rows).toHaveLength(2);
-    expect(outbox.rows[0].idempotencyKey).not.toBe(outbox.rows[1].idempotencyKey);
   });
 
   it('sends a league whose code is a role address, made before codes were reserved, from noreply@ in the league\'s name', async () => {
@@ -195,7 +199,7 @@ describe('email service: what it queues', () => {
   function passwordChanged(to: EmailSendInput<'PASSWORD_CHANGED'>['to']): EmailSendInput<'PASSWORD_CHANGED'> {
     return {
       to,
-      about: 'change-1',
+      about: NO_EMAIL_SUBJECT,
       data: {
         firstName: 'Morgan',
         username: 'morgan',
@@ -285,9 +289,9 @@ describe('email service: what it queues', () => {
   it('reports the latest invite email\'s status and skip reason for each invitation', async () => {
     const outbox = inMemoryEmailMessages();
     const email = service({ outbox, readConfig: () => emailConfig({ allowedRecipients: ['@gmail.com'] }) });
-    await email.send('LEAGUE_MEMBER_INVITE', invite('member@gmail.com', { about: 'invite-1:a' }));
+    await email.send('LEAGUE_MEMBER_INVITE', invite('member@gmail.com', { about: inviteAbout('a') }));
     await email.send('LEAGUE_MEMBER_INVITE', invite('member@outlook.com', {
-      about: 'invite-2:a',
+      about: { kind: EmailSubjectKind.LEAGUE_INVITATION_CODE, leagueInvitationId: 'invite-2', inviteCode: 'a' },
       refs: { invitationId: 'invite-2' },
     }));
 
@@ -338,7 +342,7 @@ describe('email service: EMAIL_CONFIG switches', () => {
     const skipped = await email.send('LEAGUE_MEMBER_INVITE', invite('member@gmail.com'));
     await email.send('LEAGUE_JOIN_SUCCESS', {
       to: { email: 'member@gmail.com', userId: 'user-1' },
-      about: 'invite-1',
+      about: { kind: EmailSubjectKind.LEAGUE_INVITATION, leagueInvitationId: 'invite-1' },
       league: LEAGUE,
       data: { userName: 'Morgan', leagueName: LEAGUE.name, leagueCode: LEAGUE.leagueCode, leagueHomeUrl: 'https://qa.example.com/league/OFFICE24', openContests: [] },
     });
@@ -358,7 +362,7 @@ describe('email service: EMAIL_CONFIG switches', () => {
 
     const message = await email.send('PASSWORD_RESET', {
       to: { email: 'member@gmail.com', userId: 'user-1' },
-      about: 'reset-1',
+      about: { kind: EmailSubjectKind.PASSWORD_RESET_TOKEN, passwordResetTokenId: 'reset-1' },
       data: { firstName: 'Morgan', username: 'morgan', resetUrl: 'https://qa.example.com/reset-password#token=abc', expiresInMinutes: 10 },
     });
 
@@ -375,9 +379,9 @@ describe('email service: EMAIL_CONFIG switches', () => {
     let config = emailConfig({ enabled: false });
     const email = service({ outbox, readConfig: () => config });
 
-    await email.send('LEAGUE_MEMBER_INVITE', invite('member@gmail.com', { about: 'first' }));
+    await email.send('LEAGUE_MEMBER_INVITE', invite('member@gmail.com', { about: inviteAbout('first') }));
     config = emailConfig({ enabled: true });
-    await email.send('LEAGUE_MEMBER_INVITE', invite('member@gmail.com', { about: 'second' }));
+    await email.send('LEAGUE_MEMBER_INVITE', invite('member@gmail.com', { about: inviteAbout('second') }));
 
     expect(outbox.rows.map((row) => row.status)).toEqual(['SKIPPED', 'QUEUED']);
   });
@@ -450,7 +454,7 @@ describe('email service: who may be emailed', () => {
     const email = service({ outbox, suppressions, logger, providerName: 'ses' });
 
     const skipped = await email.send('LEAGUE_MEMBER_INVITE', invite('gone@gmail.com'));
-    const queued = await email.send('LEAGUE_MEMBER_INVITE', invite('member@gmail.com', { about: 'invite-2:a' }));
+    const queued = await email.send('LEAGUE_MEMBER_INVITE', invite('member@gmail.com', { about: inviteAbout('second') }));
 
     expect(skipped).toMatchObject({ status: 'SKIPPED', skipReason: 'SUPPRESSED' });
     expect(skipped.textBody).toBeUndefined();
@@ -573,7 +577,7 @@ describe('email service: the league\'s plan', () => {
 
     const before = await email.send('CONTEST_ENTRY_COMPLETED', entryReceipt('user-1', free));
     config = PLAN_SETTINGS.defaults({});
-    const after = await email.send('CONTEST_ENTRY_COMPLETED', { ...entryReceipt('user-1', free), about: 'entry-1:later' });
+    const after = await email.send('CONTEST_ENTRY_COMPLETED', { ...entryReceipt('user-1', free), about: { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId: 'entry-1', sportEventId: 'event-1', submittedAt: new Date(NOW.getTime() + 1) } });
 
     expect(before.status).toBe('SKIPPED');
     expect(after.status).toBe('QUEUED');
@@ -737,7 +741,7 @@ describe('email service: a copy of a sent email (#1870)', () => {
       htmlBody: SOURCE.htmlBody,
       nextAttemptAt: NOW,
     });
-    expect(outbox.rows[0].idempotencyKey).toMatch(/^CONTEST_RESULTS:admin-copy:sent-1:[0-9a-f-]{36}:admin-1$/);
+    expect(outbox.rows[0]).toMatchObject({ adminCopyOfEmailMessageId: 'sent-1', subjectKind: EmailSubjectKind.NONE });
     expect(outbox.rows[0]).not.toHaveProperty('leagueId', expect.anything());
     expect(outbox.rows[0].listUnsubscribeUrl).toBeUndefined();
     expect(onQueued).toHaveBeenCalledTimes(1);

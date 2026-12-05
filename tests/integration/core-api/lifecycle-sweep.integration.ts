@@ -243,7 +243,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     await expect(getPrisma().sportEvent.findUniqueOrThrow({ where: { id: started.event.id } })).resolves.toMatchObject({ status: SportEventStatus.SCHEDULED });
     await expect(getPrisma().contest.findUniqueOrThrow({ where: { id: open.id } })).resolves.toMatchObject({ status: ContestStatus.ACTIVE });
     const told = async (leagueId: string | null, userId: string) => (await getPrisma().emailMessage.findMany({ where: { leagueId, recipientUserId: userId } }))
-      .map((message) => message.idempotencyKey.split(':').slice(0, 2).join(':'))
+      .map((message) => (message.idempotencyKey ?? '').split(':').slice(0, 2).join(':'))
       .sort();
     await expect(told(league.id, commissioner.user.id)).resolves.toEqual([
       `CONTEST_ENTRY_REMINDER:${reminded.id}`,

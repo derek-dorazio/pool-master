@@ -18,7 +18,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UserRepository } from '@poolmaster/shared/db';
 import { PASSWORD_RESET_LINK_MINUTES, type ApiErrorCode } from '@poolmaster/shared/dto';
-import { EmailMessageStatus, EmailTemplateKey } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailService } from '../email';
 import { cancelOpenPasswordResetTokens, revokeUserSessions } from '../users/user-lifecycle';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
@@ -172,7 +172,7 @@ export class PasswordResetService {
       // Queuing wakes the sender, so the email goes out at once; the link is dead in 10 minutes.
       const email = await this.deps.email.send(EmailTemplateKey.PASSWORD_RESET, {
         to: emailRecipientOf(user),
-        about: issued.id,
+        about: { kind: EmailSubjectKind.PASSWORD_RESET_TOKEN, passwordResetTokenId: issued.id },
         data: {
           firstName: user.firstName,
           username: user.username,

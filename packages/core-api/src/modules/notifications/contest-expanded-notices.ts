@@ -9,7 +9,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository } from '@poolmaster/shared/db';
-import { LeagueRole, type Contest, formatPersonName } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, LeagueRole, type Contest, formatPersonName } from '@poolmaster/shared/domain';
 import { emailRecipientOf, buildContestAdminUrl, type EmailService } from '../email';
 import { activeLeagueMembersWithRoles, type LeagueMemberDeps } from './league-members';
 import { errorMessage } from '../../core/error-message';
@@ -49,7 +49,7 @@ export class ContestExpandedNotices {
       const commissioners = members.filter(({ user, role }) => role === LeagueRole.COMMISSIONER && user.id !== expandedById);
       await this.deps.email.sendMany('CONTEST_EXPANDED', commissioners.map(({ user }) => ({
         to: emailRecipientOf(user),
-        about: `${contest.id}:${String(entriesPerContest)}`,
+        about: { kind: EmailSubjectKind.CONTEST_ENTRIES_LIMIT, contestId: contest.id, entriesPerContest },
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
         data: {
           userName: formatPersonName(user),

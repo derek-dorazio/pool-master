@@ -136,6 +136,7 @@ export type SharedEnums = {
   EmailAudience: Enums.EmailAudience;
   EmailMessageStatus: Enums.EmailMessageStatus;
   ContestEventChangeKind: Enums.ContestEventChangeKind;
+  EmailSubjectKind: Enums.EmailSubjectKind;
   EmailTemplateStatus: Enums.EmailTemplateStatus;
   BackgroundJobType: Enums.BackgroundJobType;
   BackgroundJobKind: Enums.BackgroundJobKind;

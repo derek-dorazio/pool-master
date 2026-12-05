@@ -17,6 +17,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestEntryRepository, ContestRepository, LeagueRepository, SquadMembershipRepository } from '@poolmaster/shared/db';
 import {
+  EmailSubjectKind,
   formatPersonName,
   ContestEntryStatus,
   ContestStatus,
@@ -145,9 +146,8 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     const contestUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     await this.sendEach('CONTEST_OPENED', contest, league, await activeLeagueMembers(this.deps, league.id), (user) => ({
       to: emailRecipientOf(user),
-      about: contest.id,
+      about: { kind: EmailSubjectKind.CONTEST, contestId: contest.id },
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-      refs: { contestId: contest.id },
       data: {
         userName: formatPersonName(user),
         leagueName: league.name,
@@ -189,7 +189,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     const leaderboardUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     return this.queueEach('CONTEST_STARTED_SUMMARY', await activeLeagueMembers(this.deps, league.id), (user) => ({
       to: emailRecipientOf(user),
-      about: `${contest.id}:${sportEvent.id}`,
+      about: { kind: EmailSubjectKind.CONTEST_EVENT, contestId: contest.id, sportEventId: sportEvent.id },
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       refs: { contestId: contest.id },
       data: {
@@ -226,9 +226,8 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     const leaderboardUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
     const resultsFor = (user: User, outcome: ContestResultsOutcome): EmailSendInput<'CONTEST_RESULTS'> => ({
       to: emailRecipientOf(user),
-      about: contest.id,
+      about: { kind: EmailSubjectKind.CONTEST, contestId: contest.id },
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-      refs: { contestId: contest.id },
       data: { userName: formatPersonName(user), leagueName: league.name, contestName: contest.name, outcome, leaderboardUrl },
     });
 
@@ -437,9 +436,8 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     const commissioners = members.filter(({ role }) => role === LeagueRole.COMMISSIONER).map(({ user }) => user);
     return this.queueEach('CONTEST_RESULTS_CORRECTED', commissioners, (user) => ({
       to: emailRecipientOf(user),
-      about: resettleJobId,
+      about: { kind: EmailSubjectKind.CONTEST_RESETTLE, contestId: contest.id, backgroundJobId: resettleJobId },
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-      refs: { contestId: contest.id },
       data: { userName: formatPersonName(user), leagueName: league.name, contestName: contest.name, slotName, leaderboardUrl },
     }));
   }

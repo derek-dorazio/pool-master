@@ -419,10 +419,11 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
 
     const receipts = await prisma.emailMessage.findMany({
       where: { contestId: fixture.contestId, templateKey: 'CONTEST_ENTRY_COMPLETED' },
-      select: { idempotencyKey: true, textBody: true },
+      select: { subjectEntrySubmissions: { select: { sportEventId: true } }, textBody: true },
     });
     expect(receipts).toHaveLength(fixture.ownerIds.length);
-    expect(receipts.every((receipt) => receipt.idempotencyKey.includes(fixture.sportEventId))).toBe(true);
+    // Each receipt is about the drawn submission for the event, recorded in its subject table.
+    expect(receipts.every((receipt) => receipt.subjectEntrySubmissions.length === 1 && receipt.subjectEntrySubmissions[0].sportEventId === fixture.sportEventId)).toBe(true);
     expect(receipts.every((receipt) => (receipt.textBody ?? '').includes('Pick 1: Draw Golfer'))).toBe(true);
   });
 

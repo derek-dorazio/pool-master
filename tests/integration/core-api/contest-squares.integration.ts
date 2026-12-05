@@ -258,14 +258,14 @@ describe('PrismaSquaresRepository claiming and clearing', () => {
 });
 
 describe('PrismaSquaresRepository recording the draw', () => {
-  it('writes the digits and submits every entry holding a box, leaving an entry without a box in draft', async () => {
+  it('writes the digits, submits every entry holding a box, leaving an entry without a box in draft, and answers the boxes as drawn', async () => {
     const prisma = getPrisma();
     const fixture = await seedSquaresContest();
     const squares = new PrismaSquaresRepository(getAppPrisma());
     const [first, second] = fixture.entryIds;
     await squares.claim(claimOf(fixture, first, 4, 4));
 
-    expect(await squares.recordDraw(drawOf(fixture))).toBe('drawn');
+    expect(await squares.recordDraw(drawOf(fixture))).toEqual([expect.objectContaining({ contestEntryId: first, rowIndex: 4, columnIndex: 4 })]);
 
     expect(await squares.findDraw(fixture.contestId)).toEqual({
       contestId: fixture.contestId, seed: 'integration-seed', rowDigits: IN_ORDER, columnDigits: [...IN_ORDER].reverse(),
@@ -433,7 +433,8 @@ describe('a claim racing the draw', () => {
     const drawn = new PrismaSquaresRepository(getAppPrisma()).recordDraw(drawOf(fixture));
     await waitUntilBlockedBy(prisma, holderPid).finally(() => holder.release());
 
-    expect(await drawn).toBe('drawn');
+    // The draw answers the box claimed while it waited, read under the lock.
+    expect(await drawn).toEqual([expect.objectContaining({ contestEntryId: first, rowIndex: 0, columnIndex: 0 })]);
     expect((await prisma.contestEntrySlot.findFirstOrThrow({ where: { contestEntryId: first } })).status).toBe('SUBMITTED');
   });
 });

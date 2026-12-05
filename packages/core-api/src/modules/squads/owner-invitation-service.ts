@@ -16,6 +16,7 @@ import type {
   User,
 } from '@poolmaster/shared/domain';
 import {
+  EmailSubjectKind,
   formatPersonName,
   assertNever,
   invitationStateOf,
@@ -46,7 +47,6 @@ import { actorRunsLeague, SquadActorRole, type SquadActor } from './squad-actor'
 import {
   acceptRefusalOf,
   freshInviteTerms,
-  inviteEmailAbout,
   inviteEmailRefusal,
   InvitationRefusal,
   normalizeInviteEmail,
@@ -296,7 +296,7 @@ export class SquadOwnerInvitationService {
       if (addedUser) {
         await this.email.send('SQUAD_OWNER_ADDED', {
           to: emailRecipientOf(addedUser),
-          about: invitation.id,
+          about: { kind: EmailSubjectKind.OWNER_INVITATION, squadOwnerInvitationId: invitation.id },
           league: emailLeague,
           data: {
             userName: formatPersonName(addedUser),
@@ -312,7 +312,7 @@ export class SquadOwnerInvitationService {
       }
       await this.email.send('SQUAD_OWNER_INVITE', {
         to: { email: invitation.email },
-        about: inviteEmailAbout(invitation),
+        about: { kind: EmailSubjectKind.OWNER_INVITATION_CODE, squadOwnerInvitationId: invitation.id, inviteCode: invitation.inviteCode },
         league: emailLeague,
         data: {
           recipientEmail: invitation.email,

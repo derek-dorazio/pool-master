@@ -7,7 +7,6 @@
  * render or call a transport themselves.
  */
 
-import { randomUUID } from 'crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type {
@@ -20,7 +19,6 @@ import type {
   SentEmailContent,
 } from '@poolmaster/shared/db';
 import {
-  ADMIN_COPY_ABOUT,
   DEFAULT_DISPLAY_LOCALE,
   DEFAULT_DISPLAY_TIME_ZONE,
   EmailMessageStatus,
@@ -32,11 +30,17 @@ import {
   isOptionalEmailCategory,
   TimeFormat,
   ContestEventChangeKind,
+  emailRecipientKey,
+  emailSubjectContestId,
+  emailSubjectEntryId,
+  emailSubjectLeagueId,
+  NO_EMAIL_SUBJECT,
   type EmailMessage,
   type LeaguePlan,
   type OptionalEmailCategory,
   type User,
 } from '@poolmaster/shared/domain';
+import type { EmailAboutInput } from './email-subjects';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { domainOf, emailSwitchedOffReason, mayReceive } from './email-settings';
 import type { MailAddress, MailDeliveryProviderName } from './mail-delivery';
@@ -107,22 +111,9 @@ type LeagueOf<Key extends SystemEmailTemplateKey> =
 
 export type EmailSendInput<Key extends SystemEmailTemplateKey> = {
   to: EmailRecipient;
-  /**
-   * What this one email is about, such as an invitation and its code: with the template and the
-   * recipient it makes the idempotency key, so the same email is recorded once however often
-   * the action that sends it runs. Something the person asked to have sent again is a new subject.
-   */
-  about: string;
-  /**
-   * The subject a sweep later asks "already told?" about (#1169), without the league or the
-   * recipient: the event an "event coming up" email is about, the day a next-day email covers.
-   * Recorded on the outbox row, where `leaguesRecordedAbout` and `hasRecordedForContest` match it
-   * exactly. Only an email a sweep checks for sets it.
-   */
-  noticeAbout?: string;
   data: SystemEmailTemplateDataByKey[Key];
   refs?: EmailRefs;
-} & LeagueOf<Key>;
+} & EmailAboutInput<Key> & LeagueOf<Key>;
 
 /**
  * League codes that are role addresses (RFC 2142 and common practice). A league can't take one,
@@ -207,20 +198,20 @@ export class EmailService {
    * contest. It obeys what every email of its template obeys before it is queued (the overall
    * switch, its own switch, "Only send to", the suppression list) but not the league plan or the
    * original recipient's opt-outs, which are about the person it first went to. Each press is
-   * its own email, keyed as a copy (ADMIN_COPY_KEY_MARKER) so the Notifications page never counts
+   * its own email, recorded as a copy of `source` so the Notifications page never counts
    * it as a send. `source` must already be without the first recipient's links (`withoutMemberLinks`).
    */
   async sendCopy(source: SentEmailContent, to: EmailRecipient): Promise<EmailMessage> {
     const config = this.options.readConfig();
-    // A fresh key each press: the outbox records an email once per template, about and recipient.
-    const about = `${ADMIN_COPY_ABOUT}:${source.id}:${randomUUID()}`;
     const address = to.email.trim();
     const refs = { templateKey: source.templateKey };
+    // A copy is about nothing (NONE): each press is its own email, never refused as a repeat.
     const recipient = {
       templateKey: source.templateKey,
+      about: NO_EMAIL_SUBJECT,
+      adminCopyOfEmailMessageId: source.id,
       recipientUserId: to.userId,
       recipientEmail: address,
-      idempotencyKey: `${idempotencyKeyPrefix(source.templateKey, about)}${to.userId ?? address.toLowerCase()}`,
       fromName: source.fromName,
       fromAddress: source.fromAddress,
     };
@@ -283,22 +274,27 @@ export class EmailService {
   /** What one email is before any query: its refs, its outbox row's addressing, and a skip known already. */
   private prepare<Key extends SystemEmailTemplateKey>(templateKey: Key, input: EmailSendInput<Key>, config: EmailConfig): PreparedEmail {
     const league: EmailLeague | undefined = input.league;
+    const about = typeof input.about === 'string' ? NO_EMAIL_SUBJECT : input.about;
+    // A subject's league, contest and entry are its email's own, written from the one value.
     const refs = {
       templateKey,
-      leagueId: league?.id,
-      contestId: input.refs?.contestId,
-      entryId: input.refs?.entryId,
+      leagueId: scopeOf('league', emailSubjectLeagueId(about), league?.id),
+      contestId: scopeOf('contest', emailSubjectContestId(about), input.refs?.contestId),
+      entryId: scopeOf('entry', emailSubjectEntryId(about), input.refs?.entryId),
       invitationId: input.refs?.invitationId,
     };
     const address = input.to.email.trim();
+    const recipientKey = emailRecipientKey({ userId: input.to.userId, email: address });
     const from = this.senderFor(league);
     return {
       refs,
       recipient: {
         ...refs,
+        about,
         recipientUserId: input.to.userId,
         recipientEmail: address,
-        idempotencyKey: `${idempotencyKeyPrefix(templateKey, input.about)}${input.to.userId ?? address.toLowerCase()}`,
+        // PENDING REFACTOR #2418: only a template not typed yet builds a key.
+        idempotencyKey: typeof input.about === 'string' ? `${idempotencyKeyPrefix(templateKey, input.about)}${recipientKey}` : undefined,
         noticeAbout: input.noticeAbout,
         sportEventId: input.refs?.eventChange?.sportEventId,
         eventChangeKind: input.refs?.eventChange?.kind,
@@ -473,6 +469,17 @@ function logRefs(metadata: { templateKey: string } & EmailRefs & { leagueId?: st
 function optionalCategoryOf(templateKey: SystemEmailTemplateKey): OptionalEmailCategory | undefined {
   const category = EMAIL_TEMPLATES[templateKey].category;
   return isOptionalEmailCategory(category) ? category : undefined;
+}
+
+/**
+ * An email's league, contest or entry: its subject's when it has one, which must be the one the
+ * send names too, else the one the send names.
+ */
+function scopeOf(what: string, ofSubject: string | undefined, named: string | undefined): string | undefined {
+  if (ofSubject !== undefined && named !== undefined && ofSubject !== named) {
+    throw new Error(`An email's subject is about another ${what} than the email`);
+  }
+  return ofSubject ?? named;
 }
 
 /** What every idempotency key of one email about one subject starts with; the recipient follows. */

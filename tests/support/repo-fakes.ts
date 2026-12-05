@@ -574,7 +574,7 @@ export function fakeSquaresRepo(overrides: Partial<ContestSquaresRepository> = {
     claim: jest.fn().mockResolvedValue('claimed'),
     clear: jest.fn().mockResolvedValue('cleared'),
     findDraw: one(),
-    recordDraw: jest.fn().mockResolvedValue('drawn'),
+    recordDraw: jest.fn().mockResolvedValue([]),
     findDueForAutoDraw: many(),
     findWinners: many(),
     replaceWinners: nothing(),
