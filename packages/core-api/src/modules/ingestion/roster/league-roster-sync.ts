@@ -45,6 +45,7 @@ import { DomainEventType } from '../../domain-events/domain-event';
 import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderRosterPlayer } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
+import type { ProviderSyncRunLedger } from '../persistence/provider-sync-run-ledger';
 import type { SyncLeagueRosterJobPayload } from './league-roster-sync-job';
 
 /** The provider's refusals a retry cannot fix, as the events sync has them. */
@@ -57,6 +58,8 @@ export interface LeagueRosterSyncOptions {
   rosters: SportLeagueRosterRepository;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'raiseUnmappedParticipants' | 'checkRunOutcome' | 'playersHeldForMapping'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update'>;
+  /** Fails the run an earlier try of the job left IN_PROGRESS (#1828), before a retry runs again. */
+  interruptedRuns: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
   now?: () => Date;
@@ -91,7 +94,8 @@ export class LeagueRosterSync {
   }
 
   /** The SYNC_LEAGUE_ROSTER job. */
-  async run(payload: SyncLeagueRosterJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'trigger'>): Promise<BackgroundJobOutcome> {
+  async run(payload: SyncLeagueRosterJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>): Promise<BackgroundJobOutcome> {
+    if (context.attempt > 1) await this.options.interruptedRuns.failInterruptedRunsOfJob(context.jobId);
     const sportLeague = await this.options.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const selected = sportLeague.selectedProviderMapping;

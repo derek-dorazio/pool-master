@@ -53,6 +53,7 @@ import { syncLeagueEventsJob, type SyncLeagueEventsJobPayload } from './league-e
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { eventSyncJob } from '../ingestion/event-sync-job-requests';
 import type { IngestionPersistence } from '../ingestion/persistence/ingestion-persistence';
+import type { ProviderSyncRunLedger } from '../ingestion/persistence/provider-sync-run-ledger';
 import type { ProviderParticipant } from '../ingestion/core/provider-interface';
 import type { PlayerRatingService } from '../player-ratings/player-rating-service';
 import { regularSeasonPlays, withRegularSeasonPlays } from './rating-window-weeks';
@@ -88,7 +89,9 @@ export interface LeagueEventsSyncOptions {
   seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'resolveOfSource' | 'escalateOfSource' | 'checkRunOutcome'>;
-  syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update' | 'findByBackgroundJobIds'>;
+  syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update'>;
+  /** Fails the runs an earlier try of the job left IN_PROGRESS (#1828), before a retry runs again. */
+  interruptedRuns: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll' | 'enqueueRequestReturning'>;
   logger?: FastifyBaseLogger;
   now?: () => Date;
@@ -155,7 +158,7 @@ export class LeagueEventsSync {
 
   /** The SYNC_LEAGUE_EVENTS job. */
   async run(payload: SyncLeagueEventsJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'renewLease' | 'trigger'>): Promise<BackgroundJobOutcome> {
-    if (context.attempt > 1) await this.failInterruptedRuns(context.jobId);
+    if (context.attempt > 1) await this.options.interruptedRuns.failInterruptedRunsOfJob(context.jobId);
 
     const sportLeague = await this.options.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
@@ -707,28 +710,6 @@ export class LeagueEventsSync {
       providerValue: season.providerSeasonId,
       providerValueName: slotKeys.join(', '),
     }]);
-  }
-
-  /**
-   * An earlier try of this job that stopped mid-run left its run IN_PROGRESS: it is FAILED as
-   * interrupted, and opens its SYNC_FAILED finding like any failed run.
-   */
-  private async failInterruptedRuns(jobId: string): Promise<void> {
-    const interrupted = (await this.options.syncRuns.findByBackgroundJobIds([jobId]))
-      .filter((run) => run.status === ProviderSyncRunStatus.IN_PROGRESS);
-    for (const run of interrupted) {
-      // poolmaster-allow-query-in-loop: at most one interrupted run per earlier try, four tries at most
-      await this.options.syncRuns.update(run.id, {
-        status: ProviderSyncRunStatus.FAILED,
-        completedAt: this.now(),
-        outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED,
-        errorMessage: null,
-        stats: run.stats,
-        changedCount: null,
-        errorCount: 1,
-      });
-      await this.options.findings.checkRunOutcome(run, ProviderSyncRunStatus.FAILED);
-    }
   }
 
   private async failRun(

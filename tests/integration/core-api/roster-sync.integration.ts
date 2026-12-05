@@ -19,6 +19,7 @@ import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { cleanupTestData, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -69,9 +70,10 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
     rosters: new PrismaSportLeagueRosterRepository(prisma),
     findings,
     syncRuns: inMemorySyncRuns(),
+    interruptedRuns: new ProviderSyncRunLedger(inMemorySyncRuns()),
     domainEvents: { collect: async () => ({ jobs: [], queued: () => undefined }) },
   });
-  return { run: (sportLeagueId: string) => sync.run({ sportLeagueId }, { jobId: randomUUID(), trigger: JobTrigger.SCHEDULE }), findings };
+  return { run: (sportLeagueId: string) => sync.run({ sportLeagueId }, { jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE }), findings };
 }
 
 const rowsOf = async (sportLeagueSeasonId: string) => (await getPrisma().sportLeagueSeasonParticipantTeam.findMany({

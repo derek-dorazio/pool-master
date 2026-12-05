@@ -38,7 +38,8 @@ import { ProviderSettingsStore } from '../../../packages/core-api/src/modules/in
 import { SYNC_FINDINGS_REQUESTS_PER_MINUTE } from '../../../packages/core-api/src/modules/ingestion/findings/routes';
 import { SyncFindingRetention } from '../../../packages/core-api/src/modules/ingestion/findings/sync-finding-retention';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { BACKGROUND_JOB_MAX_ATTEMPTS } from '../../../packages/core-api/src/modules/background-jobs';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { nameSlotDefinitionFor } from '../../support/sync-slots';
@@ -807,6 +808,67 @@ describe('the failed sync finding (#2092)', () => {
     await ledger.executeFeedRun(await submitted('FIELD'), async () => completedJob());
     expect((await failedFindings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
     expect(await syncChip()).toBeNull();
+  });
+
+  it('fails as interrupted the run a job left in progress when the runner gives up on the job after its leases kept lapsing, opening its SYNC_FAILED finding, which a later completed run resolves (#1828)', async () => {
+    const prisma = getPrisma();
+    const league = await golfLeague();
+    const event = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma, { sportLeagueId: league.id })), name: 'Abandoned Open', startDate: NOW }, select: { id: true } });
+    const provider = await balldontlie();
+    const syncRuns = new PrismaProviderSyncRunRepository(prisma);
+    const ledger = new ProviderSyncRunLedger(syncRuns, undefined, new ProviderSyncFindingService({
+      jobs: testJobQueue(),
+      repository: new PrismaProviderSyncFindingRepository(prisma),
+      providers: { all: () => [{ ...provider, leagues: [] }] },
+      participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents()),
+      slotNamePatterns: new PrismaSlotNamePatternRepository(prisma),
+      now: () => NOW,
+    }));
+    // A field sync job every try of which stopped mid-run, its last try's run still IN_PROGRESS: the next claim gives up on it.
+    const job = await prisma.backgroundJob.create({
+      data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SCHEDULE, payload: { sportEventId: event.id }, attempts: BACKGROUND_JOB_MAX_ATTEMPTS, runAt: new Date(Date.now() - 60_000) },
+    });
+    const run = (backgroundJobId: string | null, status: typeof ProviderSyncRunStatus.IN_PROGRESS | typeof ProviderSyncRunStatus.SUBMITTED, kind: 'FIELD' | 'SCORES' = 'FIELD') => syncRuns.create({
+      providerCode: ProviderCode.BALLDONTLIE, kind, trigger: JobTrigger.SCHEDULE, sportLeagueId: league.id, sportEventId: event.id,
+      backgroundJobId, status, startedAt: status === ProviderSyncRunStatus.IN_PROGRESS ? NOW : null, completedAt: null, ...syncRunOutcome({ stats: { read: 3 } }),
+    });
+    const stranded = await run(job.id, ProviderSyncRunStatus.IN_PROGRESS);
+    // A Sync now's job of the same event, every lease on which lapsed before a try started its run: the run names no job yet, only the job's payload names it.
+    const neverStarted = await run(null, ProviderSyncRunStatus.SUBMITTED, 'SCORES');
+    const syncNowJob = await prisma.backgroundJob.create({
+      data: { type: 'SYNC_EVENT_SCORES', trigger: JobTrigger.SYSTEM, payload: { sportEventId: event.id, syncRunId: neverStarted.id }, attempts: BACKGROUND_JOB_MAX_ATTEMPTS, runAt: new Date(Date.now() - 60_000) },
+    });
+    const failedFindings = () => prisma.providerSyncFinding.findMany({
+      where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SYNC_FAILED },
+      select: { syncKind: true, status: true, syncRunId: true },
+      orderBy: { syncKind: 'asc' },
+    });
+
+    await integrationBackgroundJobs().runWith({}, ledger).drain();
+
+    await expect(prisma.backgroundJob.findUniqueOrThrow({ where: { id: job.id } })).resolves.toMatchObject({ status: 'FAILED', errorType: 'TIMEOUT' });
+    await expect(prisma.providerSyncRun.findUniqueOrThrow({ where: { id: stranded.id } })).resolves.toMatchObject({
+      status: ProviderSyncRunStatus.FAILED,
+      outcomeCode: 'INTERRUPTED',
+      errorMessage: expect.stringContaining('Interrupted'),
+      completedAt: expect.any(Date),
+      stats: { read: 3 },
+      errorCount: 1,
+    });
+    await expect(prisma.backgroundJob.findUniqueOrThrow({ where: { id: syncNowJob.id } })).resolves.toMatchObject({ status: 'FAILED' });
+    await expect(prisma.providerSyncRun.findUniqueOrThrow({ where: { id: neverStarted.id } })).resolves.toMatchObject({ status: ProviderSyncRunStatus.FAILED, outcomeCode: 'INTERRUPTED' });
+    expect(await failedFindings()).toEqual([
+      { syncKind: 'FIELD', status: ProviderSyncFindingStatus.OPEN, syncRunId: stranded.id },
+      { syncKind: 'SCORES', status: ProviderSyncFindingStatus.OPEN, syncRunId: neverStarted.id },
+    ]);
+
+    const completedJob = (): IngestionJobRecord => ({
+      jobType: 'EVENT_PARTICIPANTS_SYNC', providerId: 'balldontlie', sport: Sport.GOLF, eventExternalId: 'abandoned-open', status: 'COMPLETED',
+      startedAt: NOW, completedAt: NOW, recordsProcessed: 0, errors: 0, errorLog: [], stats: {},
+    });
+    await ledger.executeFeedRun(await run(null, ProviderSyncRunStatus.SUBMITTED), async () => completedJob());
+
+    expect((await failedFindings()).map((row) => [row.syncKind, row.status])).toEqual([['FIELD', ProviderSyncFindingStatus.RESOLVED], ['SCORES', ProviderSyncFindingStatus.OPEN]]);
   });
 
   it('refuses a failed sync finding with no sync kind, and a finding of another kind with one, as its check constraint says', async () => {
