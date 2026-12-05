@@ -38,6 +38,7 @@ const SCHEDULE = {
   SCORES: { enabled: true, intervals: seasonal({ intervalSeconds: 300 }, { intervalSeconds: 300 }) },
   ROSTER: { intervals: seasonal({ intervalMinutes: 1440 }, { intervalMinutes: 1440 }) },
   BOX_SCORES: { enabled: true, intervals: seasonal({ intervalSeconds: 600 }, { intervalSeconds: 600 }) },
+  seasonLeadDays: 0,
 };
 
 function league(overrides: Partial<SportLeague> = {}): SportLeague {
@@ -328,6 +329,37 @@ describe('SyncTick', () => {
     expect(of(inSeason.id)).toHaveLength(2);
     expect(of(offSeason.id)).toHaveLength(1);
     expect(queued().filter((job) => job.type === BackgroundJobType.SYNC_EVENT_FIELD)).toHaveLength(3);
+  });
+
+  it('syncs a league\'s events and field on the in-season intervals from the schedule\'s Season lead before its Season starts, so its opening slot\'s odds refresh before the first game (#2259)', async () => {
+    const opening = league();
+    const tooEarly = league();
+    const openingEvent = randomUUID();
+    const tooEarlyEvent = randomUUID();
+    const { tick, queued, advance, finishAll } = tickOf({
+      leagues: [opening, tooEarly],
+      schedule: { ...SCHEDULE, seasonLeadDays: 14 },
+      slots: [
+        { sportLeagueId: opening.id, startsAt: at(minutes(60 * 24 * 12)), sportEventId: openingEvent },
+        { sportLeagueId: tooEarly.id, startsAt: at(minutes(60 * 24 * 22)), sportEventId: tooEarlyEvent },
+      ],
+      seasons: [
+        { sportLeagueId: opening.id, startsAt: at(minutes(60 * 24 * 10)), endsAt: at(minutes(60 * 24 * 200)) },
+        { sportLeagueId: tooEarly.id, startsAt: at(minutes(60 * 24 * 20)), endsAt: at(minutes(60 * 24 * 200)) },
+      ],
+    });
+    await tick.tick();
+    finishAll();
+    advance(minutes(361));
+
+    await tick.tick();
+
+    const of = (sportLeagueId: string) => queued().filter((job) => job.sportLeagueId === sportLeagueId);
+    const fieldOf = (sportEventId: string) => queued().filter((job) => job.type === BackgroundJobType.SYNC_EVENT_FIELD && job.sportEventId === sportEventId);
+    expect(of(opening.id)).toHaveLength(2);
+    expect(fieldOf(openingEvent)).toHaveLength(2);
+    expect(of(tooEarly.id)).toHaveLength(1);
+    expect(fieldOf(tooEarlyEvent)).toHaveLength(1);
   });
 
   it('reads whether each league is in season once per tick, for every synced league together', async () => {

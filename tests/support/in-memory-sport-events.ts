@@ -433,7 +433,7 @@ export class InMemorySportEvents {
     const sportLeagueId = this.sportLeagues.find((league) => league.sportId === sportId)?.id ?? UNPLACED_SPORT_LEAGUE_ID;
     const participant: Participant = stamp({
       id: this.id('participant'), sportLeagueId, name, participantType: 'INDIVIDUAL', status: 'ACTIVE',
-      injuryStatus: { status: 'HEALTHY' }, ranking: null, isTestData: false, ...overrides,
+      ranking: null, isTestData: false, ...overrides,
     });
     this.participants.push(participant);
     if (externalId !== undefined) {

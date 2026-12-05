@@ -14,7 +14,7 @@ import type {
   SportLeagueProviderMappingListQuery,
   UpdateParticipantRequest,
 } from '@poolmaster/shared/dto/participants.dto';
-import { mapParticipantProviderMappingToDto, mapParticipantToDto, toUpdateParticipantInput } from '../../mappers';
+import { mapParticipantProviderMappingToDto, mapParticipantToDto } from '../../mappers';
 import { sendError } from '../../core/error-handler';
 import { isPlatformSearchTerm, PLATFORM_SEARCH_MIN_LENGTH } from '@poolmaster/shared/domain';
 
@@ -235,7 +235,7 @@ export function createParticipantHandlers(participantService: ParticipantService
     );
 
     try {
-      const participant = await participantService.update(request.params.id, toUpdateParticipantInput(request.body));
+      const participant = await participantService.update(request.params.id, request.body);
       logger.info(
         {
           action: 'participants.route.update.success',

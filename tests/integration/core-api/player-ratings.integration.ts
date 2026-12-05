@@ -372,7 +372,7 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
       findPlayerPickLeagueIds: async () => new Set([fixture.league.id]),
       findSeasonSpans: async () => [],
     },
-    schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 15 }, OFFSEASON: { intervalMinutes: 15 } } } }) },
+    schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 15 }, OFFSEASON: { intervalMinutes: 15 } } }, seasonLeadDays: 0 }) },
     jobHistory: new PrismaBackgroundJobRepository(getAppPrisma()),
     providerIdOf: () => provider.id,
     boxScores: {

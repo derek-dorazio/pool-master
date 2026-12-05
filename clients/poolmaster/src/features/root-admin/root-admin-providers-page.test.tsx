@@ -37,6 +37,7 @@ const SCHEDULE: IngestionScheduleConfig = {
   SCORES: { enabled: true, intervals: LIVE },
   ROSTER: { intervals: DAILY },
   BOX_SCORES: { enabled: true, intervals: LIVE },
+  seasonLeadDays: 14,
 };
 
 // The schedule as the API reads it (#2086): whether each sync runs and has a switch is the API's word.
@@ -46,6 +47,7 @@ const SCHEDULE_READ: IngestionSchedule = {
   SCORES: { enabled: true, intervals: LIVE, runs: true, switchable: true },
   ROSTER: { intervals: DAILY, runs: true, switchable: false },
   BOX_SCORES: { enabled: true, intervals: LIVE, runs: true, switchable: true },
+  seasonLeadDays: 14,
 };
 const EVENTS_OFF: IngestionSchedule = { ...SCHEDULE_READ, EVENTS: { enabled: false, intervals: HOURLY, runs: false, switchable: true } };
 
@@ -325,6 +327,64 @@ describe('RootAdminProvidersPage', () => {
     expect(screen.getByRole('columnheader', { name: /In season/ })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: /Off season/ })).toBeInTheDocument();
     expect(screen.queryByText('Health check')).not.toBeInTheDocument();
+  });
+
+  it('says how many days before a Season starts its leagues go in season, and Season lead saves only the new lead', async () => {
+    seed();
+    mocks.updateIngestionSchedule.mockResolvedValue({ data: { ...SCHEDULE_READ, seasonLeadDays: 21 } });
+    renderPage();
+
+    expect(await screen.findByTestId('root-admin-season-lead')).toHaveTextContent('Leagues go in season 14 days before a Season starts.');
+    await userEvent.click(screen.getByTestId('root-admin-season-lead-open'));
+    expect(await screen.findByTestId('root-admin-season-lead-dialog-lead')).toHaveTextContent('14 days before a Season starts');
+    await userEvent.click(screen.getByTestId('root-admin-season-lead-dialog-edit'));
+    const days = screen.getByTestId('root-admin-season-lead-dialog-days');
+    await userEvent.clear(days);
+    await userEvent.type(days, '21');
+    await userEvent.click(screen.getByTestId('root-admin-season-lead-dialog-save'));
+
+    await waitFor(() => expect(mocks.updateIngestionSchedule).toHaveBeenCalledWith(expect.objectContaining({ body: { seasonLeadDays: 21 } })));
+  });
+
+  it('keeps Season lead\'s Save off for a lead that is not a whole number of 0 or more', async () => {
+    seed();
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-season-lead-open'));
+    await userEvent.click(await screen.findByTestId('root-admin-season-lead-dialog-edit'));
+    const days = screen.getByTestId('root-admin-season-lead-dialog-days');
+    await userEvent.clear(days);
+    await userEvent.type(days, '-1');
+    await waitFor(() => expect(screen.getByTestId('root-admin-season-lead-dialog-save')).toBeDisabled());
+    expect(mocks.updateIngestionSchedule).not.toHaveBeenCalled();
+  });
+
+  it('shows a Season lead the API refuses in the form, which stays open, and Cancel goes back to the view unsaved', async () => {
+    seed();
+    mocks.updateIngestionSchedule.mockResolvedValue({ error: { error: { code: 'VALIDATION_ERROR', message: 'Too many days' } } });
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-season-lead-open'));
+    await userEvent.click(await screen.findByTestId('root-admin-season-lead-dialog-edit'));
+    const days = screen.getByTestId('root-admin-season-lead-dialog-days');
+    await userEvent.clear(days);
+    await userEvent.type(days, '61');
+    await userEvent.click(screen.getByTestId('root-admin-season-lead-dialog-save'));
+
+    expect(await screen.findByText('Save failed')).toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-season-lead-dialog-days')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByTestId('root-admin-season-lead-dialog-lead')).toHaveTextContent('14 days before a Season starts');
+  });
+
+  it('closes the Season lead on Escape', async () => {
+    seed();
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-season-lead-open'));
+    expect(await screen.findByTestId('root-admin-season-lead-dialog-lead')).toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('root-admin-season-lead-dialog-lead')).not.toBeInTheDocument());
   });
 
   it('opens a sync in view with who last changed the schedule, then Edit saves only that sync\'s two intervals and comes back to the view', async () => {

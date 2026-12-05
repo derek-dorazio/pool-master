@@ -100,7 +100,7 @@ describe("whether each synced league is in season", () => {
       { sportLeagueId: league.sportLeagueId, startsAt: underWay.startsAt, endsAt: underWay.endsAt },
       { sportLeagueId: league.sportLeagueId, startsAt: ahead.startsAt, endsAt: ahead.endsAt },
     ]));
-    expect(syncSeasonStateOf(spans, NOW)).toBe(SyncSeasonState.IN_SEASON);
+    expect(syncSeasonStateOf(spans, NOW, 0)).toBe(SyncSeasonState.IN_SEASON);
   });
 });
 

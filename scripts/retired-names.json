@@ -451,7 +451,11 @@
     "squaresScoreByPeriod": "#2019 (18c): SquaresBoardDto.scoreLines, read from the Game by the API",
     "SquaresScoreByPeriod": "#2019 (18c): SquaresScoreLinesDto",
     "SquaresPeriodScoreLine": "#2019 (18c): SquaresScoreLineDto",
-    "regulationPeriodScores": "#2019 (18c): squaresScoringMoments / squaresScoreLines in the shared domain"
+    "regulationPeriodScores": "#2019 (18c): squaresScoringMoments / squaresScoreLines in the shared domain",
+    "injuryStatus": "#2121: retired; injuries, if ever wanted, are a fed roster-row status (#1934)",
+    "InjuryStatus": "#2121: retired; injuries, if ever wanted, are a fed roster-row status (#1934)",
+    "InjuryStatusCode": "#2121: retired; injuries, if ever wanted, are a fed roster-row status (#1934)",
+    "injury_status": "#2121: retired; injuries, if ever wanted, are a fed roster-row status (#1934)"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -903,5 +907,9 @@
   "squaresScoreByPeriod": 0,
   "SquaresScoreByPeriod": 0,
   "SquaresPeriodScoreLine": 0,
-  "regulationPeriodScores": 0
+  "regulationPeriodScores": 0,
+  "injuryStatus": 0,
+  "InjuryStatus": 0,
+  "InjuryStatusCode": 0,
+  "injury_status": 0
 }
