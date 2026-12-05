@@ -8,6 +8,7 @@ import { z } from 'zod';
 import {
   BackgroundJobType,
   ProviderSyncKind,
+  type BackgroundJob,
   type BackgroundJobRequest,
   type JobStart,
   type ProviderCode,
@@ -28,6 +29,16 @@ export const EVENT_SYNC_JOB_TYPES = {
   [ProviderSyncKind.FIELD]: BackgroundJobType.SYNC_EVENT_FIELD,
   [ProviderSyncKind.SCORES]: BackgroundJobType.SYNC_EVENT_SCORES,
 } as const satisfies Record<EventSyncKind, BackgroundJobType>;
+
+/**
+ * The SUBMITTED run a Sync now's job names in its payload (#1828), which carries the job's id only
+ * once a try starts it: a job given up before any try did still owns it. None for another job.
+ */
+export function submittedSyncRunIdsOf(job: Pick<BackgroundJob, 'type' | 'payload'>): string[] {
+  if (!(Object.values(EVENT_SYNC_JOB_TYPES) as BackgroundJob['type'][]).includes(job.type)) return [];
+  const parsed = EventSyncJobPayloadSchema.safeParse(job.payload);
+  return parsed.success && parsed.data.syncRunId !== undefined ? [parsed.data.syncRunId] : [];
+}
 
 /**
  * Which waiting job of an event's kind a request joins: one queued on the schedule or a webhook's
