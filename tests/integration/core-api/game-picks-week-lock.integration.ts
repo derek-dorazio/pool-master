@@ -6,6 +6,7 @@
  * waits until the first has committed, so the interleaving is the same on every run.
  */
 import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
+import { PrismaPollRankReader } from '../../../packages/core-api/src/adapters/prisma-poll-rank-reader';
 import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
@@ -71,6 +72,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
   };
   return new PredictionService({
     seats: new PrismaBracketSeatRepository(prisma),
+    polls: new PrismaPollRankReader(prisma),
     domainEvents: testDomainEvents(),
     contests: new PrismaContestRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),

@@ -7,6 +7,7 @@ import type {
   LeagueChampionshipYearRepository,
   SportLeagueSeasonRepository,
   ClutchCardOfferingReader,
+  PollRankReader,
 } from '@poolmaster/shared/db';
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
@@ -52,6 +53,7 @@ import {
   CONTEST_RULES_CONTEST_TYPE_MISMATCH,
   CONTEST_SCORING_DEFINITION_NOT_ALLOWED,
   CONTEST_SPREAD_NOT_OFFERED,
+  PICK_EM_RANKED_TOP_N_UNAVAILABLE,
   CONTEST_SQUARES_GAME_INVALID,
   CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD,
   CONTEST_SQUARES_GAME_REQUIRED,
@@ -80,7 +82,8 @@ import type {
   ContestTiebreaker,
 } from '@poolmaster/shared/domain';
 import {
-  CONTEST_RULES_LIMITS,
+  contestRulesLimits,
+  rankedTopNUnavailable,
   contestRoundCoverage,
   ContestCoverageProblem,
   ContestOpeningReason,
@@ -213,6 +216,8 @@ export interface ContestManagementServiceDeps {
   planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   /** Which sport leagues offer the Clutch Card (#2030): a player-pick contest is made only on one. */
   clutchCardOffering: ClutchCardOfferingReader;
+  /** How many teams a league's weekly poll ranks (#2165): a ranked pick'em is offered only where it has one, and bounded by it. */
+  polls: Pick<PollRankReader, 'findPollRankCounts' | 'findPollRankCountOfSeason'>;
   /** The league's closed championship years (#2021): no contest is created into one. */
   championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
   logger?: LifecycleLogger;
@@ -332,6 +337,7 @@ export class ContestManagementService {
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
   private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
   private readonly clutchCardOffering: ClutchCardOfferingReader;
+  private readonly polls: ContestManagementServiceDeps['polls'];
   private readonly logger: LifecycleLogger;
   private readonly contestOpened?: ContestOpenedNotice;
   /** The one writer of a contest's status (#1949). */
@@ -351,6 +357,7 @@ export class ContestManagementService {
     this.planEntitlements = deps.planEntitlements;
     this.championshipYears = deps.championshipYears;
     this.clutchCardOffering = deps.clutchCardOffering;
+    this.polls = deps.polls;
     this.logger = deps.logger ?? createNoopLogger();
     this.contestOpened = deps.contestOpened;
     this.contestLifecycle = new ContestLifecycle(deps.contests, deps.domainEvents);
@@ -575,6 +582,7 @@ export class ContestManagementService {
       await this.resolveContestSportEvents(contest),
       await this.contestSalaryCap(contest),
       await this.openBlockedBy(contest, configuration),
+      await this.polls.findPollRankCountOfSeason(contest.sportLeagueSeasonId),
     );
   }
 
@@ -650,6 +658,7 @@ export class ContestManagementService {
       await this.resolveContestSportEvents(contest),
       await this.contestSalaryCap(contest),
       await this.openBlockedBy(contest, refreshedConfiguration),
+      await this.polls.findPollRankCountOfSeason(contest.sportLeagueSeasonId),
     );
   }
 
@@ -1179,8 +1188,19 @@ export class ContestManagementService {
           await this.assertEventGamesSpread(each.id);
         }
       }
+      // A ranked pick'em (#2165) only where the league's feed sends a weekly poll, at most its size.
+      const pollRankCount = (await this.polls.findPollRankCounts([sportEvent.sportLeagueId])).get(sportEvent.sportLeagueId) ?? null;
+      if (rankedTopNUnavailable(rules, contestRulesLimits(pollRankCount))) {
+        this.logger.warn({ sportLeagueId: sportEvent.sportLeagueId, rankedTopN: rules.rankedTopN, pollRankCount }, 'contest management rules refused a ranked top N the league cannot take');
+        throw new ContestManagementError(
+          pollRankCount === null
+            ? 'This league\'s feed sends no weekly poll, so its pick\'em can\'t be narrowed to ranked games.'
+            : `A ranked pick'em's top N is at most ${pollRankCount}, the teams the league's weekly poll ranks.`,
+          PICK_EM_RANKED_TOP_N_UNAVAILABLE,
+        );
+      }
       return {
-        rules: { contestType: rules.contestType, mode: rules.mode },
+        rules: { contestType: rules.contestType, mode: rules.mode, rankedTopN: rules.rankedTopN ?? null },
         scoring,
       };
     }
@@ -1610,13 +1630,15 @@ function buildContestManagementDetail(
   sportEvents: ContestManagementSportEventDto[],
   salaryCap: number | null,
   openBlockedBy: ContestOpenRefusal | null,
+  /** How many teams the contest's league's weekly poll ranks (#2165); null with no poll. */
+  pollRankCount: number | null,
 ): ContestManagementDetailDto {
   return {
     id: contest.id,
     leagueId: contest.leagueId,
     sportEvents,
     picksByTier: picksByTier(contest.contestType),
-    rulesLimits: { ...CONTEST_RULES_LIMITS },
+    rulesLimits: contestRulesLimits(pollRankCount),
     scoring: configuration.scoring,
     scoringBounds: contestScoringBounds(),
     salaryCap,

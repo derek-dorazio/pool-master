@@ -4,13 +4,13 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, ContestConfigTemplateUpdate } from '@poolmaster/shared/db';
+import type { ClutchCardOfferingReader, ContestConfigTemplateRepository, ContestConfigTemplateUpdate, PollRankReader } from '@poolmaster/shared/db';
 import type {
   UpdateContestConfigTemplateRequest,
   ContestConfigTemplateDto,
   ListContestConfigTemplatesQuery,
 } from '@poolmaster/shared/dto';
-import { offeredTemplates, playerPickLeagueIds, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules } from '@poolmaster/shared/domain';
+import { contestRulesLimits, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplateDto } from '../../mappers/contest-management.mapper';
 
 function createNoopLogger(): Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'> {
@@ -44,6 +44,20 @@ export class ContestConfigTemplateScoringMismatchError extends Error {
   constructor(templateScoringDefinition: string, requestedScoringDefinition: string) {
     super(`This template is scored by ${templateScoringDefinition}, so its scoring settings must be ${templateScoringDefinition} settings, not ${requestedScoringDefinition}.`);
     this.name = 'ContestConfigTemplateScoringMismatchError';
+  }
+}
+
+/**
+ * A template's ranked pick'em top N its league cannot take (#2165): its feed sends no weekly poll,
+ * or the poll ranks fewer teams.
+ */
+export class ContestConfigTemplateRankedTopNError extends Error {
+  readonly code = 'PICK_EM_RANKED_TOP_N_UNAVAILABLE';
+  constructor(rankedTopNMax: number | null) {
+    super(rankedTopNMax === null
+      ? 'This league\'s feed sends no weekly poll, so its pick\'em can\'t be narrowed to ranked games.'
+      : `A ranked pick'em's top N is at most ${rankedTopNMax}, the teams the league's weekly poll ranks.`);
+    this.name = 'ContestConfigTemplateRankedTopNError';
   }
 }
 
@@ -89,6 +103,8 @@ export class ContestConfigTemplateService {
     private readonly repository: ContestConfigTemplateRepository,
     /** Which leagues offer the Clutch Card (#2030): a player-pick template of any other is not listed. */
     private readonly clutchCardOffering: ClutchCardOfferingReader,
+    /** How many teams each league's weekly poll ranks (#2165): a ranked pick'em's top N is bounded by it. */
+    private readonly polls: Pick<PollRankReader, 'findPollRankCounts'>,
     private readonly logger: Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'> = createNoopLogger(),
   ) {}
 
@@ -113,7 +129,8 @@ export class ContestConfigTemplateService {
       templateCount: offered.length,
       notOfferedCount: templates.length - offered.length,
     }, 'contest template list completed');
-    return offered.map(mapContestConfigTemplateDto);
+    const pollRankCounts = await this.polls.findPollRankCounts([...new Set(offered.map((template) => template.sportLeagueId))]);
+    return offered.map((template) => mapContestConfigTemplateDto(template, pollRankCounts.get(template.sportLeagueId) ?? null));
   }
 
   async updateTemplate(
@@ -139,6 +156,11 @@ export class ContestConfigTemplateService {
     }
 
     await this.assertCoverageFits(existing, input);
+    const pollRankCount = (await this.polls.findPollRankCounts([existing.sportLeagueId])).get(existing.sportLeagueId) ?? null;
+    if (input.configuration !== undefined && rankedTopNUnavailable(input.configuration, contestRulesLimits(pollRankCount))) {
+      this.logger.warn({ templateId, pollRankCount }, 'contest template admin update refused for a ranked top N its league cannot take');
+      throw new ContestConfigTemplateRankedTopNError(pollRankCount);
+    }
     const scoring = input.configuration?.scoring;
     if (scoring !== undefined && scoring.scoringDefinition !== existing.scoring.scoringDefinition) {
       this.logger.warn({
@@ -176,7 +198,7 @@ export class ContestConfigTemplateService {
       isDefault: updated.isDefault,
       active: updated.active,
     }, 'contest template admin update completed');
-    return mapContestConfigTemplateDto(updated);
+    return mapContestConfigTemplateDto(updated, pollRankCount);
   }
 
   /**

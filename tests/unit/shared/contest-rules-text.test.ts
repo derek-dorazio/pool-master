@@ -93,8 +93,9 @@ describe('formatContestRules — the other contest types', () => {
 describe('contest rules labels', () => {
   it('formats the type, pick\'em rules, bracket start, entry limits and spreads as their choices read', () => {
     expect(formatContestTypeName(ContestType.RANDOM_DRAW)).toBe(enumLabel('ContestType', ContestType.RANDOM_DRAW));
-    expect(formatPickEmRulesName({ mode: PickEmMode.CONFIDENCE, againstTheSpread: true })).toBe('Confidence, against the spread');
-    expect(formatPickEmRulesName({ mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false })).toBe('Straight up');
+    expect(formatPickEmRulesName({ mode: PickEmMode.CONFIDENCE, againstTheSpread: true, rankedTopN: null })).toBe('Confidence, against the spread');
+    expect(formatPickEmRulesName({ mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: null })).toBe('Straight up');
+    expect(formatPickEmRulesName({ mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: 25 })).toBe('Straight up, Top 25 games');
     expect([formatEntriesPerTeam(null), formatEntriesPerTeam(3)]).toEqual(['No limit', '3']);
     expect([formatEntriesPerTeamSentence(undefined), formatEntriesPerTeamSentence(1), formatEntriesPerTeamSentence(3)])
       .toEqual(['No limit on entries per member', '1 entry per member', '3 entries per member']);

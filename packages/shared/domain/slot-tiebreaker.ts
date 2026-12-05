@@ -51,6 +51,35 @@ export function chooseSlotTiebreakerGame<Game extends SlotTiebreakerCandidate>(g
 }
 
 /**
+ * Whether a slot's games are narrowed by a weekly poll (#2165): NOT_POLLED for a slot that takes
+ * none (its league's feed sends no poll, or it is not a week), AWAITED for a week whose poll has
+ * not arrived, SET once it has.
+ */
+export const SlotPollStatus = {
+  NOT_POLLED: 'NOT_POLLED',
+  AWAITED: 'AWAITED',
+  SET: 'SET',
+} as const;
+export type SlotPollStatus = (typeof SlotPollStatus)[keyof typeof SlotPollStatus];
+
+/**
+ * The Games the rule chooses among (#2165): every one of a slot that takes no poll; none while a
+ * polled week waits for its poll, so the rule does not choose and then switch once it arrives;
+ * and once it is set, the Games with a ranked team, so a ranked pick'em's guess is on a ranked
+ * game. A contest whose top N leaves that game out of its slate still guesses its total.
+ */
+export function slotTiebreakerCandidates<Game extends { ranked: boolean }>(pollStatus: SlotPollStatus, games: readonly Game[]): Game[] {
+  switch (pollStatus) {
+    case SlotPollStatus.NOT_POLLED:
+      return [...games];
+    case SlotPollStatus.AWAITED:
+      return [];
+    case SlotPollStatus.SET:
+      return games.filter((game) => game.ranked);
+  }
+}
+
+/**
  * Whether the tiebreaker game has started, after which its choice is fixed: it is under way or
  * played, or its scheduled start has passed. A postponed game whose first start has passed counts
  * as started until its new start is written, which goes through the bracket service and runs the

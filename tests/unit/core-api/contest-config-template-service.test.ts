@@ -52,7 +52,7 @@ function template(overrides: Partial<ContestConfigTemplate>): ContestConfigTempl
  * other template of its sport league and contest type, and replaces the slots it is given.
  * `definitions` are the slot definitions each sport league has.
  */
-function templateStore(rows: ContestConfigTemplate[], definitions: Record<string, ContestTemplateSlot[]> = {}, clutchCardLeagueIds?: readonly string[]) {
+function templateStore(rows: ContestConfigTemplate[], definitions: Record<string, ContestTemplateSlot[]> = {}, clutchCardLeagueIds?: readonly string[], pollRankCounts: Readonly<Record<string, number>> = {}) {
   const store = new Map(rows.map((row) => [row.id, row]));
   const repository: ContestConfigTemplateRepository = {
     findById: async (id) => store.get(id) ?? null,
@@ -85,7 +85,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
   };
   return { store, service: new ContestConfigTemplateService(repository, {
     findOfferingLeagueIds: async (ids) => new Set(ids.filter((id) => clutchCardLeagueIds === undefined || clutchCardLeagueIds.includes(id))),
-  }) };
+  }, { findPollRankCounts: async (ids) => new Map(Object.entries(pollRankCounts).filter(([id]) => ids.includes(id))) }) };
 }
 
 describe('ContestConfigTemplateService.listTemplates', () => {

@@ -4,6 +4,7 @@
  * stored picks and the week's status rather than the calls that wrote them.
  */
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
+import { NO_POLLS } from '../../support/poll-ranks';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf, withHomeAway, homeAwayOf } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/db';
@@ -100,6 +101,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   const wakes = jest.spyOn(jobQueue, 'queued');
   const service = new PredictionService({
     seats: NO_BRACKET_SEATS,
+    polls: NO_POLLS,
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
     entries: world.entryRepo(),

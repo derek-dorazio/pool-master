@@ -283,6 +283,22 @@ export const selectionErrors = {
       404,
     ),
 
+  /** A ranked pick'em (#2165) picks only its slate: the week's games with a team ranked its top N or better. */
+  gameNotInSlate: (sportEventRoundMatchId: string, rankedTopN: number) =>
+    new SelectionError(
+      `Game ${sportEventRoundMatchId} has no team ranked ${rankedTopN} or better in the week's poll, so it is not in the slate`,
+      'PREDICTION_GAME_NOT_IN_SLATE',
+      422,
+    ),
+
+  /** A ranked pick'em's week takes no pick until its poll arrives and sets the slate (#2165). */
+  slateNotSet: (sportEventId: string) =>
+    new SelectionError(
+      `Event ${sportEventId}'s week has no poll yet, so its slate is not set and no game can be picked`,
+      'PREDICTION_SLATE_NOT_SET',
+      422,
+    ),
+
   /** A pick names one of the two teams playing the game, so a game with a side still to be decided takes none. */
   teamNotInGame: (sportEventParticipantId: string, sportEventRoundMatchId: string) =>
     new SelectionError(

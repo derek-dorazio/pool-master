@@ -3,7 +3,7 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
-import { PrismaClutchCardOfferingReader, PrismaEventPageRepository, PrismaPlatformScoringProfileRepository } from '../../adapters';
+import { PrismaClutchCardOfferingReader, PrismaEventPageRepository, PrismaPlatformScoringProfileRepository, PrismaPollRankReader } from '../../adapters';
 import { contestOpening } from '../contest-management/contest-opening';
 import { createContestOpeningReader } from '../contest-management/wiring';
 import { EventPageService } from './service';
@@ -16,6 +16,7 @@ export function createEventPageService(prisma: PrismaClient, logger?: FastifyBas
       return (sportEventId, setup) => contestOpening(reader, sportEventId, setup, new Date());
     },
     clutchCardOffering: new PrismaClutchCardOfferingReader(prisma),
+    polls: new PrismaPollRankReader(prisma),
     scoringProfiles: new PrismaPlatformScoringProfileRepository(prisma),
     logger,
   });

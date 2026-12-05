@@ -581,6 +581,7 @@ describe('LiveStandings.queueDue', () => {
       currentWeekId: weekIds[0] ?? null,
       mode: 'STRAIGHT_UP',
       againstTheSpread: false,
+      rankedTopN: null,
       weeks: weekIds.map((sportEventId, index) => ({
         contestSeasonSlotId: `slot-${sportEventId}`,
         sportEventId,

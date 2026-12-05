@@ -1,4 +1,4 @@
-import { BackgroundJobType, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { BackgroundJobType, MatchStatus, SlotPollStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { toSportEventSlotTiebreakerDto } from '../../../packages/core-api/src/mappers/slot-tiebreaker.mapper';
@@ -18,7 +18,7 @@ const LATE = new Date('2027-01-12T01:15:00.000Z');
 const PAST = new Date('2027-01-09T18:00:00.000Z');
 
 function game(id: string, scheduledDate: Date | null, overrides: Partial<SlotTiebreakerGame> = {}): SlotTiebreakerGame {
-  return { id, sportEventRoundMatchId: `match-${id}`, gameNumber: 1, scheduledDate, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, ...overrides };
+  return { id, sportEventRoundMatchId: `match-${id}`, gameNumber: 1, scheduledDate, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, ranked: false, ...overrides };
 }
 
 function slot(overrides: Partial<SlotTiebreakerState> = {}): SlotTiebreakerState {
@@ -26,6 +26,7 @@ function slot(overrides: Partial<SlotTiebreakerState> = {}): SlotTiebreakerState
     sportEventSlotId: 'event-slot-1',
     seasonSlotId: 'season-slot-1',
     sportLeagueId: 'league-1',
+    pollStatus: SlotPollStatus.NOT_POLLED,
     tiebreakerGameId: null,
     chosen: null,
     games: [game('g-1', EARLY), game('g-2', LATE)],

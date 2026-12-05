@@ -245,8 +245,9 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
   }
 
   private receiptOf(view: GamePicksView, sportEvent: SportEvent): EntryReceipt {
-    // A pick names its team (#2016); one whose team the game no longer shows is left off.
-    const picked = view.games.filter((game) => pickedTeam(game) !== null);
+    // A pick names its team (#2016); one whose team the game no longer shows is left off, and so is
+    // every game outside a ranked pick'em's slate (#2165), which takes no pick.
+    const picked = view.games.filter((game) => game.inSlate && pickedTeam(game) !== null);
     switch (view.contestType) {
       case ContestType.PICK_EM:
         return {

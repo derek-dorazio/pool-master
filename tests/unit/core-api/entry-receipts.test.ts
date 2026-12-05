@@ -49,6 +49,8 @@ function game(options: {
   predictedHome?: string;
   /** Played at a neutral site: neither side home or away. */
   neutral?: boolean;
+  /** Out of a ranked pick'em's slate (#2165) when false. */
+  inSlate?: boolean;
 }): GamePickGame {
   const away = team(options.away);
   const home = team(options.home);
@@ -71,6 +73,7 @@ function game(options: {
         predictedTeam: options.predictedAway === undefined ? away : team(options.predictedAway),
         predictedFedSeat: null,
         spread: options.homeSpread === undefined ? null : 0 - options.homeSpread,
+        pollRank: null,
       },
       {
         sideNumber: HOME_SIDE,
@@ -79,9 +82,11 @@ function game(options: {
         predictedTeam: options.predictedHome === undefined ? home : team(options.predictedHome),
         predictedFedSeat: null,
         spread: null,
+        pollRank: null,
       },
     ],
     locked: false,
+    inSlate: options.inSlate ?? true,
     revealed: true,
     pick: options.picked === undefined
       ? null
@@ -161,6 +166,7 @@ describe('EntryReceipts', () => {
       contestType: ContestType.PICK_EM,
       mode: null,
       againstTheSpread: false,
+      slate: null,
       tiebreaker: { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 },
       survivor: null,
       status: ContestEntryStatus.SUBMITTED,

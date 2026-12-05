@@ -5,6 +5,8 @@
  * - **The rule** (`chooseSlotTiebreakerGame`) chooses it as soon as the slot has a Game: the
  *   latest scheduled start, ties to the lower Game id; a Game with no start yet ranks after every
  *   scheduled one, the later round first, so a bracket's final is its tiebreaker game from entry time.
+ *   A week that takes a weekly poll (#2165) waits for the poll, then chooses among its ranked
+ *   games (`slotTiebreakerCandidates`), so no choice is made and then switched.
  * - **It runs again** after each write to the event's games (the `REFRESH_SLOT_TIEBREAKERS` job),
  *   so a schedule change moves it, until the chosen Game starts; from then on it is fixed.
  * - **A root admin can choose another** of the slot's Games until the chosen one starts. Who chose
@@ -27,6 +29,7 @@ import {
   canBeSlotTiebreaker,
   chooseSlotTiebreakerGame,
   hasTiebreakerGameStarted,
+  slotTiebreakerCandidates,
   type ProviderSyncFindingRaise,
 } from '@poolmaster/shared/domain';
 import { DomainEventType, type DomainEvents, type SlotTiebreakerGameChange } from '../domain-events';
@@ -97,7 +100,8 @@ export class SlotTiebreakerService {
       const current = slot.games.find((game) => game.id === slot.tiebreakerGameId) ?? null;
       const lost = current !== null && (current.moved || current.status === MatchStatus.CANCELLED);
       if (!lost && current !== null && (hasTiebreakerGameStarted(current, now) || slot.chosen !== null)) continue;
-      const next = chooseSlotTiebreakerGame(slot.games);
+      // A polled week chooses among its ranked games, once its poll is in (#2165).
+      const next = chooseSlotTiebreakerGame(slotTiebreakerCandidates(slot.pollStatus, slot.games));
       if (!lost && (next?.id ?? null) === slot.tiebreakerGameId) continue;
       writes.push({ sportEventSlotId: slot.sportEventSlotId, tiebreakerGameId: next?.id ?? null, chosen: null });
       if (slot.tiebreakerGameId !== null && next !== null) changes.push(gameChange(slot, next));

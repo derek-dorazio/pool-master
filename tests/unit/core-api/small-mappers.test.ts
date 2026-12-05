@@ -179,7 +179,7 @@ describe('toPickEmLeaderboardResponse', () => {
 
   it('marks an entry tied when another entry shares its season place, and a week tied when another entry shares its place that week', () => {
     const response = toPickEmLeaderboardResponse({
-      contestId: 'contest-1', currentWeekId: 'week-1', mode: 'STRAIGHT_UP', againstTheSpread: false, weeks: [],
+      contestId: 'contest-1', currentWeekId: 'week-1', mode: 'STRAIGHT_UP', againstTheSpread: false, rankedTopN: null, weeks: [],
       entries: [entry('a', 1, 2), entry('b', 1, 2), entry('c', 3, 1)],
     });
 
@@ -491,10 +491,11 @@ describe('toGamePicksResponse', () => {
     match: match(),
     kickoff: AT,
     sides: [
-      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', seedNumber: null }, predictedFedSeat: null, spread: null },
-      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', seedNumber: null }, predictedFedSeat: null, spread: null },
+      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null },
+      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null },
     ],
     locked: false,
+    inSlate: true,
     revealed: false,
     pick: null,
     pickScore: null,
