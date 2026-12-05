@@ -5,7 +5,7 @@
  */
 
 import type { BackgroundJobClaim, BackgroundJobRepository } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, JobTrigger, type BackgroundJob, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, canRetryBackgroundJob, JobTrigger, type BackgroundJob, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
 import { currentJobStart, JobStartMissingError } from '../../packages/core-api/src/core/job-start';
 import type { BackgroundJobHandlers } from '../../packages/core-api/src/modules/background-jobs';
 
@@ -98,7 +98,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
     requeueFailed: (jobId, now) => {
       const row = rows.find((candidate) => candidate.id === jobId);
       if (!row) return Promise.resolve({ outcome: 'NOT_FOUND' as const });
-      if (row.status !== BackgroundJobStatus.FAILED) return Promise.resolve({ outcome: 'NOT_FAILED' as const });
+      if (!canRetryBackgroundJob(row.status)) return Promise.resolve({ outcome: 'NOT_FAILED' as const });
       Object.assign(row, { status: BackgroundJobStatus.QUEUED, runAt: now, attempts: 0, leaseUntil: undefined, completedAt: undefined });
       return Promise.resolve({ outcome: 'REQUEUED' as const, job: { ...row } });
     },

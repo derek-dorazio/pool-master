@@ -6,6 +6,7 @@ import type { BackgroundJob as BackgroundJobRow, Prisma, PrismaClient, User } fr
 import type { BackgroundJobClaim, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from '@poolmaster/shared/db';
 import {
   BackgroundJobStatus,
+  RETRYABLE_JOB_STATUSES,
   type BackgroundJob,
   type BackgroundJobActivityFilter,
   type BackgroundJobOutcome,
@@ -225,7 +226,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
 
   async requeueFailed(jobId: string, now: Date): Promise<BackgroundJobRequeue> {
     const { count } = await this.prisma.backgroundJob.updateMany({
-      where: { id: jobId, status: BackgroundJobStatus.FAILED },
+      where: { id: jobId, status: { in: [...RETRYABLE_JOB_STATUSES] } },
       data: { status: BackgroundJobStatus.QUEUED, runAt: now, attempts: 0, leaseUntil: null, completedAt: null },
     });
     const row = await this.prisma.backgroundJob.findUnique({ where: { id: jobId }, include: { startedBy: { select: STARTED_BY_SELECT } } });

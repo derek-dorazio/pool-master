@@ -148,13 +148,16 @@ export const BACKGROUND_JOB_KINDS = {
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
 
 /**
- * Whether a root admin may run a job again from Activity (#2432): a FAILED one, which the runner
- * will not try again. Every job type may: the runner already re-runs a failed try up to three
- * times, so each handler is written to be run again with the same payload. The requeue writes
- * only a job this answers true for.
+ * The statuses a root admin may run a job again from (#2432): FAILED, which the runner will not try
+ * again. Every job type may: the runner already re-runs a failed try up to three times, so each
+ * handler is written to be run again with the same payload. The requeue's fence and
+ * `canRetryBackgroundJob` both read this list.
  */
+export const RETRYABLE_JOB_STATUSES: readonly BackgroundJobStatus[] = [BackgroundJobStatus.FAILED];
+
+/** Whether a root admin may run a job of this status again from Activity: one in `RETRYABLE_JOB_STATUSES`. */
 export function canRetryBackgroundJob(status: BackgroundJobStatus): boolean {
-  return status === BackgroundJobStatus.FAILED;
+  return RETRYABLE_JOB_STATUSES.includes(status);
 }
 
 /** The job types of one Activity kind. */
