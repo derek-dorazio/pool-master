@@ -241,7 +241,9 @@ The Prisma enum declares its values in the same order, because an SQL `ORDER BY`
 on the column sorts by declaration order. Where that order cannot match (reordering
 a Postgres enum's values is a migration with a type swap), no read orders by the
 column in SQL: the read sorts in code with `compareByEnumOrder`, and the enum is
-listed with its reason in the test's `SORTED_IN_CODE`.
+listed with its reason in `scripts/enums-sorted-in-code.json`. The enum-order test keeps
+that list exact, and `rules:check:enum-sorted-in-code` refuses an `orderBy` on any of
+its columns.
 
 An enum whose every value has a reference row may keep its order on that row instead, as a
 `display_order` column, when the order is a fact an admin or a migration sets rather than one
