@@ -11,7 +11,6 @@ import { mapLeagueInvitationToDto, mapLeagueMembershipToDto } from '../../../pac
 import {
   mapParticipantProviderMappingToDto,
   mapParticipantToDto,
-  toUpdateParticipantInput,
 } from '../../../packages/core-api/src/mappers/participants.mapper';
 import { mapSportEventParticipantToDto } from '../../../packages/core-api/src/mappers/sport-event-participants.mapper';
 import type { SportEventParticipantView } from '../../../packages/core-api/src/modules/events/sport-event-participant-service';
@@ -26,29 +25,17 @@ const scottie = {
   name: 'Scottie Scheffler',
   participantType: 'INDIVIDUAL',
   status: 'ACTIVE',
-  injuryStatus: { status: 'HEALTHY' },
   externalIds: { pga: '46046' },
   createdAt: created,
   updatedAt: updated,
 } as unknown as Participant;
 
 describe('participant mappers', () => {
-  it('leaves out the dates a participant does not have', () => {
+  it('maps a participant with its dates as ISO strings and no injury status, which is retired', () => {
     const dto = mapParticipantToDto(scottie);
 
     expect(dto).toMatchObject({ id: 'p-scheffler', createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-02-01T00:00:00.000Z' });
-    expect(dto.injuryStatus).toEqual({ status: 'HEALTHY', detail: undefined, expectedReturn: undefined, updatedAt: undefined, source: undefined });
-  });
-
-  it('gives an injury its expected return and update time as ISO strings', () => {
-    const injured = {
-      ...scottie,
-      injuryStatus: { status: 'OUT', detail: 'Wrist', expectedReturn: new Date('2026-05-01T00:00:00.000Z'), updatedAt: new Date('2026-04-01T00:00:00.000Z'), source: 'PGA' },
-    } as unknown as Participant;
-
-    const dto = mapParticipantToDto(injured);
-
-    expect(dto.injuryStatus).toEqual({ status: 'OUT', detail: 'Wrist', expectedReturn: '2026-05-01T00:00:00.000Z', updatedAt: '2026-04-01T00:00:00.000Z', source: 'PGA' });
+    expect(dto).not.toHaveProperty('injuryStatus');
   });
 
   it('shows a provider mapping with its sport league, participant type, provider row and name, raw feed id and when it was made', () => {
@@ -65,21 +52,6 @@ describe('participant mappers', () => {
       externalId: '46046',
       mappedAt: '2026-01-01T00:00:00.000Z',
     });
-  });
-
-  it('passes an update with no injury status through as it is', () => {
-    expect(toUpdateParticipantInput({ name: 'S. Scheffler' })).toEqual({ name: 'S. Scheffler' });
-  });
-
-  it('turns an update\'s injury dates into Dates, and leaves out the ones it does not send', () => {
-    expect(toUpdateParticipantInput({
-      name: 'S. Scheffler',
-      injuryStatus: { status: 'OUT', expectedReturn: '2026-05-01T00:00:00.000Z', updatedAt: '2026-04-01T00:00:00.000Z' },
-    } as never)).toEqual({
-      name: 'S. Scheffler',
-      injuryStatus: { status: 'OUT', expectedReturn: new Date('2026-05-01T00:00:00.000Z'), updatedAt: new Date('2026-04-01T00:00:00.000Z') },
-    });
-    expect(toUpdateParticipantInput({ injuryStatus: { status: 'HEALTHY' } } as never)).toEqual({ injuryStatus: { status: 'HEALTHY' } });
   });
 });
 

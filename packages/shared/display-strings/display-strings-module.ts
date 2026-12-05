@@ -43,7 +43,6 @@ export type SharedEnums = {
   ProviderSeasonType: Enums.ProviderSeasonType;
   MatchFormat: Enums.MatchFormat;
   PeriodUnit: Enums.PeriodUnit;
-  InjuryStatusCode: Enums.InjuryStatusCode;
   FormTrend: Enums.FormTrend;
   PoolType: Enums.PoolType;
   ContestFormat: Enums.ContestFormat;

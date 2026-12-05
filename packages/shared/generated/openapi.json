@@ -15443,47 +15443,6 @@
             ],
             "description": "Current participant lifecycle or availability status."
           },
-          "injuryStatus": {
-            "type": "object",
-            "properties": {
-              "status": {
-                "type": "string",
-                "enum": [
-                  "HEALTHY",
-                  "QUESTIONABLE",
-                  "DOUBTFUL",
-                  "OUT",
-                  "WITHDRAWN",
-                  "SUSPENDED",
-                  "SCRATCHED"
-                ],
-                "description": "Current injury or availability status code."
-              },
-              "detail": {
-                "description": "Optional injury-status detail or summary.",
-                "type": "string"
-              },
-              "expectedReturn": {
-                "description": "Expected return timestamp when known.",
-                "type": "string",
-                "format": "date-time"
-              },
-              "updatedAt": {
-                "description": "When the injury-status record was last updated.",
-                "type": "string",
-                "format": "date-time"
-              },
-              "source": {
-                "description": "Source that provided the injury-status update.",
-                "type": "string"
-              }
-            },
-            "required": [
-              "status"
-            ],
-            "additionalProperties": false,
-            "description": "Normalized participant injury or availability state."
-          },
           "externalIds": {
             "type": "object",
             "additionalProperties": {
@@ -15509,7 +15468,6 @@
           "name",
           "participantType",
           "status",
-          "injuryStatus",
           "externalIds",
           "createdAt",
           "updatedAt"
@@ -15618,47 +15576,6 @@
                   ],
                   "description": "Current participant lifecycle or availability status."
                 },
-                "injuryStatus": {
-                  "type": "object",
-                  "properties": {
-                    "status": {
-                      "type": "string",
-                      "enum": [
-                        "HEALTHY",
-                        "QUESTIONABLE",
-                        "DOUBTFUL",
-                        "OUT",
-                        "WITHDRAWN",
-                        "SUSPENDED",
-                        "SCRATCHED"
-                      ],
-                      "description": "Current injury or availability status code."
-                    },
-                    "detail": {
-                      "description": "Optional injury-status detail or summary.",
-                      "type": "string"
-                    },
-                    "expectedReturn": {
-                      "description": "Expected return timestamp when known.",
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "updatedAt": {
-                      "description": "When the injury-status record was last updated.",
-                      "type": "string",
-                      "format": "date-time"
-                    },
-                    "source": {
-                      "description": "Source that provided the injury-status update.",
-                      "type": "string"
-                    }
-                  },
-                  "required": [
-                    "status"
-                  ],
-                  "additionalProperties": false,
-                  "description": "Normalized participant injury or availability state."
-                },
                 "externalIds": {
                   "type": "object",
                   "additionalProperties": {
@@ -15684,7 +15601,6 @@
                 "name",
                 "participantType",
                 "status",
-                "injuryStatus",
                 "externalIds",
                 "createdAt",
                 "updatedAt"
@@ -15774,47 +15690,6 @@
                 ],
                 "description": "Current participant lifecycle or availability status."
               },
-              "injuryStatus": {
-                "type": "object",
-                "properties": {
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "HEALTHY",
-                      "QUESTIONABLE",
-                      "DOUBTFUL",
-                      "OUT",
-                      "WITHDRAWN",
-                      "SUSPENDED",
-                      "SCRATCHED"
-                    ],
-                    "description": "Current injury or availability status code."
-                  },
-                  "detail": {
-                    "description": "Optional injury-status detail or summary.",
-                    "type": "string"
-                  },
-                  "expectedReturn": {
-                    "description": "Expected return timestamp when known.",
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  "updatedAt": {
-                    "description": "When the injury-status record was last updated.",
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  "source": {
-                    "description": "Source that provided the injury-status update.",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "status"
-                ],
-                "additionalProperties": false,
-                "description": "Normalized participant injury or availability state."
-              },
               "externalIds": {
                 "type": "object",
                 "additionalProperties": {
@@ -15840,7 +15715,6 @@
               "name",
               "participantType",
               "status",
-              "injuryStatus",
               "externalIds",
               "createdAt",
               "updatedAt"
@@ -15969,47 +15843,6 @@
             ],
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
-          },
-          "injuryStatus": {
-            "type": "object",
-            "properties": {
-              "status": {
-                "type": "string",
-                "enum": [
-                  "HEALTHY",
-                  "QUESTIONABLE",
-                  "DOUBTFUL",
-                  "OUT",
-                  "WITHDRAWN",
-                  "SUSPENDED",
-                  "SCRATCHED"
-                ],
-                "description": "Current injury or availability status code."
-              },
-              "detail": {
-                "description": "Optional injury-status detail or summary.",
-                "type": "string"
-              },
-              "expectedReturn": {
-                "description": "Expected return timestamp when known.",
-                "type": "string",
-                "format": "date-time"
-              },
-              "updatedAt": {
-                "description": "When the injury-status record was last updated.",
-                "type": "string",
-                "format": "date-time"
-              },
-              "source": {
-                "description": "Source that provided the injury-status update.",
-                "type": "string"
-              }
-            },
-            "required": [
-              "status"
-            ],
-            "additionalProperties": false,
-            "description": "Normalized participant injury or availability state."
           }
         },
         "additionalProperties": false,
@@ -31685,47 +31518,6 @@
                 ],
                 "description": "Current participant lifecycle or availability status."
               },
-              "injuryStatus": {
-                "type": "object",
-                "properties": {
-                  "status": {
-                    "type": "string",
-                    "enum": [
-                      "HEALTHY",
-                      "QUESTIONABLE",
-                      "DOUBTFUL",
-                      "OUT",
-                      "WITHDRAWN",
-                      "SUSPENDED",
-                      "SCRATCHED"
-                    ],
-                    "description": "Current injury or availability status code."
-                  },
-                  "detail": {
-                    "description": "Optional injury-status detail or summary.",
-                    "type": "string"
-                  },
-                  "expectedReturn": {
-                    "description": "Expected return timestamp when known.",
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  "updatedAt": {
-                    "description": "When the injury-status record was last updated.",
-                    "type": "string",
-                    "format": "date-time"
-                  },
-                  "source": {
-                    "description": "Source that provided the injury-status update.",
-                    "type": "string"
-                  }
-                },
-                "required": [
-                  "status"
-                ],
-                "additionalProperties": false,
-                "description": "Normalized participant injury or availability state."
-              },
               "externalIds": {
                 "type": "object",
                 "additionalProperties": {
@@ -31751,7 +31543,6 @@
               "name",
               "participantType",
               "status",
-              "injuryStatus",
               "externalIds",
               "createdAt",
               "updatedAt"
@@ -32224,47 +32015,6 @@
                       ],
                       "description": "Current participant lifecycle or availability status."
                     },
-                    "injuryStatus": {
-                      "type": "object",
-                      "properties": {
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "HEALTHY",
-                            "QUESTIONABLE",
-                            "DOUBTFUL",
-                            "OUT",
-                            "WITHDRAWN",
-                            "SUSPENDED",
-                            "SCRATCHED"
-                          ],
-                          "description": "Current injury or availability status code."
-                        },
-                        "detail": {
-                          "description": "Optional injury-status detail or summary.",
-                          "type": "string"
-                        },
-                        "expectedReturn": {
-                          "description": "Expected return timestamp when known.",
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "description": "When the injury-status record was last updated.",
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "source": {
-                          "description": "Source that provided the injury-status update.",
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "status"
-                      ],
-                      "additionalProperties": false,
-                      "description": "Normalized participant injury or availability state."
-                    },
                     "externalIds": {
                       "type": "object",
                       "additionalProperties": {
@@ -32290,7 +32040,6 @@
                     "name",
                     "participantType",
                     "status",
-                    "injuryStatus",
                     "externalIds",
                     "createdAt",
                     "updatedAt"
@@ -32890,47 +32639,6 @@
                     ],
                     "description": "Current participant lifecycle or availability status."
                   },
-                  "injuryStatus": {
-                    "type": "object",
-                    "properties": {
-                      "status": {
-                        "type": "string",
-                        "enum": [
-                          "HEALTHY",
-                          "QUESTIONABLE",
-                          "DOUBTFUL",
-                          "OUT",
-                          "WITHDRAWN",
-                          "SUSPENDED",
-                          "SCRATCHED"
-                        ],
-                        "description": "Current injury or availability status code."
-                      },
-                      "detail": {
-                        "description": "Optional injury-status detail or summary.",
-                        "type": "string"
-                      },
-                      "expectedReturn": {
-                        "description": "Expected return timestamp when known.",
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "updatedAt": {
-                        "description": "When the injury-status record was last updated.",
-                        "type": "string",
-                        "format": "date-time"
-                      },
-                      "source": {
-                        "description": "Source that provided the injury-status update.",
-                        "type": "string"
-                      }
-                    },
-                    "required": [
-                      "status"
-                    ],
-                    "additionalProperties": false,
-                    "description": "Normalized participant injury or availability state."
-                  },
                   "externalIds": {
                     "type": "object",
                     "additionalProperties": {
@@ -32956,7 +32664,6 @@
                   "name",
                   "participantType",
                   "status",
-                  "injuryStatus",
                   "externalIds",
                   "createdAt",
                   "updatedAt"
@@ -47573,47 +47280,6 @@
                       ],
                       "description": "Current participant lifecycle or availability status."
                     },
-                    "injuryStatus": {
-                      "type": "object",
-                      "properties": {
-                        "status": {
-                          "type": "string",
-                          "enum": [
-                            "HEALTHY",
-                            "QUESTIONABLE",
-                            "DOUBTFUL",
-                            "OUT",
-                            "WITHDRAWN",
-                            "SUSPENDED",
-                            "SCRATCHED"
-                          ],
-                          "description": "Current injury or availability status code."
-                        },
-                        "detail": {
-                          "description": "Optional injury-status detail or summary.",
-                          "type": "string"
-                        },
-                        "expectedReturn": {
-                          "description": "Expected return timestamp when known.",
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "updatedAt": {
-                          "description": "When the injury-status record was last updated.",
-                          "type": "string",
-                          "format": "date-time"
-                        },
-                        "source": {
-                          "description": "Source that provided the injury-status update.",
-                          "type": "string"
-                        }
-                      },
-                      "required": [
-                        "status"
-                      ],
-                      "additionalProperties": false,
-                      "description": "Normalized participant injury or availability state."
-                    },
                     "externalIds": {
                       "type": "object",
                       "additionalProperties": {
@@ -47639,7 +47305,6 @@
                     "name",
                     "participantType",
                     "status",
-                    "injuryStatus",
                     "externalIds",
                     "createdAt",
                     "updatedAt"
