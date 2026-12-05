@@ -358,13 +358,29 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     await new ContestEntryPickService(getAppPrisma()).recordDraw(drawOf(fixture));
 
     const pending = await contests.findDrawReceiptsPending();
-    expect(pending).toContainEqual({ contestId: fixture.contestId, sportEventId: fixture.sportEventId });
+    expect(pending).toContainEqual({ contestId: fixture.contestId, sportEventId: fixture.sportEventId, failedAttempts: 0 });
     expect(pending.map((draw) => draw.contestId)).not.toContain(undrawn.contestId);
 
     await contests.clearDrawReceiptsPending([fixture.contestId]);
 
     expect((await contests.findDrawReceiptsPending()).map((draw) => draw.contestId)).not.toContain(fixture.contestId);
     expect((await getPrisma().contestDraw.findUniqueOrThrow({ where: { contestId: fixture.contestId } })).receiptsPendingContestSeasonSlotId).toBeNull();
+  });
+
+  it('counts each failed sweep on a draw still owing its receipts and lists the count with it, while a cleared draw counts no more', async () => {
+    const fixture = await seedRandomDrawContest();
+    const contests = new PrismaContestRepository(getAppPrisma());
+    await new ContestEntryPickService(getAppPrisma()).recordDraw(drawOf(fixture));
+
+    await contests.recordDrawReceiptsFailed([fixture.contestId]);
+    await contests.recordDrawReceiptsFailed([fixture.contestId]);
+
+    expect(await contests.findDrawReceiptsPending()).toContainEqual({ contestId: fixture.contestId, sportEventId: fixture.sportEventId, failedAttempts: 2 });
+
+    await contests.clearDrawReceiptsPending([fixture.contestId]);
+    await contests.recordDrawReceiptsFailed([fixture.contestId]);
+
+    expect((await getPrisma().contestDraw.findUniqueOrThrow({ where: { contestId: fixture.contestId } })).receiptsFailedAttempts).toBe(2);
   });
 
   it('writes one leaderboard rebuild for the contest when a draw submits every entry, not one per entry (#1969)', async () => {
@@ -432,6 +448,20 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     await selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId });
 
     await selections.sendDrawReceipts({ contestId: fixture.contestId, sportEventId: fixture.sportEventId });
+    await drawReceipts.queueDue();
+
+    expect(await receiptsOf(fixture.contestId)).toHaveLength(fixture.ownerIds.length);
+  });
+
+  it('queues no second receipt when a sweep that kept its mark retries after an entry was renamed, since a draw\'s receipt is keyed on the draw\'s time', async () => {
+    const prisma = getPrisma();
+    const fixture = await seedOwnedDraw();
+    const { selections, drawReceipts } = wiring();
+    await selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId });
+    await selections.sendDrawReceipts({ contestId: fixture.contestId, sportEventId: fixture.sportEventId });
+    // A rename moves the entry's updatedAt before the next sweep retries the uncleared draw.
+    await prisma.contestEntry.updateMany({ where: { contestId: fixture.contestId }, data: { name: 'Renamed After The Draw' } });
+
     await drawReceipts.queueDue();
 
     expect(await receiptsOf(fixture.contestId)).toHaveLength(fixture.ownerIds.length);

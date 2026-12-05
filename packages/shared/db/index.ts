@@ -25,6 +25,7 @@ export type {
   ContestUpdate,
   ContestStatusFilter,
   PendingDrawReceipts,
+  DrawOwingReceipts,
   ContestStatusTransition,
   ReminderCheck,
   ContestCreateResult,

@@ -14,7 +14,7 @@ import type {
   ContestStatusTransition,
   ContestUpdate,
   DeletedDraftContest,
-  PendingDrawReceipts,
+  DrawOwingReceipts,
   ReminderCheck,
 } from '@poolmaster/shared/db';
 import { compareCoveredSlots, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type ContestType, type SeasonSlotStatus, type SlotKind, type SportEventStatus, type SportLeagueSlotDefinition } from '@poolmaster/shared/domain';
@@ -373,20 +373,22 @@ export class PrismaContestRepository implements ContestRepository {
     });
   }
 
-  async findDrawReceiptsPending(): Promise<PendingDrawReceipts[]> {
+  async findDrawReceiptsPending(): Promise<DrawOwingReceipts[]> {
     const rows = await this.prisma.contestDraw.findMany({
       where: { receiptsPendingContestSeasonSlotId: { not: null } },
       orderBy: [{ drawnAt: 'asc' }, { contestId: 'asc' }],
       select: {
         contestId: true,
+        receiptsFailedAttempts: true,
         receiptsPendingContestSeasonSlot: { select: { seasonSlot: { select: { eventSlot: { select: { sportEventId: true } } } } } },
       },
     });
     // The dealt slot's event: a covered slot keeps its event, so only a slot since re-homed has none.
-    return rows.flatMap((row) => {
-      const sportEventId = row.receiptsPendingContestSeasonSlot?.seasonSlot.eventSlot?.sportEventId;
-      return sportEventId === undefined ? [] : [{ contestId: row.contestId, sportEventId }];
-    });
+    return rows.map((row) => ({
+      contestId: row.contestId,
+      sportEventId: row.receiptsPendingContestSeasonSlot?.seasonSlot.eventSlot?.sportEventId ?? null,
+      failedAttempts: row.receiptsFailedAttempts,
+    }));
   }
 
   async clearDrawReceiptsPending(contestIds: readonly string[]): Promise<void> {
@@ -394,6 +396,14 @@ export class PrismaContestRepository implements ContestRepository {
     await this.prisma.contestDraw.updateMany({
       where: { contestId: { in: [...contestIds] }, receiptsPendingContestSeasonSlotId: { not: null } },
       data: { receiptsPendingContestSeasonSlotId: null },
+    });
+  }
+
+  async recordDrawReceiptsFailed(contestIds: readonly string[]): Promise<void> {
+    if (contestIds.length === 0) return;
+    await this.prisma.contestDraw.updateMany({
+      where: { contestId: { in: [...contestIds] }, receiptsPendingContestSeasonSlotId: { not: null } },
+      data: { receiptsFailedAttempts: { increment: 1 } },
     });
   }
 
