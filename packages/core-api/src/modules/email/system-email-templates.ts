@@ -1349,7 +1349,7 @@ function renderLeaguePlanPreviewEndingEmail(
   ];
   const after = limits.length === 0
     ? displayString('email.leaguePlanPreviewEnding.after', { league: data.leagueName }, language)
-    : displayString('email.leaguePlanPreviewEnding.afterWithLimits', { league: data.leagueName, limits: listOf(limits, 'email.common.andList', language) }, language);
+    : displayString('email.leaguePlanPreviewEnding.afterWithLimits', { league: data.leagueName, limits: listOf(limits, 'conjunction', language) }, language);
   const kept = displayString('email.leaguePlanPreviewEnding.kept', undefined, language);
   const enjoy = displayString('email.leaguePlanPreviewEnding.enjoy', undefined, language);
   const seePlan = displayString('email.leaguePlanPreviewEnding.seePlan', undefined, language);
@@ -2210,7 +2210,7 @@ function previousWinnersSentence(previous: PreviousContestWinners, language: str
   const { winners } = previous;
   return winners.length === 1
     ? displayString('email.common.previousWinner', { winner: winners.join(''), contest: previous.contestName }, language)
-    : displayString('email.common.previousTie', { winners: listOf(winners, 'email.common.andList', language), contest: previous.contestName }, language);
+    : displayString('email.common.previousTie', { winners: listOf(winners, 'conjunction', language), contest: previous.contestName }, language);
 }
 
 function renderEventComingUpEmail(
@@ -2549,7 +2549,11 @@ function renderEmailTestEmail(
   });
 }
 
-/** A name's possessive: "Casey Crushers'" for a name ending in s, "Birdie Brigade's" otherwise. */
+/**
+ * A name's possessive, in the reader's language: `email.common.possessive`. English writes a name
+ * ending in s with the apostrophe alone ("Casey Crushers'"), so that ending reads
+ * `email.common.possessiveEndingInS`, which a language without the rule gives the same words.
+ */
 function possessive(name: string, language: string | undefined): string {
   return name.endsWith('s')
     ? displayString('email.common.possessiveEndingInS', { name }, language)
@@ -2561,10 +2565,9 @@ function greeting(name: string, language: string | undefined, escape: (value: st
   return displayString('email.common.hi', { name: escape(name) }, language);
 }
 
-/** "A, B and C" (`email.common.andList`) or "A, B or C" (`email.common.orList`); one item alone. */
-function listOf(items: readonly string[], key: 'email.common.andList' | 'email.common.orList', language: string | undefined): string {
-  if (items.length < 2) return items.join('');
-  return displayString(key, { items: items.slice(0, -1).join(', '), last: items[items.length - 1] ?? '' }, language);
+/** "A, B, and C" or "A, B, or C", joined as the reader's language joins a list. */
+function listOf(items: readonly string[], type: 'conjunction' | 'disjunction', language: string | undefined): string {
+  return new Intl.ListFormat(language ?? DEFAULT_DISPLAY_LOCALE, { style: 'long', type }).format(items);
 }
 
 /** "2026 NFL Cup: 2nd of 12, 180 points · Champion", the trophy in its display string. */
@@ -2645,7 +2648,7 @@ function buildMessage(context: EmailRenderContext, input: {
   const { language } = context;
   const notAffiliated = input.notAffiliatedWith
     ? displayString('email.common.notAffiliatedWith', {
-      leagues: listOf([...input.notAffiliatedWith.filter((name) => name !== ''), displayString('email.common.anySportsLeague', undefined, language)], 'email.common.orList', language),
+      leagues: listOf([...input.notAffiliatedWith.filter((name) => name !== ''), displayString('email.common.anySportsLeague', undefined, language)], 'disjunction', language),
     }, language)
     : undefined;
   const notMonitored = displayString('email.common.notMonitored', undefined, language);

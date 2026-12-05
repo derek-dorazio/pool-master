@@ -2815,10 +2815,9 @@ export const enUS = {
       sentBy: 'Sent by {{product}}. Keep the office pool moving.',
       notAffiliatedWith: 'Not affiliated with {{leagues}}.',
       anySportsLeague: 'any sports league',
-      // A list's last two items: "A, B or C", "A, B and C".
-      orList: '{{items}} or {{last}}',
-      andList: '{{items}} and {{last}}',
       possessive: "{{name}}'s",
+      // English only: a name ending in s takes the apostrophe alone. A language without the rule
+      // gives this the same words as possessive.
       possessiveEndingInS: "{{name}}'",
       seeEveryWayToPlay: 'See every way to play',
       lastYearIn: 'Last year in {{league}}',
