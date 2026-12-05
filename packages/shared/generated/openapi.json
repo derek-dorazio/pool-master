@@ -92495,7 +92495,8 @@
               "CROWN_DUE_CUPS",
               "FLAG_CROWNED_CUP_CORRECTION",
               "REMAP_PROVIDER",
-              "DRAW_SQUARES_BOARD"
+              "DRAW_SQUARES_BOARD",
+              "RECHECK_ALL_REMINDERS"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -92861,7 +92862,8 @@
                     "CROWN_DUE_CUPS",
                     "FLAG_CROWNED_CUP_CORRECTION",
                     "REMAP_PROVIDER",
-                    "DRAW_SQUARES_BOARD"
+                    "DRAW_SQUARES_BOARD",
+                    "RECHECK_ALL_REMINDERS"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -93186,7 +93188,8 @@
                   "CROWN_DUE_CUPS",
                   "FLAG_CROWNED_CUP_CORRECTION",
                   "REMAP_PROVIDER",
-                  "DRAW_SQUARES_BOARD"
+                  "DRAW_SQUARES_BOARD",
+                  "RECHECK_ALL_REMINDERS"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },
