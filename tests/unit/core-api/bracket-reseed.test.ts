@@ -406,3 +406,35 @@ describe('findRoundMatchupProblems — wording', () => {
     expect(findRoundMatchupProblems(unregionedTeam, 2, proposal, seedOf)).toEqual(['match 9 side 1 names a team from no region, but the match is in NFC']);
   });
 });
+
+describe('a reseeded final across seed groups, as the NFL\'s Super Bowl in its seated bracket', () => {
+  // The seated bracket leaves the Super Bowl unlinked, since the conference championships' slot
+  // reseeds; its one match has no seed group, and each conference's champion comes from its own.
+  const conferenceChampions = (): SportEventRoundMatch[] => nflPlayoff().map((match) => {
+    if (match.roundNumber !== 3) return match;
+    const [home, away] = match.matchNumber === 11 ? ['AFC-1', 'AFC-3'] : ['NFC-2', 'NFC-4'];
+    return withHomeAway(match, { homeSportEventParticipantId: home, awaySportEventParticipantId: away, advancesToMatchId: null, advancesToSide: null, status: MatchStatus.COMPLETED, winnerSide: match.matchNumber === 11 ? MatchSide.AWAY : MatchSide.HOME });
+  });
+
+  it('pairs both conference champions in the final, whose match has no seed group, the better seed on the host side', () => {
+    expect(proposeRoundMatchups(conferenceChampions(), 4, seedOf)).toEqual({ matchups: [pair(13, 'NFC-2', 'AFC-3')], problems: [] });
+  });
+
+  it('gives a final between two equal seeds the host side by the order of the matches they won, the first match\'s winner hosting: at a neutral site the side is only display order', () => {
+    const bothFirstSeeds = conferenceChampions().map((match) => (match.matchNumber === 11 ? withHomeAway(match, { winnerSide: MatchSide.HOME }) : match));
+    expect(proposeRoundMatchups(bothFirstSeeds, 4, seedOf)).toEqual({ matchups: [pair(13, 'AFC-1', 'NFC-2')], problems: [] });
+    const equal = new Map([...seedOf, ['NFC-2', 1]]);
+    expect(proposeRoundMatchups(bothFirstSeeds, 4, equal)).toEqual({ matchups: [pair(13, 'AFC-1', 'NFC-2')], problems: [] });
+  });
+
+  it('accepts that pairing either way round, and still refuses a team that is not left in the final', () => {
+    const bracket = conferenceChampions();
+    expect(findRoundMatchupProblems(bracket, 4, [pair(13, 'NFC-2', 'AFC-3')], seedOf)).toEqual([]);
+    expect(findRoundMatchupProblems(bracket, 4, [pair(13, 'AFC-3', 'NFC-2')], seedOf)).toEqual([]);
+    expect(findRoundMatchupProblems(bracket, 4, [pair(13, 'NFC-2', 'AFC-1')], seedOf)).toEqual(['match 13 side 1 names a team that is not left in round 4', '1 team left in round 4 is not placed']);
+  });
+
+  it('finds no gap before the final: its two places wait for the two conference champions', () => {
+    expect(findReseededPlaceGaps(conferenceChampions().map((match) => (match.roundNumber === 3 ? withHomeAway(match, { status: MatchStatus.SCHEDULED, winnerSide: null }) : match)))).toEqual([]);
+  });
+});

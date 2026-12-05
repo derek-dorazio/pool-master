@@ -1,9 +1,11 @@
 /**
- * core-api builds each distinct response serializer once (#808).
+ * core-api builds each distinct response serializer once, against only the shared schemas its
+ * route references (#808, #2555).
  *
- * Every serializer build re-checks all shared DTO schemas, so building one per route and status
- * code made boot time grow with routes × components until QA's task missed its health-check
- * window. These tests count builds through the factory the cache wraps.
+ * Every serializer build adds and checks the shared DTO schemas it is handed, so building one per
+ * route and status code against all of them made boot time grow with serializers × components
+ * until QA's task missed its health-check window. These tests count builds, and the shared
+ * schemas each build is handed, through the factory the cache wraps.
  */
 import { expect } from '@jest/globals';
 import Fastify from 'fastify';
@@ -15,17 +17,19 @@ const ERROR_BODY = { type: 'object', properties: { error: { type: 'string' } } }
 const ITEM_BODY = { type: 'object', properties: { id: { type: 'string' }, total: { type: 'number' } } } as const;
 
 /** The default fast-json-stringify factory, counting the serializers it compiles. */
-function countingFactory(): { factory: SerializerFactory; builds: () => number } {
+function countingFactory(): { factory: SerializerFactory; builds: () => number; handed: () => string[][] } {
   let builds = 0;
+  const handed: string[][] = [];
   const real = SerializerSelector();
   const factory: SerializerFactory = (externalSchemas, options) => {
     const compile = real(externalSchemas, options);
     return (route) => {
       builds += 1;
+      handed.push(Object.keys(externalSchemas as object).sort());
       return compile(route);
     };
   };
-  return { factory, builds: () => builds };
+  return { factory, builds: () => builds, handed: () => handed };
 }
 
 async function appWithRoutes(buildSerializer: SerializerFactory) {
@@ -81,6 +85,45 @@ describe('cachedSerializerFactory', () => {
     expect(ok.body).toBe('{"id":"/b","total":3}');
     expect(missing.statusCode).toBe(404);
     expect(missing.body).toBe('{"error":"not found"}');
+    await app.close();
+  });
+
+  it('hands each build only the shared schemas its route references, following references between them', async () => {
+    const counter = countingFactory();
+    const app = Fastify({
+      logger: false,
+      ajv: FASTIFY_AJV_OPTIONS,
+      schemaController: { compilersFactory: { buildSerializer: cachedSerializerFactory(counter.factory) } },
+    });
+    app.addSchema({ $id: 'Item', ...ITEM_BODY });
+    app.addSchema({ $id: 'Page', type: 'object', properties: { items: { type: 'array', items: { $ref: 'Item#' } } } });
+    app.addSchema({ $id: 'Unused', ...ERROR_BODY });
+    app.get('/page', { schema: { response: { 200: { $ref: 'Page#' } } }, handler: () => ({ items: [{ id: 'x', total: 2, secret: 'dropped' }] }) });
+    await app.ready();
+
+    expect(counter.handed()).toEqual([['Item', 'Page']]);
+    expect((await app.inject({ method: 'GET', url: '/page' })).body).toBe('{"items":[{"id":"x","total":2}]}');
+    await app.close();
+  });
+
+  it('reuses a serializer in a plugin that adds a shared schema its route does not use', async () => {
+    const counter = countingFactory();
+    const app = Fastify({
+      logger: false,
+      ajv: FASTIFY_AJV_OPTIONS,
+      schemaController: { compilersFactory: { buildSerializer: cachedSerializerFactory(counter.factory) } },
+    });
+    app.addSchema({ $id: 'Item', ...ITEM_BODY });
+    app.get('/a', { schema: { response: { 200: { $ref: 'Item#' } } }, handler: () => ({ id: 'a', total: 1 }) });
+    app.register((child, _options, done) => {
+      child.addSchema({ $id: 'ChildOnly', ...ERROR_BODY });
+      child.get('/b', { schema: { response: { 200: { $ref: 'Item#' } } }, handler: () => ({ id: 'b', total: 1 }) });
+      done();
+    });
+    await app.ready();
+
+    expect(counter.builds()).toBe(1);
+    expect((await app.inject({ method: 'GET', url: '/b' })).body).toBe('{"id":"b","total":1}');
     await app.close();
   });
 });
