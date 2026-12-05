@@ -48,7 +48,7 @@ function harness({ missing = [], seasons = [], feedBySeason = {}, unmappedEvents
       writeConfirmedSlotGames: (_to, rows) => { confirmedWritten.push(...rows); return Promise.resolve(); },
       writePlayerMappings: (_to, rows) => { playersWritten.push(...rows); return Promise.resolve(); },
     },
-    sportLeagues: { findById: () => Promise.resolve({ id: 'nfl', selectedProviderMapping: selected === null ? null : { id: selected } } as SportLeague) },
+    sportLeagues: { findById: () => Promise.resolve({ id: 'nfl', selectedProviderMapping: selected === null ? null : mappings.get(selected) ?? { id: selected } } as SportLeague) },
     schedule: {
       listSeasonGamesAt: (_league, _mapping, providerSeasonId) => { feedReads.push(providerSeasonId); return Promise.resolve(feedBySeason[providerSeasonId] ?? []); },
       listSeasonRosterAt: (_league, _mapping, providerSeasonId) => Promise.resolve(rosterBySeason[providerSeasonId] ?? []),

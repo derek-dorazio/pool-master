@@ -40,6 +40,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { SportCatalogError } from './errors';
 import { requireSport } from './sport-row';
+import { isRemapTarget } from '../ingestion/remap/remap-target';
 
 /** A sport league with its sport and the two counts its list is read for. */
 export interface SportLeagueSummary extends SportLeague {
@@ -375,7 +376,7 @@ export class SportLeagueService {
         providerLeagueId: league.id,
         providerLeagueName: league.name,
         providerName: provider.name,
-        remapTarget: league.id !== selectedId && mapped.has(league.id),
+        remapTarget: isRemapTarget({ selectedProviderLeagueId: selectedId, providerLeagueId: league.id, mapped: mapped.has(league.id) }),
       }))
       .sort((left, right) => left.providerName.localeCompare(right.providerName) || left.providerLeagueName.localeCompare(right.providerLeagueName));
   }
