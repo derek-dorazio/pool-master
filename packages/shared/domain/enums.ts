@@ -2915,6 +2915,8 @@ export const BackgroundJobType = {
   FLAG_CROWNED_CUP_CORRECTION: 'FLAG_CROWNED_CUP_CORRECTION',
   /** Re-maps one sport league's provider-keyed rows onto a provider league it is mapped to but does not yet sync, before a switch (#2032). */
   REMAP_PROVIDER: 'REMAP_PROVIDER',
+  /** Draws one squares board's numbers once its game is about to kick off, unless they are drawn already (#1773): queued by the automatic draw sweep. */
+  DRAW_SQUARES_BOARD: 'DRAW_SQUARES_BOARD',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

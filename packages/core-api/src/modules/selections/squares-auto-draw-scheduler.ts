@@ -6,18 +6,23 @@
  *
  * Each sweep reads the boards whose game kicks off within the lead time, or is under way, as the
  * game stands now, so a moved kickoff needs no rescheduling: the next sweep reads the new time.
- * Each board is drawn through `SquaresService.drawWhenDue`, the same path and the same receipts as
- * a manual draw, and a draw that lost the race to the commissioner's draws nothing. One board
- * failing is logged and the sweep goes on to the next. Every server task runs this scheduler, and
- * the sweep runs on the one holding its job lock (#1159).
+ * It draws none itself (#1773): it queues one DRAW_SQUARES_BOARD job per due board, in one insert,
+ * so a slate of boards kicking off in the same minute draws in parallel on the job runners, and
+ * one slow or failing board holds up no other. Each job draws through `SquaresService.drawWhenDue`,
+ * the same path and the same receipts as a manual draw. A draw that throws fails its job, and the
+ * next sweep queues a fresh one while the board is still due: the sweep is the retry.
+ * A job's dedupe key keeps one waiting job per board, so a sweep that finds a board whose job has
+ * not run yet queues nothing more. Every server task runs this scheduler, and the sweep runs on
+ * the one holding its job lock (#1159).
  */
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestSquaresRepository } from '@poolmaster/shared/db';
 import type { JobLock } from '../../core/job-lock';
 import { LockedSweep } from '../../core/locked-sweep';
-import { errorMessage } from '../../core/error-message';
-import { SQUARES_AUTO_DRAW_LEAD_MS, type SquaresAutoDrawOutcome, type SquaresService } from './squares-service';
+import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
+import { drawSquaresBoardJob } from './squares-draw-job';
+import { SQUARES_AUTO_DRAW_LEAD_MS } from './squares-service';
 
 /** Every minute, so a board draws within a minute of its moment, five minutes before kickoff. */
 const SWEEP_INTERVAL_MS = 60 * 1000;
@@ -27,7 +32,7 @@ const SWEEP_LOCK_KEY = 'squares-auto-draw';
 
 export interface SquaresAutoDrawSchedulerOptions {
   squares: Pick<ContestSquaresRepository, 'findDueForAutoDraw'>;
-  service: Pick<SquaresService, 'drawWhenDue'>;
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   /** Keeps the sweep to one server task. */
   jobLock: JobLock;
   logger?: FastifyBaseLogger;
@@ -67,19 +72,9 @@ export class SquaresAutoDrawScheduler {
   private async sweep(): Promise<void> {
     const contestIds = await this.options.squares.findDueForAutoDraw(new Date(this.now().getTime() + SQUARES_AUTO_DRAW_LEAD_MS));
     if (contestIds.length === 0) return;
-    const outcomes: Record<SquaresAutoDrawOutcome | 'failed', number> = { drawn: 0, alreadyDrawn: 0, notDue: 0, closed: 0, failed: 0 };
-    // Each due board is its own locked draw and receipts; a sweep finds the few boards kicking off this minute.
-    for (const contestId of contestIds) {
-      try {
-        outcomes[await this.options.service.drawWhenDue(contestId)] += 1;
-      } catch (error) {
-        outcomes.failed += 1;
-        this.options.logger?.error({
-          action: 'squares.autoDraw.failed',
-          data: { contestId, error: errorMessage(error) },
-        }, 'The automatic squares draw failed for a contest');
-      }
-    }
-    this.options.logger?.info({ action: 'squares.autoDraw.swept', data: { contestCount: contestIds.length, ...outcomes } }, 'Squares automatic draw sweep finished');
+    // poolmaster-allow-direct-job: the automatic draw sweep's timer starts each board's draw
+    const queuedCount = await this.options.jobs.enqueueAll(contestIds.map((contestId) => drawSquaresBoardJob(this.options.jobs, contestId)));
+    // A board whose job is still waiting is due again but queues nothing.
+    this.options.logger?.info({ action: 'squares.autoDraw.swept', data: { dueCount: contestIds.length, queuedCount } }, 'Squares automatic draw sweep queued its draws');
   }
 }

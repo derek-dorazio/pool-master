@@ -91747,7 +91747,8 @@
               "BUILD_PLAYER_TIER_SETS",
               "CROWN_DUE_CUPS",
               "FLAG_CROWNED_CUP_CORRECTION",
-              "REMAP_PROVIDER"
+              "REMAP_PROVIDER",
+              "DRAW_SQUARES_BOARD"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -92112,7 +92113,8 @@
                     "BUILD_PLAYER_TIER_SETS",
                     "CROWN_DUE_CUPS",
                     "FLAG_CROWNED_CUP_CORRECTION",
-                    "REMAP_PROVIDER"
+                    "REMAP_PROVIDER",
+                    "DRAW_SQUARES_BOARD"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -92436,7 +92438,8 @@
                   "BUILD_PLAYER_TIER_SETS",
                   "CROWN_DUE_CUPS",
                   "FLAG_CROWNED_CUP_CORRECTION",
-                  "REMAP_PROVIDER"
+                  "REMAP_PROVIDER",
+                  "DRAW_SQUARES_BOARD"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },
