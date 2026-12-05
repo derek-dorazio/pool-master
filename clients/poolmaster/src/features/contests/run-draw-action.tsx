@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { pluralize, type SportNoun } from '@poolmaster/shared/domain';
+import { formatParticipantCount, type SportNoun } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import { runContestDraw } from '@/lib/api';
 import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
@@ -78,7 +78,7 @@ export function RunDrawAction({
       <ConfirmDialog
         confirmLabel={displayString('page.contests.drawRun')}
         confirmTestId="contest-run-draw-confirm"
-        description={displayString('page.contests.drawDescription', { entries: displayString('page.contests.drawEntries', { count: entryCount }), picks: pluralize(picksPerEntry, noun.one, noun.many) })}
+        description={displayString('page.contests.drawDescription', { entries: displayString('page.contests.drawEntries', { count: entryCount }), picks: formatParticipantCount(picksPerEntry, noun) })}
         isPending={runDrawMutation.isPending}
         onCancel={closeDialog}
         onConfirm={() => void runDrawMutation.mutateAsync().catch(() => undefined)}

@@ -1,6 +1,6 @@
 import {
   formatContestTypeName,
-  pluralize,
+  formatParticipantCount,
   ContestType,
   type Sport,
   sportVocabulary,
@@ -122,12 +122,12 @@ function EventChoices({
               <Text className="block" variant="caption">
                 {event.contestEligible ? displayString('page.contests.createStarts') : displayString('page.contests.createStarted')} {formatDateTimeDisplay(event.startDate, displayPreferences)}
                 {' · '}
-                {pluralize(event.participantCount, participant.one, participant.many)}
+                {formatParticipantCount(event.participantCount, participant)}
                 {' · '}
                 {displayString('page.contests.createTierCount', { count: event.tierCount })}
               </Text>
               <Text className="block" data-testid={`contest-event-${event.id}-formats`} variant="caption">
-                {(eventFormats.get(event.id) ?? []).map(formatContestTypeName).join(' · ')}
+                {(eventFormats.get(event.id) ?? []).map((contestType) => formatContestTypeName(contestType)).join(' · ')}
               </Text>
             </span>
             <Chip>{isLocked ? displayString('page.contests.createNotInPlan') : event.contestEligible ? formatStartsIn(event.startDate) : underWayLabel(nextSlotNames.get(event.id))}</Chip>

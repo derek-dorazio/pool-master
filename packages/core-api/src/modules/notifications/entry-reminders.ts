@@ -355,7 +355,7 @@ export class EntryReminders implements DueNotifications {
           contestName: contest.name,
           event,
           format,
-          rules: summary.rules,
+          rules: summary.rules(user.locale),
           entryCount,
           closesAt: due.closesAt,
           hoursBefore: due.hours,
