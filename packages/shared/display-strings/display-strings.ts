@@ -38,6 +38,8 @@ export type ErrorContext = {
 type SportKey = { [S in Extract<keyof SportWords, string>]: SectionKeys<SportWords[S], `sport.${S}.`> }[Extract<keyof SportWords, string>];
 type PageWords = typeof enUS.page;
 type PageKey = { [F in Extract<keyof PageWords, string>]: SectionKeys<PageWords[F], `page.${F}.`> }[Extract<keyof PageWords, string>];
+type EmailWords = typeof enUS.email;
+type EmailKey = { [T in Extract<keyof EmailWords, string>]: SectionKeys<EmailWords[T], `email.${T}.`> }[Extract<keyof EmailWords, string>];
 
 /** Every key a display string can be looked up by, by section; a wrong key fails the type check. */
 type KeysBySection = {
@@ -46,6 +48,7 @@ type KeysBySection = {
   word: SectionKeys<typeof enUS.word, 'word.'>;
   sport: SportKey;
   page: PageKey;
+  email: EmailKey;
 };
 export type DisplayStringKey = KeysBySection[keyof KeysBySection];
 
@@ -77,7 +80,9 @@ export type DisplayStringValuesFor<K extends DisplayStringKey> = K extends `word
       ? C extends keyof ErrorContexts ? ValuesIn<ErrorContexts[C], Context> : never
       : K extends `page.${infer F}.${infer Base}`
         ? F extends keyof PageWords ? ValuesIn<PageWords[F], Base> : never
-        : unknown;
+        : K extends `email.${infer T}.${infer Base}`
+          ? T extends keyof EmailWords ? ValuesIn<EmailWords[T], Base> : never
+          : unknown;
 
 /** `displayString`'s arguments after the key: values required exactly when the key has placeholders. */
 export type DisplayStringArgs<K extends DisplayStringKey> = keyof DisplayStringValuesFor<K> extends never
@@ -139,6 +144,9 @@ export function flattenDisplayStrings(module: DisplayStringsModule): Record<stri
   }
   for (const [feature, keys] of Object.entries(module.page)) {
     for (const [key, entry] of Object.entries(keys)) add(`page.${feature}.${key}`, entry);
+  }
+  for (const [template, keys] of Object.entries(module.email)) {
+    for (const [key, entry] of Object.entries(keys)) add(`email.${template}.${key}`, entry);
   }
   for (const [kind, entry] of Object.entries(module.cupName)) {
     flat[`cupName.${kind}.name`] = entry.name;

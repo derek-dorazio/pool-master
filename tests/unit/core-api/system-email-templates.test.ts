@@ -1160,8 +1160,8 @@ describe('the event emails\' header and contest type tiles', () => {
   it('names every sport league the email mentions in the footer, saying we are affiliated with none of them', () => {
     const message = renderSystemEmailTemplate('EVENT_WEEKLY_DIGEST', EMAIL_TEMPLATE_FIXTURES.EVENT_WEEKLY_DIGEST, UTC);
 
-    expect(message.text).toContain('Not affiliated with PGA Tour, Triple Crown or any sports league.');
-    expect(message.html).toContain('Not affiliated with PGA Tour, Triple Crown or any sports league.');
+    expect(message.text).toContain('Not affiliated with PGA Tour, Triple Crown, or any sports league.');
+    expect(message.html).toContain('Not affiliated with PGA Tour, Triple Crown, or any sports league.');
   });
 });
 

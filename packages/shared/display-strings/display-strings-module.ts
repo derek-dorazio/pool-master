@@ -214,12 +214,20 @@ export type DisplayStringsModule = {
    */
   readonly cupName: { readonly [K in Enums.CupName]: ProfileDisplayEntry };
   /**
-   * A page's sentences (#1962): headings, button text, dialog text, empty and loading states,
-   * help and email bodies, keyed by the page's feature folder then its own key
+   * A page's sentences (#1962): headings, button text, dialog text, empty and loading states and
+   * help, keyed by the page's feature folder then its own key
    * (`page.contests.makeYourPicks`), with `{{name}}` placeholders and `_one` / `_other` plurals as
    * in `word`. Root admin pages are not localized and have none (rules/ux-rules.md §16 item 3).
    */
   readonly page: { readonly [feature: string]: { readonly [key: string]: DisplayEntry } };
+  /**
+   * An email's sentences to a member or commissioner (#1962): its subject, heading, body, buttons
+   * and labels, keyed by its template (`EmailTemplateKey` in camel case) then its own key
+   * (`email.leagueMemberInvite.subject`); the pieces every email shares (the footer) under
+   * `email.common`. Placeholders and plurals as in `word`. Emails only root admins get are not
+   * localized and have none (rules/ux-rules.md §16 item 3).
+   */
+  readonly email: { readonly [template: string]: { readonly [key: string]: DisplayEntry } };
 };
 
 /** What a profile is called on screen and one line on what it does for a contest, by profile code. */
