@@ -90,7 +90,7 @@ async function footballLeague(slots: ReadonlyArray<{ place: ProviderPlace; cover
 }
 
 /** The league's events sync over `slate`, a list the test can change between runs. */
-function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames'>) {
+function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames'>, now: () => Date = () => NOW) {
   const prisma = getAppPrisma();
   const backgroundJobs = integrationBackgroundJobs(prisma);
   return new LeagueEventsSync({
@@ -101,11 +101,11 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(prisma),
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
-    findings: integrationSyncFindings(prisma),
+    findings: integrationSyncFindings(prisma, undefined, now),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
     syncRuns: new PrismaProviderSyncRunRepository(prisma),
     jobs: backgroundJobs.queue,
-    now: () => NOW,
+    now,
   });
 }
 
@@ -537,6 +537,22 @@ describe('The events sync places games with no code by their Season slot\'s date
     expect((await eventsWithSlots(league.id)).map((event) => event.slotIds)).toEqual([[slotIds.get('final')]]);
     expect((await findingsOf(league.id)).map((finding) => [finding.kind, finding.severity, finding.providerValue]))
       .toEqual([[ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, ProviderSyncFindingSeverity.WARNING, null]]);
+  });
+
+  it('resolves the WARNING for a game dated after its Season ends once a corrected Season row holds it and a later full sync runs (#2537)', async () => {
+    const { league, seasonId } = await windowedLeague([{ key: 'final', window: windowOf('2027-12-31T10:00:00Z', '2028-01-02T12:00:00Z', 'CONFIRMED') }]);
+    let clock = NOW;
+    const sync = buildSync({ events: [seasonSlate([kickoff('2028-01-01T22:00:00Z')])] }, () => clock);
+    await runSync(sync, league.id);
+    expect((await findingsOf(league.id)).map((finding) => [finding.kind, finding.status]))
+      .toEqual([[ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, ProviderSyncFindingStatus.OPEN]]);
+
+    await getPrisma().sportLeagueSeason.update({ where: { id: seasonId }, data: { endsAt: new Date('2028-01-31T00:00:00Z') } });
+    clock = new Date(NOW.getTime() + 60 * 60 * 1000);
+    await runSync(sync, league.id);
+
+    const outside = (await findingsOf(league.id)).filter((finding) => finding.kind === ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON);
+    expect(outside.map((finding) => finding.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
   });
 
   it('raises one WARNING naming the Season\'s date-window slots with no window or a tentative one, and resolves it once every window is confirmed', async () => {

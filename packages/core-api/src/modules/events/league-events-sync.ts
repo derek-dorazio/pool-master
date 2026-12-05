@@ -233,6 +233,12 @@ export class LeagueEventsSync {
 
     // The league's provider league code is read again: an earlier unknown-code finding resolves.
     await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: sportLeague.id });
+    // A completed run of every Season it syncs raised again each place still outside its Season
+    // (#2537): the rest resolve, those about a past Season it no longer reads too. A run of one named
+    // Season resolves none, since another Season may still hold the place.
+    if (payload.sportLeagueSeasonId === undefined) {
+      await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
+    }
     const counts = countsOf(synced);
     const read = seasons.length === 0 ? 'no Season, since none is mapped to its provider from the current one on' : seasons.map((season) => season.name).join(' and ');
     await this.options.syncRuns.update(run.id, {

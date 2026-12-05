@@ -1390,7 +1390,9 @@ export const ProviderSyncFindingKind = {
   /**
    * The events sync placed games in a Season slot dated outside the Season's span (#2012): before
    * it starts or after it ends. The games are still written. WARNING, since the Season row's span
-   * is what to check. Subject: league, Provider and the code.
+   * is what to check, and the season lead counts from it (#2259). A completed run of every Season
+   * the league syncs resolves the ones it did not raise again (#2537). Subject: league, Provider and
+   * the code.
    */
   SLOT_OUTSIDE_SEASON: 'SLOT_OUTSIDE_SEASON',
   /**
