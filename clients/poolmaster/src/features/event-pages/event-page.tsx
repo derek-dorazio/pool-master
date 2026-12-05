@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useRef, type ReactElement } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { EventPageOfferState, isUrlSegment } from '@poolmaster/shared/domain';
@@ -19,11 +20,13 @@ import type { StartRequest } from './start-path';
 import { useEventPageAtSportAddressQuery, useEventPageQuery, useEventPagesQuery } from './use-event-pages-query';
 
 /** The page's three steps to a running pool, as How to Play tells them. */
-const READY_STEPS: readonly { title: string; body: string }[] = [
-  { title: 'Start your league', body: 'Name it, and set up the contest you picked for this event.' },
-  { title: 'Invite with one link', body: 'Send it to the group chat. Members join and make their picks on their phones.' },
-  { title: 'Watch it live', body: 'The leaderboard moves with every score, and the final standings settle themselves.' },
-];
+function readySteps(): readonly { title: string; body: string }[] {
+  return [
+    { title: displayString('page.eventPages.readyStartLeagueTitle'), body: displayString('page.eventPages.readyStartLeagueBody') },
+    { title: displayString('page.eventPages.readyInviteTitle'), body: displayString('page.eventPages.readyInviteBody') },
+    { title: displayString('page.eventPages.readyWatchTitle'), body: displayString('page.eventPages.readyWatchBody') },
+  ];
+}
 
 function OfferCard({ copy, offer, page, testId }: { copy: EventPageCopy; offer: EventPageOfferDto; page: EventPageDto; testId: string }) {
   const request: StartRequest = { sportUrlSegment: page.sportUrlSegment, sportLeagueUrlSegment: page.sportLeagueUrlSegment, urlSegment: page.urlSegment, templateId: offer.template.id };
@@ -32,7 +35,7 @@ function OfferCard({ copy, offer, page, testId }: { copy: EventPageCopy; offer: 
   return (
     <Tile className={cn('flex flex-col gap-3', offer.isPrimary ? 'border-primary' : null)} data-testid={testId} padding="md" radius="panel">
       <Heading level={3} variant="card" size="xl">{offerCopy.contestTypeName}</Heading>
-      <p className="text-sm font-semibold text-foreground">{`Starts as: ${offer.template.name}`}</p>
+      <p className="text-sm font-semibold text-foreground">{displayString('page.eventPages.eventStartsAs', { name: offer.template.name })}</p>
       <p className="text-sm text-muted-foreground">{offerCopy.line}</p>
       {offerCopy.facts.length > 0 ? (
         <ul className="list-disc space-y-1 pl-5 text-sm text-muted-foreground">
@@ -41,12 +44,12 @@ function OfferCard({ copy, offer, page, testId }: { copy: EventPageCopy; offer: 
       ) : null}
       <div className="mt-auto flex flex-col items-start gap-2 pt-2">
         {isOpen ? (
-          <StartButton request={request} testId={`${testId}-start`} variant="secondary">{`Start with ${offerCopy.contestTypeName}`}</StartButton>
+          <StartButton request={request} testId={`${testId}-start`} variant="secondary">{displayString('page.eventPages.eventStartWith', { contestType: offerCopy.contestTypeName })}</StartButton>
         ) : (
           <>
-            <Chip data-testid={`${testId}-opens`}>{`Opens ${offerCopy.opensWhen}`}</Chip>
+            <Chip data-testid={`${testId}-opens`}>{displayString('page.eventPages.eventOpensWhen', { when: offerCopy.opensWhen })}</Chip>
             <StartButton request={request} size="sm" testId={`${testId}-start`} variant="ghost">
-              Start your league now, we&apos;ll email you
+              {displayString('page.eventPages.eventStartYourLeague')}
             </StartButton>
           </>
         )}
@@ -72,7 +75,7 @@ function EventPageContent({ page }: { page: EventPageDto }) {
   return (
     <section className="space-y-10 pb-20 md:pb-0" data-testid="event-page">
       <PhotoHero sportUrlSegment={page.sportUrlSegment}>
-        <Breadcrumbs items={[{ label: 'How to Play', href: '/how-to-play' }, { label: sportName, href: buildHowToPlaySportPath(page.sportUrlSegment) }, { label: copy.name }]} />
+        <Breadcrumbs items={[{ label: displayString('page.eventPages.eventHowToPlayCrumb'), href: '/how-to-play' }, { label: sportName, href: buildHowToPlaySportPath(page.sportUrlSegment) }, { label: copy.name }]} />
         {copy.eyebrow ? <Eyebrow>{copy.eyebrow}</Eyebrow> : null}
         <Heading data-testid="event-page-name" level={1} variant="hero">{copy.name}</Heading>
         <p className="max-w-2xl text-base text-muted-foreground" data-testid="event-page-hook">{copy.hook}</p>
@@ -83,7 +86,7 @@ function EventPageContent({ page }: { page: EventPageDto }) {
           </div>
         ) : (
           <p className="text-sm text-muted-foreground" data-testid="event-page-between-seasons">
-            The next one is not on the schedule yet. Start your league now and you&apos;ll be ready when it is.
+            {displayString('page.eventPages.eventTheNextOne')}
           </p>
         )}
         <div className="flex flex-wrap items-center gap-3" ref={hero}>
@@ -94,9 +97,9 @@ function EventPageContent({ page }: { page: EventPageDto }) {
 
       {page.offers.length > 0 ? (
         <LandingSection
-          intro="Pick one, or run them all. Each starts with the setup below, and you can change any rule."
+          intro={displayString('page.eventPages.eventPickOneOr')}
           testId="event-page-offers"
-          title={`Ways to play ${copy.name}`}
+          title={displayString('page.eventPages.eventWaysToPlay', { name: copy.name })}
         >
           <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
             {page.offers.map((offer) => (
@@ -106,20 +109,20 @@ function EventPageContent({ page }: { page: EventPageDto }) {
         </LandingSection>
       ) : null}
 
-      <LandingSection testId="event-page-steps" title="Ready before kickoff">
-        <NumberedSteps steps={READY_STEPS} />
+      <LandingSection testId="event-page-steps" title={displayString('page.eventPages.eventReadyBeforeKickoff')}>
+        <NumberedSteps steps={readySteps()} />
       </LandingSection>
 
       {nextUp ? (
         <NextUpCard
-          actionLabel="See ways to play"
+          actionLabel={displayString('page.eventPages.eventSeeWaysTo')}
           name={eventPageCopy(nextUp.page).name}
           testId="event-page-next-up"
           to={nextUp.page.path}
         />
       ) : null}
 
-      <LandingDisclaimer testId="event-page-disclaimer">{`Not affiliated with ${copy.leagueName} or any sports league.`}</LandingDisclaimer>
+      <LandingDisclaimer testId="event-page-disclaimer">{displayString('page.eventPages.eventNotAffiliated', { league: copy.leagueName })}</LandingDisclaimer>
 
       <StickyActionBar testId="event-page-bar" watch={hero}>
         <StartButton request={startRequest} testId="event-page-bar-start">{EVENT_PAGE_ACTIONS.start}</StartButton>
@@ -133,9 +136,9 @@ function MovedPage() {
   return (
     <EmptyState
       action={<LinkButton to="/how-to-play">{EVENT_PAGE_ACTIONS.seeEveryWayToPlay}</LinkButton>}
-      body="This event page has moved. How to Play lists every sport and what's coming up."
+      body={displayString('page.eventPages.eventThisEventPage')}
       testId="event-page-moved"
-      title="This page has moved"
+      title={displayString('page.eventPages.eventThisPageHas')}
     />
   );
 }
@@ -196,10 +199,10 @@ export function EventPageAtSportAddress() {
 /** The loading line or the error while a page read has no answer yet; null once it has one. */
 function unansweredPageRead(query: { isLoading: boolean; isError: boolean; data?: unknown; refetch: () => unknown }): ReactElement | null {
   if (query.isLoading) {
-    return <LoadingState body="Loading the event..." />;
+    return <LoadingState body={displayString('page.eventPages.eventLoadingTheEvent')} />;
   }
   if (query.isError || !query.data) {
-    return <ErrorState body="We couldn't load this event." onRetry={() => void query.refetch()} testId="event-page-error" />;
+    return <ErrorState body={displayString('page.eventPages.eventWeCouldnT')} onRetry={() => void query.refetch()} testId="event-page-error" />;
   }
   return null;
 }

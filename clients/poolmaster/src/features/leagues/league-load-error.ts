@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { isApiErrorCode, type ApiErrorCode } from '@poolmaster/shared/dto';
 import { ApiError } from '@/lib/errors';
 
@@ -16,15 +17,13 @@ export function isLeagueAccessError(error: Error | null | undefined) {
 export function getLeagueLoadErrorCopy(error: Error | null | undefined) {
   if (isLeagueAccessError(error)) {
     return {
-      title: 'You do not have access to this league.',
-      body:
-        'Open one of your active leagues from the header selector or return to your welcome page to continue.',
+      title: displayString('page.leagues.loadErrorNoAccessTitle'),
+      body: displayString('page.leagues.loadErrorNoAccessBody'),
     };
   }
 
   return {
-    title: "We couldn't load this league.",
-    body:
-      'Use the league selector in the header to switch to one of your active leagues, or return to your welcome page.',
+    title: displayString('page.leagues.loadErrorTitle'),
+    body: displayString('page.leagues.loadErrorBody'),
   };
 }

@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { EventEmailDelivery, PlanFeature, type Sport } from '@poolmaster/shared/domain';
 import type { LeagueDto, SportLeagueDto } from '@/lib/api';
 import { hasPlanFeature } from '@/features/plans/plan-features';
@@ -20,10 +20,21 @@ export function hasWeeklyDigest(league: Pick<LeagueDto, 'planEntitlements'>): bo
 export const EVENT_EMAIL_DELIVERIES = [EventEmailDelivery.PER_EVENT, EventEmailDelivery.WEEKLY_DIGEST] as const;
 
 export const EVENT_EMAIL_DELIVERY_COPY: Record<EventEmailDelivery, { label: string; description: string }> = {
-  PER_EVENT: { label: 'An email for each event', description: 'Sent as each event comes up.' },
+  PER_EVENT: {
+    get label() {
+      return displayString('page.leagues.eventEmailsPerEventLabel');
+    },
+    get description() {
+      return displayString('page.leagues.eventEmailsPerEventDescription');
+    },
+  },
   WEEKLY_DIGEST: {
-    label: 'Weekly digest',
-    description: 'One email early each Monday listing the next two weeks\' events, instead of an email for each.',
+    get label() {
+      return displayString('page.leagues.eventEmailsDigestLabel');
+    },
+    get description() {
+      return displayString('page.leagues.eventEmailsDigestDescription');
+    },
   },
 };
 
@@ -38,19 +49,15 @@ function eventEmailsInPlan(league: Pick<LeagueDto, 'planEntitlements'>) {
 /** League settings' line on the emails the plan sends, so it never promises one the league won't get. */
 export function describeEventEmailsSection(league: Pick<LeagueDto, 'planEntitlements'>): string {
   const { comingUp, ready } = eventEmailsInPlan(league);
-  if (comingUp && ready) return 'Emails to commissioners when an event is coming up and when it\'s ready for contests.';
-  return comingUp ? 'Emails to commissioners when an event is coming up.' : 'Emails to commissioners when an event is ready for contests.';
+  if (comingUp && ready) return displayString('page.leagues.eventEmailsSectionBoth');
+  return comingUp ? displayString('page.leagues.eventEmailsSectionComingUp') : displayString('page.leagues.eventEmailsSectionReady');
 }
 
 /** The edit page's line on the emails the plan sends. */
 export function describeEventEmailsPage(league: Pick<LeagueDto, 'planEntitlements'>): string {
   const { comingUp, ready } = eventEmailsInPlan(league);
-  const sent = comingUp && ready
-    ? 'Commissioners get an email about 10 days before an event, and another once it\'s ready for contests.'
-    : comingUp
-      ? 'Commissioners get an email about 10 days before an event.'
-      : 'Commissioners get an email once an event is ready for contests.';
-  return `${sent} Choose the sport leagues you want to hear about.`;
+  if (comingUp && ready) return displayString('page.leagues.eventEmailsPageBoth');
+  return comingUp ? displayString('page.leagues.eventEmailsPageComingUp') : displayString('page.leagues.eventEmailsPageReady');
 }
 
 export interface EventEmailSport {
@@ -83,10 +90,10 @@ export function describeEventEmailSportLeagues(sportLeagues: readonly SportLeagu
   const active = sportLeagues.filter((sportLeague) => sportLeague.isActive);
   const heard = active.filter((sportLeague) => !muted.has(sportLeague.id)).length;
   if (heard === active.length) {
-    return 'Every sport league';
+    return displayString('page.leagues.eventEmailsEverySportLeague');
   }
   if (heard === 0) {
-    return 'None';
+    return displayString('page.leagues.eventEmailsNone');
   }
-  return `${heard} of ${active.length} sport leagues`;
+  return displayString('page.leagues.eventEmailsSomeSportLeagues', { heard, count: active.length });
 }

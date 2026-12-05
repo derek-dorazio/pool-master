@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useMemo } from 'react';
 import { useLocation } from 'react-router';
 import { EventPageOfferState } from '@poolmaster/shared/domain';
@@ -26,14 +27,14 @@ export function OpensSoonCard({ leagueCode }: { leagueCode: string }) {
   const offerCopy = eventPageOfferCopy(copy, offer);
 
   return offer.state === EventPageOfferState.OPEN ? (
-    <Notice data-testid="league-opens-soon" title={`${copy.name} is open for contests`} tone="info">
+    <Notice data-testid="league-opens-soon" title={displayString('page.eventPages.opensSoonOpenTitle', { name: copy.name })} tone="info">
       <LinkButton className="mt-3" data-testid="league-opens-soon-set-up" size="sm" to={buildStartDestination(leagueCode, request, offer)}>
-        {`Set up your ${offerCopy.contestTypeName}`}
+        {displayString('page.eventPages.opensSoonSetUp', { contestType: offerCopy.contestTypeName })}
       </LinkButton>
     </Notice>
   ) : (
-    <Notice data-testid="league-opens-soon" title={`${copy.name} opens for contests ${offerCopy.opensWhen}`} tone="info">
-      <p>{`We'll email you when your ${offerCopy.contestTypeName} can be set up.`}</p>
+    <Notice data-testid="league-opens-soon" title={displayString('page.eventPages.opensSoonNotYetTitle', { name: copy.name, when: offerCopy.opensWhen })} tone="info">
+      <p>{displayString('page.eventPages.opensSoonEmailYou', { contestType: offerCopy.contestTypeName })}</p>
     </Notice>
   );
 }

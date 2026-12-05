@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { ChoiceList, type ChoiceListItem } from '@/features/shared/ui';
 import { sportLeagueChoiceSearch, type FilterableSport, type SportLeagueChoice } from './sport-league-choice';
 
@@ -14,7 +15,7 @@ function sportLeagueColumnItems(
   testId: string,
   onPick?: () => void,
 ): ChoiceListItem[] {
-  const all: ChoiceListItem = { isChosen: choice.sport === null, label: 'All sports', onClick: onPick, testId: `${testId}-all`, to: '?', tone: 'heading' };
+  const all: ChoiceListItem = { isChosen: choice.sport === null, label: displayString('page.contestTypes.allSports'), onClick: onPick, testId: `${testId}-all`, to: '?', tone: 'heading' };
   return [all, ...sports.flatMap(({ sport, urlSegment, name, leagues, count }) => {
     const isOpen = choice.sport?.sport === sport;
     const heading: ChoiceListItem = {
@@ -58,5 +59,5 @@ export function SportLeagueColumn({ choice, className, onPick, sports, testId }:
   sports: readonly FilterableSport[];
   testId: string;
 }) {
-  return <ChoiceList aria-label="Sports and leagues" className={className} items={sportLeagueColumnItems(sports, choice, testId, onPick)} testId={testId} />;
+  return <ChoiceList aria-label={displayString('page.contestTypes.sportLeagueSportsAndLeagues')} className={className} items={sportLeagueColumnItems(sports, choice, testId, onPick)} testId={testId} />;
 }

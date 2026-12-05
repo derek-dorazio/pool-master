@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
@@ -240,16 +241,16 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
     return <InvitationStatusPage invitation={unusableInvitation} />;
   }
 
-  const title = invitationQuery.data ? `Join ${invitationQuery.data.league.name}` : 'Join league';
+  const title = invitationQuery.data ? displayString('page.leagues.joinLeagueNamed', { name: invitationQuery.data.league.name }) : displayString('page.leagues.joinLeagueTitle');
   const invitationCard = invitationQuery.data ? (
     <InvitationCard inviteCode={invitationQuery.data.inviteCode} leagueName={invitationQuery.data.league.name} />
   ) : null;
   const invitationState = (
     <>
-      {invitationQuery.isLoading ? <LoadingState body="Loading invitation..." size="plain" testId="join-league-invitation-loading" /> : null}
+      {invitationQuery.isLoading ? <LoadingState body={displayString('page.leagues.joinLeagueLoadingInvitation')} size="plain" testId="join-league-invitation-loading" /> : null}
       {invitationQuery.isError ? (
         <ErrorState
-          body="We could not load this invitation."
+          body={displayString('page.leagues.joinLeagueWeCouldNot')}
           onRetry={() => void invitationQuery.refetch()}
           size="plain"
           testId="join-league-invitation-error"
@@ -267,7 +268,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
             state={{ from: buildInvitePath(inviteCode) }}
             to="/"
           >
-            Sign in
+            {displayString('page.leagues.invitationStatusSignIn')}
           </LinkButton>
         )}
         secondaryAction={(
@@ -277,7 +278,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
             to="/"
             variant="secondary"
           >
-            Create account
+            {displayString('page.leagues.joinLeagueCreateAccount')}
           </LinkButton>
         )}
         testId="join-league-signed-out"
@@ -298,12 +299,12 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
           onClick={() => acceptMutation.mutate()}
           type="button"
         >
-          {acceptMutation.isPending ? 'Joining...' : 'Join league'}
+          {acceptMutation.isPending ? displayString('page.leagues.joinLeagueJoining') : displayString('page.leagues.joinLeagueJoinLeague')}
         </Button>
       ) : null}
       secondaryAction={invitationQuery.data ? (
         <LinkButton data-testid="invite-not-now" to="/welcome" variant="secondary">
-          Not now
+          {displayString('page.leagues.joinLeagueNotNow')}
         </LinkButton>
       ) : null}
       testId="join-league-page"
@@ -316,18 +317,18 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
         {invitationCard}
         {acceptMutation.isError ? (
           <Notice data-testid="join-league-accept-error" tone="danger">
-            {extractErrorMessage(acceptMutation.error, { fallback: 'We could not accept this invitation. Please try again.' })}
+            {extractErrorMessage(acceptMutation.error, { fallback: displayString('page.leagues.joinLeagueAcceptFailed') })}
           </Notice>
         ) : null}
         <SectionCard
           headingLevel={3}
-          help="Every member plays in the league as a team, with a name and an icon. Choose yours now; you can change both later."
+          help={displayString('page.leagues.joinLeagueEveryMemberPlays')}
           padded
           testId="join-league-your-team"
-          title="Your team"
+          title={displayString('page.leagues.joinLeagueYourTeam')}
         >
           <div className="space-y-4">
-            <FormField label="Your team name">
+            <FormField label={displayString('page.leagues.joinLeagueYourTeamName')}>
               <Input
                 data-testid="join-league-team-name"
                 maxLength={100}
@@ -336,16 +337,16 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
               />
             </FormField>
             <fieldset className="space-y-3">
-              <legend className="text-sm font-medium text-foreground">Your icon</legend>
+              <legend className="text-sm font-medium text-foreground">{displayString('page.leagues.joinLeagueYourIcon')}</legend>
               <Tile className="flex items-center gap-4" data-testid="join-league-selected-icon" padding="sm">
                 <TeamAvatar iconKey={selectedIconKey} size="lg" />
                 <div className="min-w-0">
-                  <Text as="div" variant="caption">Selected icon</Text>
+                  <Text as="div" variant="caption">{displayString('page.leagues.joinLeagueSelectedIcon')}</Text>
                   <Text as="div" size="base" variant="strong">{selectedIcon.label}</Text>
                 </div>
               </Tile>
               <IconPalette
-                aria-label="Your icon"
+                aria-label={displayString('page.leagues.joinLeagueYourIcon')}
                 onSelect={setSelectedIconKey}
                 optionTestIdPrefix="join-league-team-icon"
                 options={TEAM_ICON_OPTIONS}

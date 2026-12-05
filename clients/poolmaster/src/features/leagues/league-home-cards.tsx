@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ContestDto, ContestResultSummaryDto } from '@/lib/api';
 import { CurrentContestList } from '@/features/contests/current-contest-list';
 import type { MyContestEntries } from '@/features/contests/use-contest-entries';
@@ -38,12 +39,12 @@ export function MoreContestsCard({
 }) {
   const { locale } = useDisplayPreferences();
   return (
-    <SectionCard testId="league-home-more-contests" title={hasHeroes ? 'More contests' : 'Contests'}>
+    <SectionCard testId="league-home-more-contests" title={hasHeroes ? displayString('page.leagues.homeCardsMoreContests') : displayString('page.leagues.homeCardsContests')}>
       {contests.length || !finals.length ? (
         <CurrentContestList
         canExpand={canExpand}
         contests={contests}
-        emptyBody="No open or live contests."
+        emptyBody={displayString('page.leagues.homeCardsNoOpenOr')}
         focusContestId={focusContestId}
         hasTeam={hasTeam}
         leagueCode={leagueCode}
@@ -96,9 +97,9 @@ export function CupsCard({
 
   return (
     <SectionCard
-      footer={{ label: 'Trophy case', testId: 'league-home-trophy-case', to: buildLeagueTrophyCasePath(leagueCode, year) }}
+      footer={{ label: displayString('page.leagues.homeCardsTrophyCase'), testId: 'league-home-trophy-case', to: buildLeagueTrophyCasePath(leagueCode, year) }}
       testId="league-home-cups"
-      title={`${year} cups`}
+      title={displayString('page.leagues.homeCardsYearCups', { year: String(year) })}
     >
       <CrownedCupBanners cups={cups} />
       <SectionRows>

@@ -455,7 +455,7 @@ describe('Edit league dialog', () => {
 
     fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
     fireEvent.change(screen.getByLabelText(/Description/), { target: { value: 'Updated description' } });
-    fireEvent.click(screen.getByRole('button', { name: /Golf Flag/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Golf flag/ }));
     // League settings reads the league again on arrival, as the server now has it.
     getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague({
       name: 'Bigger Dawgs',

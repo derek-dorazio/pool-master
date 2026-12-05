@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useRef } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -192,7 +193,7 @@ export function CreateLeagueModal({
     hasErrorCode(createLeagueMutation.error, "LEAGUE_CODE_CONFLICT") ||
     hasErrorCode(createLeagueMutation.error, "LEAGUE_CODE_RESERVED");
   const leagueCodeError = form.formState.errors.leagueCode?.message
-    ?? (isTakenAddress ? "That web address is taken. Try another." : undefined);
+    ?? (isTakenAddress ? displayString('page.leagues.createLeagueAddressTaken') : undefined);
 
   if (!isOpen) {
     return null;
@@ -200,10 +201,10 @@ export function CreateLeagueModal({
 
   return (
     <FormModal
-      description={nextStep ? `Then you'll set up ${nextStep}.` : undefined}
+      description={nextStep ? displayString('page.leagues.createLeagueThenSetUp', { nextStep }) : undefined}
       error={createLeagueMutation.isError && !isTakenAddress ? createLeagueMutation.error : null}
-      errorFallback="We could not create your league. Please try again."
-      errorTitle="League not created"
+      errorFallback={displayString('page.leagues.createLeagueWeCouldNot')}
+      errorTitle={displayString('page.leagues.createLeagueLeagueNotCreated')}
       isPending={createLeagueMutation.isPending}
       onCancel={handleClose}
       onOpenChange={(open) => {
@@ -211,17 +212,17 @@ export function CreateLeagueModal({
       }}
       onSave={() => void form.handleSubmit(handleSubmit)()}
       open={isOpen}
-      pendingLabel="Creating..."
-      saveLabel="Create league"
+      pendingLabel={displayString('page.leagues.createLeagueCreating')}
+      saveLabel={displayString('page.leagues.createLeagueCreateLeague')}
       saveTestId="create-league-submit"
       testId="create-league-modal"
-      title="Create your league"
+      title={displayString('page.leagues.createLeagueCreateYourLeague')}
     >
       <div className="space-y-5">
         <FormField
           error={form.formState.errors.name?.message}
           id="create-league-name"
-          label="League name"
+          label={displayString('page.leagues.createLeagueLeagueName')}
         >
           <Input
             data-testid="create-league-name"
@@ -232,7 +233,7 @@ export function CreateLeagueModal({
               void registeredName.onBlur(event);
               seedLeagueCodeFromName(event.target.value);
             }}
-            placeholder="Big Dawgs"
+            placeholder={displayString('page.leagues.createLeagueBigDawgs')}
             type="text"
           />
         </FormField>
@@ -240,9 +241,9 @@ export function CreateLeagueModal({
         <div className="space-y-3">
           <FormField
             error={leagueCodeError}
-            help="Your league's address on the site, suggested from its name. Letters and numbers only. It can't be changed after the league is created."
+            help={displayString('page.leagues.createLeagueYourLeagueS')}
             id="create-league-code"
-            label="League web address"
+            label={displayString('page.leagues.createLeagueLeagueWebAddress')}
           >
             <Input
               className="font-mono uppercase"
@@ -261,20 +262,20 @@ export function CreateLeagueModal({
                   },
                 );
               }}
-              placeholder="BIGDAWGS"
+              placeholder={displayString('page.leagues.createLeagueBigdawgs')}
               type="text"
               value={leagueCode}
             />
           </FormField>
           {leagueCode ? (
-            <WebAddressBox isLive={false} notLiveHint="Opens once the league is created" testId="create-league-address" url={buildLeagueWebAddress(leagueCode)} />
+            <WebAddressBox isLive={false} notLiveHint={displayString('page.leagues.createLeagueOpensOnceThe')} testId="create-league-address" url={buildLeagueWebAddress(leagueCode)} />
           ) : null}
         </div>
 
         <FormField
           error={form.formState.errors.description?.message}
           id="create-league-description"
-          label="Description"
+          label={displayString('page.leagues.createLeagueDescription')}
           optional
         >
           <Textarea
@@ -282,7 +283,7 @@ export function CreateLeagueModal({
             disabled={createLeagueMutation.isPending}
             id="create-league-description"
             {...registeredDescription}
-            placeholder="Weekend pool for the neighborhood group chat."
+            placeholder={displayString('page.leagues.createLeagueWeekendPoolFor')}
           />
         </FormField>
       </div>

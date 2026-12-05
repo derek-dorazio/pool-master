@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { formatContestTypeName, type EventPageAddress } from '@poolmaster/shared/domain';
 import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
 import { SPORT_BLURBS } from '@/features/contest-types/sport-blurbs';
@@ -28,8 +29,12 @@ export interface EventPageCopy {
 
 /** The buttons the event pages repeat, so each reads the same wherever it appears. */
 export const EVENT_PAGE_ACTIONS = {
-  start: 'Start a free league',
-  seeEveryWayToPlay: 'See every way to play',
+  get start() {
+    return displayString('page.eventPages.actionStart');
+  },
+  get seeEveryWayToPlay() {
+    return displayString('page.eventPages.actionSeeEveryWayToPlay');
+  },
 } as const;
 
 /**
@@ -41,29 +46,63 @@ export const EVENT_PAGE_COPY: Readonly<Record<string, Readonly<Record<string, Re
   football: {
     nfl: {
       'championship-weekend': {
-        name: 'Championship Weekend',
-        eyebrow: 'NFL conference championships',
-        hook: 'Four teams, two games, one Sunday. Run a pool for your office, family or group chat, and everyone picks before the first kickoff.',
-        picksClose: 'Picks close at the first kickoff',
-        leagueName: 'the NFL',
+        get name() {
+          return displayString('page.eventPages.copyFootballNflChampionshipWeekendName');
+        },
+        get eyebrow() {
+          return displayString('page.eventPages.copyFootballNflChampionshipWeekendEyebrow');
+        },
+        get hook() {
+          return displayString('page.eventPages.copyFootballNflChampionshipWeekendHook');
+        },
+        get picksClose() {
+          return displayString('page.eventPages.copyFootballNflChampionshipWeekendPicksClose');
+        },
+        get leagueName() {
+          return displayString('page.eventPages.copyFootballNflChampionshipWeekendLeagueName');
+        },
         offers: {
           'nfl-bracket-doubling': {
-            contestTypeName: 'Bracket',
-            line: 'Call the last three games: both conference winners and the champion. Later rounds are worth more.',
-            facts: ['Three picks, done in a minute', 'Runs through the Super Bowl'],
-            opensWhen: 'when the four teams are set',
+            get contestTypeName() {
+              return displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflBracketDoublingContestTypeName');
+            },
+            get line() {
+              return displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflBracketDoublingLine');
+            },
+            get facts() {
+              return [displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflBracketDoublingFacts1'), displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflBracketDoublingFacts2')] as const;
+            },
+            get opensWhen() {
+              return displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflBracketDoublingOpensWhen');
+            },
           },
           'nfl-squares': {
-            contestTypeName: 'Squares',
-            line: 'Claim boxes on a 10 by 10 grid for one of the two games. The digits are drawn, and each quarter\'s score picks a winner.',
-            facts: ['You choose the game', 'No football knowledge needed'],
-            opensWhen: 'when the games are scheduled',
+            get contestTypeName() {
+              return displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflSquaresContestTypeName');
+            },
+            get line() {
+              return displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflSquaresLine');
+            },
+            get facts() {
+              return [displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflSquaresFacts1'), displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflSquaresFacts2')] as const;
+            },
+            get opensWhen() {
+              return displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflSquaresOpensWhen');
+            },
           },
           'nfl-clutch-card-conference-finals': {
-            contestTypeName: 'Clutch Card',
-            line: 'Pick one star from each tier among the last four teams. Each star scores from their real box score.',
-            facts: ['Players, not teams', 'Your best stars count'],
-            opensWhen: 'when the four teams are set',
+            get contestTypeName() {
+              return displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflClutchCardConferenceFinalsContestTypeName');
+            },
+            get line() {
+              return displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflClutchCardConferenceFinalsLine');
+            },
+            get facts() {
+              return [displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflClutchCardConferenceFinalsFacts1'), displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflClutchCardConferenceFinalsFacts2')] as const;
+            },
+            get opensWhen() {
+              return displayString('page.eventPages.copyFootballNflChampionshipWeekendOffersNflClutchCardConferenceFinalsOpensWhen');
+            },
           },
         },
       },
@@ -98,8 +137,8 @@ export function eventPageCopy(page: Pick<EventPageDto, 'sport' | 'sportUrlSegmen
     name: nameFromUrlSegment(page.urlSegment),
     eyebrow: '',
     hook: SPORT_BLURBS[page.sport],
-    picksClose: 'Picks close when it starts',
-    leagueName: 'any sports league',
+    picksClose: displayString('page.eventPages.fallbackPicksClose'),
+    leagueName: displayString('page.eventPages.fallbackLeagueName'),
     offers: {},
   };
 }
@@ -109,7 +148,7 @@ export function eventPageOfferCopy(copy: EventPageCopy, offer: EventPageOfferDto
     contestTypeName: formatContestTypeName(offer.template.contestType),
     line: offer.template.description,
     facts: [],
-    opensWhen: 'soon',
+    opensWhen: displayString('page.eventPages.fallbackOpensWhen'),
   };
 }
 
@@ -118,8 +157,8 @@ const MS_PER_DAY = 24 * 60 * 60 * 1000;
 /** When an offer's next slot starts, from now, as a Coming up card says it: "In 3 weeks", "Tomorrow". */
 export function formatStartsIn(startDate: string, now: Date): string {
   const days = Math.ceil((new Date(startDate).getTime() - now.getTime()) / MS_PER_DAY);
-  if (days <= 0) return 'Under way';
-  if (days === 1) return 'Tomorrow';
-  if (days < 14) return `In ${days} days`;
-  return `In ${Math.round(days / 7)} weeks`;
+  if (days <= 0) return displayString('page.eventPages.startsUnderWay');
+  if (days === 1) return displayString('page.eventPages.startsTomorrow');
+  if (days < 14) return displayString('page.eventPages.startsInDays', { count: days });
+  return displayString('page.eventPages.startsInWeeks', { count: Math.round(days / 7) });
 }
