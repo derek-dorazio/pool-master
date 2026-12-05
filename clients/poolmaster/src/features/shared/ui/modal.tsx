@@ -95,7 +95,7 @@ export function Modal({
   return (
     <Dialog.Root onOpenChange={handleOpenChange} open={open}>
       <Dialog.Portal>
-        <Dialog.Overlay className="fixed inset-0 z-50 bg-background/70 backdrop-blur-sm" />
+        <Dialog.Overlay data-testid="modal-backdrop" className="fixed inset-0 z-50 bg-background/70 backdrop-blur-sm" />
         <Dialog.Content
           aria-describedby={description ? resolvedDescriptionId : undefined}
           className={cn(
