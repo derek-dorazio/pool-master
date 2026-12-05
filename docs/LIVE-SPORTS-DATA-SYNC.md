@@ -138,7 +138,8 @@ It exists so a league's Field and Events syncs run at their in-season intervals 
 settle and preseason rosters change, rather than daily until the first game. Its anchor is the
 Season's `startsAt`, a migration row dated at a month boundary, not the first game: the lead
 before kickoff is `seasonLeadDays` plus whatever gap the Season row leaves. A Season dated after
-its first game would leave that game's run-up off season; #2537 raises a WARNING for that case.
+its first game would leave that game's run-up off season; the events sync raises `SLOT_OUTSIDE_SEASON`
+(WARNING) for that case (§2).
 
 | Policy | In season | Off season | Runs |
 |---|---|---|---|
@@ -329,7 +330,10 @@ raises one `SLOT_DATES_NEEDED` WARNING naming the slots, which resolves once eve
 confirmed; the Structure tab flags those slots (`needsDates`). An event's field is the seeds placed
 on it: an event playing a date-window slot takes no new team from its feed, and the feed only
 refreshes the rows already there (#1715). Any game placed outside its Season's span raises one
-`SLOT_OUTSIDE_SEASON` WARNING per place and is still written. An event starts at its slots' first
+`SLOT_OUTSIDE_SEASON` WARNING per place and is still written. A completed run of every Season the
+league syncs raises again each place still outside, and resolves the rest (#2537): one a corrected
+Season row or a re-dated game cleared, and also one about a past Season the run no longer reads,
+which no sync would raise again. A run of one named Season resolves none. An event starts at its slots' first
 game, so a season-long slate whose windowed games lie ahead is still created.
 
 **A conference's slots (#2052).** A slot whose competition names a conference (a

@@ -420,9 +420,10 @@ export class ProviderSyncFindingService {
    * A league's sync against a Provider (named by its source id) succeeded: that league's OPEN
    * findings of the kind resolve, only those with one of `providerValues` when given, those about
    * no event when `sportEventId` is null, or about an event of `sportLeagueSeasonId` when given
-   * (#2431), in one statement. Returns how many did.
+   * (#2431), or last raised before `lastSeenBefore` when given (a whole-league check that raised
+   * again everything it still found, #2537), in one statement. Returns how many did.
    */
-  async resolveOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId?: null; sportLeagueSeasonId?: string; providerValues?: readonly string[]; exceptProviderValues?: readonly string[]; exceptSeasonSlotIds?: readonly string[] }): Promise<number> {
+  async resolveOfSource(providerSourceId: string, input: { kind: ProviderSyncFindingKind; sportLeagueId: string; sportEventId?: null; sportLeagueSeasonId?: string; providerValues?: readonly string[]; exceptProviderValues?: readonly string[]; exceptSeasonSlotIds?: readonly string[]; lastSeenBefore?: Date }): Promise<number> {
     const provider = this.providerOfSourceId(providerSourceId);
     if (provider === undefined) return 0;
     return this.deps.repository.resolveOpen({
@@ -434,6 +435,7 @@ export class ProviderSyncFindingService {
       ...(input.providerValues !== undefined && { providerValues: input.providerValues }),
       ...(input.exceptProviderValues !== undefined && { exceptProviderValues: input.exceptProviderValues }),
       ...(input.exceptSeasonSlotIds !== undefined && { exceptSeasonSlotIds: input.exceptSeasonSlotIds }),
+      ...(input.lastSeenBefore !== undefined && { lastSeenBefore: input.lastSeenBefore }),
     }, this.now());
   }
 

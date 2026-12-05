@@ -337,8 +337,11 @@ export function integrationSeasonTeams(prisma: PrismaClient = getAppPrisma(), fi
 export function integrationSyncFindings(
   prisma: PrismaClient = getAppPrisma(),
   providers: { all(): readonly ProviderSettings[] } = sharedProviderSettings ?? { all: () => [] },
+  /** The clock a test's sync runs on, so a resolve by the run's start compares like with like. */
+  now?: () => Date,
 ): ProviderSyncFindingService {
   return new ProviderSyncFindingService({
+    ...(now !== undefined && { now }),
     repository: new PrismaProviderSyncFindingRepository(prisma),
     providers,
     participants: new ParticipantService(new PrismaParticipantRepository(prisma), new PrismaParticipantProviderMappingRepository(prisma), testDomainEvents()),
