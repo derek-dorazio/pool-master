@@ -100,6 +100,7 @@ export function tournamentGames({
           ? neutralSides(home, away, { predictedOne: predictedHome, predictedTwo: predictedAway })
           : neutralSides(null, null, { predictedOne: predictedHome, predictedTwo: predictedAway }),
         locked: true,
+        inSlate: true,
         revealed: true,
         pick: picked ? {
           sportEventParticipantId: picked.sportEventParticipantId,

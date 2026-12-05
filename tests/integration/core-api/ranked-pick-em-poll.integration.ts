@@ -1,0 +1,162 @@
+import { expect } from '@jest/globals';
+import { randomUUID } from 'node:crypto';
+import { HomeAway, Sport } from '@poolmaster/shared/domain';
+import {
+  PrismaPollRankReader,
+  PrismaSportEventParticipantRepository,
+  PrismaSportEventRepository,
+  PrismaSportEventRoundMatchRepository,
+  PrismaSportEventRoundRepository,
+} from '../../../packages/core-api/src/adapters';
+import { PrismaSlotTiebreakerRepository } from '../../../packages/core-api/src/adapters/prisma-slot-tiebreaker-repository';
+import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
+import { testDomainEvents } from '../../support/domain-events';
+import { expectDefined } from '../../support/expect-defined';
+import { fixtureSeasonId, keyedSlotDefinitionId, putEventInSlot } from '../../support/event-edition';
+import { sportLeagueRowDefaults } from '../../support/league-profiles';
+import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
+import { sportPlay } from '../../support/sport-play';
+import { sportRowKeys } from '../../support/sport-rows';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+
+// A ranked pick'em's weekly poll (#2165) against real Postgres: the poll size a league's feed
+// gives, a week's stored poll read by its event's field rows, and the week's tiebreaker game
+// waiting for the poll and then chosen among the ranked games. The poll rows are the test's own.
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+beforeEach(() => cleanupTestData());
+
+/** The college football feed's provider league, as the reference data seeds it. */
+const NCAAF_PROVIDER_LEAGUE_ID = 'bfc42999-f420-4289-8c3a-4e69699b0304';
+const SATURDAY_NOON = new Date('2027-09-18T16:00:00.000Z');
+const SATURDAY_NIGHT = new Date('2027-09-19T00:00:00.000Z');
+const POLL_OUT = new Date('2027-09-12T18:00:00.000Z');
+
+/**
+ * A league's week 3 of two games, Team A hosting B at noon and C hosting D at night, in a WEEK
+ * slot of its Season; `polled` selects the college football feed for the league, whose poll ranks 25.
+ */
+async function week({ polled }: { polled: boolean }) {
+  const prisma = getPrisma();
+  const sport = await prisma.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
+  const sportLeague = await prisma.sportLeague.create({
+    data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Poll league ${randomUUID()}` },
+  });
+  if (polled) {
+    const mapping = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: sportLeague.id, providerLeagueId: NCAAF_PROVIDER_LEAGUE_ID }, select: { id: true } });
+    await prisma.sportLeague.update({ where: { id: sportLeague.id }, data: { selectedProviderMappingId: mapping.id } });
+  }
+  const sportLeagueSeasonId = await fixtureSeasonId(prisma, sportLeague.id, 2027);
+  const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+    sportLeagueId: sportLeague.id, sportLeagueSeasonId, name: 'Week 3', startDate: SATURDAY_NOON, status: 'SCHEDULED', autoLifecycleEnabled: false,
+  });
+  const seasonSlotId = await putEventInSlot(prisma, event.id, await keyedSlotDefinitionId(prisma, sportLeague.id, 'WEEK_3', { slotKind: 'WEEK', weekNumber: 3 }));
+  await createRoundRows(prisma, new PrismaSportEventRoundRepository(getAppPrisma()), event, [{ roundNumber: 1, scheduledDate: SATURDAY_NOON }]);
+  const teams = await Promise.all(['A', 'B', 'C', 'D'].map((name) => prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `Team ${name}`, participantType: 'TEAM' } })));
+  const field = new PrismaSportEventParticipantRepository(getAppPrisma());
+  await field.createMany(event.id, teams.map((team) => ({ participantId: team.id })));
+  const rows = await field.findBySportEvent(event.id);
+  const fieldRow = (index: number) => expectDefined(rows.find((each) => each.participantId === teams[index]?.id), 'field row').id;
+  const ids = [randomUUID(), randomUUID()];
+  const kickoffs = [SATURDAY_NOON, SATURDAY_NIGHT];
+  await new PrismaSportEventRoundMatchRepository(getAppPrisma()).replaceBracket(event.id, ids.map((id, index) => ({
+    id, roundNumber: 1, matchNumber: index + 1,
+    sides: [
+      { sideNumber: 1, sportEventParticipantId: fieldRow(index * 2 + 1), homeAway: HomeAway.AWAY },
+      { sideNumber: 2, sportEventParticipantId: fieldRow(index * 2), homeAway: HomeAway.HOME },
+    ],
+    isNeutralSite: false, scheduledDate: kickoffs[index] ?? null, advancesToMatchId: null, advancesToSideNumber: null, loserAdvancesToMatchId: null, loserAdvancesToSideNumber: null, seedGroupId: null,
+  })));
+  const games = await prisma.sportEventRoundMatchGame.findMany({ where: { sportEventId: event.id }, select: { id: true, sportEventRoundMatchId: true } });
+  const gameOf = (index: number) => expectDefined(games.find((game) => game.sportEventRoundMatchId === ids[index]), 'game').id;
+  const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } });
+  /** Stores the week's poll as the sync writes it when it arrives: one row per ranked team, in one write. */
+  const storePoll = (ranks: readonly [number, number][]) => prisma.sportLeagueSeasonCompetitionSlotPollRank.createMany({
+    data: ranks.map(([team, rank]) => ({ seasonSlotId, participantId: expectDefined(teams[team], 'team').id, rank, createdAt: POLL_OUT })),
+  });
+  return { sportLeague, sportLeagueSeasonId, event, seasonSlotId, fieldRow, gameOf, slot, storePoll };
+}
+
+function tiebreakers() {
+  return new SlotTiebreakerService({ slots: new PrismaSlotTiebreakerRepository(getAppPrisma()), findings: integrationSyncFindings(), domainEvents: testDomainEvents(), now: () => POLL_OUT });
+}
+
+async function storedTiebreaker(sportEventSlotId: string): Promise<string | null> {
+  return (await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: sportEventSlotId }, select: { tiebreakerGameId: true } })).tiebreakerGameId;
+}
+
+describe('the weekly poll\'s size', () => {
+  it('is 25 for the college football feed and none for a feed that sends no poll', async () => {
+    const leagues = await getPrisma().providerLeague.findMany({ where: { code: { in: ['ncaaf', 'nfl'] } }, select: { code: true, pollRankCount: true } });
+    expect(Object.fromEntries(leagues.map((league) => [league.code, league.pollRankCount]))).toEqual({ ncaaf: 25, nfl: null });
+  });
+
+  it('reads nothing for no leagues, and none for a Season that does not exist', async () => {
+    const reader = new PrismaPollRankReader(getAppPrisma());
+
+    expect(await reader.findPollRankCounts([])).toEqual(new Map());
+    expect(await reader.findPollRankCountOfSeason(randomUUID())).toBeNull();
+    expect(await reader.findForEvents([])).toEqual([]);
+  });
+
+  it('is read for a league and its Season from the league\'s selected feed, and is none for a league with no polled feed', async () => {
+    const polled = await week({ polled: true });
+    const unpolled = await week({ polled: false });
+    const reader = new PrismaPollRankReader(getAppPrisma());
+
+    expect(await reader.findPollRankCounts([polled.sportLeague.id, unpolled.sportLeague.id])).toEqual(new Map([[polled.sportLeague.id, 25]]));
+    expect(await reader.findPollRankCountOfSeason(polled.sportLeagueSeasonId)).toBe(25);
+    expect(await reader.findPollRankCountOfSeason(unpolled.sportLeagueSeasonId)).toBeNull();
+  });
+});
+
+describe('PrismaPollRankReader.findForEvents', () => {
+  it('reads a week\'s stored poll by the event\'s field rows, set when it was stored, and nothing for a week whose poll has not arrived', async () => {
+    const { event, seasonSlotId, fieldRow, storePoll } = await week({ polled: true });
+    const reader = new PrismaPollRankReader(getAppPrisma());
+    expect(await reader.findForEvents([event.id])).toEqual([]);
+
+    await storePoll([[0, 7], [3, 24]]);
+
+    expect(await reader.findForEvents([event.id])).toEqual([{ seasonSlotId, setAt: POLL_OUT, ranks: new Map([[fieldRow(0), 7], [fieldRow(3), 24]]) }]);
+  });
+});
+
+describe('PrismaPollRankReader.findForEvents, a poll\'s edges', () => {
+  it('is set at its earliest row, and leaves out a ranked team that is not in the event\'s field', async () => {
+    const { event, sportLeague, seasonSlotId, fieldRow, storePoll } = await week({ polled: true });
+    await storePoll([[0, 3]]);
+    const outsider = await getPrisma().participant.create({ data: { sportLeagueId: sportLeague.id, name: 'Team E', participantType: 'TEAM' } });
+    await getPrisma().sportLeagueSeasonCompetitionSlotPollRank.create({ data: { seasonSlotId, participantId: outsider.id, rank: 9, createdAt: new Date(POLL_OUT.getTime() - 60_000) } });
+
+    expect(await new PrismaPollRankReader(getAppPrisma()).findForEvents([event.id]))
+      .toEqual([{ seasonSlotId, setAt: new Date(POLL_OUT.getTime() - 60_000), ranks: new Map([[fieldRow(0), 3]]) }]);
+  });
+});
+
+describe('a polled week\'s tiebreaker game', () => {
+  it('is not chosen while the week\'s poll is awaited, and is then the latest game with a ranked team', async () => {
+    const { event, gameOf, slot, storePoll } = await week({ polled: true });
+
+    expect(await tiebreakers().refresh(event.id)).toEqual({ changedCount: 0, replacedCount: 0 });
+    expect(await storedTiebreaker(slot.id)).toBeNull();
+
+    // Only the noon game has a ranked team, so it is chosen over the later night game.
+    await storePoll([[1, 12]]);
+    await tiebreakers().refresh(event.id);
+
+    expect(await storedTiebreaker(slot.id)).toBe(gameOf(0));
+  });
+
+  it('is the week\'s last kickoff straight away in a league whose feed sends no poll', async () => {
+    const { event, gameOf, slot } = await week({ polled: false });
+
+    await tiebreakers().refresh(event.id);
+
+    expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
+  });
+});

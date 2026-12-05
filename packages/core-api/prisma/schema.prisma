@@ -1994,17 +1994,18 @@ model Participant {
   /// Source: ADMIN (test participant). Write: ONCE.
   isTestData   Boolean                 @default(false) @map("is_test_data")
 
-  sportLeague            SportLeague                           @relation(fields: [sportLeagueId], references: [id])
+  sportLeague            SportLeague                                @relation(fields: [sportLeagueId], references: [id])
   providerMappings       ParticipantProviderMapping[]
   sportEventParticipants SportEventParticipant[]
   championOf             SportLeagueSeasonCompetition[]
   /// A player's roster rows, one per Season (#2025).
-  rosterRows             SportLeagueSeasonParticipantTeam[]    @relation("RosterPlayer")
+  rosterRows             SportLeagueSeasonParticipantTeam[]         @relation("RosterPlayer")
   /// A team's conference and division in each Season (#2052).
   seasonTeams            SportLeagueSeasonTeam[]
   /// A player's stats, one row per Game and stat (#2026).
   gameStats              SportEventRoundMatchGamePlayerStat[]
   gameScores             SportEventRoundMatchGamePlayerScore[]
+  pollRanks              SportLeagueSeasonCompetitionSlotPollRank[]
   providerSyncFindings   ProviderSyncFinding[]
 
   /// The target of the composite keys that keep a participant's rows in its own league.
@@ -2839,6 +2840,11 @@ model ContestRulesPickEm {
   contestType     PrismaContestType @map("contest_type")
   /// Source: MIGRATION (template) | ADMIN (contest setups screen) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   mode            PrismaPickEmMode
+  /// The poll rank a game needs a team at or better than to be in the slate (#2165). Null: every
+  /// game of the week. Offered only on a league whose selected provider league sends a poll
+  /// (ProviderLeague.pollRankCount), and at most that count. Database check: 1 or more.
+  /// Source: MIGRATION (template) | ADMIN (contest setups screen) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
+  rankedTopN      Int?              @map("ranked_top_n")
   createdAt       DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt       DateTime          @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -4359,6 +4365,11 @@ model ProviderLeague {
   /// Whether the provider sends this league's playoff seeds, which a root admin then loads (#2182).
   /// Source: MIGRATION. Write: ONCE.
   playoffSeeds        PrismaProviderPlayoffSeeds    @map("playoff_seeds")
+  /// How many teams the provider's weekly poll ranks for this league (the AP Top 25: 25); null when
+  /// it sends no poll (#2165). A ranked pick'em is offered only where it is set, and its
+  /// `rankedTopN` is at most this.
+  /// Source: MIGRATION. Write: ONCE.
+  pollRankCount       Int?                          @map("poll_rank_count")
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   isEnabled           Boolean                       @default(true) @map("is_enabled")
   createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz
@@ -5438,6 +5449,7 @@ model SportLeagueSeasonCompetitionSlot {
   providerLinks        SportLeagueSeasonCompetitionSlotProviderMapping[]
   placedGames          SportLeagueSeasonCompetitionSlotGameProviderMapping[]
   bracketSeats         SportLeagueSeasonCompetitionSlotBracketSeat[]
+  pollRanks            SportLeagueSeasonCompetitionSlotPollRank[]
   providerSyncFindings ProviderSyncFinding[]
   playInLinks          SportLeagueSeasonCompetitionPlayInLink[]
 
@@ -5457,6 +5469,33 @@ model SportLeagueSeasonCompetitionSlot {
   @@index([sportLeagueId, sportLeagueCompetitionSlotId], map: "sport_league_season_competition_slots_definition_idx")
   @@index([statusSetByUserId], map: "sport_league_season_competition_slots_status_set_by_idx")
   @@map("sport_league_season_competition_slots")
+}
+
+/// A team's rank in the poll a feed published for one week (#2165), stored once: the first sync
+/// that reads that week's poll writes every row of it, all or none, and no later poll changes them,
+/// so a ranked pick'em's slate never moves once set. A week Season slot with rows has its poll set;
+/// one with none is waiting for it. An empty poll is never written (the week stays waiting), and the
+/// poll never writes SportEventParticipant.ranking: the rank has this one home.
+/// Definitive for: a week's poll ranks, as they stood when the week's poll first arrived.
+model SportLeagueSeasonCompetitionSlotPollRank {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
+  seasonSlotId  String   @map("season_slot_id") @db.Uuid
+  /// Source: FK (Participant). Write: ONCE.
+  participantId String   @map("participant_id") @db.Uuid
+  /// The team's rank in that poll, 1 best; teams the poll ties share a rank. Database check: 1 or more.
+  /// Source: FEED (the provider's weekly poll). Write: ONCE.
+  rank          Int
+  /// When the poll was read: the week's slate is set from then.
+  /// Source: SYSTEM. Write: ONCE.
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  seasonSlot  SportLeagueSeasonCompetitionSlot @relation(fields: [seasonSlotId], references: [id], onDelete: Cascade)
+  participant Participant                      @relation(fields: [participantId], references: [id], onDelete: Restrict)
+
+  @@unique([seasonSlotId, participantId], map: "sport_league_season_competition_slot_poll_ranks_team_key")
+  @@index([participantId], map: "sport_league_season_competition_slot_poll_ranks_participant_idx")
+  @@map("sport_league_season_competition_slot_poll_ranks")
 }
 
 /// One seat of a Season slot's bracket (#2182): the Season's copy of a definition seat, made with

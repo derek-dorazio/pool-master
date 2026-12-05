@@ -77,6 +77,8 @@ export const PickEmContestRulesSchema = z.object({
   contestType: z.literal(ContestType.PICK_EM),
   mode: z.enum(PickEmMode)
     .describe('STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.'),
+  rankedTopN: z.number().int().min(1).nullable().optional()
+    .describe("A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week."),
 }).describe("Pick'em rules: pick a team in every game of each event, by its mode. What a correct pick names, the winner or the team that covers the spread, is a scoring setting (#2018).");
 export type PickEmContestRules = z.infer<typeof PickEmContestRulesSchema>;
 
@@ -114,13 +116,36 @@ export type SquaresContestRules = z.infer<typeof SquaresContestRulesSchema>;
  * The bounds and defaults of the rules a commissioner sets (#2107), as the API hands them to the
  * rules form so it holds none of its own. Read from the same constants the rules schemas check.
  */
-export const CONTEST_RULES_LIMITS = {
+const CONTEST_RULES_LIMITS = {
   rosterSizeMax: BUDGET_ROSTER_SIZE_MAX,
   picksPerEntryMax: RANDOM_DRAW_PICKS_PER_ENTRY_MAX,
   maxSquaresPerEntryMax: SQUARES_PER_ENTRY_MAX,
   livesMax: SURVIVOR_LIVES_MAX,
   livesDefault: SURVIVOR_LIVES_DEFAULT,
 } as const;
+
+/** The rules' bounds, with the ones a league's feed sets (#2165). */
+interface ContestRulesLimits {
+  rosterSizeMax: number;
+  picksPerEntryMax: number;
+  maxSquaresPerEntryMax: number;
+  livesMax: number;
+  livesDefault: number;
+  /** The most a ranked pick'em's `rankedTopN` may be: how many teams the league's weekly poll ranks; null where its feed sends no poll, so it is not offered. */
+  rankedTopNMax: number | null;
+}
+
+/** The bounds of the rules on a league whose weekly poll ranks `pollRankCount` teams; null for one with no poll (#2165). */
+export function contestRulesLimits(pollRankCount: number | null): ContestRulesLimits {
+  return { ...CONTEST_RULES_LIMITS, rankedTopNMax: pollRankCount };
+}
+
+/** Whether `rules` set a top N the league cannot take (#2165): it sends no poll, or ranks fewer teams. */
+export function rankedTopNUnavailable(rules: ContestRules, limits: Pick<ContestRulesLimits, 'rankedTopNMax'>): boolean {
+  if (rules.contestType !== ContestType.PICK_EM) return false;
+  const topN = rules.rankedTopN ?? null;
+  return topN !== null && (limits.rankedTopNMax === null || topN > limits.rankedTopNMax);
+}
 
 /**
  * A contest type's rules with more fields, keeping the rules' own description. Zod's
@@ -183,10 +208,13 @@ const SURVIVOR_REUSE_TEAMS_DEFAULT = true;
 
 /**
  * Rules as they are stored (#2120): a survivor's `lives` and `reuseTeamsOnceAllUsed` written in,
- * their defaults applied when the request names none; every other type's as given. Applied once,
+ * their defaults applied when the request names none; a pick'em's `rankedTopN` written as null
+ * when it names none (#2165); every other type's as given. Applied once,
  * on write, so a stored survivor always carries both and no read infers them.
  */
 export function storedContestRules(rules: ContestRules): ContestRules {
+  // A pick'em with no top N picks every game (#2165): stored as null, so no read infers it.
+  if (rules.contestType === ContestType.PICK_EM) return { contestType: rules.contestType, mode: rules.mode, rankedTopN: rules.rankedTopN ?? null };
   if (rules.contestType !== ContestType.SURVIVOR) return rules;
   return {
     contestType: rules.contestType,

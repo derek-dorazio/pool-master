@@ -4,6 +4,7 @@
  * stored picks and the week's status rather than the calls that wrote them.
  */
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
+import { pollRanksOf } from '../../support/poll-ranks';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf, withHomeAway, homeAwayOf } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/db';
@@ -23,6 +24,7 @@ import {
   type SportEventRoundMatch,
   TiebreakerKind,
   type ContestTiebreaker,
+  type SeasonSlotPoll,
 } from '@poolmaster/shared/domain';
 import { PredictionService, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import type { SubmittedWeek } from '../../../packages/core-api/src/modules/notifications';
@@ -47,7 +49,7 @@ const T0 = new Date('2026-09-01T00:00:00.000Z');
 /** The pick'em tiebreaker as the templates seed it: the tiebreaker game's total points, 0 to 999. */
 const GAME_TOTAL_TIEBREAKER: ContestTiebreaker = { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 };
 
-function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; contestType?: ContestType; tiebreaker?: ContestTiebreaker | null } = {}) {
+function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; contestType?: ContestType; tiebreaker?: ContestTiebreaker | null; rankedTopN?: number } = {}) {
   const logger = fakeLogger();
   /** When set, the next write decides its change and then fails, as a write the database refuses after the check does. */
   let failNextWrite = false;
@@ -79,7 +81,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
     sportEventIds: [sportEvent.id],
   });
   world.addConfiguration(contest.id, contestType === ContestType.PICK_EM
-    ? { rules: { contestType: ContestType.PICK_EM, mode }, tiebreaker: options.tiebreaker === undefined ? GAME_TOTAL_TIEBREAKER : options.tiebreaker }
+    ? { rules: { contestType: ContestType.PICK_EM, mode, ...(options.rankedTopN !== undefined && { rankedTopN: options.rankedTopN }) }, tiebreaker: options.tiebreaker === undefined ? GAME_TOTAL_TIEBREAKER : options.tiebreaker }
     : {});
   // The week's entry slot (#2016): the covered slot its status and tiebreaker are kept on.
   const entrySlotId = expectDefined(entrySlotOfEventInFixture(contest, sportEvent.id) ?? undefined);
@@ -90,6 +92,8 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   world.entries.set(aliceEntry.id, aliceEntry);
 
   let now = NOW;
+  // The week's stored polls (#2165): none until a test sets one, as before a week's poll arrives.
+  const polls: SeasonSlotPoll[] = [];
   // The receipts the service asked for, one per submitted week (#867).
   const receipts: GamePicksView[] = [];
   // The week each receipt was handed with, so it reads nothing the service already loaded (#1201).
@@ -100,6 +104,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   const wakes = jest.spyOn(jobQueue, 'queued');
   const service = new PredictionService({
     seats: NO_BRACKET_SEATS,
+    polls: pollRanksOf(polls),
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),
     entries: world.entryRepo(),
@@ -142,6 +147,14 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
       .map((row) => [row.sportEventRoundMatchId, row.sportEventParticipantId, row.confidence] as const)
       .sort((left, right) => left[0].localeCompare(right[0])),
     setNow: (when: Date) => { now = when; },
+    /** Stores the week's poll, ranking each game's side given, as the sync does when it arrives. */
+    setPoll: (ranks: readonly [SportEventRoundMatch, 'home' | 'away', number][]) => {
+      polls.push({
+        seasonSlotId: expectDefined(thursday.slot.seasonSlotId),
+        setAt: at(-48),
+        ranks: new Map(ranks.map(([game, side, rank]) => [expectDefined((side === 'home' ? homeAwayOf(game).homeSportEventParticipantId : homeAwayOf(game).awaySportEventParticipantId) ?? undefined), rank])),
+      });
+    },
     setContestStatus: (status: ContestStatus) => {
       world.contests.set(contest.id, { ...expectDefined(world.contests.get(contest.id)), status });
     },
@@ -941,5 +954,77 @@ describe('PredictionService — a pick\'em with no pick\'em settings (#2018)', (
     context.world.configurations.set(configuration.id, { ...configuration, scoring: CORRECT_PICK_SCORING });
 
     await expect(context.service.getGamePicks(context.input)).rejects.toThrow(PickEmRulesMissingError);
+  });
+});
+
+describe('PredictionService — a ranked pick\'em\'s slate (#2165)', () => {
+  /** A top 25 confidence week whose poll ranks Thursday's home team 3rd and Monday's away team 25th, and Sunday's teams 26th or not at all. */
+  function rankedWeek() {
+    const context = setup({ rankedTopN: 25 });
+    const { thursday, sunday, monday } = context.games;
+    context.setPoll([[thursday, 'home', 3], [monday, 'away', 25], [sunday, 'home', 26]]);
+    return context;
+  }
+
+  it('shows every week game with its sides\' poll ranks, marks only the ranked ones in the slate, and counts the slate alone', async () => {
+    const context = rankedWeek();
+    const { thursday, sunday, monday } = context.games;
+
+    const view = await context.service.getGamePicks(context.input);
+
+    expect(view.slate).toEqual({ rankedTopN: 25, setAt: at(-48) });
+    expect(view.gameCount).toBe(2);
+    expect(view.games.map((game) => [game.match.id, game.inSlate])).toEqual([[thursday.id, true], [sunday.id, false], [monday.id, true]]);
+    const thursdayView = expectDefined(view.games.find((game) => game.match.id === thursday.id));
+    expect(Object.fromEntries(thursdayView.sides.map((side) => [side.homeAway, side.pollRank]))).toEqual({ [HomeAway.HOME]: 3, [HomeAway.AWAY]: null });
+  });
+
+  it('refuses a pick on a week game outside the slate with 422 PREDICTION_GAME_NOT_IN_SLATE, storing nothing', async () => {
+    const context = rankedWeek();
+    await expectRefused(
+      context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)] }),
+      'PREDICTION_GAME_NOT_IN_SLATE', 422,
+    );
+    expect(context.storedPicks()).toEqual([]);
+  });
+
+  it('gives confidence values 1 to the slate\'s size, refusing 3 in a two-game slate with 409 PREDICTION_CONFIDENCE_INVALID', async () => {
+    const context = rankedWeek();
+    await expectRefused(
+      context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, 3)] }),
+      'PREDICTION_CONFIDENCE_INVALID', 409,
+    );
+  });
+
+  it('submits a week once every slate game is picked, with the tiebreaker on the week\'s latest game even though it is outside the slate', async () => {
+    const context = rankedWeek();
+    const { thursday, sunday, monday } = context.games;
+
+    await context.service.saveGamePicks({ ...context.input, picks: [context.pick(thursday, 2), context.pick(monday, 1, 'away')], tiebreakerValue: 41 });
+    const view = await context.service.submitGamePicks(context.input);
+
+    expect(view.status).toBe(ContestEntryStatus.SUBMITTED);
+    expect(view.tiebreakerMatchId).toBe(sunday.id);
+  });
+
+  it('before the week\'s poll arrives, lists the week\'s games with none in the slate, refuses a pick with 422 PREDICTION_SLATE_NOT_SET and refuses a submit the same way', async () => {
+    const context = setup({ rankedTopN: 25 });
+
+    const view = await context.service.getGamePicks(context.input);
+
+    expect(view).toMatchObject({ slate: { rankedTopN: 25, setAt: null }, gameCount: 0, canSubmit: false });
+    expect(view.games.every((game) => !game.inSlate)).toBe(true);
+    await expectRefused(
+      context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, 1)] }),
+      'PREDICTION_SLATE_NOT_SET', 422,
+    );
+    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_SLATE_NOT_SET', 422);
+  });
+
+  it('answers a contest with no top N with no slate and every game in it, as before', async () => {
+    const context = setup();
+    const view = await context.service.getGamePicks(context.input);
+    expect(view.slate).toBeNull();
+    expect(view.games.every((game) => game.inSlate && game.sides.every((side) => side.pollRank === null))).toBe(true);
   });
 });

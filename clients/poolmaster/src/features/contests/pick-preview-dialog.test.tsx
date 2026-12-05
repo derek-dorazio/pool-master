@@ -77,6 +77,7 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
     contestType: 'PICK_EM',
     mode: 'STRAIGHT_UP',
     againstTheSpread: true,
+    slate: null,
     pickedCount: pickedTeam ? 1 : 0,
     gameCount: 1,
     tiebreakerMatchId: 'match-1',
@@ -93,6 +94,7 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
       seedGroupName: null,
       sides: awayAtHomeSides(bills, chiefs, { spread: 3.5 }),
       locked: false,
+      inSlate: true,
       pick: pickedTeam
         ? { sportEventParticipantId: pickedTeam.sportEventParticipantId, fedSeasonSeatId: null, sideNumber: pickedTeam === bills ? 1 : 2, confidence: null }
         : null,

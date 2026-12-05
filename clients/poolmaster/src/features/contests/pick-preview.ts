@@ -135,6 +135,7 @@ export function toPreviewWeek(preview: GamePickPreviewResponse, tiebreakerValue:
     mode: preview.mode,
     ownEntry: true,
     contestType: preview.contestType,
+    slate: preview.slate,
     survivor: null,
     tiebreakerMatchId: preview.tiebreakerMatchId,
     tiebreaker,

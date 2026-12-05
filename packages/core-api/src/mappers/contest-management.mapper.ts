@@ -1,10 +1,12 @@
 import type { ContestConfigTemplateDto, ContestOfferingDto, EffectiveTierDto } from '@poolmaster/shared/dto';
-import { CONTEST_RULES_LIMITS, contestFormatForContestType, contestScoringBounds, type ContestConfigTemplate } from '@poolmaster/shared/domain';
+import { contestRulesLimits, contestFormatForContestType, contestScoringBounds, type ContestConfigTemplate } from '@poolmaster/shared/domain';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
 import type { ContestOffering } from '../modules/contest-management/offerings';
 
+/** A template as the API answers it; `pollRankCount` is its league's weekly poll size (#2165), null with no poll. */
 export function mapContestConfigTemplateDto(
   template: ContestConfigTemplate,
+  pollRankCount: number | null,
 ): ContestConfigTemplateDto {
   return {
     id: template.id,
@@ -20,7 +22,7 @@ export function mapContestConfigTemplateDto(
     isDefault: template.isDefault,
     active: template.active,
     configuration: { ...template.rules, maxEntriesPerSquad: template.maxEntriesPerSquad },
-    rulesLimits: { ...CONTEST_RULES_LIMITS },
+    rulesLimits: contestRulesLimits(pollRankCount),
     scoring: template.scoring,
     scoringBounds: contestScoringBounds(),
     tiebreaker: template.tiebreaker,

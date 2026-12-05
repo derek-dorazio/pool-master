@@ -65,6 +65,10 @@ import {
   GamePickBasis,
   isPickEmScoring,
   type ContestScoring,
+  pollRankOf,
+  pollsBySeasonSlot,
+  rankedSlate,
+  type SeasonSlotPoll,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import type {
@@ -79,6 +83,7 @@ import type {
   EventBracketSeats,
   LockedPredictionWeek,
   ParticipantRepository,
+  PollRankReader,
   SportEventRoundMatchRepository,
   SportEventParticipantRepository,
   SportEventRepository,
@@ -117,6 +122,8 @@ export interface PredictionServiceDeps {
   predictions: ContestEntryRoundMatchPredictionRepository;
   /** A bracket's seats and play-in links, for its play-in-fed seats (10h.2f.2); read only for a bracket. */
   seats: Pick<BracketSeatRepository, 'findForEvent'>;
+  /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
+  polls: Pick<PollRankReader, 'findForEvents'>;
   /** Sends the entry's owners a receipt of a submitted week (#867); none sends nothing. */
   receipts?: GamePicksReceiptNotice;
   /**
@@ -180,6 +187,8 @@ export interface GamePickSide {
   predictedFedSeat: GamePickFedSeat | null;
   /** The points spread, on side 1 only; null until set. */
   spread: number | null;
+  /** The side's team's rank in its week's poll (#2165); null when unranked, or for a pool that is not ranked. */
+  pollRank: number | null;
 }
 
 export interface GamePickGame {
@@ -189,6 +198,12 @@ export interface GamePickGame {
   /** The game's sides, side 1 first. */
   sides: GamePickSide[];
   locked: boolean;
+  /**
+   * Whether the game is in the week's slate (#2165): every game of an unranked pool, and in a
+   * ranked one each game with a team ranked its top N; false for every game while the poll is
+   * awaited. A game outside it takes no pick and counts for nothing.
+   */
+  inSlate: boolean;
   revealed: boolean;
   /** Null when the entry has none, or the viewer may not see it yet. */
   pick: ContestEntryRoundMatchPrediction | null;
@@ -210,6 +225,8 @@ export interface GamePicksView {
   mode: PickEmMode | null;
   /** A pick'em pool scored against each game's spread (#720); false in every other pool. */
   againstTheSpread: boolean;
+  /** A ranked pick'em's slate (#2165); null in every other pool. */
+  slate: GamePicksSlate | null;
   /** A survivor entry's season (#719); null in the other pools. */
   survivor: GamePicksSurvivorView | null;
   status: ContestEntryStatus;
@@ -235,6 +252,13 @@ export interface GamePicksView {
    * with the team picked and why; they count for nothing. Its own team's only: empty to anyone else.
    */
   voidedPicks: VoidedGamePickView[];
+}
+
+/** A ranked pick'em's week (#2165): its top N, and when the poll set its slate. */
+export interface GamePicksSlate {
+  rankedTopN: number;
+  /** When the week's poll arrived and set the slate; null while it is awaited and nothing can be picked. */
+  setAt: Date | null;
 }
 
 /** A voided pick as the pick screen tells it (#2016). */
@@ -279,6 +303,7 @@ export interface GamesPreview {
   contestType: PredictionContestType;
   mode: PickEmMode | null;
   againstTheSpread: boolean;
+  slate: GamePicksSlate | null;
   pickedCount: number;
   gameCount: number;
   tiebreakerMatchId: string | null;
@@ -342,9 +367,13 @@ interface WeekSetup {
   withdrawn: Set<string>;
   /** A bracket's first-round sides a play-in feeds (10h.2f.2), each picked as its seat; empty for any other contest type. */
   fedSeats: FedSeat[];
-  /** The games the entry picks, in game-number order: cancelled games are not picked. */
+  /** The week's games, in game-number order: cancelled games are not picked. A ranked pick'em shows them all, and picks its slate. */
+  weekGames: SportEventRoundMatch[];
+  /** The games the entry picks, scores and gives confidence values to: the week's slate (#2165), every week game in an unranked pool. */
   games: SportEventRoundMatch[];
-  /** The game whose total points the tiebreaker guesses, among `games`. */
+  /** A ranked pick'em's slate and the polls it was set from (#2165); null in an unranked pool. */
+  slate: (GamePicksSlate & { waiting: boolean; polls: ReadonlyMap<string, SeasonSlotPoll> }) | null;
+  /** The game whose total points the tiebreaker guesses, among the week's games: the slot's, in or out of the slate. */
   tiebreakerGame: SportEventRoundMatch | null;
 }
 
@@ -383,7 +412,7 @@ function withPickedSide(pick: ContestEntryRoundMatchPredictionWrite, sides: Read
  * its pick is closed for the contest given, an opened one for a preview.
  */
 function gameRow(
-  setup: Pick<WeekSetup, 'engine' | 'openingRound' | 'sportEvent' | 'window' | 'games' | 'fedSeats'>,
+  setup: Pick<WeekSetup, 'engine' | 'openingRound' | 'sportEvent' | 'window' | 'games' | 'fedSeats' | 'slate'>,
   contest: Pick<Contest, 'status' | 'drawnAt'>,
   teams: TeamLookup,
   match: SportEventRoundMatch,
@@ -409,10 +438,22 @@ function gameRow(
           candidates: fedSeat.candidateParticipantIds.flatMap((participantId) => teams.byParticipant(participantId) ?? []),
         },
         spread: side.spread,
+        pollRank: setup.slate === null ? null : pollRankOf(setup.slate.polls, match, side.sportEventParticipantId),
       };
     }),
     locked: !areMatchPicksOpen(setup.engine.pickWindow, contest, setup.window, match, setup.openingRound, now),
+    inSlate: setup.games.some((game) => game.id === match.id),
   };
+}
+
+/** A ranked pick'em's top N (#2165); null for an unranked pick'em and every other contest type. */
+function rankedTopNOf(rules: GameRules): number | null {
+  return rules.contestType === ContestType.PICK_EM ? rules.rankedTopN ?? null : null;
+}
+
+/** A week's slate as the pick screen reads it (#2165): its top N, and when its poll set it. */
+function slateView(slate: WeekSetup['slate']): GamePicksSlate | null {
+  return slate === null ? null : { rankedTopN: slate.rankedTopN, setAt: slate.setAt };
 }
 
 /** Owns a prediction entry's game picks: reading the week, saving, clearing and submitting. */
@@ -457,7 +498,7 @@ export class PredictionService {
     }
     for (const pick of input.picks) {
       const game = gamesById.get(pick.sportEventRoundMatchId);
-      if (!game) throw selectionErrors.gameNotFound(pick.sportEventRoundMatchId, context.sportEvent.id);
+      if (!game) throw this.gameNotPickedError(context, pick.sportEventRoundMatchId);
       this.assertGameOpen(context, game);
       this.assertNotEliminated(context, game.id);
       // A team withdrawn after the draw (#704) is in no game: an earlier pick of it stands, a new one can't.
@@ -516,7 +557,7 @@ export class PredictionService {
     this.assertCanChange(context, input.actorUserId);
 
     const game = context.games.find((candidate) => candidate.id === input.sportEventRoundMatchId);
-    if (!game) throw selectionErrors.gameNotFound(input.sportEventRoundMatchId, context.sportEvent.id);
+    if (!game) throw this.gameNotPickedError(context, input.sportEventRoundMatchId);
     this.assertGameOpen(context, game);
     this.assertNotEliminated(context, game.id);
 
@@ -558,6 +599,8 @@ export class PredictionService {
     if (hasSportEventStarted(context.window, context.now)) {
       throw selectionErrors.weekNotSubmittedInTime(context.entry.id, context.sportEvent.id);
     }
+    // A ranked week awaiting its poll has no games to pick yet, so nothing to submit (#2165).
+    if (context.slate?.waiting === true) throw selectionErrors.slateNotSet(context.sportEvent.id);
 
     // Judged against the picks as they stand under the entry's lock (#1268), so a clear or a
     // change that committed while this submit waited is judged too. What follows a submit (the
@@ -809,6 +852,19 @@ export class PredictionService {
     return game !== null && areMatchPicksRevealed(context.engine.pickWindow, context.contest, context.window, game, context.openingRound, context.now);
   }
 
+  /**
+   * Why a game the entry may not pick was refused: a ranked week awaiting its poll picks nothing
+   * (422 PREDICTION_SLATE_NOT_SET), a week game outside the slate is not in play (422
+   * PREDICTION_GAME_NOT_IN_SLATE, #2165), and any other is not the week's (404).
+   */
+  private gameNotPickedError(context: WeekContext, sportEventRoundMatchId: string): SelectionError {
+    const { slate } = context;
+    if (slate !== null && context.weekGames.some((game) => game.id === sportEventRoundMatchId)) {
+      return slate.waiting ? selectionErrors.slateNotSet(context.sportEvent.id) : selectionErrors.gameNotInSlate(sportEventRoundMatchId, slate.rankedTopN);
+    }
+    return selectionErrors.gameNotFound(sportEventRoundMatchId, context.sportEvent.id);
+  }
+
   private resolvePicks<Pick extends WeekPrediction>(context: WeekContext, predictions: readonly Pick[]) {
     return context.engine.resolvePicks({ games: context.games, predictions, seedOf: context.seedOf, withdrawn: context.withdrawn, fedSeats: context.fedSeats });
   }
@@ -899,7 +955,7 @@ export class PredictionService {
     if (!sportEvent) throw selectionErrors.eventNotInContest(sportEventId, contestId);
     const rules = configuration?.rules;
     if (rules?.contestType !== contestType) throw selectionErrors.selectionConfigInvalid(contestId);
-    const setup = this.weekSetup(rules, weekPickBasis(contestId, rules, configuration?.scoring ?? null), scope, sportEvent, matches, field, fedPlaces);
+    const setup = this.weekSetup(rules, weekPickBasis(contestId, rules, configuration?.scoring ?? null), scope, sportEvent, matches, field, fedPlaces, await this.pollsFor(rules, sportEventId));
     const now = this.now();
     // The week's picks are those on its own slot's games, voided ones included.
     const weekMatchIds = new Set(matches.filter((match) => coversMatchRound(scope.coverage, match)).map((match) => match.id));
@@ -923,6 +979,11 @@ export class PredictionService {
     };
   }
 
+  /** The event's stored polls (#2165): read for a ranked pick'em only, which sets its slate from them. */
+  private async pollsFor(rules: GameRules, sportEventId: string): Promise<ReadonlyMap<string, SeasonSlotPoll>> {
+    return rankedTopNOf(rules) === null ? new Map() : pollsBySeasonSlot(await this.deps.polls.findForEvents([sportEventId]));
+  }
+
   /** A bracket's seats and play-in links, for its play-in-fed seats (10h.2f.2): read for a bracket, never for a weekly pool, whose picks are teams. */
   private async fedPlacesFor(contestType: PredictionContestType, sportEventId: string): Promise<EventBracketSeats | null> {
     return contestType === ContestType.BRACKET ? this.deps.seats.findForEvent(sportEventId) : null;
@@ -942,11 +1003,15 @@ export class PredictionService {
     matches: SportEventRoundMatch[],
     field: SportEventParticipant[],
     fedPlaces: EventBracketSeats | null,
+    polls: ReadonlyMap<string, SeasonSlotPoll>,
   ): WeekSetup {
     // Every contest type picks only its covered slots' games (#2014, #2016): a survivor pick on a
     // play-in the template leaves out would count toward no week and still use its team up. A
     // weekly pool's game postponed or moved away is no pick of the week either.
-    const games = contestPickedGames(rules.contestType, matches, coverage);
+    const weekGames = contestPickedGames(rules.contestType, matches, coverage);
+    // A ranked pick'em picks, scores and gives confidence values to its slate only (#2165).
+    const rankedTopN = rankedTopNOf(rules);
+    const slate = rankedSlate(weekGames, polls, rankedTopN);
     const engine = getPredictionEngine(rules.contestType);
     return {
       engine,
@@ -961,8 +1026,11 @@ export class PredictionService {
       seedOf: knockoutSeeds(field),
       withdrawn: withdrawnRowIds(field, matches),
       fedSeats: fedSeatsOf(fedPlaces, matches),
-      games,
-      tiebreakerGame: engine.tiebreakerGame({ games }),
+      weekGames,
+      games: slate.games,
+      slate: rankedTopN === null ? null : { rankedTopN, setAt: slate.setAt, waiting: slate.waiting, polls },
+      // The slot's tiebreaker game is every contest's on the slot, in this one's slate or not (#2048, #2165).
+      tiebreakerGame: engine.tiebreakerGame({ games: weekGames }),
     };
   }
 
@@ -1034,14 +1102,15 @@ export class PredictionService {
   }
 
   private async buildView(context: WeekContext): Promise<GamePicksView> {
-    const { contest, engine, sportEvent, window, openingRound, entry, games, now, ownEntry, field } = context;
+    const { contest, engine, sportEvent, window, openingRound, entry, games, weekGames, now, ownEntry, field } = context;
     const teams = await this.teamLookup(field);
     const predictionByMatchId = new Map(context.predictions.map((prediction) => [prediction.sportEventRoundMatchId, prediction]));
     const resolved = this.resolvePicks(context, context.predictions);
     const score = this.scorePicks(context, resolved.kept);
 
     const status = contestEntrySlotStatus(entry, context.entrySlotId);
-    const viewGames = games.map((match): GamePickGame => {
+    // A ranked pick'em shows the whole week, each game marked in or out of its slate (#2165).
+    const viewGames = weekGames.map((match): GamePickGame => {
       const revealed = areMatchPicksRevealed(engine.pickWindow, contest, window, match, openingRound, now);
       const shown = ownEntry || revealed;
       const prediction = predictionByMatchId.get(match.id) ?? null;
@@ -1059,6 +1128,7 @@ export class PredictionService {
     const everyPickShown = viewGames.every((game) => ownEntry || game.revealed);
     const canSubmit = ownEntry
       && status === ContestEntryStatus.DRAFT
+      && context.slate?.waiting !== true
       && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)
       && !hasSportEventStarted(window, now)
       && this.findWeekIssues(context, context.predictions, contestEntrySlotTiebreaker(entry, context.entrySlotId)).length === 0;
@@ -1072,6 +1142,7 @@ export class PredictionService {
       contestType: context.contestType,
       mode: context.mode,
       againstTheSpread: context.againstTheSpread,
+      slate: slateView(context.slate),
       survivor: context.season === null ? null : {
         eliminatedInWeek: this.eliminatedInWeekShown(context.season),
         usedTeams: ownEntry
@@ -1108,24 +1179,27 @@ export class PredictionService {
     const sportEvent = (await this.deps.sportEvents.findByIds([input.sportEventId])).at(0);
     if (!sportEvent) throw selectionErrors.sportEventNotFound(input.sportEventId);
     const { rules } = input;
-    const [matches, field, fedPlaces] = await Promise.all([
+    const [matches, field, fedPlaces, polls] = await Promise.all([
       this.deps.matches.findBySportEvent(sportEvent.id),
       this.deps.field.findBySportEvent(sportEvent.id),
       this.fedPlacesFor(rules.contestType, sportEvent.id),
+      this.pollsFor(rules, sportEvent.id),
     ]);
     const teams = await this.teamLookup(field);
     // A setup's preview names no template yet, so it previews every game of the event.
-    const setup = this.weekSetup(rules, input.pickBasis ?? GamePickBasis.STRAIGHT_UP, { coverage: { slotDefinitionIds: matches.map((match) => match.slot.slotDefinitionId) }, coveredSlots: [] }, sportEvent, matches, field, fedPlaces);
-    const { engine, games } = setup;
+    const setup = this.weekSetup(rules, input.pickBasis ?? GamePickBasis.STRAIGHT_UP, { coverage: { slotDefinitionIds: matches.map((match) => match.slot.slotDefinitionId) }, coveredSlots: [] }, sportEvent, matches, field, fedPlaces, polls);
+    const { engine, games, weekGames } = setup;
+    // A trial pick on a game outside a ranked setup's slate is dropped, as one the setup can't take is.
     const gameIds = new Set(games.map((game) => game.id));
-    const unknown = input.picks.find((pick) => !gameIds.has(pick.sportEventRoundMatchId));
+    const weekGameIds = new Set(weekGames.map((game) => game.id));
+    const unknown = input.picks.find((pick) => !weekGameIds.has(pick.sportEventRoundMatchId));
     if (unknown) throw selectionErrors.gameNotFound(unknown.sportEventRoundMatchId, sportEvent.id);
 
     // A saved pick with a confidence value the pool does not take is refused; a trial one is
     // dropped, as a tie pick the sport does not offer is, so the screen shows what would stand.
     const resolved = engine.resolvePicks({
       games,
-      predictions: input.picks.map((pick) => ({
+      predictions: input.picks.filter((pick) => gameIds.has(pick.sportEventRoundMatchId)).map((pick) => ({
         ...pick,
         confidence: engine.acceptsConfidence({ configuration: rules, confidence: pick.confidence, gameCount: games.length })
           ? pick.confidence
@@ -1143,10 +1217,11 @@ export class PredictionService {
       contestType: setup.contestType,
       mode: setup.mode,
       againstTheSpread: setup.againstTheSpread,
+      slate: slateView(setup.slate),
       pickedCount: pickByMatchId.size,
       gameCount: games.length,
       tiebreakerMatchId: setup.tiebreakerGame?.id ?? null,
-      games: games.map((match) => ({
+      games: weekGames.map((match) => ({
         ...gameRow(setup, OPENED_CONTEST, teams, match, resolved.sides.get(match.id), now),
         pick: pickByMatchId.get(match.id) ?? null,
       })),

@@ -50,6 +50,37 @@ describe('contest rules fields for a pick\'em contest', () => {
 
     expect(screen.queryByTestId('contest-pick-em-against-the-spread')).not.toBeInTheDocument();
   });
+
+  it('offers no ranked-games box on a league whose feed sends no weekly poll', () => {
+    render(
+      <ContestRulesFields bounds={NO_TIERS} onChange={vi.fn()} participant={TEAM} salaryCap={null} contestType={ContestType.PICK_EM} tierCount={0} values={DEFAULT_CONTEST_RULES} />,
+    );
+
+    expect(screen.queryByTestId('contest-pick-em-ranked')).not.toBeInTheDocument();
+  });
+
+  it('offers ranked games only on a league with a poll, starting the top N at the poll\'s size when ticked', () => {
+    const onChange = vi.fn();
+    const ranked: ContestRulesBounds = { limits: { ...RULES_LIMITS, rankedTopNMax: 25 }, tieredRosterChoices: [] };
+    render(
+      <ContestRulesFields bounds={ranked} onChange={onChange} participant={TEAM} salaryCap={null} contestType={ContestType.PICK_EM} tierCount={0} values={DEFAULT_CONTEST_RULES} />,
+    );
+
+    expect(screen.queryByTestId('contest-pick-em-ranked-top-n')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('contest-pick-em-ranked'));
+
+    expect(onChange).toHaveBeenCalledWith({ pickEmRanked: true, pickEmRankedTopN: '25' });
+  });
+
+  it('shows the top N input with the saved value when ranked games are on', () => {
+    const ranked: ContestRulesBounds = { limits: { ...RULES_LIMITS, rankedTopNMax: 25 }, tieredRosterChoices: [] };
+    render(
+      <ContestRulesFields bounds={ranked} onChange={vi.fn()} participant={TEAM} salaryCap={null} contestType={ContestType.PICK_EM} tierCount={0} values={{ ...DEFAULT_CONTEST_RULES, pickEmRanked: true, pickEmRankedTopN: '10' }} />,
+    );
+
+    expect(screen.getByTestId('contest-pick-em-ranked-top-n')).toHaveValue(10);
+    expect(screen.getByText(/ranked in the top 10 of that week/)).toBeInTheDocument();
+  });
 });
 
 describe('contest rules fields for a survivor contest', () => {

@@ -6,6 +6,7 @@ import type {
   ContestSquaresRepository,
   SportEventRepository,
   SportEventRoundMatchRepository,
+  PollRankReader,
 } from '@poolmaster/shared/db';
 import {
   ContestStatus,
@@ -105,6 +106,8 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   slotStandings: ContestEntrySlotStandingRepository;
   squares: Pick<ContestSquaresRepository, 'findSquares' | 'findDraw' | 'replaceWinners'>;
   championship: Pick<ChampionshipService, 'recordContestFinishes'>;
+  /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
+  polls: Pick<PollRankReader, 'findForEvents'>;
   /**
    * What follows settlement's writes: a contest's completion queues its final results email job
    * and its boards' rebuild (#845 F1, F2, #1387, #1949, #1973), and a slot's frozen standings

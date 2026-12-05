@@ -13,6 +13,7 @@
  * - Dan picks the Bills, then leaves week 2 in draft: out in week 2.
  */
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
+import { NO_POLLS } from '../../support/poll-ranks';
 import { AWAY_SIDE, HOME_SIDE, legacyMatch, withHomeAway, homeAwayOf, type HomeAwayFields } from '../../support/match-sides';
 import { fakeLogger } from '../../support/fake-logger';
 import { expect, jest } from '@jest/globals';
@@ -160,6 +161,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   const seasonReads = { sportEvents: world.sportEventRepo(), matches: games.matchRepo() };
   const predictions = new PredictionService({
     seats: NO_BRACKET_SEATS,
+    polls: NO_POLLS,
     domainEvents: testDomainEvents(),
     contests: world.contestRepo(),
     configurations: world.configurationRepo(),

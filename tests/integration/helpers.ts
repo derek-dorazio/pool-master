@@ -1167,6 +1167,8 @@ export async function cleanupTestData(): Promise<void> {
   await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { seasonTeamId: { not: null } }, data: { seasonTeamId: null } });
   // A Season competition's champion restricts its participant's delete (#2158): the competitions let go first.
   await prisma.sportLeagueSeasonCompetition.updateMany({ where: { championParticipantId: { not: null } }, data: { championParticipantId: null } });
+  // A week's poll row restricts its team's delete (#2165): the polls go first.
+  await prisma.sportLeagueSeasonCompetitionSlotPollRank.deleteMany();
   await prisma.participant.deleteMany();
   // A slot's tiers (SportEventSlotTier) and the rounds must clear
   // before the SportEvent delete below.

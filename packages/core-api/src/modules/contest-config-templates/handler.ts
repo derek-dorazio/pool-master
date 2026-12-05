@@ -9,6 +9,7 @@ import type { ReadCache } from '../../core/read-cache';
 import {
   ContestConfigTemplateNotFoundError,
   ContestConfigTemplateCoverageError,
+  ContestConfigTemplateRankedTopNError,
   ContestConfigTemplateRulesMismatchError,
   ContestConfigTemplateScoringMismatchError,
   type ContestConfigTemplateService,
@@ -60,6 +61,9 @@ export function createContestConfigTemplateHandlers(
       }
       if (error instanceof ContestConfigTemplateScoringMismatchError) {
         return sendError(reply, 422, 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH', error.message);
+      }
+      if (error instanceof ContestConfigTemplateRankedTopNError) {
+        return sendError(reply, 422, error.code, error.message);
       }
       if (error instanceof ContestConfigTemplateCoverageError) {
         return sendError(reply, 422, error.code, error.message);

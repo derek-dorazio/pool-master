@@ -171,7 +171,27 @@ describe('pick\'em rules', () => {
 
   it('turns the mode field into pick\'em rules with no roster size or scores that count', () => {
     expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, pickEmMode: PickEmMode.CONFIDENCE }, ContestType.PICK_EM, NO_TIERS, TEAM))
-      .toEqual({ configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, maxEntriesPerSquad: 1 }, error: null });
+      .toEqual({ configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null, maxEntriesPerSquad: 1 }, error: null });
+  });
+
+  it('sends a ranked pick\'em\'s top N when the league\'s poll allows it, and refuses one above the poll size', () => {
+    const RANKED: ContestRulesBounds = { limits: { ...RULES_LIMITS, rankedTopNMax: 25 }, tieredRosterChoices: [] };
+    const ranked = (pickEmRankedTopN: string) => ({ ...DEFAULT_CONTEST_RULES, pickEmRanked: true, pickEmRankedTopN });
+
+    expect(parseContestRules(ranked('10'), ContestType.PICK_EM, RANKED, TEAM))
+      .toEqual({ configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: 10, maxEntriesPerSquad: 1 }, error: null });
+    expect(parseContestRules(ranked('26'), ContestType.PICK_EM, RANKED, TEAM))
+      .toEqual({ configuration: null, error: 'Ranked in the top must be between 1 and 25.' });
+  });
+
+  it('sends no top N on a league with no poll, even when the form was left ranked', () => {
+    expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, pickEmRanked: true, pickEmRankedTopN: '25' }, ContestType.PICK_EM, NO_TIERS, TEAM).configuration)
+      .toMatchObject({ rankedTopN: null });
+  });
+
+  it('fills the ranked box and its top N from a saved ranked pick\'em', () => {
+    expect(toContestRulesValues({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: 25, maxEntriesPerSquad: 1 }, DEFAULT_CONTEST_RULES))
+      .toMatchObject({ pickEmRanked: true, pickEmRankedTopN: '25' });
   });
 
   it('fills only the mode and entry limit from saved pick\'em rules, keeping the roster fields as they were', () => {
