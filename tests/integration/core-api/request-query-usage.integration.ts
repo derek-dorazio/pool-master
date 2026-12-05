@@ -3,6 +3,7 @@ import Fastify, { type FastifyInstance } from 'fastify';
 import { PrismaClient } from '@prisma/client';
 import { createFastifyLoggerOptions } from '../../../packages/core-api/src/core/logger';
 import { countingQueries, outsideQueryUsage, REQUEST_QUERY_BUDGET, type RequestQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
+import { separateRelationLoads } from '../../../packages/core-api/src/core/relation-load-strategy';
 import { memoizedRead } from '../../../packages/core-api/src/core/request-read-memo';
 import { requestLoggingContext } from '../../../packages/core-api/src/plugins/request-logging-context';
 import { requestQueryUsage } from '../../../packages/core-api/src/plugins/request-query-usage';
@@ -24,7 +25,7 @@ interface LogLine {
   res?: { statusCode: number; queryCount?: number; dbMs?: number };
 }
 
-const prisma = countingQueries(new PrismaClient());
+const prisma = countingQueries(separateRelationLoads(new PrismaClient()));
 let app: FastifyInstance;
 let lines: LogLine[];
 let lastUsage: RequestQueryUsage | undefined;

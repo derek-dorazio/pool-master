@@ -89,6 +89,7 @@ export class PrismaEventPageRepository implements EventPageRepository {
       // sport league's offer (#1812), as Create contest offers none of its events.
       where: { eventPageId: { in: [...eventPageIds] }, template: { active: true }, eventPage: { sportLeague: { isActive: true } } },
       include: { template: { include: TEMPLATE_INCLUDE } },
+      relationLoadStrategy: 'join',
       orderBy: [{ eventPageId: 'asc' }, { sortOrder: 'asc' }],
     });
     return rows.map((row) => ({

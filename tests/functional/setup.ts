@@ -1,6 +1,7 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import { PrismaClient } from '@prisma/client';
+import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
 import { createClient, createConfig } from '@poolmaster/shared/generated/hey-api/client';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { FIXTURE_EDITION_EVENTS } from '../support/event-edition';
@@ -252,7 +253,7 @@ export function createCookieSessionClient(session: {
 
 export function getFunctionalPrisma(): PrismaClient {
   if (!prisma) {
-    prisma = new PrismaClient();
+    prisma = separateRelationLoads(new PrismaClient());
   }
   return prisma;
 }

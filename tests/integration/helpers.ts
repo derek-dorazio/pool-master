@@ -16,6 +16,7 @@ import { SYNCED_SLOT_KEY_PREFIX } from '../support/test-slots';
 import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
 import { PrismaClient, type Prisma } from '@prisma/client';
+import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
 import jwt from 'jsonwebtoken';
 import { randomUUID } from 'crypto';
 import bcrypt from 'bcryptjs';
@@ -688,8 +689,9 @@ export async function setupIntegrationTests(): Promise<void> {
   const appClient = new PrismaClient({ log: [{ emit: 'event', level: 'query' }] });
   statementLog.watch(appClient);
   appClient.$on('query', (event) => indexCheck.receive(event));
-  prisma = testClient;
-  appPrisma = appClient;
+  // Each relation loads with its own statement unless a read asks to join, as the API's client does (#2544).
+  prisma = separateRelationLoads(testClient);
+  appPrisma = separateRelationLoads(appClient);
   await Promise.all([prisma.$connect(), appPrisma.$connect()]);
   await cleanupTestData();
   await startIntegrationMailSink();
