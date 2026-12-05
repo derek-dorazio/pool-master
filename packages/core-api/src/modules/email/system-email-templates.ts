@@ -2658,6 +2658,8 @@ function renderEmailTestEmail(
  * `email.common.possessiveEndingInS`, which a language without the rule gives the same words.
  */
 function possessive(name: string, language: string | undefined): string {
+  // English-only rule: the trailing-s check picks between two keys; a translator whose language
+  // forms possessives otherwise gives both keys the same words.
   return name.endsWith('s')
     ? displayString('email.common.possessiveEndingInS', { name }, language)
     : displayString('email.common.possessive', { name }, language);
