@@ -1,4 +1,4 @@
-import { placePlaysByBracket, EventGrouping, MatchFormat, SeasonSlotStatus, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, SlotKind, SlotWindowStatus, type ProviderPlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { placePlaysByBracket, ProviderSeasonType, seasonPlace, EventGrouping, MatchFormat, SeasonSlotStatus, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, SlotKind, SlotWindowStatus, type ProviderPlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { post, reg, vendor } from '../../support/provider-places';
 
 // The one matcher of a provider's codes and dates to Season slots (league model slices 8 and 13, #2005, #2012).
@@ -432,5 +432,42 @@ describe('matchProviderSlots by calendar week (#2142)', () => {
     const postseason = { ...play(post()), startsAt: new Date('2026-11-03T00:00:00Z'), endsAt: new Date('2026-11-03T00:00:00Z') };
 
     expect(matchProviderSlots([numbered, postseason], [week1]).unmatched).toEqual([numbered, postseason]);
+  });
+});
+
+describe('matchProviderSlots for a feed that numbers its weeks across the season and names no season type (#2165)', () => {
+  const week = (place: number, kickoff: string, teams: readonly string[] = ['ohio-state', 'michigan'], gameId?: string) =>
+    ({ ...game(kickoff, teams, gameId), place: seasonPlace(ProviderSeasonType.WHOLE_SEASON, place) });
+
+  it('matches a feed week to the slot whose mapping names it', () => {
+    const week14 = slot('week-14', seasonPlace(ProviderSeasonType.WHOLE_SEASON, 14));
+    const rivalry = week(14, '2025-11-29T17:00:00Z');
+
+    const matches = matchProviderSlots([rivalry], [week14]);
+
+    expect(matches.matched.map(({ slot: each, play: placed }) => [each.seasonSlotId, placed])).toEqual([['week-14', rivalry]]);
+    expect(matches.unmatched).toEqual([]);
+  });
+
+  it('places a feed week no mapping names as a game with no place: a title game on the slot a root admin confirmed it on, a playoff game in its window once seated, and anything else unplaced, never unmatched', () => {
+    const week14 = slot('week-14', seasonPlace(ProviderSeasonType.WHOLE_SEASON, 14));
+    const titleWeekend = restOf('conference-championships', '2025-12-05T10:00:00Z', '2025-12-08T12:00:00Z', ['big-ten-title']);
+    const quarterfinal = windowed('quarterfinal', '2025-12-31T10:00:00Z', '2026-01-02T12:00:00Z');
+    const titleGame = week(15, '2025-12-06T20:00:00Z', ['ohio-state', 'indiana'], 'big-ten-title');
+    const playoffGame = week(18, '2025-12-31T21:00:00Z', ['seed-1', 'seed-4'], 'cfp-qf');
+    const armyNavy = week(16, '2025-12-13T20:00:00Z', ['army', 'navy'], 'army-navy');
+
+    const matches = matchProviderSlots([titleGame, playoffGame, armyNavy], [week14, titleWeekend, quarterfinal], seeded);
+
+    expect(matches.matched.map(({ slot: each, games }) => [each.seasonSlotId, games])).toEqual([['conference-championships', [titleGame]], ['quarterfinal', [playoffGame]]]);
+    expect(matches.unplaced).toEqual([armyNavy]);
+    expect(matches.unmatched).toEqual([]);
+  });
+
+  it('keeps a season type no mapping names unmatched, as before: an NFL round past the last mapped one and a vendor id with no slot are still reported unmatched', () => {
+    const matches = matchProviderSlots([play(post(4)), play(vendor('40'))], [slot('wild-card', post(1)), windowed('anything', '2027-01-01T00:00:00Z', '2027-02-01T00:00:00Z')]);
+
+    expect(matches.unmatched).toEqual([play(post(4)), play(vendor('40'))]);
+    expect(matches.unplaced).toEqual([]);
   });
 });

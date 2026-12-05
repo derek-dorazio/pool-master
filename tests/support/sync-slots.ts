@@ -5,7 +5,7 @@
  * templates; a league a test made has none, so this adds them. Test code only.
  */
 import type { PrismaClient } from '@prisma/client';
-import { ContestType, LEAGUE_PLAY_BY_SCORING_FAMILY, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
+import { ContestType, LEAGUE_PLAY_BY_SCORING_FAMILY, SlotProviderMatchType, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor } from './competitions';
 import { newScoringConfigurationId } from './scoring-configuration';
 import { newRulesConfigurationId, testRules } from './rules-configuration';
@@ -79,7 +79,7 @@ async function slotDefinitionFor(
   prisma: Db,
   input: {
     sportLeagueId: string; sportLeagueProviderMappingId: string; matchType: 'SEASON_PLACE' | 'PROVIDER_CODE' | 'NAME_PATTERN' | 'DATE_WINDOW' | 'REST_OF_PHASE'; value: string | null;
-    seasonPlace?: { seasonType: 'REGULAR_SEASON' | 'POSTSEASON' | 'PLAY_IN'; place: number | null };
+    seasonPlace?: { seasonType: ProviderSeasonType; place: number | null };
     seasonIds: readonly string[]; covered?: boolean; seasonSlots?: boolean; window?: TestSlotWindow; competitionCode?: string;
     competitionPhase?: 'POSTSEASON' | 'POSTSEASON_CONFERENCE'; weekNumber?: number;
   },

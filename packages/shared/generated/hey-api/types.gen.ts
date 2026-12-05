@@ -9719,7 +9719,7 @@ export type SlotProviderMappingDto = {
         /**
          * The part of its season the provider puts the slot's games in.
          */
-        seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+        seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
         /**
          * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
          */
@@ -9803,7 +9803,7 @@ export type SportLeagueSlotDefinitionDto = {
             /**
              * The part of its season the provider puts the slot's games in.
              */
-            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
             /**
              * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
              */
@@ -9905,7 +9905,7 @@ export type SportLeagueCompetitionDefinitionDto = {
                 /**
                  * The part of its season the provider puts the slot's games in.
                  */
-                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
                 /**
                  * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
                  */
@@ -10018,7 +10018,7 @@ export type SportLeaguePhaseDefinitionDto = {
                     /**
                      * The part of its season the provider puts the slot's games in.
                      */
-                    seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+                    seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
                     /**
                      * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
                      */
@@ -10136,7 +10136,7 @@ export type SportLeagueStructureResponse = {
                         /**
                          * The part of its season the provider puts the slot's games in.
                          */
-                        seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+                        seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
                         /**
                          * The provider's own week or round within that season type; null where it places the games by season type alone (a play-in).
                          */
@@ -30736,7 +30736,7 @@ export type ProviderSyncFindingDto = {
         /**
          * The part of its season the feed put the games in.
          */
-        seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+        seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
         /**
          * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
          */
@@ -30973,7 +30973,7 @@ export type ProviderSyncFindingListResponse = {
             /**
              * The part of its season the feed put the games in.
              */
-            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
             /**
              * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
              */
@@ -31145,7 +31145,7 @@ export type ProviderSyncFindingResponse = {
             /**
              * The part of its season the feed put the games in.
              */
-            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
             /**
              * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
              */
@@ -31444,7 +31444,7 @@ export type SeasonSlotGamesDto = {
             /**
              * The part of its season the feed put the games in.
              */
-            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+            seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
             /**
              * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
              */
@@ -31671,7 +31671,7 @@ export type SeasonSlotGamesResponse = {
                 /**
                  * The part of its season the feed put the games in.
                  */
-                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON';
+                seasonType: 'REGULAR_SEASON' | 'PLAY_IN' | 'POSTSEASON' | 'WHOLE_SEASON';
                 /**
                  * The feed's own week or round within that season type; null where it places the games by season type alone (a play-in).
                  */

@@ -21442,7 +21442,8 @@
                 "enum": [
                   "REGULAR_SEASON",
                   "PLAY_IN",
-                  "POSTSEASON"
+                  "POSTSEASON",
+                  "WHOLE_SEASON"
                 ],
                 "description": "The part of its season the provider puts the slot's games in."
               },
@@ -21640,7 +21641,8 @@
                       "enum": [
                         "REGULAR_SEASON",
                         "PLAY_IN",
-                        "POSTSEASON"
+                        "POSTSEASON",
+                        "WHOLE_SEASON"
                       ],
                       "description": "The part of its season the provider puts the slot's games in."
                     },
@@ -21889,7 +21891,8 @@
                             "enum": [
                               "REGULAR_SEASON",
                               "PLAY_IN",
-                              "POSTSEASON"
+                              "POSTSEASON",
+                              "WHOLE_SEASON"
                             ],
                             "description": "The part of its season the provider puts the slot's games in."
                           },
@@ -22173,7 +22176,8 @@
                                   "enum": [
                                     "REGULAR_SEASON",
                                     "PLAY_IN",
-                                    "POSTSEASON"
+                                    "POSTSEASON",
+                                    "WHOLE_SEASON"
                                   ],
                                   "description": "The part of its season the provider puts the slot's games in."
                                 },
@@ -22474,7 +22478,8 @@
                                         "enum": [
                                           "REGULAR_SEASON",
                                           "PLAY_IN",
-                                          "POSTSEASON"
+                                          "POSTSEASON",
+                                          "WHOLE_SEASON"
                                         ],
                                         "description": "The part of its season the provider puts the slot's games in."
                                       },
@@ -68202,7 +68207,8 @@
                 "enum": [
                   "REGULAR_SEASON",
                   "PLAY_IN",
-                  "POSTSEASON"
+                  "POSTSEASON",
+                  "WHOLE_SEASON"
                 ],
                 "description": "The part of its season the feed put the games in."
               },
@@ -68836,7 +68842,8 @@
                       "enum": [
                         "REGULAR_SEASON",
                         "PLAY_IN",
-                        "POSTSEASON"
+                        "POSTSEASON",
+                        "WHOLE_SEASON"
                       ],
                       "description": "The part of its season the feed put the games in."
                     },
@@ -69323,7 +69330,8 @@
                     "enum": [
                       "REGULAR_SEASON",
                       "PLAY_IN",
-                      "POSTSEASON"
+                      "POSTSEASON",
+                      "WHOLE_SEASON"
                     ],
                     "description": "The part of its season the feed put the games in."
                   },
@@ -70027,7 +70035,8 @@
                       "enum": [
                         "REGULAR_SEASON",
                         "PLAY_IN",
-                        "POSTSEASON"
+                        "POSTSEASON",
+                        "WHOLE_SEASON"
                       ],
                       "description": "The part of its season the feed put the games in."
                     },
@@ -70620,7 +70629,8 @@
                           "enum": [
                             "REGULAR_SEASON",
                             "PLAY_IN",
-                            "POSTSEASON"
+                            "POSTSEASON",
+                            "WHOLE_SEASON"
                           ],
                           "description": "The part of its season the feed put the games in."
                         },

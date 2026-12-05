@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { EventGrouping, ProviderGameState, Sport, type ProviderEventScope } from '../../../../packages/shared/domain';
+import { EventGrouping, isWholeSeasonWeek, ProviderGameState, Sport, type ProviderEventScope } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { createFakeBalldontlie, pagedRoute, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
@@ -97,7 +97,7 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
       expect(collegeRequests(harness.api)).toEqual([]);
     });
 
-    it('reads only the provider season it is asked for, whatever the clock says, every game of it a play with no code', async () => {
+    it('reads only the provider season it is asked for, whatever the clock says, every game of it a play at its feed week with no season type (#2165)', async () => {
       const harness = setup(defaultRoutes, Date.UTC(2026, 0, 15));
       restore = harness.restore;
 
@@ -105,7 +105,7 @@ describe('BalldontlieAdapter (College Football Playoff)', () => {
 
       expect(collegeRequests(harness.api)).toEqual(['/ncaaf/v1/games?seasons[]=2025&per_page=100']);
       expect(event.providerSlots).toHaveLength(gamesIn('games-2025-season.json').length);
-      expect(event.providerSlots.every((play) => play.place === null)).toBe(true);
+      expect(event.providerSlots.every((play) => play.place !== null && isWholeSeasonWeek(play.place))).toBe(true);
     });
 
     it('lists no event for a Season the vendor has no game in yet, rather than an empty slate', async () => {
