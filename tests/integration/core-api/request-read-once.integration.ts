@@ -394,24 +394,11 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT contest_config_template_slots', 1], // the templates listing the tier slots, which pick the tier-set slot (#2044)
       // Those templates themselves, read with their listings once a PGA TOUR template lists the slot (#2014).
       ['SELECT contest_config_templates', 1],
+      // The configuration with its rules, each shape's settings, its scoring, each definition's
+      // settings and its tiebreaker: one joined statement (#2120, #2018, #2544), where the
+      // separate loads took 13, one per table.
       ['SELECT contest_configurations', 1],
       ['SELECT contest_draws', 2],
-      // The configuration's rules and each shape's settings table, read with it in one include
-      // (#2120): one statement each however many contests, only the type's own table holding a row.
-      ['SELECT contest_rules_budget_picks', 1],
-      ['SELECT contest_rules_configurations', 1],
-      ['SELECT contest_rules_pick_ems', 1],
-      ['SELECT contest_rules_random_draws', 1],
-      ['SELECT contest_rules_squares', 1],
-      ['SELECT contest_rules_survivors', 1],
-      ['SELECT contest_rules_tier_picks', 1],
-      // The configuration's scoring configuration, each definition's settings table and its
-      // tiebreaker, read with it (#2018): one read each, however many contests.
-      ['SELECT contest_scoring_configurations', 1],
-      ['SELECT contest_scoring_finish_points', 1],
-      ['SELECT contest_scoring_game_points', 1],
-      ['SELECT contest_scoring_strokes_to_par', 1],
-      ['SELECT contest_scoring_tiebreakers', 1],
       ['SELECT contest_season_slots', 2], // the contest's covered Season slots, which give its events (#2014)
       ['SELECT contest_squares_draws', 2],
       ['SELECT contest_squares_games', 2],
