@@ -453,6 +453,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     recheckReminders: nothing(),
     findDrawReceiptsPending: many(),
     clearDrawReceiptsPending: nothing(),
+    recordDrawReceiptsFailed: nothing(),
     create: createdContest(echoCreate('contest')),
     update: echoUpdate(),
     replaceCoveredSlots: jest.fn().mockResolvedValue(true),

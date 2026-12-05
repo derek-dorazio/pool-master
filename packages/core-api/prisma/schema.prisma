@@ -4190,6 +4190,10 @@ model ContestDraw {
   /// #2014): the draw sets it, and the next lifecycle sweep sends them and clears it. Null once sent.
   /// Source: FK (ContestSeasonSlot; set by the draw, cleared by the lifecycle sweep). Write: UPDATED.
   receiptsPendingContestSeasonSlotId String?  @map("receipts_pending_contest_season_slot_id") @db.Uuid
+  /// How many receipts sweeps have failed to send this draw's receipts (#1361): past the most a draw
+  /// is given, the sweep stops trying and clears the mark with a warning.
+  /// Source: SYSTEM (the lifecycle sweep). Write: UPDATED.
+  receiptsFailedAttempts             Int      @default(0) @map("receipts_failed_attempts")
 
   contest                          Contest            @relation(fields: [contestId], references: [id], onDelete: Cascade)
   drawnBy                          User?              @relation(fields: [drawnByUserId], references: [id], onDelete: SetNull)
