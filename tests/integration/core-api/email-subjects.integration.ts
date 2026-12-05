@@ -291,6 +291,21 @@ describe('email subjects: what the database refuses', () => {
     await expect(prisma.emailSubjectLeagueYear.create({ data: { ...subjectRow, emailMessageId: twin.id, subjectKind: 'LEAGUE_YEAR' } }))
       .rejects.toMatchObject({ code: 'P2002' });
   });
+
+  it('refuses a league slot-set subject with no set, an empty set, or a set naming a null slot', async () => {
+    const { id: leagueId } = await league();
+    const to = `slots-${RUN}@integration.test`;
+    const prisma = getPrisma();
+    const { id: emailMessageId } = await prisma.emailMessage.create({ data: { templateKey: 'EVENT_COMING_UP', subjectKind: 'LEAGUE_SLOT_SET', recipientEmail: to, recipientKey: to, leagueId, fromName: 'Subject League', fromAddress: 'league@integration.test', status: 'SKIPPED', skipReason: 'OPTED_OUT' } });
+    const insert = (seasonSlotIds: string) => prisma.$executeRawUnsafe(
+      `INSERT INTO email_subject_league_slot_sets (email_message_id, subject_kind, template_key, recipient_key, league_id, season_slot_ids)
+       VALUES ($1::uuid, 'LEAGUE_SLOT_SET', 'EVENT_COMING_UP', $2, $3::uuid, ${seasonSlotIds})`, emailMessageId, to, leagueId);
+
+    // A NULL set passes cardinality (NULL is not false) and never matches a unique, so the check names it.
+    await expect(insert('NULL')).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
+    await expect(insert(`'{}'::uuid[]`)).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
+    await expect(insert(`ARRAY['${randomUUID()}', NULL]::uuid[]`)).rejects.toThrow(/email_subject_league_slot_sets_season_slot_ids_check/);
+  });
 });
 
 describe('email subjects: what recording costs', () => {

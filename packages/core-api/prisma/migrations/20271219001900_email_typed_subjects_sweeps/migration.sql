@@ -456,4 +456,4 @@ ALTER TABLE "email_subject_league_plan_renewals" ADD CONSTRAINT email_subject_le
 ALTER TABLE "email_subject_event_countdowns" ADD CONSTRAINT email_subject_event_countdowns_subject_kind_check CHECK ("subject_kind"::text = 'EVENT_COUNTDOWN');
 
 -- A slot set is never empty: `emailSlotSet` builds it sorted and without repeats.
-ALTER TABLE "email_subject_league_slot_sets" ADD CONSTRAINT email_subject_league_slot_sets_season_slot_ids_check CHECK (cardinality("season_slot_ids") > 0);
+ALTER TABLE "email_subject_league_slot_sets" ADD CONSTRAINT email_subject_league_slot_sets_season_slot_ids_check CHECK ("season_slot_ids" IS NOT NULL AND cardinality("season_slot_ids") > 0 AND array_position("season_slot_ids", NULL) IS NULL);
