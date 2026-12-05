@@ -15,13 +15,18 @@ afterAll(async () => {
 
 const TOURNAMENTS = ['world-cup', 'womens-world-cup', 'euro', 'copa-america'] as const;
 
-/** Each Season of a tournament league with its real group matchday Season slots, by key, and whether it is the league's current Season or a later one. */
+/**
+ * Each Season of a tournament league a migration wrote (one holding its real final), with its real
+ * group matchday Season slots by key, and whether it is the league's current Season or a later one.
+ * A Season a test made for its test slots is left out.
+ */
 async function matchdaySlotsBySeason(urlSegment: string) {
   const league = await getPrisma().sportLeague.findFirstOrThrow({
     where: { urlSegment },
     select: {
       currentSeason: { select: { championshipYear: true } },
       seasons: {
+        where: { slots: { some: { isTestData: false, definition: { slotKind: SlotKind.FINAL } } } },
         orderBy: { championshipYear: 'asc' },
         select: {
           championshipYear: true,

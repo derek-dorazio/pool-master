@@ -68,3 +68,11 @@ WHERE d."id" = ss."sport_league_competition_slot_id"
   AND l."id" = s."sport_league_id"
   AND l."url_segment" = 'world-cup'
   AND ss."is_test_data" = false;
+
+-- 4. There are no draw picks (#2016): every game pick names a team, and a pick on a drawn game
+--    earns nothing. The soccer pick'em setups still offered "or a draw" in their descriptions,
+--    which the How to Play and Contest types pages show; the words go.
+UPDATE "contest_config_templates"
+SET "description" = replace("description", ', or a draw', ''), "updated_at" = now()
+WHERE "contest_type" = 'PICK_EM'
+  AND "description" LIKE '%, or a draw%';
