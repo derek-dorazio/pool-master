@@ -31,7 +31,7 @@ import {
   isKnownTimeZone,
   isOptionalEmailCategory,
   TimeFormat,
-  type ContestEventChangeKind,
+  ContestEventChangeKind,
   type EmailMessage,
   type LeaguePlan,
   type OptionalEmailCategory,
@@ -91,8 +91,13 @@ export interface EmailRefs {
   contestId?: string;
   entryId?: string;
   invitationId?: string;
-  /** A CONTEST_EVENT_CHANGED email's event and what happened to it (#1735), recorded on its row. */
-  eventChange?: { sportEventId: string; kind: ContestEventChangeKind };
+  /**
+   * A CONTEST_EVENT_CHANGED email's event and what happened to it (#1735), recorded on its row; a
+   * move records the start members are told, which the events sync compares with the event's.
+   */
+  eventChange?:
+    | { sportEventId: string; kind: typeof ContestEventChangeKind.RESCHEDULED; startsAt: Date }
+    | { sportEventId: string; kind: Exclude<ContestEventChangeKind, typeof ContestEventChangeKind.RESCHEDULED> };
 }
 
 type LeagueOf<Key extends SystemEmailTemplateKey> =
@@ -297,6 +302,7 @@ export class EmailService {
         noticeAbout: input.noticeAbout,
         sportEventId: input.refs?.eventChange?.sportEventId,
         eventChangeKind: input.refs?.eventChange?.kind,
+        eventStartsAt: input.refs?.eventChange?.kind === ContestEventChangeKind.RESCHEDULED ? input.refs.eventChange.startsAt : undefined,
         fromName: from.name,
         fromAddress: from.address,
       },

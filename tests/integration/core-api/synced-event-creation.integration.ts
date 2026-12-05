@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ProviderCode, ProviderSyncFindingKind, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { ContestEventChangeKind, ProviderCode, ProviderSyncFindingKind, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -254,7 +254,7 @@ describe('Synced event creation (ADR 0011)', () => {
     expect(after.slots.map(({ seasonSlot }) => [seasonSlot.startsAt?.toISOString(), seasonSlot.endsAt?.toISOString()])).toEqual([[after.startDate.toISOString(), after.endDate?.toISOString()]]);
   });
 
-  it('tells members of a feed\'s move once, writes its moves inside the email settings\' gap with no second notice and an EVENT_START_FLAPPING warning, and tells them again once the gap has passed (#1735)', async () => {
+  it('tells members of a feed\'s move once, writes its moves inside the email settings\' gap with no second notice and an EVENT_START_FLAPPING warning, tells them the start the feed settles on once, and tells them again once the gap has passed (#1735)', async () => {
     const synced = await golfLeague();
     const feed = { shiftDays: 0 };
     const emailConfig = { rescheduleNoticeGapHours: 24 };
@@ -266,13 +266,14 @@ describe('Synced event creation (ADR 0011)', () => {
     const suffix = randomUUID().slice(0, 8).toUpperCase();
     const league = await prisma.league.create({ data: { cupName: 'Test Cup', leagueCode: `FLAP${suffix}`, name: `Flapping League ${suffix}`, iconKey: 'TROPHY' } });
     const contest = await prisma.contest.create({ data: { leagueId: league.id, ...(await contestOnEvents(prisma, [moving.id])), name: `Flapping Contest ${suffix}`, status: 'OPEN', contestType: 'TIERED' } });
-    const noticeJobs = () => notice.sportEventChangedJobs.mock.calls.filter(([sportEvent]) => sportEvent.id === moving.id).length;
+    const noticeCalls = () => notice.sportEventChangedJobs.mock.calls.filter(([sportEvent]) => sportEvent.id === moving.id);
+    const noticeJobs = () => noticeCalls().length;
     const flapping = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: synced.id, kind: ProviderSyncFindingKind.EVENT_START_FLAPPING }, select: { severity: true, status: true, sportEventId: true } });
     const startOf = async () => (await prisma.sportEvent.findUniqueOrThrow({ where: { id: moving.id } })).startDate.toISOString();
-    /** The member's email of the move, as its job records it, recorded `hoursAgo` before now. */
-    const toldMembers = async (hoursAgo: number) => {
+    /** The member's email of the move to `startsAt`, as its job records it, recorded `hoursAgo` before now. */
+    const toldMembers = async (hoursAgo: number, startsAt: string) => {
       const row = await prisma.emailMessage.create({ data: {
-        templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id, sportEventId: moving.id, eventChangeKind: 'RESCHEDULED',
+        templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id, sportEventId: moving.id, eventChangeKind: 'RESCHEDULED', eventStartsAt: new Date(startsAt),
         recipientEmail: `member-${suffix.toLowerCase()}@integration.test`, idempotencyKey: `CONTEST_EVENT_CHANGED:${randomUUID()}`,
         fromName: 'Flapping League', fromAddress: 'league@integration.test', status: 'SKIPPED', skipReason: 'OPTED_OUT',
       } });
@@ -282,7 +283,7 @@ describe('Synced event creation (ADR 0011)', () => {
     feed.shiftDays = 1;
     await scheduler.runSweep();
     expect(noticeJobs()).toBe(1);
-    await toldMembers(0);
+    await toldMembers(1, '2027-06-11T12:00:00.000Z');
 
     feed.shiftDays = 2;
     await scheduler.runSweep();
@@ -290,13 +291,25 @@ describe('Synced event creation (ADR 0011)', () => {
     expect(noticeJobs()).toBe(1);
     expect(await flapping()).toEqual([{ severity: 'WARNING', status: 'OPEN', sportEventId: moving.id }]);
 
+    // The feed settles on the held start: members are told it once, from the start they were told.
+    await scheduler.runSweep();
+    expect(noticeJobs()).toBe(2);
+    expect(noticeCalls().at(-1)?.slice(0, 2)).toEqual([
+      { id: moving.id, startDate: new Date('2027-06-12T12:00:00.000Z') },
+      { kind: ContestEventChangeKind.RESCHEDULED, previousStart: new Date('2027-06-11T12:00:00.000Z') },
+    ]);
+    expect(await flapping()).toEqual([expect.objectContaining({ sportEventId: moving.id, status: 'RESOLVED' })]);
+    await toldMembers(0, '2027-06-12T12:00:00.000Z');
+    await scheduler.runSweep();
+    expect(noticeJobs()).toBe(2);
+
     // The gap is the setting's: shortened, the email a little longer ago than it is lies outside.
     emailConfig.rescheduleNoticeGapHours = 2;
     await prisma.emailMessage.updateMany({ where: { sportEventId: moving.id }, data: { createdAt: new Date(Date.now() - (2 * 60 + 1) * 60_000) } });
     feed.shiftDays = 3;
     await scheduler.runSweep();
     expect(await startOf()).toBe('2027-06-13T12:00:00.000Z');
-    expect(noticeJobs()).toBe(2);
+    expect(noticeJobs()).toBe(3);
     expect(await flapping()).toEqual([expect.objectContaining({ sportEventId: moving.id, status: 'RESOLVED' })]);
   });
 

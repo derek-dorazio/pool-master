@@ -344,7 +344,13 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       to: emailRecipientOf(user),
       about: `${contest.id}:${about}`,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-      refs: { contestId: contest.id, eventChange: { sportEventId: sportEvent.id, kind: change.kind } },
+      // A move records the start the email tells, the event's as the job reads it (#1735).
+      refs: {
+        contestId: contest.id,
+        eventChange: change.kind === ContestEventChangeKind.RESCHEDULED
+          ? { sportEventId: sportEvent.id, kind: change.kind, startsAt: sportEvent.startDate }
+          : { sportEventId: sportEvent.id, kind: change.kind },
+      },
       data: { userName: formatPersonName(user), leagueName: league.name, contestName: contest.name, event, change: told.change, contestUrl },
     }));
   }

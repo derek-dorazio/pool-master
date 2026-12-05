@@ -306,9 +306,11 @@ holds:
 - `rescheduleNoticeGapHours` ("Moved start emails"): how many hours after members are told an
   event's start moved before the feed's next move of it tells them again, 24 by default, from 1 to
   168 (#1735). A move inside the gap is still written and reopens contests, but sends no email; it
-  raises an `EVENT_START_FLAPPING` sync finding instead. A root admin's own move always tells
+  raises an `EVENT_START_FLAPPING` sync finding instead; once the feed leaves the start where it
+  is, members are told the start it settled on, once. A root admin's own move always tells
   members. The sync reads whether they were told from the outbox row's `sportEventId` and
-  `eventChangeKind`, set on every event-changed email.
+  `eventChangeKind`, set on every event-changed email, and which start from `eventStartsAt`, set
+  on a reschedule email.
 - `weeklyDigestHour` ("Weekly event digest hour"): the hour on Monday, in US Eastern time, every
   league's weekly event digest goes, 3 by default (3:00 AM, so it is waiting in the morning),
   from 0 to 23.

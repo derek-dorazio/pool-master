@@ -29,6 +29,8 @@ interface EmailMessageRecordBase {
   /** A CONTEST_EVENT_CHANGED email's event and what happened to it (#1735); unset on any other. */
   sportEventId?: string;
   eventChangeKind?: ContestEventChangeKind;
+  /** A RESCHEDULED email's told start: the start members were told the event moved to (#1735). */
+  eventStartsAt?: Date;
   idempotencyKey: string;
   /** The subject a sweep asks "already told?" about (#1169), without the league or the recipient. */
   noticeAbout?: string;
@@ -99,6 +101,11 @@ export interface EmailMessageRepository {
    * one read (#1735): queued, sent or skipped alike, since each was the told change.
    */
   findEventsToldOfChangeSince(query: { sportEventIds: readonly string[]; eventChangeKind: ContestEventChangeKind; since: Date }): Promise<Set<string>>;
+  /**
+   * The start each of `sportEventIds` was last told it moved to, by its latest RESCHEDULED email
+   * (#1735), in one read; an event never told of a move is absent.
+   */
+  findLastToldStarts(sportEventIds: readonly string[]): Promise<Map<string, Date>>;
   /** One email by id, or undefined. */
   findById(id: string): Promise<EmailMessage | undefined>;
   /** Records one email, unless its idempotency key is already recorded; then returns that row. */

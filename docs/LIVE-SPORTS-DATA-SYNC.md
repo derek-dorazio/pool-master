@@ -453,8 +453,10 @@ For each provider event:
     once they were told of a move (an event-changed email of kind RESCHEDULED on the outbox row,
     queued, sent or skipped), a feed's next move inside EMAIL_CONFIG's `rescheduleNoticeGapHours`
     (24 by default) sends none and raises `EVENT_START_FLAPPING` (WARNING) on the league, Provider
-    and event for root admins. A full run that moves it no more resolves it. A root admin's own move
-    always tells members. A two-sweep debounce was rejected: it needs stored pending dates and
+    and event for root admins. A full run that moves it no more resolves it. Once a run leaves the
+    start where it is, members are told the start the feed settled on, once, from the start their
+    latest reschedule email told (`eventStartsAt` on the outbox row), so a held move never leaves
+    them believing an older start. A root admin's own move always tells members. A two-sweep debounce was rejected: it needs stored pending dates and
     moves a real reschedule's cutoff a sweep late.
 
 | Status | Provider may change |

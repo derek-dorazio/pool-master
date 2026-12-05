@@ -6,8 +6,9 @@ const NOW = new Date('2027-03-01T12:00:00.000Z');
 
 function gap(rescheduleNoticeGapHours: number) {
   const findEventsToldOfChangeSince = jest.fn(async (_query: { sportEventIds: readonly string[]; eventChangeKind: ContestEventChangeKind; since: Date }) => new Set(['event-1']));
+  const findLastToldStarts = jest.fn(async (_sportEventIds: readonly string[]) => new Map([['event-1', NOW]]));
   const config = { rescheduleNoticeGapHours };
-  return { findEventsToldOfChangeSince, config, notices: new RescheduleNoticeGap({ messages: { findEventsToldOfChangeSince }, readConfig: () => config, now: () => NOW }) };
+  return { findEventsToldOfChangeSince, findLastToldStarts, config, notices: new RescheduleNoticeGap({ messages: { findEventsToldOfChangeSince, findLastToldStarts }, readConfig: () => config, now: () => NOW }) };
 }
 
 describe('RescheduleNoticeGap (#1735)', () => {
@@ -22,6 +23,13 @@ describe('RescheduleNoticeGap (#1735)', () => {
       [['event-1', 'event-2'], ContestEventChangeKind.RESCHEDULED, '2027-02-28T12:00:00.000Z'],
       [['event-1'], ContestEventChangeKind.RESCHEDULED, '2027-03-01T06:00:00.000Z'],
     ]);
+  });
+
+  it('reads the start each event was last told it moved to from the outbox, whatever the gap', async () => {
+    const { findLastToldStarts, notices } = gap(24);
+
+    await expect(notices.lastToldStarts(['event-1', 'event-2'])).resolves.toEqual(new Map([['event-1', NOW]]));
+    expect(findLastToldStarts).toHaveBeenCalledWith(['event-1', 'event-2']);
   });
 
   it('reads nothing when no event\'s start moved', async () => {

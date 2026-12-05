@@ -1349,6 +1349,12 @@ model EmailMessage {
   sportEventId       String?                       @map("sport_event_id") @db.Uuid
   /// Source: SYSTEM (the code that queues it). Write: ONCE.
   eventChangeKind    PrismaContestEventChangeKind? @map("event_change_kind")
+  /// A RESCHEDULED email's told start: the start members were told the event moved to (#1735).
+  /// The events sync compares it with the event's start, so a start the feed settled on after a
+  /// move it held back is told once. Null on every other email: a check constraint holds it to
+  /// that kind.
+  /// Source: SYSTEM (the change the job carries). Write: ONCE.
+  eventStartsAt      DateTime?                     @map("event_starts_at") @db.Timestamptz
   /// Source: SYSTEM (email settings at queue time). Write: ONCE.
   fromName           String                        @map("from_name") @db.VarChar(255)
   /// Source: SYSTEM (email settings at queue time). Write: ONCE.

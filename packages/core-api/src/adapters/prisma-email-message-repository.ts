@@ -19,7 +19,7 @@ import {
   EmailTemplateKey,
   type DeliveryOutcomeStatus,
   type EmailMessage,
-  type ContestEventChangeKind,
+  ContestEventChangeKind,
   type EmailSkipReason,
 } from '@poolmaster/shared/domain';
 
@@ -202,6 +202,18 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     return new Set(rows.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])));
   }
 
+  async findLastToldStarts(sportEventIds: readonly string[]): Promise<Map<string, Date>> {
+    if (sportEventIds.length === 0) return new Map();
+    // Newest first, so each event's distinct row is its latest told move.
+    const rows = await this.prisma.emailMessage.findMany({
+      where: { sportEventId: { in: [...sportEventIds] }, eventChangeKind: ContestEventChangeKind.RESCHEDULED, eventStartsAt: { not: null } },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      distinct: ['sportEventId'],
+      select: { sportEventId: true, eventStartsAt: true },
+    });
+    return new Map(rows.flatMap((row) => (row.sportEventId === null || row.eventStartsAt === null ? [] : [[row.sportEventId, row.eventStartsAt] as const])));
+  }
+
   async findLeagueIdsByNotice(query: { templateKey: EmailTemplateKey; noticeAbouts: readonly string[] }): Promise<Map<string, Set<string>>> {
     const recorded = new Map(query.noticeAbouts.map((about) => [about, new Set<string>()]));
     if (recorded.size === 0) return recorded;
@@ -332,6 +344,7 @@ function toEmailMessage(row: EmailMessageRow): EmailMessage {
     invitationId: row.invitationId ?? undefined,
     sportEventId: row.sportEventId ?? undefined,
     eventChangeKind: row.eventChangeKind ?? undefined,
+    eventStartsAt: row.eventStartsAt ?? undefined,
     idempotencyKey: row.idempotencyKey,
     noticeAbout: row.noticeAbout ?? undefined,
     fromName: row.fromName,
@@ -362,6 +375,7 @@ function toCreateData(input: EmailMessageRecord): Prisma.EmailMessageCreateManyI
     invitationId: input.invitationId,
     sportEventId: input.sportEventId,
     eventChangeKind: input.eventChangeKind,
+    eventStartsAt: input.eventStartsAt,
     idempotencyKey: input.idempotencyKey,
     noticeAbout: input.noticeAbout,
     fromName: input.fromName,

@@ -1504,6 +1504,60 @@ describe('EmailMessageRepository.findEventsToldOfChangeSince (#1735)', () => {
   });
 });
 
+describe('EmailMessageRepository.findLastToldStarts (#1735)', () => {
+  it('reads the start each event\'s latest reschedule email told, and none for an event never told of a move or not asked about', async () => {
+    const first = await createLeagueAndEvent();
+    const second = await createLeagueAndEvent();
+    const third = await createLeagueAndEvent();
+    const outbox = new PrismaEmailMessageRepository(getAppPrisma());
+    const record = async (sportEventId: string, eventStartsAt: Date | undefined, user: string, minutesAgo: number) => {
+      const { message } = await outbox.record({
+        templateKey: 'CONTEST_EVENT_CHANGED',
+        leagueId: first.league.id,
+        sportEventId,
+        eventChangeKind: eventStartsAt === undefined ? 'CANCELLED' : 'RESCHEDULED',
+        ...(eventStartsAt !== undefined && { eventStartsAt }),
+        recipientEmail: `${user}-${first.suffix}@integration.test`,
+        idempotencyKey: `CONTEST_EVENT_CHANGED:${sportEventId}:${user}-${first.suffix}`,
+        fromName: 'Contest Repo League',
+        fromAddress: 'league@integration.test',
+        status: 'SKIPPED',
+        skipReason: 'OPTED_OUT',
+      });
+      await getPrisma().emailMessage.update({ where: { id: message.id }, data: { createdAt: new Date(Date.now() - minutesAgo * 60_000) } });
+    };
+    const earlier = new Date('2027-06-11T12:00:00.000Z');
+    const later = new Date('2027-06-12T12:00:00.000Z');
+    await record(first.event.id, earlier, 'casey', 30);
+    await record(first.event.id, later, 'jordan', 10);
+    // A cancellation tells no start the event moved to.
+    await record(second.event.id, undefined, 'casey', 5);
+
+    await expect(outbox.findLastToldStarts([first.event.id, second.event.id])).resolves.toEqual(new Map([[first.event.id, later]]));
+    await expect(outbox.findLastToldStarts([third.event.id])).resolves.toEqual(new Map());
+    await expect(outbox.findLastToldStarts([])).resolves.toEqual(new Map());
+  });
+
+  it('refuses a told start on any email but a reschedule', async () => {
+    const { league, event, suffix } = await createLeagueAndEvent();
+    const outbox = new PrismaEmailMessageRepository(getAppPrisma());
+
+    await expect(outbox.record({
+      templateKey: 'CONTEST_EVENT_CHANGED',
+      leagueId: league.id,
+      sportEventId: event.id,
+      eventChangeKind: 'CANCELLED',
+      eventStartsAt: new Date('2027-06-11T12:00:00.000Z'),
+      recipientEmail: `start-${suffix}@integration.test`,
+      idempotencyKey: `CONTEST_EVENT_CHANGED:${event.id}:start-${suffix}`,
+      fromName: 'Contest Repo League',
+      fromAddress: 'league@integration.test',
+      status: 'SKIPPED',
+      skipReason: 'OPTED_OUT',
+    })).rejects.toThrow(/email_messages_event_starts_at_check/);
+  });
+});
+
 describe('SportEventRepository.findAll start bounds (#893)', () => {
   it('finds the events starting from the first moment and before the second, leaving out one starting exactly at the second', async () => {
     const prisma = getPrisma();
