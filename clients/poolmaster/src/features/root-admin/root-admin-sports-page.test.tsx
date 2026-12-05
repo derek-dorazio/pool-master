@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -596,6 +596,7 @@ describe('RootAdminSportsPage', () => {
     await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
     expect(await screen.findByText('MLB settings')).toBeInTheDocument();
     await waitFor(() => expect(listSyncableProviderLeaguesMock).toHaveBeenCalled());
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
     expect(screen.queryByTestId('root-admin-sport-league-settings-action-remap')).not.toBeInTheDocument();
   });
 
@@ -622,9 +623,14 @@ describe('RootAdminSportsPage', () => {
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
     listPlatformPricingProfilesMock.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
     renderPage();
+    // The API marks no re-map target for an unsynced league.
+    listSyncableProviderLeaguesMock.mockResolvedValue({ data: { providerLeagues: [{ ...MLB_PROVIDER_LEAGUE, remapTarget: false }] } });
 
     await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
     expect(await screen.findByText('MLB settings')).toBeInTheDocument();
+    await waitFor(() => expect(listSyncableProviderLeaguesMock).toHaveBeenCalled());
+    // Let the list's answer render before checking the action stayed away.
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 0); }));
     expect(screen.queryByTestId('root-admin-sport-league-settings-action-remap')).not.toBeInTheDocument();
   });
 
