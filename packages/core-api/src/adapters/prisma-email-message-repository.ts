@@ -12,16 +12,19 @@ import type {
   EmailSendSummary,
   SentEmailContent,
 } from '@poolmaster/shared/db';
+import { randomUUID } from 'node:crypto';
 import {
-  ADMIN_COPY_KEY_MARKER,
   DELIVERY_OUTCOME_FROM,
+  EmailSubjectKind,
   EmailMessageStatus,
   EmailTemplateKey,
   type DeliveryOutcomeStatus,
   type EmailMessage,
   ContestEventChangeKind,
   type EmailSkipReason,
+  emailRecipientKey,
 } from '@poolmaster/shared/domain';
+import { findEmailsBySubject, writeEmailSubjects, type EmailSubjectWrite, type TypedEmailSubjectKind } from './prisma-email-subjects';
 
 const CLEARED_CONTENT = { subject: null, textBody: null, htmlBody: null, listUnsubscribeUrl: null };
 
@@ -40,7 +43,7 @@ const SENT_STATUSES = [
 const ALL_TEMPLATE_KEYS = Object.values(EmailTemplateKey);
 
 /** Not a root admin's copy of a send (#1870): copies are not sends. */
-const NOT_ADMIN_COPY = { idempotencyKey: { not: { contains: ADMIN_COPY_KEY_MARKER } } } as const;
+const NOT_ADMIN_COPY = { adminCopyOfEmailMessageId: null } as const;
 
 /** A sent row whose content is still kept: subject and both bodies. */
 const KEEPS_CONTENT = { subject: { not: null }, textBody: { not: null }, htmlBody: { not: null } } as const;
@@ -54,13 +57,9 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
   }
 
   async record(input: EmailMessageRecord): Promise<EmailMessageRecordResult> {
-    // ON CONFLICT DO NOTHING: a key already recorded writes nothing, and raises nothing that
-    // would abort a surrounding transaction.
-    const { count } = await this.prisma.emailMessage.createMany({ data: toCreateData(input), skipDuplicates: true });
-    const row = await this.prisma.emailMessage.findUniqueOrThrow({
-      where: { idempotencyKey: input.idempotencyKey },
-    });
-    return { message: toEmailMessage(row), created: count === 1 };
+    const [state] = await recordEmailMessages(this.prisma, [input]);
+    const row = await this.prisma.emailMessage.findUniqueOrThrow({ where: { id: state.id } });
+    return { message: toEmailMessage(row), created: state.created };
   }
 
   async recordMany(inputs: readonly EmailMessageRecord[]): Promise<EmailMessageRecordState[]> {
@@ -304,37 +303,91 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
 
 /**
  * `recordMany` on any client, so a caller can record its emails in its own transaction with the
- * rows they are about (#1357).
+ * rows they are about (#1357). An email with a typed subject (#2418) is written with its subject
+ * in that subject's table, whose unique key refuses a repeat: a repeat's row is removed again in
+ * the same transaction, and the email recorded before answers for it.
  */
 export async function recordEmailMessages(
   db: PrismaClient | Prisma.TransactionClient,
   inputs: readonly EmailMessageRecord[],
 ): Promise<EmailMessageRecordState[]> {
   if (inputs.length === 0) return [];
-  const state = { id: true, idempotencyKey: true, status: true, skipReason: true } as const;
-  // One write answering the rows it wrote, ids and status only (in a transaction of its own, or the caller's).
+  return '$transaction' in db ? db.$transaction((tx) => recordIn(tx, inputs)) : recordIn(db, inputs);
+}
+
+const STATE = { id: true, idempotencyKey: true, status: true, skipReason: true } as const;
+type StateRow = Prisma.EmailMessageGetPayload<{ select: typeof STATE }>;
+
+async function recordIn(db: Prisma.TransactionClient, inputs: readonly EmailMessageRecord[]): Promise<EmailMessageRecordState[]> {
+  const ids = inputs.map(() => randomUUID());
+  // One write answering the rows it wrote, ids and status only.
   const written = await db.emailMessage.createManyAndReturn({
-    data: inputs.map(toCreateData),
+    data: inputs.map((input, index) => toCreateData(input, ids[index])),
     skipDuplicates: true,
-    select: state,
+    select: STATE,
   });
-  const writtenKeys = new Set(written.map((row) => row.idempotencyKey));
-  const already = inputs.map((input) => input.idempotencyKey).filter((key) => !writtenKeys.has(key));
-  // Only the emails recorded before are read, and only where they stand.
-  const stored = already.length === 0 ? [] : await db.emailMessage.findMany({
-    where: { idempotencyKey: { in: [...new Set(already)] } },
-    select: state,
+  const writtenIds = new Set(written.map((row) => row.id));
+
+  // Each typed subject in its table, one statement a kind: a repeat writes no subject, so its row goes again.
+  const typed = new Map<TypedEmailSubjectKind, EmailSubjectWrite[]>();
+  inputs.forEach((input, index) => {
+    if (input.about.kind === EmailSubjectKind.NONE || !writtenIds.has(ids[index])) return;
+    typed.set(input.about.kind, [...typed.get(input.about.kind) ?? [], subjectWrite(input, ids[index])]);
   });
-  const byKey = new Map([...stored, ...written].map((row) => [row.idempotencyKey, row]));
-  const answered = new Set<string>();
-  return inputs.map((input) => {
-    const row = byKey.get(input.idempotencyKey);
-    if (!row) throw new Error(`Email ${input.idempotencyKey} was neither written nor found`);
-    // A key the batch names twice was written by its first mention only.
-    const created = writtenKeys.has(row.idempotencyKey) && !answered.has(row.idempotencyKey);
-    answered.add(row.idempotencyKey);
-    return { id: row.id, status: row.status, skipReason: row.skipReason ?? undefined, created };
+  const repeats = new Map<TypedEmailSubjectKind, EmailSubjectWrite[]>();
+  for (const [kind, rows] of typed) {
+    const subjectWritten = await writeEmailSubjects(db, kind, rows);
+    const refused = rows.filter((row) => !subjectWritten.has(row.emailMessageId));
+    if (refused.length > 0) repeats.set(kind, refused);
+  }
+  const removed = [...repeats.values()].flat().map((row) => row.emailMessageId);
+  if (removed.length > 0) {
+    await db.emailMessage.deleteMany({ where: { id: { in: removed } } });
+    for (const id of removed) writtenIds.delete(id);
+  }
+
+  // The email each repeat repeats, by its subject or (untyped) its idempotency key.
+  const repeatOf = new Map<string, string>();
+  for (const [kind, rows] of repeats) {
+    const found = await findEmailsBySubject(db, kind, rows);
+    const byKey = new Map(found.filter((row) => !removed.includes(row.emailMessageId)).map((row) => [subjectMatchKey(row), row.emailMessageId]));
+    for (const row of rows) {
+      const earlier = byKey.get(subjectMatchKey(row));
+      if (earlier !== undefined) repeatOf.set(row.emailMessageId, earlier);
+    }
+  }
+  const unkeyed = inputs.flatMap((input, index) => (writtenIds.has(ids[index]) || input.idempotencyKey === undefined ? [] : [input.idempotencyKey]));
+  const earlierIds = [...new Set(repeatOf.values())].filter((id) => !writtenIds.has(id));
+  const stored: StateRow[] = unkeyed.length === 0 && earlierIds.length === 0 ? [] : await db.emailMessage.findMany({
+    where: { OR: [{ idempotencyKey: { in: [...new Set(unkeyed)] } }, { id: { in: earlierIds } }] },
+    select: STATE,
   });
+  const byId = new Map([...stored, ...written].map((row) => [row.id, row]));
+  const byIdempotencyKey = new Map([...stored, ...written].flatMap((row) => (row.idempotencyKey === null ? [] : [[row.idempotencyKey, row] as const])));
+  return inputs.map((input, index) => {
+    const id = ids[index];
+    if (writtenIds.has(id)) {
+      const row = byId.get(id);
+      if (!row) throw new Error(`Email ${id} was written but not answered`);
+      return { id, status: row.status, skipReason: row.skipReason ?? undefined, created: true };
+    }
+    const earlier = input.idempotencyKey === undefined ? byId.get(repeatOf.get(id) ?? '') : byIdempotencyKey.get(input.idempotencyKey);
+    if (!earlier) throw new Error(`Email ${id} was neither written nor found`);
+    return { id: earlier.id, status: earlier.status, skipReason: earlier.skipReason ?? undefined, created: false };
+  });
+}
+
+function subjectWrite(input: EmailMessageRecord, emailMessageId: string): EmailSubjectWrite {
+  return { emailMessageId, templateKey: input.templateKey, recipientKey: recipientKeyOf(input), about: input.about };
+}
+
+function recipientKeyOf(input: EmailMessageRecord): string {
+  return emailRecipientKey({ userId: input.recipientUserId, email: input.recipientEmail });
+}
+
+/** A repeat and the email it repeats compared in memory: a map key only, never stored or parsed. */
+function subjectMatchKey(row: Omit<EmailSubjectWrite, 'emailMessageId'>): string {
+  return JSON.stringify([row.templateKey, row.recipientKey, row.about]);
 }
 
 function toEmailMessage(row: EmailMessageRow): EmailMessage {
@@ -352,7 +405,10 @@ function toEmailMessage(row: EmailMessageRow): EmailMessage {
     sportEventId: row.sportEventId ?? undefined,
     eventChangeKind: row.eventChangeKind ?? undefined,
     eventStartsAt: row.eventStartsAt ?? undefined,
-    idempotencyKey: row.idempotencyKey,
+    subjectKind: row.subjectKind,
+    recipientKey: row.recipientKey,
+    adminCopyOfEmailMessageId: row.adminCopyOfEmailMessageId ?? undefined,
+    idempotencyKey: row.idempotencyKey ?? undefined,
     noticeAbout: row.noticeAbout ?? undefined,
     fromName: row.fromName,
     fromAddress: row.fromAddress,
@@ -371,9 +427,13 @@ function toEmailMessage(row: EmailMessageRow): EmailMessage {
 }
 
 /** An email's outbox row as written: its content only when it is queued. */
-function toCreateData(input: EmailMessageRecord): Prisma.EmailMessageCreateManyInput {
+function toCreateData(input: EmailMessageRecord, id: string): Prisma.EmailMessageCreateManyInput {
   const base = {
+    id,
     templateKey: input.templateKey,
+    subjectKind: input.about.kind,
+    recipientKey: recipientKeyOf(input),
+    adminCopyOfEmailMessageId: input.adminCopyOfEmailMessageId,
     recipientUserId: input.recipientUserId,
     recipientEmail: input.recipientEmail,
     leagueId: input.leagueId,

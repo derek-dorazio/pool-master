@@ -1,3 +1,4 @@
+import { NO_EMAIL_SUBJECT } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailMessageRecord } from '@poolmaster/shared/db';
 import {
@@ -35,6 +36,7 @@ function queued(index: number, overrides: Partial<QueuedRecord> = {}): QueuedRec
     recipientUserId: `user-${String(index)}`,
     recipientEmail: `member${String(index)}@gmail.com`,
     leagueId: 'league-1',
+    about: NO_EMAIL_SUBJECT,
     idempotencyKey: `LEAGUE_JOIN_SUCCESS:invite-1:user-${String(index)}`,
     fromName: 'Office League',
     fromAddress: 'office24@qa.example.com',

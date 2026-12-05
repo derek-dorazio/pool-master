@@ -57,6 +57,8 @@ async function seedSent(
     data: {
       templateKey,
       recipientEmail: options.recipientEmail ?? 'member@integration.test',
+      subjectKind: 'NONE',
+      recipientKey: options.recipientEmail ?? 'member@integration.test',
       idempotencyKey: `${SEED_PREFIX}${label}`,
       fromName: 'Office League',
       fromAddress: 'office24@integration.test',

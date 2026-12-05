@@ -1,4 +1,4 @@
-import { EmailMessageStatus, EmailTemplateKey, LeaguePlan, type User } from '@poolmaster/shared/domain';
+import { EmailMessageStatus, EmailTemplateKey, LeaguePlan, NO_EMAIL_SUBJECT, type User } from '@poolmaster/shared/domain';
 import type { EmailConfig, PlanConfig } from '@poolmaster/shared/dto';
 import {
   EMAIL_SETTINGS,
@@ -50,6 +50,7 @@ async function seedSent(
   const { message } = await outbox.record({
     templateKey,
     recipientEmail: options.recipient ?? 'member@gmail.com',
+    about: NO_EMAIL_SUBJECT,
     idempotencyKey: `${templateKey}:${about}`,
     fromName: 'Office League',
     fromAddress: 'office24@qa.example.com',

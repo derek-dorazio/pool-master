@@ -3018,6 +3018,60 @@ export const ContestEventChangeKindOrder = explicitOrder<ContestEventChangeKind>
   [ContestEventChangeKind.TIEBREAKER_GAME_CHANGED]: 2,
 });
 
+/**
+ * What one system email is about (#2418): the shape of its typed subject, recorded in that kind's
+ * own table, whose unique key says the same email is recorded once. NONE has no subject: such an
+ * email is never refused as a repeat.
+ */
+export const EmailSubjectKind = {
+  /** Nothing to dedupe: a root admin's copy, a test email, a password-changed notice. */
+  NONE: 'NONE',
+  /** A league invitation and the invite code it carries: a new code sends again. */
+  LEAGUE_INVITATION_CODE: 'LEAGUE_INVITATION_CODE',
+  /** A league invitation alone. */
+  LEAGUE_INVITATION: 'LEAGUE_INVITATION',
+  /** A squad owner invitation and the invite code it carries: a new code sends again. */
+  OWNER_INVITATION_CODE: 'OWNER_INVITATION_CODE',
+  /** A squad owner invitation alone. */
+  OWNER_INVITATION: 'OWNER_INVITATION',
+  /** A password reset token. */
+  PASSWORD_RESET_TOKEN: 'PASSWORD_RESET_TOKEN',
+  /** An email-change undo token. */
+  EMAIL_CHANGE_UNDO_TOKEN: 'EMAIL_CHANGE_UNDO_TOKEN',
+  /** A league's championship year. */
+  LEAGUE_YEAR: 'LEAGUE_YEAR',
+  /** A contest. */
+  CONTEST: 'CONTEST',
+  /** A contest and one of its events. */
+  CONTEST_EVENT: 'CONTEST_EVENT',
+  /** A contest and the entries-per-team limit it was raised to. */
+  CONTEST_ENTRIES_LIMIT: 'CONTEST_ENTRIES_LIMIT',
+  /** A contest and the re-settle job that corrected its results. */
+  CONTEST_RESETTLE: 'CONTEST_RESETTLE',
+  /** An entry. */
+  ENTRY: 'ENTRY',
+  /** An entry's picks for one event, as submitted at one moment. */
+  ENTRY_SUBMISSION: 'ENTRY_SUBMISSION',
+} as const;
+export type EmailSubjectKind = (typeof EmailSubjectKind)[keyof typeof EmailSubjectKind];
+/** The order the values are declared in. */
+export const EmailSubjectKindOrder = explicitOrder<EmailSubjectKind>({
+  [EmailSubjectKind.NONE]: 0,
+  [EmailSubjectKind.LEAGUE_INVITATION_CODE]: 1,
+  [EmailSubjectKind.LEAGUE_INVITATION]: 2,
+  [EmailSubjectKind.OWNER_INVITATION_CODE]: 3,
+  [EmailSubjectKind.OWNER_INVITATION]: 4,
+  [EmailSubjectKind.PASSWORD_RESET_TOKEN]: 5,
+  [EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN]: 6,
+  [EmailSubjectKind.LEAGUE_YEAR]: 7,
+  [EmailSubjectKind.CONTEST]: 8,
+  [EmailSubjectKind.CONTEST_EVENT]: 9,
+  [EmailSubjectKind.CONTEST_ENTRIES_LIMIT]: 10,
+  [EmailSubjectKind.CONTEST_RESETTLE]: 11,
+  [EmailSubjectKind.ENTRY]: 12,
+  [EmailSubjectKind.ENTRY_SUBMISSION]: 13,
+});
+
 /** Why an address is on the email suppression list. */
 export const EmailSuppressionReason = {
   /** A permanent bounce: the mailbox does not exist or will never accept mail. */
