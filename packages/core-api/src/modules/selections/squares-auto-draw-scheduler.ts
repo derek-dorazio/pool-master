@@ -9,7 +9,8 @@
  * It draws none itself (#1773): it queues one DRAW_SQUARES_BOARD job per due board, in one insert,
  * so a slate of boards kicking off in the same minute draws in parallel on the job runners, and
  * one slow or failing board holds up no other. Each job draws through `SquaresService.drawWhenDue`,
- * the same path and the same receipts as a manual draw, and the runner retries a draw that throws.
+ * the same path and the same receipts as a manual draw. A draw that throws fails its job, and the
+ * next sweep queues a fresh one while the board is still due: the sweep is the retry.
  * A job's dedupe key keeps one waiting job per board, so a sweep that finds a board whose job has
  * not run yet queues nothing more. Every server task runs this scheduler, and the sweep runs on
  * the one holding its job lock (#1159).
