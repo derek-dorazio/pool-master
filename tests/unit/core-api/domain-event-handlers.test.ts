@@ -28,7 +28,7 @@ import { NOBODY_TOLD } from '../../support/domain-events';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { expectDefined } from '../../support/expect-defined';
 import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
-import { recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
+import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { reg } from '../../support/provider-places';
 
 const START = new Date('2026-05-02T20:00:00.000Z');
@@ -1079,6 +1079,38 @@ describe('recheckEventRemindersJobHandler', () => {
     const before = Date.now();
 
     await recheckEventRemindersJobHandler({ recheckReminders })({ sportEventId: 'sport-event-1' });
+
+    const [[, at]] = recheckReminders.mock.calls as [[unknown, Date]];
+    expect(at.getTime()).toBeGreaterThanOrEqual(before);
+  });
+});
+
+describe('recheck-all-reminders', () => {
+  it('queues one RECHECK_ALL_REMINDERS job when the reminder hours change, keyed so a second change waits on the same job', async () => {
+    const recheckAll = expectDefined(DOMAIN_EVENT_HANDLERS.ENTRY_REMINDER_HOURS_CHANGED.find((candidate) => candidate.key === 'recheck-all-reminders'));
+
+    const jobs = await recheckAll.jobs({ type: DomainEventType.ENTRY_REMINDER_HOURS_CHANGED }, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
+
+    expect(jobs).toEqual([expect.objectContaining({
+      type: BackgroundJobType.RECHECK_ALL_REMINDERS,
+      payload: {},
+      dedupeKey: BackgroundJobType.RECHECK_ALL_REMINDERS,
+    })]);
+  });
+
+  it('marks every open and live contest due for the reminder sweep at the job\'s run time and reports no count of its own', async () => {
+    const recheckReminders = jest.fn().mockResolvedValue(undefined);
+    const now = new Date('2026-12-05T10:00:00.000Z');
+
+    await expect(recheckAllRemindersJobHandler({ recheckReminders }, () => now)()).resolves.toEqual({ changedCount: 0 });
+    expect(recheckReminders).toHaveBeenCalledWith({ everyOpenContest: true }, now);
+  });
+
+  it('marks them due at the clock\'s time when given no clock of its own', async () => {
+    const recheckReminders = jest.fn().mockResolvedValue(undefined);
+    const before = Date.now();
+
+    await recheckAllRemindersJobHandler({ recheckReminders })();
 
     const [[, at]] = recheckReminders.mock.calls as [[unknown, Date]];
     expect(at.getTime()).toBeGreaterThanOrEqual(before);
