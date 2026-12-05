@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { FilterPicker } from "./filter-picker";
 
 /**
@@ -24,7 +25,7 @@ export function YearPicker({
 }) {
   return (
     <FilterPicker
-      label="Season"
+      label={displayString('page.shared.yearPickerSeason')}
       onChange={(year) => onChange(Number(year))}
       options={years.map((year) => ({ label: openYears.includes(year) ? `${String(year)} · Open` : String(year), value: String(year) }))}
       testId={testId}

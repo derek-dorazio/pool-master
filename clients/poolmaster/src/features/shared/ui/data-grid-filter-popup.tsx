@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import * as RadixPopover from "@radix-ui/react-popover";
 import { Funnel, Info } from "lucide-react";
 import { type KeyboardEvent, type ReactNode } from "react";
@@ -65,7 +66,7 @@ export function DataGridFilterPopup({
   return (
     <RadixPopover.Root onOpenChange={onOpenChange} open={open}>
       <RadixPopover.Trigger
-        aria-label={isFiltered ? `Filter ${label}, filtered` : `Filter ${label}`}
+        aria-label={isFiltered ? displayString('page.shared.filterLabelFiltered', { label }) : displayString('page.shared.filterLabel', { label })}
         className={cn(
           "inline-grid size-5 flex-none place-items-center rounded transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
           isFiltered || open
@@ -80,7 +81,7 @@ export function DataGridFilterPopup({
       <RadixPopover.Portal>
         <RadixPopover.Content
           align="start"
-          aria-label={`Filter ${label}`}
+          aria-label={displayString('page.shared.filterLabel', { label })}
           className="z-50 w-72 max-w-[calc(100vw-2rem)] rounded-lg border border-border bg-popover text-sm normal-case tracking-normal text-popover-foreground shadow-lg"
           collisionPadding={16}
           data-testid={`${testId}-popup`}
@@ -90,9 +91,9 @@ export function DataGridFilterPopup({
         >
           <div className="grid gap-2 p-3">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-display text-xs font-bold uppercase tracking-label text-muted-foreground">Filter: {label}</span>
+              <span className="font-display text-xs font-bold uppercase tracking-label text-muted-foreground">{displayString('page.shared.filterHeading', { label })}</span>
               {help ? (
-                <InfoPopover icon={<Info aria-hidden="true" className="size-3.5" />} label={`About filtering ${label}`} testId={`${testId}-help`}>
+                <InfoPopover icon={<Info aria-hidden="true" className="size-3.5" />} label={displayString('page.shared.filterAboutFiltering', { label })} testId={`${testId}-help`}>
                   {help}
                 </InfoPopover>
               ) : null}
@@ -101,16 +102,16 @@ export function DataGridFilterPopup({
           </div>
           <div className="flex items-center justify-between gap-2 border-t border-border px-3 py-2">
             <Button data-testid={`${testId}-clear`} onClick={onClear} size="sm" variant="link">
-              Clear
+              {displayString('page.shared.filterPopupClear')}
             </Button>
             <div className="flex gap-2">
               <RadixPopover.Close asChild>
                 <Button data-testid={`${testId}-cancel`} size="sm" variant="secondary">
-                  Cancel
+                  {displayString('page.shared.filterPopupCancel')}
                 </Button>
               </RadixPopover.Close>
               <Button data-testid={`${testId}-apply`} disabled={!canApply} onClick={onApply} size="sm">
-                Apply
+                {displayString('page.shared.filterPopupApply')}
               </Button>
             </div>
           </div>

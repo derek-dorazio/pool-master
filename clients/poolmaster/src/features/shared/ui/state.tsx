@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { Button } from "./button";
 import { cn } from "./class-names";
 import { Heading } from "./heading";
-import { LOADING_TEXT, QUERY_ERROR_TEXT, RETRY_LABEL } from "./state-copy";
+import { defaultRetryLabel, loadingText, queryErrorText } from "./state-copy";
 
 /**
  * `inline` is one line inside a card that already has its title, such as a section whose list is
@@ -26,7 +26,7 @@ function frame(size: StateSize) {
 const PLACEHOLDER_WIDTHS = ["w-3/4", "w-1/2", "w-2/3", "w-3/5"];
 
 type LoadingStateProps = {
-  /** What is loading, as "Loading members...". Defaults to `LOADING_TEXT`. */
+  /** What is loading, as "Loading members...". Defaults to `loadingText`. */
   body?: ReactNode;
   /** For a list: this many faint placeholder rows under the spinner line. */
   rows?: number;
@@ -35,7 +35,7 @@ type LoadingStateProps = {
 };
 
 /** Something is still loading: a spinner and what it is, plus faint placeholder rows for a list. */
-export function LoadingState({ body = LOADING_TEXT, rows = 0, size = "tile", testId }: LoadingStateProps) {
+export function LoadingState({ body = loadingText(), rows = 0, size = "tile", testId }: LoadingStateProps) {
   return (
     <div aria-live="polite" className={frame(size)} data-testid={testId} role="status">
       <p className={cn("flex items-center gap-2.5 text-sm text-muted-foreground", linePadding(size))}>
@@ -78,7 +78,7 @@ type ErrorStateProps = {
 };
 
 /** Something failed to load: one red line saying what, with Retry at its right. */
-export function ErrorState({ action, body, onRetry, retryLabel = RETRY_LABEL, size = "tile", testId, title }: ErrorStateProps) {
+export function ErrorState({ action, body, onRetry, retryLabel = defaultRetryLabel(), size = "tile", testId, title }: ErrorStateProps) {
   return (
     <div
       className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-destructive", linePadding(size), frame(size))}
@@ -88,7 +88,7 @@ export function ErrorState({ action, body, onRetry, retryLabel = RETRY_LABEL, si
       <p className="min-w-0 flex-1">
         {title ? <strong className="font-semibold">{title}</strong> : null}
         {title && body ? " " : null}
-        {body ?? (title ? null : QUERY_ERROR_TEXT)}
+        {body ?? (title ? null : queryErrorText())}
       </p>
       {onRetry || action ? (
         <span className="ml-auto flex flex-wrap items-center gap-2">
@@ -181,7 +181,7 @@ type QueryStateProps<T> = QueryStateEmpty<T> & {
 export function QueryState<T>({
   children,
   empty,
-  error = QUERY_ERROR_TEXT,
+  error = queryErrorText(),
   isEmpty,
   loading,
   query,

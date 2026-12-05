@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -9,7 +10,7 @@ import { useInvalidatingMutation } from "@/lib/mutation-hooks";
 import { FormField, FormPage, Input, LinkButton, StatusPage } from "@/features/shared/ui";
 
 const forgotPasswordFormSchema = PasswordResetRequestSchema.extend({
-  identifier: z.string().trim().min(1, "Enter your email or username").max(255),
+  identifier: z.string().trim().min(1, { error: () => displayString('page.auth.forgotIdentifierRequired') }).max(255),
 });
 
 type ForgotPasswordFormValues = z.infer<typeof forgotPasswordFormSchema>;
@@ -46,14 +47,14 @@ export function ForgotPasswordPage() {
       <StatusPage
         action={(
           <LinkButton data-testid="forgot-password-back-to-sign-in" to="/" variant="secondary">
-            Back to sign in
+            {displayString('page.auth.forgotPasswordBackToSign')}
           </LinkButton>
         )}
-        body={`If an account matches, a reset link is on its way. It works once, for ${String(requestMutation.data.linkValidMinutes)} minutes.`}
+        body={displayString('page.auth.forgotLinkSent', { minutes: String(requestMutation.data.linkValidMinutes) })}
         bodyTestId="forgot-password-sent"
         kind="done"
         testId="forgot-password-done"
-        title="Check your email"
+        title={displayString('page.auth.forgotPasswordCheckYourEmail')}
       />
     );
   }
@@ -62,7 +63,7 @@ export function ForgotPasswordPage() {
     <div className="mx-auto max-w-md">
       <FormPage
         cancelTo="/"
-        help="Enter the email or username you sign in with. We'll email you a link to choose a new password."
+        help={displayString('page.auth.forgotPasswordEnterTheEmail')}
         errorMessage={
           requestMutation.isError
             ? extractErrorMessage(requestMutation.error)
@@ -72,18 +73,18 @@ export function ForgotPasswordPage() {
         onSubmit={(event) =>
           void form.handleSubmit((values) => requestMutation.mutate(values))(event)
         }
-        pendingLabel="Sending..."
-        submitLabel="Send reset link"
+        pendingLabel={displayString('page.auth.forgotPasswordSending')}
+        submitLabel={displayString('page.auth.forgotPasswordSendResetLink')}
         submitTestId="forgot-password-submit"
         testId="forgot-password-form"
-        title="Reset your password"
+        title={displayString('page.auth.forgotPasswordResetYourPassword')}
       >
-        <FormField error={form.formState.errors.identifier?.message} label="Email or username">
+        <FormField error={form.formState.errors.identifier?.message} label={displayString('page.auth.forgotPasswordEmailOrUsername')}>
           <Input
             {...form.register("identifier")}
             autoComplete="username"
             data-testid="forgot-password-identifier"
-            placeholder="you@example.com"
+            placeholder={displayString('page.auth.forgotPasswordYouExampleCom')}
             type="text"
           />
         </FormField>

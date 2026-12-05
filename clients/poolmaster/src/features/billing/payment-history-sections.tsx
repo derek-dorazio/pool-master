@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
 import type { LeaguePayment, UserPayment } from '@/lib/api';
@@ -5,9 +6,6 @@ import { extractErrorMessage } from '@/lib/errors';
 import { buildLeagueContestPath, buildLeaguePath } from '@/features/leagues/league-routing';
 import { DateDisplay, QueryState, SectionCard, SectionRow, SectionRows, formatMoneyCents, useDisplayPreferences } from '@/features/shared/ui';
 import { useLeaguePaymentsQuery, useMyPaymentsQuery } from './use-payments-queries';
-
-const LEAGUE_DESCRIPTION = 'Every payment made in this league. Contest expansions are free for now and show as $0.';
-const MINE_DESCRIPTION = 'What you have paid in your leagues. Contest expansions are free for now and show as $0.';
 
 /** One payment row: what it was for (linking to its contest or league), when and who, and how much. */
 function PaymentLine({
@@ -39,73 +37,76 @@ function PaymentLine({
   );
 }
 
+/** A payments card: its help line, and the payments' loading, error and empty states around the rows. */
+function PaymentsCard<T>({ errorFallback, help, query, renderRow, testId }: {
+  errorFallback: string;
+  help: string;
+  query: { data: readonly T[] | undefined; error: Error | null; isError: boolean; refetch: () => unknown };
+  renderRow: (payment: T) => ReactNode;
+  testId: string;
+}) {
+  return (
+    <SectionCard help={help} testId={testId} title={displayString('page.billing.paymentHistoryPayments')}>
+      <QueryState
+        empty={displayString('page.billing.paymentHistoryNoPaymentsYet')}
+        error={extractErrorMessage(query.error, { fallback: errorFallback })}
+        isEmpty={(payments) => payments.length === 0}
+        loading={displayString('page.billing.paymentHistoryLoadingPayments')}
+        query={query}
+        rows={3}
+        testId={testId}
+      >
+        {(payments) => <SectionRows>{payments.map(renderRow)}</SectionRows>}
+      </QueryState>
+    </SectionCard>
+  );
+}
+
 /**
  * League settings › Payments (#987): the league's payment history for its commissioners and
  * root admins, newest first.
  */
 export function LeaguePaymentsSection({ leagueId, leagueCode }: { leagueId: string; leagueCode: string }) {
-  const paymentsQuery = useLeaguePaymentsQuery(leagueId);
   return (
-    <SectionCard help={LEAGUE_DESCRIPTION} testId="league-payments" title="Payments">
-      <QueryState
-          empty="No payments yet."
-          error={extractErrorMessage(paymentsQuery.error, { fallback: 'We could not load the payments right now.' })}
-          isEmpty={(payments) => payments.length === 0}
-          loading="Loading payments..."
-          query={paymentsQuery}
-          rows={3}
-          testId="league-payments"
-        >
-          {(payments) => (
-            <SectionRows>
-              {payments.map((payment: LeaguePayment) => (
-            <PaymentLine
-              amountCents={payment.amountCents}
-              key={payment.id}
-              paidAt={payment.paidAt}
-              testId={`league-payment-${payment.id}`}
-              what={payment.contest
-                ? <Link className="hover:underline" to={buildLeagueContestPath(leagueCode, payment.contest.id)}>{payment.description}</Link>
-                : payment.description}
-              who={payment.payer?.name ?? null}
-            />
-          ))}
-            </SectionRows>
-          )}
-        </QueryState>
-    </SectionCard>
+    <PaymentsCard
+      errorFallback={displayString('page.billing.paymentHistoryWeCouldNot')}
+      help={displayString('page.billing.paymentHistoryLeagueHelp')}
+      query={useLeaguePaymentsQuery(leagueId)}
+      renderRow={(payment: LeaguePayment) => (
+        <PaymentLine
+          amountCents={payment.amountCents}
+          key={payment.id}
+          paidAt={payment.paidAt}
+          testId={`league-payment-${payment.id}`}
+          what={payment.contest
+            ? <Link className="hover:underline" to={buildLeagueContestPath(leagueCode, payment.contest.id)}>{payment.description}</Link>
+            : payment.description}
+          who={payment.payer?.name ?? null}
+        />
+      )}
+      testId="league-payments"
+    />
   );
 }
 
 /** My account › Payments (#987): what the signed-in user paid, in any of their leagues. */
 export function MyPaymentsSection() {
-  const paymentsQuery = useMyPaymentsQuery();
   return (
-    <SectionCard help={MINE_DESCRIPTION} testId="my-payments" title="Payments">
-      <QueryState
-          empty="No payments yet."
-          error={extractErrorMessage(paymentsQuery.error, { fallback: 'We could not load your payments right now.' })}
-          isEmpty={(payments) => payments.length === 0}
-          loading="Loading payments..."
-          query={paymentsQuery}
-          rows={3}
-          testId="my-payments"
-        >
-          {(payments) => (
-            <SectionRows>
-              {payments.map((payment: UserPayment) => (
-            <PaymentLine
-              amountCents={payment.amountCents}
-              key={payment.id}
-              paidAt={payment.paidAt}
-              testId={`my-payment-${payment.id}`}
-              what={<Link className="hover:underline" to={buildLeaguePath(payment.league.leagueCode)}>{payment.description}</Link>}
-              who={payment.league.name}
-            />
-          ))}
-            </SectionRows>
-          )}
-        </QueryState>
-    </SectionCard>
+    <PaymentsCard
+      errorFallback={displayString('page.billing.paymentHistoryWeCouldNot2')}
+      help={displayString('page.billing.paymentHistoryMineHelp')}
+      query={useMyPaymentsQuery()}
+      renderRow={(payment: UserPayment) => (
+        <PaymentLine
+          amountCents={payment.amountCents}
+          key={payment.id}
+          paidAt={payment.paidAt}
+          testId={`my-payment-${payment.id}`}
+          what={<Link className="hover:underline" to={buildLeaguePath(payment.league.leagueCode)}>{payment.description}</Link>}
+          who={payment.league.name}
+        />
+      )}
+      testId="my-payments"
+    />
   );
 }

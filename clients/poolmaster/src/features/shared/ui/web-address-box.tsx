@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { CopyButton } from "./copy-button";
 import { Text } from "./text";
 import { Tile } from "./tile";
@@ -56,7 +57,7 @@ export function WebAddressBox({ isLive, notLiveHint, testId, url }: WebAddressBo
           </span>
         )}
       </Text>
-      <CopyButton label="Copy" size="sm" testId={testId ? `${testId}-copy` : undefined} text={url} />
+      <CopyButton label={displayString('page.shared.webAddressBoxCopy')} size="sm" testId={testId ? `${testId}-copy` : undefined} text={url} />
     </Tile>
   );
 }

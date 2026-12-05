@@ -607,10 +607,10 @@ import them from there.
 ## Formatting Values
 
 A value written on screen goes through `format.ts`, exported from the index:
-`formatPlace` / `formatOrdinal` ("T2", "1st"), `formatNumber`, `formatCount`
-("1,000 entries"), `formatCupPoints`, `formatMoneyCents`, `formatNumberList` and
+`formatPlace` / `formatOrdinal` ("T2", "1st"), `formatNumber`, `formatCupPoints`, `formatMoneyCents`, `formatNumberList` and
 `formatEntryInitials` (each entry's short code on a board: "BH", "S1", three letters when two
-share a code), plus the date formatters from `date-time-format.ts`. Numbers take the viewer's
+share a code), plus the date formatters from `date-time-format.ts`. A count with its noun ("1,000 entries") is a display string with
+`_one` and `_other` forms, given the count as `count` and the formatted number as `n`. Numbers take the viewer's
 locale from `useDisplayPreferences().locale`, so pass it in rather than fixing
 `en-US`. Feature code never calls `toLocaleString`, `toFixed` or `new Intl.*Format`
 itself; `poolmaster/no-inline-display-format` enforces it

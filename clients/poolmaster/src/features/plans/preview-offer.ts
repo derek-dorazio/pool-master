@@ -1,6 +1,6 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { LeaguePlanListResponse } from '@/lib/api';
-import { formatCount } from '@/features/shared/ui';
+import { formatNumber } from '@/features/shared/ui';
 
 /**
  * The plan every new league is gifted, as the plan list names it (#1614): "Premium free for 6
@@ -9,5 +9,5 @@ import { formatCount } from '@/features/shared/ui';
 export function previewOffer(list: Pick<LeaguePlanListResponse, 'previewPlan' | 'previewPeriodMonths'>, locale: string): string | null {
   return list.previewPlan === null
     ? null
-    : `${enumLabel('LeaguePlan', list.previewPlan)} free for ${formatCount(list.previewPeriodMonths, 'month', locale)}`;
+    : displayString('page.plans.previewOfferFreeFor', { plan: enumLabel('LeaguePlan', list.previewPlan), count: list.previewPeriodMonths, n: formatNumber(list.previewPeriodMonths, locale) });
 }

@@ -18,10 +18,6 @@
       "reason": "Exhaustiveness check, no domain value."
     },
     {
-      "pattern": "^pluralize$",
-      "reason": "Display helper."
-    },
-    {
       "pattern": "^format",
       "reason": "Display formatter: turns a value the API sent into text."
     },

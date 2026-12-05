@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { cn } from "./class-names";
 
 /**
@@ -13,7 +14,7 @@ export function SeedChip({ className, seed }: { className?: string; seed: number
       )}
       data-seed={seed}
     >
-      <span className="sr-only">Seed </span>
+      <span className="sr-only">{displayString('page.shared.seedChipSeed')} </span>
       {seed}
     </span>
   );

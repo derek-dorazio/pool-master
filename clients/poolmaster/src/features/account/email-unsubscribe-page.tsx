@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useLocation } from 'react-router';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { unsubscribeFromEmail } from '@/lib/api';
 import { extractErrorMessage, hasErrorCode, throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
@@ -40,11 +40,11 @@ export function EmailUnsubscribePage() {
   if (!token || hasErrorCode(unsubscribeMutation.error, 'EMAIL_UNSUBSCRIBE_LINK_INVALID')) {
     return (
       <StatusPage
-        action={<LinkButton to="/my-account" variant="secondary">Email notifications</LinkButton>}
-        body="Sign in to choose your emails in Email notifications."
+        action={<LinkButton to="/my-account" variant="secondary">{displayString('page.account.emailUnsubscribeEmailNotifications')}</LinkButton>}
+        body={displayString('page.account.emailUnsubscribeSignInTo')}
         kind="notFound"
         testId="email-unsubscribe-invalid"
-        title="This link doesn't work"
+        title={displayString('page.account.emailUnsubscribeThisLinkDoesn')}
       />
     );
   }
@@ -53,11 +53,11 @@ export function EmailUnsubscribePage() {
     const label = enumLabel('OptionalEmailCategory', unsubscribeMutation.data.category);
     return (
       <StatusPage
-        action={<LinkButton to="/my-account" variant="secondary">Email notifications</LinkButton>}
-        body={`No more ${label.toLowerCase()} emails from any of your leagues.`}
+        action={<LinkButton to="/my-account" variant="secondary">{displayString('page.account.emailUnsubscribeEmailNotifications')}</LinkButton>}
+        body={displayString('page.account.unsubscribeNoMore', { category: label.toLowerCase() })}
         kind="done"
         testId="email-unsubscribe-done"
-        title="You're unsubscribed"
+        title={displayString('page.account.emailUnsubscribeYouReUnsubscribed')}
       />
     );
   }
@@ -71,16 +71,16 @@ export function EmailUnsubscribePage() {
           onClick={() => unsubscribeMutation.mutate(token)}
           type="button"
         >
-          Stop these emails
+          {displayString('page.account.emailUnsubscribeStopTheseEmails')}
         </Button>
       )}
-      body="This kind of email stops from all your leagues. Invitations and account emails still come."
+      body={displayString('page.account.emailUnsubscribeThisKindOf')}
       kind="confirm"
       testId="email-unsubscribe-confirm-page"
-      title="Stop these emails?"
+      title={displayString('page.account.emailUnsubscribeStopTheseEmails2')}
     >
       {unsubscribeMutation.isError ? (
-        <Notice tone="danger">{extractErrorMessage(unsubscribeMutation.error, { fallback: 'We could not unsubscribe you. Try again.' })}</Notice>
+        <Notice tone="danger">{extractErrorMessage(unsubscribeMutation.error, { fallback: displayString('page.account.emailUnsubscribeWeCouldNot') })}</Notice>
       ) : null}
     </StatusPage>
   );

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 /**
  * Redirects kept for deep-links to routes that have since moved.
  *
@@ -86,7 +87,7 @@ export function LegacyContestManageRedirect() {
 export function LegacyContestTypesRedirect() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const { query, viewer } = useLeagueContext(leagueCode);
-  const leagueContext = useLeagueContextGuard(query, { loadingBody: 'Loading contest types...' });
+  const leagueContext = useLeagueContextGuard(query, { loadingBody: displayString('page.shared.legacyRedirectsLoadingContestTypes') });
   if (leagueContext.state === 'blocked') {
     return leagueContext.element;
   }

@@ -57,7 +57,9 @@ function pill(x: number, y: number, width: number, fill: string, key?: string | 
 const SPORT_SCENES: Record<Sport, SportScene> = {
   GOLF: {
     background: sky,
-    label: 'A golf flag on the green',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelGolf');
+    },
     art: (
       <>
         <circle cx="130" cy="24" fill={gold} r="11" />
@@ -72,7 +74,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   HORSE_RACING: {
     background: sand,
-    label: 'A horseshoe by the racetrack rail',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelHorseRacing');
+    },
     art: (
       <>
         <rect fill={dirt} height="34" width="160" y="66" />
@@ -88,7 +92,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   AUTO_RACING: {
     background: sky,
-    label: 'A checkered flag over the track',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelAutoRacing');
+    },
     art: (
       <>
         <path d="M0 100 L0 72 Q80 56 160 70 L160 100Z" fill={asphalt} />
@@ -104,7 +110,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   CYCLING: {
     background: sky,
-    label: 'A road bicycle',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelCycling');
+    },
     art: (
       <>
         <rect fill={grass} height="20" width="160" y="80" />
@@ -120,7 +128,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   RUNNING: {
     background: sky,
-    label: 'A marathon finish line',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelRunning');
+    },
     art: (
       <>
         <path d="M68 42 L92 42 L150 100 L10 100Z" fill={road} />
@@ -136,7 +146,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   BASKETBALL: {
     background: sand,
-    label: 'A basketball and hoop',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelBasketball');
+    },
     art: (
       <>
         <rect fill={paper} height="42" rx="3" stroke={paperInk} strokeWidth="2.5" width="62" x="84" y="10" />
@@ -150,7 +162,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   FOOTBALL: {
     background: sky,
-    label: 'A football and goalposts',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelFootball');
+    },
     art: (
       <>
         <rect fill={grass} height="38" width="160" y="62" />
@@ -167,7 +181,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   HOCKEY: {
     background: ice,
-    label: 'Crossed hockey sticks and a puck',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelHockey');
+    },
     art: (
       <>
         <line stroke={court} strokeWidth="5" x1="0" x2="160" y1="78" y2="78" />
@@ -182,7 +198,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   BASEBALL: {
     background: grass,
-    label: 'A baseball diamond and ball',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelBaseball');
+    },
     art: (
       <>
         <path d="M80 92 L42 54 L80 16 L118 54Z" fill={dirt} />
@@ -197,7 +215,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   SOCCER: {
     background: sky,
-    label: 'A soccer ball in front of the goal',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelSoccer');
+    },
     art: (
       <>
         <rect fill={grass} height="30" width="160" y="70" />
@@ -212,7 +232,9 @@ const SPORT_SCENES: Record<Sport, SportScene> = {
   },
   TENNIS: {
     background: sky,
-    label: 'A tennis racket and ball',
+    get label() {
+      return displayString('page.contestTypes.sceneLabelTennis');
+    },
     art: (
       <>
         <rect fill={court} height="44" width="160" y="56" />

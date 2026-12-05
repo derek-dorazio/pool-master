@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useState } from 'react';
 import type { DefaultValues, FieldValues, UseFormReturn } from 'react-hook-form';
 
@@ -37,7 +38,7 @@ export function useSectionDialog<TValues extends FieldValues>({
       onOpenChange: (next: boolean) => (next ? openDialog() : close()),
       onSave: () => void form.handleSubmit((values) => mutation.mutateAsync(values).catch(() => undefined))(),
       open,
-      pendingLabel: 'Saving...',
+      pendingLabel: displayString('page.account.useSectionSaving'),
     },
   };
 }

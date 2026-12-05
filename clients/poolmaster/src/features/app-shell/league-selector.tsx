@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { ChevronDown } from "lucide-react";
 import type { LeagueDto } from '@/lib/api';
 import { getLogger } from "@/lib/logger";
@@ -66,16 +67,16 @@ export function LeagueSelector({
           <LeagueIcon iconKey={activeLeague?.iconKey} size="sm" />
         </span>
         <Text className="flex-none" variant="displayLabel">
-          League
+          {displayString('page.appShell.leagueSelectorLeague')}
         </Text>
         <Text className="min-w-0 flex-1" size="base" truncate variant="display">
-          {activeLeague?.name ?? "Select league"}
+          {activeLeague?.name ?? displayString('page.appShell.leagueSelectorSelectLeague')}
         </Text>
         <ChevronDown aria-hidden="true" className="h-4 w-4 flex-none opacity-70" strokeWidth={2.5} />
       </DropdownMenuTrigger>
 
       <DropdownMenuContent testId="league-selector-menu" width="lg">
-        <DropdownMenuLabel>Your leagues</DropdownMenuLabel>
+        <DropdownMenuLabel>{displayString('page.appShell.leagueSelectorYourLeagues')}</DropdownMenuLabel>
         {selectorLeagues.map((league) => {
           const isCurrent = league.leagueCode === activeLeagueCode;
           const isCommissioner = commissionerLeagueIds.has(league.id);
@@ -109,8 +110,8 @@ export function LeagueSelector({
               <DropdownMenuItemText
                 detail={
                   league.isActive
-                    ? [league.leagueCode, isCommissioner ? "Commissioner" : null].filter(Boolean).join(" · ")
-                    : "Not currently active"
+                    ? [league.leagueCode, isCommissioner ? displayString('page.appShell.leagueSelectorCommissioner') : null].filter(Boolean).join(" · ")
+                    : displayString('page.appShell.leagueSelectorNotCurrentlyActive')
                 }
                 isMuted={!league.isActive}
                 name={league.name}

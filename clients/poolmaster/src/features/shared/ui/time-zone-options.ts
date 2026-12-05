@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 /**
  * The time zones a member picks from (#1041): the US zones first, by their everyday names, then
  * every other zone the browser knows.
@@ -7,13 +8,13 @@ import { DEFAULT_DISPLAY_TIME_ZONE } from "@poolmaster/shared/domain";
 export type TimeZoneOption = { value: string; label: string };
 
 const US_TIME_ZONES: readonly TimeZoneOption[] = [
-  { value: "America/New_York", label: "Eastern (New York)" },
-  { value: "America/Chicago", label: "Central (Chicago)" },
-  { value: "America/Denver", label: "Mountain (Denver)" },
-  { value: "America/Phoenix", label: "Arizona (Phoenix)" },
-  { value: "America/Los_Angeles", label: "Pacific (Los Angeles)" },
-  { value: "America/Anchorage", label: "Alaska (Anchorage)" },
-  { value: "Pacific/Honolulu", label: "Hawaii (Honolulu)" },
+  { value: "America/New_York", get label() { return displayString('page.shared.timeZoneEastern'); } },
+  { value: "America/Chicago", get label() { return displayString('page.shared.timeZoneCentral'); } },
+  { value: "America/Denver", get label() { return displayString('page.shared.timeZoneMountain'); } },
+  { value: "America/Phoenix", get label() { return displayString('page.shared.timeZoneArizona'); } },
+  { value: "America/Los_Angeles", get label() { return displayString('page.shared.timeZonePacific'); } },
+  { value: "America/Anchorage", get label() { return displayString('page.shared.timeZoneAlaska'); } },
+  { value: "Pacific/Honolulu", get label() { return displayString('page.shared.timeZoneHawaii'); } },
 ];
 
 /** The US zones, then the rest A to Z, and `current` too when it is a zone neither list names. */

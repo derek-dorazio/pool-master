@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { cn } from "./class-names";
 import { countdownUntil } from "./countdown-parts";
 
@@ -35,7 +36,7 @@ export function Countdown({
   ];
   return (
     <div
-      aria-label={`${label} ${countdown.days} days ${countdown.hours} hours ${countdown.minutes} minutes`}
+      aria-label={displayString('page.shared.countdownAria', { label, days: countdown.days, hours: countdown.hours, minutes: countdown.minutes })}
       className="flex gap-2"
       data-testid={testId}
       role="timer"
