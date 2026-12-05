@@ -19,7 +19,6 @@ import { EVENT_PAGE_TABS, type EventPageContext } from './event-page-context';
 import { EventReleaseChecksDialog } from './event-release-checks-dialog';
 import { EventSettingsDialog } from './event-settings-dialog';
 import { PageSettingsButton } from './page-settings-button';
-import { isSyncedLeague } from './league-page-context';
 import { useManageBreadcrumbOverride } from './manage-breadcrumb-context';
 import { buildSportEventPath, buildSportLeaguePath, SPORTS_PATH } from './manage-navigation';
 import { formatSportEventStatus, sportEventStatusTone } from './sport-admin-utils';
@@ -30,7 +29,6 @@ import { failedJobCount, useActivity } from './use-activity';
 import { useSportEventOverviewQuery } from './use-event-page';
 import { useSportLeaguesQuery } from './use-sport-catalog';
 import { useSportEventQuery } from './use-sport-event';
-import { useSportLeagueOverviewsQuery } from './use-sport-league-overviews';
 
 /**
  * /manage/sports/:sport/events/:eventId, an event's own page (#1890), laid out as the League
@@ -72,7 +70,6 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
   const preferences = useDisplayPreferences();
   const overviewQuery = useSportEventOverviewQuery(event.id);
   const leaguesQuery = useSportLeaguesQuery(event.sport);
-  const overviewsQuery = useSportLeagueOverviewsQuery();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [openSyncRunId, setOpenSyncRunId] = useState<string | null>(null);
@@ -84,11 +81,9 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
 
   // poolmaster-allow-list-lookup: sport leagues are reference data, a few dozen rows that do not grow with history
   const sportLeague = leaguesQuery.data?.find((candidate) => candidate.id === event.sportLeagueId);
-  // poolmaster-allow-list-lookup: the same few dozen sport leagues, for whether a provider syncs this one
-  const leagueOverview = overviewsQuery.data?.find((candidate) => candidate.id === event.sportLeagueId);
-  const isSynced = sportLeague === undefined && leagueOverview === undefined
-    ? !event.isTestData
-    : isSyncedLeague(sportLeague ?? { selectedProviderMapping: null }, leagueOverview);
+  // Whether a provider syncs the event is the API's call (`providerName`): a synced league's own
+  // event carries it, a test event in that league does not, so its field and seeds are built by hand.
+  const isSynced = event.providerName !== null;
   const overview = overviewQuery.data;
 
   const items: PageLinkTab[] = EVENT_PAGE_TABS.map((tab) => ({
