@@ -21,7 +21,7 @@
   "testData": true,
   "provenance": {
     "gatheredAt": "2026-12-04",
-    "gatheredBy": "load-sport-data, the 2026 NCAA Division I men's and women's tournaments as played: regions, seeds, pairings and every game's score from Wikipedia's tournament pages, cross-checked game by game against the ESPN tournament scoreboards, which agree on every pairing, seed, region and winner. Two women's scores differ by a point or two and the file takes ESPN's (North Carolina 82-51 Western Illinois, where Wikipedia has 83-51; Duke 69-46 Baylor, where Wikipedia has 69-48). Tip-offs (scheduledAt) are ESPN's. The First Four is the PLAY_IN round: its eight teams start on the play-in seats (game and side), each game's winner is linked to its round-of-64 seat, which holds no team of its own, and its tip-offs and scores are ESPN's, which Wikipedia's women's bracket matches (#2423). First Four losers are ranked 65 to 68 after the field and given made-up odds. Women's first and second round games at a top-16 seed's arena are marked home only where the host is on the bracket's home side; the other 13 are marked neutral. Ranking is seed line, then region. Odds to win are made up by seed. Box scores (#2031): the men's national semifinals' and National Championship's points, rebounds and assists, from ESPN's box scores, cross-checked player by player against CBS Sports, which agree on every line; a player who did not play, or had no point, rebound or assist, has no line. Feed ids: each men's team's and box score player's BALLDONTLIE id, read from the BALLDONTLIE college basketball teams and players endpoints on 2026-12-04 and matched by name and team; three players have since transferred (Dwayne Aristode to Oregon, Eric Reibe to USC, Sven Djopmo to Coppin State) and are matched by name and position on their new team; birth countries from ESPN's athlete records. The women's tournament has no box scores.",
+    "gatheredBy": "load-sport-data, the 2026 NCAA Division I men's and women's tournaments as played: regions, seeds, pairings and every game's score from Wikipedia's tournament pages, cross-checked game by game against the ESPN tournament scoreboards, which agree on every pairing, seed, region and winner. Two women's scores differ by a point or two and the file takes ESPN's (North Carolina 82-51 Western Illinois, where Wikipedia has 83-51; Duke 69-46 Baylor, where Wikipedia has 69-48). Tip-offs (scheduledAt) are ESPN's. The First Four is the PLAY_IN round: its eight teams start on the play-in seats (game and side), each game's winner is linked to its round-of-64 seat, which holds no team of its own, and its tip-offs and scores are ESPN's, which Wikipedia's women's bracket matches (#2423). First Four losers are ranked 65 to 68 after the field and given made-up odds. Women's first and second round games at a top-16 seed's arena are marked home only where the host is on the bracket's home side; the other 13 are marked neutral. Ranking is seed line, then region. Odds to win are made up by seed. Box scores (#2031): the men's national semifinals' and National Championship's points, rebounds and assists, from ESPN's box scores, cross-checked player by player against CBS Sports, which agree on every line; a player who did not play, or had no point, rebound or assist, has no line. Feed ids: each men's team's and box score player's BALLDONTLIE id, read from the BALLDONTLIE college basketball teams and players endpoints on 2026-12-04 and matched by name and team; three players have since transferred (Dwayne Aristode to Oregon, Eric Reibe to USC, Sven Djopmo to Coppin State) and are matched by name and position on their new team; birth countries from ESPN's athlete records. The women's tournament has no box scores. Women's feed ids: each women's team's BALLDONTLIE id, read from the BALLDONTLIE women's college basketball teams endpoint on 2026-12-05 and matched by name (Missouri State Lady Bears by college, the vendor's Missouri State Bears).",
     "sources": [
       {
         "name": "2026 NCAA Division I men's basketball tournament (Wikipedia)",
@@ -4525,408 +4525,612 @@
       "players": [
         {
           "key": "ncaaw-uconn-huskies",
+          "feedIds": {
+            "BALLDONTLIE": "91"
+          },
           "name": "UConn Huskies",
           "countryCode": "US",
           "ranking": 1
         },
         {
           "key": "ncaaw-south-carolina-gamecocks",
+          "feedIds": {
+            "BALLDONTLIE": "285"
+          },
           "name": "South Carolina Gamecocks",
           "countryCode": "US",
           "ranking": 2
         },
         {
           "key": "ncaaw-ucla-bruins",
+          "feedIds": {
+            "BALLDONTLIE": "127"
+          },
           "name": "UCLA Bruins",
           "countryCode": "US",
           "ranking": 3
         },
         {
           "key": "ncaaw-texas-longhorns",
+          "feedIds": {
+            "BALLDONTLIE": "288"
+          },
           "name": "Texas Longhorns",
           "countryCode": "US",
           "ranking": 4
         },
         {
           "key": "ncaaw-vanderbilt-commodores",
+          "feedIds": {
+            "BALLDONTLIE": "289"
+          },
           "name": "Vanderbilt Commodores",
           "countryCode": "US",
           "ranking": 5
         },
         {
           "key": "ncaaw-iowa-hawkeyes",
+          "feedIds": {
+            "BALLDONTLIE": "115"
+          },
           "name": "Iowa Hawkeyes",
           "countryCode": "US",
           "ranking": 6
         },
         {
           "key": "ncaaw-lsu-tigers",
+          "feedIds": {
+            "BALLDONTLIE": "280"
+          },
           "name": "LSU Tigers",
           "countryCode": "US",
           "ranking": 7
         },
         {
           "key": "ncaaw-michigan-wolverines",
+          "feedIds": {
+            "BALLDONTLIE": "118"
+          },
           "name": "Michigan Wolverines",
           "countryCode": "US",
           "ranking": 8
         },
         {
           "key": "ncaaw-ohio-state-buckeyes",
+          "feedIds": {
+            "BALLDONTLIE": "122"
+          },
           "name": "Ohio State Buckeyes",
           "countryCode": "US",
           "ranking": 9
         },
         {
           "key": "ncaaw-tcu-horned-frogs",
+          "feedIds": {
+            "BALLDONTLIE": "78"
+          },
           "name": "TCU Horned Frogs",
           "countryCode": "US",
           "ranking": 10
         },
         {
           "key": "ncaaw-duke-blue-devils",
+          "feedIds": {
+            "BALLDONTLIE": "4"
+          },
           "name": "Duke Blue Devils",
           "countryCode": "US",
           "ranking": 11
         },
         {
           "key": "ncaaw-louisville-cardinals",
+          "feedIds": {
+            "BALLDONTLIE": "7"
+          },
           "name": "Louisville Cardinals",
           "countryCode": "US",
           "ranking": 12
         },
         {
           "key": "ncaaw-north-carolina-tar-heels",
+          "feedIds": {
+            "BALLDONTLIE": "10"
+          },
           "name": "North Carolina Tar Heels",
           "countryCode": "US",
           "ranking": 13
         },
         {
           "key": "ncaaw-oklahoma-sooners",
+          "feedIds": {
+            "BALLDONTLIE": "283"
+          },
           "name": "Oklahoma Sooners",
           "countryCode": "US",
           "ranking": 14
         },
         {
           "key": "ncaaw-minnesota-golden-gophers",
+          "feedIds": {
+            "BALLDONTLIE": "119"
+          },
           "name": "Minnesota Golden Gophers",
           "countryCode": "US",
           "ranking": 15
         },
         {
           "key": "ncaaw-west-virginia-mountaineers",
+          "feedIds": {
+            "BALLDONTLIE": "82"
+          },
           "name": "West Virginia Mountaineers",
           "countryCode": "US",
           "ranking": 16
         },
         {
           "key": "ncaaw-maryland-terrapins",
+          "feedIds": {
+            "BALLDONTLIE": "116"
+          },
           "name": "Maryland Terrapins",
           "countryCode": "US",
           "ranking": 17
         },
         {
           "key": "ncaaw-michigan-state-spartans",
+          "feedIds": {
+            "BALLDONTLIE": "117"
+          },
           "name": "Michigan State Spartans",
           "countryCode": "US",
           "ranking": 18
         },
         {
           "key": "ncaaw-ole-miss-rebels",
+          "feedIds": {
+            "BALLDONTLIE": "284"
+          },
           "name": "Ole Miss Rebels",
           "countryCode": "US",
           "ranking": 19
         },
         {
           "key": "ncaaw-kentucky-wildcats",
+          "feedIds": {
+            "BALLDONTLIE": "279"
+          },
           "name": "Kentucky Wildcats",
           "countryCode": "US",
           "ranking": 20
         },
         {
           "key": "ncaaw-notre-dame-fighting-irish",
+          "feedIds": {
+            "BALLDONTLIE": "11"
+          },
           "name": "Notre Dame Fighting Irish",
           "countryCode": "US",
           "ranking": 21
         },
         {
           "key": "ncaaw-washington-huskies",
+          "feedIds": {
+            "BALLDONTLIE": "129"
+          },
           "name": "Washington Huskies",
           "countryCode": "US",
           "ranking": 22
         },
         {
           "key": "ncaaw-baylor-bears",
+          "feedIds": {
+            "BALLDONTLIE": "70"
+          },
           "name": "Baylor Bears",
           "countryCode": "US",
           "ranking": 23
         },
         {
           "key": "ncaaw-alabama-crimson-tide",
+          "feedIds": {
+            "BALLDONTLIE": "274"
+          },
           "name": "Alabama Crimson Tide",
           "countryCode": "US",
           "ranking": 24
         },
         {
           "key": "ncaaw-illinois-fighting-illini",
+          "feedIds": {
+            "BALLDONTLIE": "113"
+          },
           "name": "Illinois Fighting Illini",
           "countryCode": "US",
           "ranking": 25
         },
         {
           "key": "ncaaw-georgia-lady-bulldogs",
+          "feedIds": {
+            "BALLDONTLIE": "278"
+          },
           "name": "Georgia Lady Bulldogs",
           "countryCode": "US",
           "ranking": 26
         },
         {
           "key": "ncaaw-texas-tech-lady-raiders",
+          "feedIds": {
+            "BALLDONTLIE": "79"
+          },
           "name": "Texas Tech Lady Raiders",
           "countryCode": "US",
           "ranking": 27
         },
         {
           "key": "ncaaw-nc-state-wolfpack",
+          "feedIds": {
+            "BALLDONTLIE": "9"
+          },
           "name": "NC State Wolfpack",
           "countryCode": "US",
           "ranking": 28
         },
         {
           "key": "ncaaw-iowa-state-cyclones",
+          "feedIds": {
+            "BALLDONTLIE": "74"
+          },
           "name": "Iowa State Cyclones",
           "countryCode": "US",
           "ranking": 29
         },
         {
           "key": "ncaaw-clemson-tigers",
+          "feedIds": {
+            "BALLDONTLIE": "3"
+          },
           "name": "Clemson Tigers",
           "countryCode": "US",
           "ranking": 30
         },
         {
           "key": "ncaaw-oklahoma-state-cowgirls",
+          "feedIds": {
+            "BALLDONTLIE": "77"
+          },
           "name": "Oklahoma State Cowgirls",
           "countryCode": "US",
           "ranking": 31
         },
         {
           "key": "ncaaw-oregon-ducks",
+          "feedIds": {
+            "BALLDONTLIE": "123"
+          },
           "name": "Oregon Ducks",
           "countryCode": "US",
           "ranking": 32
         },
         {
           "key": "ncaaw-syracuse-orange",
+          "feedIds": {
+            "BALLDONTLIE": "15"
+          },
           "name": "Syracuse Orange",
           "countryCode": "US",
           "ranking": 33
         },
         {
           "key": "ncaaw-usc-trojans",
+          "feedIds": {
+            "BALLDONTLIE": "128"
+          },
           "name": "USC Trojans",
           "countryCode": "US",
           "ranking": 34
         },
         {
           "key": "ncaaw-princeton-tigers",
+          "feedIds": {
+            "BALLDONTLIE": "184"
+          },
           "name": "Princeton Tigers",
           "countryCode": "US",
           "ranking": 35
         },
         {
           "key": "ncaaw-virginia-tech-hokies",
+          "feedIds": {
+            "BALLDONTLIE": "17"
+          },
           "name": "Virginia Tech Hokies",
           "countryCode": "US",
           "ranking": 36
         },
         {
           "key": "ncaaw-colorado-buffaloes",
+          "feedIds": {
+            "BALLDONTLIE": "72"
+          },
           "name": "Colorado Buffaloes",
           "countryCode": "US",
           "ranking": 37
         },
         {
           "key": "ncaaw-villanova-wildcats",
+          "feedIds": {
+            "BALLDONTLIE": "92"
+          },
           "name": "Villanova Wildcats",
           "countryCode": "US",
           "ranking": 39
         },
         {
           "key": "ncaaw-tennessee-lady-volunteers",
+          "feedIds": {
+            "BALLDONTLIE": "286"
+          },
           "name": "Tennessee Lady Volunteers",
           "countryCode": "US",
           "ranking": 40
         },
         {
           "key": "ncaaw-fairfield-stags",
+          "feedIds": {
+            "BALLDONTLIE": "187"
+          },
           "name": "Fairfield Stags",
           "countryCode": "US",
           "ranking": 41
         },
         {
           "key": "ncaaw-south-dakota-state-jackrabbits",
+          "feedIds": {
+            "BALLDONTLIE": "329"
+          },
           "name": "South Dakota State Jackrabbits",
           "countryCode": "US",
           "ranking": 42
         },
         {
           "key": "ncaaw-rhode-island-rams",
+          "feedIds": {
+            "BALLDONTLIE": "61"
+          },
           "name": "Rhode Island Rams",
           "countryCode": "US",
           "ranking": 44
         },
         {
           "key": "ncaaw-murray-state-racers",
+          "feedIds": {
+            "BALLDONTLIE": "226"
+          },
           "name": "Murray State Racers",
           "countryCode": "US",
           "ranking": 45
         },
         {
           "key": "ncaaw-colorado-state-rams",
+          "feedIds": {
+            "BALLDONTLIE": "233"
+          },
           "name": "Colorado State Rams",
           "countryCode": "US",
           "ranking": 46
         },
         {
           "key": "ncaaw-gonzaga-bulldogs",
+          "feedIds": {
+            "BALLDONTLIE": "352"
+          },
           "name": "Gonzaga Bulldogs",
           "countryCode": "US",
           "ranking": 47
         },
         {
           "key": "ncaaw-james-madison-dukes",
+          "feedIds": {
+            "BALLDONTLIE": "336"
+          },
           "name": "James Madison Dukes",
           "countryCode": "US",
           "ranking": 48
         },
         {
           "key": "ncaaw-western-illinois-leathernecks",
+          "feedIds": {
+            "BALLDONTLIE": "263"
+          },
           "name": "Western Illinois Leathernecks",
           "countryCode": "US",
           "ranking": 49
         },
         {
           "key": "ncaaw-idaho-vandals",
+          "feedIds": {
+            "BALLDONTLIE": "96"
+          },
           "name": "Idaho Vandals",
           "countryCode": "US",
           "ranking": 50
         },
         {
           "key": "ncaaw-green-bay-phoenix",
+          "feedIds": {
+            "BALLDONTLIE": "169"
+          },
           "name": "Green Bay Phoenix",
           "countryCode": "US",
           "ranking": 51
         },
         {
           "key": "ncaaw-miami-oh-redhawks",
+          "feedIds": {
+            "BALLDONTLIE": "215"
+          },
           "name": "Miami (OH) RedHawks",
           "countryCode": "US",
           "ranking": 52
         },
         {
           "key": "ncaaw-howard-bison",
+          "feedIds": {
+            "BALLDONTLIE": "201"
+          },
           "name": "Howard Bison",
           "countryCode": "US",
           "ranking": 53
         },
         {
           "key": "ncaaw-uc-san-diego-tritons",
+          "feedIds": {
+            "BALLDONTLIE": "140"
+          },
           "name": "UC San Diego Tritons",
           "countryCode": "US",
           "ranking": 54
         },
         {
           "key": "ncaaw-charleston-cougars",
+          "feedIds": {
+            "BALLDONTLIE": "143"
+          },
           "name": "Charleston Cougars",
           "countryCode": "US",
           "ranking": 55
         },
         {
           "key": "ncaaw-vermont-catamounts",
+          "feedIds": {
+            "BALLDONTLIE": "39"
+          },
           "name": "Vermont Catamounts",
           "countryCode": "US",
           "ranking": 56
         },
         {
           "key": "ncaaw-high-point-panthers",
+          "feedIds": {
+            "BALLDONTLIE": "106"
+          },
           "name": "High Point Panthers",
           "countryCode": "US",
           "ranking": 57
         },
         {
           "key": "ncaaw-fairleigh-dickinson-knights",
+          "feedIds": {
+            "BALLDONTLIE": "245"
+          },
           "name": "Fairleigh Dickinson Knights",
           "countryCode": "US",
           "ranking": 58
         },
         {
           "key": "ncaaw-jacksonville-dolphins",
+          "feedIds": {
+            "BALLDONTLIE": "24"
+          },
           "name": "Jacksonville Dolphins",
           "countryCode": "US",
           "ranking": 59
         },
         {
           "key": "ncaaw-holy-cross-crusaders",
+          "feedIds": {
+            "BALLDONTLIE": "269"
+          },
           "name": "Holy Cross Crusaders",
           "countryCode": "US",
           "ranking": 60
         },
         {
           "key": "ncaaw-utsa-roadrunners",
+          "feedIds": {
+            "BALLDONTLIE": "51"
+          },
           "name": "UTSA Roadrunners",
           "countryCode": "US",
           "ranking": 61
         },
         {
           "key": "ncaaw-california-baptist-lancers",
+          "feedIds": {
+            "BALLDONTLIE": "346"
+          },
           "name": "California Baptist Lancers",
           "countryCode": "US",
           "ranking": 63
         },
         {
           "key": "ncaaw-arizona-state-sun-devils",
+          "feedIds": {
+            "BALLDONTLIE": "67"
+          },
           "name": "Arizona State Sun Devils",
           "countryCode": "US",
           "ranking": 65
         },
         {
           "key": "ncaaw-missouri-state-lady-bears",
+          "feedIds": {
+            "BALLDONTLIE": "162"
+          },
           "name": "Missouri State Lady Bears",
           "countryCode": "US",
           "ranking": 66
         },
         {
           "key": "ncaaw-nebraska-cornhuskers",
+          "feedIds": {
+            "BALLDONTLIE": "120"
+          },
           "name": "Nebraska Cornhuskers",
           "countryCode": "US",
           "ranking": 67
         },
         {
           "key": "ncaaw-richmond-spiders",
+          "feedIds": {
+            "BALLDONTLIE": "62"
+          },
           "name": "Richmond Spiders",
           "countryCode": "US",
           "ranking": 68
         },
         {
           "key": "ncaaw-samford-bulldogs",
+          "feedIds": {
+            "BALLDONTLIE": "306"
+          },
           "name": "Samford Bulldogs",
           "countryCode": "US",
           "ranking": 69
         },
         {
           "key": "ncaaw-southern-jaguars",
+          "feedIds": {
+            "BALLDONTLIE": "300"
+          },
           "name": "Southern Jaguars",
           "countryCode": "US",
           "ranking": 70
         },
         {
           "key": "ncaaw-stephen-f-austin-ladyjacks",
+          "feedIds": {
+            "BALLDONTLIE": "319"
+          },
           "name": "Stephen F. Austin Ladyjacks",
           "countryCode": "US",
           "ranking": 71
         },
         {
           "key": "ncaaw-virginia-cavaliers",
+          "feedIds": {
+            "BALLDONTLIE": "16"
+          },
           "name": "Virginia Cavaliers",
           "countryCode": "US",
           "ranking": 72
