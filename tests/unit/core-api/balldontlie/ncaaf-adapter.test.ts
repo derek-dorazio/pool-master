@@ -67,7 +67,7 @@ const collegeRequests = (api: FakeBalldontlie) => api.requests
 
 /** A college football Season's event as the sync scopes it: the Season's provider id, and no slot codes. */
 const seasonScope = (providerSeasonId: string, providerLeagueCode = 'ncaaf'): ProviderEventScope => ({
-  providerLeagueCode, providerSeasonId, slotPlaces: [], seasonTypes: [], eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, weeks: [],
+  providerLeagueCode, providerSeasonId, slotPlaces: [], seasonTypes: [], eventGrouping: EventGrouping.ONE_EVENT, dateWindow: null, weeks: [], windows: [],
 });
 
 const gameIdsOf = (result: Awaited<ReturnType<BalldontlieAdapter['getLiveScores']>>) =>

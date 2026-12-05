@@ -263,8 +263,8 @@ export class IngestionPersistence {
       where: { id: scope.sportEventId },
       include: {
         sportLeagueSeason: { select: { sportLeague: { select: { id: true, participantType: true, scoringFamily: true, sport: { select: { sport: true } } } } } },
-        // Each slot's match format (#2008), whether this provider's games reach it by date window
-        // (#1715) or as the rest of its phase (#2154), and the games a root admin confirmed in it (#2349).
+        // Each slot's match format (#2008), whether this provider's games reach it as the rest of its
+        // phase (#2154), and the games a root admin confirmed in it (#2349).
         slots: {
           select: { seasonSlot: { select: {
             definition: { select: {
@@ -273,7 +273,7 @@ export class IngestionPersistence {
               competition: { select: { fieldSource: true } },
               providerMappings: {
                 where: {
-                  matchType: { in: [PrismaSlotProviderMatchType.DATE_WINDOW, PrismaSlotProviderMatchType.REST_OF_PHASE] },
+                  matchType: PrismaSlotProviderMatchType.REST_OF_PHASE,
                   sportLeagueProviderMapping: { providerLeague: { provider: { code: providerCode } } },
                 },
                 select: { matchType: true },
@@ -544,10 +544,9 @@ type FieldFeed = Pick<SportEventDetail, 'providerId' | 'externalId' | 'participa
  * - an event of a competition whose field comes from its seats (the CFP, 10h.2d) takes no team: its
  *   field is its seated teams, which the feed only refreshes, and it takes no game yet, so its games
  *   sync builds the bracket from the seats (and sets the field to them while it is a draft);
- * - an event playing no slot placed by window or as the rest of its phase takes the whole feed;
- * - a window holds every game in its dates, other schools' too, so an event playing only window
- *   slots takes no team and no game: its field is the seeds placed on it, which the feed only
- *   refreshes, and its Matches are their bracket;
+ * - an event of a competition whose field is its feed takes the whole feed, whether its slots are
+ *   placed by place, code or window (a tournament's group matchdays, #2241): a window that holds
+ *   other schools' games too is only ever a seats-fielded competition's, which the first case takes;
  * - an event playing a rest-of-phase slot (a season's bowls, its title games) takes the games a
  *   root admin confirmed in its slots (#2349), and its field is those games' teams.
  */
@@ -561,9 +560,8 @@ function feedOfEvent(
   if (slots.some(({ seasonSlot }) => seasonSlot.definition.competition.fieldSource === PrismaCompetitionFieldSource.SEATS)) {
     return { participants: detail.participants, games: [], fieldFromFeed: false, fromPlacedGames: false };
   }
-  const matchTypes = slots.flatMap(({ seasonSlot }) => seasonSlot.definition.providerMappings.map((mapping) => mapping.matchType));
-  if (matchTypes.length === 0) return { participants: detail.participants, games: detail.games, fieldFromFeed: true, fromPlacedGames: false };
-  if (!matchTypes.includes(PrismaSlotProviderMatchType.REST_OF_PHASE)) return { participants: detail.participants, games: undefined, fieldFromFeed: false, fromPlacedGames: false };
+  const restOfPhase = slots.some(({ seasonSlot }) => seasonSlot.definition.providerMappings.some((mapping) => mapping.matchType === PrismaSlotProviderMatchType.REST_OF_PHASE));
+  if (!restOfPhase) return { participants: detail.participants, games: detail.games, fieldFromFeed: true, fromPlacedGames: false };
   const placed = new Set(slots.flatMap(({ seasonSlot }) => seasonSlot.placedGames.map((game) => game.externalId)));
   const games = (detail.games ?? []).filter((game) => game.games.some((each) => placed.has(each.providerGameId)));
   const teams = new Set(games.flatMap((game) => [game.homeTeamExternalId, game.awayTeamExternalId]));

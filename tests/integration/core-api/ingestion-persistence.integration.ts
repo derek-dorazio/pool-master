@@ -332,9 +332,10 @@ describe('IngestionPersistence', () => {
     };
   }
 
-  // #1715: a slot placed by date window holds every game in its dates, the bowls between other
-  // schools too, so the feed's teams are not the event's field: the seeds placed on it are.
-  it('adds no team from the feed to the field of an event playing a date-window slot, and still refreshes the teams already on it', async () => {
+  // #2241: which feed an event takes is its competition's field source, not how its slots are placed.
+  // A feed-fielded competition (a tournament whose group matchdays are placed by window) takes every
+  // feed team; a window holding other schools' games too is only ever a seats-fielded one's.
+  it('adds every feed team to the field of a feed-fielded event playing a date-window slot, and refreshes the teams already on it', async () => {
     const prisma = getPrisma();
     const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents());
     const externalId = 'integration-window-placed-field';
@@ -354,7 +355,7 @@ describe('IngestionPersistence', () => {
     ]));
 
     const rows = await prisma.sportEventParticipant.findMany({ where: { sportEventId: event.id }, include: { participant: { include: { providerMappings: true } } } });
-    expect(rows.map((row) => [feedIdOf(row.participant), row.ranking])).toEqual([['ingestion-window-seed', 2]]);
+    expect(rows.map((row) => [feedIdOf(row.participant), row.ranking] as const).sort(([left], [right]) => String(left).localeCompare(String(right)))).toEqual([['ingestion-window-bowl-team', 9], ['ingestion-window-seed', 2]]);
   });
 
   // #2154: a rest-of-phase slot (a season's bowls) takes the games no other slot places, which the
@@ -538,7 +539,7 @@ describe('IngestionPersistence', () => {
     });
   });
 
-  it('hands no provider game to the follow-up of an event playing only a date-window slot, whose Matches are its seeds\' bracket', async () => {
+  it('hands every provider game to the follow-up of a feed-fielded event playing only a date-window slot, for its slate to place by window (#2241)', async () => {
     const prisma = getPrisma();
     const persistence = new IngestionPersistence(getAppPrisma(), testDomainEvents({ queue: integrationBackgroundJobs().queue }));
     const externalId = 'integration-window-no-games';
@@ -557,7 +558,7 @@ describe('IngestionPersistence', () => {
     });
 
     const [job] = await prisma.backgroundJob.findMany({ where: { type: 'SYNC_EVENT_GAMES_AND_TIERS', sportEventId: event.id } });
-    expect(job.payload).not.toHaveProperty('games');
+    expect(job.payload).toMatchObject({ games: [expect.objectContaining({ games: [{ providerGameId: 'some-game', gameNumber: 1 }] })] });
     await prisma.backgroundJob.deleteMany({ where: { sportEventId: event.id } });
   });
 

@@ -79,6 +79,13 @@ export interface ProviderEventScope {
    * read by its week and placed in its slot by their start. Empty for an event playing no such slot.
    */
   weeks: ReadonlyArray<{ seasonSlotId: string; week: CalendarWeek }>;
+  /**
+   * Each of the event's Season slots the league's selected provider mapping places by date window
+   * (DATE_WINDOW, #2241), with the window set on it: a game the feed names no place for, starting
+   * in the window, is in its slot (a tournament's group matchday). A slot with no window yet is not
+   * listed. Empty for an event playing no such slot.
+   */
+  windows: ReadonlyArray<{ seasonSlotId: string; window: ProviderDateSpan }>;
   /** How the event's competition groups its slots into events (10h-1b): an event per slot is read by its places. */
   eventGrouping: EventGrouping;
   /**

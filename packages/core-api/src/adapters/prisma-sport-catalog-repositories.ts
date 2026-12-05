@@ -14,7 +14,7 @@ import { PrismaSlotProviderMatchType, type Prisma, type PrismaClient } from '@pr
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { PLAY_IN_LINK_SELECT, toPlayInLink } from './prisma-bracket-seat-repository';
 import { FIELD_ROWS, forgettingFieldRows } from './field-rows';
-import { calendarWeekOf, dateWindowOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
+import { calendarWeekOf, dateWindowOfMappings, windowsOfMappings, FEED_SCOPE_MATCH_TYPES, placeOfMappingRow, seasonTypesOfMappings, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import type {
   PriceAssignment,
   SportEventCreate,
@@ -426,6 +426,7 @@ export class PrismaSportEventRepository implements SportEventRepository {
       }),
       seasonTypes: seasonTypesOfMappings(league.slotMappings),
       dateWindow: dateWindowOfMappings(league.slotMappings),
+      windows: windowsOfMappings(league.slotMappings),
       // Only a week the selected mapping itself matches by calendar week.
       weeks: (event?.slots ?? []).flatMap(({ seasonSlot }) => {
         const week = calendarWeekOf({ ...seasonSlot, definition: { ...seasonSlot.definition, providerMappings: seasonSlot.definition.providerMappings.filter((mapping) => mapping.sportLeagueProviderMappingId === league.id) } });
