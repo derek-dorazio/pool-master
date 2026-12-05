@@ -10,7 +10,6 @@ import type {
   ContestConfigTemplate,
   ContestConfiguration,
   ContestConfigurationWrite,
-  ContestRules,
   ContestTemplateSlot,
   ContestTiebreaker,
   MatchFormat,
@@ -28,10 +27,11 @@ import {
   type ScoringConfigurationRow,
 } from './contest-scoring-rows';
 import {
-  readContestRules,
-  readOneContestRules,
   replaceRules,
+  RULES_CONFIGURATION_INCLUDE,
   rulesConfigurationCreate,
+  toContestRules,
+  type RulesConfigurationRow,
 } from './contest-rules-rows';
 
 export class PrismaContestConfigurationRepository
@@ -45,7 +45,7 @@ export class PrismaContestConfigurationRepository
         where: { contestId },
         include: CONFIGURATION_INCLUDE,
       });
-      return row ? mapContestConfiguration(row, await readOneContestRules(this.prisma, rulesRefOf(row))) : null;
+      return row ? mapContestConfiguration(row) : null;
     });
   }
 
@@ -55,8 +55,7 @@ export class PrismaContestConfigurationRepository
       where: { contestId: { in: [...contestIds] } },
       include: CONFIGURATION_INCLUDE,
     });
-    const rules = await readContestRules(this.prisma, rows.map(rulesRefOf));
-    return rows.map((row) => mapContestConfiguration(row, rulesFor(rules, row.rulesConfigurationId)));
+    return rows.map(mapContestConfiguration);
   }
 
   /** Writes a contest's configuration with its own scoring and rules rows, the template's tiebreaker copied onto it (#2018, #2120). */
@@ -73,7 +72,7 @@ export class PrismaContestConfigurationRepository
       },
       include: CONFIGURATION_INCLUDE,
     }));
-    return mapContestConfiguration(row, await readOneContestRules(this.prisma, rulesRefOf(row)));
+    return mapContestConfiguration(row);
   }
 
   /** Updates a configuration; a `scoring` or `rules` replaces its settings rows in the same transaction (#2018, #2120). */
@@ -81,7 +80,7 @@ export class PrismaContestConfigurationRepository
     id: string,
     updates: Partial<ContestConfigurationWrite>,
   ): Promise<ContestConfiguration> {
-    return forgettingReads(ReadMemoKey.contestConfiguration, () => this.prisma.$transaction(async (tx) => {
+    const row = await forgettingReads(ReadMemoKey.contestConfiguration, () => this.prisma.$transaction(async (tx) => {
       if (updates.scoring !== undefined) {
         const { scoringConfigurationId } = await tx.contestConfiguration.findUniqueOrThrow({ where: { id }, select: { scoringConfigurationId: true } });
         await replaceScoring(tx, scoringConfigurationId, updates.scoring);
@@ -90,7 +89,7 @@ export class PrismaContestConfigurationRepository
         const { rulesConfigurationId } = await tx.contestConfiguration.findUniqueOrThrow({ where: { id }, select: { rulesConfigurationId: true } });
         await replaceRules(tx, rulesConfigurationId, updates.rules);
       }
-      const row = await tx.contestConfiguration.update({
+      return tx.contestConfiguration.update({
         where: { id },
         data: {
           ...(updates.templateId !== undefined && {
@@ -108,8 +107,8 @@ export class PrismaContestConfigurationRepository
         },
         include: CONFIGURATION_INCLUDE,
       });
-      return mapContestConfiguration(row, await readOneContestRules(tx, rulesRefOf(row)));
     }));
+    return mapContestConfiguration(row);
   }
 }
 
@@ -123,7 +122,7 @@ export class PrismaContestConfigTemplateRepository
       where: { id },
       include: TEMPLATE_INCLUDE,
     });
-    return row ? mapContestConfigTemplate(row, await readOneContestRules(this.prisma, row)) : null;
+    return row ? mapContestConfigTemplate(row) : null;
   }
 
   async findOfferedContestTypes(sportLeagueIds: readonly string[]): Promise<Map<string, ContestType[]>> {
@@ -165,7 +164,7 @@ export class PrismaContestConfigTemplateRepository
       ],
     });
 
-    return rows.map(await templateMapperFor(this.prisma, rows));
+    return rows.map(mapContestConfigTemplate);
   }
 
   async update(id: string, updates: ContestConfigTemplateUpdate): Promise<ContestConfigTemplate> {
@@ -207,7 +206,7 @@ export class PrismaContestConfigTemplateRepository
         },
         include: TEMPLATE_INCLUDE,
       });
-      return mapContestConfigTemplate(row, await readOneContestRules(tx, row));
+      return mapContestConfigTemplate(row);
     });
   }
 
@@ -221,26 +220,11 @@ export class PrismaContestConfigTemplateRepository
   }
 }
 
-/**
- * A configuration's scoring, and the contest type of its rules, read with their owner (#2018,
- * #2120). The rules' settings are read after, from their type's one table (`readContestRules`).
- */
+/** A configuration's scoring and rules, read with their owner (#2018, #2120). */
 const CONFIGURATION_INCLUDE = {
   scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
-  rulesConfiguration: { select: { contestType: true } },
+  rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE },
 } as const;
-
-/** Which rules a configuration row points at, and their contest type. */
-function rulesRefOf(row: { rulesConfigurationId: string; rulesConfiguration: { contestType: ContestType } }) {
-  return { rulesConfigurationId: row.rulesConfigurationId, contestType: row.rulesConfiguration.contestType };
-}
-
-/** An owner's rules from a batch `readContestRules` read, which reads every owner it is given. */
-function rulesFor(rules: ReadonlyMap<string, ContestRules>, rulesConfigurationId: string): ContestRules {
-  const found = rules.get(rulesConfigurationId);
-  if (found === undefined) throw new Error(`Rules configuration ${rulesConfigurationId} was not read with its owner`);
-  return found;
-}
 
 function mapContestConfiguration(row: {
   id: string;
@@ -250,14 +234,15 @@ function mapContestConfiguration(row: {
   maxEntriesPerSquad: number | null;
   totalPrizePoolAmount: number | null;
   scoringConfiguration: ScoringConfigurationRow;
+  rulesConfiguration: RulesConfigurationRow;
   createdAt: Date;
   updatedAt: Date;
-}, rules: ContestRules): ContestConfiguration {
+}): ContestConfiguration {
   return {
     id: row.id,
     contestId: row.contestId,
     templateId: row.templateId,
-    rules,
+    rules: toContestRules(row.rulesConfiguration),
     minimumEntries: row.minimumEntries ?? undefined,
     maxEntriesPerSquad: row.maxEntriesPerSquad ?? undefined,
     totalPrizePoolAmount: row.totalPrizePoolAmount ?? undefined,
@@ -289,14 +274,11 @@ interface TemplateSlotDefinitionRow extends SlotPlaceRow {
   matchFormat: MatchFormat;
 }
 
-/**
- * What every template read joins: the slot definitions it covers (#2010) and its scoring. Its
- * rules are read after, from its contest type's one settings table (#2120,
- * `mapContestConfigTemplates`). The event page adapter maps its offers' templates with it too.
- */
+/** What every template read joins: the slot definitions it covers (#2010), its scoring and its rules (#2120). The event page adapter maps its offers' templates with it too. */
 export const TEMPLATE_INCLUDE = {
   slots: { select: { definition: { select: TEMPLATE_SLOT_DEFINITION_SELECT } } },
   scoringConfiguration: { include: SCORING_CONFIGURATION_INCLUDE },
+  rulesConfiguration: { include: RULES_CONFIGURATION_INCLUDE },
 } as const;
 
 function mapTemplateSlot(row: TemplateSlotDefinitionRow): ContestTemplateSlot {
@@ -311,8 +293,8 @@ function mapTemplateSlot(row: TemplateSlotDefinitionRow): ContestTemplateSlot {
   };
 }
 
-/** A template row read with `TEMPLATE_INCLUDE`. */
-interface TemplateRow {
+/** A template row as the domain reads it. */
+export function mapContestConfigTemplate(row: {
   id: string;
   sportLeagueId: string;
   coverageMode: TemplateCoverageMode;
@@ -325,23 +307,11 @@ interface TemplateRow {
   isDefault: boolean;
   active: boolean;
   maxEntriesPerSquad: number | null;
-  rulesConfigurationId: string;
   scoringConfiguration: ScoringConfigurationRow;
+  rulesConfiguration: RulesConfigurationRow;
   createdAt: Date;
   updatedAt: Date;
-}
-
-/**
- * Reads these template rows' rules in one batch, one read per settings table they use (#2120), and
- * answers how each of them reads in the domain.
- */
-export async function templateMapperFor(db: Parameters<typeof readContestRules>[0], rows: readonly TemplateRow[]): Promise<(row: TemplateRow) => ContestConfigTemplate> {
-  const rules = await readContestRules(db, rows);
-  return (row) => mapContestConfigTemplate(row, rulesFor(rules, row.rulesConfigurationId));
-}
-
-/** A template row as the domain reads it, with its rules. */
-function mapContestConfigTemplate(row: TemplateRow, rules: ContestRules): ContestConfigTemplate {
+}): ContestConfigTemplate {
   return {
     id: row.id,
     sportLeagueId: row.sportLeagueId,
@@ -354,7 +324,7 @@ function mapContestConfigTemplate(row: TemplateRow, rules: ContestRules): Contes
     sortOrder: row.sortOrder,
     isDefault: row.isDefault,
     active: row.active,
-    rules,
+    rules: toContestRules(row.rulesConfiguration),
     maxEntriesPerSquad: row.maxEntriesPerSquad,
     scoring: mapScoring(row.scoringConfiguration),
     tiebreaker: mapTiebreaker(row.scoringConfiguration),

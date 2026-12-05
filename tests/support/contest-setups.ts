@@ -9,7 +9,7 @@ import { copiedScoringConfigurationId } from './scoring-configuration';
 import { copiedRulesConfigurationId } from './rules-configuration';
 
 export async function copyContestSetups(
-  db: Pick<PrismaClient, 'sportLeague' | 'contestConfigTemplate' | 'contestScoringConfiguration' | 'contestScoringTiebreaker' | 'contestRulesConfiguration' | 'contestRulesTierPicks' | 'contestRulesBudgetPick' | 'contestRulesRandomDraw' | 'contestRulesPickEm' | 'contestRulesSurvivor' | 'contestRulesSquares'>,
+  db: Pick<PrismaClient, 'sportLeague' | 'contestConfigTemplate' | 'contestScoringConfiguration' | 'contestScoringTiebreaker' | 'contestRulesConfiguration'>,
   input: { fromSportLeagueName: string; toSportLeagueId: string },
 ): Promise<void> {
   const to = await db.sportLeague.findUniqueOrThrow({ where: { id: input.toSportLeagueId }, select: { sportId: true } });

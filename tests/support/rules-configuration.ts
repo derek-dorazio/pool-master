@@ -2,20 +2,14 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import { ContestType, PickEmMode, storedContestRules, type ContestRules } from '@poolmaster/shared/domain';
 import type { ContestConfigTemplateDto } from '@poolmaster/shared/dto';
 import {
-  readOneContestRules,
   replaceRules,
+  RULES_CONFIGURATION_INCLUDE,
   rulesConfigurationCreate,
+  toContestRules,
 } from '../../packages/core-api/src/adapters/contest-rules-rows';
 
 /** What writing a rules configuration needs of a client or transaction. */
 type RulesConfigurationDb = Pick<Prisma.TransactionClient, 'contestRulesConfiguration'>;
-
-/** What reading a rules configuration back needs: the parent row and the settings tables. */
-export type RulesReadDb = Pick<
-  Prisma.TransactionClient,
-  | 'contestRulesConfiguration' | 'contestRulesTierPicks' | 'contestRulesBudgetPick' | 'contestRulesRandomDraw'
-  | 'contestRulesPickEm' | 'contestRulesSurvivor' | 'contestRulesSquares'
->;
 
 /**
  * A new rules configuration holding these rules (#2120), for a template or contest configuration a
@@ -27,8 +21,9 @@ export async function newRulesConfigurationId(prisma: RulesConfigurationDb, rule
 }
 
 /** A new rules configuration holding the same rules as another, as a contest copies its template's. */
-export async function copiedRulesConfigurationId(prisma: RulesReadDb, sourceId: string): Promise<string> {
-  return newRulesConfigurationId(prisma, await storedRulesOf(prisma, sourceId));
+export async function copiedRulesConfigurationId(prisma: RulesConfigurationDb, sourceId: string): Promise<string> {
+  const source = await prisma.contestRulesConfiguration.findUniqueOrThrow({ where: { id: sourceId }, include: RULES_CONFIGURATION_INCLUDE });
+  return newRulesConfigurationId(prisma, toContestRules(source));
 }
 
 /**
@@ -41,9 +36,8 @@ export async function templateRulesConfigurationId(prisma: PrismaClient | Prisma
 }
 
 /** A contest's or template's stored rules, read back as the adapter reads them. */
-export async function storedRulesOf(prisma: RulesReadDb, rulesConfigurationId: string): Promise<ContestRules> {
-  const { contestType } = await prisma.contestRulesConfiguration.findUniqueOrThrow({ where: { id: rulesConfigurationId }, select: { contestType: true } });
-  return readOneContestRules(prisma, { rulesConfigurationId, contestType });
+export async function storedRulesOf(prisma: RulesConfigurationDb, rulesConfigurationId: string): Promise<ContestRules> {
+  return toContestRules(await prisma.contestRulesConfiguration.findUniqueOrThrow({ where: { id: rulesConfigurationId }, include: RULES_CONFIGURATION_INCLUDE }));
 }
 
 /** Replaces a contest's stored rules in place (#2120), as a Set up rules change does. */

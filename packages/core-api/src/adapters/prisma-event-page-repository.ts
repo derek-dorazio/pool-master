@@ -13,7 +13,7 @@ import {
   type Sport,
   NOT_OVER_SPORT_EVENT_STATUSES,
 } from '@poolmaster/shared/domain';
-import { templateMapperFor, TEMPLATE_INCLUDE } from './prisma-contest-management-repositories';
+import { mapContestConfigTemplate, TEMPLATE_INCLUDE } from './prisma-contest-management-repositories';
 
 /**
  * A page's sport is its sport league's (#2414), and its address reads that sport's and that
@@ -90,12 +90,10 @@ export class PrismaEventPageRepository implements EventPageRepository {
       include: { template: { include: TEMPLATE_INCLUDE } },
       orderBy: [{ eventPageId: 'asc' }, { sortOrder: 'asc' }],
     });
-    // Every offer's template rules are read in one batch (#2120).
-    const mapTemplate = await templateMapperFor(this.prisma, rows.map((row) => row.template));
     return rows.map((row) => ({
       id: row.id,
       eventPageId: row.eventPageId,
-      template: mapTemplate(row.template),
+      template: mapContestConfigTemplate(row.template),
       sortOrder: row.sortOrder,
       isPrimary: row.isPrimary,
     }));
