@@ -1363,7 +1363,8 @@ model EmailMessage {
   invitationId              String?                       @map("invitation_id") @db.Uuid
   /// What it is about (#2418): its kind's own table holds the typed subject, whose unique key
   /// records the same email once. NONE has no subject and is never refused as a repeat. A check
-  /// holds each template to its kinds.
+  /// holds each template to its kinds. The subject row cascades with what it is about, so an email
+  /// of a typed kind can outlive its subject row once that contest, token or job is deleted.
   /// Source: SYSTEM (the code that queues it). Write: ONCE.
   subjectKind               PrismaEmailSubjectKind        @map("subject_kind")
   /// Who it is to, as a subject's unique key compares recipients: the account's id when there is
