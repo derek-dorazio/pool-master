@@ -44,6 +44,7 @@ import {
   sideOfParticipant,
   sideParticipantId,
   finalRoundNumbers,
+  playsKnockoutRounds,
   SlotPairing,
   type SportEvent,
   type SportEventRound,
@@ -176,6 +177,13 @@ export function findBracketProblems(
     finalRoundNumbers: ReadonlySet<number> | null;
     fieldIds: ReadonlySet<string>;
     reseeds?: boolean;
+    /**
+     * The rounds played in a slot that plays no knockout round (`playsKnockoutRounds`, #2241): a
+     * tournament's group matchday, whose winners advance nowhere, since a team plays on after a
+     * loss, and a team is named once in each of them as well as once in the knockout. Empty unless
+     * given.
+     */
+    nonKnockoutRounds?: ReadonlySet<number>;
   },
 ): string[] {
   const problems: string[] = [];
@@ -187,7 +195,16 @@ export function findBracketProblems(
     byPlace.set(match, match);
   }
 
-  const sideOwner = new Map<string, string>();
+  // A team is named once in the knockout, and once in each group round it plays on through (#2241):
+  // the sides named so far, by round for a group round and together for the knockout's.
+  const knockoutSideOwners = new Map<string, string>();
+  const groupSideOwners = new Map<number, Map<string, string>>();
+  const sideOwnersOf = (roundNumber: number): Map<string, string> => {
+    if (context.nonKnockoutRounds?.has(roundNumber) !== true) return knockoutSideOwners;
+    const owners = groupSideOwners.get(roundNumber) ?? new Map<string, string>();
+    groupSideOwners.set(roundNumber, owners);
+    return owners;
+  };
   const fedSides = new Set<string>();
   for (const match of matches) {
     if (!context.roundNumbers.has(match.roundNumber)) {
@@ -196,6 +213,7 @@ export function findBracketProblems(
     if (!homeAwayFitsSite(match)) {
       problems.push(`${describeMatchPlace(match)} ${match.isNeutralSite ? 'is at a neutral site, so neither side is home or away' : 'needs one home side and one away side'}`);
     }
+    const sideOwners = sideOwnersOf(match.roundNumber);
     for (const sideNumber of SIDE_NUMBERS) {
       const sportEventParticipantId = inputSideOf(match, sideNumber);
       if (sportEventParticipantId === null) continue;
@@ -203,11 +221,11 @@ export function findBracketProblems(
         problems.push(`${describeSide(match, sideNumber)} names ${sportEventParticipantId}, which is not on the event's field`);
         continue;
       }
-      const owner = sideOwner.get(sportEventParticipantId);
+      const owner = sideOwners.get(sportEventParticipantId);
       if (owner !== undefined) {
         problems.push(`${describeSide(match, sideNumber)} names the same field row as ${owner}`);
       } else {
-        sideOwner.set(sportEventParticipantId, describeSide(match, sideNumber));
+        sideOwners.set(sportEventParticipantId, describeSide(match, sideNumber));
       }
     }
 
@@ -252,7 +270,7 @@ export function findBracketProblems(
   }
   // Outside the final's round, only a reseeded bracket leaves a winner unplaced: the next round's reseed places it.
   if (context.reseeds !== true) {
-    for (const match of unlinked.filter((each) => !finalRoundNumbers.has(each.roundNumber))) {
+    for (const match of unlinked.filter((each) => !finalRoundNumbers.has(each.roundNumber) && context.nonKnockoutRounds?.has(each.roundNumber) !== true)) {
       problems.push(`${describeMatchPlace(match)}'s winner advances nowhere, but it is not the final`);
     }
   }
@@ -351,6 +369,7 @@ export class SportEventBracketService {
       finalRoundNumbers: finalRoundsOfInput(matches, rounds),
       fieldIds: new Set(field.map((entry) => entry.id)),
       reseeds: reseedsOf(rounds),
+      nonKnockoutRounds: new Set(rounds.filter((round) => !playsKnockoutRounds(round.slot.slotKind)).map((round) => round.roundNumber)),
     });
     if (problems.length > 0) {
       this.deps.logger?.warn({ sportEventId, matches: matches.length, problems }, 'Refused a bracket with problems');

@@ -1,0 +1,104 @@
+import { SlotKind, TemplateCoverageMode, ContestType } from '@poolmaster/shared/domain';
+import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+
+// A soccer tournament's group matchdays as Season slots (#2241), as the migrations seed them: the
+// World Cup, Women's World Cup, Euro and Copa America each play their three matchdays in their one
+// competition with the knockout rounds. Every current and later Season holds them, so a matchday
+// pick'em and a whole-tournament sweepstake can cover them; only the fed World Cup places them, by
+// window, and only its 2026 Season has windows yet.
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+
+const TOURNAMENTS = ['world-cup', 'womens-world-cup', 'euro', 'copa-america'] as const;
+
+/** Each Season of a tournament league with its real group matchday Season slots, by key, and whether it is the league's current Season or a later one. */
+async function matchdaySlotsBySeason(urlSegment: string) {
+  const league = await getPrisma().sportLeague.findFirstOrThrow({
+    where: { urlSegment },
+    select: {
+      currentSeason: { select: { championshipYear: true } },
+      seasons: {
+        orderBy: { championshipYear: 'asc' },
+        select: {
+          championshipYear: true,
+          slots: {
+            where: { isTestData: false, definition: { slotKind: SlotKind.WEEK } },
+            select: { windowStartsAt: true, windowEndsAt: true, windowStatus: true, definition: { select: { key: true } } },
+          },
+        },
+      },
+    },
+  });
+  const current = league.currentSeason?.championshipYear ?? Number.POSITIVE_INFINITY;
+  return league.seasons.map((season) => ({
+    year: season.championshipYear,
+    currentOrLater: season.championshipYear >= current,
+    keys: season.slots.map((slot) => slot.definition.key).sort(),
+    windows: season.slots.map((slot) => ({ key: slot.definition.key, startsAt: slot.windowStartsAt, endsAt: slot.windowEndsAt, status: slot.windowStatus })).sort((left, right) => left.key.localeCompare(right.key)),
+  }));
+}
+
+describe('Soccer tournaments\' group matchday Season slots (#2241)', () => {
+  it.each(TOURNAMENTS)('gives %s a real Season slot for each group matchday in its current and every later Season, and none in a past one', async (urlSegment) => {
+    const seasons = await matchdaySlotsBySeason(urlSegment);
+
+    expect(seasons.some((season) => season.currentOrLater)).toBe(true);
+    for (const season of seasons) {
+      expect([season.year, season.keys]).toEqual([season.year, season.currentOrLater ? ['WEEK_1', 'WEEK_2', 'WEEK_3'] : []]);
+    }
+  });
+
+  it('places the World Cup\'s matchdays by date window under its BALLDONTLIE mapping, and places no feedless tournament\'s matchday at all', async () => {
+    const mappings = await getPrisma().sportLeagueCompetitionSlotProviderMapping.findMany({
+      where: { slot: { slotKind: SlotKind.WEEK, sportLeague: { urlSegment: { in: [...TOURNAMENTS] } } } },
+      select: { matchType: true, slot: { select: { key: true, sportLeague: { select: { urlSegment: true } } } }, sportLeagueProviderMapping: { select: { providerLeague: { select: { code: true, provider: { select: { code: true } } } } } } },
+    });
+
+    expect(mappings.map((mapping) => [mapping.slot.sportLeague.urlSegment, mapping.slot.key, mapping.matchType, mapping.sportLeagueProviderMapping.providerLeague.provider.code, mapping.sportLeagueProviderMapping.providerLeague.code]).sort((left, right) => left.join().localeCompare(right.join())))
+      .toEqual(['WEEK_1', 'WEEK_2', 'WEEK_3'].map((key) => ['world-cup', key, 'DATE_WINDOW', 'BALLDONTLIE', 'worldcup']));
+  });
+
+  it('sets the 2026 World Cup\'s three matchday windows, confirmed, back to back with no overlap, together holding every kickoff from 11 to 27 June in any US time zone, and no window on another Season or a feedless tournament', async () => {
+    const worldCup = await matchdaySlotsBySeason('world-cup');
+    const windows = worldCup.find((season) => season.year === 2026)?.windows ?? [];
+
+    expect(windows.map((window) => window.status)).toEqual(['CONFIRMED', 'CONFIRMED', 'CONFIRMED']);
+    for (const [index, window] of windows.entries()) {
+      expect(window.startsAt?.getTime()).toBeLessThan(window.endsAt?.getTime() ?? 0);
+      // Back to back: each matchday's window opens as the last one closes, so no kickoff falls in two or none.
+      if (index > 0) expect(window.startsAt).toEqual(windows[index - 1].endsAt);
+    }
+    // The first kickoff (11 June, midday in Mexico City) and the last group kickoff (27 June, 9 pm Pacific) both fall inside.
+    expect(windows[0].startsAt?.getTime()).toBeLessThanOrEqual(Date.parse('2026-06-11T16:00:00Z'));
+    expect(windows[2].endsAt?.getTime()).toBeGreaterThan(Date.parse('2026-06-28T04:00:00Z'));
+    // ...and the Round of 32's first kickoff (28 June) falls after them.
+    expect(windows[2].endsAt?.getTime()).toBeLessThanOrEqual(Date.parse('2026-06-28T16:00:00Z'));
+
+    const others = (await Promise.all(TOURNAMENTS.map(async (urlSegment) => (await matchdaySlotsBySeason(urlSegment))
+      .filter((season) => !(urlSegment === 'world-cup' && season.year === 2026))
+      .flatMap((season) => season.windows.filter((window) => window.startsAt !== null))))).flat();
+    expect(others).toEqual([]);
+  });
+
+  it.each(TOURNAMENTS)('lets every %s random draw cover its group matchdays and its knockout rounds together, and each matchday pick\'em one matchday', async (urlSegment) => {
+    const templates = await getPrisma().contestConfigTemplate.findMany({
+      where: { sportLeague: { urlSegment }, contestType: { in: [ContestType.RANDOM_DRAW, ContestType.PICK_EM] } },
+      select: { templateKey: true, contestType: true, coverageMode: true, slots: { select: { definition: { select: { slotKind: true } } } } },
+    });
+
+    const draws = templates.filter((template) => template.contestType === ContestType.RANDOM_DRAW);
+    expect(draws.length).toBeGreaterThan(0);
+    for (const draw of draws) {
+      expect([draw.templateKey, draw.coverageMode]).toEqual([draw.templateKey, TemplateCoverageMode.ALL_LISTED]);
+      expect(draw.slots.filter((slot) => slot.definition.slotKind === SlotKind.WEEK)).toHaveLength(3);
+      expect(draw.slots.some((slot) => slot.definition.slotKind === SlotKind.FINAL)).toBe(true);
+    }
+    const pickEms = templates.filter((template) => template.contestType === ContestType.PICK_EM);
+    expect(pickEms.map((template) => [template.templateKey, template.coverageMode, template.slots.every((slot) => slot.definition.slotKind === SlotKind.WEEK)]))
+      .toEqual(pickEms.map((template) => [template.templateKey, TemplateCoverageMode.ONE_SLOT, true]));
+  });
+});

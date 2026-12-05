@@ -221,6 +221,14 @@ describe('findBracketProblems', () => {
     expect(findBracketProblems(onSides(twoFinals), { ...context, reseeds: true })).toEqual(['a bracket has one final, the one match of its FINAL slot\'s round, but this one has 2']);
   });
 
+  it('lets a group matchday\'s winners advance nowhere in a tournament\'s bracket, its knockout still asked for one final, and still refuses one outside a group round (#2241)', () => {
+    // Round 1 is a group matchday (a team plays on after a loss); round 2 the final.
+    const groupThenFinal = [{ ...first, advancesTo: null }, { ...second, advancesTo: null }, { ...final, homeSportEventParticipantId: ids.duke, awaySportEventParticipantId: ids.texas }];
+
+    expect(findBracketProblems(onSides(groupThenFinal), { ...context, nonKnockoutRounds: new Set([1]) })).toEqual([]);
+    expect(findBracketProblems(onSides(groupThenFinal), context)).toContain('round 1 match 1\'s winner advances nowhere, but it is not the final');
+  });
+
   it('leaves the final and unplaced winners alone when the event\'s slots are not known yet (a data file before its load)', () => {
     const unplaced = [first, { ...second, advancesTo: null }, final];
 
