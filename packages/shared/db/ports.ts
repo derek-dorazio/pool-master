@@ -867,6 +867,19 @@ export interface LockedPredictionWeek {
   predictions: readonly ContestEntryRoundMatchPrediction[];
   /** Its status and tiebreaker for the slot; null while it has no row for the slot. */
   slot: ContestEntrySlotStatus | null;
+  /**
+   * The entry's other weeks as they stand under its lock (#1326), when the save asked for them
+   * (`seasonSportEventIds`): every row of its slots, and its picks on the season's events, so a
+   * survivor week is judged against the teams its other weeks used as they are now. Null when not
+   * asked for.
+   */
+  season: LockedPredictionSeason | null;
+}
+
+/** An entry's slots and season picks, read under its lock (#1326). */
+export interface LockedPredictionSeason {
+  slots: readonly ContestEntrySlotStatus[];
+  predictions: readonly ContestEntrySeasonPrediction[];
 }
 
 /** What one change writes to an entry's picks for one event's games. */
@@ -894,6 +907,11 @@ export interface ContestEntryRoundMatchPredictionSave {
   sportEventId: string;
   /** The covered slot whose entry row holds the status and tiebreaker (#2016). */
   contestSeasonSlotId: string;
+  /**
+   * The events of the entry's season, for a week judged against its other weeks (survivor,
+   * #1326): their picks and the entry's slots are read under the lock too. Left out, none are.
+   */
+  seasonSportEventIds?: readonly string[];
   at: Date;
   decide: (week: LockedPredictionWeek) => ContestEntryRoundMatchPredictionChange | null;
 }
