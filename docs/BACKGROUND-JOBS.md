@@ -167,6 +167,18 @@ by its window instead, `from` to `to`, which defaults to the last 24 hours, or t
 kept when a league or event narrows it; a `from` after `to` answers 400 `ACTIVITY_WINDOW_INVALID`. One address may read it 60 times a minute (`@fastify/rate-limit` on this route only, per process); more answer 429 `ACTIVITY_RATE_LIMITED`. It costs the same statements for any number of jobs
 (pinned in `root-admin-route-query-scaling.integration.ts`).
 
+`POST /api/v1/activity/jobs/:jobId/retry` (`retryActivityJob`, root admin, #2432) runs a `FAILED`
+job again: one fenced update on `{ id, status: FAILED }` makes it `QUEUED`, due now, with its
+tries reset, so it gets the runner's automatic retries once more; its payload, trigger and starter
+are kept, so a `RESETTLE_CONTEST` stays part of its Re-settle and the close job then resolves its
+findings. Every type may be run again: each row of the table above says why a repeat is safe, as
+the runner already assumes. The last error stays until the next try, and a success clears it. The
+queue wakes the runner after the requeue. Two retries at once write once: a job not `FAILED`
+answers 409 `ACTIVITY_JOB_NOT_FAILED`, and one that does not exist 404 `ACTIVITY_JOB_NOT_FOUND`.
+The retry is logged (`activity.job.retried`, with the root admin), not stored. One address may ask
+20 times a minute. Each row's `canRetry` says whether the route takes it, and the job dialog's
+**Run again** button reads that flag, then asks for a yes.
+
 The web shows it in one shared grid, `ActivityGrid` (`clients/poolmaster/src/features/root-admin`,
 #1887): the root admin Activity page (`/manage/activity`) unscoped, and a sport league's and an
 event's Activity tabs scoped to theirs. It opens on Started over the past day and asks the server

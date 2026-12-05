@@ -363,6 +363,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   await app.register(authGuard);
   const activity = new ActivityService({
     jobs: new PrismaBackgroundJobRepository(prisma),
+    retries: backgroundJobs.queue,
     syncRuns: new PrismaProviderSyncRunRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
@@ -2008,6 +2009,39 @@ describe('Contract verification (root admin)', () => {
       await prisma.participantProviderMapping.deleteMany({ where: { sportLeagueId: leagueId } });
       await prisma.participant.deleteMany({ where: { sportLeagueId: leagueId } });
       await deleteTestSportLeagues(prisma, [leagueId]);
+    }
+  });
+
+  it('retryActivityJob runs a FAILED job again (200, QUEUED, no longer retryable) and refuses a job not FAILED with 409, an unknown job with 404 and a non-root-admin with 403', async () => {
+    const prisma = getPrisma();
+    const rootAdmin = await createTestUser({ displayName: 'Root Admin Retry Contract User', isRootAdmin: true });
+    const member = await createTestUser({ displayName: 'Retry Contract Member' });
+    const failed = await prisma.backgroundJob.create({ data: { type: 'REBUILD_LEADERBOARDS', trigger: 'SYSTEM', payload: {}, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
+    const succeeded = await prisma.backgroundJob.create({ data: { type: 'REBUILD_LEADERBOARDS', trigger: 'SYSTEM', payload: {}, status: 'SUCCEEDED', completedAt: new Date() } });
+    const retry = (jobId: string, user = rootAdmin) => getApp().inject({
+      method: 'POST', url: `/api/v1/activity/jobs/${jobId}/retry`, headers: withoutJsonBodyHeaders(user.headers), remoteAddress: '10.0.2.1',
+    });
+
+    try {
+      const forbidden = await retry(failed.id, member);
+      expect(forbidden.statusCode).toBe(403);
+      expect(ErrorEnvelopeSchema.safeParse(forbidden.json()).success).toBe(true);
+
+      const retried = await retry(failed.id);
+      expect(retried.statusCode).toBe(200);
+      const parsed = ActivityJobResponseSchema.safeParse(retried.json());
+      expect(parsed.success).toBe(true);
+      expect(parsed.data?.job).toMatchObject({ id: failed.id, status: 'QUEUED', canRetry: false });
+
+      const notFailed = await retry(succeeded.id);
+      expect(notFailed.statusCode).toBe(409);
+      expect(ErrorEnvelopeSchema.parse(notFailed.json()).error.code).toBe('ACTIVITY_JOB_NOT_FAILED');
+
+      const missing = await retry('00000000-0000-4000-8000-000000000000');
+      expect(missing.statusCode).toBe(404);
+      expect(ErrorEnvelopeSchema.parse(missing.json()).error.code).toBe('ACTIVITY_JOB_NOT_FOUND');
+    } finally {
+      await prisma.backgroundJob.deleteMany({ where: { id: { in: [failed.id, succeeded.id] } } });
     }
   });
 });

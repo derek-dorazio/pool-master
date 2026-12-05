@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { ChoiceChips, Heading, SectionBody, SectionCard } from '@/features/shared/ui';
 import { sportLeagueChoiceSearch, type FilterableSport } from './sport-league-choice';
 
@@ -14,14 +15,14 @@ export function EveryLeagueCard({ className, onPick, sports, testId }: {
 }) {
   return (
     <div className={className}>
-      <SectionCard testId={testId} title="Every league you can run">
+      <SectionCard testId={testId} title={displayString('page.contestTypes.everyLeagueEveryLeagueYou')}>
         <SectionBody>
           <div className="space-y-4">
             {sports.map(({ sport, urlSegment, name, leagues }) => (
               <div className="space-y-2" key={sport}>
                 <Heading level={3} variant="eyebrow">{name}</Heading>
                 <ChoiceChips
-                  aria-label={`${name} leagues`}
+                  aria-label={displayString('page.contestTypes.everyLeagueSportLeagues', { sport: name })}
                   items={leagues.map((league) => ({
                     isChosen: false,
                     label: league.name,

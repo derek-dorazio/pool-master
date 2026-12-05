@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo, useState } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { PlanFeature } from '@poolmaster/shared/domain';
@@ -12,7 +13,6 @@ import {
   useMinuteClock,
 } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
-import { plural } from '@/lib/plural';
 import { parseRouteState } from '@/routes/route-state';
 import { useLeagueContextGuard } from './league-context-guard';
 import { splitHomeContests } from './league-home';
@@ -72,7 +72,7 @@ export function LeagueHomePage() {
   // The cups card reads the league's current championship year (#2021), never the clock's.
   const currentYear = useChampionshipCalendarQuery(leagueId).data?.currentYear ?? null;
 
-  const leagueContext = useLeagueContextGuard(leagueQuery, { loadingBody: 'Loading league...' });
+  const leagueContext = useLeagueContextGuard(leagueQuery, { loadingBody: displayString('page.leagues.homeLoading') });
   if (leagueContext.state === 'blocked' || !league) {
     return leagueContext.element;
   }
@@ -86,15 +86,15 @@ export function LeagueHomePage() {
     <section className="space-y-6" data-testid="league-home">
       {teamSetupFailed ? (
         <Notice data-testid="league-team-setup-failed" tone="warning">
-          <p>You&apos;re in the league, but we couldn&apos;t save your team&apos;s name and icon. You can set them now.</p>
+          <p>{displayString('page.leagues.homeYouReIn')}</p>
           <LinkButton className="mt-3" size="sm" to={buildLeagueTeamPath(leagueCode)} variant="subtle">
-            Set up your team
+            {displayString('page.leagues.homeSetUpYour')}
           </LinkButton>
         </Notice>
       ) : null}
       {!league.isActive ? (
-        <Notice data-testid="league-inactive-banner" title="This league is not currently active." tone="warning">
-          <p>You can still see standings and history. Entries and changes are closed while the league is inactive.</p>
+        <Notice data-testid="league-inactive-banner" title={displayString('page.leagues.homeThisLeagueIs')} tone="warning">
+          <p>{displayString('page.leagues.homeYouCanStill')}</p>
         </Notice>
       ) : null}
       {viewer.isCommissioner ? <OpensSoonCard leagueCode={leagueCode} /> : null}
@@ -107,7 +107,7 @@ export function LeagueHomePage() {
         icon={<LeagueIcon iconKey={league.iconKey} size="lg" />}
         meta={(
           <span data-testid="league-home-counts">
-            {plural(league.memberCount, 'member')} · {plural(league.activeContestCount, 'active contest')}
+            {displayString('page.leagues.homeMemberCount', { count: league.memberCount })} · {displayString('page.leagues.homeActiveContestCount', { count: league.activeContestCount })}
           </span>
         )}
         testId="league-home-identity"
@@ -115,9 +115,9 @@ export function LeagueHomePage() {
       />
 
       {contestsQuery.isLoading ? (
-        <LoadingState rows={3} body="Loading contests..." />
+        <LoadingState rows={3} body={displayString('page.leagues.homeLoadingContests')} />
       ) : contestsQuery.isError ? (
-        <ErrorState body="We couldn't load this league's contests." onRetry={() => void contestsQuery.refetch()} />
+        <ErrorState body={displayString('page.leagues.homeWeCouldnT')} onRetry={() => void contestsQuery.refetch()} />
       ) : (
         <div className="space-y-5">
           {heroes.length ? (

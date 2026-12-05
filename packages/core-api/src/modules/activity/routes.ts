@@ -5,7 +5,7 @@
 
 import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { ActivityListQuery, ActivityListResponse, ApiErrorCode } from '@poolmaster/shared/dto';
+import type { ActivityJobParams, ActivityJobResponse, ActivityListQuery, ActivityListResponse, ApiErrorCode } from '@poolmaster/shared/dto';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
 // Registers the named components this module's routes $ref (#192).
@@ -20,19 +20,21 @@ export interface ActivityModuleOptions {
   activity: ActivityService;
 }
 
-/**
- * Activity reads one address may make a minute. A grid refreshing every few seconds stays well
- * inside it; a script hammering the read does not. Per process, as the other per-address limits.
- */
-export const ACTIVITY_READS_PER_MINUTE = 60;
+/** What one address may ask of Activity in a minute. Per process, as the other per-address limits. */
+export const ACTIVITY_PER_MINUTE = {
+  /** Reads: a grid refreshing every few seconds stays well inside it; a script hammering the read does not. */
+  reads: 60,
+  /** Retries: a root admin retries a job or two by hand, not hundreds. */
+  retries: 20,
+} as const;
 
-/** An address over its Activity reads for the minute. */
+/** An address over its Activity reads or retries for the minute. */
 export class ActivityRateLimitError extends Error {
   readonly statusCode = 429;
   readonly code: ApiErrorCode = 'ACTIVITY_RATE_LIMITED';
 
   constructor() {
-    super('Too many Activity reads from this address; try again in a minute.');
+    super('Too many Activity requests from this address; try again in a minute.');
     this.name = 'ActivityRateLimitError';
   }
 }
@@ -60,7 +62,7 @@ export async function activityModule(fastify: FastifyInstance, opts: ActivityMod
       querystring: schemaRef('ActivityListQuery'),
       response: { 200: schemaRef('ActivityListResponse'), 400: envelope, 401: envelope, 403: envelope, 429: envelope },
     },
-    config: { rateLimit: { max: ACTIVITY_READS_PER_MINUTE, timeWindow: 60_000 } },
+    config: { rateLimit: { max: ACTIVITY_PER_MINUTE.reads, timeWindow: 60_000 } },
     handler: async (request: FastifyRequest<{ Querystring: ActivityListQuery }>): Promise<ActivityListResponse> => {
       const { kind, status, sportLeagueId, sportEventId, from, to } = request.query;
       const jobs = await opts.activity.list({
@@ -72,6 +74,28 @@ export async function activityModule(fastify: FastifyInstance, opts: ActivityMod
         to: to === undefined ? undefined : new Date(to),
       });
       return { jobs: jobs.map(toActivityJobDto) };
+    },
+  });
+
+  fastify.post('/jobs/:jobId/retry', {
+    schema: {
+      tags: ['Activity'],
+      summary: 'Run a failed background job again',
+      description: 'Queues a FAILED job again (#2432): due now, its tries reset so it gets the runner\'s automatic retries once more, with its own payload, trigger and starter unchanged. '
+        + 'Its last error stays until its next try. Every job type may be run again, as the runner already re-runs a failed try with the same payload. The job answers as its Activity row; canRetry on a row says whether this route takes it. '
+        + 'A job that is not FAILED answers 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist 404 ACTIVITY_JOB_NOT_FOUND; more than 20 retries a minute from one address answer 429 ACTIVITY_RATE_LIMITED.',
+      operationId: 'retryActivityJob',
+      params: schemaRef('ActivityJobParams'),
+      response: { 200: schemaRef('ActivityJobResponse'), 401: envelope, 403: envelope, 404: envelope, 409: envelope, 429: envelope },
+    },
+    config: { rateLimit: { max: ACTIVITY_PER_MINUTE.retries, timeWindow: 60_000 } },
+    handler: async (request: FastifyRequest<{ Params: ActivityJobParams }>): Promise<ActivityJobResponse> => {
+      const retried = await opts.activity.retry(request.params.jobId);
+      request.log.info(
+        { action: 'activity.job.retried', data: { jobId: retried.job.id, type: retried.job.type, userId: request.authUser?.userId ?? null } },
+        'A root admin queued a failed background job again',
+      );
+      return { job: toActivityJobDto(retried) };
     },
   });
 }

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -41,7 +42,7 @@ export function LeaveLeagueSection({ league }: { league: LeagueDto }) {
       const nextLeague = remainingLeagues.find((candidate) => candidate.isActive);
 
       setIsDialogOpen(false);
-      showToast({ title: `You left ${league.name}`, tone: 'success' });
+      showToast({ title: displayString('page.leagues.leaveLeagueLeft', { name: league.name }), tone: 'success' });
       // With no active league left the viewer is still signed in: welcome either lands them on a
       // league they can select or shows the zero-league page.
       void navigate(nextLeague ? buildLeaguePath(nextLeague.leagueCode) : '/welcome', { replace: true });
@@ -65,24 +66,24 @@ export function LeaveLeagueSection({ league }: { league: LeagueDto }) {
                 size="sm"
                 variant="danger"
               >
-                Leave league
+                {displayString('page.leagues.leaveLeagueLeaveLeague')}
               </Button>
             )}
             facts={isInactive
-              ? 'You cannot leave while the league is inactive.'
-              : "You'll lose access to this league and your contest history in it."}
+              ? displayString('page.leagues.leaveLeagueInactive')
+              : displayString('page.leagues.leaveLeagueFacts')}
             name="Leave league"
           />
         </SectionRows>
       </SectionCard>
 
       <ConfirmDialog
-        confirmLabel="Leave league"
+        confirmLabel={displayString('page.leagues.leaveLeagueLeaveLeague')}
         confirmTestId="league-leave"
-        description={`You'll lose access to ${league.name} and your contest history in it.`}
+        description={displayString('page.leagues.leaveLeagueLoseAccess', { name: league.name })}
         error={leaveMutation.isError
           ? extractErrorMessage(leaveMutation.error, {
-            fallback: 'We could not complete that leave request right now.',
+            fallback: displayString('page.leagues.leaveLeagueCouldNot'),
           })
           : null}
         isPending={leaveMutation.isPending}
@@ -91,9 +92,9 @@ export function LeaveLeagueSection({ league }: { league: LeagueDto }) {
         // Opened by its row's button, so the one change the dialog reports is a close (Escape).
         onOpenChange={() => setIsDialogOpen(false)}
         open={isDialogOpen}
-        pendingLabel="Leaving..."
+        pendingLabel={displayString('page.leagues.leaveLeagueLeaving')}
         testId="league-leave-modal"
-        title={`Leave ${league.name}?`}
+        title={displayString('page.leagues.leaveLeagueTitle', { name: league.name })}
         tone="danger"
       />
     </>

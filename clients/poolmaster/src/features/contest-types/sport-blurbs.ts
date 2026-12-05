@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { Sport } from '@poolmaster/shared/domain';
 
 /**
@@ -5,15 +6,37 @@ import type { Sport } from '@poolmaster/shared/domain';
  * the sports, so a new sport gains its line with its definition.
  */
 export const SPORT_BLURBS: Record<Sport, string> = {
-  GOLF: 'Pick golfers for a tournament and count their best scores, from one event to a season of majors.',
-  HORSE_RACING: 'Back horses in the big races, from a sweep on the Derby to a stable bought under a salary cap.',
-  AUTO_RACING: 'Formula 1, NASCAR and IndyCar: pick drivers and score the points they finish in.',
-  CYCLING: 'Pick riders for the WorldTour\'s races and score where they finish.',
-  RUNNING: 'Pick runners for the World Marathon Majors and score where they finish.',
-  BASKETBALL: 'March Madness and playoff brackets, survivor pools, and squares on the big games.',
-  FOOTBALL: 'Weekly pick\'em and survivor, playoff brackets, bowl and conference title game pick\'em, a bowl sweepstakes, and squares on the big games.',
-  HOCKEY: 'NHL, PWHL and college playoff brackets, survivor pools, and squares on the big games.',
-  BASEBALL: 'MLB postseason brackets and survivor pools, from the Wild Card round to the World Series.',
-  SOCCER: 'World Cup, Euros, Copa América, Champions League, MLS, NWSL and college playoffs: brackets, tiered and budget picks, sweepstakes, survivor, and squares on the big games. Premier League weeks: pick\'em with draw picks, and Last Man Standing survivor. Group matchdays: pick\'em with draw picks.',
-  TENNIS: 'The four Grand Slams and the NCAA singles championships, men\'s and women\'s draws: tiered and budget picks, full-draw brackets, sweepstakes and survivor.',
+  get GOLF() {
+    return displayString('page.contestTypes.blurbGolf');
+  },
+  get HORSE_RACING() {
+    return displayString('page.contestTypes.blurbHorseRacing');
+  },
+  get AUTO_RACING() {
+    return displayString('page.contestTypes.blurbAutoRacing');
+  },
+  get CYCLING() {
+    return displayString('page.contestTypes.blurbCycling');
+  },
+  get RUNNING() {
+    return displayString('page.contestTypes.blurbRunning');
+  },
+  get BASKETBALL() {
+    return displayString('page.contestTypes.blurbBasketball');
+  },
+  get FOOTBALL() {
+    return displayString('page.contestTypes.blurbFootball');
+  },
+  get HOCKEY() {
+    return displayString('page.contestTypes.blurbHockey');
+  },
+  get BASEBALL() {
+    return displayString('page.contestTypes.blurbBaseball');
+  },
+  get SOCCER() {
+    return displayString('page.contestTypes.blurbSoccer');
+  },
+  get TENNIS() {
+    return displayString('page.contestTypes.blurbTennis');
+  },
 };

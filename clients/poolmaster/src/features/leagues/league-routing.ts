@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { ContestStatus, LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import type { ContestDto, LeagueDto, LeagueMembershipDto } from '@/lib/api';
 import { readCookie } from '@/lib/cookies';
@@ -116,10 +117,10 @@ export function buildContestBreadcrumb(
   contest: Pick<ContestDto, 'championshipYear' | 'id' | 'status'>,
 ): { href: string; label: string } {
   if (contest.status !== ContestStatus.COMPLETED) {
-    return { href: `${buildLeaguePath(leagueCode)}?focus=${encodeURIComponent(contest.id)}`, label: 'Home' };
+    return { href: `${buildLeaguePath(leagueCode)}?focus=${encodeURIComponent(contest.id)}`, label: displayString('page.leagues.menuHome') };
   }
   // Past contests are listed by championship year (#2021), however late the contest went final.
-  return { href: buildLeagueTeamPastContestsPath(leagueCode, { focusContestId: contest.id, year: contest.championshipYear }), label: 'My team' };
+  return { href: buildLeagueTeamPastContestsPath(leagueCode, { focusContestId: contest.id, year: contest.championshipYear }), label: displayString('page.leagues.menuMyTeam') };
 }
 
 export function buildLeagueContestEntryPath(leagueCode: string, contestId: string, entryId: string) {

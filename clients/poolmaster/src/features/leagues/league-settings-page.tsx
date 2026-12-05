@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { LeagueRole, LeagueMembershipStatus, PlanCap, PlanFeature } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import {
   formatDateDisplay,
   IconAvatar,
@@ -92,7 +92,7 @@ export function LeagueSettingsPage() {
       return LOADING_TEXT;
     }
     const plan = plansQuery.data ? lowestPlanIncluding(plansQuery.data.plans, features) : null;
-    return plan ? `Included with ${enumLabel('LeaguePlan', plan)}.` : 'Not included in your league\'s plan.';
+    return plan ? displayString('page.leagues.settingsIncludedWith', { plan: enumLabel('LeaguePlan', plan) }) : displayString('page.leagues.settingsNotIncluded');
   };
 
   const activeMemberCount = members
@@ -125,20 +125,19 @@ export function LeagueSettingsPage() {
       <PageHeader
         meta={(
           <>
-            <span>{`${enumLabel('LeaguePlan', league.planEntitlements.plan)} plan`}</span>
+            <span>{displayString('page.leagues.settingsPlanName', { plan: enumLabel('LeaguePlan', league.planEntitlements.plan) })}</span>
             {activeMemberCount === null ? null : (
-              <span>{`${activeMemberCount} ${activeMemberCount === 1 ? 'member' : 'members'}`}</span>
+              <span>{displayString('page.leagues.settingsMemberCount', { count: activeMemberCount })}</span>
             )}
-            <span>{`Created ${formatDateDisplay(league.createdAt, displayPreferences, 'Unknown')}`}</span>
+            <span>{displayString('page.leagues.settingsCreated', { date: formatDateDisplay(league.createdAt, displayPreferences, displayString('page.leagues.settingsUnknownDate')) })}</span>
           </>
         )}
         testId="league-settings-header"
-        title="League settings"
+        title={displayString('page.leagues.settingsLeagueSettings')}
       />
       {isInactive ? (
-        <Notice data-testid="league-inactive-banner" title="This league is inactive." tone="warning">
-          Members can still see standings and history. Activate the league in the danger zone to
-          make changes again.
+        <Notice data-testid="league-inactive-banner" title={displayString('page.leagues.settingsThisLeagueIs')} tone="warning">
+          {displayString('page.leagues.settingsMembersCanStill')}
         </Notice>
       ) : null}
 
@@ -152,12 +151,12 @@ export function LeagueSettingsPage() {
             to={buildLeagueAdminEditPath(league.leagueCode)}
             variant="secondary"
           >
-            Edit
+            {displayString('page.leagues.settingsEdit')}
           </LinkButton>
         )}
-        help="What members see at the top of League Home."
+        help={displayString('page.leagues.settingsWhatMembersSee')}
         testId="league-settings-general"
-        title="General"
+        title={displayString('page.leagues.settingsGeneral')}
       >
         <SectionRows>
           <SectionRow
@@ -177,7 +176,7 @@ export function LeagueSettingsPage() {
             layout="setting"
             name="Description"
             testId="league-settings-description"
-            value={league.description?.trim() || <span className="text-muted-foreground">No description</span>}
+            value={league.description?.trim() || <span className="text-muted-foreground">{displayString('page.leagues.settingsNoDescription')}</span>}
           />
           <SectionRow
             layout="setting"
@@ -189,7 +188,7 @@ export function LeagueSettingsPage() {
             layout="setting"
             aside={(
               <LinkButton size="sm" to={buildLeagueAdminTeamsPath(league.leagueCode)} variant="ghost">
-                Change
+                {displayString('page.leagues.settingsChange')}
               </LinkButton>
             )}
             name="Commissioners"
@@ -211,12 +210,12 @@ export function LeagueSettingsPage() {
               to={buildLeagueAdminChampionshipsEditPath(league.leagueCode)}
               variant="secondary"
             >
-              Edit
+              {displayString('page.leagues.settingsEdit')}
             </LinkButton>
           )}
-          help="What each finishing place earns toward the championship and every sports league cup, and which contests the championship counts."
+          help={displayString('page.leagues.settingsWhatEachFinishing')}
           testId="league-settings-championships"
-          title="Championships"
+          title={displayString('page.leagues.settingsChampionships')}
         >
           <SectionRows>
             <SectionRow
@@ -242,13 +241,13 @@ export function LeagueSettingsPage() {
                 layout="setting"
                 name="Hall of Lame"
                 testId="league-settings-hall-of-lame"
-                value={league.hallOfLameVisible ? 'Shown' : 'Hidden'}
+                value={league.hallOfLameVisible ? displayString('page.leagues.settingsShown') : displayString('page.leagues.settingsHidden')}
               />
             ) : null}
           </SectionRows>
         </SectionCard>
       ) : (
-        <LockedSection plansTo={buildLeagueAdminPlanPath(league.leagueCode)} testId="league-settings-championships" title="Championships">
+        <LockedSection plansTo={buildLeagueAdminPlanPath(league.leagueCode)} testId="league-settings-championships" title={displayString('page.leagues.settingsChampionships')}>
           {includedWith([PlanFeature.CUP_SETTINGS])}
         </LockedSection>
       )}
@@ -263,12 +262,12 @@ export function LeagueSettingsPage() {
               to={buildLeagueAdminEventEmailsEditPath(league.leagueCode)}
               variant="secondary"
             >
-              Edit
+              {displayString('page.leagues.settingsEdit')}
             </LinkButton>
           )}
           help={describeEventEmailsSection(league)}
           testId="league-settings-event-emails"
-          title="Event emails"
+          title={displayString('page.leagues.editEventEventEmails')}
         >
           <SectionRows>
             <SectionRow
@@ -277,7 +276,7 @@ export function LeagueSettingsPage() {
               testId="league-settings-event-emails-sport-leagues"
               value={sportLeaguesQuery.data
                 ? describeEventEmailSportLeagues(sportLeaguesQuery.data, league.mutedSportLeagueIds)
-                : <span className="text-muted-foreground">{sportLeaguesQuery.isError ? 'Unavailable' : LOADING_TEXT}</span>}
+                : <span className="text-muted-foreground">{sportLeaguesQuery.isError ? displayString('page.leagues.settingsUnavailable') : LOADING_TEXT}</span>}
             />
             {hasWeeklyDigest(league) ? (
               <SectionRow
@@ -290,7 +289,7 @@ export function LeagueSettingsPage() {
           </SectionRows>
         </SectionCard>
       ) : (
-        <LockedSection plansTo={buildLeagueAdminPlanPath(league.leagueCode)} testId="league-settings-event-emails" title="Event emails">
+        <LockedSection plansTo={buildLeagueAdminPlanPath(league.leagueCode)} testId="league-settings-event-emails" title={displayString('page.leagues.editEventEventEmails')}>
           {includedWith(EVENT_EMAIL_FEATURES)}
         </LockedSection>
       )}
@@ -304,12 +303,12 @@ export function LeagueSettingsPage() {
             to={buildLeagueAdminPlanPath(league.leagueCode)}
             variant="secondary"
           >
-            Change
+            {displayString('page.leagues.settingsChange')}
           </LinkButton>
         )}
-        help="What the league can do. Every plan is free for now, and members never see which plan it is."
+        help={displayString('page.leagues.settingsWhatTheLeague')}
         testId="league-settings-plan"
-        title="Plan"
+        title={displayString('page.leagues.settingsPlan')}
       >
         <SectionStack>
           <SectionRows>
@@ -323,7 +322,7 @@ export function LeagueSettingsPage() {
               layout="setting"
               name="Preview period ends"
               testId="league-settings-plan-renews"
-              value={league.giftEndsAt ? formatDateDisplay(league.giftEndsAt, displayPreferences) : 'No preview running'}
+              value={league.giftEndsAt ? formatDateDisplay(league.giftEndsAt, displayPreferences) : displayString('page.leagues.settingsNoPreview')}
             />
             {Object.values(PlanCap).map((cap) => (
               <SectionRow

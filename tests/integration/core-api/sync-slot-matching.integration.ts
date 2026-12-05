@@ -77,7 +77,8 @@ async function footballLeague(slots: ReadonlyArray<{ place: ProviderPlace; cover
     create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) },
     update: {},
   });
-  const league = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Slot League ${randomUUID().slice(0, 8)}` } });
+  // The suffix starts with a letter: an all-digit word (a UUID's first 8 characters can be) is a week number to an event search.
+  const league = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Slot League L${randomUUID().slice(0, 8)}` } });
   const sportLeagueProviderMappingId = await syncLeagueTo(prisma, league.id, 'nfl');
   const [seasonId] = await syncSeasonsTo(prisma, league.id, sportLeagueProviderMappingId, [2027]);
   const slotIds: Array<{ place: ProviderPlace; id: string }> = [];

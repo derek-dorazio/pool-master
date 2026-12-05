@@ -15,8 +15,10 @@ import type {
   SportEventRepository,
   SportLeagueRepository,
 } from '@poolmaster/shared/db';
+import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import {
   backgroundJobTypesOfKind,
+  canRetryBackgroundJob,
   type BackgroundJob,
   type BackgroundJobKind,
   type BackgroundJobStatus,
@@ -37,6 +39,28 @@ export class ActivityWindowError extends Error {
   constructor() {
     super('The Activity window\'s `from` is after its `to`.');
     this.name = 'ActivityWindowError';
+  }
+}
+
+/** A retry of a job that does not exist (#2432). */
+class ActivityJobNotFoundError extends Error {
+  readonly statusCode = 404;
+  readonly code: ApiErrorCode = 'ACTIVITY_JOB_NOT_FOUND';
+
+  constructor(jobId: string) {
+    super(`Background job ${jobId} does not exist.`);
+    this.name = 'ActivityJobNotFoundError';
+  }
+}
+
+/** A retry of a job that is not FAILED: it is waiting, running or done, so it is not run again (#2432). */
+class ActivityJobNotFailedError extends Error {
+  readonly statusCode = 409;
+  readonly code: ApiErrorCode = 'ACTIVITY_JOB_NOT_FAILED';
+
+  constructor(jobId: string) {
+    super(`Background job ${jobId} is not FAILED, so it is not run again.`);
+    this.name = 'ActivityJobNotFailedError';
   }
 }
 
@@ -65,12 +89,16 @@ export interface ActivityJob {
   sportLeague: ActivityScopeName | null;
   /** The event, named as every read names one (#2314). */
   sportEvent: ({ id: string } & EventNameFields) | null;
+  /** Whether a root admin may run it again (#2432): `canRetryBackgroundJob`. */
+  canRetry: boolean;
 }
 
 /** The one read of background jobs for the Activity grid; every filtered view goes through it. */
 export class ActivityService {
   constructor(private readonly deps: {
     jobs: Pick<BackgroundJobRepository, 'findActivity'>;
+    /** Requeues a FAILED job and wakes the runner (#2432). */
+    retries: Pick<BackgroundJobQueue, 'requeueFailed'>;
     syncRuns: Pick<ProviderSyncRunRepository, 'findByBackgroundJobIds'>;
     sportEvents: Pick<SportEventRepository, 'findLinks'>;
     sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
@@ -92,6 +120,19 @@ export class ActivityService {
       createdTo,
     });
     return this.present(jobs);
+  }
+
+  /**
+   * A root admin's retry of a FAILED job (#2432): queued again with its own payload, due now, its
+   * tries reset, answered as its Activity row. Refuses a job that is not FAILED (409) or does not
+   * exist (404).
+   */
+  async retry(jobId: string): Promise<ActivityJob> {
+    const requeue = await this.deps.retries.requeueFailed(jobId);
+    if (requeue.outcome === 'NOT_FOUND') throw new ActivityJobNotFoundError(jobId);
+    if (requeue.outcome === 'NOT_FAILED') throw new ActivityJobNotFailedError(jobId);
+    const [presented] = await this.present([requeue.job]);
+    return presented;
   }
 
   /**
@@ -126,6 +167,7 @@ export class ActivityService {
         syncRunIds: runIdsByJob.get(job.id) ?? [],
         sportLeague: league ? { id: league.id, name: league.name } : null,
         sportEvent: event ? { id: event.id, name: event.name, weekName: event.weekName } : null,
+        canRetry: canRetryBackgroundJob(job.status),
       };
     });
   }

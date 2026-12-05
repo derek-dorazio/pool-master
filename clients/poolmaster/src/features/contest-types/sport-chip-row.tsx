@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { ChoiceChips } from '@/features/shared/ui';
 import { sportLeagueChoiceLabel, sportLeagueChoiceSearch, type FilterableSport, type SportLeagueChoice } from './sport-league-choice';
 
@@ -17,10 +18,10 @@ export function SportChipRow({ choice, className, onPick, sports, testId }: {
   return (
     <div className={className}>
       <ChoiceChips
-        aria-label="Sport"
+        aria-label={displayString('page.contestTypes.sportChipSport')}
         clearable={choice.sport && label ? { label, replaces: sportLeagueChoiceSearch(choice.sport.urlSegment), testId: `${testId}-clear` } : undefined}
         items={[
-          { isChosen: choice.sport === null, label: 'All sports', onClick: onPick, testId: `${testId}-all`, to: '?' },
+          { isChosen: choice.sport === null, label: displayString('page.contestTypes.allSports'), onClick: onPick, testId: `${testId}-all`, to: '?' },
           ...sports.map(({ sport, urlSegment, name }) => ({
             isChosen: choice.sport?.sport === sport,
             label: name,

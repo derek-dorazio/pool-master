@@ -148,3 +148,29 @@ describe('jobs a write carries (#1466)', () => {
     expect(jobs.rows).toHaveLength(2);
   });
 });
+
+describe('a root admin\'s retry of a failed job (#2432)', () => {
+  it('queues a FAILED job again, due now with its tries reset, keeping its payload and last error, and wakes the runner once', async () => {
+    const { jobs, queue, runner } = setup();
+    await queue.enqueue(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD);
+    runner.wake.mockClear();
+    const [row] = jobs.rows;
+    Object.assign(row, { status: BackgroundJobStatus.FAILED, attempts: 4, lastError: 'feed down', completedAt: new Date('2026-12-05T00:00:00Z') });
+
+    const requeue = await queue.requeueFailed(row.id);
+
+    expect(requeue.outcome).toBe('REQUEUED');
+    expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 0, payload: PAYLOAD, lastError: 'feed down', completedAt: undefined });
+    expect(runner.wake).toHaveBeenCalledTimes(1);
+  });
+
+  it('wakes nothing when the job is not FAILED or does not exist', async () => {
+    const { jobs, queue, runner } = setup();
+    await queue.enqueue(BackgroundJobType.SYNC_EVENT_FIELD, PAYLOAD);
+    runner.wake.mockClear();
+
+    await expect(queue.requeueFailed(jobs.rows[0].id)).resolves.toEqual({ outcome: 'NOT_FAILED' });
+    await expect(queue.requeueFailed('00000000-0000-4000-8000-00000000ffff')).resolves.toEqual({ outcome: 'NOT_FOUND' });
+    expect(runner.wake).not.toHaveBeenCalled();
+  });
+});

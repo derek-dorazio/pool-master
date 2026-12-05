@@ -7,7 +7,7 @@
  * transaction has committed. A job with no other write uses `enqueue`.
  */
 
-import type { BackgroundJobRepository } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, BackgroundJobRequeue } from '@poolmaster/shared/db';
 import type { BackgroundJob, BackgroundJobRequest, BackgroundJobType, JobStart, ProviderCode } from '@poolmaster/shared/domain';
 import { BACKGROUND_JOB_PAYLOADS, BACKGROUND_JOB_SCOPES, type BackgroundJobPayload } from './background-job-payloads';
 
@@ -61,7 +61,7 @@ export class BackgroundJobQueue {
   private runner?: { wake(): void };
 
   constructor(private readonly options: {
-    jobs: Pick<BackgroundJobRepository, 'enqueue' | 'enqueueAll' | 'enqueueReturning'>;
+    jobs: Pick<BackgroundJobRepository, 'enqueue' | 'enqueueAll' | 'enqueueReturning' | 'requeueFailed'>;
     /** What started the work in progress, for a job queued without its own `start` (#1861). */
     currentStart: () => JobStart;
     /**
@@ -138,6 +138,16 @@ export class BackgroundJobQueue {
     const written = await this.options.jobs.enqueueAll(requests);
     this.queued();
     return written;
+  }
+
+  /**
+   * A root admin's retry of a FAILED job (#2432): queued again, due now, and the runner woken so
+   * it runs at once rather than at the next poll. Wakes nothing when the job was not requeued.
+   */
+  async requeueFailed(jobId: string): Promise<BackgroundJobRequeue> {
+    const requeue = await this.options.jobs.requeueFailed(jobId, new Date());
+    if (requeue.outcome === 'REQUEUED') this.queued();
+    return requeue;
   }
 
   /** A job the caller wrote in its own transaction has committed: run it now. */

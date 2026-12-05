@@ -550,7 +550,8 @@ administration area (root admin included), reusing the same shared components.
     sport shows up there with no copy change. The hand-written parts are
     records the typecheck enforces: each sport's picture in
     `illustrations.tsx`, each way to play's picture there and its guide in
-    `FORMAT_GUIDES`, and one line per sport (`SPORT_BLURBS`). That
+    `FORMAT_GUIDES`, and one line per sport (`SPORT_BLURBS`), whose words are
+    display strings under `page.contestTypes`. That
     line names the sport's leagues and formats, and nothing fails when it falls
     behind, so a slice that adds a sport, a sport league or a contest template
     rewrites its sport's line in the same PR and reads both pages for that
@@ -676,8 +677,9 @@ link preview and shell (item 5).
    page's words never claim an offer is open.
 3. **Words live in the web app.** A page's name, eyebrow, hook line, when picks close, the
    league named in its "not affiliated" footer, and each offer's card (contest type, one line,
-   two facts, when it opens) are in `EVENT_PAGE_COPY`, keyed by the sport's, the sport league's
-   and the page's stored URL segments, as the address spells them. An offer covering several
+   two facts, when it opens) are display strings under `page.eventPages`, read through
+   `EVENT_PAGE_COPY`, which is keyed by the sport's, the sport league's and the page's stored URL
+   segments, as the address spells them. An offer covering several
    slots of one event shows "picks close" from its first covered slot's cutoff, which the API
    gives as the offer's `closesAt`; the page never works a cutoff out. A page without copy still renders, its name from its URL segment, its hook from its sport's
    How to Play line and each card from the contest type's name and the template's

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ReactNode } from "react";
 import { ErrorState, LinkButton, LoadingState } from "@/features/shared/ui";
 import { getLeagueLoadErrorCopy, isLeagueAccessError } from "./league-load-error";
@@ -40,7 +41,7 @@ export function useLeagueContextGuard<TData>(
 ): LeagueContextGuardResult<TData> {
   if (query.isLoading) {
     return {
-      element: <LoadingState body={options.loadingBody ?? "Loading league..."} />,
+      element: <LoadingState body={options.loadingBody ?? displayString('page.leagues.contextGuardLoadingLeague')} />,
       data: null,
       state: "blocked",
     };
@@ -54,7 +55,7 @@ export function useLeagueContextGuard<TData>(
         <ErrorState
           action={(
             <LinkButton to="/welcome" variant="subtle">
-              Back to welcome
+              {displayString('page.leagues.contextGuardBackToWelcome')}
             </LinkButton>
           )}
           body={copy.body}
