@@ -41,6 +41,8 @@ export interface PerpetualTrophy {
    */
   name: string;
   templateName: string;
+  /** The sport league it is run in, which a team's history of it is picked by (#1996). */
+  sportLeagueId: string;
   sportLeagueName: string;
   contestType: ContestType;
   /** Newest Season first; a Season the league did not run it has no plate. */
@@ -104,6 +106,7 @@ export function buildPerpetualTrophies(contests: readonly TrophyContest[], finis
         ...key,
         name: `${trophySubject(newest)} ${newest.templateName}`,
         templateName: newest.templateName,
+        sportLeagueId: newest.sportLeagueId,
         sportLeagueName: newest.sportLeagueName,
         contestType: newest.contestType,
         plates: [...plates.values()],

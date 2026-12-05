@@ -108,7 +108,7 @@ describe('RootAdminCustomerLeaguesPage', () => {
   });
 
   it('says why when the leagues cannot load', async () => {
-    mocks.listCustomerLeagues.mockResolvedValue({ error: { error: { code: 'CUSTOMERS_RATE_LIMITED', message: 'Too many reads; try again in a minute.' } } });
+    mocks.listCustomerLeagues.mockResolvedValue({ error: { error: { code: 'ROOT_ADMIN_RATE_LIMITED', message: 'Too many reads; try again in a minute.' } } });
     renderPage();
 
     expect(await screen.findByText('Too many requests. Wait a minute and try again.')).toBeInTheDocument();

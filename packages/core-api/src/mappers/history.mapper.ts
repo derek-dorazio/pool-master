@@ -1,6 +1,6 @@
 import { TrophyKind, isHallOfLameRecord, formatPersonName } from '@poolmaster/shared/domain';
-import type { ContestResultSummaryDto, HistorySummaryDto, PerpetualTrophyDto, RecordDto, RecordStandDto, SquadHistoryDto, SquadYearDto, YearReviewDto } from '@poolmaster/shared/dto';
-import type { ContestResultView, HistorySummaryView, PerpetualTrophyView, RecordStandView, RecordView, SquadHistoryView, SquadYearView } from '../modules/history/service';
+import type { ContestResultSummaryDto, HistorySummaryDto, PerpetualTrophyDto, RecordDto, RecordStandDto, RecurringSportLeagueDto, SquadHistoryDto, SquadYearDto, YearReviewDto } from '@poolmaster/shared/dto';
+import type { ContestResultView, HistorySummaryView, PerpetualTrophyView, RecordStandView, RecordView, RecurringSportLeagueView, SquadHistoryView, SquadYearView } from '../modules/history/service';
 import type { YearReviewView } from '../modules/history/year-review-service';
 import { championshipName, toChampionshipSquadDto, toChampionshipStandingRowDto } from './championship.mapper';
 import { cupName, toCupStandingRowDto } from './cups.mapper';
@@ -128,6 +128,25 @@ export function toPerpetualTrophyDto(view: PerpetualTrophyView): PerpetualTrophy
       year: plate.year,
       contestIds: [...plate.contestIds],
       winners: plate.winners.map(toChampionshipSquadDto),
+    })),
+  };
+}
+
+export function toRecurringSportLeagueDto(view: RecurringSportLeagueView): RecurringSportLeagueDto {
+  return {
+    sportLeagueId: view.sportLeagueId,
+    sportLeagueName: view.sportLeagueName,
+    recurringContests: view.recurringContests.map((contest) => ({
+      templateId: contest.templateId,
+      slotDefinitionIds: [...contest.slotDefinitionIds],
+      name: contest.name,
+      contestType: contest.contestType,
+      seasons: contest.seasons.map((season) => ({
+        seasonId: season.seasonId,
+        seasonName: season.seasonName,
+        year: season.year,
+        finishes: season.finishes.map(({ contestId, place, tied, rankedEntryCount }) => ({ contestId, place, tied, rankedEntryCount })),
+      })),
     })),
   };
 }

@@ -292,6 +292,21 @@ late.
   `ROOT_ADMIN_SESSION_REQUIRED` and `ROOT_ADMIN_SESSION_INVALID` are unchanged, which matters
   because `clients/poolmaster/src/lib/api.ts` treats both as refresh-triggering.
 
+### Every root admin route is rate limited per address
+
+**#1834, #1858.** A route `requireRootAdmin` guards, as its own `onRequest` or through
+`restrictToRootAdmin` on its module, takes 600 requests a minute from one address, counted per
+route and per process; more answer 429 `ROOT_ADMIN_RATE_LIMITED`. One plugin
+(`plugins/root-admin-rate-limit.ts`, `@fastify/rate-limit`) is registered at the root, before every
+module, and marks each such route as it is declared, adding the 429 and its sentence to the route's
+OpenAPI entry; no module registers a limiter of its own. A route may set a tighter
+`config.rateLimit` of its own: Activity's Run again takes 20 a minute. The users routes only a root
+admin may call (`resetUserPassword`, `setUserStatus`, `setUserRootAdmin`) take the guard as well as
+their service's own check, so the limit reaches them. `root-admin-rate-limit.integration.ts` walks
+every operation and fails on a root admin route without the limit. The limit is set by the busiest
+honest caller, the Load test data run (about 300 a minute on its busiest route), and the Load CLI
+waits out a 429 by its Retry-After rather than failing part way.
+
 ---
 
 ## A11. The model has a tenant half and a global half, and only the tenant half is scoped
@@ -493,7 +508,7 @@ are wider — see the league-scoped row.
 | Read one | `self`, `rootAdmin` | A6 · `me` resolves to the caller |
 | **Read league peers** | `member` | **A4 + A6** · scoped through the `LeagueMembership` join; returns users sharing a league with the caller, each as a `MemberUserDto` (id and name) |
 | List / search *(unscoped)* | `rootAdmin` | **A1** |
-| List every user for Customers | `rootAdmin` | **A1** · `listCustomerUsers`, `GET /customers/users` (#1882): every user, active or not, by last then first name, never paged or searched on the server (the Customers › Users grid filters on the client). Each row carries its role, status, the leagues it is an active member of, `joinedAt` and `lastSignInAt`. Two queries however many users; 60 reads a minute per address, then 429 `CUSTOMERS_RATE_LIMITED` |
+| List every user for Customers | `rootAdmin` | **A1** · `listCustomerUsers`, `GET /customers/users` (#1882): every user, active or not, by last then first name, never paged or searched on the server (the Customers › Users grid filters on the client). Each row carries its role, status, the leagues it is an active member of, `joinedAt` and `lastSignInAt`. Two queries however many users. Rate limited as every root admin route (A10) |
 | Record a sign-in | system | `UserRepository.recordSignIn` (#1882) stamps `users.last_sign_in_at` whenever a session starts: sign-in, sign-up, or a session issued for the user. A refresh continues a session and does not stamp it |
 | Update profile, username, preferences | `self`, `rootAdmin` | A6 · **one operation, either caller** — `modules/users/user-profile-service.ts`; the authority rule is `requireWritableUser`, and a caller who is neither gets 403 `USER_WRITE_FORBIDDEN` |
 | Read / set email notifications | `self`, `rootAdmin` | A6 · `GET` and `PUT /users/:userId/email-preferences` (#844 slice 5): one switch per category a member can turn off, and whether the address is suppressed. Read through the read rule, written through `UserService.writableUser` |
@@ -526,7 +541,7 @@ email or settings.** A `MemberUserDto` (id and name) travels on the `LeagueMembe
 | Read one | `member`, `rootAdmin` | **A2** |
 | Read by invite code | `authenticated` | Precedes membership, so it cannot require it |
 | List | `member`, `rootAdmin` | **A1 + A2** · a member gets their leagues (scoped read), root admin gets all (`findAll`). **One operation, scoped by role** |
-| List every league for Customers | `rootAdmin` | **A1** · `listCustomerLeagues`, `GET /customers/leagues` (#1882): every league, active or not, by name, never paged or searched on the server (the Customers › Leagues grid filters on the client). Each row carries its plan, commissioners (every active one, by last then first name, empty when it has none; a league has no owner, #2416), active member and open-or-live contest counts, and `previewEndsAt` (its `planRenewsAt` while the gift still runs, meaning the date is ahead **and** the league is on `previewPlan`, else null; #2417). Four queries however many leagues; 60 reads a minute per address, then 429 `CUSTOMERS_RATE_LIMITED` |
+| List every league for Customers | `rootAdmin` | **A1** · `listCustomerLeagues`, `GET /customers/leagues` (#1882): every league, active or not, by name, never paged or searched on the server (the Customers › Leagues grid filters on the client). Each row carries its plan, commissioners (every active one, by last then first name, empty when it has none; a league has no owner, #2416), active member and open-or-live contest counts, and `previewEndsAt` (its `planRenewsAt` while the gift still runs, meaning the date is ahead **and** the league is on `previewPlan`, else null; #2417). Four queries however many leagues. Rate limited as every root admin route (A10) |
 | Update details, icon | `commissioner` | **A3** |
 | Update championship settings | `commissioner` | A3 · `updateLeagueCupSettings`, `PUT /leagues/:id/cup-settings` (#841, #2035): the championship name (`cupName`, trimmed), the points profile (`platformPointsProfileId`, a platform profile or the league's own, or `customPoints`, 1st place first, never both), the championship profile (`platformChampionshipProfileId`) and whether the record book shows its Hall of Lame (`hallOfLameVisible`, on at creation, #873) in one write. Custom points become a profile the league owns (the same places reuse it); the one they replace is removed when nothing else names it. 400 `CUP_CUSTOM_POINTS_INVALID` for neither or both, or points out of range or rising (at most 50 places of 0 to 1000); 422 `POINTS_PROFILE_NOT_ALLOWED` for a profile the league cannot pick; 422 `CHAMPIONSHIP_PROFILE_NOT_FOUND`. Read-only while inactive (400 `LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE`). Open cups and the open championship year rescore at once; crowned cups and closed years keep the profiles they froze |
 | Change the league's plan | `commissioner` | A3 · `updateLeaguePlan`, `PUT /leagues/:id/plan` (#945): moves the league to any of the four plans (`FREE`, `PRO`, `PREMIUM`, `PLATINUM`), free and at once; a root admin outside the league may too. A plan whose `commissionerSelectable` is false (Platinum, #986) only a root admin may pick: 400 `LEAGUE_PLAN_NOT_AVAILABLE` for a commissioner. Every change writes one `league_plan_changes` row (from, to, who, when, `changeReason` `CHOSEN`); choosing the plan the league is already on writes nothing. Read-only while inactive (400 `LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE`). Every league read carries `planEntitlements` (plan, caps, features); the app shows the plan's name to commissioners only |
@@ -653,9 +668,8 @@ an operation's shape from a 400 — the answer the `/admin` routes these replace
 
 Platform-level definitions each sport league names one of (#1844; `rules/domain-model-concepts.md`
 §2, "Platform definitions, league picks"). Mounted at `/api/v1/tier-profiles` and
-`/api/v1/pricing-profiles`; every operation is root admin only. One address may make 120
-requests a minute on each route (`@fastify/rate-limit`, per process); more answer 429
-`PROFILE_RATE_LIMITED`.
+`/api/v1/pricing-profiles`; every operation is root admin only, and rate limited as every root
+admin route is (A10).
 
 The root admin edits them on Manage › Sports › Profiles (`/manage/sports/profiles`, #1849): a
 grid of each kind, a row opening its dialog (see it, then Edit) with the sport leagues naming it,
@@ -677,7 +691,7 @@ edits them, since a weight change would change what every past score meant. Each
 names one or none (`platformScoringProfileId`, set through `updateSportLeague`; 404
 `PLATFORM_SCORING_PROFILE_NOT_FOUND` for an unknown one), and a contest records the one it counts
 (`Contest.platformScoringProfileId`). Mounted at `/api/v1/scoring-profiles`, root admin only,
-with the profile routes' rate limit. Manage › Sports › Profiles lists them in a read-only grid,
+with the root admin rate limit (A10). Manage › Sports › Profiles lists them in a read-only grid,
 each row opening its view with the sport leagues naming it; the league's settings dialog picks
 one, or None.
 
@@ -712,8 +726,8 @@ edits a profile's three numbers, never its code. Each sport league names one or 
 (`platformRatingProfileId`, through `updateSportLeague`; 404 `PLATFORM_RATING_PROFILE_NOT_FOUND`
 for an unknown one). A league that offers a player-pick contest names a player tier profile too
 (`playerPlatformTierProfileId`, #2030): its player sets are laid out by it, so its first source
-must be RATING (422 `PLAYER_TIER_PROFILE_NOT_BY_RATING`). Mounted at `/api/v1/rating-profiles`, root admin only, with the profile
-routes' rate limit. Manage › Sports › Profiles lists them, each row opening its view and Edit.
+must be RATING (422 `PLAYER_TIER_PROFILE_NOT_BY_RATING`). Mounted at `/api/v1/rating-profiles`, root admin only, with the root
+admin rate limit (A10). Manage › Sports › Profiles lists them, each row opening its view and Edit.
 
 | Operation | Role | Notes |
 |---|---|---|
@@ -748,8 +762,8 @@ are gone (#236).
 |---|---|---|
 | List | `authenticated`, bounded | `listEvents`, filtered by sport, statuses (one or several), sport league, Season (`sportLeagueSeasonId`) and a name search, unpaged (§16). Returns the canonical `SportEventDto` — the row plus `participantCount`, `tierCount`, and contest-setup readiness — to every caller, and `adminCounts` (untiered, unpriced, empty tiers, contests across every league) to a root admin only, `null` to anyone else (#1198). `DRAFT` events are listed to root admins only (#431). A caller other than a root admin lists only events in the statuses that can still take a contest (`OFFERABLE_SPORT_EVENT_STATUSES`: `SCHEDULED`, `IN_PROGRESS`) or one Season's events; any other list is the root admin's catalog, 403 `ROOT_ADMIN_ACCESS_REQUIRED` (#1348) |
 | Read one | `authenticated` | `getEvent`. A `DRAFT` event is 404 `EVENT_NOT_FOUND` to anyone but a root admin (#431). `lastAutoReleaseCheck` is the latest automatic release try as the sweep stored it (#1847, #1889): when, `RELEASED` or `HELD`, and the checks that held it, read off the row, never judged again; null until the first try and after a release by hand |
-| Read an event's overview | `rootAdmin` | `getEventOverview`, `GET /events/:eventId/overview` (#1889): the Event page header and sync rows, by the League page's rules applied to one event. Its FIELD and SCORES syncs from the event's own latest runs (every row OFF for an event no provider syncs), its sync health, its SYNC and RELEASE issues, its release mode and date, the value that orders its active field for tiers and prices (`tierOrderBasis`, `tierOrderCoversField`), each field row's feed id and last time in the feed, and the path of the active event page with an offer on a slot definition the event plays (`eventPagePath`, `/play/<sport segment>/<sport league segment>/<page segment>`, the first by display order; null when none does). A fixed number of reads however large the field. 404 `EVENT_NOT_FOUND`; more than 120 reads a minute from one address are 429 `EVENT_ADMIN_RATE_LIMITED` |
-| List the contests on an event | `rootAdmin` | `listEventContests`, `GET /events/:eventId/contests` (#1889): every customer contest on the event across every league, newest first, unpaged, with its league (id, code for the contest's link, and name), contest template (null for one set up without), status and entry count, in one read however many. The root admin's Event page Contests tab reads it. 404 `EVENT_NOT_FOUND`; more than 120 reads a minute from one address are 429 `EVENT_ADMIN_RATE_LIMITED` |
+| Read an event's overview | `rootAdmin` | `getEventOverview`, `GET /events/:eventId/overview` (#1889): the Event page header and sync rows, by the League page's rules applied to one event. Its FIELD and SCORES syncs from the event's own latest runs (every row OFF for an event no provider syncs), its sync health, its SYNC and RELEASE issues, its release mode and date, the value that orders its active field for tiers and prices (`tierOrderBasis`, `tierOrderCoversField`), each field row's feed id and last time in the feed, and the path of the active event page with an offer on a slot definition the event plays (`eventPagePath`, `/play/<sport segment>/<sport league segment>/<page segment>`, the first by display order; null when none does). A fixed number of reads however large the field. 404 `EVENT_NOT_FOUND`; rate limited as every root admin route (A10) |
+| List the contests on an event | `rootAdmin` | `listEventContests`, `GET /events/:eventId/contests` (#1889): every customer contest on the event across every league, newest first, unpaged, with its league (id, code for the contest's link, and name), contest template (null for one set up without), status and entry count, in one read however many. The root admin's Event page Contests tab reads it. 404 `EVENT_NOT_FOUND`; rate limited as every root admin route (A10) |
 | Create a test slot | `rootAdmin` | `createTestSlot`, `POST /sport-leagues/:sportLeagueId/test-slots` (#2004): a labelled test slot of one of the league's slot definitions in its current Season, in that Season's phase for the definition, copying the definition's series format and pairing. QA only: the sync never reads or writes it, and a hand-made event is made on one. 404 `SPORT_LEAGUE_NOT_FOUND`, `SLOT_DEFINITION_NOT_FOUND` (a definition not the league's); 422 `SPORT_LEAGUE_HAS_NO_SEASON`, `TEST_SLOT_ENDS_BEFORE_START`; 409 `TEST_SLOT_LABEL_TAKEN` for a label the Season already has on that definition. The Season list says which event covers each slot (`sportEventId`) |
 | Delete a test slot | `rootAdmin` | `deleteTestSlot`, `DELETE /sport-leagues/:sportLeagueId/test-slots/:seasonSlotId` (#2075): removes, in one transaction, the slot, its event, and each test participant on that event's field that no other field holds (never another of the league's); 204. 404 `SEASON_SLOT_NOT_FOUND` (another league's slot too); 422 `SEASON_SLOT_NOT_TEST` for a slot the sync keeps; 409 `EVENT_HAS_CONTESTS` while a contest is on its event. The journeys' teardown and the residue sweep use it |
 | Create | `rootAdmin` | `createEvent`, a **test event**: `seasonSlotIds` names one or more free test slots of a sport league's current Season, and the event takes the slots' dates, with no year or dates to send (#2004). Its rounds follow its slots (#2006, #2008): on one slot the body's `rounds` (1 unless sent, at most `TEST_EVENT_ROUNDS_MAX`), every round in that slot; on several, one round per slot in the order given, each dated by its slot (a test bracket's rounds, FINAL last), and `rounds` is 422 `EVENT_ROUNDS_FROM_SLOTS`. An event's `roundCount` is the count of its Round rows, read with it and never stored. 404 `SEASON_SLOT_NOT_FOUND`; 422 `SEASON_SLOT_NOT_TEST` for a synced slot, `SEASON_SLOT_NOT_CURRENT` for one in another Season, `SEASON_SLOTS_NOT_ONE_SEASON` for slots of two Seasons; 409 `SEASON_SLOT_TAKEN` when an event already covers it, from the check or from the slot's unique key when two creates race. The event and its `SportEventSlot` row are written together; it reads back `isTestData: true` and its `slots`. Seeds the rounds and the default tiers. A synced sport league's events are also created by the synced event creation sweep every six hours (ADR-0011, #1725), which syncs the league's current Season and every later one the provider has an id for, asked for by that id (`SportLeagueSeasonProviderMapping`), for each active league with a selected provider mapping. When the provider's id for the last such Season is missing, the job raises one `SEASON_MISSING` ERROR finding, since Seasons are added by migration. Deleting a synced draft does not keep it out: the next sweep recreates it, so to keep a league's provider events off the site, turn its sync off. That is interim, not the lasting design: if it becomes a problem a better way replaces it (Derek, 2026-11-13, #1732). Every new event is `DRAFT`: commissioners can't see or use it until it is released |

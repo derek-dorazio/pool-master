@@ -10,6 +10,7 @@ import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
 import { ErrorState, Icon, LoadingState, MetricGrid, MetricTile, SectionBody, SectionCard, SectionEmpty, SectionNote, SectionRow, SectionRows, YearPicker } from '@/features/shared/ui';
 import { historyYearTitle } from './championship-view';
 import { SquadPerpetualPlates } from './perpetual-trophies';
+import { RecurringContestHistory } from './recurring-contest-history';
 import { SquadRecords } from './record-book';
 import { championshipYearsOffered, isChampionshipYearClosed, openChampionshipYears, parseChampionshipYearParam } from './championship-year';
 import { SquadYearSection } from './squad-year-section';
@@ -20,7 +21,7 @@ import { useChampionshipCalendarQuery, usePerpetualTrophiesQuery, useSquadHistor
 /**
  * A squad's results on its squad page (#872, mockup E): the year picked (`?year=`, by default the
  * league's current championship year from the API, #2021) with its championship, cups and contests; then its trophy case, with its contest
- * medals all time, every trophy it has won and its perpetual trophy plates; then the records it holds; then an All years
+ * medals all time, every trophy it has won and its perpetual trophy plates; then its place in each contest the league runs every Season (#1996); then the records it holds; then an All years
  * strip, one line per year it placed in, each opening that year here. On the league's plan
  * (#948): without the trophy shelf its trophy case is the locked note, without past years only
  * the open years show, and without the record book no records.
@@ -121,6 +122,8 @@ export function SquadHistorySection({
               <SectionEmpty testId="squad-history-trophies-none">{displayString('page.championships.historyNoTrophiesYet')}</SectionEmpty>
             )}
           </SectionCard>
+
+          <RecurringContestHistory leagueCode={leagueCode} leagueId={leagueId} squadId={squad.id} />
 
           {hasPlanFeature(league, PlanFeature.RECORD_BOOK) ? <SquadRecords leagueId={leagueId} squadId={squad.id} /> : null}
 
