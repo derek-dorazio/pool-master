@@ -1,4 +1,4 @@
-import { BackgroundJobKind, BackgroundJobType, type BackgroundJobStatus, type JobErrorType, type JobTrigger, type PersonJobTrigger } from './enums';
+import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, type JobErrorType, type JobTrigger, type PersonJobTrigger } from './enums';
 
 /**
  * One background job (#1439): durable work a request handed off, run by whichever server task
@@ -146,6 +146,19 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: BackgroundJobKind.OTHER,
   [BackgroundJobType.REMAP_PROVIDER]: BackgroundJobKind.SYNC,
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
+
+/**
+ * The statuses a root admin may run a job again from (#2432): FAILED, which the runner will not try
+ * again. Every job type may: the runner already re-runs a failed try up to three times, so each
+ * handler is written to be run again with the same payload. The requeue's fence and
+ * `canRetryBackgroundJob` both read this list.
+ */
+export const RETRYABLE_JOB_STATUSES: readonly BackgroundJobStatus[] = [BackgroundJobStatus.FAILED];
+
+/** Whether a root admin may run a job of this status again from Activity: one in `RETRYABLE_JOB_STATUSES`. */
+export function canRetryBackgroundJob(status: BackgroundJobStatus): boolean {
+  return RETRYABLE_JOB_STATUSES.includes(status);
+}
 
 /** The job types of one Activity kind. */
 export function backgroundJobTypesOfKind(kind: BackgroundJobKind): BackgroundJobType[] {

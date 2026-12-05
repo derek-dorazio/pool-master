@@ -233,6 +233,7 @@ function job(overrides: Partial<ActivityJobDto>): ActivityJobDto {
     errorType: null,
     result: null,
     syncRunIds: [],
+    canRetry: false,
     ...overrides,
   };
 }

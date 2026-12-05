@@ -39942,6 +39942,10 @@ export type ActivityJobDto = {
      * The provider sync runs the job ran, oldest first; read each with getProviderSyncRun. Empty for a job that is not a sync, or before a sync starts.
      */
     syncRunIds: Array<string>;
+    /**
+     * Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again.
+     */
+    canRetry: boolean;
 };
 
 /**
@@ -40087,6 +40091,10 @@ export type ActivityListResponse = {
          * The provider sync runs the job ran, oldest first; read each with getProviderSyncRun. Empty for a job that is not a sync, or before a sync starts.
          */
         syncRunIds: Array<string>;
+        /**
+         * Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again.
+         */
+        canRetry: boolean;
     }>;
 };
 
@@ -40209,7 +40217,18 @@ export type ActivityJobResponse = {
          * The provider sync runs the job ran, oldest first; read each with getProviderSyncRun. Empty for a job that is not a sync, or before a sync starts.
          */
         syncRunIds: Array<string>;
+        /**
+         * Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again.
+         */
+        canRetry: boolean;
     };
+};
+
+/**
+ * One background job, by its id.
+ */
+export type ActivityJobParams = {
+    jobId: string;
 };
 
 /**
@@ -49506,6 +49525,49 @@ export type ListActivityResponses = {
 };
 
 export type ListActivityResponse = ListActivityResponses[keyof ListActivityResponses];
+
+export type RetryActivityJobData = {
+    body?: never;
+    path: {
+        jobId: string;
+    };
+    query?: never;
+    url: '/api/v1/activity/jobs/{jobId}/retry';
+};
+
+export type RetryActivityJobErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    409: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type RetryActivityJobError = RetryActivityJobErrors[keyof RetryActivityJobErrors];
+
+export type RetryActivityJobResponses = {
+    /**
+     * One background job, as Activity shows it.
+     */
+    200: ActivityJobResponse;
+};
+
+export type RetryActivityJobResponse = RetryActivityJobResponses[keyof RetryActivityJobResponses];
 
 export type ListCustomerLeaguesData = {
     body?: never;
