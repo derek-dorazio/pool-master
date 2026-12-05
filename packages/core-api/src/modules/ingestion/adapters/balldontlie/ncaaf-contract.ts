@@ -9,8 +9,9 @@
  * field is read as optional here, and `ncaaf-mapping.ts` refuses a row missing one it cannot do
  * without, with a `BalldontlieContractError` naming it.
  *
- * The document gives a game no postseason flag, bowl name or venue, which is why the playoff's
- * games are placed by the Season slots' date windows (#2012), not by anything a game carries.
+ * The document gives a game no postseason flag, bowl name or venue, only a week numbered on across
+ * the whole season (#2165), which is why the playoff's games are placed by the Season slots' date
+ * windows (#2012) and a bowl or title game by a root admin's confirmation, not by its week.
  *
  * `tests/unit/core-api/balldontlie/ncaaf-contract.test.ts` holds every field here against the
  * vendored copy of the document.
@@ -38,6 +39,8 @@ export const ncaafGameSchema = z.object({
   id: z.number().int().optional(),
   date: z.iso.datetime({ offset: true }).optional(),
   season: z.number().int().optional(),
+  /** The week, numbered on across the whole season into the bowls and the playoff: no season type says which (#2165). */
+  week: z.number().int().optional(),
   status_state: competitionStatusStateSchema,
   home_team: ncaafTeamSchema.optional(),
   visitor_team: ncaafTeamSchema.optional(),

@@ -4761,6 +4761,8 @@ enum PrismaProviderSeasonType {
   REGULAR_SEASON
   PLAY_IN
   POSTSEASON
+  /// A feed that numbers its weeks across the whole season and names no season type (#2165).
+  WHOLE_SEASON
 }
 
 /// Whether a Season slot's date window is the schedule's published dates or a best guess while
