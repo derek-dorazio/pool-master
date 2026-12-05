@@ -24,6 +24,7 @@ import { PostgresJobLock } from './core/job-lock';
 import { NightlyCleanupScheduler } from './core/nightly-cleanup';
 import { createCdnInvalidator } from './core/cdn-invalidator';
 import { countingQueries } from './core/request-query-usage';
+import { separateRelationLoads } from './core/relation-load-strategy';
 
 // Domain modules (core-api)
 import { authModule } from './modules/auth/routes';
@@ -205,8 +206,9 @@ export function buildApp(options: BuildAppOptions = {}) {
     ajv: FASTIFY_AJV_OPTIONS,
     schemaController: FASTIFY_SCHEMA_CONTROLLER,
   });
-  // Counts each request's queries against its budget (#1244).
-  const prisma = countingQueries(new PrismaClient());
+  // Counts each request's queries against its budget (#1244), and loads each relation with its own
+  // statement unless a read asks for one joined statement (#2544).
+  const prisma = countingQueries(separateRelationLoads(new PrismaClient()));
   const isOpenApiExport = process.env.OPENAPI_EXPORT === 'true';
   // Whether this task serves requests, runs the background work, or both (#1186).
   const role = taskRolePlan(readTaskRole(process.env));
