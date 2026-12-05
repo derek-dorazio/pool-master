@@ -1,6 +1,9 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { SquadDto } from '@/lib/api';
 
 export type TeamMember = NonNullable<SquadDto['members']>[number];
 export type ActiveTeamDialog = 'inactivate' | 'delete' | null;
 
-export const TEAM_PAGE_FALLBACK_ERROR = 'We could not complete that. Please try again.';
+export function teamPageFallbackError(): string {
+  return displayString('page.teams.teamPageFallback');
+}

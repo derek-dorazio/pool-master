@@ -1,4 +1,4 @@
-import { profileWords } from '@poolmaster/shared/display-strings';
+import { profileWords, displayString } from '@poolmaster/shared/display-strings';
 import type { ChampionshipProfileDto, ChampionshipProfilesResponse, PointsProfileDto } from '@/lib/api';
 import { formatNumberList, formatOrdinal } from '@/features/shared/ui';
 
@@ -8,7 +8,7 @@ import { formatNumberList, formatOrdinal } from '@/features/shared/ui';
  */
 export function pointsProfileWords(profile: PointsProfileDto): { name: string; description: string | null } {
   if (profile.code === null) {
-    return { name: `Custom: ${formatNumberList(profile.places.map((row) => row.points))}`, description: null };
+    return { name: displayString('page.championships.customPoints', { points: formatNumberList(profile.places.map((row) => row.points)) }), description: null };
   }
   return profileWords('pointsProfile', { code: profile.code, name: profile.code });
 }
@@ -34,15 +34,15 @@ export type CustomPointsLimits = Pick<ChampionshipProfilesResponse, 'customPoint
 export function parseCustomPoints(text: string, limits: CustomPointsLimits): { points: number[]; error: null } | { points: null; error: string } {
   const parts = text.split(/[\s,]+/).filter(Boolean);
   if (!parts.length) {
-    return { points: null, error: 'Enter the points for 1st place at least.' };
+    return { points: null, error: displayString('page.championships.customFirstAtLeast') };
   }
   if (parts.length > limits.customPointsMaxPlaces) {
-    return { points: null, error: `Enter points for no more than ${String(limits.customPointsMaxPlaces)} places.` };
+    return { points: null, error: displayString('page.championships.customMaxPlaces', { n: limits.customPointsMaxPlaces }) };
   }
   // Plain digits only: Number() would also read 1e1 and 0x5.
   const points = parts.map((part) => (/^\d+$/.test(part) ? Number(part) : Number.NaN));
   if (points.some((value) => !Number.isInteger(value) || value > limits.customPointsMax)) {
-    return { points: null, error: `Each place's points must be a whole number from 0 to ${String(limits.customPointsMax)}.` };
+    return { points: null, error: displayString('page.championships.customPlaceRange', { max: limits.customPointsMax }) };
   }
   return { points, error: null };
 }

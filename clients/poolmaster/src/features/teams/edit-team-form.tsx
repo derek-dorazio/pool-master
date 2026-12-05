@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
@@ -57,13 +58,13 @@ export function EditTeamForm({
   return (
     <FormPage
       cancelTo={returnTo}
-      help="The name and icon every member of the league sees."
-      {...formPageSave(form, saveMutation, 'We could not save the name and icon.')}
-      pendingLabel="Saving..."
-      submitLabel="Save"
+      help={displayString('page.teams.teamTheNameAnd')}
+      {...formPageSave(form, saveMutation, displayString('page.teams.teamWeCouldNot'))}
+      pendingLabel={displayString('page.teams.teamSaving')}
+      submitLabel={displayString('page.teams.createTeamSave')}
       submitTestId="edit-team-save"
       testId="edit-team-page"
-      title="Edit name and icon"
+      title={displayString('page.teams.teamEditNameAnd')}
     >
       <TeamFormFields disabled={saveMutation.isPending} form={form} idPrefix="edit-team" isViewerOwn={isViewerOwn} />
     </FormPage>

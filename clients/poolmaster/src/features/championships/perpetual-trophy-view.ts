@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { PerpetualTrophyDto, PerpetualTrophyPlateDto } from '@/lib/api';
 import { joinNames } from './cup-view';
 
@@ -16,7 +17,7 @@ export function describeWonPlate({ trophy, plate }: WonPlate): string {
 
 /** Who a plate names: "Gimme Putts", "Gimme Putts and Fore Play", or "No result" when nobody placed. */
 export function describePlateWinners(plate: PerpetualTrophyPlateDto): string {
-  return plate.winners.length ? joinNames(plate.winners.map((squad) => squad.squadName)) : 'No result';
+  return plate.winners.length ? joinNames(plate.winners.map((squad) => squad.squadName)) : displayString('page.championships.perpetualTrophyNoResult');
 }
 
 /** One plate a squad won, with the trophy it is on. */

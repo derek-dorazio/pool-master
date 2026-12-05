@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo } from 'react';
 import type { CupProjectedStandingDto, CupStandingRowDto } from '@/lib/api';
@@ -13,21 +14,23 @@ const MOVEMENT_TONE = {
 } as const;
 
 /** How far a squad moved since the latest counted contest. */
-const MOVEMENT_COLUMN: ColumnDef<CupStandingRowDto, string | number> = {
-  id: 'movement',
-  header: 'Move',
-  // Neither sorted nor searched, so the column reads nothing of its own: the cell draws the row's movement.
-  enableGlobalFilter: false,
-  enableSorting: false,
-  cell: ({ row }) => {
-    const movement = describeMovement(row.original.movement);
-    return (
-      <Text aria-label={movement.description} tone={MOVEMENT_TONE[movement.direction]} variant="caption" weight="bold">
-        {movement.label}
-      </Text>
-    );
-  },
-};
+function movementColumn(): ColumnDef<CupStandingRowDto, string | number> {
+  return {
+    id: 'movement',
+    header: displayString('page.championships.cupGridMove'),
+    // Neither sorted nor searched, so the column reads nothing of its own: the cell draws the row's movement.
+    enableGlobalFilter: false,
+    enableSorting: false,
+    cell: ({ row }) => {
+      const movement = describeMovement(row.original.movement);
+      return (
+        <Text aria-label={movement.description} tone={MOVEMENT_TONE[movement.direction]} variant="caption" weight="bold">
+          {movement.label}
+        </Text>
+      );
+    },
+  };
+}
 
 /**
  * A cup's standings: place, movement since the latest counted contest, squad, points, wins and
@@ -55,7 +58,7 @@ export function CupStandingsGrid({
   const columns = useMemo<ColumnDef<CupStandingRowDto, string | number>[]>(
     () => [
       ...squadStandingColumns<CupStandingRowDto>({
-        afterPlace: showMovement ? [MOVEMENT_COLUMN] : [],
+        afterPlace: showMovement ? [movementColumn()] : [],
         focusSquadId,
         locale,
         squadPath,
@@ -64,21 +67,21 @@ export function CupStandingsGrid({
       {
         id: 'wins',
         meta: { type: { kind: 'number' } },
-        header: 'Wins',
+        header: displayString('page.championships.cupStandingsWins'),
         accessorFn: (row) => row.wins,
         enableGlobalFilter: false,
       },
       {
         id: 'contests',
         meta: { type: { kind: 'number' } },
-        header: 'Contests',
+        header: displayString('page.championships.cupStandingsContests'),
         accessorFn: (row) => row.contestsCounted,
         enableGlobalFilter: false,
       },
       ...(projection ? [{
         id: 'projected',
         meta: { type: { kind: 'number' as const } },
-        header: 'If it ended now',
+        header: displayString('page.championships.cupStandingsIfItEnded'),
         accessorFn: (row: CupStandingRowDto) => projection.get(row.squadId)?.position ?? Number.MAX_SAFE_INTEGER,
         enableGlobalFilter: false,
         cell: ({ row }: { row: { original: CupStandingRowDto } }) => {

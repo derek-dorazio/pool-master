@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { UseFormReturn } from 'react-hook-form';
 import { FormField, IconPalette, Input, Text } from '@/features/shared/ui';
 import type { TeamFormValues } from './team-form-schema';
@@ -22,7 +23,7 @@ export function TeamFormFields({
 
   return (
     <>
-      <FormField error={form.formState.errors.name?.message} id={`${idPrefix}-name`} label={isViewerOwn ? 'Your team name' : 'Team name'}>
+      <FormField error={form.formState.errors.name?.message} id={`${idPrefix}-name`} label={isViewerOwn ? displayString('page.teams.teamFormYourTeamName') : displayString('page.teams.teamFormTeamName')}>
         <Input
           data-testid={`${idPrefix}-name`}
           disabled={disabled}
@@ -34,9 +35,9 @@ export function TeamFormFields({
       </FormField>
 
       <fieldset className="space-y-2">
-        <legend><Text variant="strong">{isViewerOwn ? 'Your icon' : 'Icon'}</Text></legend>
+        <legend><Text variant="strong">{isViewerOwn ? displayString('page.teams.teamFormYourIcon') : displayString('page.teams.teamFormIcon')}</Text></legend>
         <IconPalette
-          aria-label={isViewerOwn ? 'Your icon' : 'Icon'}
+          aria-label={isViewerOwn ? displayString('page.teams.teamFormYourIcon') : displayString('page.teams.teamFormIcon')}
           disabled={disabled}
           onSelect={(key) => form.setValue('iconKey', key, { shouldDirty: true })}
           optionTestIdPrefix="team-icon"

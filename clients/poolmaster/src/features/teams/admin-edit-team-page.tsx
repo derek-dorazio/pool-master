@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Navigate, useParams } from 'react-router';
 import { buildLeagueAdminTeamPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
@@ -17,7 +18,7 @@ export function AdminEditTeamPage() {
     return null;
   }
   if (teamQuery.isLoading) {
-    return <LoadingState body="Loading this member..." />;
+    return <LoadingState body={displayString('page.teams.adminEditLoadingThisMember')} />;
   }
 
   const team = teamQuery.data;

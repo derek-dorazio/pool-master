@@ -1,5 +1,6 @@
 import type { TeamIconKey } from '@poolmaster/shared/domain';
 import { TeamIconKey as TeamIconKeyEnum } from '@poolmaster/shared/domain';
+import { enumLabel } from '@poolmaster/shared/display-strings';
 
 export const teamIconSpriteHref = new URL(
   '../../assets/images/team-icons.svg',
@@ -7,52 +8,47 @@ export const teamIconSpriteHref = new URL(
 ).href;
 
 const TEAM_ICON_BASES = [
-  { key: 'CAPTAIN_SMILE', label: 'Captain Smile', symbolId: 'team-icon-captain-smile' },
-  { key: 'CAPTAIN_WINK', label: 'Captain Wink', symbolId: 'team-icon-captain-wink' },
-  { key: 'CHAMPION_BEARD', label: 'Champion Beard', symbolId: 'team-icon-champion-beard' },
-  { key: 'MAVERICK_MASK', label: 'Maverick Mask', symbolId: 'team-icon-maverick-mask' },
-  { key: 'STARFACE', label: 'Starface', symbolId: 'team-icon-starface' },
-  { key: 'HELMET_STRIPE', label: 'Helmet Stripe', symbolId: 'team-icon-helmet-stripe' },
-  { key: 'HELMET_BOLT', label: 'Helmet Bolt', symbolId: 'team-icon-helmet-bolt' },
-  { key: 'HELMET_HORN', label: 'Helmet Horn', symbolId: 'team-icon-helmet-horn' },
-  { key: 'HELMET_WING', label: 'Helmet Wing', symbolId: 'team-icon-helmet-wing' },
-  { key: 'HELMET_GRID', label: 'Helmet Grid', symbolId: 'team-icon-helmet-grid' },
-  { key: 'GOLF_BAG', label: 'Golf Bag', symbolId: 'team-icon-golf-bag' },
-  { key: 'WHISTLE_BADGE', label: 'Whistle Badge', symbolId: 'team-icon-whistle-badge' },
-  { key: 'STOPWATCH_BADGE', label: 'Stopwatch Badge', symbolId: 'team-icon-stopwatch-badge' },
-  { key: 'MEGAPHONE', label: 'Megaphone', symbolId: 'team-icon-megaphone' },
-  { key: 'FOAM_FINGER', label: 'Foam Finger', symbolId: 'team-icon-foam-finger' },
-  { key: 'BULL_HEAD', label: 'Bull Head', symbolId: 'team-icon-bull-head' },
-  { key: 'LUCKY_DUCK', label: 'Lucky Duck', symbolId: 'team-icon-lucky-duck' },
-  { key: 'TURBO_TURTLE', label: 'Turbo Turtle', symbolId: 'team-icon-turbo-turtle' },
-  { key: 'FIRE_PIZZA', label: 'Fire Pizza', symbolId: 'team-icon-fire-pizza' },
-  { key: 'BANANA_BAT', label: 'Banana Bat', symbolId: 'team-icon-banana-bat' },
+  { key: 'CAPTAIN_SMILE', symbolId: 'team-icon-captain-smile' },
+  { key: 'CAPTAIN_WINK', symbolId: 'team-icon-captain-wink' },
+  { key: 'CHAMPION_BEARD', symbolId: 'team-icon-champion-beard' },
+  { key: 'MAVERICK_MASK', symbolId: 'team-icon-maverick-mask' },
+  { key: 'STARFACE', symbolId: 'team-icon-starface' },
+  { key: 'HELMET_STRIPE', symbolId: 'team-icon-helmet-stripe' },
+  { key: 'HELMET_BOLT', symbolId: 'team-icon-helmet-bolt' },
+  { key: 'HELMET_HORN', symbolId: 'team-icon-helmet-horn' },
+  { key: 'HELMET_WING', symbolId: 'team-icon-helmet-wing' },
+  { key: 'HELMET_GRID', symbolId: 'team-icon-helmet-grid' },
+  { key: 'GOLF_BAG', symbolId: 'team-icon-golf-bag' },
+  { key: 'WHISTLE_BADGE', symbolId: 'team-icon-whistle-badge' },
+  { key: 'STOPWATCH_BADGE', symbolId: 'team-icon-stopwatch-badge' },
+  { key: 'MEGAPHONE', symbolId: 'team-icon-megaphone' },
+  { key: 'FOAM_FINGER', symbolId: 'team-icon-foam-finger' },
+  { key: 'BULL_HEAD', symbolId: 'team-icon-bull-head' },
+  { key: 'LUCKY_DUCK', symbolId: 'team-icon-lucky-duck' },
+  { key: 'TURBO_TURTLE', symbolId: 'team-icon-turbo-turtle' },
+  { key: 'FIRE_PIZZA', symbolId: 'team-icon-fire-pizza' },
+  { key: 'BANANA_BAT', symbolId: 'team-icon-banana-bat' },
 ] as const;
 
 const TEAM_ICON_THEMES = [
   {
     key: 'SUNSET',
-    label: 'Sunset',
     themeClass: 'team-icon-theme-sunset',
   },
   {
     key: 'FIELD',
-    label: 'Field',
     themeClass: 'team-icon-theme-field',
   },
   {
     key: 'OCEAN',
-    label: 'Ocean',
     themeClass: 'team-icon-theme-ocean',
   },
   {
     key: 'MIDNIGHT',
-    label: 'Midnight',
     themeClass: 'team-icon-theme-midnight',
   },
   {
     key: 'CANDY',
-    label: 'Candy',
     themeClass: 'team-icon-theme-candy',
   },
 ] as const;
@@ -65,7 +61,10 @@ export const TEAM_ICON_OPTIONS: Array<{
 }> = TEAM_ICON_BASES.flatMap((base) =>
   TEAM_ICON_THEMES.map((theme) => ({
     key: TeamIconKeyEnum[`${base.key}_${theme.key}`],
-    label: `${base.label} ${theme.label}`,
+    /** The icon's name, from the display strings when it is read. */
+    get label() {
+      return enumLabel('TeamIconKey', this.key);
+    },
     symbolId: base.symbolId,
     themeClass: theme.themeClass,
   })),

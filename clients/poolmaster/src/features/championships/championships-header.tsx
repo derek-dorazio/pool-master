@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { buildLeagueChampionshipsPath, buildLeagueHistoryPath } from '@/features/leagues/league-routing';
 import { PageHeader, PageTabs, YearPicker } from '@/features/shared/ui';
 import { type ChampionshipsYearTab, championshipsYearTabPaths } from './championship-year';
@@ -34,15 +35,15 @@ export function ChampionshipsHeader(props: ChampionshipsHeaderProps) {
   const championships = buildLeagueChampionshipsPath(leagueCode);
   const paths = year === null ? { championship: championships, trophies: championships, race: championships } : championshipsYearTabPaths(leagueCode, year);
   const items = [
-    { label: 'Championship', testId: 'championships-tab-championship', to: paths.championship, isActive: tab === 'championship' },
-    { label: 'Trophy case', testId: 'championships-tab-trophies', to: paths.trophies, isActive: tab === 'trophies' },
-    { label: 'Points race', testId: 'championships-tab-race', to: paths.race, isActive: tab === 'race' },
-    { label: 'All years', testId: 'championships-tab-all-years', to: buildLeagueHistoryPath(leagueCode), isActive: tab === 'allYears' },
+    { label: displayString('page.championships.yearChampionship'), testId: 'championships-tab-championship', to: paths.championship, isActive: tab === 'championship' },
+    { label: displayString('page.championships.historyTrophyCase'), testId: 'championships-tab-trophies', to: paths.trophies, isActive: tab === 'trophies' },
+    { label: displayString('page.championships.championshipsHeaderPointsRace'), testId: 'championships-tab-race', to: paths.race, isActive: tab === 'race' },
+    { label: displayString('page.championships.allYearsAllYears'), testId: 'championships-tab-all-years', to: buildLeagueHistoryPath(leagueCode), isActive: tab === 'allYears' },
   ];
 
   return (
     <PageHeader
-      tabs={<PageTabs aria-label="Championship views" items={items} variant="link" />}
+      tabs={<PageTabs aria-label={displayString('page.championships.championshipsHeaderChampionshipViews')} items={items} variant="link" />}
       tabsEnd={props.season ? (
         <YearPicker onChange={props.season.onChange} openYears={props.season.openYears} testId="championships-year" value={props.year} years={props.season.years} />
       ) : undefined}

@@ -1,4 +1,4 @@
-import { slotLabel } from '@poolmaster/shared/display-strings';
+import { slotLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { ChampionshipCalendarResponse } from '@/lib/api';
 import { type DisplayPreferences, formatDateDisplay } from '@/features/shared/ui';
 import { joinNames } from './cup-view';
@@ -30,12 +30,12 @@ export function openChampionshipYears(calendar: ChampionshipCalendarResponse | u
 
 /** The fact line naming the championship a contest counts toward (#2021): its Season's year, never the clock's. */
 export function describeCountsToward(championshipYear: number): string {
-  return `Counts toward the ${String(championshipYear)} championship`;
+  return displayString('page.championships.yearCountsToward', { year: championshipYear });
 }
 
 /** The year's title: the race while it is open, its championships once the league has closed it. */
 export function championshipsTitle(year: number, isClosed: boolean) {
-  return isClosed ? `${year} Championships` : `${year} Championship Race`;
+  return isClosed ? displayString('page.championships.yearChampionships', { year }) : displayString('page.championships.yearRace', { year });
 }
 
 /** The Championships tabs that read one year, which the season picker moves between years; All years is the fourth. */
@@ -61,11 +61,11 @@ export function describeYearClose(calendar: ChampionshipCalendarResponse | undef
   if (row.closesAfter.length) {
     const slots = row.closesAfter.map((slot) => {
       const date = slot.endsAt ?? slot.startsAt;
-      return date === null ? slotLabel(slot) : `${slotLabel(slot)} (${formatDateDisplay(date, preferences)})`;
+      return date === null ? slotLabel(slot) : displayString('page.championships.yearSlotDate', { slot: slotLabel(slot), date: formatDateDisplay(date, preferences) });
     });
-    return `${year} closes after ${joinNames(slots)}.`;
+    return displayString('page.championships.yearClosesAfter', { year, slots: joinNames(slots) });
   }
   const contests = row.unfinishedContests.map((contest) => contest.name);
   if (!contests.length) return null;
-  return `${year} closes when ${joinNames(contests)} ${contests.length === 1 ? 'goes' : 'go'} final.`;
+  return displayString('page.championships.yearClosesWhen', { year, contests: joinNames(contests), count: contests.length });
 }

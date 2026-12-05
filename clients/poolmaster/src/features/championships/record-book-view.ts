@@ -1,30 +1,25 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { RecordType } from '@poolmaster/shared/domain';
 import type { RecordDto, RecordHolderDto, RecordStandDto } from '@/lib/api';
-import { plural } from '@/lib/plural';
 import { joinNames } from './cup-view';
 
 /**
  * Each record as the record book names it and counts its value. A `Record` over the enum, so a
  * new record without wording fails the typecheck.
  */
-export const RECORD_WORDING: Record<RecordType, { title: string; value: (value: number) => string }> = {
-  [RecordType.MOST_CHAMPIONSHIPS]: { title: 'Most championships', value: (value) => plural(value, 'championship') },
-  [RecordType.BACK_TO_BACK_CHAMPIONS]: { title: 'Most championships in a row', value: (value) => inARow(value, 'year', 'years') },
-  [RecordType.MOST_WINS_IN_A_YEAR]: { title: 'Most wins in a year', value: (value) => plural(value, 'win') },
-  [RecordType.MOST_WINS_ALL_TIME]: { title: 'Most wins', value: (value) => plural(value, 'win') },
-  [RecordType.LONGEST_PODIUM_RUN]: { title: 'Longest podium run', value: (value) => inARow(value, 'podium', 'podiums') },
-  [RecordType.BIGGEST_FIELD_WON]: { title: 'Biggest field won', value: (value) => plural(value, 'entry', 'entries') },
-  [RecordType.REPEAT_WINNER]: { title: 'Most repeat wins', value: (value) => inARow(value, 'year', 'years') },
-  [RecordType.MOST_RUNNER_UPS]: { title: 'Most runner-ups', value: (value) => plural(value, '2nd place') },
-  [RecordType.MOST_FOURTHS]: { title: 'Most 4th places', value: (value) => plural(value, '4th place') },
-  [RecordType.MOST_LAST_PLACES]: { title: 'Most last places', value: (value) => plural(value, 'last place') },
-  [RecordType.LONGEST_DROUGHT]: { title: 'Longest drought', value: (value) => `${plural(value, 'contest')} without a win` },
+const RECORD_WORDING: Record<RecordType, { value: (value: number) => string }> = {
+  [RecordType.MOST_CHAMPIONSHIPS]: { value: (count) => displayString('page.championships.recordChampionships', { count }) },
+  [RecordType.BACK_TO_BACK_CHAMPIONS]: { value: (count) => displayString('page.championships.recordYearsInARow', { count }) },
+  [RecordType.MOST_WINS_IN_A_YEAR]: { value: (count) => displayString('page.championships.recordWins', { count }) },
+  [RecordType.MOST_WINS_ALL_TIME]: { value: (count) => displayString('page.championships.recordWins', { count }) },
+  [RecordType.LONGEST_PODIUM_RUN]: { value: (count) => displayString('page.championships.recordPodiumsInARow', { count }) },
+  [RecordType.BIGGEST_FIELD_WON]: { value: (count) => displayString('page.championships.recordEntries', { count }) },
+  [RecordType.REPEAT_WINNER]: { value: (count) => displayString('page.championships.recordYearsInARow', { count }) },
+  [RecordType.MOST_RUNNER_UPS]: { value: (count) => displayString('page.championships.recordSeconds', { count }) },
+  [RecordType.MOST_FOURTHS]: { value: (count) => displayString('page.championships.recordFourths', { count }) },
+  [RecordType.MOST_LAST_PLACES]: { value: (count) => displayString('page.championships.recordLasts', { count }) },
+  [RecordType.LONGEST_DROUGHT]: { value: (count) => displayString('page.championships.recordDrought', { count }) },
 };
-
-/** A run's length: "3 podiums in a row", but just "1 podium", since one alone is no run. */
-function inARow(count: number, one: string, many: string): string {
-  return count === 1 ? `1 ${one}` : `${count} ${many} in a row`;
-}
 
 /** A holder as a record names it: "Eagles", "Eagles (2025)", "Eagles, Masters Pick 6 (2025)". */
 export function describeRecordHolder(holder: RecordHolderDto): string {
