@@ -401,6 +401,14 @@ Rules:
   cover what the memo does not, such as an event's matches, tiers and field, and keep the
   event and sport league reads to one per loop where no memo scope is open, as in an ingestion
   sync that runs in `outsideReadMemo`.
+- Each relation a read includes loads with its own statement by default (`relationLoadStrategy:
+  'query'`). A read opts into one joined statement with `relationLoadStrategy: 'join'` where its
+  includes fan out to many small one-to-one tables, as a contest configuration's or template's
+  rules and scoring settings do (#2544). Turning on Prisma's `relationJoins` preview makes `join`
+  Prisma's default for every read, so every client the app or its tests build goes through
+  `separateRelationLoads` (`packages/core-api/src/core/relation-load-strategy.ts`), which keeps
+  `query` the default. A read that opts in re-pins its statement counts and gets its joined SQL
+  planned by the integration run's index check, like any other statement.
 
 ---
 
