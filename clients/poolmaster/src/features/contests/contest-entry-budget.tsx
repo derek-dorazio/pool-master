@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { formatDollars, type Sport, type SportNoun } from '@poolmaster/shared/domain';
 import { useState } from 'react';
 import type { SelectionStateResponse } from '@/lib/api';
@@ -25,10 +26,6 @@ import type { SelectionGroup, SelectionParticipant } from './contest-entry-selec
 
 type BudgetLineupSummary = NonNullable<SelectionStateResponse['lineupSummary']>;
 
-function pluralizePlaces(count: number) {
-  return `${count} ${count === 1 ? 'place' : 'places'}`;
-}
-
 /**
  * The spend against the cap, kept in view while the list scrolls: spent of cap, what is left,
  * and what that leaves per open place. Over the cap it turns red and says what to do; when the
@@ -46,7 +43,7 @@ export function BudgetSpendBar({ noun, summary }: { noun: SportNoun; summary: Bu
       padding="sm"
     >
       <ProgressIndicator
-        label={`Spent ${formatDollars(spent)} of ${formatDollars(salaryCap)}`}
+        label={displayString('page.contests.budgetSpentOfCap', { spent: formatDollars(spent), cap: formatDollars(salaryCap) })}
         max={salaryCap}
         tone={isOverBudget ? 'danger' : 'default'}
         value={spent}
@@ -56,26 +53,28 @@ export function BudgetSpendBar({ noun, summary }: { noun: SportNoun; summary: Bu
           className={isOverBudget ? 'font-semibold text-destructive' : 'font-semibold text-foreground'}
           data-testid="contest-entry-budget-remaining"
         >
-          {isOverBudget ? `${formatDollars(-remaining)} over the cap` : `${formatDollars(remaining)} left`}
+          {isOverBudget
+            ? displayString('page.contests.budgetOverCap', { amount: formatDollars(-remaining) })
+            : displayString('page.contests.budgetLeft', { amount: formatDollars(remaining) })}
         </span>
         <span className="text-muted-foreground">
-          {openSlots === 0 ? 'Every place filled' : `${pluralizePlaces(openSlots)} to fill`}
+          {openSlots === 0 ? displayString('page.contests.budgetEveryPlaceFilled') : displayString('page.contests.budgetPlacesToFill', { count: openSlots })}
         </span>
         {perOpenPlace !== null ? (
           <span className="text-muted-foreground" data-testid="contest-entry-budget-per-place">
-            {`About ${formatDollars(Math.floor(perOpenPlace))} per place`}
+            {displayString('page.contests.budgetAboutPerPlace', { amount: formatDollars(Math.floor(perOpenPlace)) })}
           </span>
         ) : null}
       </div>
       {isOverBudget ? (
         <InlineError testId="contest-entry-over-budget">
-          Your {noun.many} cost more than the salary cap. Tap a picked {noun.one} to remove them.
+          {displayString('page.contests.budgetOverCapHelp', { participants: noun.many, participant: noun.one })}
         </InlineError>
       ) : cannotFill ? (
         <p className="text-sm text-muted-foreground" data-testid="contest-entry-budget-unfillable">
           {cheapestFill === null
-            ? `There aren't enough ${noun.many} left to fill your ${pluralizePlaces(openSlots)}.`
-            : `The cheapest ${noun.many} left for your ${pluralizePlaces(openSlots)} cost ${formatDollars(cheapestFill)}, more than you have left.`}
+            ? displayString('page.contests.budgetNotEnoughLeft', { participants: noun.many, count: openSlots })
+            : displayString('page.contests.budgetCheapestLeft', { participants: noun.many, count: openSlots, amount: formatDollars(cheapestFill) })}
         </p>
       ) : null}
     </Tile>
@@ -106,15 +105,15 @@ function BudgetParticipantRow({
     || !canSelect
     || (!isSelected && (!participant.isAvailable || !hasPrice || isRosterFull));
 
-  let actionLabel = `Add ${noun.one}`;
+  let actionLabel = displayString('page.contests.budgetAddParticipant', { participant: noun.one });
   if (isSelected) {
-    actionLabel = 'Picked';
+    actionLabel = displayString('page.contests.budgetPicked');
   } else if (!participant.isAvailable) {
     actionLabel = unavailableParticipantLabel(participant, sport);
   } else if (!hasPrice) {
-    actionLabel = 'No price';
+    actionLabel = displayString('page.contests.budgetNoPrice');
   } else if (isRosterFull) {
-    actionLabel = 'Roster full';
+    actionLabel = displayString('page.contests.budgetRosterFull');
   }
 
   return (
@@ -177,13 +176,13 @@ export function BudgetLineupBuilder({
       {summary ? <BudgetSpendBar noun={noun} summary={summary} /> : null}
       <div>
         <Heading level={4} variant="subtitle">
-          {`Your ${noun.many} (${picked.length}/${group.picksFromGroup})`}
+          {displayString('page.contests.budgetYourPicksCount', { participants: noun.many, picked: picked.length, total: group.picksFromGroup })}
         </Heading>
         {picked.length ? (
           <div className="mt-2 flex flex-wrap gap-2">
             {picked.map((participant) => (
               <Button
-                aria-label={`Remove ${participant.participantName}`}
+                aria-label={displayString('page.contests.budgetRemoveName', { name: participant.participantName })}
                 data-testid={`contest-entry-selected-${participant.sportEventParticipantId}`}
                 disabled={isBusy || !canSelect}
                 key={participant.sportEventParticipantId}
@@ -197,15 +196,15 @@ export function BudgetLineupBuilder({
           </div>
         ) : (
           <p className="mt-1 text-sm text-muted-foreground">
-            {`Pick ${group.picksFromGroup} ${noun.many} whose prices fit under the cap.`}
+            {displayString('page.contests.budgetPickUnderCap', { n: group.picksFromGroup, participants: noun.many })}
           </p>
         )}
       </div>
-      <FormField label={`Find a ${noun.one}`}>
+      <FormField label={displayString('page.contests.budgetFindParticipant', { participant: noun.one })}>
         <Input
           data-testid="contest-entry-budget-search"
           onChange={(event) => setSearch(event.target.value)}
-          placeholder="Search by name"
+          placeholder={displayString('page.contests.budgetSearchByName')}
           type="search"
           value={search}
         />
@@ -223,7 +222,7 @@ export function BudgetLineupBuilder({
             sport={sport}
           />
         ))}
-        {!listed.length ? <Notice>{`No ${noun.one} matches “${search.trim()}”.`}</Notice> : null}
+        {!listed.length ? <Notice>{displayString('page.contests.budgetNoMatch', { participant: noun.one, search: search.trim() })}</Notice> : null}
       </div>
     </div>
   );
@@ -245,8 +244,8 @@ export function LockedBudgetLineup({
     <SectionCard
       headingLevel={4}
       testId="contest-entry-budget-locked"
-      title={`Your ${noun.many}`}
-      trailing={<StatusBadge tone="locked">Locked</StatusBadge>}
+      title={displayString('page.contests.budgetYourPicks', { participants: noun.many })}
+      trailing={<StatusBadge tone="locked">{displayString('page.contests.budgetLocked')}</StatusBadge>}
     >
       {picked.length ? (
         <SectionRows>
@@ -260,12 +259,12 @@ export function LockedBudgetLineup({
           ))}
         </SectionRows>
       ) : (
-        <SectionEmpty>{`No ${noun.one} was saved on this entry.`}</SectionEmpty>
+        <SectionEmpty>{displayString('page.contests.budgetNoneSaved', { participant: noun.one })}</SectionEmpty>
       )}
       {summary ? (
         <SectionBody>
           <SectionNote testId="contest-entry-budget-locked-spend">
-            {`Spent ${formatDollars(summary.spent)} of the ${formatDollars(summary.salaryCap)} salary cap.`}
+            {displayString('page.contests.budgetSpentOfSalaryCap', { spent: formatDollars(summary.spent), cap: formatDollars(summary.salaryCap) })}
           </SectionNote>
         </SectionBody>
       ) : null}

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Button, FormField, Input, Notice } from '@/features/shared/ui';
 
 /** The longest entry name the server takes. */
@@ -34,7 +35,7 @@ export function EntryNameField({
   const isSaving = save?.isSaving ?? false;
   return (
     <div className="space-y-3">
-      <FormField label="Entry name">
+      <FormField label={displayString('page.contests.nameLabel')}>
         <Input
           data-testid={testId}
           disabled={disabled || isSaving}
@@ -51,10 +52,10 @@ export function EntryNameField({
             isLoading={isSaving}
             onClick={() => save.onSave(value.trim())}
           >
-            {isSaving ? 'Saving...' : 'Save name'}
+            {isSaving ? displayString('page.contests.nameSaving') : displayString('page.contests.nameSave')}
           </Button>
           <Button data-testid={save.cancelTestId} disabled={isSaving} onClick={save.onCancel} variant="secondary">
-            Cancel
+            {displayString('page.contests.nameCancel')}
           </Button>
         </div>
       ) : null}

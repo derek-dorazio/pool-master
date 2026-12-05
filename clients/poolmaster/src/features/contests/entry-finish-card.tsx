@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useRef, type ReactNode } from 'react';
 import { Button, Notice, SectionCard, StickyActionBar, Text } from '@/features/shared/ui';
 import { EntryNameField } from './entry-name-field';
@@ -26,8 +27,8 @@ export function EntryFinishCard({
   name,
   status,
   statusTestId,
+  nameOnly = false,
   testId,
-  title,
 }: {
   /** The card's button, or null when there is nothing to save or submit now. */
   action: EntryFinishAction | null;
@@ -42,10 +43,12 @@ export function EntryFinishCard({
   status: ReactNode;
   statusTestId?: string;
   testId: string;
-  title: 'Entry name' | 'Name and submit';
+  /** A type with nothing to submit (a random draw): the card is titled Entry name and only names the entry. */
+  nameOnly?: boolean;
 }) {
   const card = useRef<HTMLDivElement>(null);
-  const label = action?.isBusy ? 'Saving...' : action?.label;
+  const label = action?.isBusy ? displayString('page.contests.finishSaving') : action?.label;
+  const title = nameOnly ? displayString('page.contests.finishEntryName') : displayString('page.contests.finishNameAndSubmit');
   return (
     <div ref={card}>
       <SectionCard headingLevel={3} padded testId={testId} title={title}>

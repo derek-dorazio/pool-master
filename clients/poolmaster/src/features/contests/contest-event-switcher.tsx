@@ -1,4 +1,4 @@
-import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, slotLabel, displayString } from '@poolmaster/shared/display-strings';
 import { FormField, formatDateDisplay, Select, useDisplayPreferences } from '@/features/shared/ui';
 import type { ContestCoveredSlot, ContestEvent } from './contest-events';
 
@@ -10,7 +10,7 @@ import type { ContestCoveredSlot, ContestEvent } from './contest-events';
 export function ContestEventSwitcher({
   describe,
   events,
-  label = 'Event',
+  label = displayString('page.contests.switcherEvent'),
   onChange,
   testId,
   value,

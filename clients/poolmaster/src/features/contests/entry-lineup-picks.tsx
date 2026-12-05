@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { formatDollars, type SportNoun } from '@poolmaster/shared/domain';
 import type { ContestEntryParticipantDetailDto } from '@/lib/api';
 import { Text } from '@/features/shared/ui';
@@ -10,9 +11,9 @@ const GRID_COLUMNS = 'minmax(6rem,1fr) minmax(48px,auto)';
 function valueHeading(values: LineupPickValues | undefined) {
   switch (values?.kind) {
     case 'tier':
-      return 'Tier';
+      return displayString('page.contests.lineupTier');
     case 'price':
-      return 'Price';
+      return displayString('page.contests.lineupPrice');
     case 'none':
     case undefined:
       return null;
@@ -65,7 +66,7 @@ export function EntryLineupPicks({
   values: LineupPickValues | undefined;
 }) {
   if (picks.length === 0) {
-    return <Text as="p" className="px-4 py-3" tone="muted" variant="meta">No picks yet.</Text>;
+    return <Text as="p" className="px-4 py-3" tone="muted" variant="meta">{displayString('page.contests.lineupNoPicks')}</Text>;
   }
   const heading = valueHeading(values);
   return (

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { LucideIcon } from 'lucide-react';
 import { z } from 'zod';
 import type { ContestConfigTemplateDto, SportEventDto } from '@/lib/api';
@@ -27,35 +28,35 @@ export type CreatableContestType = Extract<CreateContestRequest['contestType'], 
 export const FORMAT_CHOICES: Record<CreatableContestType, { describe: (participant: SportNoun) => string; icon: LucideIcon }> = {
   [ContestType.TIERED]: {
     icon: CONTEST_TYPE_ICONS.TIERED,
-    describe: ({ many }) => `Pick ${many} from each of the event's tiers, so the favorites are spread across every entry.`,
+    describe: ({ many }) => displayString('page.contests.formatTiered', { participants: many }),
   },
   [ContestType.BUDGET_PICK]: {
     icon: CONTEST_TYPE_ICONS.BUDGET_PICK,
-    describe: ({ one }) => `Every ${one} has a price. Pick a roster whose prices fit under the salary cap.`,
+    describe: ({ one }) => displayString('page.contests.formatBudget', { participant: one }),
   },
   [ContestType.RANDOM_DRAW]: {
     icon: CONTEST_TYPE_ICONS.RANDOM_DRAW,
-    describe: ({ many }) => `A sweepstake: nobody picks. Once entries are in, you run the draw and each entry is dealt ${many} at random.`,
+    describe: ({ many }) => displayString('page.contests.formatDraw', { participants: many }),
   },
   [ContestType.PICK_EM]: {
     icon: CONTEST_TYPE_ICONS.PICK_EM,
-    describe: () => 'Pick the winner of every game, week by week, straight up or ranked by confidence. Add the season\'s other weeks once the contest is created.',
+    describe: () => displayString('page.contests.formatPickEm'),
   },
   [ContestType.BRACKET]: {
     icon: CONTEST_TYPE_ICONS.BRACKET,
-    describe: () => 'Pick the winner of every game, all the way to the final: the whole bracket before it starts, or a second-chance bracket from a later round.',
+    describe: () => displayString('page.contests.formatBracket'),
   },
   [ContestType.SURVIVOR]: {
     icon: CONTEST_TYPE_ICONS.SURVIVOR,
-    describe: () => 'Pick one team to win each week, never the same team twice. A loss puts the entry out; the last ones standing win. Add the season\'s other weeks once the contest is created.',
+    describe: () => displayString('page.contests.formatSurvivor'),
   },
   [ContestType.CLUTCH_CARD]: {
     icon: CONTEST_TYPE_ICONS.CLUTCH_CARD,
-    describe: () => 'Pick one star from each tier. Each star scores from their real box score, and the card with the most points wins.',
+    describe: () => displayString('page.contests.formatClutchCard'),
   },
   [ContestType.SQUARES]: {
     icon: CONTEST_TYPE_ICONS.SQUARES,
-    describe: () => 'A 10x10 grid on one game. Members claim boxes, the numbers are drawn when the grid fills or 5 minutes before kickoff, and the box matching each team\'s last digit wins each quarter and the final score.',
+    describe: () => displayString('page.contests.formatSquares'),
   },
 };
 
@@ -96,12 +97,12 @@ export function isCreatableContestType(contestType: ContestType): contestType is
 export const createContestFormSchema = z.object({
   ...CONTEST_RULES_FORM_SHAPE,
   ...SCORING_SETTINGS_FORM_SHAPE,
-  contestName: z.string().trim().min(1, 'Contest name is required.'),
+  contestName: z.string().trim().min(1, { error: () => displayString('page.contests.createNameRequired') }),
   selectedTemplateId: z.string(),
   contestType: z.enum(creatableContestTypes),
   /** The sport the commissioner chose; null until they choose one, when the first sport on offer stands. */
   sport: z.enum(Sport).nullable(),
-  sportEventId: z.string().min(1, 'Choose an event for the contest.'),
+  sportEventId: z.string().min(1, { error: () => displayString('page.contests.createChooseEvent') }),
   /** The game a squares contest is played on (#711); empty for every other format. */
   sportEventRoundMatchGameId: z.string(),
   /** The Season slot the chosen offering starts at (#2020), when its setup can start at more than one; empty for the first. */

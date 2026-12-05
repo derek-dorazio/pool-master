@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { SportEventDto } from '@/lib/api';
 import { ErrorState, FormField, LoadingState, Notice, Select, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { formatSquaresGameTeams } from './squares-board';
@@ -21,27 +22,27 @@ export function SquaresGamePicker({
   const nameOfRound = rounds.nameOfRound;
   // The games wait for their round names, so a game never shows as "Round N" first (#2200).
   if (choices.isLoading || rounds.isLoading) {
-    return <LoadingState body="Loading games..." testId="contest-squares-games-loading" />;
+    return <LoadingState body={displayString('page.contests.squaresGamesLoading')} testId="contest-squares-games-loading" />;
   }
   if (choices.isError) {
-    return <ErrorState body="We couldn't load this event's games." onRetry={choices.retry} testId="contest-squares-games-error" />;
+    return <ErrorState body={displayString('page.contests.squaresGamesFailed')} onRetry={choices.retry} testId="contest-squares-games-error" />;
   }
   if (!choices.games.length) {
     return (
       <Notice data-testid="contest-squares-no-games">
-        Every game of this event has kicked off. Choose another event for a squares contest.
+        {displayString('page.contests.squaresNoGames')}
       </Notice>
     );
   }
   return (
-    <FormField helperText="Boxes can be claimed until this game kicks off." label="Game">
+    <FormField helperText={displayString('page.contests.squaresGameHelp')} label={displayString('page.contests.squaresGame')}>
       <Select data-testid="contest-squares-game" onChange={(changeEvent) => onChange(changeEvent.target.value)} value={value}>
         {choices.games.map((choice) => (
           <option key={choice.sportEventRoundMatchGameId} value={choice.sportEventRoundMatchGameId}>
             {[
               nameOfRound(choice.match.roundNumber),
               formatSquaresGameTeams(choice.match, choices.namesById),
-              formatDateTimeDisplay(choice.scheduledDate, displayPreferences, 'Kickoff to be announced'),
+              formatDateTimeDisplay(choice.scheduledDate, displayPreferences, displayString('page.contests.squaresKickoffTba')),
             ].join(' · ')}
           </option>
         ))}

@@ -40,7 +40,7 @@ describe('EntryFinishCard', () => {
     const onChange = vi.fn();
     const submit = action();
     render(
-      <EntryFinishCard action={submit} name={name({ onChange })} status="Submit by Thu 8:15 PM" statusTestId="status" testId="card" title="Name and submit">
+      <EntryFinishCard action={submit} name={name({ onChange })} status="Submit by Thu 8:15 PM" statusTestId="status" testId="card">
         <p>Tiebreaker field</p>
       </EntryFinishCard>,
     );
@@ -56,7 +56,7 @@ describe('EntryFinishCard', () => {
   });
 
   it('shows no button once there is nothing to save or submit, and leaves the name off when it cannot change', () => {
-    render(<EntryFinishCard action={null} name={null} status="✓ Submitted · change until kickoff" statusTestId="status" testId="card" title="Name and submit" />);
+    render(<EntryFinishCard action={null} name={null} status="✓ Submitted · change until kickoff" statusTestId="status" testId="card" />);
 
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByTestId('name')).not.toBeInTheDocument();
@@ -64,7 +64,7 @@ describe('EntryFinishCard', () => {
   });
 
   it('keeps the button closed while it is disabled and reads Saving while it runs, and shows why the last try was refused', () => {
-    render(<EntryFinishCard action={action({ disabled: true, isBusy: true })} error="That game has started." errorTestId="error" name={name()} status="" testId="card" title="Entry name" />);
+    render(<EntryFinishCard action={action({ disabled: true, isBusy: true })} error="That game has started." errorTestId="error" name={name()} status="" testId="card" nameOnly />);
 
     expect(screen.getByRole('heading', { name: 'Entry name' })).toBeInTheDocument();
     expect(screen.getByTestId('submit')).toBeDisabled();
@@ -75,7 +75,7 @@ describe('EntryFinishCard', () => {
   it('keeps the status and button in a bar at the bottom of a phone while the card is out of view, and drops it once the card scrolls in', () => {
     const scroll = stubIntersectionObserver();
     const submit = action();
-    render(<EntryFinishCard action={submit} name={null} status="3 still to pick" testId="card" title="Name and submit" />);
+    render(<EntryFinishCard action={submit} name={null} status="3 still to pick" testId="card" />);
 
     scroll(false);
     expect(screen.getByTestId('card-sticky')).toHaveClass('fixed', 'bottom-0', 'md:hidden');
@@ -89,7 +89,7 @@ describe('EntryFinishCard', () => {
 
   it('shows no phone bar with no button', () => {
     const scroll = stubIntersectionObserver();
-    render(<EntryFinishCard action={null} name={name()} status="Nothing to submit: the draw picks for you" testId="card" title="Entry name" />);
+    render(<EntryFinishCard action={null} name={name()} status="Nothing to submit: the draw picks for you" testId="card" nameOnly />);
 
     scroll(false);
     expect(screen.queryByTestId('card-sticky')).not.toBeInTheDocument();

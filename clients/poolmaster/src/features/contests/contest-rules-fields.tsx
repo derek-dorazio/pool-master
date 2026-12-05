@@ -20,7 +20,7 @@ import {
   type ContestRulesBounds,
   type ContestRulesValues,
   type EditableContestType,
-  CLUTCH_CARD_PICK,
+  clutchCardPick,
 } from './contest-rules-form';
 
 function TieredRulesInputs({
@@ -43,9 +43,9 @@ function TieredRulesInputs({
     <div className="grid gap-4 md:grid-cols-2">
       <FormField
         helperText={tierCount > 0
-          ? `${tierCount} tiers × ${values.picksPerTier || '?'} = ${rosterSize ?? '—'} ${participant.many} per entry`
-          : 'The event has no tiers yet.'}
-        label="Picks per tier"
+          ? displayString('page.contests.rulesTierMath', { tiers: tierCount, perTier: values.picksPerTier || '?', roster: rosterSize ?? '—', participants: participant.many })
+          : displayString('page.contests.rulesNoTiers')}
+        label={displayString('page.contests.rulesPicksPerTier')}
       >
         <Input
           data-testid="contest-tiered-picks-per-tier"
@@ -61,8 +61,8 @@ function TieredRulesInputs({
         />
       </FormField>
       <FormField
-        helperText={rosterSize !== null ? `Best ${values.countedScores || '?'} of ${rosterSize}` : undefined}
-        label="Scores that count"
+        helperText={rosterSize !== null ? displayString('page.contests.rulesBestOf', { counted: values.countedScores || '?', total: rosterSize }) : undefined}
+        label={displayString('page.contests.rulesScoresThatCount')}
       >
         <Input
           data-testid="contest-tiered-counted-scores"
@@ -104,8 +104,8 @@ function BudgetRulesInputs({
           />
         </FormField>
         <FormField
-          helperText={`Best ${values.countedScores || '?'} of ${values.rosterSize || '?'}`}
-          label="Scores that count"
+          helperText={displayString('page.contests.rulesBestOf', { counted: values.countedScores || '?', total: values.rosterSize || '?' })}
+          label={displayString('page.contests.rulesScoresThatCount')}
         >
           <Input
             data-testid="contest-budget-counted-scores"
@@ -118,12 +118,12 @@ function BudgetRulesInputs({
       </div>
       <Text as="div" className="rounded-xl bg-muted/40 px-4 py-3" data-testid="contest-budget-salary-cap">
         <Text size="inherit" weight="semibold">
-          {salaryCap === null ? 'Salary cap not set' : `${formatDollars(salaryCap)} salary cap`}
+          {salaryCap === null ? displayString('page.contests.rulesSalaryCapNotSet') : displayString('page.contests.rulesSalaryCap', { amount: formatDollars(salaryCap) })}
         </Text>
         <Text className="block" variant="caption">
           {salaryCap === null
-            ? `The event’s ${participant.many} have no prices yet.`
-            : 'Set by the event’s prices, the same for every budget contest on it.'}
+            ? displayString('page.contests.rulesNoPrices', { participants: participant.many })
+            : displayString('page.contests.rulesSalaryCapSource')}
         </Text>
       </Text>
     </div>
@@ -148,7 +148,7 @@ function RandomDrawRulesInputs({
   return (
     <div className="grid gap-4 md:grid-cols-2">
       <FormField
-        helperText={`The draw deals each entry this many ${participant.many} at random.`}
+        helperText={displayString('page.contests.rulesDrawDeals', { participants: participant.many })}
         label={perEntryLabel(participant)}
       >
         <Input
@@ -161,8 +161,8 @@ function RandomDrawRulesInputs({
         />
       </FormField>
       <FormField
-        helperText={`Best ${values.countedScores || '?'} of ${values.picksPerEntry || '?'}`}
-        label="Scores that count"
+        helperText={displayString('page.contests.rulesBestOf', { counted: values.countedScores || '?', total: values.picksPerEntry || '?' })}
+        label={displayString('page.contests.rulesScoresThatCount')}
       >
         <Input
           data-testid="contest-draw-counted-scores"
@@ -177,8 +177,6 @@ function RandomDrawRulesInputs({
 }
 
 const PICK_EM_MODES = Object.values(PickEmMode);
-
-const SURVIVOR_REUSE_TEAMS_HINT = 'Each entry starts again once it has picked every team. It matters only when the contest has more weeks than the league has teams.';
 
 /**
  * The pick'em inputs (#716): straight up or ranked by confidence, and on a league whose feed sends
@@ -197,9 +195,9 @@ function PickEmRulesInputs({
   const rankedTopNMax = limits?.rankedTopNMax ?? null;
   return (
     <div className="space-y-4">
-      <FormField helperText={describePickEmMode(values.pickEmMode)} label="Mode">
+      <FormField helperText={describePickEmMode(values.pickEmMode)} label={displayString('page.contests.rulesMode')}>
         <SegmentedControl
-          aria-label="Mode"
+          aria-label={displayString('page.contests.rulesMode')}
           onChange={(value) => {
             const pickEmMode = PICK_EM_MODES.find((mode) => mode === value);
             if (pickEmMode) {
@@ -278,7 +276,7 @@ const RULES_INPUTS: Record<EditableContestType, (props: RulesInputsProps) => Rea
     <TieredRulesInputs choices={bounds.tieredRosterChoices} onChange={onChange} participant={participant} tierCount={tierCount} values={values} />
   ),
   [ContestType.CLUTCH_CARD]: ({ bounds, onChange, tierCount, values }: RulesInputsProps) => (
-    <TieredRulesInputs choices={bounds.tieredRosterChoices} onChange={onChange} participant={CLUTCH_CARD_PICK} tierCount={tierCount} values={values} />
+    <TieredRulesInputs choices={bounds.tieredRosterChoices} onChange={onChange} participant={clutchCardPick()} tierCount={tierCount} values={values} />
   ),
   [ContestType.BUDGET_PICK]: ({ bounds, onChange, participant, salaryCap, values }: RulesInputsProps) => (
     <BudgetRulesInputs limits={bounds.limits} onChange={onChange} participant={participant} salaryCap={salaryCap} values={values} />
@@ -297,9 +295,9 @@ const RULES_INPUTS: Record<EditableContestType, (props: RulesInputsProps) => Rea
     <div className="space-y-4">
       {lives !== null && <Text as="p" data-testid="contest-survivor-rules" variant="meta">{describeSurvivorRules(values.survivorReuseTeams, lives)}</Text>}
       {lives !== null && (
-      <FormField label="Lives">
+      <FormField label={displayString('page.contests.rulesLives')}>
         <SegmentedControl
-          aria-label="Lives"
+          aria-label={displayString('page.contests.rulesLives')}
           onChange={(value) => {
             const survivorLives = choices.find((choice) => String(choice) === value);
             if (survivorLives !== undefined) {
@@ -323,15 +321,15 @@ const RULES_INPUTS: Record<EditableContestType, (props: RulesInputsProps) => Rea
             data-testid="contest-survivor-reuse-teams"
             onChange={(event) => onChange({ survivorReuseTeams: event.target.checked })}
           />
-          <span>Teams can be picked again once every team is used</span>
+          <span>{displayString('page.contests.rulesSurvivorReuse')}</span>
         </label>
-        <Text as="p" id="contest-survivor-reuse-teams-hint" size="inherit" tone="muted">{SURVIVOR_REUSE_TEAMS_HINT}</Text>
+        <Text as="p" id="contest-survivor-reuse-teams-hint" size="inherit" tone="muted">{displayString('page.contests.rulesSurvivorReuseHint')}</Text>
       </Text>
     </div>
     );
   },
   [ContestType.SQUARES]: ({ bounds, onChange, values }: RulesInputsProps) => (
-    <FormField helperText="Boxes nobody claims stay empty, and a quarter won by an empty box has no winner." label="Boxes per entry">
+    <FormField helperText={displayString('page.contests.rulesSquaresEmptyBoxes')} label={displayString('page.contests.rulesBoxesPerEntry')}>
       <Input
         data-testid="contest-squares-boxes-per-entry"
         max={bounds.limits?.maxSquaresPerEntryMax}
@@ -376,10 +374,10 @@ export function ContestRulesFields({
       {RULES_INPUTS[contestType]({ bounds, onChange, participant, salaryCap, tierCount, values })}
       {contestType === ContestType.SQUARES ? (
         // The box limit is per entry, so a squares contest takes one entry per member (#711).
-        <Text as="p" data-testid="contest-squares-one-entry" variant="meta">One entry per member, which holds their boxes.</Text>
+        <Text as="p" data-testid="contest-squares-one-entry" variant="meta">{displayString('page.contests.rulesSquaresOneEntry')}</Text>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
-          <FormField label="Entries per member">
+          <FormField label={displayString('page.contests.rulesEntriesPerMember')}>
             <Input
               data-testid="contest-max-entries"
               disabled={values.unlimitedEntries}
@@ -395,7 +393,7 @@ export function ContestRulesFields({
               data-testid="contest-max-entries-unlimited"
               onChange={(event) => onChange({ unlimitedEntries: event.target.checked })}
             />
-            No limit
+            {displayString('page.contests.rulesNoLimit')}
           </label>
         </div>
       )}

@@ -63,7 +63,7 @@ export const strokePlayUi: ScoringFamilyUi = {
 
     return {
       detailColumns: [
-        { key: 'thru', label: 'Thr', width: 'minmax(40px,0.3fr)' },
+        { key: 'thru', label: displayString('page.contests.strokeThru'), width: 'minmax(40px,0.3fr)' },
         ...roundNumbers.map((roundNumber) => ({
           key: `round-${roundNumber}`,
           label: displayString('word.roundNumber', { n: roundNumber }, undefined, { form: 'short' }),
@@ -74,7 +74,7 @@ export const strokePlayUi: ScoringFamilyUi = {
       footnote: unplayedRoundNumbers.length > 0 && unplayedCell !== null
         ? {
           testId: 'contest-leaderboard-unplayed-note',
-          text: `Rounds in italics were not played (missed cut, withdrawal, or no score) and count as ${unplayedCell} against par.`,
+          text: displayString('page.contests.strokeUnplayedNote', { score: unplayedCell }),
         }
         : null,
       pickDetail(entryId, pick, participant) {
@@ -96,7 +96,7 @@ export const strokePlayUi: ScoringFamilyUi = {
               ...cell,
               text: unplayedCell,
               unplayed: {
-                ariaLabel: `${displayString('word.roundNumber', { n: roundNumber })} not played, counts as ${unplayedCell ?? ''} against par`,
+                ariaLabel: displayString('page.contests.strokeUnplayedRound', { round: displayString('word.roundNumber', { n: roundNumber }), score: unplayedCell ?? '' }),
               },
             };
           }

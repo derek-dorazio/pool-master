@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { FormField, FormSection, Input } from '@/features/shared/ui';
 
 /**
@@ -6,8 +7,8 @@ import { FormField, FormSection, Input } from '@/features/shared/ui';
  */
 export function CreateContestNameSection({ onChange, value }: { onChange: (name: string) => void; value: string }) {
   return (
-    <FormSection help="Filled from the event and format until you change it." step={4} testId="create-contest-name" title="Name">
-      <FormField label="Contest name">
+    <FormSection help={displayString('page.contests.createNameHelp')} step={4} testId="create-contest-name" title={displayString('page.contests.createNameTitle')}>
+      <FormField label={displayString('page.contests.createNameLabel')}>
         <Input data-testid="contest-name" onChange={(event) => onChange(event.target.value)} type="text" value={value} />
       </FormField>
     </FormSection>

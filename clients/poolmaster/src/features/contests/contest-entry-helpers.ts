@@ -1,5 +1,5 @@
 import { ContestStatus, ContestType, formatDollars, type SportNoun } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { ContestDto, SelectionStateResponse } from '@/lib/api';
 import type { StatStripItem } from '@/features/shared/ui';
 import type { SelectionGroup } from './contest-entry-selection';
@@ -11,11 +11,11 @@ import type { SelectionGroup } from './contest-entry-selection';
 export function getContestPhaseLabel(contest: Pick<ContestDto, 'contestType' | 'status'>, entriesOpen: boolean): string {
   if (entriesOpen) {
     return contest.contestType === ContestType.RANDOM_DRAW
-      ? 'Open until the draw'
-      : 'Editable until the event starts';
+      ? displayString('page.contests.phaseOpenUntilDraw')
+      : displayString('page.contests.phaseEditable');
   }
   // Still OPEN past its start means the event has teed off and the In Progress update is late.
-  return contest.status === ContestStatus.OPEN ? 'Entries closed' : enumLabel('ContestStatus', contest.status);
+  return contest.status === ContestStatus.OPEN ? displayString('page.contests.phaseEntriesClosed') : enumLabel('ContestStatus', contest.status);
 }
 
 type GroupProgress = Pick<SelectionGroup, 'picksFromGroup' | 'selectedParticipantIds'>;
@@ -51,17 +51,17 @@ export function rosterProgressItems({
 }): StatStripItem[] {
   const stats = getCompletionStats(selectionGroups);
   const nextGroupId = getNextIncompleteGroupId(selectionGroups);
-  const picked: StatStripItem = { label: 'Picked', value: `${stats.totalSelections} of ${stats.requiredSelections}`, testId: 'contest-entry-picked-count' };
+  const picked: StatStripItem = { label: displayString('page.contests.helperPicked'), value: displayString('page.contests.helperOf', { n: stats.totalSelections, total: stats.requiredSelections }), testId: 'contest-entry-picked-count' };
   if (isBudget) {
     return lineupSummary
-      ? [picked, { label: 'Spent', value: `${formatDollars(lineupSummary.spent)} of ${formatDollars(lineupSummary.salaryCap)}`, testId: 'contest-entry-spent' }]
+      ? [picked, { label: displayString('page.contests.helperSpent'), value: displayString('page.contests.helperOf', { n: formatDollars(lineupSummary.spent), total: formatDollars(lineupSummary.salaryCap) }), testId: 'contest-entry-spent' }]
       : [picked];
   }
   if (!isEditable) {
     return [picked];
   }
   const nextGroup = selectionGroups.find((group) => group.groupId === nextGroupId);
-  return [picked, { label: 'Next', value: nextGroup ? nextGroup.groupName : 'Lineup full', testId: 'contest-entry-next-tier' }];
+  return [picked, { label: displayString('page.contests.helperNext'), value: nextGroup ? nextGroup.groupName : displayString('page.contests.helperLineupFull'), testId: 'contest-entry-next-tier' }];
 }
 
 /** A random draw's progress strip (#1769): when the draw ran, and how many it deals each entry. */
@@ -77,7 +77,7 @@ export function drawProgressItems({
   rosterSize: number;
 }): StatStripItem[] {
   return [
-    { label: 'Draw', value: drawnAt ?? 'Not yet run', testId: 'contest-entry-draw-status' },
+    { label: displayString('page.contests.helperDraw'), value: drawnAt ?? displayString('page.contests.helperNotYetRun'), testId: 'contest-entry-draw-status' },
     { label: `${noun.many.charAt(0).toUpperCase()}${noun.many.slice(1)}`, value: String(rosterSize), testId: 'contest-entry-draw-count' },
   ];
 }

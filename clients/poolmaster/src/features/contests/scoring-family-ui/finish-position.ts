@@ -5,7 +5,7 @@
  * runner has points, and a footnote says the places shown are provisional.
  */
 
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import {
   GameSideStatus,
   type Sport,
@@ -40,12 +40,12 @@ export const finishPositionUi: ScoringFamilyUi = {
     const provisional = response.participants.some((participant) => participant.race !== null && !participant.race.isOfficial);
     return {
       detailColumns: [
-        { key: 'finish', label: 'Finish', testId: 'contest-leaderboard-finish-header', width: 'minmax(56px,0.4fr)' },
+        { key: 'finish', label: displayString('page.contests.finishColumn'), testId: 'contest-leaderboard-finish-header', width: 'minmax(56px,0.4fr)' },
       ],
       footnote: provisional
         ? {
           testId: 'contest-leaderboard-provisional-note',
-          text: `The finishing places shown are provisional: points count once the ${sportVocabulary(sport).round.one} result is official.`,
+          text: displayString('page.contests.finishProvisional', { round: sportVocabulary(sport).round.one }),
         }
         : null,
       pickDetail(entryId, pick, participant) {

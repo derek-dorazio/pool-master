@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useRef, useState, type ReactNode } from 'react';
 import { Button, PageTabs, Tabs, TabsContent, Text, WIDE_SCREEN_QUERY, useMediaQuery } from '@/features/shared/ui';
@@ -83,7 +84,7 @@ function PhoneRegion({ group, picking }: { group: BracketGroup; picking: Bracket
   const move = (step: number) => setStart((current) => Math.min(Math.max(current + step, 0), lastStart));
   return (
     <div className="flex flex-col gap-2">
-      <nav aria-label={`${group.label} rounds`} className="flex items-center gap-2" data-testid="bracket-round-nav">
+      <nav aria-label={displayString('page.contests.viewRounds', { group: group.label })} className="flex items-center gap-2" data-testid="bracket-round-nav">
         {before ? (
           <Button className="shrink-0" data-testid="bracket-round-nav-back" onClick={() => move(-1)} size="xs" type="button" variant="link">
             <ChevronLeft aria-hidden size={14} />
@@ -93,7 +94,7 @@ function PhoneRegion({ group, picking }: { group: BracketGroup; picking: Bracket
         {shown.map((round) => (
           <Text data-testid="bracket-round-nav-shown" key={round.roundNumber} variant="label">{round.label}</Text>
         ))}
-        {showsWinner ? <Text variant="label">Winner</Text> : null}
+        {showsWinner ? <Text variant="label">{displayString('page.contests.viewWinner')}</Text> : null}
         {after ? (
           <Button className="ml-auto shrink-0" data-testid="bracket-round-nav-next" onClick={() => move(1)} size="xs" type="button" variant="link">
             {after.label}
@@ -154,7 +155,7 @@ function PhoneBracket({ drawing, isOwnEntry, picking, tiebreaker }: BracketViewP
   ];
   return (
     <Tabs className="flex flex-col gap-3" data-layout="phone" data-testid="bracket-board" defaultValue="region-0">
-      <PageTabs aria-label="Bracket regions" items={tabs} variant="state" />
+      <PageTabs aria-label={displayString('page.contests.viewRegions')} items={tabs} variant="state" />
       {drawing.regions.map((group, index) => (
         <TabsContent key={group.label} value={`region-${index}`}>
           <PhoneRegion group={group} picking={picking} />

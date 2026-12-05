@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import {
   ContestEntryStatus,
   ContestFormat,
@@ -79,18 +80,18 @@ function opensToPicks(contest: Pick<ContestDto, 'contestFormat' | 'contestType'>
  */
 function describeOwnEntry(entry: ContestEntryDto, currentSlot: ContestCoveredSlot | null, spend: ReturnType<typeof lineupSpend>) {
   const status = entrySlotStatus(entry, currentSlot) === ContestEntryStatus.SUBMITTED
-    ? 'Submitted'
-    : `Draft · ${formatPickCount(entry.picksCount)}`;
+    ? displayString('page.contests.listSubmitted')
+    : displayString('page.contests.listDraftPicks', { picks: formatPickCount(entry.picksCount) });
   if (!spend) {
     return status;
   }
   return spend.salaryCap === null
-    ? `${status} · ${formatDollars(spend.spent)}`
-    : `${status} · ${formatDollars(spend.spent)} of ${formatDollars(spend.salaryCap)}`;
+    ? displayString('page.contests.listStatusSpent', { status, spent: formatDollars(spend.spent) })
+    : displayString('page.contests.listStatusSpentOfCap', { status, spent: formatDollars(spend.spent), cap: formatDollars(spend.salaryCap) });
 }
 
 function formatPickCount(count: number) {
-  return count === 1 ? '1 pick' : `${String(count)} picks`;
+  return displayString('page.contests.listPicks', { count });
 }
 
 /** The entry's picks in the event the page shows: a multi-event contest's entry holds each event's. */
@@ -141,14 +142,14 @@ function EntryRow({
           <span className="flex items-center">
             {editsFromIcon ? (
               <Button
-                aria-label={`Edit bracket: ${entry.name}`}
+                aria-label={displayString('page.contests.listEditBracketOf', { name: entry.name })}
                 asChild
                 className="-my-2 mr-1"
                 data-testid={`contest-board-edit-entry-${entry.id}`}
                 size="xs"
                 variant="icon"
               >
-                <Link title="Edit bracket" to={entryPath}>
+                <Link title={displayString('page.contests.listEditBracket')} to={entryPath}>
                   <BracketIcon aria-hidden size={16} />
                 </Link>
               </Button>
@@ -174,13 +175,13 @@ function EntryRow({
       </span>
       {isMine && canEdit && !editsFromIcon ? (
         <Button
-          aria-label={`Edit ${entry.name}`}
+          aria-label={displayString('page.contests.listEditEntryOf', { name: entry.name })}
           asChild
           data-testid={`contest-board-edit-entry-${entry.id}`}
           size="icon"
           variant="icon"
         >
-          <Link title="Edit picks and name" to={entryPath}>
+          <Link title={displayString('page.contests.listEditPicksAndName')} to={entryPath}>
             <Pencil aria-hidden size={16} />
           </Link>
         </Button>
@@ -200,7 +201,7 @@ function EntryRow({
       {isMine && opensToPicks(contest) ? (
         <ExpandableRow
           isOpen={isOpen}
-          label={`Picks for ${entry.name}`}
+          label={displayString('page.contests.listPicksFor', { name: entry.name })}
           look="bar"
           onToggle={onToggle}
           rowTestId={`contest-board-entry-bar-${entry.id}`}
@@ -243,16 +244,16 @@ function NoEntriesYet({
       action={closesAt ? (
         <div className="flex flex-col items-start gap-3">
           <div className="space-y-1">
-            <Countdown label="Entries close in" now={now} testId="contest-board-countdown" until={closesAt} />
-            <Text tone="muted" variant="caption">until entries close</Text>
+            <Countdown label={displayString('page.contests.listEntriesCloseIn')} now={now} testId="contest-board-countdown" until={closesAt} />
+            <Text tone="muted" variant="caption">{displayString('page.contests.listUntilEntriesClose')}</Text>
           </div>
           {canCreateEntry ? (
-            <StartEntryButton contestId={contestId} label="Make your picks" leagueCode={leagueCode} testId="contest-board-empty-make-picks" />
+            <StartEntryButton contestId={contestId} label={displayString('page.contests.listMakeYourPicks')} leagueCode={leagueCode} testId="contest-board-empty-make-picks" />
           ) : null}
         </div>
       ) : undefined}
       testId="contest-board-no-entries"
-      title="No entries yet"
+      title={displayString('page.contests.listNoEntriesYet')}
     />
   );
 }
@@ -327,18 +328,18 @@ export function ContestEntryListPage() {
   const canManage = viewer.isCommissioner || viewer.isRootAdmin;
   const countFigure = entryCap === null
     ? formatNumber(entryCount, locale)
-    : `${formatNumber(entryCount, locale)} of ${formatPlanLimit(entryCap, locale)}`;
+    : displayString('page.contests.listCountOfCap', { entered: formatNumber(entryCount, locale), cap: formatPlanLimit(entryCap, locale) });
 
   return (
     <ContestPageFrame
       actions={isSetUp && canManage ? (
         <LinkButton data-testid="contest-board-manage" size="sm" to={buildLeagueAdminContestPath(leagueCode, contest.id)}>
-          Manage contest
+          {displayString('page.contests.listManageContest')}
         </LinkButton>
       ) : canCreateEntry ? (
         <StartEntryButton
           contestId={contest.id}
-          label={hasMine ? 'Create another entry' : 'Make your picks'}
+          label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : displayString('page.contests.listMakeYourPicks')}
           leagueCode={leagueCode}
           testId="contest-board-create-entry"
         />
@@ -352,38 +353,38 @@ export function ContestEntryListPage() {
             {formatContestTypeName(contest.contestType)}
             <HelpTip
               className="-my-2"
-              label={`How ${formatContestTypeName(contest.contestType)} works`}
-              learnMore={{ label: 'How to play', to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) }}
+              label={displayString('page.contests.listHowFormatWorks', { format: formatContestTypeName(contest.contestType) })}
+              learnMore={{ label: displayString('page.contests.listHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) }}
               testId="contest-how-to-play"
             >
-              {`How a ${formatContestTypeName(contest.contestType)} contest is played and scored.`}
+              {displayString('page.contests.listHowFormatPlayed', { format: formatContestTypeName(contest.contestType) })}
             </HelpTip>
           </span>
           {schedule ? (
             <span data-testid="contest-page-schedule">
               <span data-testid="contest-page-starts">
-                Starts <DateDisplay tone="inherit" value={schedule.startsAt} />
+                {displayString('page.contests.listStarts')} <DateDisplay tone="inherit" value={schedule.startsAt} />
               </span>
               {schedule.endsAt ? (
                 <span data-testid="contest-page-ends">
-                  {' · '}Ends <DateDisplay tone="inherit" value={schedule.endsAt} />
+                  {' · '}{displayString('page.contests.listEnds')} <DateDisplay tone="inherit" value={schedule.endsAt} />
                 </span>
               ) : null}
             </span>
           ) : null}
           {/* Nobody can enter a contest being set up, so it has no count to give. */}
-          {isSetUp ? null : <span data-testid="contest-board-total-count">{`${countFigure} entered`}</span>}
+          {isSetUp ? null : <span data-testid="contest-board-total-count">{displayString('page.contests.listEnteredCount', { entered: countFigure })}</span>}
         </>
       )}
       testId="contest-board"
     >
       {isSetUp ? (
-        <Notice data-testid="contest-draft-note">Only commissioners can see this contest.</Notice>
+        <Notice data-testid="contest-draft-note">{displayString('page.contests.listCommissionersOnly')}</Notice>
       ) : null}
 
       {entriesOpen && isFull ? (
         <Notice data-testid="contest-board-full">
-          {`This contest is full · ${countFigure}`}
+          {displayString('page.contests.listFull', { entered: countFigure })}
           {/* Members never see expansions or prices; its commissioners can expand it. */}
           {viewer.isCommissioner ? (
             <>
@@ -393,7 +394,7 @@ export function ContestEntryListPage() {
                 to={buildLeagueAdminContestPath(leagueCode, contest.id)}
                 variant="link"
               >
-                Expand contest
+                {displayString('page.contests.listExpandContest')}
               </LinkButton>
             </>
           ) : null}
@@ -415,7 +416,7 @@ export function ContestEntryListPage() {
           myEntryIds={contest.myEntryIds ?? []}
         />
       ) : (
-      <SectionCard bare testId="contest-board-entries-section" title="Entries">
+      <SectionCard bare testId="contest-board-entries-section" title={displayString('page.contests.listEntries')}>
         {expandableIds.length > 0 ? (
           <div className="flex justify-end">
             <EntryDetailsToggle
@@ -427,9 +428,9 @@ export function ContestEntryListPage() {
         ) : null}
         <div className="space-y-3" data-testid="contest-board-entries">
           {contestEntriesQuery.isLoading ? (
-            <LoadingState rows={3} body="Loading contest entries..." />
+            <LoadingState rows={3} body={displayString('page.contests.listLoadingEntries')} />
           ) : contestEntriesQuery.isError ? (
-            <ErrorState body="We couldn't load the current contest entries." onRetry={() => void contestEntriesQuery.refetch()} />
+            <ErrorState body={displayString('page.contests.listLoadEntriesFailed')} onRetry={() => void contestEntriesQuery.refetch()} />
           ) : entries.length === 0 ? (
             <NoEntriesYet
               canCreateEntry={canCreateEntry}

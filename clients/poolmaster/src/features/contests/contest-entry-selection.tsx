@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { formatParticipantStatusLabel, type Sport, type SportNoun } from "@poolmaster/shared/domain";
 import { selectionParticipantLabel, unavailableParticipantLabel } from "./contest-sport";
 import { ParticipantLine } from "./participant-line";
@@ -32,30 +33,30 @@ function getSelectedParticipants(group: SelectionGroup) {
 
 function getGroupStatusLabel(group: SelectionGroup) {
   if (group.selectedParticipantIds.length >= group.picksFromGroup) {
-    return "Complete";
+    return displayString('page.contests.tierComplete');
   }
 
   if (group.selectedParticipantIds.length > 0) {
-    return "In progress";
+    return displayString('page.contests.tierInProgress');
   }
 
-  return "Next up";
+  return displayString('page.contests.tierNextUp');
 }
 
 function getParticipantMetaSummary(participant: SelectionParticipant, sport: Sport | null) {
   const parts: string[] = [];
 
   if (participant.orderIndex) {
-    parts.push(`Contest rank #${participant.orderIndex}`);
+    parts.push(displayString('page.contests.tierContestRank', { n: participant.orderIndex }));
   }
   if (participant.ranking !== undefined && participant.ranking !== null) {
-    parts.push(`Ranking #${participant.ranking}`);
+    parts.push(displayString('page.contests.tierRanking', { n: participant.ranking }));
   }
   if (participant.price !== undefined && participant.price !== null) {
-    parts.push(`${participant.price} salary`);
+    parts.push(displayString('page.contests.tierSalary', { price: participant.price }));
   }
   if (participant.status) {
-    parts.push(`Status: ${formatParticipantStatusLabel(participant.status, sport)}`);
+    parts.push(displayString('page.contests.tierStatus', { status: formatParticipantStatusLabel(participant.status, sport) }));
   }
 
   return parts;
@@ -93,15 +94,15 @@ export function SelectionParticipantCard({
     !canSelect ||
     (!participant.isAvailable && !isSelected);
 
-  let actionLabel = `Select ${noun.one}`;
+  let actionLabel = displayString('page.contests.tierSelectParticipant', { participant: noun.one });
   if (isSelected) {
-    actionLabel = "Selected";
+    actionLabel = displayString('page.contests.tierSelected');
   } else if (!participant.isAvailable) {
     actionLabel = unavailableParticipantLabel(participant, sport);
   } else if (canReplace) {
-    actionLabel = "Replace selection";
+    actionLabel = displayString('page.contests.tierReplace');
   } else if (groupIsFull) {
-    actionLabel = "Tier filled";
+    actionLabel = displayString('page.contests.tierFilled');
   }
 
   return (
@@ -130,7 +131,7 @@ export function SelectionParticipantCard({
         <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
           <div className="min-w-0">
             <ParticipantLine
-              affiliation="In the field"
+              affiliation={displayString('page.contests.tierInTheField')}
               name={selectionParticipantLabel(participant)}
             />
           </div>
@@ -206,7 +207,9 @@ export function EditableSelectionGroup({
       trailing={(
         <>
           <Text data-testid={`contest-entry-group-count-${group.groupId}`} variant="meta">
-            {group.selectedParticipantIds.length}/{group.picksFromGroup} {isPreview ? "picked" : "saved"}
+            {isPreview
+              ? displayString('page.contests.tierPicked', { picked: group.selectedParticipantIds.length, total: group.picksFromGroup })
+              : displayString('page.contests.tierSaved', { picked: group.selectedParticipantIds.length, total: group.picksFromGroup })}
           </Text>
           <StatusBadge tone={isComplete ? "neutral" : "warning"}>{statusLabel}</StatusBadge>
         </>
@@ -214,13 +217,15 @@ export function EditableSelectionGroup({
     >
       <ExpandableRow
         isOpen={isExpanded}
-        label={`${group.groupName}: ${isExpanded ? "hide tier" : isComplete ? "review tier" : "open tier"}`}
+        label={isExpanded
+          ? displayString('page.contests.tierHide', { tier: group.groupName })
+          : isComplete ? displayString('page.contests.tierReview', { tier: group.groupName }) : displayString('page.contests.tierOpen', { tier: group.groupName })}
         look="card"
         onToggle={onToggle}
         summary={(
           <div className="space-y-2" data-testid={`contest-entry-group-summary-${group.groupId}`}>
             <Text as="p" variant="meta">
-              Choose {group.picksFromGroup} {group.picksFromGroup === 1 ? noun.one : noun.many} from this tier.
+              {displayString('page.contests.tierChoose', { count: group.picksFromGroup, participant: noun.one, participants: noun.many })}
             </Text>
             <SelectedParticipantChips group={group} />
           </div>
@@ -253,9 +258,9 @@ export function EditableSelectionGroup({
  */
 function getLockedParticipantFacts(participant: SelectionParticipant) {
   return [
-    "In the field",
-    participant.orderIndex ? `Contest\u00a0rank\u00a0#${participant.orderIndex}` : null,
-    participant.ranking !== undefined && participant.ranking !== null ? `Ranking\u00a0#${participant.ranking}` : null,
+    displayString('page.contests.tierInTheField'),
+    participant.orderIndex ? displayString('page.contests.tierContestRankFact', { n: participant.orderIndex }) : null,
+    participant.ranking !== undefined && participant.ranking !== null ? displayString('page.contests.tierRankingFact', { n: participant.ranking }) : null,
   ].filter((part) => part !== null).join(" · ");
 }
 
@@ -275,7 +280,7 @@ export function LockedSelectionGroup({
       headingLevel={4}
       testId={`contest-entry-group-${group.groupId}`}
       title={group.groupName}
-      trailing={<StatusBadge tone="locked">Locked</StatusBadge>}
+      trailing={<StatusBadge tone="locked">{displayString('page.contests.tierLocked')}</StatusBadge>}
     >
       {selectedParticipants.length ? (
         <SectionRows>
@@ -297,7 +302,7 @@ export function LockedSelectionGroup({
           })}
         </SectionRows>
       ) : (
-        <SectionEmpty>{`No ${noun.one} was saved from this tier.`}</SectionEmpty>
+        <SectionEmpty>{displayString('page.contests.tierNoneSaved', { participant: noun.one })}</SectionEmpty>
       )}
     </SectionCard>
   );

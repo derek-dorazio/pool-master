@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { isApiErrorCode } from '@poolmaster/shared/dto';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useEffect, type ReactElement } from 'react';
@@ -26,7 +27,7 @@ export function useLeaderboardFallback(
   }, [action, contestId, error, isError]);
 
   if (query.isLoading) {
-    return <LoadingState body="Loading contest leaderboard..." />;
+    return <LoadingState body={displayString('page.contests.boardLoading')} />;
   }
   if (isError || query.data === undefined) {
     // A refusal (picks hidden, not a member) will not change on a second read, so it offers no Retry.
@@ -39,7 +40,7 @@ export function useLeaderboardFallback(
         body={refusal}
         onRetry={refusal ? null : () => void query.refetch()}
         testId={error instanceof ApiError && error.code ? `contest-leaderboard-error-${error.code}` : 'contest-leaderboard-error'}
-        title="We couldn't load this leaderboard."
+        title={displayString('page.contests.leaderboardLoadFailed')}
       />
     );
   }

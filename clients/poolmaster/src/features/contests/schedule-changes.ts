@@ -1,4 +1,4 @@
-import { eventNameLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
 import { SportEventStatus } from '@poolmaster/shared/domain';
 import type { ContestDto } from '@/lib/api';
 
@@ -16,12 +16,12 @@ const MAX_SCHEDULE_CHANGES = 3;
 export function describeScheduleChanges(sportEvents: readonly ScheduledEvent[]): string | null {
   const lines = sportEvents
     .filter((sportEvent) => sportEvent.status === SportEventStatus.CANCELLED)
-    .map((sportEvent) => `${eventNameLabel(sportEvent)} cancelled: no points.`);
+    .map((sportEvent) => displayString('page.contests.scheduleCancelledLine', { event: eventNameLabel(sportEvent) }));
   if (lines.length <= MAX_SCHEDULE_CHANGES) {
     return lines.length ? lines.join(' ') : null;
   }
   // A long season keeps one short line: its latest changes, and how many earlier ones there were.
-  return `${lines.slice(-MAX_SCHEDULE_CHANGES).join(' ')} Plus ${String(lines.length - MAX_SCHEDULE_CHANGES)} more earlier.`;
+  return displayString('page.contests.scheduleMoreEarlier', { lines: lines.slice(-MAX_SCHEDULE_CHANGES).join(' '), n: lines.length - MAX_SCHEDULE_CHANGES });
 }
 
 /**

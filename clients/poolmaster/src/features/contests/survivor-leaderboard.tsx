@@ -1,8 +1,9 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useQueries } from '@tanstack/react-query';
 import { Lock, X } from 'lucide-react';
 import { ContestEntryStatus, SportEventStatus, SurvivorWeekOutcome, describeSurvivorRules } from '@poolmaster/shared/domain';
 import type { ContestDto, GamePicksResponse } from '@/lib/api';
-import { Chip, DetailsPeek, PeekCard, Text, cn, formatCount, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { Chip, DetailsPeek, PeekCard, Text, cn, formatDateTimeDisplay, formatNumber, useDisplayPreferences } from '@/features/shared/ui';
 import { isMySquadsEntry, totalColumn } from './leaderboard-columns';
 import { EventScheduleChip } from './event-schedule-chip';
 import { LeaderboardFrame } from './leaderboard-kit';
@@ -86,14 +87,14 @@ function WeekCell({ entry, ownTeam, week, weekName }: { entry: SurvivorRow; ownT
   if (view.kind === 'hidden') {
     return (
       <Text as="span" className="inline-flex" data-state="hidden" data-testid={testId} size="inherit" tone="muted">
-        <Lock aria-label="Hidden until kickoff" size={14} />
+        <Lock aria-label={displayString('page.contests.lbHiddenUntilKickoff')} size={14} />
       </Text>
     );
   }
   if (view.kind === 'missed') {
     return (
       <Text as="span" className="inline-flex items-center" data-state="lost" data-testid={testId} size="inherit" tone="danger" weight="semibold">
-        <X aria-label="No pick" size={14} strokeWidth={3} />
+        <X aria-label={displayString('page.contests.lbNoPick')} size={14} strokeWidth={3} />
       </Text>
     );
   }
@@ -117,7 +118,7 @@ function WeekCell({ entry, ownTeam, week, weekName }: { entry: SurvivorRow; ownT
   return (
     <span className="inline-flex" data-state={view.tone} data-testid={testId}>
       {pick?.game ? (
-        <DetailsPeek icon={label} label={`${weekName(week)} for ${entry.entryName}`} testId={`${testId}-peek`} trigger="text">
+        <DetailsPeek icon={label} label={displayString('page.contests.lbWeekFor', { week: weekName(week), entry: entry.entryName })} testId={`${testId}-peek`} trigger="text">
           <PeekCard facts={[]} subtitle={survivorResultLine(pick, null, formatKickoff)} title={survivorGameLine(pick)} />
         </DetailsPeek>
       ) : label}
@@ -204,7 +205,7 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
         id: 'earlier',
         testId: `${TEST_ID}-detail-earlier-${entry.entryId}`,
         entry: (
-          <DetailsPeek icon={`${label} ›`} label={`${label} for ${entry.entryName}`} testId={`${TEST_ID}-earlier-${entry.entryId}`} trigger="text">
+          <DetailsPeek icon={displayString('page.contests.lbEarlier', { label })} label={displayString('page.contests.lbWeekFor', { week: label, entry: entry.entryName })} testId={`${TEST_ID}-earlier-${entry.entryId}`} trigger="text">
             <PeekCard
               facts={earlier.map((detail) => ({
                 label: weekName(detail.week),
@@ -227,16 +228,16 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
         entryName: entry.entryName,
         isMine: isMySquadsEntry(mySquadId)(entry),
         position: entry.position,
-        score: `${formatCount(entry.weeksSurvived, 'week', locale, 'weeks')} survived`,
+        score: displayString('page.contests.lbWeeksSurvived', { count: entry.weeksSurvived, n: formatNumber(entry.weeksSurvived, locale) }),
       }))}
       leagueCode={leagueCode}
       notes={(
         <>
           {board.entries.length ? (
-            <p data-testid="survivor-leaderboard-still-in">{`${formatCount(stillIn, 'entry', locale, 'entries')} still in.`}</p>
+            <p data-testid="survivor-leaderboard-still-in">{displayString('page.contests.lbStillIn', { count: stillIn, n: formatNumber(stillIn, locale) })}</p>
           ) : null}
           {isUnderWay ? null : (
-            <p data-testid="survivor-leaderboard-not-started">Picks show from each game&apos;s kickoff. Entries are listed once they submit a week.</p>
+            <p data-testid="survivor-leaderboard-not-started">{displayString('page.contests.lbSurvivorNotStarted')}</p>
           )}
         </>
       )}
@@ -249,11 +250,11 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
         currentWeek={{ id: current.week ? current.week.contestSeasonSlotId : null, isLive: current.isLive }}
         data={board.entries}
         details={details}
-        emptyMessage="No entry has submitted a week yet."
+        emptyMessage={displayString('page.contests.lbNoWeekSubmitted')}
         summaryColumns={[
           {
             id: 'standing',
-            header: 'Status',
+            header: displayString('page.contests.lbStatus'),
             accessorFn: (row) => survivorStatusLabel(row, board.weeks, weekName),
             cell: ({ row }) => (
               <Chip
@@ -265,7 +266,7 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
               </Chip>
             ),
           },
-          totalColumn<SurvivorRow>(TEST_ID, { header: 'Weeks', id: 'survived', value: (row) => row.weeksSurvived }),
+          totalColumn<SurvivorRow>(TEST_ID, { header: displayString('page.contests.lbWeeks'), id: 'survived', value: (row) => row.weeksSurvived }),
         ]}
         testIdPrefix={TEST_ID}
         weekCell={(entry, week) => <WeekCell entry={entry} ownTeam={ownTeamIn(entry, week)} week={week} weekName={weekName} />}

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { cn, SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, Text } from '@/features/shared/ui';
 import type { SquaresScoreLineDto, SquaresScoreLinesDto } from '@/lib/api';
 
@@ -39,16 +40,16 @@ export function SquaresScoreTable({
 
   return (
     <SimpleTable className="table-fixed" data-testid="squares-score-table" density="compact">
-      <caption className="sr-only">Score by period</caption>
+      <caption className="sr-only">{displayString('page.contests.scoreCaption')}</caption>
       <TableHead>
         <tr>
-          <TableHeaderCell className="w-2/5"><span className="sr-only">Team</span></TableHeaderCell>
+          <TableHeaderCell className="w-2/5"><span className="sr-only">{displayString('page.contests.scoreTeam')}</span></TableHeaderCell>
           {periodNames.map((name, index) => (
             <TableHeaderCell className={cn(tint(index))} data-live={index === liveIndex || undefined} data-testid={`squares-score-head-${index + 1}`} key={name} numeric>
               {name}
             </TableHeaderCell>
           ))}
-          <TableHeaderCell numeric>Total</TableHeaderCell>
+          <TableHeaderCell numeric>{displayString('page.contests.scoreTotal')}</TableHeaderCell>
         </tr>
       </TableHead>
       <TableBody>

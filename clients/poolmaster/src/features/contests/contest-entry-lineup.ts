@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import {
   type RosterContestType,
   ContestType,
@@ -186,14 +187,14 @@ export const LINEUP_RULES: Record<RosterContestType, LineupRules> & Partial<Reco
         : next;
     },
     submitBlockedReason: ({ lineupSummary }) => lineupSummary?.isOverBudget
-      ? `Your picks cost ${formatDollars(lineupSummary.spent)}, over the ${formatDollars(lineupSummary.salaryCap)} salary cap. Remove one to get under it, then submit.`
+      ? displayString('page.contests.lineupOverBudget', { spent: formatDollars(lineupSummary.spent), cap: formatDollars(lineupSummary.salaryCap) })
       : null,
   },
   // Nobody picks in a random draw: the commissioner's draw deals every entry's golfers and
   // submits the entry, so a tap changes nothing and there is never anything to submit by hand.
   [ContestType.RANDOM_DRAW]: {
     applySelection: (selectionState) => selectionState,
-    submitBlockedReason: () => 'Picks in this contest are dealt by the commissioner’s draw, so there is nothing to submit.',
+    submitBlockedReason: () => displayString('page.contests.lineupDrawNothing'),
   },
   // A Clutch Card picks one player per tier (#2030); it has no entry screen until that slice.
   [ContestType.CLUTCH_CARD]: TIERED_LINEUP_RULES,

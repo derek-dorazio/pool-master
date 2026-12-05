@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { formatAndList, formatOrdinal, type TrophyMetal, type WinnersPlace } from '@/features/shared/ui';
 
 /** One entry on a final board, as the winners banner reads it. */
@@ -22,7 +23,7 @@ const METALS: Readonly<Record<number, TrophyMetal>> = { 1: 'gold', 2: 'silver', 
 function placeAt(position: number, rows: FinalRow[], metal: TrophyMetal): WinnersPlace {
   const ordinal = formatOrdinal(position);
   return {
-    label: rows.length > 1 ? `Tied for ${ordinal}` : position === 1 ? 'Winner' : ordinal,
+    label: rows.length > 1 ? displayString('page.contests.standingsTiedFor', { place: ordinal }) : position === 1 ? displayString('page.contests.standingsWinner') : ordinal,
     metal,
     names: rows.map((row) => row.entryName),
     score: rows[0]?.score ?? '',
@@ -56,6 +57,6 @@ export function describeFinalStandings(rows: readonly FinalRow[], locale?: strin
   return {
     runnersUp,
     winner: placeAt(first, winners, 'gold'),
-    yourFinish: mine.length ? `You finished ${formatAndList(mine, locale)} of ${String(rows.length)}` : null,
+    yourFinish: mine.length ? displayString('page.contests.standingsYouFinished', { places: formatAndList(mine, locale), n: rows.length }) : null,
   };
 }

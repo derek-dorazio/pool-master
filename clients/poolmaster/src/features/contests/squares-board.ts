@@ -1,7 +1,6 @@
 import {
   PeriodUnit,
   assertNever,
-  pluralize,
 } from '@poolmaster/shared/domain';
 import { displayString, type DisplayForm } from '@poolmaster/shared/display-strings';
 import type {
@@ -76,12 +75,12 @@ export function squaresMomentTag(periodNumber: number, periods: SlotPeriodsDto, 
 
 /** "4 of 10 boxes": how many of the boxes it may claim an entry holds. */
 export function formatClaimedCount(claimed: number, limit: number) {
-  return `${claimed} of ${pluralize(limit, 'box', 'boxes')}`;
+  return displayString('page.contests.squaresClaimed', { claimed, count: limit });
 }
 
 /** How many boxes of the grid are claimed: "37 of 100 boxes taken". */
 export function formatGridTaken(claimed: number, gridSize: number) {
-  return `${claimed} of ${gridSize * gridSize} boxes taken`;
+  return displayString('page.contests.squaresTaken', { claimed, total: gridSize * gridSize });
 }
 
 /** One row of the winners list: a scoring moment with its score and winning box once it is in. */

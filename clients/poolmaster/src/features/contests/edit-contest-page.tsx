@@ -1,4 +1,4 @@
-import { eventNameLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
 import { ContestFormat, ContestStatus, type ContestScoringRequest, formatContestTypeName, sportVocabulary } from '@poolmaster/shared/domain';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQuery } from '@tanstack/react-query';
@@ -56,7 +56,7 @@ import {
 const editContestFormSchema = z.object({
   ...CONTEST_RULES_FORM_SHAPE,
   ...SCORING_SETTINGS_FORM_SHAPE,
-  contestName: z.string().trim().min(1, 'Contest name is required.'),
+  contestName: z.string().trim().min(1, { error: () => displayString('page.contests.editNameRequired') }),
 });
 
 type EditContestFormValues = z.infer<typeof editContestFormSchema>;
@@ -74,7 +74,7 @@ function FixedValue({ children, label }: { children: string; label: string }) {
         <Text size="sm">{children}</Text>
         <Text className="inline-flex items-center gap-1.5" variant="caption">
           <Lock aria-hidden size={13} />
-          Fixed
+          {displayString('page.contests.editFixed')}
         </Text>
       </div>
     </div>
@@ -199,7 +199,7 @@ function EditContestForm({
     ?? (saveMutation.isError
       ? extractErrorMessage(saveMutation.error, {
         context: 'contestSetup',
-        fallback: 'We could not save that contest. Please try again.',
+        fallback: displayString('page.contests.editSaveFailed'),
       })
       : null);
 
@@ -233,17 +233,17 @@ function EditContestForm({
           saveMutation.mutate(submitted);
         })(submitEvent);
       }}
-      pendingLabel="Saving..."
+      pendingLabel={displayString('page.contests.editSaving')}
       preview={previewRules === null ? null : (
         <MemberPreview eventName={eventNameLabel(event)} name={values.contestName} rules={previewRules} contestType={contestType} />
       )}
-      submitLabel="Save"
+      submitLabel={displayString('page.contests.editSave')}
       submitTestId="edit-contest-save"
       testId="edit-contest-page"
-      title="Edit contest"
+      title={displayString('page.contests.editTitle')}
     >
-      <FormSection testId="edit-contest-name" title="Name">
-        <FormField label="Contest name">
+      <FormSection testId="edit-contest-name" title={displayString('page.contests.editName')}>
+        <FormField label={displayString('page.contests.editContestName')}>
           <Input
             data-testid="contest-name"
             type="text"
@@ -252,16 +252,18 @@ function EditContestForm({
         </FormField>
       </FormSection>
       <FormSection
-        help="The format is fixed once the contest exists. Events are added from the contest's Events section."
+        help={displayString('page.contests.editEventHelp')}
         testId="edit-contest-event"
-        title="Event and format"
+        title={displayString('page.contests.editEventAndFormat')}
       >
         <div className="grid gap-4 md:grid-cols-2">
-          <FixedValue label={contest.sportEvents.length > 1 ? 'First event' : 'Event'}>{`${eventNameLabel(event)} · ${formatDateDisplay(event.startDate, displayPreferences)}`}</FixedValue>
-          <FixedValue label="Format">{formatContestTypeName(contest.contestType)}</FixedValue>
+          <FixedValue label={contest.sportEvents.length > 1 ? displayString('page.contests.editFirstEvent') : displayString('page.contests.editEvent')}>
+            {displayString('page.contests.editEventWhen', { event: eventNameLabel(event), date: formatDateDisplay(event.startDate, displayPreferences) })}
+          </FixedValue>
+          <FixedValue label={displayString('page.contests.editFormat')}>{formatContestTypeName(contest.contestType)}</FixedValue>
         </div>
       </FormSection>
-      <FormSection testId="edit-contest-rules" title="Rules">
+      <FormSection testId="edit-contest-rules" title={displayString('page.contests.editRules')}>
         <ContestRulesFields
           bounds={bounds}
           onChange={(next: Partial<ContestRulesValues>) => {
@@ -312,7 +314,7 @@ export function EditContestPage() {
     return null;
   }
   if (contestQuery.isLoading || managedContestQuery.isLoading || eventQuery.isLoading) {
-    return <LoadingState body="Loading contest..." testId="edit-contest-loading" />;
+    return <LoadingState body={displayString('page.contests.editLoading')} testId="edit-contest-loading" />;
   }
 
   const managedContest = managedContestQuery.data;
