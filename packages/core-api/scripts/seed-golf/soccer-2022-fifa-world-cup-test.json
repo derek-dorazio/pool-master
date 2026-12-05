@@ -18,9 +18,21 @@
   },
   "testData": true,
   "provenance": {
-    "gatheredAt": "2026-10-21",
-    "gatheredBy": "load-sport-data, the 2022 FIFA World Cup knockout stage as played: the bracket, every match's score after extra time, its shoot-out and its half-time score (from the goal minutes), and each kickoff from the page's local time and UTC offset. The third-place match is left out (not part of the bracket). Home is the side Wikipedia lists first. Seeds are the knockout teams' order in the FIFA ranking at the start of the knockouts (the 6 October 2022 men's ranking, the last before the tournament, from the tournament page). ESPN's scoreboards agree on every shoot-out and the final. Odds to win are made up by seed.",
+    "gatheredAt": "2026-12-05",
+    "gatheredBy": "load-sport-data, the 2022 FIFA World Cup as played: the three group matchdays, then the knockout stage. Group stage (#2562): all 48 group matches, each team's first, second and third match on matchdays 1, 2 and 3, from FIFA's results page via the owner's paste, home being the side it lists first; every score agrees with openfootball's 2022 World Cup data, which gives each kickoff (local time, UTC+3) and each half-time score (from the goal minutes where it gives no half-time score, and they add up to the score in every match). The 16 teams out in the group stage are ranked by the 6 October 2022 FIFA men's ranking, the knockout teams' ranking, read from a published copy of it that agrees with all 14 of the knockout teams' rankings it names. Knockout stage: the bracket, every match's score after extra time, its shoot-out and its half-time score (from the goal minutes), and each kickoff from the page's local time and UTC offset. The third-place match is left out (not part of the bracket). Home is the side Wikipedia lists first. Seeds are test data, not a FIFA fact: the knockout teams' order in the FIFA ranking at the start of the knockouts (the 6 October 2022 men's ranking, the last before the tournament, from the tournament page). ESPN's scoreboards agree on every shoot-out and the final. The group-stage teams are unseeded. Odds to win are made up, by seed and then by ranking.",
     "sources": [
+      {
+        "name": "FIFA World Cup Qatar 2022 results (FIFA results page, via the owner's paste)",
+        "url": "project files: data/wc2022/results.csv"
+      },
+      {
+        "name": "openfootball, World Cup 2022 (kickoffs and half-time scores)",
+        "url": "https://raw.githubusercontent.com/openfootball/worldcup.json/master/2022/worldcup.json"
+      },
+      {
+        "name": "FIFA men's ranking of 6 October 2022 (published copy, from fifaranking.net)",
+        "url": "https://raw.githubusercontent.com/iwaslopes/WC2026/HEAD/data/historical/fifa_ranking_2022-10-06.csv"
+      },
       {
         "name": "2022 FIFA World Cup knockout stage (Wikipedia)",
         "url": "https://en.wikipedia.org/wiki/2022_FIFA_World_Cup_knockout_stage"
@@ -146,18 +158,122 @@
           "name": "Australia",
           "countryCode": "AU",
           "ranking": 38
+        },
+        {
+          "key": "wc-belgium",
+          "name": "Belgium",
+          "countryCode": "BE",
+          "ranking": 2
+        },
+        {
+          "key": "wc-denmark",
+          "name": "Denmark",
+          "countryCode": "DK",
+          "ranking": 10
+        },
+        {
+          "key": "wc-germany",
+          "name": "Germany",
+          "countryCode": "DE",
+          "ranking": 11
+        },
+        {
+          "key": "wc-mexico",
+          "name": "Mexico",
+          "countryCode": "MX",
+          "ranking": 13
+        },
+        {
+          "key": "wc-uruguay",
+          "name": "Uruguay",
+          "countryCode": "UY",
+          "ranking": 14
+        },
+        {
+          "key": "wc-wales",
+          "name": "Wales",
+          "countryCode": "GB",
+          "ranking": 19
+        },
+        {
+          "key": "wc-iran",
+          "name": "Iran",
+          "countryCode": "IR",
+          "ranking": 20
+        },
+        {
+          "key": "wc-serbia",
+          "name": "Serbia",
+          "countryCode": "RS",
+          "ranking": 21
+        },
+        {
+          "key": "wc-tunisia",
+          "name": "Tunisia",
+          "countryCode": "TN",
+          "ranking": 30
+        },
+        {
+          "key": "wc-costa-rica",
+          "name": "Costa Rica",
+          "countryCode": "CR",
+          "ranking": 31
+        },
+        {
+          "key": "wc-canada",
+          "name": "Canada",
+          "countryCode": "CA",
+          "ranking": 41
+        },
+        {
+          "key": "wc-cameroon",
+          "name": "Cameroon",
+          "countryCode": "CM",
+          "ranking": 43
+        },
+        {
+          "key": "wc-ecuador",
+          "name": "Ecuador",
+          "countryCode": "EC",
+          "ranking": 44
+        },
+        {
+          "key": "wc-qatar",
+          "name": "Qatar",
+          "countryCode": "QA",
+          "ranking": 50
+        },
+        {
+          "key": "wc-saudi-arabia",
+          "name": "Saudi Arabia",
+          "countryCode": "SA",
+          "ranking": 51
+        },
+        {
+          "key": "wc-ghana",
+          "name": "Ghana",
+          "countryCode": "GH",
+          "ranking": 61
         }
       ],
       "events": [
         {
           "key": "fifa-world-cup-2022",
-          "roundSlotKeys": ["ROUND_OF_16", "QUARTERFINAL", "SEMIFINAL", "FINAL"],
+          "roundSlotKeys": [
+            "WEEK_1",
+            "WEEK_2",
+            "WEEK_3",
+            "ROUND_OF_16",
+            "QUARTERFINAL",
+            "SEMIFINAL",
+            "FINAL"
+          ],
           "name": "FIFA World Cup",
-          "startDate": "2022-12-03",
+          "startDate": "2022-11-20",
           "endDate": "2022-12-18",
           "venue": null,
           "location": "Qatar",
-          "rounds": 4,
+          "rounds": 7,
           "roundsPar": null,
           "field": [
             {
@@ -255,12 +371,2364 @@
               "ranking": 38,
               "seed": 16,
               "oddsToWin": 34.0
+            },
+            {
+              "player": "wc-belgium",
+              "ranking": 2,
+              "seed": null,
+              "oddsToWin": 36.0
+            },
+            {
+              "player": "wc-denmark",
+              "ranking": 10,
+              "seed": null,
+              "oddsToWin": 38.0
+            },
+            {
+              "player": "wc-germany",
+              "ranking": 11,
+              "seed": null,
+              "oddsToWin": 40.0
+            },
+            {
+              "player": "wc-mexico",
+              "ranking": 13,
+              "seed": null,
+              "oddsToWin": 42.0
+            },
+            {
+              "player": "wc-uruguay",
+              "ranking": 14,
+              "seed": null,
+              "oddsToWin": 44.0
+            },
+            {
+              "player": "wc-wales",
+              "ranking": 19,
+              "seed": null,
+              "oddsToWin": 46.0
+            },
+            {
+              "player": "wc-iran",
+              "ranking": 20,
+              "seed": null,
+              "oddsToWin": 48.0
+            },
+            {
+              "player": "wc-serbia",
+              "ranking": 21,
+              "seed": null,
+              "oddsToWin": 50.0
+            },
+            {
+              "player": "wc-tunisia",
+              "ranking": 30,
+              "seed": null,
+              "oddsToWin": 52.0
+            },
+            {
+              "player": "wc-costa-rica",
+              "ranking": 31,
+              "seed": null,
+              "oddsToWin": 54.0
+            },
+            {
+              "player": "wc-canada",
+              "ranking": 41,
+              "seed": null,
+              "oddsToWin": 56.0
+            },
+            {
+              "player": "wc-cameroon",
+              "ranking": 43,
+              "seed": null,
+              "oddsToWin": 58.0
+            },
+            {
+              "player": "wc-ecuador",
+              "ranking": 44,
+              "seed": null,
+              "oddsToWin": 60.0
+            },
+            {
+              "player": "wc-qatar",
+              "ranking": 50,
+              "seed": null,
+              "oddsToWin": 62.0
+            },
+            {
+              "player": "wc-saudi-arabia",
+              "ranking": 51,
+              "seed": null,
+              "oddsToWin": 64.0
+            },
+            {
+              "player": "wc-ghana",
+              "ranking": 61,
+              "seed": null,
+              "oddsToWin": 66.0
             }
           ],
           "matches": [
             {
               "matchNumber": 1,
               "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-ecuador",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-qatar",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-20T16:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-iran",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-england",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-21T13:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 6
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 3,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-netherlands",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-senegal",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-21T16:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 4,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-wales",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-united-states",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-21T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 5,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-saudi-arabia",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-argentina",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-22T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 6,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-tunisia",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-denmark",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-22T13:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 7,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-poland",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-mexico",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-22T16:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 8,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-australia",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-france",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-22T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 9,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-croatia",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-morocco",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-23T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 10,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-japan",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-germany",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-23T13:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 11,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-costa-rica",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-spain",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-23T16:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 7
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 3
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 12,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-canada",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-belgium",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-23T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 13,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-cameroon",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-switzerland",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-24T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 14,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-south-korea",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-uruguay",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-24T13:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 15,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-ghana",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-portugal",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-24T16:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 16,
+              "roundNumber": 1,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-serbia",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-brazil",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-24T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-iran",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-wales",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-25T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-senegal",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-qatar",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-25T13:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 3,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-ecuador",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-netherlands",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-25T16:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 4,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-united-states",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-england",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-25T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 5,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-australia",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-tunisia",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-26T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 6,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-saudi-arabia",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-poland",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-26T13:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 7,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-denmark",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-france",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-26T16:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 8,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-mexico",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-argentina",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-26T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 9,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-costa-rica",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-japan",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-27T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 10,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-morocco",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-belgium",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-27T13:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 11,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-canada",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-croatia",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-27T16:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 4
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 12,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-germany",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-spain",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-27T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 13,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-serbia",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-cameroon",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-28T10:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 3
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 14,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-ghana",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-south-korea",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-28T13:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 15,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-switzerland",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-brazil",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-28T16:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 16,
+              "roundNumber": 2,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-uruguay",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-portugal",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-28T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-senegal",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-ecuador",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-29T15:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 2,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-qatar",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-netherlands",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-29T15:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 3,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-england",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-wales",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-29T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 4,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-united-states",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-iran",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-29T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 5,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-denmark",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-australia",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-30T15:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 6,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-france",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-tunisia",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-30T15:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 7,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-argentina",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-poland",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-30T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 8,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-mexico",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-saudi-arabia",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-11-30T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 9,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-belgium",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-croatia",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-12-01T15:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": null,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 10,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-morocco",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-canada",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-12-01T15:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 11,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-spain",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-japan",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-12-01T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 12,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-germany",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-costa-rica",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-12-01T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 4
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 13,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-uruguay",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-ghana",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-12-02T15:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 2
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 0
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 2
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 14,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-portugal",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-south-korea",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-12-02T15:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 1
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 1
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 15,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-switzerland",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-serbia",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-12-02T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 1,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 3
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 2
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 1
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 2
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 16,
+              "roundNumber": 3,
+              "sides": [
+                {
+                  "sideNumber": 1,
+                  "player": "wc-brazil",
+                  "homeAway": "NONE"
+                },
+                {
+                  "sideNumber": 2,
+                  "player": "wc-cameroon",
+                  "homeAway": "NONE"
+                }
+              ],
+              "isNeutralSite": true,
+              "scheduledAt": "2022-12-02T19:00:00Z",
+              "advancesTo": null,
+              "result": {
+                "winnerSideNumber": 2,
+                "sides": [
+                  {
+                    "sideNumber": 1,
+                    "score": 0
+                  },
+                  {
+                    "sideNumber": 2,
+                    "score": 1
+                  }
+                ]
+              },
+              "periodScores": [
+                {
+                  "periodNumber": 1,
+                  "sides": [
+                    {
+                      "sideNumber": 1,
+                      "score": 0
+                    },
+                    {
+                      "sideNumber": 2,
+                      "score": 0
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "matchNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -276,7 +2744,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2022-12-03T15:00:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 1,
                 "sideNumber": 2
               },
@@ -311,7 +2779,7 @@
             },
             {
               "matchNumber": 2,
-              "roundNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -327,7 +2795,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2022-12-03T19:00:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 1,
                 "sideNumber": 1
               },
@@ -362,7 +2830,7 @@
             },
             {
               "matchNumber": 3,
-              "roundNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -378,7 +2846,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2022-12-05T15:00:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 2,
                 "sideNumber": 2
               },
@@ -415,7 +2883,7 @@
             },
             {
               "matchNumber": 4,
-              "roundNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -431,7 +2899,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2022-12-05T19:00:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 2,
                 "sideNumber": 1
               },
@@ -466,7 +2934,7 @@
             },
             {
               "matchNumber": 5,
-              "roundNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -482,7 +2950,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2022-12-04T19:00:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 3,
                 "sideNumber": 2
               },
@@ -517,7 +2985,7 @@
             },
             {
               "matchNumber": 6,
-              "roundNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -533,7 +3001,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2022-12-04T15:00:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 3,
                 "sideNumber": 1
               },
@@ -568,7 +3036,7 @@
             },
             {
               "matchNumber": 7,
-              "roundNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -584,7 +3052,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2022-12-06T15:00:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 4,
                 "sideNumber": 2
               },
@@ -621,7 +3089,7 @@
             },
             {
               "matchNumber": 8,
-              "roundNumber": 1,
+              "roundNumber": 4,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -637,7 +3105,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2022-12-06T19:00:00Z",
               "advancesTo": {
-                "roundNumber": 2,
+                "roundNumber": 5,
                 "matchNumber": 4,
                 "sideNumber": 1
               },
@@ -672,7 +3140,7 @@
             },
             {
               "matchNumber": 1,
-              "roundNumber": 2,
+              "roundNumber": 5,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -688,7 +3156,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2022-12-09T19:00:00Z",
               "advancesTo": {
-                "roundNumber": 3,
+                "roundNumber": 6,
                 "matchNumber": 1,
                 "sideNumber": 2
               },
@@ -725,7 +3193,7 @@
             },
             {
               "matchNumber": 2,
-              "roundNumber": 2,
+              "roundNumber": 5,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -741,7 +3209,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2022-12-09T15:00:00Z",
               "advancesTo": {
-                "roundNumber": 3,
+                "roundNumber": 6,
                 "matchNumber": 1,
                 "sideNumber": 1
               },
@@ -778,7 +3246,7 @@
             },
             {
               "matchNumber": 3,
-              "roundNumber": 2,
+              "roundNumber": 5,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -794,7 +3262,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2022-12-10T19:00:00Z",
               "advancesTo": {
-                "roundNumber": 3,
+                "roundNumber": 6,
                 "matchNumber": 2,
                 "sideNumber": 2
               },
@@ -829,7 +3297,7 @@
             },
             {
               "matchNumber": 4,
-              "roundNumber": 2,
+              "roundNumber": 5,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -845,7 +3313,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2022-12-10T15:00:00Z",
               "advancesTo": {
-                "roundNumber": 3,
+                "roundNumber": 6,
                 "matchNumber": 2,
                 "sideNumber": 1
               },
@@ -880,7 +3348,7 @@
             },
             {
               "matchNumber": 1,
-              "roundNumber": 3,
+              "roundNumber": 6,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -896,7 +3364,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2022-12-13T19:00:00Z",
               "advancesTo": {
-                "roundNumber": 4,
+                "roundNumber": 7,
                 "matchNumber": 1,
                 "sideNumber": 2
               },
@@ -931,7 +3399,7 @@
             },
             {
               "matchNumber": 2,
-              "roundNumber": 3,
+              "roundNumber": 6,
               "sides": [
                 {
                   "sideNumber": 1,
@@ -947,7 +3415,7 @@
               "isNeutralSite": true,
               "scheduledAt": "2022-12-14T19:00:00Z",
               "advancesTo": {
-                "roundNumber": 4,
+                "roundNumber": 7,
                 "matchNumber": 1,
                 "sideNumber": 1
               },
@@ -982,7 +3450,7 @@
             },
             {
               "matchNumber": 1,
-              "roundNumber": 4,
+              "roundNumber": 7,
               "sides": [
                 {
                   "sideNumber": 1,

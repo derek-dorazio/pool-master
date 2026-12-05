@@ -34,7 +34,7 @@ import { entrySlotIdOf } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
 import { HOME_SIDE, pickSideOf } from '../support/match-sides';
 import { withCurrentSeason } from '../support/event-edition';
-import { LEVEL_TEST_DEFINITION_KEY, removeTestDefinition, TEST_DEFINITION_KEY, withTestDefinition } from '../support/test-slots';
+import { removeTestDefinition, TEST_DEFINITION_KEY, withTestDefinition } from '../support/test-slots';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { enterSeedRound, EVERY_GAME_PLAYED, oneEventOf, placeSeedRound, playedSeedEvent } from '../support/sport-test-seed';
@@ -62,8 +62,9 @@ import { deleteRunParticipants } from './season-seats';
 // A straight-up pick'em pool runs on week 1 of the 2025 NFL season the same way: one entry picks
 // every real winner, the other every home team, and each scores a point for each game it called.
 // Soccer weeks (#787) do too, the Premier League's matchweek 1 and the Women's World Cup's first
-// group matchday, with the real result picked as a draw where the game was drawn; and a Last Man
-// Standing pool on matchweek 1 puts out the entry whose team drew.
+// group matchday (round 1 of the tournament's one event, #2562). There is no draw pick, so a drawn
+// game scores no entry a point; and a Last Man Standing pool on matchweek 1 puts out the entry whose
+// team drew, since a draw costs a life.
 
 const RUN = `playoff-scenario-${Date.now()}`;
 
@@ -72,8 +73,6 @@ interface PlayoffLeague {
   file: string;
   league: string;
   event: string;
-  /** A week whose games can end level (#2046): a file event the league has no definition for goes on a test definition that can. */
-  endsLevel?: true;
 }
 
 const LEAGUES: readonly PlayoffLeague[] = [
@@ -161,11 +160,10 @@ async function loadCopy(row: PlayoffLeague, tag: string, season: number, without
   const db = getFunctionalPrisma();
   if (!originalSeasons.has(sportLeague.id)) originalSeasons.set(sportLeague.id, sportLeague.currentSeasonId);
   await withCurrentSeason(db, sportLeague.id, season);
-  const testKey = row.endsLevel ? LEVEL_TEST_DEFINITION_KEY : TEST_DEFINITION_KEY;
   for (const event of file.sportLeagues[0].events.filter((each) => each.slotKey === undefined)) {
-    await withTestDefinition(db, sportLeague.id, testKey);
+    await withTestDefinition(db, sportLeague.id, TEST_DEFINITION_KEY);
     testDefinitionLeagueIds.add(sportLeague.id);
-    event.slotKey = testKey;
+    event.slotKey = TEST_DEFINITION_KEY;
   }
   await loadSportData(file, { getClient: () => Promise.resolve(admin.client), now: new Date(), mode: LoadMode.APPLY, resultsThrough: EVERY_GAME_PLAYED });
   const eventId = expectDefined(expectDefined((await listEvents({ client: admin.client, query: { sportLeagueId: sportLeague.id } })).data).events
@@ -187,6 +185,8 @@ async function playedResults(row: PlayoffLeague, tag: string) {
   const losers = new Map<number, Set<string>>();
   const matches = await bracketOf(eventId);
   for (const match of matches) {
+    // A group matchday's game left level (#2562) has no winner and no loser.
+    if (match.winnerSide === null) continue;
     const home = nameOf(match.homeSportEventParticipantId);
     const away = nameOf(match.awaySportEventParticipantId);
     const [won, lost] = match.winnerSide === MatchSide.HOME ? [home, away] : [away, home];
@@ -431,16 +431,22 @@ describe('SDK Functional: a pick\'em pool on the NFL weeks test seed', () => {
 
 const SOCCER_WEEKS: readonly PlayoffLeague[] = [
   { sport: Sport.SOCCER, file: 'soccer-2025-premier-league-weeks-test.json', league: 'Premier League', event: 'Premier League Matchweek 1' },
-  { sport: Sport.SOCCER, file: 'soccer-2023-fifa-womens-world-cup-group-matchdays-test.json', league: 'FIFA Women\'s World Cup', event: 'FIFA Women\'s World Cup Matchday 1', endsLevel: true },
+  // The Women's World Cup's first group matchday is round 1 of the tournament's one event (#2562),
+  // and the pool a one-slot matchday pick'em on it.
+  { sport: Sport.SOCCER, file: 'soccer-2023-fifa-womens-world-cup-test.json', league: 'FIFA Women\'s World Cup', event: 'FIFA Women\'s World Cup' },
 ];
 
-/** A week of the seed loaded unplayed, a league of two on it, and the real result of each of its games by team name. */
+/**
+ * A week of the seed loaded unplayed, a league of two on it, and the real result of each of its
+ * games by team name. The week is the event's round 1: a league's matchweek, or a tournament's
+ * first group matchday (#2562), whose knockout rounds the pool does not cover.
+ */
 async function soccerWeek(week: PlayoffLeague, tag: string, season: number) {
   const { eventId, field } = await loadCopy(week, tag, season, true);
   const seed = playedSeedEvent(week.file, week.league, week.event);
   const players = new Map(oneEventOf(week.file, week.league, week.event)(tag, season).sportLeagues[0].players
     .map((player) => [player.key.replace(`${tag}-`, ''), player.name]));
-  const matches = seed.matches ?? [];
+  const matches = (seed.matches ?? []).filter((match) => match.roundNumber === 1);
   const nameOfRow = (rowId: string) => expectDefined(field.find((each) => each.id === rowId), rowId).participant.name;
   /** The game's real winner by name, or null for a draw. */
   const winnerName = (matchNumber: number) => {
@@ -465,6 +471,9 @@ describe('SDK Functional: soccer week pools, where a draw earns no pick a point,
       const draws = matches.filter((match) => expectDefined(match.result).winnerSideNumber === null).length;
       const homeWins = matches.filter((match) => fileWinnerSide(match) === MatchSide.HOME).length;
       expect(draws).toBeGreaterThan(0);
+      // The week is the Season slot round 1's games play in: a tournament event holds several.
+      const weekSlotIds = new Set((await bracketOf(eventId)).filter((match) => match.roundNumber === 1).map((match) => match.slot.seasonSlotId));
+      expect(weekSlotIds.size).toBe(1);
 
       const contest = await createContest({
         client: commissioner.client,
@@ -472,6 +481,7 @@ describe('SDK Functional: soccer week pools, where a draw earns no pick a point,
         body: {
           name: `Soccer Week ${tag}`,
           sportEventIds: [eventId],
+          startingSlotId: expectDefined([...weekSlotIds].at(0)),
           templateId: await contestTemplateFor([eventId], ContestType.PICK_EM),
           contestType: ContestType.PICK_EM,
           configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, maxEntriesPerSquad: 1 },
@@ -502,7 +512,7 @@ describe('SDK Functional: soccer week pools, where a draw earns no pick a point,
       const perfect = await pickWeek(commissioner.client, realResult);
       const rival = await pickWeek(other.client, (game) => ({ sportEventParticipantId: expectDefined(pickSideOf(game, HOME_SIDE).team).sportEventParticipantId }));
 
-      await playOut(eventId, seed, 1);
+      await playOut(eventId, seed, seed.rounds);
 
       const board = expectMatchesSchema(PickEmLeaderboardResponseSchema, (await getPickEmLeaderboard({ client: other.client, path: { contestId } })).data);
       const decided = matches.length - draws;
