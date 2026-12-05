@@ -164,14 +164,16 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
       { status: 422, code: 'PROVIDER_PLAYOFF_SEEDS_NOT_SENT' },
     );
 
-    // Doves is a Season team not yet in the field: its seat stands, and its seed reaches its field row once it joins.
+    // Doves is a Season team not yet in the field: seating it adds its field row (#1926), with its seat's seed, as a
+    // team on a bye joins the field before its first game.
     await setSeasonSlotBracketSeats({
       client: a,
       path: { seasonSlotId: semifinal.id },
       body: { seats: [{ seatId: seatOf(3), participantId: teamOf('Crows') }, { seatId: seatOf(4), participantId: teamOf('Doves') }] },
     });
     expect(await openWarning()).toEqual([]);
-    expect(await seedsOfField()).toEqual(new Map([[rowOf('Owls'), 1], [rowOf('Hawks'), 2], [rowOf('Crows'), 3]]));
+    const seedsOfTeams = async () => new Map(expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants.map((row) => [row.participantId, row.seedNumber]));
+    expect(await seedsOfTeams()).toEqual(new Map([[teamOf('Owls'), 1], [teamOf('Hawks'), 2], [teamOf('Crows'), 3], [teamOf('Doves'), 4]]));
     const filled = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.releaseChecks ?? [];
     expect(filled.find((check) => check.key === 'SEATS_FILLED')).toMatchObject({ passed: true, value: { emptySeats: 0, unnamedSeedGroups: [] } });
 

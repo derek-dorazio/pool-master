@@ -671,7 +671,7 @@ describe('Provider game slate (#1728)', () => {
       expect(await fieldOf(event.id)).toEqual([1, 2, 3].map((seed) => participantOf.get(seed) ?? '').sort(byText));
     });
 
-    it('never puts a feed-fed competition\'s seated team on its field', async () => {
+    it('adds a feed-fed competition\'s seated team to its field, so a team on a bye is on it before its first game, and takes none of the feed\'s teams off', async () => {
       const { event, semifinal, participantOf } = await seatedPlayoff(new Set([1, 2, 3]));
       await getPrisma().sportEventParticipant.deleteMany({ where: { sportEventId: event.id, participantId: participantOf.get(4) } });
       const { seats } = integrationSportEventServices();
@@ -679,7 +679,7 @@ describe('Provider game slate (#1728)', () => {
 
       await seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: participantOf.get(4) ?? '', seedGroupId: null }], 'root-admin');
 
-      expect(await fieldOf(event.id)).toEqual([1, 2, 3].map((seed) => participantOf.get(seed) ?? '').sort(byText));
+      expect(await fieldOf(event.id)).toEqual([1, 2, 3, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
     });
   });
 });
