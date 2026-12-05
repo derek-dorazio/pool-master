@@ -57,7 +57,7 @@ import { pickPreviewModule } from '../../packages/core-api/src/modules/selection
 import { eventsModule } from '../../packages/core-api/src/modules/events/routes';
 import { sportsModule } from '../../packages/core-api/src/modules/sports/routes';
 import { sportLeaguesModule } from '../../packages/core-api/src/modules/sport-leagues/routes';
-import { platformPricingProfilesModule, platformRatingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from '../../packages/core-api/src/modules/profiles/routes';
+import { platformChampionshipProfilesModule, platformPointsProfilesModule, platformPricingProfilesModule, platformRatingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from '../../packages/core-api/src/modules/profiles/routes';
 import { createProfileServices } from '../../packages/core-api/src/modules/profiles/wiring';
 import { platformModule } from '../../packages/core-api/src/modules/platform/routes';
 import { IngestionConfigService, INGESTION_SCHEDULE_SETTINGS } from '../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -595,6 +595,8 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(platformPricingProfilesModule, { prefix: '/api/v1/pricing-profiles', platformPricingProfiles: profiles.platformPricingProfiles });
   testApp.register(platformScoringProfilesModule, { prefix: '/api/v1/scoring-profiles', platformScoringProfiles: profiles.platformScoringProfiles });
   testApp.register(platformRatingProfilesModule, { prefix: '/api/v1/rating-profiles', platformRatingProfiles: profiles.platformRatingProfiles });
+  testApp.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
+  testApp.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   testApp.register(selectionsModule, { prefix: '/api/v1/selections', email, planEntitlements, domainEvents });
   testApp.register(pickPreviewModule, { prefix: '/api/v1/leagues/:id/pick-preview', planEntitlements, domainEvents });
   testApp.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });

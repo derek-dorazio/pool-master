@@ -6,7 +6,7 @@
 
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ChampionshipProfileRepository, PointsProfileRepository } from '@poolmaster/shared/db';
-import type { ChampionshipProfile, PointsProfile, PointsProfilePlace } from '@poolmaster/shared/domain';
+import { isPlatformPointsProfile, type ChampionshipProfile, type PlatformPointsProfile, type PointsProfile, type PointsProfilePlace } from '@poolmaster/shared/domain';
 import { deleteUnlessUsed } from './prisma-profile-repositories';
 
 const POINTS_PROFILE_INCLUDE = {
@@ -45,6 +45,11 @@ export class PrismaPointsProfileRepository implements PointsProfileRepository {
       include: POINTS_PROFILE_INCLUDE,
     });
     return rows.map(toPointsProfile);
+  }
+
+  async findPlatform(): Promise<PlatformPointsProfile[]> {
+    const rows = await this.prisma.platformPointsProfile.findMany({ where: { ownerLeagueId: null }, orderBy: { code: 'asc' }, include: POINTS_PROFILE_INCLUDE });
+    return rows.map(toPointsProfile).filter(isPlatformPointsProfile);
   }
 
   async findByIds(ids: readonly string[]): Promise<PointsProfile[]> {

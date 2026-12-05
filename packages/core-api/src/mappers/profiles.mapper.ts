@@ -1,10 +1,13 @@
 /**
  * Tier, pricing (#1844), scoring (#2027) and rating (#2028) profile mapper: a profile, with how many sport leagues name it.
+ * Also the platform points and championship profiles (#2483).
  */
 import type { PlatformRatingProfileSummary, PlatformScoringProfileSummary } from '@poolmaster/shared/db';
-import type { PlatformPricingProfileDto, PlatformRatingProfileDto, PlatformScoringProfileDto, PlatformTierProfileDto } from '@poolmaster/shared/dto';
+import type { PlatformChampionshipProfileDto, PlatformPointsProfileDto, PlatformPricingProfileDto, PlatformRatingProfileDto, PlatformScoringProfileDto, PlatformTierProfileDto } from '@poolmaster/shared/dto';
 import {
   TierProfileType,
+  type ChampionshipProfile,
+  type PlatformPointsProfile,
   type PlatformPricingProfile,
   type PlatformTierProfile,
 } from '@poolmaster/shared/domain';
@@ -70,4 +73,18 @@ export function toPlatformRatingProfileDto(profile: PlatformRatingProfileSummary
     baselineFillPercent: profile.baselineFillPercent,
     sportLeagueCount: profile.sportLeagueCount,
   };
+}
+
+export function toPlatformPointsProfileDto(profile: PlatformPointsProfile): PlatformPointsProfileDto {
+  return {
+    id: profile.id,
+    code: profile.code,
+    kind: profile.kind,
+    pointsAfterTable: profile.pointsAfterTable,
+    places: profile.places.map(({ place, points }) => ({ place, points })),
+  };
+}
+
+export function toPlatformChampionshipProfileDto(profile: ChampionshipProfile): PlatformChampionshipProfileDto {
+  return { id: profile.id, code: profile.code, counting: profile.counting };
 }

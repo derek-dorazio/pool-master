@@ -76027,6 +76027,216 @@
         "additionalProperties": false,
         "description": "Every rating profile."
       },
+      "PlatformPointsProfileDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "The profile's key, such as STANDARD: migrations and display strings (pointsProfile.<CODE>.name) find it by this."
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "TABLE",
+              "FIELD_BEATEN"
+            ],
+            "description": "TABLE: each place's points from `places`, then `pointsAfterTable` for every place after them. FIELD_BEATEN: one point per entry finished behind, plus one."
+          },
+          "pointsAfterTable": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "A TABLE profile's points for every place after `places`: 5 on Standard, else 0."
+          },
+          "places": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "place": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991,
+                  "description": "The finishing place, 1 best."
+                },
+                "points": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 9007199254740991,
+                  "description": "Whole points the place earns."
+                }
+              },
+              "required": [
+                "place",
+                "points"
+              ],
+              "additionalProperties": false,
+              "description": "What one place earns on a points profile."
+            },
+            "description": "A TABLE profile's places, 1st first; empty for FIELD_BEATEN."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "kind",
+          "pointsAfterTable",
+          "places"
+        ],
+        "additionalProperties": false,
+        "description": "A platform points profile (#2035): what each finishing place earns in cups and the championship. Seeded by migration and never edited (#2364); a league picks one in its championship settings. A league's own custom points are not platform profiles and are not listed."
+      },
+      "PlatformPointsProfileListResponse": {
+        "type": "object",
+        "properties": {
+          "platformPointsProfiles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string",
+                  "description": "The profile's key, such as STANDARD: migrations and display strings (pointsProfile.<CODE>.name) find it by this."
+                },
+                "kind": {
+                  "type": "string",
+                  "enum": [
+                    "TABLE",
+                    "FIELD_BEATEN"
+                  ],
+                  "description": "TABLE: each place's points from `places`, then `pointsAfterTable` for every place after them. FIELD_BEATEN: one point per entry finished behind, plus one."
+                },
+                "pointsAfterTable": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "A TABLE profile's points for every place after `places`: 5 on Standard, else 0."
+                },
+                "places": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "place": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 9007199254740991,
+                        "description": "The finishing place, 1 best."
+                      },
+                      "points": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 9007199254740991,
+                        "description": "Whole points the place earns."
+                      }
+                    },
+                    "required": [
+                      "place",
+                      "points"
+                    ],
+                    "additionalProperties": false,
+                    "description": "What one place earns on a points profile."
+                  },
+                  "description": "A TABLE profile's places, 1st first; empty for FIELD_BEATEN."
+                }
+              },
+              "required": [
+                "id",
+                "code",
+                "kind",
+                "pointsAfterTable",
+                "places"
+              ],
+              "additionalProperties": false,
+              "description": "A platform points profile (#2035): what each finishing place earns in cups and the championship. Seeded by migration and never edited (#2364); a league picks one in its championship settings. A league's own custom points are not platform profiles and are not listed."
+            },
+            "description": "Every platform points profile, by code."
+          }
+        },
+        "required": [
+          "platformPointsProfiles"
+        ],
+        "additionalProperties": false,
+        "description": "Every platform points profile."
+      },
+      "PlatformChampionshipProfileDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "code": {
+            "type": "string",
+            "description": "The profile's key, such as ALL_CONTESTS: migrations and display strings (championshipProfile.<CODE>.name) find it by this."
+          },
+          "counting": {
+            "type": "string",
+            "enum": [
+              "ALL_FINISHES",
+              "CUP_CONTESTS"
+            ],
+            "description": "Which finishes the championship counts: every contest's (ALL_FINISHES), or only those of contests that count in a sports league cup (CUP_CONTESTS)."
+          }
+        },
+        "required": [
+          "id",
+          "code",
+          "counting"
+        ],
+        "additionalProperties": false,
+        "description": "A championship profile (#2035): which finishes a league championship counts. Seeded by migration and never edited (#2364); a league picks one in its championship settings."
+      },
+      "PlatformChampionshipProfileListResponse": {
+        "type": "object",
+        "properties": {
+          "platformChampionshipProfiles": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "code": {
+                  "type": "string",
+                  "description": "The profile's key, such as ALL_CONTESTS: migrations and display strings (championshipProfile.<CODE>.name) find it by this."
+                },
+                "counting": {
+                  "type": "string",
+                  "enum": [
+                    "ALL_FINISHES",
+                    "CUP_CONTESTS"
+                  ],
+                  "description": "Which finishes the championship counts: every contest's (ALL_FINISHES), or only those of contests that count in a sports league cup (CUP_CONTESTS)."
+                }
+              },
+              "required": [
+                "id",
+                "code",
+                "counting"
+              ],
+              "additionalProperties": false,
+              "description": "A championship profile (#2035): which finishes a league championship counts. Seeded by migration and never edited (#2364); a league picks one in its championship settings."
+            },
+            "description": "Every championship profile, by code."
+          }
+        },
+        "required": [
+          "platformChampionshipProfiles"
+        ],
+        "additionalProperties": false,
+        "description": "Every championship profile."
+      },
       "EventPageNextSlotDto": {
         "type": "object",
         "properties": {
@@ -107202,6 +107412,110 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PlatformRatingProfileListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/points-profiles/": {
+      "get": {
+        "operationId": "listPlatformPointsProfiles",
+        "summary": "List points profiles",
+        "tags": [
+          "Points profiles"
+        ],
+        "description": "Every platform points profile, by code, each with its places and the points every place after them earns. A league's own custom points are left out. A migration seeds them and nothing edits them; a commissioner picks one in the league's championship settings. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
+        "responses": {
+          "200": {
+            "description": "Every platform points profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformPointsProfileListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/championship-profiles/": {
+      "get": {
+        "operationId": "listPlatformChampionshipProfiles",
+        "summary": "List platform championship profiles",
+        "tags": [
+          "Championship profiles"
+        ],
+        "description": "Every championship profile, by code, with which finishes it counts. A migration seeds them and nothing edits them; a commissioner picks one in the league's championship settings. Root admin only. More than 120 requests a minute from one address answer 429 PROFILE_RATE_LIMITED.",
+        "responses": {
+          "200": {
+            "description": "Every championship profile.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlatformChampionshipProfileListResponse"
                 }
               }
             }

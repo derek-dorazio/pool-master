@@ -5,8 +5,10 @@
 import type { ChampionshipProfileRepository, LeagueCupSettingsTransaction, LeagueRepository, PointsProfileRepository } from '@poolmaster/shared/db';
 import {
   ChampionshipCounting,
+  isPlatformPointsProfile,
   PointsProfileKind,
   type ChampionshipProfile,
+  type PlatformPointsProfile,
   type PointsProfile,
   type PointsProfilePlace,
 } from '@poolmaster/shared/domain';
@@ -86,6 +88,10 @@ export class InMemoryPointsProfiles implements PointsProfileRepository {
   async findForLeague(leagueId: string): Promise<PointsProfile[]> {
     const current = this.named().get(leagueId);
     return this.profiles.filter((profile) => profile.ownerLeagueId === null || (profile.ownerLeagueId === leagueId && profile.id === current));
+  }
+
+  async findPlatform(): Promise<PlatformPointsProfile[]> {
+    return this.profiles.filter(isPlatformPointsProfile).sort((left, right) => (left.code < right.code ? -1 : 1));
   }
 
   async findByIds(ids: readonly string[]): Promise<PointsProfile[]> {

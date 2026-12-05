@@ -1,4 +1,4 @@
-import type { ChampionshipCalendarInput, ChampionshipProfile, ContestSquadFinish, LeagueYearReview, ContestType, EventNameFields, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
+import type { ChampionshipCalendarInput, ChampionshipProfile, ContestSquadFinish, LeagueYearReview, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
 import type { LeagueRepository } from './ports';
 
 /** A contest that went final, as a year's contest list names it (#837). */
@@ -166,6 +166,8 @@ export interface LeagueChampionshipYearRepository {
 export interface PointsProfileRepository {
   /** What a league can pick: every platform profile, then the league's own one it names, if any. */
   findForLeague(leagueId: string): Promise<PointsProfile[]>;
+  /** Every platform profile, by code, with its places: what the root admin's Profiles page lists (#2483). */
+  findPlatform(): Promise<PlatformPointsProfile[]>;
   findByIds(ids: readonly string[]): Promise<PointsProfile[]>;
   /** The league's own profile with exactly these places, made when it has none. */
   findOrCreateForLeague(leagueId: string, places: readonly PointsProfilePlace[]): Promise<PointsProfile>;

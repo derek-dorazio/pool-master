@@ -42,6 +42,14 @@ export interface PointsProfile {
   places: PointsProfilePlace[];
 }
 
+/** A platform points profile (#2483): one seeded by migration, which has a code and no owner. */
+export type PlatformPointsProfile = PointsProfile & { code: string; ownerLeagueId: null };
+
+/** Whether a profile is a platform one: a code and no owner (a database check holds the two together). */
+export function isPlatformPointsProfile(profile: PointsProfile): profile is PlatformPointsProfile {
+  return profile.code !== null && profile.ownerLeagueId === null;
+}
+
 /** Whole points one place earns on a profile, untied; `rankedEntryCount` serves FIELD_BEATEN. */
 function placePoints(profile: PointsProfile, place: number, rankedEntryCount: number): number {
   switch (profile.kind) {
