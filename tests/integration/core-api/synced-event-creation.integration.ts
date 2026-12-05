@@ -274,7 +274,7 @@ describe('Synced event creation (ADR 0011)', () => {
     const toldMembers = async (hoursAgo: number, startsAt: string) => {
       const row = await prisma.emailMessage.create({ data: {
         templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id, sportEventId: moving.id, eventChangeKind: 'RESCHEDULED', eventStartsAt: new Date(startsAt),
-        recipientEmail: `member-${suffix.toLowerCase()}@integration.test`, idempotencyKey: `CONTEST_EVENT_CHANGED:${randomUUID()}`,
+        recipientEmail: `member-${suffix.toLowerCase()}@integration.test`, subjectKind: 'NONE', recipientKey: `member-${suffix.toLowerCase()}@integration.test`, idempotencyKey: `CONTEST_EVENT_CHANGED:${randomUUID()}`,
         fromName: 'Flapping League', fromAddress: 'league@integration.test', status: 'SKIPPED', skipReason: 'OPTED_OUT',
       } });
       await prisma.emailMessage.update({ where: { id: row.id }, data: { createdAt: new Date(Date.now() - hoursAgo * 3_600_000) } });

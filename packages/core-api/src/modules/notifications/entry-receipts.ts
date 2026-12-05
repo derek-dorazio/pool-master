@@ -10,6 +10,7 @@
  * sends a second one. A squares draw is final, so its receipt is keyed by the entry alone.
  */
 
+import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import { eventNameLabel, roundLabels } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
@@ -20,6 +21,7 @@ import type {
   UserRepository,
 } from '@poolmaster/shared/db';
 import {
+  EmailSubjectKind,
   isActiveAccount,
   formatPersonName,
   type Contest,
@@ -141,7 +143,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
       contest,
       entry,
       sportEvent,
-      about: `${entry.id}:${sportEvent.id}:${submittedAt.toISOString()}`,
+      about: { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId: entry.id, sportEventId: sportEvent.id, submittedAt },
       data: { submittedAt, ...(tiebreaker !== null && { tiebreaker }), receipt },
     }));
   }
@@ -171,7 +173,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
           entry,
           sportEvent,
           // The draw is final: one receipt per entry.
-          about: `${entry.id}:squares-draw`,
+          about: { kind: EmailSubjectKind.ENTRY, entryId: entry.id },
           data: {
             receipt: {
               kind: EntryReceiptKind.SQUARES,
@@ -219,7 +221,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
     contest: Contest;
     entry: ContestEntryWithSquad;
     sportEvent: SportEvent;
-    about: string;
+    about: EmailSubjectByTemplate[typeof TEMPLATE_KEY];
     data: Pick<ContestEntryCompletedEmailData, 'submittedAt' | 'tiebreaker' | 'receipt'>;
   }): Array<EmailSendInput<typeof TEMPLATE_KEY>> {
     const { contest, entry, sportEvent } = input;
@@ -230,7 +232,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
       to: emailRecipientOf(user),
       about: input.about,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-      refs: { contestId: contest.id, entryId: entry.id },
+      refs: { contestId: contest.id },
       data: {
         userName: formatPersonName(user),
         leagueName: league.name,

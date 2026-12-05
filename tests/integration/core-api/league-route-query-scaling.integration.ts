@@ -79,6 +79,8 @@ async function seedInvitations(invitations: number) {
         data: {
           templateKey: 'LEAGUE_MEMBER_INVITE',
           recipientEmail: email,
+          subjectKind: 'NONE',
+          recipientKey: email,
           leagueId: seeded.league.id,
           invitationId: invitation.id,
           idempotencyKey: `scaling-invite-${invitation.id}`,

@@ -1,3 +1,4 @@
+import { NO_EMAIL_SUBJECT } from '@poolmaster/shared/domain';
 import {
   CLEANUP_BATCH_SIZE,
   NightlyCleanupScheduler,
@@ -162,6 +163,7 @@ describe('email retention', () => {
     const outbox = inMemoryEmailMessages(() => now);
     const base = {
       templateKey: 'LEAGUE_JOIN_SUCCESS' as const,
+      about: NO_EMAIL_SUBJECT,
       recipientEmail: 'member@gmail.com',
       fromName: 'Office League',
       fromAddress: 'office@qa.example.com',

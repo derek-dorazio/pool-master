@@ -328,8 +328,8 @@ export class SquaresService {
       drawnByUserId,
       drawnAt: this.now(),
     };
-    const result = await this.deps.squares.recordDraw(draw);
-    if (result === 'alreadyDrawn') {
+    const drawnBoxes = await this.deps.squares.recordDraw(draw);
+    if (drawnBoxes === 'alreadyDrawn') {
       const [reread, stored] = await Promise.all([this.withBoxesReread(context), this.deps.squares.findDraw(contestId)]);
       return { outcome: 'alreadyDrawn', board: await this.buildBoard({ ...reread, draw: stored }) };
     }
@@ -338,8 +338,8 @@ export class SquaresService {
       'Drew a squares contest\'s numbers',
     );
     // The draw read the boxes under the contest lock, so a box claimed or cleared since the load
-    // is in it: the boxes and entries are read again, the rest is as loaded (#1201).
-    const drawn = { ...(await this.withBoxesReread(context)), draw };
+    // is in them; the entries it submitted are read again, the rest is as loaded (#1201).
+    const drawn = { ...context, squares: drawnBoxes, entries: await this.deps.entries.findByContestWithSquad(contestId), draw };
     const board = await this.buildBoard(drawn);
     await this.deps.receipts?.squaresDrawn({ board, entries: drawn.entries, sportEvent: context.sportEvent });
     return { outcome: 'drawn', board };

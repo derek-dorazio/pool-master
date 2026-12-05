@@ -5,7 +5,7 @@
  */
 import { Prisma } from '@prisma/client';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { EmailMessageStatus, type User } from '@poolmaster/shared/domain';
+import { EmailMessageStatus, EmailSubjectKind, type User } from '@poolmaster/shared/domain';
 import { EmailChangedBy, renderSystemEmailTemplate, type EmailChangedEmailData } from '../../../packages/core-api/src/modules/email';
 import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
@@ -162,7 +162,7 @@ describe('telling the old address of an email change', () => {
     const [[key, mail]] = send.mock.calls as unknown as Array<[string, { to: { email: string }; about: string }]>;
     expect(key).toBe('EMAIL_CHANGED');
     expect(mail.to.email).toBe('riley@example.test');
-    expect(mail.about).toBe('undo-1');
+    expect(mail.about).toEqual({ kind: EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN, emailChangeUndoTokenId: 'undo-1' });
     expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'userService.emailChanged.emailQueued' }), expect.any(String));
   });
 

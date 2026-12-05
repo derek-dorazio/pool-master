@@ -16,14 +16,16 @@ import type {
   SentEmailContent,
 } from '@poolmaster/shared/db';
 import {
-  ADMIN_COPY_KEY_MARKER,
+  EmailSubjectKind,
   ContestEventChangeKind,
   DELIVERY_OUTCOME_FROM,
   EmailMessageStatus,
+  type EmailSubject,
   type EmailSuppression,
   type EmailMessage,
   type EmailTemplateKey,
   type OptionalEmailCategory,
+  emailRecipientKey,
 } from '@poolmaster/shared/domain';
 
 /** Accepted by the transport, whatever SES said after. */
@@ -39,10 +41,22 @@ const CLEARED_CONTENT = { subject: undefined, textBody: undefined, htmlBody: und
 export interface InMemoryEmailMessages extends EmailMessageRepository {
   /** Every recorded email, in the order recorded. */
   rows: EmailMessage[];
+  /** What each recorded email is about (#2418), by its id: its subject table's row. */
+  abouts: Map<string, EmailSubject>;
+}
+
+/** The same email, as a subject table's unique key or (untyped) the idempotency key says. */
+function sameEmail(row: EmailMessage, about: EmailSubject | undefined, input: EmailMessageRecord): boolean {
+  if (input.idempotencyKey !== undefined) return row.idempotencyKey === input.idempotencyKey;
+  return input.about.kind !== EmailSubjectKind.NONE
+    && row.templateKey === input.templateKey
+    && row.recipientKey === emailRecipientKey({ userId: input.recipientUserId, email: input.recipientEmail })
+    && JSON.stringify(about) === JSON.stringify(input.about);
 }
 
 export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMemoryEmailMessages {
   const rows: EmailMessage[] = [];
+  const abouts = new Map<string, EmailSubject>();
   let nextId = 1;
 
   function update(id: string, changes: Partial<EmailMessage>): void {
@@ -53,6 +67,7 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
 
   return {
     rows,
+    abouts,
     findById(id: string): Promise<EmailMessage | undefined> {
       const row = rows.find((candidate) => candidate.id === id);
       return Promise.resolve(row ? { ...row } : undefined);
@@ -66,14 +81,18 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
       return states;
     },
     record(input: EmailMessageRecord): Promise<EmailMessageRecordResult> {
-      const existing = rows.find((row) => row.idempotencyKey === input.idempotencyKey);
+      const existing = rows.find((row) => sameEmail(row, abouts.get(row.id), input));
       if (existing) return Promise.resolve({ message: { ...existing }, created: false });
-      const { dueAt, ...queued } = input.status === EmailMessageStatus.QUEUED
+      const { dueAt, about, ...queued } = input.status === EmailMessageStatus.QUEUED
         ? input
         : { ...input, dueAt: undefined };
+      const id = `email-${String(nextId++)}`;
+      abouts.set(id, about);
       const message: EmailMessage = {
         ...queued,
-        id: `email-${String(nextId++)}`,
+        subjectKind: about.kind,
+        recipientKey: emailRecipientKey({ userId: input.recipientUserId, email: input.recipientEmail }),
+        id,
         createdAt: now(),
         updatedAt: now(),
         attempts: 0,
@@ -174,7 +193,7 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
     summarizeSentSince(since: Date): Promise<EmailSendSummary[]> {
       const summaries = new Map<EmailTemplateKey, EmailSendSummary>();
       for (const row of rows) {
-        if (!row.sentAt || row.sentAt < since || !SENT_STATUSES.includes(row.status) || row.idempotencyKey.includes(ADMIN_COPY_KEY_MARKER)) continue;
+        if (!row.sentAt || row.sentAt < since || !SENT_STATUSES.includes(row.status) || row.adminCopyOfEmailMessageId !== undefined) continue;
         const summary = summaries.get(row.templateKey) ?? { templateKey: row.templateKey, sentCount: 0, lastSentAt: row.sentAt };
         summary.sentCount += 1;
         if (row.sentAt > summary.lastSentAt) summary.lastSentAt = row.sentAt;
@@ -187,7 +206,7 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
       let latest: SentEmailContent | undefined;
       for (const row of rows) {
         const { sentAt, subject, textBody, htmlBody } = row;
-        if (row.templateKey !== templateKey || !SENT_STATUSES.includes(row.status) || row.idempotencyKey.includes(ADMIN_COPY_KEY_MARKER)) continue;
+        if (row.templateKey !== templateKey || !SENT_STATUSES.includes(row.status) || row.adminCopyOfEmailMessageId !== undefined) continue;
         if (!sentAt || sentAt < since || subject === undefined || textBody === undefined || htmlBody === undefined) continue;
         if (latest && latest.sentAt >= sentAt) continue;
         latest = { id: row.id, templateKey, recipientEmail: row.recipientEmail, fromName: row.fromName, fromAddress: row.fromAddress, subject, textBody, htmlBody, sentAt };

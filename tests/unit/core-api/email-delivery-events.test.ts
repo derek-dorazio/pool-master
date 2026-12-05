@@ -1,3 +1,4 @@
+import { NO_EMAIL_SUBJECT } from '@poolmaster/shared/domain';
 import { EmailDeliveryEvents } from '../../../packages/core-api/src/modules/email';
 import { fakeLogger } from '../../support/fake-logger';
 import {
@@ -15,6 +16,7 @@ async function sentEmail(outbox: InMemoryEmailMessages, to = 'member@gmail.com')
     templateKey: 'LEAGUE_MEMBER_INVITE',
     recipientEmail: to,
     invitationId: 'invite-1',
+    about: NO_EMAIL_SUBJECT,
     idempotencyKey: `LEAGUE_MEMBER_INVITE:invite-1:${to}`,
     fromName: 'Office League',
     fromAddress: 'office24@qa.example.com',

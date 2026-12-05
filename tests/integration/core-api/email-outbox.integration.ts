@@ -6,6 +6,7 @@
  * The emails here are due in 2000, and each claim asks for what was due by then, so a claim
  * only ever sees this file's rows.
  */
+import { NO_EMAIL_SUBJECT } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import type { EmailMessageRecord } from '@poolmaster/shared/db';
 import type { LeagueResponse } from '@poolmaster/shared/dto';
@@ -38,6 +39,7 @@ function queued(overrides: Partial<QueuedRecord> = {}): QueuedRecord {
   return {
     templateKey: 'LEAGUE_MEMBER_INVITE',
     recipientEmail: `outbox-${RUN}-${String(keyCount)}@integration.test`,
+    about: NO_EMAIL_SUBJECT,
     idempotencyKey: `outbox-test:${RUN}:${String(keyCount)}`,
     fromName: 'Outbox League',
     fromAddress: 'outbox@integration.test',
@@ -97,6 +99,8 @@ describe('email outbox: recording', () => {
     const base = {
       templateKey: 'LEAGUE_MEMBER_INVITE' as const,
       recipientEmail: 'refused@integration.test',
+      subjectKind: 'NONE' as const,
+      recipientKey: 'refused@integration.test',
       fromName: 'Outbox League',
       fromAddress: 'outbox@integration.test',
     };
@@ -145,7 +149,8 @@ describe('email outbox: recording many at once (#1173)', () => {
     const write = ['BEGIN', 'INSERT INTO "public"."email_messages"', 'COMMIT'];
     expect(await shapes(two)).toEqual(write);
     expect(await shapes(five)).toEqual(write);
-    expect(await shapes([...five, queued()])).toEqual([...write, 'SELECT FROM "public"."email_messages"']);
+    // The earlier email is read inside the same transaction as the write.
+    expect(await shapes([...five, queued()])).toEqual(['BEGIN', 'INSERT INTO "public"."email_messages"', 'SELECT FROM "public"."email_messages"', 'COMMIT']);
   });
 
   it('records one email once when the batch names it twice', async () => {

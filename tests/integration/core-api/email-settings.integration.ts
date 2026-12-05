@@ -5,6 +5,7 @@
  * would have seen a message, so "nothing captured" means nothing was sent rather than that
  * capture is broken.
  */
+import { NO_EMAIL_SUBJECT } from '@poolmaster/shared/domain';
 import type {
   EmailConfig,
   LeagueResponse,
@@ -147,6 +148,7 @@ describe('league invite by email under the EMAIL_CONFIG setting', () => {
     const { message } = await new PrismaEmailMessageRepository(getAppPrisma()).record({
       templateKey: 'EVENT_STILL_DRAFT',
       recipientEmail,
+      about: NO_EMAIL_SUBJECT,
       idempotencyKey: `email-settings-test:${recipientEmail}`,
       fromName: 'Primetime Commissioner',
       fromAddress: 'noreply@integration.test',
@@ -177,6 +179,7 @@ describe('league invite by email under the EMAIL_CONFIG setting', () => {
     const { message } = await new PrismaEmailMessageRepository(getAppPrisma()).record({
       templateKey: 'EVENT_STILL_DRAFT',
       recipientEmail,
+      about: NO_EMAIL_SUBJECT,
       idempotencyKey: `email-settings-test:${recipientEmail}`,
       fromName: 'Primetime Commissioner',
       fromAddress: 'noreply@integration.test',
