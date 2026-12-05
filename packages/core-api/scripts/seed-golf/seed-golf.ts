@@ -38,7 +38,7 @@
  * instead, because removing it would break that entry.
  */
 
-import { describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, type ProviderCode, ScoringFamily, type MatchPlace, type Sport, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf } from '@poolmaster/shared/domain';
+import { describeMatchPlace, findSportRow, isAtPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, ParticipantType, PlayInOutcome, type ProviderCode, ScoringFamily, type SlotKind, type MatchPlace, type Sport, SportEventStatus, type SportLeagueDefinition, sportLeagueDefinitionOf } from '@poolmaster/shared/domain';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import type {
@@ -117,7 +117,9 @@ import {
 } from './seed-golf-data';
 import {
   isTestSlate,
+  roundKindProblems,
   SportDataContent,
+  SportDataFileError,
   type SportDataEvent,
   type SportDataFieldEntry,
   type SportDataFile,
@@ -382,17 +384,35 @@ class Loader {
 
   async run(): Promise<void> {
     if (this.offsetDays > 0) this.log(`Moving ${this.file.scope.season} test dates forward ${this.offsetDays} days.`);
+    await this.checkRoundKinds();
     for (const league of this.file.sportLeagues) await this.loadLeague(league);
+  }
+
+  /**
+   * Refuses the file before any write when its matches break a rule that hangs on a round's slot
+   * kind (#2562): the bracket's shape and the games left level (`roundKindProblems`). Each round's
+   * kind is its slot definition's, read once per league from the league's structure; a league or
+   * key the site does not have is read as a knockout round, and is refused later as it is today.
+   */
+  private async checkRoundKinds(): Promise<void> {
+    const client = await this.options.getClient();
+    const { sportLeagues } = await must(listSportLeagues({ client, query: { sport: this.sport } }), 'List sport leagues');
+    const kinds = new Map<string, ReadonlyMap<string, SlotKind>>();
+    for (const league of this.file.sportLeagues) {
+      const siteLeague = siteLeagueOf(sportLeagues, league);
+      if (siteLeague === undefined) continue;
+      const { phases } = await must(getSportLeagueStructure({ client, path: { sportLeagueId: siteLeague.id } }), `Read the slot definitions of ${league.name}`);
+      kinds.set(league.name, new Map(phases.flatMap((phase) => phase.competitions).flatMap((competition) => competition.slots).map((slot) => [slot.key, slot.slotKind] as const)));
+    }
+    const problems = roundKindProblems(this.file, (sportLeague, slotKey) => kinds.get(sportLeague)?.get(slotKey));
+    if (problems.length > 0) throw new SportDataFileError(problems);
   }
 
   /** The league's id. The league must be on the site already: a missing one is refused. */
   private async ensureLeague(client: Client, league: SportDataLeague): Promise<SportLeagueDto> {
-    const { name, urlSegment } = league;
+    const { name } = league;
     const { sportLeagues } = await must(listSportLeagues({ client, query: { sport: this.sport } }), 'List sport leagues');
-    // A file that names the league's stored URL segment finds it by that; an older file, by name.
-    const existing = urlSegment === undefined
-      ? sportLeagues.find((row) => row.name.toLowerCase() === name.toLowerCase())
-      : sportLeagues.find((row) => row.urlSegment === urlSegment);
+    const existing = siteLeagueOf(sportLeagues, league);
     if (existing && (existing.participantType !== this.file.scope.participantType || existing.scoringFamily !== this.file.scope.scoringFamily)) {
       // The league on the site is the one home of how it plays (#2001); a file that says otherwise is wrong.
       throw new Error(`${name} on the site plays ${existing.participantType} ${existing.scoringFamily}; the file says ${this.file.scope.participantType} ${this.file.scope.scoringFamily}.`);
@@ -1281,6 +1301,13 @@ async function currentSeasonEvents(client: Client, league: Pick<SportLeagueDto, 
   }
   const { events } = await must(listEvents({ client, query: { sportLeagueSeasonId: league.currentSeasonId } }), `List ${league.name} events`);
   return events.map(storedEventOf);
+}
+
+/** The file league's row on the site: by its stored URL segment where the file names one, else, for an older file, by name. */
+function siteLeagueOf(sportLeagues: readonly SportLeagueDto[], league: Pick<SportDataLeague, 'name' | 'urlSegment'>): SportLeagueDto | undefined {
+  return league.urlSegment === undefined
+    ? sportLeagues.find((row) => row.name.toLowerCase() === league.name.toLowerCase())
+    : sportLeagues.find((row) => row.urlSegment === league.urlSegment);
 }
 
 /** Loads the file, or in a dry run reports what loading it would do. Returns one row per subject. */
