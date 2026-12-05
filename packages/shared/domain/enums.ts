@@ -408,6 +408,7 @@ export const ProviderSeasonTypeOrder = explicitOrder<ProviderSeasonType>({
   [ProviderSeasonType.REGULAR_SEASON]: 0,
   [ProviderSeasonType.PLAY_IN]: 1,
   [ProviderSeasonType.POSTSEASON]: 2,
+  // Last: a week of the whole season spans every part above it (#2165).
   [ProviderSeasonType.WHOLE_SEASON]: 3,
 });
 

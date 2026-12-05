@@ -713,6 +713,9 @@ export class SportEventService {
     { sportLeagueSeasonId, sportLeagueProviderMappingId, providerEvents }: { sportLeagueSeasonId: string; sportLeagueProviderMappingId: string; providerEvents: readonly Event[] },
     slots: readonly SyncSeasonSlot[],
   ): Promise<Event[]> {
+    // Only a game with no place at all is coded here. A WHOLE_SEASON week (#2165) is never bracket-coded:
+    // the feed sending it (college football) seats its playoff by date window, not by coded rounds, so a
+    // week no mapping names is placed by the matcher's placeless path instead.
     const uncoded = providerEvents.some((providerEvent) => providerEvent.providerSlots.some((play) => play.place === null && play.teams?.length === 2));
     const coded = slots.filter((slot) => slot.providerPlace !== null);
     if (!uncoded || coded.length === 0) return [...providerEvents];
