@@ -420,6 +420,13 @@ describe('a reseeded final across seed groups, as the NFL\'s Super Bowl in its s
     expect(proposeRoundMatchups(conferenceChampions(), 4, seedOf)).toEqual({ matchups: [pair(13, 'NFC-2', 'AFC-3')], problems: [] });
   });
 
+  it('gives a final between two equal seeds the host side by the order of the matches they won, the first match\'s winner hosting: at a neutral site the side is only display order', () => {
+    const bothFirstSeeds = conferenceChampions().map((match) => (match.matchNumber === 11 ? withHomeAway(match, { winnerSide: MatchSide.HOME }) : match));
+    expect(proposeRoundMatchups(bothFirstSeeds, 4, seedOf)).toEqual({ matchups: [pair(13, 'AFC-1', 'NFC-2')], problems: [] });
+    const equal = new Map([...seedOf, ['NFC-2', 1]]);
+    expect(proposeRoundMatchups(bothFirstSeeds, 4, equal)).toEqual({ matchups: [pair(13, 'AFC-1', 'NFC-2')], problems: [] });
+  });
+
   it('accepts that pairing either way round, and still refuses a team that is not left in the final', () => {
     const bracket = conferenceChampions();
     expect(findRoundMatchupProblems(bracket, 4, [pair(13, 'NFC-2', 'AFC-3')], seedOf)).toEqual([]);

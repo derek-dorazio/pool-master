@@ -108,7 +108,9 @@ export function findReseededPlaceGaps(bracket: readonly SportEventRoundMatch[]):
  * where the round has a match in that group; otherwise the round's league-wide matches (no group)
  * where it has any, as a final between the winners of two groups does (the NFL's Super Bowl). A
  * winner whose group has no match and no league-wide match to go to keeps its group, so the gap is
- * named by it. One rule for every league.
+ * named by it. One rule for every league. Two champions of equal seed tie in `bySeed`, so the winner
+ * of the earlier match of the round before takes the host's side: such a final is at a neutral
+ * site, where the side is only display order.
  */
 function groupInRound(round: readonly Pick<SportEventRoundMatch, 'seedGroupId'>[], from: Pick<SportEventRoundMatch, 'seedGroupId' | 'seedGroupName'>): { seedGroupId: string | null; seedGroupName: string | null } {
   const leagueWide = !round.some((match) => match.seedGroupId === from.seedGroupId) && round.some((match) => match.seedGroupId === null);
