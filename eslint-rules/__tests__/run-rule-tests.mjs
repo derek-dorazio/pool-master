@@ -15,6 +15,7 @@ import noBareUiControls from '../no-bare-ui-controls.mjs';
 import noButtonRowOverride from '../no-button-row-override.mjs';
 import noPanelCorner from '../no-panel-corner.mjs';
 import noButtonStyleOverride from '../no-button-style-override.mjs';
+import noInlinePageText from '../no-inline-page-text.mjs';
 import noRawModal from '../no-raw-modal.mjs';
 import noDisabledTests from '../no-disabled-tests.mjs';
 import noDuplicateExtractErrorMessage from '../no-duplicate-extract-error-message.mjs';
@@ -269,6 +270,36 @@ ruleTester.run('no-panel-corner', noPanelCorner, {
     {
       code: "const i = <Tile radius={isHero && 'panel'}>x</Tile>;",
       errors: [{ messageId: 'panelCorner' }],
+    },
+  ],
+});
+
+ruleTester.run('no-inline-page-text', noInlinePageText, {
+  valid: [
+    // Words through the display-string modules.
+    "const a = <p>{displayString('word.anyTime')}</p>;",
+    "const b = <Button aria-label={displayString('word.next')}>{label}</Button>;",
+    // Punctuation, numbers and a lone letter are not words.
+    'const c = <span>{count} · {total} / 3 (x)</span>;',
+    // Attributes nobody reads: classes, ids, routes, test ids, variants.
+    'const d = <Link className="text-sm font-medium" to="/leagues/new" data-testid="new-league" variant="secondary" id="league-name">{name}</Link>;',
+    // A condition and a call argument are not shown.
+    "const e = <div>{status === 'Open' && <Badge />}{format(date, 'short date')}</div>;",
+    // A grandfathered file at its count passes.
+    { code: 'const f = <p>No entries yet</p>;', filename: 'clients/poolmaster/src/features/contests/a.tsx', options: [{ baseline: { 'clients/poolmaster/src/features/contests/a.tsx': 1 } }] },
+  ],
+  invalid: [
+    { code: 'const a = <p>No entries yet</p>;', errors: [{ messageId: 'typedText', data: { text: 'No entries yet' } }] },
+    { code: "const b = <Button>{saving ? 'Saving...' : 'Save'}</Button>;", errors: [{ messageId: 'typedText' }, { messageId: 'typedText' }] },
+    { code: 'const c = <span>{`${n} picks`}</span>;', errors: [{ messageId: 'typedText', data: { text: 'picks' } }] },
+    { code: 'const d = <input placeholder="Search leagues" aria-label="Search" />;', errors: [{ messageId: 'typedText' }, { messageId: 'typedText' }] },
+    { code: "const e = <ConfirmDialog confirmLabel=\"Delete\" emptyMessage={none ?? 'Nothing here'} />;", errors: [{ messageId: 'typedText' }, { messageId: 'typedText' }] },
+    {
+      // Over its count, a grandfathered file reports every string it has.
+      code: 'const f = <p>No entries <b>yet</b></p>;',
+      filename: 'clients/poolmaster/src/features/contests/a.tsx',
+      options: [{ baseline: { 'clients/poolmaster/src/features/contests/a.tsx': 1 } }],
+      errors: [{ messageId: 'overBaseline' }, { messageId: 'overBaseline' }],
     },
   ],
 });

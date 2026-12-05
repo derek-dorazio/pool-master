@@ -50,7 +50,8 @@ import { tierSetSlotPath } from './tier-set-slot';
 // A confidence pick'em week end to end over HTTP (#716). An admin builds a four-team basketball
 // event and releases it; its final, whose teams are still to be decided, is called off, so the
 // week is its two first-round games. A commissioner creates a CONFIDENCE pick'em contest on it
-// and opens it, and the commissioner's team and a member's team enter.
+// and opens it (a ranked one is refused, since the league's feed sends no poll), and the
+// commissioner's team and a member's team enter.
 //
 // The commissioner's team picks both games, is refused submitting an incomplete week, a week
 // with a repeated confidence value and a week without its tiebreaker (the last game's total
@@ -179,6 +180,11 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
         maxEntriesPerSquad: 1,
       },
     };
+    // A ranked pick'em (#2165) only where the league's feed sends a weekly poll: this league has none.
+    expectFunctionalError(
+      await createContest({ client: commissioner.client, path: { id: league.id }, body: { ...contestBody, configuration: { ...contestBody.configuration, rankedTopN: 25 } } }),
+      { status: 422, code: 'PICK_EM_RANKED_TOP_N_UNAVAILABLE' },
+    );
     const contest = await createContest({ client: commissioner.client, path: { id: league.id }, body: contestBody });
     expect(contest.response?.status).toBe(201);
     const contestId = expectDefined(contest.data).contest.id;

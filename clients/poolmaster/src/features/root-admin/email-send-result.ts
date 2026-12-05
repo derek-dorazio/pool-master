@@ -3,8 +3,9 @@ import type { ToastMessage } from '@/features/shared/ui';
 import type { EmailTestResponse } from '@/lib/api';
 
 /**
- * Why a send was skipped, as a sentence telling the admin what to do. These are page sentences
- * (rules/ux-rules.md §16 item 2), not the reason's label, which is `enumLabel('EmailSkipReason', …)`.
+ * Why a send was skipped, as a sentence telling the admin what to do. These are a root admin page's
+ * sentences, which stay in the page (rules/ux-rules.md §16 item 3), not the reason's label, which
+ * is `enumLabel('EmailSkipReason', …)`.
  */
 function skipReasonText(reason: EmailSkipReason): string {
   switch (reason) {

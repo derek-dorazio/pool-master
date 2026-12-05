@@ -11,9 +11,10 @@ import {
   type GamePickPreviewRequest,
   type GamePickPreviewResponse,
   type GamePicksResponse,
+  type GamePicksSlateDto,
   type SaveGamePicksRequest,
 } from '@poolmaster/shared/dto';
-import type { GamePickGame, GamePickSide, GamePicksView, GamePreview, GamesPreview } from '../modules/selections/prediction-service';
+import type { GamePickGame, GamePickSide, GamePicksSlate, GamePicksView, GamePreview, GamesPreview } from '../modules/selections/prediction-service';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
 
 /**
@@ -26,6 +27,11 @@ function pickedSideNumber(sides: readonly GamePickSide[], pick: { sportEventPart
     ? sides.find((each) => each.predictedFedSeat === null && each.predictedTeam !== null && each.predictedTeam.sportEventParticipantId === sportEventParticipantId)
     : sides.find((each) => each.predictedFedSeat?.seasonSeatId === fedSeasonSeatId);
   return side?.sideNumber ?? null;
+}
+
+/** A ranked pick'em's slate (#2165), its set time as an ISO string. */
+function slateDto(slate: GamePicksSlate | null): GamePicksSlateDto | null {
+  return slate === null ? null : { rankedTopN: slate.rankedTopN, setAt: slate.setAt?.toISOString() ?? null };
 }
 
 function toGamePickGameDto(game: GamePickGame, finalRounds: ReadonlySet<number>): GamePickGameDto {
@@ -43,6 +49,7 @@ function toGamePickGameDto(game: GamePickGame, finalRounds: ReadonlySet<number>)
     seedGroupName: match.seedGroupName,
     sides: game.sides,
     locked: game.locked,
+    inSlate: game.inSlate,
     revealed: game.revealed,
     pick: pick === null
       ? null
@@ -70,6 +77,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     contestType: view.contestType,
     mode: view.mode,
     againstTheSpread: view.againstTheSpread,
+    slate: slateDto(view.slate),
     survivor: view.survivor,
     status: view.status,
     submittedAt: view.submittedAt?.toISOString() ?? null,
@@ -112,6 +120,7 @@ function toGamePickPreviewGameDto(game: GamePreview, finalRounds: ReadonlySet<nu
     seedGroupName: match.seedGroupName,
     sides: game.sides,
     locked: game.locked,
+    inSlate: game.inSlate,
     pick: pick === null
       ? null
       : {
@@ -131,6 +140,7 @@ export function toGamePickPreviewResponse(preview: GamesPreview): GamePickPrevie
     contestType: preview.contestType,
     mode: preview.mode,
     againstTheSpread: preview.againstTheSpread,
+    slate: slateDto(preview.slate),
     pickedCount: preview.pickedCount,
     gameCount: preview.gameCount,
     tiebreakerMatchId: preview.tiebreakerMatchId,

@@ -206,7 +206,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
       leagueCode={leagueCode}
       phaseLabel={enumLabel('ContestStatus', contest.status)}
       rules={[
-        ...(gamePicks.mode ? [formatPickEmRulesName({ mode: gamePicks.mode, againstTheSpread: gamePicks.againstTheSpread })] : []),
+        ...(gamePicks.mode ? [formatPickEmRulesName({ mode: gamePicks.mode, againstTheSpread: gamePicks.againstTheSpread, rankedTopN: gamePicks.slate?.rankedTopN ?? null })] : []),
         ...(isSurvivor ? [formatContestTypeName(gamePicks.contestType)] : []),
       ]}
       status={gamePicks.status}

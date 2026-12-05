@@ -4,6 +4,7 @@
  * completes (18.A). An OPEN straight-up pick'em contest covers both weeks, with one entry.
  */
 import { PrismaBracketSeatRepository } from '../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
+import { PrismaPollRankReader } from '../../packages/core-api/src/adapters/prisma-poll-rank-reader';
 import { randomUUID } from 'node:crypto';
 import {
   ContestStatus,
@@ -51,6 +52,7 @@ export function predictionService() {
   const prisma = getPrisma();
   return new PredictionService({
     seats: new PrismaBracketSeatRepository(prisma),
+    polls: new PrismaPollRankReader(prisma),
     domainEvents: testDomainEvents(),
     contests: new PrismaContestRepository(prisma),
     configurations: new PrismaContestConfigurationRepository(prisma),

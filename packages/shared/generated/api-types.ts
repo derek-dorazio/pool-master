@@ -15795,6 +15795,8 @@ export interface components {
             livesMax: number;
             /** @description The lives a survivor entry has when the rules leave them out. */
             livesDefault: number;
+            /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
+            rankedTopNMax: number | null;
         };
         /** @description Contest rules and entries-per-team limit, one shape per contest type. `contestType` must match the contest's. */
         ContestConfigurationRequest: {
@@ -16061,6 +16063,8 @@ export interface components {
              * @enum {string}
              */
             mode: "STRAIGHT_UP" | "CONFIDENCE";
+            /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
+            rankedTopN?: number | null;
             /** @description Maximum entries a Squad may create. Null means unlimited. */
             maxEntriesPerSquad?: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
@@ -16755,6 +16759,8 @@ export interface components {
                  * @enum {string}
                  */
                 mode: "STRAIGHT_UP" | "CONFIDENCE";
+                /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
+                rankedTopN?: number | null;
                 /** @description Contest-configuration identifier. */
                 id: string;
                 /** @description Contest that owns the configuration. */
@@ -16807,6 +16813,8 @@ export interface components {
                 livesMax: number;
                 /** @description The lives a survivor entry has when the rules leave them out. */
                 livesDefault: number;
+                /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
+                rankedTopNMax: number | null;
             };
             /** @description How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft. */
             scoring: ({
@@ -17113,6 +17121,8 @@ export interface components {
                  * @enum {string}
                  */
                 mode: "STRAIGHT_UP" | "CONFIDENCE";
+                /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
+                rankedTopN?: number | null;
                 /** @description Maximum entries a Squad may create. Null means unlimited. */
                 maxEntriesPerSquad?: number | null;
             } | {
@@ -17149,6 +17159,8 @@ export interface components {
                 livesMax: number;
                 /** @description The lives a survivor entry has when the rules leave them out. */
                 livesDefault: number;
+                /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
+                rankedTopNMax: number | null;
             };
             /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
             scoring: ({
@@ -17380,6 +17392,8 @@ export interface components {
                      * @enum {string}
                      */
                     mode: "STRAIGHT_UP" | "CONFIDENCE";
+                    /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
+                    rankedTopN?: number | null;
                     /** @description Contest-configuration identifier. */
                     id: string;
                     /** @description Contest that owns the configuration. */
@@ -17432,6 +17446,8 @@ export interface components {
                     livesMax: number;
                     /** @description The lives a survivor entry has when the rules leave them out. */
                     livesDefault: number;
+                    /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
+                    rankedTopNMax: number | null;
                 };
                 /** @description How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft. */
                 scoring: ({
@@ -17714,6 +17730,8 @@ export interface components {
                      * @enum {string}
                      */
                     mode: "STRAIGHT_UP" | "CONFIDENCE";
+                    /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
+                    rankedTopN?: number | null;
                     /** @description Maximum entries a Squad may create. Null means unlimited. */
                     maxEntriesPerSquad?: number | null;
                 } | {
@@ -17750,6 +17768,8 @@ export interface components {
                     livesMax: number;
                     /** @description The lives a survivor entry has when the rules leave them out. */
                     livesDefault: number;
+                    /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
+                    rankedTopNMax: number | null;
                 };
                 /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
                 scoring: ({
@@ -18152,6 +18172,8 @@ export interface components {
                  * @enum {string}
                  */
                 mode: "STRAIGHT_UP" | "CONFIDENCE";
+                /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
+                rankedTopN?: number | null;
                 /** @description Maximum entries a Squad may create. Null means unlimited. */
                 maxEntriesPerSquad?: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
@@ -18528,6 +18550,8 @@ export interface components {
                      * @enum {string}
                      */
                     mode: "STRAIGHT_UP" | "CONFIDENCE";
+                    /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
+                    rankedTopN?: number | null;
                     /** @description Maximum entries a Squad may create. Null means unlimited. */
                     maxEntriesPerSquad?: number | null;
                 } | {
@@ -18564,6 +18588,8 @@ export interface components {
                     livesMax: number;
                     /** @description The lives a survivor entry has when the rules leave them out. */
                     livesDefault: number;
+                    /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
+                    rankedTopNMax: number | null;
                 };
                 /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
                 scoring: ({
@@ -18970,6 +18996,8 @@ export interface components {
                  * @enum {string}
                  */
                 mode: "STRAIGHT_UP" | "CONFIDENCE";
+                /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
+                rankedTopN?: number | null;
                 /** @description Maximum entries a Squad may create. Null means unlimited. */
                 maxEntriesPerSquad?: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
@@ -21033,6 +21061,16 @@ export interface components {
                 cheapestFill: number | null;
             } | null;
         };
+        /** @description A ranked pick'em's week (#2165): only the games with a team ranked its top N or better in the week's poll are picked, scored and given confidence values. */
+        GamePicksSlateDto: {
+            /** @description The poll rank a game needs a team at or better than to be in the slate. */
+            rankedTopN: number;
+            /**
+             * Format: date-time
+             * @description When the week's poll arrived and set the slate, which never moves after. Null while the poll is awaited: no game can be picked yet (422 PREDICTION_SLATE_NOT_SET).
+             */
+            setAt: string | null;
+        };
         /** @description Request payload for saving an entry's picks on one event's games. */
         SaveGamePicksRequest: {
             /** @description The picks to save, one per game; may be empty when only the tiebreaker changes. Each replaces the entry's pick on that game; the entry's other picks are kept, except that in a bracket a later pick that no longer follows from the entry's picks is cleared, and in a survivor pool, which takes one pick, the entry's pick on another game is cleared. Saved together or not at all, so two confidence values can be swapped, or a whole bracket filled, in one request. */
@@ -21176,6 +21214,8 @@ export interface components {
             mode: "STRAIGHT_UP" | "CONFIDENCE";
             /** @description Whether picks are scored against each game's spread. */
             againstTheSpread: boolean;
+            /** @description A ranked pick'em's top N (#2165): each week counts only the games with a team ranked this or better in its poll. Null: every game counts. */
+            rankedTopN: number | null;
             /** @description The contest's weeks in its week order. */
             weeks: {
                 /**
@@ -21351,6 +21391,16 @@ export interface components {
             mode: "STRAIGHT_UP" | "CONFIDENCE" | null;
             /** @description Whether picks are scored against each game's spread: a pick names the team that covers. Only a pick'em pool can be. */
             againstTheSpread: boolean;
+            /** @description A ranked pick'em's slate (#2165); null in every other pool, which picks every game. */
+            slate: {
+                /** @description The poll rank a game needs a team at or better than to be in the slate. */
+                rankedTopN: number;
+                /**
+                 * Format: date-time
+                 * @description When the week's poll arrived and set the slate, which never moves after. Null while the poll is awaited: no game can be picked yet (422 PREDICTION_SLATE_NOT_SET).
+                 */
+                setAt: string | null;
+            } | null;
             /** @description A survivor pool's season for the entry; null in the other pools. */
             survivor: {
                 /** @description The week number (1 for the contest's first week) that put the entry out: a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week. */
@@ -21528,9 +21578,13 @@ export interface components {
                     } | null;
                     /** @description The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2. */
                     spread: number | null;
+                    /** @description In a ranked pick'em (#2165), the side's team's rank in its week's stored poll; null when it is unranked, while the poll is awaited, and in every other pool. */
+                    pollRank: number | null;
                 }[];
                 /** @description Whether the game's pick can no longer change: it has kicked off, or the contest no longer takes picks. */
                 locked: boolean;
+                /** @description Whether the game is in the week's slate (#2165): every game but in a ranked pick'em, where only a game with a team ranked its top N is, and none while the poll is awaited. A game outside it takes no pick (422 PREDICTION_GAME_NOT_IN_SLATE) and counts for nothing. */
+                inSlate: boolean;
                 /** @description Whether picks on this game are shown to the whole league: from its kickoff once the contest is live. */
                 revealed: boolean;
                 /** @description The entry's pick on the game. Null when it has none, and on another team's entry until the game is revealed. */
@@ -21692,6 +21746,8 @@ export interface components {
                  * @enum {string}
                  */
                 mode: "STRAIGHT_UP" | "CONFIDENCE";
+                /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
+                rankedTopN?: number | null;
             } | {
                 /** @enum {string} */
                 contestType: "SURVIVOR";
@@ -21742,6 +21798,16 @@ export interface components {
             mode: "STRAIGHT_UP" | "CONFIDENCE" | null;
             /** @description Whether picks would be scored against each game's spread. Only a pick'em setup can be. */
             againstTheSpread: boolean;
+            /** @description A ranked pick'em setup's slate (#2165) on the event's week as it stands; null for every other setup. A trial pick outside it is dropped. */
+            slate: {
+                /** @description The poll rank a game needs a team at or better than to be in the slate. */
+                rankedTopN: number;
+                /**
+                 * Format: date-time
+                 * @description When the week's poll arrived and set the slate, which never moves after. Null while the poll is awaited: no game can be picked yet (422 PREDICTION_SLATE_NOT_SET).
+                 */
+                setAt: string | null;
+            } | null;
             /** @description How many games hold a trial pick that stands. */
             pickedCount: number;
             gameCount: number;
@@ -21861,9 +21927,13 @@ export interface components {
                     } | null;
                     /** @description The points spread, on side 1 only (#720): -3.5 has side 1 favoured by 3.5, +3.5 has it getting 3.5. Null until set, and always on side 2. */
                     spread: number | null;
+                    /** @description In a ranked pick'em (#2165), the side's team's rank in its week's stored poll; null when it is unranked, while the poll is awaited, and in every other pool. */
+                    pollRank: number | null;
                 }[];
                 /** @description Whether the game's pick would already be closed once the contest opens: it has kicked off, or in a bracket the event has started. */
                 locked: boolean;
+                /** @description Whether the game is in the week's slate (#2165): every game but in a ranked pick'em, where only a game with a team ranked its top N is, and none while the poll is awaited. A game outside it takes no pick (422 PREDICTION_GAME_NOT_IN_SLATE) and counts for nothing. */
+                inSlate: boolean;
                 /** @description The trial pick on the game; null when there is none, or it no longer stands (in a bracket, a later pick whose team an earlier trial pick knocked out). */
                 pick: {
                     /**
@@ -29425,6 +29495,8 @@ export interface components {
                      * @enum {string}
                      */
                     mode: "STRAIGHT_UP" | "CONFIDENCE";
+                    /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
+                    rankedTopN?: number | null;
                     /** @description Maximum entries a Squad may create. Null means unlimited. */
                     maxEntriesPerSquad?: number | null;
                 } | {
@@ -29461,6 +29533,8 @@ export interface components {
                     livesMax: number;
                     /** @description The lives a survivor entry has when the rules leave them out. */
                     livesDefault: number;
+                    /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
+                    rankedTopNMax: number | null;
                 };
                 /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
                 scoring: ({
@@ -29835,6 +29909,8 @@ export interface components {
                          * @enum {string}
                          */
                         mode: "STRAIGHT_UP" | "CONFIDENCE";
+                        /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
+                        rankedTopN?: number | null;
                         /** @description Maximum entries a Squad may create. Null means unlimited. */
                         maxEntriesPerSquad?: number | null;
                     } | {
@@ -29871,6 +29947,8 @@ export interface components {
                         livesMax: number;
                         /** @description The lives a survivor entry has when the rules leave them out. */
                         livesDefault: number;
+                        /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
+                        rankedTopNMax: number | null;
                     };
                     /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
                     scoring: ({
@@ -30248,6 +30326,8 @@ export interface components {
                              * @enum {string}
                              */
                             mode: "STRAIGHT_UP" | "CONFIDENCE";
+                            /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
+                            rankedTopN?: number | null;
                             /** @description Maximum entries a Squad may create. Null means unlimited. */
                             maxEntriesPerSquad?: number | null;
                         } | {
@@ -30284,6 +30364,8 @@ export interface components {
                             livesMax: number;
                             /** @description The lives a survivor entry has when the rules leave them out. */
                             livesDefault: number;
+                            /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
+                            rankedTopNMax: number | null;
                         };
                         /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
                         scoring: ({
@@ -30677,6 +30759,8 @@ export interface components {
                              * @enum {string}
                              */
                             mode: "STRAIGHT_UP" | "CONFIDENCE";
+                            /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
+                            rankedTopN?: number | null;
                             /** @description Maximum entries a Squad may create. Null means unlimited. */
                             maxEntriesPerSquad?: number | null;
                         } | {
@@ -30713,6 +30797,8 @@ export interface components {
                             livesMax: number;
                             /** @description The lives a survivor entry has when the rules leave them out. */
                             livesDefault: number;
+                            /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
+                            rankedTopNMax: number | null;
                         };
                         /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
                         scoring: ({

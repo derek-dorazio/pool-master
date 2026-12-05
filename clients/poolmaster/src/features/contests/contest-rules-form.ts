@@ -37,6 +37,10 @@ export type ContestRulesValues = {
   maxEntriesPerTeam: string;
   /** A pick'em contest scored against each game's spread (#720). */
   pickEmMode: PickEmMode;
+  /** A ranked pick'em (#2165): each week picks only its games with a team ranked in the poll's top N. */
+  pickEmRanked: boolean;
+  /** The top N of a ranked pick'em, as typed. */
+  pickEmRankedTopN: string;
   picksPerEntry: string;
   picksPerTier: string;
   rosterSize: string;
@@ -55,6 +59,8 @@ export const CONTEST_RULES_FORM_SHAPE = {
   maxEntriesPerTeam: z.string(),
   maxSquaresPerEntry: z.string(),
   pickEmMode: z.enum(PickEmMode),
+  pickEmRanked: z.boolean(),
+  pickEmRankedTopN: z.string(),
   picksPerEntry: z.string(),
   picksPerTier: z.string(),
   rosterSize: z.string(),
@@ -140,12 +146,21 @@ function parseRandomDrawRules(values: ContestRulesValues, limits: ContestRulesLi
   return withEntryLimit(values, { contestType: ContestType.RANDOM_DRAW, picksPerEntry, countedScores });
 }
 
-/** The pick'em rules (#716): the mode, straight up or confidence. Against the spread is the scoring's pick basis (#2018), its template's. */
-function parsePickEmRules(values: ContestRulesValues): RulesResult {
-  return withEntryLimit(values, {
-    contestType: ContestType.PICK_EM,
-    mode: values.pickEmMode,
-  });
+/**
+ * The pick'em rules (#716): the mode, straight up or confidence, and on a league whose feed sends
+ * a weekly poll the top N a ranked pick'em narrows each week to (#2165), within the API's bound.
+ * Against the spread is the scoring's pick basis (#2018), its template's.
+ */
+function parsePickEmRules(values: ContestRulesValues, limits: ContestRulesLimitsDto | null): RulesResult {
+  const rankedTopNMax = limits?.rankedTopNMax ?? null;
+  if (!values.pickEmRanked || rankedTopNMax === null) {
+    return withEntryLimit(values, { contestType: ContestType.PICK_EM, mode: values.pickEmMode, rankedTopN: null });
+  }
+  const rankedTopN = parseWholeNumber(values.pickEmRankedTopN);
+  if (rankedTopN === null || rankedTopN > rankedTopNMax) {
+    return { configuration: null, error: outOfRange('Ranked in the top', rankedTopNMax) };
+  }
+  return withEntryLimit(values, { contestType: ContestType.PICK_EM, mode: values.pickEmMode, rankedTopN });
 }
 
 /** The bracket rules (#721): the entry limit; the scoring is set apart. */
@@ -195,7 +210,7 @@ export function parseContestRules(
     case ContestType.CLUTCH_CARD:
       return parseTieredRules(values, bounds.tieredRosterChoices, CLUTCH_CARD_PICK, ContestType.CLUTCH_CARD);
     case ContestType.PICK_EM:
-      return parsePickEmRules(values);
+      return parsePickEmRules(values, bounds.limits);
     case ContestType.BRACKET:
       return parseBracketRules(values);
     case ContestType.SURVIVOR:
@@ -226,6 +241,8 @@ export function toContestRulesValues(
     countedScores: current.countedScores,
     maxEntriesPerTeam: current.maxEntriesPerTeam,
     pickEmMode: current.pickEmMode,
+    pickEmRanked: current.pickEmRanked,
+    pickEmRankedTopN: current.pickEmRankedTopN,
     picksPerEntry: current.picksPerEntry,
     picksPerTier: current.picksPerTier,
     rosterSize: current.rosterSize,
@@ -247,7 +264,13 @@ export function toContestRulesValues(
     case ContestType.RANDOM_DRAW:
       return { ...rules, ...entryLimit, countedScores: String(configuration.countedScores), picksPerEntry: String(configuration.picksPerEntry) };
     case ContestType.PICK_EM:
-      return { ...rules, ...entryLimit, pickEmMode: configuration.mode };
+      return {
+        ...rules,
+        ...entryLimit,
+        pickEmMode: configuration.mode,
+        pickEmRanked: configuration.rankedTopN != null,
+        pickEmRankedTopN: configuration.rankedTopN == null ? rules.pickEmRankedTopN : String(configuration.rankedTopN),
+      };
     case ContestType.BRACKET:
       return { ...rules, ...entryLimit };
     case ContestType.SURVIVOR:
@@ -262,6 +285,9 @@ export const DEFAULT_CONTEST_RULES: ContestRulesValues = {
   countedScores: '4',
   maxEntriesPerTeam: '1',
   pickEmMode: PickEmMode.STRAIGHT_UP,
+  // Every game of the week until the commissioner narrows it to ranked games (#2165).
+  pickEmRanked: false,
+  pickEmRankedTopN: '',
   picksPerEntry: '4',
   picksPerTier: '1',
   rosterSize: '6',

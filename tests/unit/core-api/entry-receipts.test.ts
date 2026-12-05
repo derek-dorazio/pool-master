@@ -49,6 +49,8 @@ function game(options: {
   predictedHome?: string;
   /** Played at a neutral site: neither side home or away. */
   neutral?: boolean;
+  /** Out of a ranked pick'em's slate (#2165) when false. */
+  inSlate?: boolean;
 }): GamePickGame {
   const away = team(options.away);
   const home = team(options.home);
@@ -71,6 +73,7 @@ function game(options: {
         predictedTeam: options.predictedAway === undefined ? away : team(options.predictedAway),
         predictedFedSeat: null,
         spread: options.homeSpread === undefined ? null : 0 - options.homeSpread,
+        pollRank: null,
       },
       {
         sideNumber: HOME_SIDE,
@@ -79,9 +82,11 @@ function game(options: {
         predictedTeam: options.predictedHome === undefined ? home : team(options.predictedHome),
         predictedFedSeat: null,
         spread: null,
+        pollRank: null,
       },
     ],
     locked: false,
+    inSlate: options.inSlate ?? true,
     revealed: true,
     pick: options.picked === undefined
       ? null
@@ -161,6 +166,7 @@ describe('EntryReceipts', () => {
       contestType: ContestType.PICK_EM,
       mode: null,
       againstTheSpread: false,
+      slate: null,
       tiebreaker: { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 },
       survivor: null,
       status: ContestEntryStatus.SUBMITTED,
@@ -246,6 +252,21 @@ describe('EntryReceipts', () => {
     const text = textTo(owners[0].id);
     expect(text).not.toContain('Arsenal at Chelsea');
     expect(text).toContain('- Fulham at Everton: Everton');
+  });
+
+  it('lists only a ranked pick\'em\'s slate games, leaving off a game outside the week\'s slate', async () => {
+    const { contest, event, entry, owners } = await entryIn(ContestType.PICK_EM, { name: 'Week 3', sport: Sport.FOOTBALL, startDate: KICKOFF });
+
+    await submitted(view({ contestId: contest.id, entryId: entry.id, sportEventId: event.id }, {
+      games: [
+        game({ id: 'game-1', away: 'Navy', home: 'Tulane', picked: 'Navy', inSlate: false }),
+        game({ id: 'game-2', away: 'Auburn', home: 'Alabama', picked: 'Alabama', matchNumber: 2 }),
+      ],
+    }));
+
+    const text = textTo(owners[0].id);
+    expect(text).not.toContain('Navy at Tulane');
+    expect(text).toContain('- Auburn at Alabama: Alabama');
   });
 
   it('reads a neutral-site game as "vs", a team not yet known as To be decided, a pick on a game with no line by the team alone, and a tiebreaker on no listed game by its total', async () => {

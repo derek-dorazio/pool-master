@@ -664,8 +664,8 @@ describe('Seeded soccer week templates', () => {
     });
 
     expect(templates.map((template) => [template.templateKey, template.contestType, template.coverageMode, template.isDefault, seededRulesOf(template.id)])).toEqual([
-      ['premier-league-pick-em-straight-up', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, true, { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', maxEntriesPerSquad: 1 }],
-      ['premier-league-pick-em-confidence', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, false, { contestType: 'PICK_EM', mode: 'CONFIDENCE', maxEntriesPerSquad: 1 }],
+      ['premier-league-pick-em-straight-up', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, true, { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null, maxEntriesPerSquad: 1 }],
+      ['premier-league-pick-em-confidence', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, false, { contestType: 'PICK_EM', mode: 'CONFIDENCE', rankedTopN: null, maxEntriesPerSquad: 1 }],
       ['premier-league-survivor', ContestType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, true, { contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 1 }],
     ]);
   });

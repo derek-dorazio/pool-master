@@ -9,6 +9,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   PrismaClutchCardOfferingReader,
+  PrismaPollRankReader,
   PrismaPlayerTierSetRepository,
   PrismaContestConfigTemplateRepository,
   PrismaContestConfigurationRepository,
@@ -62,6 +63,7 @@ export function createContestManagementService(
     planEntitlements,
     championshipYears: new PrismaLeagueChampionshipYearRepository(prisma),
     clutchCardOffering: new PrismaClutchCardOfferingReader(prisma),
+    polls: new PrismaPollRankReader(prisma),
     contestOpened: options.contestOpened,
     domainEvents: options.domainEvents,
   });

@@ -60,6 +60,12 @@ const POSITIONAL_PICK_BASELINE = Object.fromEntries(
     .filter(([key]) => !key.startsWith('$')),
 );
 
+// #1962: the English strings each grandfathered page file may still type, by repo path.
+const PAGE_TEXT_BASELINE = Object.fromEntries(
+  Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/page-text-baseline.json', import.meta.url), 'utf8')))
+    .filter(([key]) => !key.startsWith('$')),
+);
+
 // #2107: the local enums each grandfathered web file may still have, by repo path.
 const LOCAL_ENUM_BASELINE = Object.fromEntries(
   Object.entries(JSON.parse(readFileSync(new URL('./eslint-rules/local-enum-baseline.json', import.meta.url), 'utf8')))
@@ -397,6 +403,21 @@ export default tseslint.config(
     ],
     plugins: { poolmaster },
     rules: { 'poolmaster/no-button-style-override': ['error', { baseline: BUTTON_STYLE_BASELINE }] },
+  },
+  {
+    // #1962: a page shows its sentences through displayString (page.<feature>.* keys). Root admin
+    // pages are not localized (Derek, 2026-12-04). Files still typing English sit on a
+    // shrink-only baseline.
+    files: ['clients/poolmaster/src/**/*.tsx'],
+    ignores: [
+      'clients/poolmaster/src/features/root-admin/**',
+      'clients/poolmaster/src/test/**',
+      '**/*.test.tsx',
+      '**/*.spec.tsx',
+      '**/*.stories.tsx',
+    ],
+    plugins: { poolmaster },
+    rules: { 'poolmaster/no-inline-page-text': ['error', { baseline: PAGE_TEXT_BASELINE }] },
   },
   {
     // #1697: Tile's panel corner only on the panels rules/ux-rules.md §12 item 13 names. The

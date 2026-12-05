@@ -33453,6 +33453,15 @@
             "minimum": 1,
             "maximum": 9007199254740991,
             "description": "The lives a survivor entry has when the rules leave them out."
+          },
+          "rankedTopNMax": {
+            "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 9007199254740991
           }
         },
         "required": [
@@ -33460,7 +33469,8 @@
           "picksPerEntryMax",
           "maxSquaresPerEntryMax",
           "livesMax",
-          "livesDefault"
+          "livesDefault",
+          "rankedTopNMax"
         ],
         "additionalProperties": false,
         "description": "The bounds and defaults of the rules a commissioner sets (#2107), the same ones the API checks the rules against."
@@ -34476,6 +34486,15 @@
                   "CONFIDENCE"
                 ],
                 "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
+              },
+              "rankedTopN": {
+                "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 9007199254740991
               },
               "maxEntriesPerSquad": {
                 "description": "Maximum entries a Squad may create. Null means unlimited.",
@@ -36819,6 +36838,15 @@
                     ],
                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                   },
+                  "rankedTopN": {
+                    "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
                   "id": {
                     "type": "string",
                     "description": "Contest-configuration identifier."
@@ -37002,6 +37030,15 @@
                 "minimum": 1,
                 "maximum": 9007199254740991,
                 "description": "The lives a survivor entry has when the rules leave them out."
+              },
+              "rankedTopNMax": {
+                "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 9007199254740991
               }
             },
             "required": [
@@ -37009,7 +37046,8 @@
               "picksPerEntryMax",
               "maxSquaresPerEntryMax",
               "livesMax",
-              "livesDefault"
+              "livesDefault",
+              "rankedTopNMax"
             ],
             "additionalProperties": false,
             "description": "The bounds and defaults of the rules the commissioner may set on the contest (#2107)."
@@ -37955,6 +37993,15 @@
                     ],
                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                   },
+                  "rankedTopN": {
+                    "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
                   "maxEntriesPerSquad": {
                     "description": "Maximum entries a Squad may create. Null means unlimited.",
                     "type": [
@@ -38098,6 +38145,15 @@
                 "minimum": 1,
                 "maximum": 9007199254740991,
                 "description": "The lives a survivor entry has when the rules leave them out."
+              },
+              "rankedTopNMax": {
+                "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 9007199254740991
               }
             },
             "required": [
@@ -38105,7 +38161,8 @@
               "picksPerEntryMax",
               "maxSquaresPerEntryMax",
               "livesMax",
-              "livesDefault"
+              "livesDefault",
+              "rankedTopNMax"
             ],
             "additionalProperties": false,
             "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
@@ -38945,6 +39002,15 @@
                         ],
                         "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                       },
+                      "rankedTopN": {
+                        "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
                       "id": {
                         "type": "string",
                         "description": "Contest-configuration identifier."
@@ -39128,6 +39194,15 @@
                     "minimum": 1,
                     "maximum": 9007199254740991,
                     "description": "The lives a survivor entry has when the rules leave them out."
+                  },
+                  "rankedTopNMax": {
+                    "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
@@ -39135,7 +39210,8 @@
                   "picksPerEntryMax",
                   "maxSquaresPerEntryMax",
                   "livesMax",
-                  "livesDefault"
+                  "livesDefault",
+                  "rankedTopNMax"
                 ],
                 "additionalProperties": false,
                 "description": "The bounds and defaults of the rules the commissioner may set on the contest (#2107)."
@@ -40024,6 +40100,15 @@
                           ],
                           "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                         },
+                        "rankedTopN": {
+                          "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 9007199254740991
+                        },
                         "maxEntriesPerSquad": {
                           "description": "Maximum entries a Squad may create. Null means unlimited.",
                           "type": [
@@ -40167,6 +40252,15 @@
                       "minimum": 1,
                       "maximum": 9007199254740991,
                       "description": "The lives a survivor entry has when the rules leave them out."
+                    },
+                    "rankedTopNMax": {
+                      "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1,
+                      "maximum": 9007199254740991
                     }
                   },
                   "required": [
@@ -40174,7 +40268,8 @@
                     "picksPerEntryMax",
                     "maxSquaresPerEntryMax",
                     "livesMax",
-                    "livesDefault"
+                    "livesDefault",
+                    "rankedTopNMax"
                   ],
                   "additionalProperties": false,
                   "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
@@ -41694,6 +41789,15 @@
                     ],
                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                   },
+                  "rankedTopN": {
+                    "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  },
                   "maxEntriesPerSquad": {
                     "description": "Maximum entries a Squad may create. Null means unlimited.",
                     "type": [
@@ -43010,6 +43114,15 @@
                         ],
                         "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                       },
+                      "rankedTopN": {
+                        "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
                       "maxEntriesPerSquad": {
                         "description": "Maximum entries a Squad may create. Null means unlimited.",
                         "type": [
@@ -43153,6 +43266,15 @@
                     "minimum": 1,
                     "maximum": 9007199254740991,
                     "description": "The lives a survivor entry has when the rules leave them out."
+                  },
+                  "rankedTopNMax": {
+                    "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
@@ -43160,7 +43282,8 @@
                   "picksPerEntryMax",
                   "maxSquaresPerEntryMax",
                   "livesMax",
-                  "livesDefault"
+                  "livesDefault",
+                  "rankedTopNMax"
                 ],
                 "additionalProperties": false,
                 "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
@@ -44686,6 +44809,15 @@
                       "CONFIDENCE"
                     ],
                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
+                  },
+                  "rankedTopN": {
+                    "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9007199254740991
                   },
                   "maxEntriesPerSquad": {
                     "description": "Maximum entries a Squad may create. Null means unlimited.",
@@ -50898,6 +51030,31 @@
         "additionalProperties": false,
         "description": "What one pick change left on the entry (#1259): only what changed, for the room to merge into what it shows. Never the whole room."
       },
+      "GamePicksSlateDto": {
+        "type": "object",
+        "properties": {
+          "rankedTopN": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 9007199254740991,
+            "description": "The poll rank a game needs a team at or better than to be in the slate."
+          },
+          "setAt": {
+            "description": "When the week's poll arrived and set the slate, which never moves after. Null while the poll is awaited: no game can be picked yet (422 PREDICTION_SLATE_NOT_SET).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        },
+        "required": [
+          "rankedTopN",
+          "setAt"
+        ],
+        "additionalProperties": false,
+        "description": "A ranked pick'em's week (#2165): only the games with a team ranked its top N or better in the week's poll are picked, scored and given confidence values."
+      },
       "SaveGamePicksRequest": {
         "type": "object",
         "properties": {
@@ -51303,6 +51460,15 @@
             "type": "boolean",
             "description": "Whether picks are scored against each game's spread."
           },
+          "rankedTopN": {
+            "description": "A ranked pick'em's top N (#2165): each week counts only the games with a team ranked this or better in its poll. Null: every game counts.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "weeks": {
             "type": "array",
             "items": {
@@ -51599,6 +51765,7 @@
           "currentWeekId",
           "mode",
           "againstTheSpread",
+          "rankedTopN",
           "weeks",
           "entries"
         ],
@@ -51822,6 +51989,34 @@
           "againstTheSpread": {
             "type": "boolean",
             "description": "Whether picks are scored against each game's spread: a pick names the team that covers. Only a pick'em pool can be."
+          },
+          "slate": {
+            "description": "A ranked pick'em's slate (#2165); null in every other pool, which picks every game.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "rankedTopN": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "The poll rank a game needs a team at or better than to be in the slate."
+              },
+              "setAt": {
+                "description": "When the week's poll arrived and set the slate, which never moves after. Null while the poll is awaited: no game can be picked yet (422 PREDICTION_SLATE_NOT_SET).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "rankedTopN",
+              "setAt"
+            ],
+            "additionalProperties": false
           },
           "survivor": {
             "description": "A survivor pool's season for the entry; null in the other pools.",
@@ -52321,6 +52516,15 @@
                           "number",
                           "null"
                         ]
+                      },
+                      "pollRank": {
+                        "description": "In a ranked pick'em (#2165), the side's team's rank in its week's stored poll; null when it is unranked, while the poll is awaited, and in every other pool.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 9007199254740991
                       }
                     },
                     "required": [
@@ -52329,7 +52533,8 @@
                       "team",
                       "predictedTeam",
                       "predictedFedSeat",
-                      "spread"
+                      "spread",
+                      "pollRank"
                     ],
                     "additionalProperties": false,
                     "description": "One side of a game on a pick screen (#2016)."
@@ -52339,6 +52544,10 @@
                 "locked": {
                   "type": "boolean",
                   "description": "Whether the game's pick can no longer change: it has kicked off, or the contest no longer takes picks."
+                },
+                "inSlate": {
+                  "type": "boolean",
+                  "description": "Whether the game is in the week's slate (#2165): every game but in a ranked pick'em, where only a game with a team ranked its top N is, and none while the poll is awaited. A game outside it takes no pick (422 PREDICTION_GAME_NOT_IN_SLATE) and counts for nothing."
                 },
                 "revealed": {
                   "type": "boolean",
@@ -52453,6 +52662,7 @@
                 "seedGroupName",
                 "sides",
                 "locked",
+                "inSlate",
                 "revealed",
                 "pick"
               ],
@@ -52546,6 +52756,7 @@
           "contestType",
           "mode",
           "againstTheSpread",
+          "slate",
           "survivor",
           "status",
           "submittedAt",
@@ -52893,6 +53104,15 @@
                       "CONFIDENCE"
                     ],
                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
+                  },
+                  "rankedTopN": {
+                    "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
@@ -53038,6 +53258,34 @@
           "againstTheSpread": {
             "type": "boolean",
             "description": "Whether picks would be scored against each game's spread. Only a pick'em setup can be."
+          },
+          "slate": {
+            "description": "A ranked pick'em setup's slate (#2165) on the event's week as it stands; null for every other setup. A trial pick outside it is dropped.",
+            "type": [
+              "object",
+              "null"
+            ],
+            "properties": {
+              "rankedTopN": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991,
+                "description": "The poll rank a game needs a team at or better than to be in the slate."
+              },
+              "setAt": {
+                "description": "When the week's poll arrived and set the slate, which never moves after. Null while the poll is awaited: no game can be picked yet (422 PREDICTION_SLATE_NOT_SET).",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              }
+            },
+            "required": [
+              "rankedTopN",
+              "setAt"
+            ],
+            "additionalProperties": false
           },
           "pickedCount": {
             "type": "integer",
@@ -53364,6 +53612,15 @@
                           "number",
                           "null"
                         ]
+                      },
+                      "pollRank": {
+                        "description": "In a ranked pick'em (#2165), the side's team's rank in its week's stored poll; null when it is unranked, while the poll is awaited, and in every other pool.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 9007199254740991
                       }
                     },
                     "required": [
@@ -53372,7 +53629,8 @@
                       "team",
                       "predictedTeam",
                       "predictedFedSeat",
-                      "spread"
+                      "spread",
+                      "pollRank"
                     ],
                     "additionalProperties": false,
                     "description": "One side of a game on a pick screen (#2016)."
@@ -53382,6 +53640,10 @@
                 "locked": {
                   "type": "boolean",
                   "description": "Whether the game's pick would already be closed once the contest opens: it has kicked off, or in a bracket the event has started."
+                },
+                "inSlate": {
+                  "type": "boolean",
+                  "description": "Whether the game is in the week's slate (#2165): every game but in a ranked pick'em, where only a game with a team ranked its top N is, and none while the poll is awaited. A game outside it takes no pick (422 PREDICTION_GAME_NOT_IN_SLATE) and counts for nothing."
                 },
                 "pick": {
                   "description": "The trial pick on the game; null when there is none, or it no longer stands (in a bracket, a later pick whose team an earlier trial pick knocked out).",
@@ -53447,6 +53709,7 @@
                 "seedGroupName",
                 "sides",
                 "locked",
+                "inSlate",
                 "pick"
               ],
               "additionalProperties": false,
@@ -53460,6 +53723,7 @@
           "contestType",
           "mode",
           "againstTheSpread",
+          "slate",
           "pickedCount",
           "gameCount",
           "tiebreakerMatchId",
@@ -76751,6 +77015,15 @@
                         ],
                         "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                       },
+                      "rankedTopN": {
+                        "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 1,
+                        "maximum": 9007199254740991
+                      },
                       "maxEntriesPerSquad": {
                         "description": "Maximum entries a Squad may create. Null means unlimited.",
                         "type": [
@@ -76894,6 +77167,15 @@
                     "minimum": 1,
                     "maximum": 9007199254740991,
                     "description": "The lives a survivor entry has when the rules leave them out."
+                  },
+                  "rankedTopNMax": {
+                    "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
+                    "type": [
+                      "integer",
+                      "null"
+                    ],
+                    "minimum": 1,
+                    "maximum": 9007199254740991
                   }
                 },
                 "required": [
@@ -76901,7 +77183,8 @@
                   "picksPerEntryMax",
                   "maxSquaresPerEntryMax",
                   "livesMax",
-                  "livesDefault"
+                  "livesDefault",
+                  "rankedTopNMax"
                 ],
                 "additionalProperties": false,
                 "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
@@ -78055,6 +78338,15 @@
                               ],
                               "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                             },
+                            "rankedTopN": {
+                              "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 1,
+                              "maximum": 9007199254740991
+                            },
                             "maxEntriesPerSquad": {
                               "description": "Maximum entries a Squad may create. Null means unlimited.",
                               "type": [
@@ -78198,6 +78490,15 @@
                           "minimum": 1,
                           "maximum": 9007199254740991,
                           "description": "The lives a survivor entry has when the rules leave them out."
+                        },
+                        "rankedTopNMax": {
+                          "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 9007199254740991
                         }
                       },
                       "required": [
@@ -78205,7 +78506,8 @@
                         "picksPerEntryMax",
                         "maxSquaresPerEntryMax",
                         "livesMax",
-                        "livesDefault"
+                        "livesDefault",
+                        "rankedTopNMax"
                       ],
                       "additionalProperties": false,
                       "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
@@ -79384,6 +79686,15 @@
                                   ],
                                   "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                                 },
+                                "rankedTopN": {
+                                  "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                                  "type": [
+                                    "integer",
+                                    "null"
+                                  ],
+                                  "minimum": 1,
+                                  "maximum": 9007199254740991
+                                },
                                 "maxEntriesPerSquad": {
                                   "description": "Maximum entries a Squad may create. Null means unlimited.",
                                   "type": [
@@ -79527,6 +79838,15 @@
                               "minimum": 1,
                               "maximum": 9007199254740991,
                               "description": "The lives a survivor entry has when the rules leave them out."
+                            },
+                            "rankedTopNMax": {
+                              "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
+                              "type": [
+                                "integer",
+                                "null"
+                              ],
+                              "minimum": 1,
+                              "maximum": 9007199254740991
                             }
                           },
                           "required": [
@@ -79534,7 +79854,8 @@
                             "picksPerEntryMax",
                             "maxSquaresPerEntryMax",
                             "livesMax",
-                            "livesDefault"
+                            "livesDefault",
+                            "rankedTopNMax"
                           ],
                           "additionalProperties": false,
                           "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
@@ -80764,6 +81085,15 @@
                                     ],
                                     "description": "STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once."
                                   },
+                                  "rankedTopN": {
+                                    "description": "A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.",
+                                    "type": [
+                                      "integer",
+                                      "null"
+                                    ],
+                                    "minimum": 1,
+                                    "maximum": 9007199254740991
+                                  },
                                   "maxEntriesPerSquad": {
                                     "description": "Maximum entries a Squad may create. Null means unlimited.",
                                     "type": [
@@ -80907,6 +81237,15 @@
                                 "minimum": 1,
                                 "maximum": 9007199254740991,
                                 "description": "The lives a survivor entry has when the rules leave them out."
+                              },
+                              "rankedTopNMax": {
+                                "description": "The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered.",
+                                "type": [
+                                  "integer",
+                                  "null"
+                                ],
+                                "minimum": 1,
+                                "maximum": 9007199254740991
                               }
                             },
                             "required": [
@@ -80914,7 +81253,8 @@
                               "picksPerEntryMax",
                               "maxSquaresPerEntryMax",
                               "livesMax",
-                              "livesDefault"
+                              "livesDefault",
+                              "rankedTopNMax"
                             ],
                             "additionalProperties": false,
                             "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."

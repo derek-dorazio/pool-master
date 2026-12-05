@@ -56,6 +56,7 @@ import {
 } from '@poolmaster/shared/dto';
 import type {
   ClutchCardOfferingReader,
+  PollRankReader,
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestRepository,
@@ -92,6 +93,14 @@ import { testDomainEvents } from '../../support/domain-events';
 /** Every league offers the Clutch Card, unless a test says otherwise (#2030). */
 function offeringLeagues(offering = true): ClutchCardOfferingReader {
   return { findOfferingLeagueIds: async (ids) => new Set(offering ? ids : []) };
+}
+
+/** The leagues' weekly poll sizes (#2165): none sends a poll unless a test names one. */
+function pollRankCounts(counts: Readonly<Record<string, number>> = {}, seasonPollRankCount: number | null = null): Pick<PollRankReader, 'findPollRankCounts' | 'findPollRankCountOfSeason'> {
+  return {
+    findPollRankCounts: async (ids) => new Map(Object.entries(counts).filter(([id]) => ids.includes(id))),
+    findPollRankCountOfSeason: jest.fn(async () => seasonPollRankCount),
+  };
 }
 
 /** No championship year of the league is closed (#2021): creation's closed-year check passes. */
@@ -433,6 +442,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: contestConfigTemplateRepo,
       configurations: contestConfigurationRepo,
@@ -490,6 +500,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
@@ -531,6 +542,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
@@ -573,6 +585,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
@@ -604,6 +617,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
@@ -659,6 +673,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
@@ -688,6 +703,7 @@ describe('ContestManagementService', () => {
       const service = new ContestManagementService({
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
         contests: contestCoreRepo,
         configTemplates: templateRepo,
         configurations: createContestConfigurationRepo(),
@@ -734,6 +750,7 @@ describe('ContestManagementService', () => {
       sportEventIds?: string[];
       contestType?: ContestType;
       coveredSlots?: Array<Pick<ContestCoveredSlot, 'seasonSlotId' | 'slotDefinitionId' | 'sportEventId' | 'status' | 'startsAt' | 'isTestData'>>;
+      seasonPollRankCount?: number;
     }) {
       const contestCoreRepo = createContestRepo();
       const draft = {
@@ -757,9 +774,11 @@ describe('ContestManagementService', () => {
         return true;
       });
       const tiers = createSportEventTierServiceStub(options?.tierCount ?? 0);
+      const polls = pollRankCounts({}, options?.seasonPollRankCount ?? null);
       const service = new ContestManagementService({
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls,
         contests: contestCoreRepo,
         configTemplates: createContestConfigTemplateRepo(),
         configurations: createContestConfigurationRepo(),
@@ -772,7 +791,7 @@ describe('ContestManagementService', () => {
         planEntitlements: platinumEntitlements(),
         championshipYears: noClosedYears,
       });
-      return { service, contestCoreRepo, tiers };
+      return { service, contestCoreRepo, tiers, polls };
     }
 
     /** The playoffs' slots in play order: the wild-card round's games decide the divisional round's teams. */
@@ -901,6 +920,15 @@ describe('ContestManagementService', () => {
       expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
     });
 
+    it('bounds a pick\'em\'s top N on the manage page by its league\'s poll size, and reads no poll size for another contest type', async () => {
+      const pickEm = buildService({ contestType: ContestType.PICK_EM, seasonPollRankCount: 25 });
+      await expect(pickEm.service.getContest('contest-1')).resolves.toMatchObject({ rulesLimits: { rankedTopNMax: 25 } });
+
+      const tiered = buildService({ seasonPollRankCount: 25 });
+      await expect(tiered.service.getContest('contest-1')).resolves.toMatchObject({ rulesLimits: { rankedTopNMax: null } });
+      expect(tiered.polls.findPollRankCountOfSeason).not.toHaveBeenCalled();
+    });
+
     it('tells the manage page a draft opens now, with openBlockedBy null, when Open would succeed (#2015)', async () => {
       const { service } = buildService();
 
@@ -1014,6 +1042,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
@@ -1056,6 +1085,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
@@ -1088,6 +1118,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
@@ -1119,6 +1150,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
@@ -1146,6 +1178,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
@@ -1205,6 +1238,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
@@ -1234,6 +1268,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: contestConfigTemplateRepo,
       configurations: contestConfigurationRepo,
@@ -1281,6 +1316,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(GOLF_TEMPLATE_SCORING, { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 }),
       configurations: contestConfigurationRepo,
@@ -1310,6 +1346,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: contestConfigTemplateRepo,
       configurations: contestConfigurationRepo,
@@ -1351,6 +1388,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
@@ -1389,6 +1427,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: contestConfigTemplateRepo,
       configurations: createContestConfigurationRepo(),
@@ -1424,6 +1463,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: contestConfigTemplateRepo,
       configurations: createContestConfigurationRepo(),
@@ -1461,6 +1501,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: createContestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
@@ -1488,6 +1529,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
@@ -1546,6 +1588,7 @@ describe('ContestManagementService', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),
@@ -1606,6 +1649,7 @@ describe('ContestManagementService', () => {
       const service = new ContestManagementService({
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
         contests: contestCoreRepo,
         configTemplates: createContestConfigTemplateRepo(),
         configurations: createContestConfigurationRepo(),
@@ -1652,6 +1696,7 @@ describe('ContestManagementService', () => {
       const service = new ContestManagementService({
         domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
         contests: contestRepo,
         configTemplates: options.templateRepo ?? createContestConfigTemplateRepo(),
         configurations: configurationRepo,
@@ -1849,6 +1894,7 @@ describe('ContestManagementService budget rules (#93)', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
@@ -2022,6 +2068,7 @@ describe('ContestManagementService random-draw rules (#601)', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
@@ -2108,6 +2155,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: templateRepo,
       configurations,
@@ -2172,6 +2220,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 })),
       configurations,
@@ -2397,6 +2446,7 @@ describe('ContestManagementService — a contest of several events', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: options.clutchCardOffering ?? offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestRepo,
       configTemplates: options.configTemplates ?? allListedTemplates(),
       configurations: configurationRepo,
@@ -2673,6 +2723,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     gamesWithoutSpreadCount?: number;
     sport?: Sport;
     playsMatches?: boolean;
+    pollRankCount?: number;
   }) {
     const contestCoreRepo = createContestRepo();
     const contestConfigurationRepo = createContestConfigurationRepo();
@@ -2687,6 +2738,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(options.pollRankCount === undefined ? {} : { [PGA_TOUR_LEAGUE_ID]: options.pollRankCount }),
       contests: contestCoreRepo,
       configTemplates: templateRepo,
       configurations: contestConfigurationRepo,
@@ -2745,7 +2797,33 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ contestType: ContestType.PICK_EM }), PLATINUM_SEASON_LIMIT);
   });
 
-  it('creates a PREDICTION pick\'em contest on an event with games, storing only its contest type and mode', async () => {
+  it('stores a ranked pick\'em\'s top N when the league\'s weekly poll ranks at least that many teams', async () => {
+    const { contestConfigurationRepo, service } = pickEmService({ gameCount: 3, pollRankCount: 25 });
+
+    await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: { ...pickEmRules, rankedTopN: 25 } }));
+
+    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: 25 },
+    }), null);
+  });
+
+  it('refuses a ranked pick\'em on a league whose feed sends no weekly poll with 422 PICK_EM_RANKED_TOP_N_UNAVAILABLE, writing nothing', async () => {
+    const { contestCoreRepo, service } = pickEmService({ gameCount: 3 });
+
+    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: { ...pickEmRules, rankedTopN: 25 } })))
+      .rejects.toMatchObject({ code: 'PICK_EM_RANKED_TOP_N_UNAVAILABLE', statusCode: 422 });
+    expect(contestCoreRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('refuses a ranked pick\'em whose top N is more than the teams the league\'s poll ranks with 422 PICK_EM_RANKED_TOP_N_UNAVAILABLE', async () => {
+    const { contestCoreRepo, service } = pickEmService({ gameCount: 3, pollRankCount: 25 });
+
+    await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: { ...pickEmRules, rankedTopN: 26 } })))
+      .rejects.toMatchObject({ code: 'PICK_EM_RANKED_TOP_N_UNAVAILABLE', statusCode: 422 });
+    expect(contestCoreRepo.create).not.toHaveBeenCalled();
+  });
+
+  it('creates a PREDICTION pick\'em contest on an event with games, storing its contest type, mode and no top N', async () => {
     const { contestCoreRepo, contestConfigurationRepo, service } = pickEmService({ gameCount: 3 });
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest());
@@ -2754,7 +2832,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       contestType: ContestType.PICK_EM,
     }), PLATINUM_SEASON_LIMIT);
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE },
+      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null },
     }), null);
   });
 
@@ -2782,7 +2860,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
 
     expect(reader.countGamesWithoutSpread).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111', expect.objectContaining({ slotDefinitionIds: expect.any(Array) }));
     expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE },
+      rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null },
       scoring: PICK_EM_ATS_SCORING,
     }), null);
   });
@@ -2933,6 +3011,7 @@ describe('ContestManagementService bracket rules (#721)', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: contestConfigurationRepo,
@@ -3016,6 +3095,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: world.contestRepo(),
       configTemplates: createContestConfigTemplateRepo(),
       configurations: configurationRepo,
@@ -3112,6 +3192,7 @@ describe('ContestManagementService squares rules (#711)', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests: contestCoreRepo,
       configTemplates,
       configurations: contestConfigurationRepo,
@@ -3319,6 +3400,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests,
       configTemplates: createContestConfigTemplateRepo(),
       configurations,
@@ -3379,6 +3461,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
     const service = new ContestManagementService({
       domainEvents: testDomainEvents(),
       clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
       contests,
       configTemplates: createContestConfigTemplateRepo(),
       configurations: createContestConfigurationRepo(),

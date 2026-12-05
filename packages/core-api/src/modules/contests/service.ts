@@ -37,6 +37,7 @@ import type {
   ContestLeaderboardSnapshotRepository,
   BracketSeatRepository,
   GamePlayerScoreRepository,
+  PollRankReader,
 } from '@poolmaster/shared/db';
 import type {
   Contest,
@@ -121,7 +122,7 @@ import {
   type LeaderboardChanges,
   type LeaderboardRebuilds,
 } from './leaderboard-snapshots';
-import { loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames, type PickEmWeekGames } from './pick-em-standings';
+import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames, type PickEmWeekGames } from './pick-em-standings';
 import { contestWeeksOf } from './contest-weeks';
 import { scoreGamePicks, weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
@@ -240,6 +241,8 @@ export interface ContestServiceDeps {
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntriesAndEvents'>;
   /** A bracket's seats and play-in links (10h.2f.2): its play-in-fed sides. */
   seats: Pick<BracketSeatRepository, 'findForEvent'>;
+  /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
+  polls: Pick<PollRankReader, 'findForEvents'>;
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent' | 'findBySportEvents'>;
   /** A survivor leaderboard's picked teams' and their opponents' names (#719, #1757). */
   participants: Pick<ParticipantRepository, 'findByIds'>;
@@ -1308,8 +1311,13 @@ export class ContestService {
     ]);
     const counted = entries.filter(hasSubmittedAnySlot);
     // Every week's games in one read (#762): a week's game count and tiebreaker total need no more.
+    // A ranked pick'em's polls too, in one read for every week (#2165).
     const matchesByEvent = new Map<string, SportEventRoundMatch[]>();
-    for (const match of await this.deps.matches.findBySportEvents(events.map((event) => event.id))) {
+    const [seasonMatches, polls] = await Promise.all([
+      this.deps.matches.findBySportEvents(events.map((event) => event.id)),
+      loadPickEmPolls(this.deps, scoring, events.map((event) => event.id)),
+    ]);
+    for (const match of seasonMatches) {
       const weekMatches = matchesByEvent.get(match.sportEventId);
       if (weekMatches) weekMatches.push(match);
       else matchesByEvent.set(match.sportEventId, [match]);
@@ -1355,7 +1363,7 @@ export class ContestService {
     const weeks = await Promise.all(contestWeeks.map(async (week) => {
       const { slot, event, eventMatches, started } = week;
       const weekId = slot.contestSeasonSlotId;
-      const games = pickEmWeekGames(slot, eventMatches);
+      const games = pickEmWeekGames(slot, eventMatches, scoring.rankedTopN, polls);
       const frozen = frozenWeeks.filter((standing) => standing.contestSeasonSlotId === weekId);
       // A week settles by freezing its submitted entries; a cancelled week, or a completed one no
       // entry submitted, has none to freeze and counts as settled as it stands.
@@ -1367,7 +1375,7 @@ export class ContestService {
       // and one not started shows no points (#762).
       const live = started && !settled
         // Only the weeks under way are scored live, from the picks read above.
-        ? await loadPickEmWeekStandings(this.deps, contest, slot, event, scoring, eventMatches, weekPicksOf.get(weekId) ?? [])
+        ? await loadPickEmWeekStandings(this.deps, contest, slot, event, scoring, eventMatches, weekPicksOf.get(weekId) ?? [], polls)
         : null;
       const cells = new Map<string, { points: number | null; position: number | null; displayPosition: string | null }>(
         settled
@@ -1474,6 +1482,7 @@ export class ContestService {
       currentWeekId: currentWeek?.weekId ?? null,
       mode: scoring.mode,
       againstTheSpread: scoring.pickBasis === GamePickBasis.AGAINST_THE_SPREAD,
+      rankedTopN: scoring.rankedTopN,
       weeks: weeks.map(({ weekId, event, name, startDate, games, started, settled, cells, winnerEntryIds }) => ({
         contestSeasonSlotId: weekId,
         sportEventId: event.id,

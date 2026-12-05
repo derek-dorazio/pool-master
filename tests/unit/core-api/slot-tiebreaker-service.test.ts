@@ -1,4 +1,4 @@
-import { BackgroundJobType, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { BackgroundJobType, MatchStatus, SlotPollStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
 import type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { toSportEventSlotTiebreakerDto } from '../../../packages/core-api/src/mappers/slot-tiebreaker.mapper';
@@ -16,9 +16,11 @@ const NOW = new Date('2027-01-10T12:00:00.000Z');
 const EARLY = new Date('2027-01-10T18:00:00.000Z');
 const LATE = new Date('2027-01-12T01:15:00.000Z');
 const PAST = new Date('2027-01-09T18:00:00.000Z');
+const NEXT_WEEK = new Date('2027-01-17T18:00:00.000Z');
+const NEXT_WEEK_LATE = new Date('2027-01-18T01:15:00.000Z');
 
 function game(id: string, scheduledDate: Date | null, overrides: Partial<SlotTiebreakerGame> = {}): SlotTiebreakerGame {
-  return { id, sportEventRoundMatchId: `match-${id}`, gameNumber: 1, scheduledDate, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, ...overrides };
+  return { id, sportEventRoundMatchId: `match-${id}`, gameNumber: 1, scheduledDate, roundNumber: 1, status: MatchStatus.SCHEDULED, moved: false, ranked: false, ...overrides };
 }
 
 function slot(overrides: Partial<SlotTiebreakerState> = {}): SlotTiebreakerState {
@@ -26,6 +28,7 @@ function slot(overrides: Partial<SlotTiebreakerState> = {}): SlotTiebreakerState
     sportEventSlotId: 'event-slot-1',
     seasonSlotId: 'season-slot-1',
     sportLeagueId: 'league-1',
+    pollStatus: SlotPollStatus.NOT_POLLED,
     tiebreakerGameId: null,
     chosen: null,
     games: [game('g-1', EARLY), game('g-2', LATE)],
@@ -87,6 +90,29 @@ describe('SlotTiebreakerService.refresh', () => {
 
     expect(await service.refresh(EVENT_ID)).toEqual({ changedCount: 1, replacedCount: 1 });
     expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: null, chosen: null }]);
+  });
+});
+
+describe('SlotTiebreakerService.refresh on a polled week (#2165)', () => {
+  it('chooses no game while the week\'s poll is awaited more than a day before its first game, so it never chooses one and switches when the poll arrives', async () => {
+    const { service, saved } = setup([slot({ pollStatus: SlotPollStatus.AWAITED, games: [game('g-1', NEXT_WEEK), game('g-2', NEXT_WEEK_LATE)] })]);
+
+    expect(await service.refresh(EVENT_ID)).toEqual({ changedCount: 0, replacedCount: 0 });
+    expect(saved).toEqual([]);
+  });
+
+  it('stops waiting for a poll still missing within a day of the week\'s first game, choosing among every game', async () => {
+    const { service, saved } = setup([slot({ pollStatus: SlotPollStatus.AWAITED })]);
+
+    expect(await service.refresh(EVENT_ID)).toEqual({ changedCount: 1, replacedCount: 0 });
+    expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-2', chosen: null }]);
+  });
+
+  it('chooses the latest game with a ranked team once the poll is set, passing over a later unranked game', async () => {
+    const { service, saved } = setup([slot({ pollStatus: SlotPollStatus.SET, games: [game('g-1', EARLY, { ranked: true }), game('g-2', LATE)] })]);
+
+    expect(await service.refresh(EVENT_ID)).toEqual({ changedCount: 1, replacedCount: 0 });
+    expect(saved[0]?.writes).toEqual([{ sportEventSlotId: 'event-slot-1', tiebreakerGameId: 'g-1', chosen: null }]);
   });
 });
 

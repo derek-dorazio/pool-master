@@ -43,9 +43,20 @@ export function formatPickEmModeName(mode: PickEmMode) {
   return PICK_EM_MODE_NAMES[mode];
 }
 
-/** A pick'em contest's name for how it plays: "Straight up", or "Confidence, against the spread" (#720). */
-export function formatPickEmRulesName({ mode, againstTheSpread }: { mode: PickEmMode; againstTheSpread: boolean }) {
-  return againstTheSpread ? `${formatPickEmModeName(mode)}, against the spread` : formatPickEmModeName(mode);
+/**
+ * A pick'em contest's name for how it plays: "Straight up", "Confidence, against the spread" (#720),
+ * or "Straight up, Top 25 games" for a ranked pick'em (#2165).
+ */
+export function formatPickEmRulesName({ mode, againstTheSpread, rankedTopN }: { mode: PickEmMode; againstTheSpread: boolean; rankedTopN: number | null }) {
+  const name = againstTheSpread ? `${formatPickEmModeName(mode)}, against the spread` : formatPickEmModeName(mode);
+  return rankedTopN === null ? name : `${name}, Top ${rankedTopN} games`;
+}
+
+/** What a ranked pick'em's top N does to each week (#2165), as a sentence; empty with none. */
+export function describeRankedTopN(rankedTopN: number | null) {
+  return rankedTopN === null
+    ? ''
+    : `Each week counts only the games with a team ranked in the top ${rankedTopN} of that week’s poll. The week’s games are set when its poll comes out.`;
 }
 
 /** "1 golfer", "6 golfers": a count with its noun. */
@@ -125,8 +136,9 @@ function describeCorrectPickPoints(mode: PickEmMode, pointsPerWin: number) {
  * pick basis is against the spread (#720, #2018), and what a correct pick scores when its
  * settings are known (#2452).
  */
-function describePickEmRules(mode: PickEmMode, settings: CorrectPickSettings | null) {
-  const points = settings === null ? '' : ` ${describeCorrectPickPoints(mode, settings.pointsPerWin)}`;
+function describePickEmRules(mode: PickEmMode, rankedTopN: number | null, settings: CorrectPickSettings | null) {
+  const ranked = describeRankedTopN(rankedTopN);
+  const points = `${settings === null ? '' : ` ${describeCorrectPickPoints(mode, settings.pointsPerWin)}`}${ranked === '' ? '' : ` ${ranked}`}`;
   if ((settings?.pickBasis ?? GamePickBasis.STRAIGHT_UP) === GamePickBasis.STRAIGHT_UP) {
     return `${describePickEmMode(mode)}${points}`;
   }
@@ -191,7 +203,7 @@ export function formatContestRules(
     case ContestType.CLUTCH_CARD:
       return formatClutchCardRules(configuration, tierCount);
     case ContestType.PICK_EM:
-      return describePickEmRules(configuration.mode, scoring !== null && isPickEmScoring(scoring) ? scoring.settings : null);
+      return describePickEmRules(configuration.mode, configuration.rankedTopN ?? null, scoring !== null && isPickEmScoring(scoring) ? scoring.settings : null);
     case ContestType.BRACKET:
       return describeBracketRules();
     case ContestType.SURVIVOR:

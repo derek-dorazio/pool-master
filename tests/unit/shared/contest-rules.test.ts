@@ -1,4 +1,4 @@
-import { ContestRulesWithEntryLimitSchema, ContestType, PickEmMode, canFillBudgetRoster, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
+import { ContestRulesWithEntryLimitSchema, ContestType, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
 
 describe('canFillBudgetRoster', () => {
   it('fits when the cheapest golfers for every place cost exactly the cap', () => {
@@ -29,8 +29,8 @@ describe('storedContestRules', () => {
   });
 
   it('stores every other contest type\'s rules as given', () => {
-    const pickEm = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE } as const;
-    expect(storedContestRules(pickEm)).toBe(pickEm);
+    const squares = { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 } as const;
+    expect(storedContestRules(squares)).toBe(squares);
   });
 });
 
@@ -51,5 +51,25 @@ describe('the retired bracket start round and tiers used', () => {
   it('drops the tiers used sent with tiered rules, so a tiered entry picks from every tier of the event', () => {
     expect(ContestRulesWithEntryLimitSchema.parse({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, tiersUsed: 4 }))
       .toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 });
+  });
+});
+
+describe('ranked pick\'em top N limits', () => {
+  const pickEm = (rankedTopN: number | null) => ({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN } as const);
+
+  it('offers a top N up to the league\'s poll size, and none for a league with no poll', () => {
+    expect(contestRulesLimits(25).rankedTopNMax).toBe(25);
+    expect(contestRulesLimits(null).rankedTopNMax).toBeNull();
+  });
+
+  it('refuses a top N on a league with no poll, or above its poll size, and accepts one within it or none', () => {
+    expect(rankedTopNUnavailable(pickEm(10), contestRulesLimits(null))).toBe(true);
+    expect(rankedTopNUnavailable(pickEm(26), contestRulesLimits(25))).toBe(true);
+    expect(rankedTopNUnavailable(pickEm(25), contestRulesLimits(25))).toBe(false);
+    expect(rankedTopNUnavailable(pickEm(null), contestRulesLimits(null))).toBe(false);
+  });
+
+  it('stores a pick\'em with no top N as null, so an old contest reads every game', () => {
+    expect(storedContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP })).toMatchObject({ rankedTopN: null });
   });
 });

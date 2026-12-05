@@ -819,32 +819,50 @@ sends codes and numbers, never these words.
    `domain-model-conventions-rules.md` §10 *Naming Disambiguation*, the bullet *A profile or definition row describes itself*). Keys
    are codes, never names; nothing is keyed by a league.
 2. **What never goes in it.** Proper names: teams, players, tournaments and named slots (Super
-   Bowl, The Masters). They are name columns on the model and are never translated. Page
-   sentences (How to Play, empty states, button text) stay in the page for now.
-3. **How to read it.** `enumLabel('ContestStatus', status, { locale })` for an enum value;
+   Bowl, The Masters). They are name columns on the model and are never translated.
+3. **Page sentences go in it too, under `page.<feature>.*`.** Every sentence a member, a
+   commissioner or a visitor reads on a page (headings, button text, dialog text, empty and
+   loading states, help, How to Play, event page copy) is an entry under `page.<feature>.<key>`
+   (`page.contests.makeYourPicks`), shown through `displayString`; `<feature>` is the page's folder
+   under `features/`. The body of every email to a member moves too; the email PR of #1962 settles
+   its key shape, since an email has no folder under `features/`. Placeholders and plurals
+   work as for `word.`. Brand strings stay in `brand.ts`. Root admin pages
+   (`features/root-admin/**`) are not localized, since only the owner uses them (Derek,
+   2026-12-04), and type their English in the page. The `poolmaster/no-inline-page-text` ESLint
+   rule fails English typed in a page's JSX: a text node with a word in it, a string a child
+   expression shows, and a string given to a user-facing attribute (`aria-label`, `alt`,
+   `placeholder`, `title`, `label` and the other names the rule lists, and any name ending in
+   `Label`, `Message`, `Text`, `Title`, `Body`, `Note`, `Heading`, `Hint`, `Caption` or
+   `Fallback`). Pages that still type English are counted in
+   `eslint-rules/page-text-baseline.json`, per file, so a listed file cannot add a string; it only
+   shrinks, one area's PR at a time (#1962). The rule reads only a page's JSX, so it does not see a
+   string reached through a variable or one in a `.ts` file. That is not leave to type one there: a
+   new copy module, or a `.ts` helper that returns a sentence, is not allowed, and today's
+   (`*-copy.ts`, `format-guides.ts`) move with their area's PR.
+4. **How to read it.** `enumLabel('ContestStatus', status, { locale })` for an enum value;
    `sportWord(sport, role, { count, locale })` for a sport word; `displayString(key, values,
    locale)` for anything else. A key's placeholder values are typed from its `en-US` words, so
    a missing or misspelt value fails the type check. The language part of the
    reader's locale picks the module and anything missing falls back to `en-US`. Placeholders
    are `{{name}}`; plurals are `_one` / `_other` forms chosen by the language's rules
    (i18next).
-4. **Error messages.** A screen shows an API error through `extractErrorMessage`, which reads
+5. **Error messages.** A screen shows an API error through `extractErrorMessage`, which reads
    the code, never the API's own message (that is for logs). A screen that words some codes
    its own way names its context: `extractErrorMessage(error, { context: 'pickEm', values })`
    reads `error.<CODE>.pickEm` (the module's `errorContext` section) when it exists, else
    `error.<CODE>`, and an error with no known code shows the screen's `fallback` or the generic
    `error.INTERNAL_ERROR`. Several contexts are tried in order. The sport's words a context
    sentence needs go in as `values`. A screen keeps no map of codes to sentences.
-5. **One entry per code, with an optional short form.** An entry is a string or
+6. **One entry per code, with an optional short form.** An entry is a string or
    `{ name, short }`. A tight space (a grid column, a chip) asks for `form: 'short'`, which
    falls back to the name. A screen never shortens or re-words a label itself.
-6. **No word maps anywhere else.** No `Record<SharedEnum | ApiErrorCode, string>` is declared
+7. **No word maps anywhere else.** No `Record<SharedEnum | ApiErrorCode, string>` is declared
    outside `display-strings/`. `rules:check:display-strings` enforces it, together with an
    entry for every enum value and error code, no unused `word.` or `sport.` key or error context, and every
    other language having exactly the `en-US` keys. Today's maps are on
    `scripts/display-strings-allowlist.json`; the ticket that moves a map deletes its entry,
    and the check fails an entry whose map is gone, so the list only shrinks.
-7. **Sport words are read by role.** The roles are one typed list, `SportWordRole`
+8. **Sport words are read by role.** The roles are one typed list, `SportWordRole`
    (`sport-word-roles.ts`). A sport has an entry for every role it uses; a role it leaves out
    reads the generic `word.<role>` (a sport that plays no bracket says "match"), and an
    optional role with no generic word (`rider`, `topPlaces`, `shootout`) reads as absent, so
@@ -852,5 +870,5 @@ sends codes and numbers, never these words.
    and never builds a key.
    `sportVocabulary(source, locale)` gives every role at once for a screen that reads many.
    A new role goes in `SportWordRole` and, unless optional, in `word.` too.
-8. **Sorting follows the words.** An enum with `alphabeticalOrder` sorts by its display
+9. **Sorting follows the words.** An enum with `alphabeticalOrder` sorts by its display
    strings in the reader's language (`compareByEnumOrder(order, undefined, locale)`).
