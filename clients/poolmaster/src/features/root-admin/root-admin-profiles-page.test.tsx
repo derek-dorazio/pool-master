@@ -264,6 +264,29 @@ describe('RootAdminProfilesPage', () => {
     expect(await screen.findByTestId(`root-admin-championship-profile-${CUP_CONTESTS_ID}`)).toBeInTheDocument();
   });
 
+  it('shows a championship profile with no seeded words by its code with its line not written yet', async () => {
+    seed();
+    mocks.listPlatformChampionshipProfiles.mockResolvedValue({ data: { platformChampionshipProfiles: [{ id: CUP_CONTESTS_ID, code: 'UNNAMED_COUNTING', counting: 'ALL_FINISHES' }] } });
+    renderPage();
+
+    const row = await screen.findByTestId(`root-admin-championship-profile-${CUP_CONTESTS_ID}`);
+    expect(within(row).getAllByText('UNNAMED_COUNTING')).toHaveLength(2);
+
+    await userEvent.click(row);
+    const dialog = await screen.findByTestId('root-admin-championship-profile-dialog');
+    expect(within(dialog).getByText('Not written yet.')).toBeInTheDocument();
+    expect(within(dialog).getByTestId('root-admin-championship-profile-dialog-counting')).toHaveTextContent('All contests');
+  });
+
+  it('says so when the championship profiles cannot be read, and still shows the points profiles', async () => {
+    seed();
+    mocks.listPlatformChampionshipProfiles.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Database unavailable.' } } });
+    renderPage();
+
+    expect(await screen.findByTestId('root-admin-championship-profiles-state-error')).toHaveAttribute('role', 'alert');
+    expect(await screen.findByTestId(`root-admin-points-profile-${STANDARD_POINTS_ID}`)).toBeInTheDocument();
+  });
+
   it('refuses a new pricing profile with no description before it asks the server', async () => {
     seed();
     renderPage();
