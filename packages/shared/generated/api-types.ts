@@ -1971,6 +1971,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leagues/{id}/history/squads/{squadId}/recurring-contests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get a squad's history in each recurring contest
+         * @description A squad's place, Season by Season, in each contest the league runs again every Season (#1996), for its team page: grouped by sport league, then by recurring contest, the same identity as a perpetual trophy (its template and, for a ONE_SLOT contest, the slots it covers; squares have none). Each lists every Season the league ran it, newest first, with the squad's finish in each of its contests there, or none when the squad did not play; a Season the league did not run it is left out. Only recurring contests with finishes are listed. Worked out on read from the settled finishes. A squad of another league is 404 SQUAD_NOT_FOUND. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise. 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has TROPHY_SHELF (root admins too).
+         */
+        get: operations["getSquadRecurringContests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leagues/{id}/history/squads/{squadId}": {
         parameters: {
             query?: never;
@@ -31078,6 +31098,169 @@ export interface components {
              */
             finishOf?: string;
         };
+        /** @description A squad's finish in one Season's contest of a recurring contest. */
+        RecurringContestFinishDto: {
+            /**
+             * Format: uuid
+             * @description The contest the squad finished in.
+             */
+            contestId: string;
+            /** @description The squad's place from its best entry, 1 best. */
+            place: number;
+            /** @description Whether another squad shares this place. */
+            tied: boolean;
+            /** @description Entries ranked in the contest. */
+            rankedEntryCount: number;
+        };
+        /** @description One Season the league ran a recurring contest, and how the squad did. */
+        RecurringContestSeasonDto: {
+            /** Format: uuid */
+            seasonId: string;
+            /** @description The Season's name, such as "2025-26". */
+            seasonName: string;
+            /** @description The Season's championship year. */
+            year: number;
+            /** @description The squad's finish in each of the Season's contests of it, usually one; empty when the squad did not play. */
+            finishes: {
+                /**
+                 * Format: uuid
+                 * @description The contest the squad finished in.
+                 */
+                contestId: string;
+                /** @description The squad's place from its best entry, 1 best. */
+                place: number;
+                /** @description Whether another squad shares this place. */
+                tied: boolean;
+                /** @description Entries ranked in the contest. */
+                rankedEntryCount: number;
+            }[];
+        };
+        /** @description A contest the league runs Season after Season, with a squad's place in each. */
+        RecurringContestHistoryDto: {
+            /**
+             * Format: uuid
+             * @description The contest setup (template): with `slotDefinitionIds`, the recurring contest's key, the same as its perpetual trophy's.
+             */
+            templateId: string;
+            /** @description For a ONE_SLOT setup, the slot definitions its contests cover; empty for one keyed by its template alone. */
+            slotDefinitionIds: string[];
+            /** @description Its name, as its perpetual trophy is named, such as "Masters Tiered: 1 golfer per tier". */
+            name: string;
+            /** @enum {string} */
+            contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
+            /** @description Every Season the league ran it, newest first; a Season it did not run is left out. */
+            seasons: {
+                /** Format: uuid */
+                seasonId: string;
+                /** @description The Season's name, such as "2025-26". */
+                seasonName: string;
+                /** @description The Season's championship year. */
+                year: number;
+                /** @description The squad's finish in each of the Season's contests of it, usually one; empty when the squad did not play. */
+                finishes: {
+                    /**
+                     * Format: uuid
+                     * @description The contest the squad finished in.
+                     */
+                    contestId: string;
+                    /** @description The squad's place from its best entry, 1 best. */
+                    place: number;
+                    /** @description Whether another squad shares this place. */
+                    tied: boolean;
+                    /** @description Entries ranked in the contest. */
+                    rankedEntryCount: number;
+                }[];
+            }[];
+        };
+        /** @description A sport league the league runs recurring contests in. */
+        RecurringSportLeagueDto: {
+            /** Format: uuid */
+            sportLeagueId: string;
+            sportLeagueName: string;
+            /** @description Its recurring contests with finishes, in name order. */
+            recurringContests: {
+                /**
+                 * Format: uuid
+                 * @description The contest setup (template): with `slotDefinitionIds`, the recurring contest's key, the same as its perpetual trophy's.
+                 */
+                templateId: string;
+                /** @description For a ONE_SLOT setup, the slot definitions its contests cover; empty for one keyed by its template alone. */
+                slotDefinitionIds: string[];
+                /** @description Its name, as its perpetual trophy is named, such as "Masters Tiered: 1 golfer per tier". */
+                name: string;
+                /** @enum {string} */
+                contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
+                /** @description Every Season the league ran it, newest first; a Season it did not run is left out. */
+                seasons: {
+                    /** Format: uuid */
+                    seasonId: string;
+                    /** @description The Season's name, such as "2025-26". */
+                    seasonName: string;
+                    /** @description The Season's championship year. */
+                    year: number;
+                    /** @description The squad's finish in each of the Season's contests of it, usually one; empty when the squad did not play. */
+                    finishes: {
+                        /**
+                         * Format: uuid
+                         * @description The contest the squad finished in.
+                         */
+                        contestId: string;
+                        /** @description The squad's place from its best entry, 1 best. */
+                        place: number;
+                        /** @description Whether another squad shares this place. */
+                        tied: boolean;
+                        /** @description Entries ranked in the contest. */
+                        rankedEntryCount: number;
+                    }[];
+                }[];
+            }[];
+        };
+        /** @description A squad's history in each recurring contest, by sport league. */
+        SquadRecurringContestsResponse: {
+            /** @description In sport league name order; only those with a recurring contest that has finishes. */
+            sportLeagues: {
+                /** Format: uuid */
+                sportLeagueId: string;
+                sportLeagueName: string;
+                /** @description Its recurring contests with finishes, in name order. */
+                recurringContests: {
+                    /**
+                     * Format: uuid
+                     * @description The contest setup (template): with `slotDefinitionIds`, the recurring contest's key, the same as its perpetual trophy's.
+                     */
+                    templateId: string;
+                    /** @description For a ONE_SLOT setup, the slot definitions its contests cover; empty for one keyed by its template alone. */
+                    slotDefinitionIds: string[];
+                    /** @description Its name, as its perpetual trophy is named, such as "Masters Tiered: 1 golfer per tier". */
+                    name: string;
+                    /** @enum {string} */
+                    contestType: "TIERED" | "BUDGET_PICK" | "RANDOM_DRAW" | "PICK_EM" | "BRACKET" | "SURVIVOR" | "SQUARES" | "CLUTCH_CARD";
+                    /** @description Every Season the league ran it, newest first; a Season it did not run is left out. */
+                    seasons: {
+                        /** Format: uuid */
+                        seasonId: string;
+                        /** @description The Season's name, such as "2025-26". */
+                        seasonName: string;
+                        /** @description The Season's championship year. */
+                        year: number;
+                        /** @description The squad's finish in each of the Season's contests of it, usually one; empty when the squad did not play. */
+                        finishes: {
+                            /**
+                             * Format: uuid
+                             * @description The contest the squad finished in.
+                             */
+                            contestId: string;
+                            /** @description The squad's place from its best entry, 1 best. */
+                            place: number;
+                            /** @description Whether another squad shares this place. */
+                            tied: boolean;
+                            /** @description Entries ranked in the contest. */
+                            rankedEntryCount: number;
+                        }[];
+                    }[];
+                }[];
+            }[];
+        };
         /** @description A squad's finish in one contest: the filtered squad's, or `finishOf`'s. */
         ContestResultSquadFinishDto: {
             /** @description The squad's place from its best entry, 1 best. */
@@ -39696,6 +39879,56 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SquadHistoryResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getSquadRecurringContests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+                squadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A squad's history in each recurring contest, by sport league. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SquadRecurringContestsResponse"];
                 };
             };
             /** @description Standard API error envelope. */
