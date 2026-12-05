@@ -25,7 +25,8 @@ export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
     reason: "A league's current contests leave out a draft whose first covered slot has started (#2013): under way, or past its first game's start. Measured "
       + 'at scale (#2272: 100,000 contests, 200,000 covered slots, every seeded Season\'s 1,244 slots): Postgres hashes the started slots once, a whole read of '
       + "this table in 0.3 ms, and joins them to the league's own covered slots, reached through the contests' league index (8 ms in all). The table holds one row "
-      + 'per Season slot of every sport league, about 1,200 a year, and half a Season\'s slots have started by mid-season, so no index on status or start would narrow it.',
+      + 'per Season slot of every sport league and keeps every past Season, so it grows by about 1,200 rows a year; half a Season\'s slots have started by '
+      + 'mid-season, so no index on status or start would narrow it. Recheck the plan once the table passes about 25,000 rows (some 20 Seasons) or the read passes 50 ms.',
   },
   {
     table: 'leagues',
