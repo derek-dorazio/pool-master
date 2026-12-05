@@ -67,6 +67,7 @@ import {
   type User,
   hasSportEventStarted,
   contestSetChoice,
+  EmailSubjectKind,
 } from '@poolmaster/shared/domain';
 import {
   ContestCutoffKind,
@@ -89,6 +90,7 @@ import {
   type EmailService,
   type EntryReminderStanding,
 } from '../email';
+import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import type { DueNotifications } from './due-notifications-scheduler';
 import type { SportEventTierService } from '../events/sport-event-tier-service';
 import { contestPickedGames } from '../selections/prediction-engines/registry';
@@ -106,9 +108,6 @@ import { errorMessage } from '../../core/error-message';
 const ENTRY_REMINDER_GRACE_MS = 60 * 60_000;
 
 const HOUR_MS = 60 * 60_000;
-
-/** The outbox key's offset for a slot's window-opened notice (18.C), beside the countdowns' "48h". */
-const WINDOW_OPENED = 'opened';
 
 /**
  * No reminder lands this soon after the "New contest open" email (D1): a contest opened the day
@@ -168,8 +167,8 @@ interface DueReminder {
   sportEvent: SportEvent;
   /** The entry slot an entry's status for the window is kept on (#2016). */
   entrySlotId: string | null;
-  /** What the window is, for the outbox: the slot a week reminder is about, else the event. */
-  subjectId: string;
+  /** The contest's slot a week's window is, which its reminders are about (#2418); null for an event's window. */
+  contestSeasonSlotId: string | null;
   closesAt: Date;
   /** Its countdown: one of the reminder offsets, or for the opened notice the whole hours left. */
   hours: number;
@@ -178,6 +177,18 @@ interface DueReminder {
   /** Whether the contest still takes entries, so members with none are told too. */
   entriesOpen: boolean;
   now: Date;
+}
+
+/** What a due reminder is about (#2418): its slot's opening, or its countdown on its slot or event. */
+function reminderAbout(due: DueReminder): EmailSubjectByTemplate['CONTEST_ENTRY_REMINDER'] {
+  const contestId = due.contest.id;
+  if (due.contestSeasonSlotId === null) {
+    if (due.openedSlotName !== null) throw new Error('A slot\'s opened notice was due on an event\'s window');
+    return { kind: EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, contestId, sportEventId: due.sportEvent.id, hoursBefore: due.hours };
+  }
+  return due.openedSlotName === null
+    ? { kind: EmailSubjectKind.CONTEST_SLOT_COUNTDOWN, contestId, contestSeasonSlotId: due.contestSeasonSlotId, hoursBefore: due.hours }
+    : { kind: EmailSubjectKind.CONTEST_SLOT_OPENED, contestId, contestSeasonSlotId: due.contestSeasonSlotId };
 }
 
 interface Recipient {
@@ -276,12 +287,12 @@ export class EntryReminders implements DueNotifications {
         return scope === null || sportEvent === undefined ? [] : [{
           sportEvent,
           entrySlotId: slot.contestSeasonSlotId,
-          subjectId: slot.contestSeasonSlotId,
+          contestSeasonSlotId: slot.contestSeasonSlotId,
           coverage: scope.coverage,
           cutoff: contestCutoff(rules, { ...contest, coveredSlots: scope.coveredSlots }),
         }];
       })
-      : contestEvents.map((sportEvent) => ({ sportEvent, entrySlotId: entryOnlySlotOf(contest), subjectId: sportEvent.id, coverage: contestRoundCoverage(contest), cutoff }));
+      : contestEvents.map((sportEvent) => ({ sportEvent, entrySlotId: entryOnlySlotOf(contest), contestSeasonSlotId: null, coverage: contestRoundCoverage(contest), cutoff }));
     // A slot's window opens once its matchups are known (`slotPickWindow`), read from its games.
     const games: SportEventRoundMatch[] = cutoff.kind !== ContestCutoffKind.GAME_START && !picksSlotBySlot(contest)
       ? []
@@ -295,9 +306,9 @@ export class EntryReminders implements DueNotifications {
     const open = windows.flatMap(({ window, ...scope }) => (
       hasSportEventStarted(window, now) || window.startDate === null ? [] : [{ ...scope, closesAt: window.startDate }]
     ));
-    const countdowns = open.flatMap(({ sportEvent, entrySlotId, subjectId, coverage, closesAt }) => {
+    const countdowns = open.flatMap(({ sportEvent, entrySlotId, contestSeasonSlotId, coverage, closesAt }) => {
       const hours = dueReminderHours(closesAt, reminderHours, now);
-      return hours === null ? [] : [{ contest, rules, coverage, sportEvent, entrySlotId, subjectId, closesAt, hours, openedSlotName: null, entriesOpen, now }];
+      return hours === null ? [] : [{ contest, rules, coverage, sportEvent, entrySlotId, contestSeasonSlotId, closesAt, hours, openedSlotName: null, entriesOpen, now }];
     });
     // The opened notice comes before the countdown: once a slot's first reminder is due, the
     // reminders tell of it instead.
@@ -305,9 +316,9 @@ export class EntryReminders implements DueNotifications {
     const openedSlot = openedWindow(contest, cutoff, eventsById, games, now);
     const opened = (openedSlot === null || openedSlot.closesAt.getTime() - now.getTime() <= firstReminderMs ? [] : [openedSlot])
       .flatMap(({ slot, closesAt }) => open
-        .filter((scope) => scope.subjectId === slot.contestSeasonSlotId)
-        .map(({ sportEvent, entrySlotId, subjectId, coverage }) => ({
-          contest, rules, coverage, sportEvent, entrySlotId, subjectId, closesAt,
+        .filter((scope) => scope.contestSeasonSlotId === slot.contestSeasonSlotId)
+        .map(({ sportEvent, entrySlotId, contestSeasonSlotId, coverage }) => ({
+          contest, rules, coverage, sportEvent, entrySlotId, contestSeasonSlotId, closesAt,
           // Whole hours left, for the email only: not one of the reminder offsets.
           hours: Math.floor((closesAt.getTime() - now.getTime()) / HOUR_MS),
           openedSlotName: slotLabel(slot),
@@ -346,9 +357,8 @@ export class EntryReminders implements DueNotifications {
       await this.deps.email.send('CONTEST_ENTRY_REMINDER', {
         to: emailRecipientOf(user),
         // The opened notice goes once per slot and person; each countdown once per offset.
-        about: `${contest.id}:${due.subjectId}:${due.openedSlotName === null ? `${String(due.hours)}h` : WINDOW_OPENED}`,
+        about: reminderAbout(due),
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-        refs: { contestId: contest.id },
         data: {
           userName: formatPersonName(user),
           leagueName: league.name,

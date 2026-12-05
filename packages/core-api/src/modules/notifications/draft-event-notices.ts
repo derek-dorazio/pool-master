@@ -12,7 +12,7 @@
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
 import type { SportEventRepository, UserRepository } from '@poolmaster/shared/db';
-import { nextSlotToStart, SportEventStatus, type SportEvent, type User } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, nextSlotToStart, SportEventStatus, type SportEvent, type User } from '@poolmaster/shared/domain';
 import { emailRecipientOf, buildSportEventAdminUrl, type EmailService } from '../email';
 import type { DueNotifications } from './due-notifications-scheduler';
 import type { SportEventService } from '../events/service';
@@ -73,7 +73,7 @@ export class DraftEventNotices implements DueNotifications {
     for (const user of rootAdmins) {
       await this.deps.email.send('EVENT_STILL_DRAFT', {
         to: emailRecipientOf(user),
-        about: `${sportEvent.id}:${nextStart.toISOString()}:${daysLeft}-days`,
+        about: { kind: EmailSubjectKind.EVENT_COUNTDOWN, sportEventId: sportEvent.id, startsAt: nextStart, daysLeft },
         data: {
           firstName: user.firstName || user.username,
           eventName: eventNameLabel(sportEvent),

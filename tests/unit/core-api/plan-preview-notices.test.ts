@@ -92,7 +92,7 @@ describe('PlanPreviewNotices', () => {
       commissioners.push(owner);
     }
     const reads = [
-      jest.spyOn(outbox, 'findLeagueIdsByNotice'),
+      jest.spyOn(outbox, 'findLeaguesTold'),
       jest.spyOn(world.memberships, 'findByLeagues'),
       jest.spyOn(world.users, 'findActiveByLeagues'),
     ];

@@ -6,7 +6,7 @@
  * The emails here are due in 2000, and each claim asks for what was due by then, so a claim
  * only ever sees this file's rows.
  */
-import { NO_EMAIL_SUBJECT } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, NO_EMAIL_SUBJECT } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import type { EmailMessageRecord } from '@poolmaster/shared/db';
 import type { LeagueResponse } from '@poolmaster/shared/dto';
@@ -33,14 +33,17 @@ const RUN = randomUUID().slice(0, 8);
 const DUE = new Date('2000-01-01T00:00:00.000Z');
 const MINUTE = 60_000;
 let keyCount = 0;
+/** The league every email here is about a year of, made once for the file. */
+let leagueId = '';
 
+/** A queued email to a recipient of its own, about the league's year: a new email each time, until it is recorded. */
 function queued(overrides: Partial<QueuedRecord> = {}): QueuedRecord {
   keyCount++;
   return {
-    templateKey: 'LEAGUE_MEMBER_INVITE',
+    templateKey: 'YEAR_IN_REVIEW',
     recipientEmail: `outbox-${RUN}-${String(keyCount)}@integration.test`,
-    about: NO_EMAIL_SUBJECT,
-    idempotencyKey: `outbox-test:${RUN}:${String(keyCount)}`,
+    about: { kind: EmailSubjectKind.LEAGUE_YEAR, leagueId, championshipYear: 2026 },
+    leagueId,
     fromName: 'Outbox League',
     fromAddress: 'outbox@integration.test',
     status: 'QUEUED',
@@ -58,9 +61,10 @@ function repository() {
 
 beforeAll(async () => {
   await setupIntegrationTests();
+  ({ id: leagueId } = await getPrisma().league.create({ data: { cupName: 'Test Cup', leagueCode: `OUTBOX${RUN.toUpperCase()}`, name: `Outbox League ${RUN}` } }));
 });
 afterEach(async () => {
-  await getPrisma().emailMessage.deleteMany({ where: { idempotencyKey: { startsWith: `outbox-test:${RUN}:` } } });
+  await getPrisma().emailMessage.deleteMany({ where: { recipientEmail: { startsWith: `outbox-${RUN}-` } } });
 });
 afterAll(async () => {
   await cleanupTestData();
@@ -84,7 +88,7 @@ describe('email outbox: recording', () => {
       attempts: 0,
     });
     expect(again).toEqual({ message: first.message, created: false });
-    expect(await getPrisma().emailMessage.count({ where: { idempotencyKey: email.idempotencyKey } })).toBe(1);
+    expect(await getPrisma().emailMessage.count({ where: { recipientEmail: email.recipientEmail } })).toBe(1);
   });
 
   it('records a skipped email with its reason and no content or due time', async () => {
@@ -97,7 +101,7 @@ describe('email outbox: recording', () => {
 
   it('refuses a skipped row without a reason, a queued row with one, and a queued row with no due time', async () => {
     const base = {
-      templateKey: 'LEAGUE_MEMBER_INVITE' as const,
+      templateKey: 'EMAIL_TEST' as const,
       recipientEmail: 'refused@integration.test',
       subjectKind: 'NONE' as const,
       recipientKey: 'refused@integration.test',
@@ -106,13 +110,13 @@ describe('email outbox: recording', () => {
     };
 
     await expect(getPrisma().emailMessage.create({
-      data: { ...base, idempotencyKey: `outbox-test:${RUN}:refused-1`, status: 'SKIPPED' },
+      data: { ...base, status: 'SKIPPED' },
     })).rejects.toThrow(/email_messages_skip_reason_when_skipped/);
     await expect(getPrisma().emailMessage.create({
-      data: { ...base, idempotencyKey: `outbox-test:${RUN}:refused-2`, status: 'QUEUED', skipReason: 'EMAIL_DISABLED', nextAttemptAt: DUE },
+      data: { ...base, status: 'QUEUED', skipReason: 'EMAIL_DISABLED', nextAttemptAt: DUE },
     })).rejects.toThrow(/email_messages_skip_reason_when_skipped/);
     await expect(getPrisma().emailMessage.create({
-      data: { ...base, idempotencyKey: `outbox-test:${RUN}:refused-3`, status: 'QUEUED' },
+      data: { ...base, status: 'QUEUED' },
     })).rejects.toThrow(/email_messages_due_when_queued/);
   });
 });
@@ -145,12 +149,20 @@ describe('email outbox: recording many at once (#1173)', () => {
     const two = [queued(), queued()];
     const five = [queued(), queued(), queued(), queued(), queued()];
 
-    // Prisma wraps a write that returns its rows in a transaction of its own.
-    const write = ['BEGIN', 'INSERT INTO "public"."email_messages"', 'COMMIT'];
+    // The emails and their subject rows are written in one transaction.
+    const write = ['BEGIN', 'INSERT INTO "public"."email_messages"', 'INSERT INTO "public"."email_subject_league_years"', 'COMMIT'];
     expect(await shapes(two)).toEqual(write);
     expect(await shapes(five)).toEqual(write);
-    // The earlier email is read inside the same transaction as the write.
-    expect(await shapes([...five, queued()])).toEqual(['BEGIN', 'INSERT INTO "public"."email_messages"', 'SELECT FROM "public"."email_messages"', 'COMMIT']);
+    // A repeat's new rows go again, and the earlier email is read inside the same transaction as the write.
+    expect(await shapes([...five, queued()])).toEqual([
+      'BEGIN',
+      'INSERT INTO "public"."email_messages"',
+      'INSERT INTO "public"."email_subject_league_years"',
+      'DELETE FROM "public"."email_messages"',
+      'SELECT FROM "public"."email_subject_league_years"',
+      'SELECT FROM "public"."email_messages"',
+      'COMMIT',
+    ]);
   });
 
   it('records one email once when the batch names it twice', async () => {
@@ -160,7 +172,7 @@ describe('email outbox: recording many at once (#1173)', () => {
 
     expect(states[0].id).toBe(states[1].id);
     expect(states.map((state) => state.created)).toEqual([true, false]);
-    expect(await getPrisma().emailMessage.count({ where: { idempotencyKey: email.idempotencyKey } })).toBe(1);
+    expect(await getPrisma().emailMessage.count({ where: { recipientEmail: email.recipientEmail } })).toBe(1);
   });
 });
 
@@ -220,11 +232,12 @@ describe('email outbox: claiming', () => {
     expect(claimed.every((message) => message.nextAttemptAt?.getTime() === claimUntil.getTime())).toBe(true);
   });
 
-  it('claims emails of the first template keys ahead of earlier-due ones, so a reset never waits behind a backlog', async () => {
+  it('claims emails of the first template keys ahead of earlier-due ones, so an account email never waits behind a backlog', async () => {
     await repository().record(queued());
     await repository().record(queued());
     const reset = await repository().record(queued({
-      templateKey: 'PASSWORD_RESET',
+      templateKey: 'PASSWORD_CHANGED',
+      about: NO_EMAIL_SUBJECT,
       dueAt: new Date(DUE.getTime() + MINUTE),
     }));
 
@@ -232,7 +245,7 @@ describe('email outbox: claiming', () => {
       now: new Date(DUE.getTime() + MINUTE),
       limit: 1,
       claimUntil: new Date(DUE.getTime() + 6 * MINUTE),
-      firstTemplateKeys: ['PASSWORD_RESET'],
+      firstTemplateKeys: ['PASSWORD_CHANGED'],
     });
 
     expect(claimed.map((message) => message.id)).toEqual([reset.message.id]);
@@ -403,16 +416,19 @@ describe('email outbox: an invitation\'s email', () => {
       headers: commissioner.headers,
       payload: buildCreateLeaguePayload(`Outbox League ${RUN}`),
     });
-    const leagueId = created.json<LeagueResponse>().league.id;
+    const invitedLeagueId = created.json<LeagueResponse>().league.id;
     const [resent, sentOnce, none] = await Promise.all(['resent', 'once', 'none'].map((name) => getPrisma().leagueInvitation.create({
-      data: { leagueId, email: `${name}-${RUN}@integration.test`, inviteCode: `${name}-${RUN}`, invitedBy: commissioner.user.id },
+      data: { leagueId: invitedLeagueId, email: `${name}-${RUN}@integration.test`, inviteCode: `${name}-${RUN}`, invitedBy: commissioner.user.id },
     })));
-    const first = await repository().record(queued({ invitationId: resent.id, leagueId }));
+    // Each invite email carries a code of its own; a resend is a new email.
+    const invite = (invitationId: string, inviteCode: string) =>
+      queued({ invitationId, leagueId: invitedLeagueId, templateKey: 'LEAGUE_MEMBER_INVITE', about: { kind: EmailSubjectKind.LEAGUE_INVITATION_CODE, leagueInvitationId: invitationId, inviteCode } });
+    const first = await repository().record(invite(resent.id, 'FIRST'));
     await repository().markFailed(first.message.id, { error: 'Message rejected', clearContent: false });
     await getPrisma().emailMessage.update({ where: { id: first.message.id }, data: { createdAt: DUE } });
-    await repository().record(queued({ invitationId: resent.id, leagueId }));
-    await repository().record({ ...queued({ invitationId: sentOnce.id, leagueId }), status: 'SKIPPED', skipReason: 'EMAIL_DISABLED' });
-    await repository().record(queued({ invitationId: sentOnce.id, leagueId, templateKey: 'LEAGUE_JOIN_SUCCESS' }));
+    await repository().record(invite(resent.id, 'SECOND'));
+    await repository().record({ ...invite(sentOnce.id, 'ONCE'), status: 'SKIPPED', skipReason: 'EMAIL_DISABLED' });
+    await repository().record(queued({ invitationId: sentOnce.id, leagueId: invitedLeagueId, templateKey: 'LEAGUE_JOIN_SUCCESS', about: { kind: EmailSubjectKind.LEAGUE_INVITATION, leagueInvitationId: sentOnce.id } }));
 
     const states = await repository().findLatestStateByInvitations([resent.id, sentOnce.id, none.id], 'LEAGUE_MEMBER_INVITE');
 

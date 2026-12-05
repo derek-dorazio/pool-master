@@ -31,16 +31,14 @@ Every email is a row in `email_messages` (#844 slice 3), one per recipient:
   (`recipient_key`: their user id, or the lowercased address for an invite) and the subject's
   columns, records the same email once. A retried action, a second sweep or a double click
   records nothing new. A resend is a new invite code, so a new email. An email about nothing
-  (`NONE`, such as a test email or an admin's copy) is never refused as a repeat. Templates not
-  moved yet still build `idempotency_key` from strings (PENDING REFACTOR #2418, part 2).
-- **What a notice is about** (`notice_about`, #1169). A sweep's notice also records its subject
-  without the league or recipient: the sport event, the contest, the digest's Monday, the join,
-  or the day of a busy day's joins. A sweep asks "already told?" for all its subjects in one
-  exact-match read on (template, subject, league), not a scan of key prefixes. Rows recorded
-  before the column have none, so such a check misses them and goes on to build the email. The
-  idempotency key keeps most such emails from being recorded twice; the exception is a next-day
-  member-joined email in the first day after the column lands, which can repeat joins told at
-  once just before it.
+  (`NONE`) is never refused as a repeat; only a password-changed email, a test email and an
+  admin's copy may be about nothing, and the database refuses any other template about nothing.
+  An admin's copy is deleted with the email it copies. Emails recorded before #2418 are about
+  nothing and are never matched; they age out under retention.
+- **Already told?** (#1169, #2418). A sweep asks whether each of its subjects was told in one
+  read per subject kind, on the template and the subject whole (`findTold`), or, for a
+  league-scoped subject, which leagues were told of it (`findLeaguesTold`), for anyone and in any
+  state. A league or contest already told is skipped before its email is built.
 - **The sender** (`EmailSender`) runs in every core-api task. It claims due rows with
   `FOR UPDATE SKIP LOCKED`, so two tasks never send the same email, and sends no faster than
   `EMAIL_CONFIG.sendRatePerSecond` per task. A queued email wakes it; a 15-second tick picks up
@@ -311,9 +309,9 @@ holds:
   168 (#1735). A move inside the gap is still written and reopens contests, but sends no email; it
   raises an `EVENT_START_FLAPPING` sync finding instead; once the feed leaves the start where it
   is, members are told the start it settled on, once. A root admin's own move always tells
-  members. The sync reads whether they were told from the outbox row's `sportEventId` and
-  `eventChangeKind`, set on every event-changed email, and which start from `eventStartsAt`, set
-  on a reschedule email.
+  members. The sync reads whether they were told, and which start, from the reschedule emails'
+  subject rows (`email_subject_contest_event_reschedules`: the event, the start it left, the start
+  it told, and when it was recorded).
 - `weeklyDigestHour` ("Weekly event digest hour"): the hour on Monday, in US Eastern time, every
   league's weekly event digest goes, 3 by default (3:00 AM, so it is waiting in the morning),
   from 0 to 23.
@@ -540,13 +538,13 @@ after the lifecycle sweep's, so they don't all reach the database at once. The r
 each event's cutoff (the event's start, or a squares game's kickoff). Everyone gets a reminder at the same moment, one email per person however many
 squads they own. Only the latest reminder whose time has passed is sent, and none more than an
 hour late, so a contest opened after a reminder's time skips it, and none within 6 hours of the
-contest opening. The idempotency key (contest, event, offset, person) keeps a second sweep or
+contest opening. Its subject (contest, event, hours before; per person) keeps a second sweep or
 task from sending one twice. A contest picked week by week (pick'em, survivor) counts down each
-covered week on its own, keyed by the contest's week instead of the event.
+covered week on its own, about the contest's week instead of the event.
 
 Such a contest also sends a week's **opened notice** (18.C, "Week 15 picks are open"): once some
 week's picks have closed, the open week that closes soonest (its matchups known, `slotPickWindow`)
-is told once, with its closing time, under the offset `opened` in the key, while it is still more
+is told once, with its closing time, about the contest's week opening, while it is still more
 than the first offset from closing; after that its countdown tells of it. The contest's first week
 gets none, as the "New contest open" email told of it. The sweep looks again as each week closes,
 and a write to an event's games (`SPORT_EVENT_GAMES_CHANGED`) or a decided game (`GAME_DECIDED`)
@@ -606,8 +604,8 @@ placed below them, each with its total as the leaderboard shows it and its movem
 contest's last standings email. Each standings email records every entry's place
 (`contest_entries.last_standings_email_position`) after it is queued, for the next one to measure
 from. After a round it also names the reader's golfers who missed the cut in it. The
-idempotency key (contest, event, round, event, week or bracket round, person) keeps a second sweep or task from
-sending one twice.
+subject (the contest and its event or week, or the event's round or bracket round; per person) keeps a
+second sweep or task from sending one twice.
 
 Final results emails (`CONTEST_RESULTS`, #845 slice 4) are queued for each contest settlement
 moves to `COMPLETED`, whatever its format, by the `CONTEST_SETTLED_EMAILS` background job the
@@ -639,15 +637,15 @@ its start), a moved event's email says they stay open until the new start. A mov
 gives its old and new start. A cancelled event counts for nothing; a contest it leaves with no
 event to play (its only one, or the last not already cancelled) is not told, since it ends with
 no scores and its final results email says why. Which
-contests a cancellation tells is decided before the event's contests settle. The
-idempotency key names the change and the start it leaves (a move, both starts), so a move back to
-an earlier new date is told again.
+contests a cancellation tells is decided before the event's contests settle. Its
+subject names the change and its starts (a move, the start it left and the one it told), so a move
+back to an earlier new date is told again.
 
 The same email tells a replaced tiebreaker game (#2016): when an event slot's tiebreaker game is
 replaced by another, by the rule or a root admin, each open or live contest covering the slot gets
 a job, and it emails only the owners of the entries with a tiebreaker guess on that slot ("New
 tiebreaker game: Week 14"), saying the guess stays and can be changed until the new game starts.
-Its idempotency key names the slot and its new game, so a later replacement is told again.
+Its subject names the slot and its new game, so a later replacement is told again.
 
 Event postponed, picks are open again (`CONTEST_REOPENED`, #1808, #1910) goes when a postponement takes a live contest
 back to `OPEN` because its event's start is ahead again (#1792). Nothing reopens a contest while
@@ -658,8 +656,8 @@ contests writes one `CONTEST_REOPENED_EMAILS` job per contest it moved, as going
 postponed to its new day and the contest is open again, when picks close and a link to the
 contest. A
 contest that went live again, or reopened to another start, before the job ran is told nothing.
-It is in the Contest updates category and under the same plan feature as "New contest open". The
-idempotency key is the contest, the event and the start it reopened to, so a second
+It is in the Contest updates category and under the same plan feature as "New contest open". Its
+subject is the contest, the event and the start it reopened to, so a second
 postponement to a later start tells the league again. It is the only email about that change
 for the contests it reopens: the postponement, or the postponed event's moved start, writes no
 event changed job for them (#1910). Which contests reopen is decided once, in
@@ -706,13 +704,12 @@ set with `PUT /api/v1/leagues/{id}/event-email-settings` from Commissioner tools
 settings › Event emails, and a league muting an event's sport league is not told of it. A sport
 league added later is heard about until muted. A slot set of week slots is told of only when it
 holds its competition's first week (`firstWeekSlotIds`, on the slot's kind), so a weekly league
-hears of its season's first week only. The idempotency key (slot set, league, person; for C4,
-contest, person) sends each once, and a league or contest already told is skipped before its
-email is built. The slot set's part is its Season slot ids sorted and hashed (a season of weeks
-names more ids than the outbox subject holds), so two orders of one set are one key. A set whose slots change after it was told of (a slot added to the Season, or one cancelled
-inside a set that covers several) is a different set with a different key, so the league is told
-of it again: intended, not a lost idempotency key. So is the one repeat a set due on the day this
-keying shipped (#2020) could get, as its earlier email was keyed by event.
+hears of its season's first week only. Its subject (the slot set and league, per person; for C4,
+the contest, per person) sends each once, and a league or contest already told is skipped before its
+email is built. The slot set is its Season slot ids, sorted and without repeats (`emailSlotSet`),
+and is matched whole, so two orders of one set are one set. A set whose slots change after it was
+told of (a slot added to the Season, or one cancelled inside a set that covers several) is a
+different set, so the league is told of it again: intended, not a lost subject.
 
 The same settings choose the delivery (`eventEmailDelivery`): `PER_EVENT`, C1 and C2 as above
 (the default), or `WEEKLY_DIGEST`, which gets neither. A digest league's commissioners get
@@ -724,7 +721,7 @@ one offers it, with the same first-week rule for weeks: "Contest set up" when th
 contest on exactly that set, "Ready for contests" with a Create contest link (the event and the
 set's slot chosen) when a default setup can open on it, "Not ready for contests yet" otherwise. A league with nothing coming up gets no digest that week. It starts
 on the plan of `EMAIL_EVENT_COMING_UP`, which it replaces, so the Event emails page offers it
-only on that plan. The idempotency key (Monday's date, league, person) sends one a week.
+only on that plan. Its subject (the league and Monday's date, per person) sends one a week.
 
 **New member joined** (`LEAGUE_MEMBER_JOINED`, #903 B6, category Commissioner updates, plan
 feature `EMAIL_LEAGUE_MEMBER_JOINED`) tells a league's commissioners when someone joins: by
@@ -736,8 +733,8 @@ busy day go together in one email the next day once `weeklyDigestHour` (3am East
 has come, listing in the order they joined every join of the day with no at-once email in the
 outbox, so someone leaving later that day or two joins committing out of order never drops or
 repeats anyone. A join is an active MEMBER membership by its `joinedAt`, so the league's creator
-never counts. The idempotency key is the membership and its join time at once, and the day and
-league the next day, each per person. A sweep reads whether the day and every busy day's joins
+never counts. Its subject is the membership and its join time at once, and the league and the day
+the next day, each per person. A sweep reads whether the day and every busy day's joins
 were told in one read, and a league whose joins were all told at once is due nothing and read
 no further (#1169).
 
@@ -754,8 +751,8 @@ Event still in draft emails (`EVENT_STILL_DRAFT`, #845 G1, category Root admin, 
 turned off) are the step's fourth kind. While an event starts within 7 days and is still a draft,
 every active root admin is told once a day, from the app rather than a league: when it starts,
 what it still needs before release (the release refusal's own list: field, tiers, prices, a
-bracket), or that it only needs releasing, with a link to its Manage page. The idempotency key
-(event, start, whole days left, person) sends one a day and stops once it is released or starts.
+bracket), or that it only needs releasing, with a link to its Manage page. Its subject
+(event, start, whole days left; per person) sends one a day and stops once it is released or starts.
 
 **Premium preview period ending** (`LEAGUE_PLAN_PREVIEW_ENDING`, #986, category Account, which
 can't be turned off, and no plan feature) reminds a league's commissioners that its gifted
@@ -763,8 +760,8 @@ Premium preview period ends: 30, 7 and 1 days before `planRenewsAt`, counted in 
 dates, once `weeklyDigestHour` has come. It says when the preview period ends (in the reader's
 zone), what Free allows (`PLAN_CONFIG`'s Free caps), that nothing is deleted, and links to the
 league's Plan page; the last one says it ends tomorrow. Only active leagues not on Free get it. A
-league that missed one gets only the most urgent one due, with the days really left. The idempotency key (renewal date,
-reminder, league, person) sends each once, and a root admin extending the gift starts them over
+league that missed one gets only the most urgent one due, with the days really left. Its subject (league, renewal date and
+reminder; per person) sends each once, and a root admin extending the gift starts them over
 for the new date. The same sweep then moves every league whose date has passed to Free
 (`docs/DOMAIN-OPERATIONS.md`). No email follows the move itself (`plans/payments.md` Q9).
 

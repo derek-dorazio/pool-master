@@ -1,8 +1,7 @@
 /**
  * What each system email is about (#2418): the typed subject its template records, which with
  * the template and the recipient says the same email is recorded once. The database holds each
- * template to these kinds with a check constraint; a template not listed yet still records an
- * idempotency key built from its `about` string (PENDING REFACTOR #2418, PR 2).
+ * template to these kinds with a check constraint, and NONE to the emails nothing repeats.
  */
 
 import type { EmailSubjectKind, EmailSubjectOf } from '@poolmaster/shared/domain';
@@ -32,28 +31,26 @@ export interface EmailSubjectByTemplate {
   CONTEST_STARTED_SUMMARY: Of<'CONTEST_EVENT'>;
   CONTEST_EXPANDED: Of<'CONTEST_ENTRIES_LIMIT'>;
   CONTEST_RESULTS_CORRECTED: Of<'CONTEST_RESETTLE'>;
+  CONTEST_NOT_OPEN: Of<'CONTEST'>;
+  /** A golf or bracket round's standings, or the standings after an event or week settled. */
+  CONTEST_STANDINGS: Of<'CONTEST_ROUND'> | Of<'CONTEST_EVENT'>;
+  /** Each reminder offset before a slot's or an event's picks close, or a slot opening for picks. */
+  CONTEST_ENTRY_REMINDER: Of<'CONTEST_SLOT_COUNTDOWN'> | Of<'CONTEST_EVENT_COUNTDOWN'> | Of<'CONTEST_SLOT_OPENED'>;
+  /** A move (from and to), a cancellation (at its start), or a slot's tiebreaker game replaced. */
+  CONTEST_EVENT_CHANGED: Of<'CONTEST_EVENT_RESCHEDULED'> | Of<'CONTEST_EVENT_START'> | Of<'CONTEST_TIEBREAKER_GAME'>;
+  /** Picks open again until the start the postponement left. */
+  CONTEST_REOPENED: Of<'CONTEST_EVENT_START'>;
+  EVENT_COMING_UP: Of<'LEAGUE_SLOT_SET'>;
+  EVENT_READY_FOR_CONTESTS: Of<'LEAGUE_SLOT_SET'>;
+  /** The digest's Monday. */
+  EVENT_WEEKLY_DIGEST: Of<'LEAGUE_DAY'>;
+  /** A join told at once, or the day whose other joins are told the next day. */
+  LEAGUE_MEMBER_JOINED: Of<'LEAGUE_MEMBERSHIP'> | Of<'LEAGUE_DAY'>;
+  LEAGUE_PLAN_PREVIEW_ENDING: Of<'LEAGUE_PLAN_RENEWAL'>;
+  EVENT_STILL_DRAFT: Of<'EVENT_COUNTDOWN'>;
 }
 
-/** A template whose email records a typed subject. */
-export type TypedSubjectTemplateKey = keyof EmailSubjectByTemplate & SystemEmailTemplateKey;
-
-/**
- * What a send says its email is about: the template's typed subject, or, for a template not typed
- * yet, the `about` string its idempotency key is built from and the notice subject a sweep checks.
- */
-export type EmailAboutInput<Key extends SystemEmailTemplateKey> = Key extends TypedSubjectTemplateKey
-  ? { about: EmailSubjectByTemplate[Key]; noticeAbout?: never }
-  : {
-    /**
-     * What this one email is about: with the template and the recipient it makes the idempotency
-     * key, so the same email is recorded once however often the action that sends it runs.
-     * PENDING REFACTOR #2418: a typed subject (PR 2).
-     */
-    about: string;
-    /**
-     * The subject a sweep later asks "already told?" about (#1169), without the league or the
-     * recipient, recorded on the outbox row, where `leaguesRecordedAbout` and
-     * `hasRecordedForContest` match it exactly. Only an email a sweep checks for sets it.
-     */
-    noticeAbout?: string;
-  };
+/** What a send says its email is about: its template's typed subject. */
+export interface EmailAboutInput<Key extends SystemEmailTemplateKey> {
+  about: EmailSubjectByTemplate[Key];
+}

@@ -207,7 +207,7 @@ describe('CommissionerNotices', () => {
       contestsOnEvent: jest.spyOn(contests, 'findBySportEvent'),
       memberships: jest.spyOn(memberships, 'findByLeagues'),
       users: jest.spyOn(users, 'findActiveByLeagues'),
-      toldByPrefix: jest.spyOn(outbox, 'findLeagueIdsByNotice'),
+      toldByPrefix: jest.spyOn(outbox, 'findLeaguesTold'),
     };
     const counts = () => Object.fromEntries(Object.entries(reads).map(([name, read]) => [name, read.mock.calls.length]));
     return { deps: { contests, memberships, users }, counts };
@@ -770,8 +770,8 @@ describe('CommissionerNotices', () => {
         rulesOfOne: jest.spyOn(configurations, 'findByContest'),
         leagues: jest.spyOn(leagueRepo, 'findByIds'),
         leagueById: jest.spyOn(leagueRepo, 'findById'),
-        told: jest.spyOn(outbox, 'findLeagueIdsByNotice'),
-        toldForContest: jest.spyOn(outbox, 'existsForContest'),
+        told: jest.spyOn(outbox, 'findLeaguesTold'),
+        toldForContest: jest.spyOn(outbox, 'findTold'),
         memberships: jest.spyOn(memberships, 'findByLeagues'),
         users: jest.spyOn(users, 'findActiveByLeagues'),
       };
@@ -780,7 +780,7 @@ describe('CommissionerNotices', () => {
 
       expect(sent('CONTEST_NOT_OPEN')).toHaveLength(6);
       expect(Object.fromEntries(Object.entries(reads).map(([name, read]) => [name, read.mock.calls.length])))
-        .toEqual({ rules: 1, rulesOfOne: 0, leagues: 1, leagueById: 0, told: 1, toldForContest: 0, memberships: 1, users: 1 });
+        .toEqual({ rules: 1, rulesOfOne: 0, leagues: 1, leagueById: 0, told: 0, toldForContest: 1, memberships: 1, users: 1 });
       const readUsers = await expectDefined(reads.users.mock.results[0]).value as Array<{ id: string }>;
       expect(new Set(readUsers.map((user) => user.id))).toEqual(new Set(commissioners.map((user) => user.id)));
     });

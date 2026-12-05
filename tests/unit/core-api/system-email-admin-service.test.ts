@@ -51,7 +51,6 @@ async function seedSent(
     templateKey,
     recipientEmail: options.recipient ?? 'member@gmail.com',
     about: NO_EMAIL_SUBJECT,
-    idempotencyKey: `${templateKey}:${about}`,
     fromName: 'Office League',
     fromAddress: 'office24@qa.example.com',
     status: EmailMessageStatus.QUEUED,

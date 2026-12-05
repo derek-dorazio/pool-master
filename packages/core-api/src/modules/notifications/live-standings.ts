@@ -37,6 +37,7 @@ import type {
   ContestRepository,
   LeagueRepository,
   SportEventRoundMatchRepository,
+  SportEventRoundRepository,
   SportEventRepository,
   SportLeagueRepository,
   SquadMembershipRepository,
@@ -60,6 +61,7 @@ import {
   latestParticipantRound,
   ParticipantStandingStatus,
   eventOfCoveredSlot,
+  EmailSubjectKind,
 } from '@poolmaster/shared/domain';
 import type { ContestLeaderboardEntryRow } from '../../mappers/contests.mapper';
 import type { ContestService } from '../contests/service';
@@ -77,6 +79,7 @@ import {
   type StandingsMoment,
   type StandingsNextWeek,
 } from '../email';
+import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import type { DueNotifications } from './due-notifications-scheduler';
 import type { SportEventParticipantService, SportEventParticipantView } from '../events/sport-event-participant-service';
 import { eventStoresGolfRoundScores } from '../scoring-families/golf-round-scores';
@@ -103,12 +106,14 @@ export interface LiveStandingsDeps extends LeagueMemberDeps {
   leaderboards: Pick<ContestService, 'leaderboardOf' | 'pickEmLeaderboardOf' | 'survivorLeaderboardOf' | 'bracketStandingsOf'>;
   /** A bracket's games, for when a round finished and when the next one starts. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
+  /** An event's rounds, for the round a round's standings email is about (#2418). */
+  rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
   /** The event's sport league: named on the email, and a bracket's round names in its words. */
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   positions: StandingsEmailPositionRepository;
   leagues: Pick<LeagueRepository, 'findById'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
-  email: Pick<EmailService, 'sendMany' | 'hasRecordedForContest'>;
+  email: Pick<EmailService, 'sendMany' | 'toldAbout'>;
   readConfig: () => Pick<EmailConfig, 'standingsBufferMinutes'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
@@ -118,8 +123,8 @@ export interface LiveStandingsDeps extends LeagueMemberDeps {
 interface DueStandings {
   contest: Contest;
   sportEvent: SportEvent;
-  /** The outbox subject: the contest and the moment. */
-  about: string;
+  /** What the email is about (#2418): the contest and the round or event it reports on. */
+  about: EmailSubjectByTemplate['CONTEST_STANDINGS'];
   board: (lastPositions: ReadonlyMap<string, number>, league: League) => Promise<StandingsBoard>;
 }
 
@@ -219,10 +224,11 @@ export class LiveStandings implements DueNotifications {
       const finished = lastFinishedRound(await fieldOf(sportEvent.id), holesPerRound(sportEvent));
       if (!finished || finished.roundNumber >= sportEvent.roundCount || !isDue(finished.finishedAt)) continue;
       const roundNumber = finished.roundNumber;
+      const sportEventRoundId = await this.roundIdOf(sportEvent.id, roundNumber);
       due.push({
         contest,
         sportEvent,
-        about: `${contest.id}:${sportEvent.id}:round-${String(roundNumber)}`,
+        about: { kind: EmailSubjectKind.CONTEST_ROUND, contestId: contest.id, sportEventRoundId },
         board: (lastPositions) => this.rosterBoard(
           contest,
           sportEvent,
@@ -256,7 +262,7 @@ export class LiveStandings implements DueNotifications {
     return [{
       contest,
       sportEvent: latest,
-      about: `${contest.id}:${latest.id}:event`,
+      about: { kind: EmailSubjectKind.CONTEST_EVENT, contestId: contest.id, sportEventId: latest.id },
       board: (lastPositions) => this.rosterBoard(contest, latest, moment, lastPositions),
     }];
   }
@@ -275,7 +281,7 @@ export class LiveStandings implements DueNotifications {
     return [{
       contest,
       sportEvent: latest,
-      about: `${contest.id}:${latest.id}:week`,
+      about: { kind: EmailSubjectKind.CONTEST_EVENT, contestId: contest.id, sportEventId: latest.id },
       board: (lastPositions, league) => {
         const picksUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
         return contest.contestType === ContestType.SURVIVOR
@@ -299,6 +305,7 @@ export class LiveStandings implements DueNotifications {
     const playedFinal = finished !== null && finalRoundsOfMatches(matches).has(finished.roundNumber);
     if (!finished || playedFinal || !isDue(finished.finishedAt)) return [];
     const roundNumber = finished.roundNumber;
+    const sportEventRoundId = await this.roundIdOf(sportEvent.id, roundNumber);
     const roundName = roundLabels(matches);
     const nextStart = matches
       .flatMap((match) => (match.roundNumber === roundNumber + 1 && match.scheduledDate !== null ? [match.scheduledDate.getTime()] : []))
@@ -313,9 +320,20 @@ export class LiveStandings implements DueNotifications {
     return [{
       contest,
       sportEvent,
-      about: `${contest.id}:${sportEvent.id}:bracket-round-${String(roundNumber)}`,
+      about: { kind: EmailSubjectKind.CONTEST_ROUND, contestId: contest.id, sportEventRoundId },
       board: (lastPositions) => this.bracketBoard(contest, moment, lastPositions),
     }];
+  }
+
+  /**
+   * The id of the event's round `roundNumber`, which a round's standings email is about. A finished
+   * round is one of the event's Round rows, so a missing one is a broken event, failed for its contest.
+   */
+  private async roundIdOf(sportEventId: string, roundNumber: number): Promise<string> {
+    const rounds = await this.deps.rounds.findBySportEvent(sportEventId);
+    const round = rounds.find((row) => row.roundNumber === roundNumber);
+    if (round === undefined) throw new Error(`Event ${sportEventId} has no round ${String(roundNumber)} to report standings after`);
+    return round.id;
   }
 
   /**
@@ -539,7 +557,8 @@ export class LiveStandings implements DueNotifications {
 
   private async queueStandings(due: DueStandings): Promise<void> {
     const { contest, sportEvent } = due;
-    if (await this.deps.email.hasRecordedForContest('CONTEST_STANDINGS', contest.id, due.about)) return;
+    const [told] = await this.deps.email.toldAbout('CONTEST_STANDINGS', [due.about]);
+    if (told) return;
     const [league, sportLeague] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
@@ -562,9 +581,7 @@ export class LiveStandings implements DueNotifications {
         return {
           to: emailRecipientOf(user),
           about: due.about,
-          noticeAbout: due.about,
           league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-          refs: { contestId: contest.id },
           data: {
             userName: formatPersonName(user),
             leagueName: league.name,
@@ -591,7 +608,7 @@ export class LiveStandings implements DueNotifications {
     await this.deps.positions.record(rows.map((row) => ({ contestEntryId: row.entryId, position: row.position })));
     this.deps.logger?.info({
       action: 'email.liveStandings.queued',
-      data: { contestId: contest.id, leagueId: league.id, sportEventId: sportEvent.id, about: due.about, recipients: recipients.length },
+      data: { contestId: contest.id, leagueId: league.id, sportEventId: sportEvent.id, about: due.about.kind, recipients: recipients.length },
     }, 'Live standings email queued for each recipient');
   }
 

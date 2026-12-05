@@ -11,6 +11,7 @@ import {
   ContestEntryStatus,
   ContestStatus,
   EmailCategory,
+  EmailSubjectKind,
   LeagueMembershipStatus,
   LeagueRole,
   ContestType,
@@ -906,8 +907,9 @@ describe('ContestNotices', () => {
 
       expect(outbox.rows).toHaveLength(1);
       expect(outbox.rows[0]?.subject).toBe('New date: The Masters');
-      // The row names the event and the change, which the sync reads to space a feed's moves (#1735).
-      expect([outbox.rows[0]?.sportEventId, outbox.rows[0]?.eventChangeKind]).toEqual([masters.id, ContestEventChangeKind.RESCHEDULED]);
+      // The email is about the move, from the start it had to the one it told, which the sync reads to space a feed's moves (#1735).
+      expect(outbox.abouts.get(expectDefined(outbox.rows[0]).id))
+        .toMatchObject({ kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, sportEventId: masters.id, previousStart: STARTS_AT, startsAt: newStart });
       expect(textTo(commissioner.user.id)).toContain('The Masters has moved from Thu, Apr 9, 2026');
       expect(textTo(commissioner.user.id)).toContain('to Thu, Apr 16, 2026');
       expect(textTo(commissioner.user.id)).toContain('Picks for Masters Pick 6 stay open until the new start.');

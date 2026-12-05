@@ -17,6 +17,7 @@ import {
   PickOutcome,
   ParticipantStandingStatus,
   ContestType,
+  EmailSubjectKind,
   SlotKind,
   Sport,
   SportEventStatus,
@@ -24,6 +25,7 @@ import {
   type Contest,
   type SportLeague,
   type SportEvent,
+  type SportEventRound,
   type SportEventRoundMatch,
   firstCoveredSlotOfEvent,
 } from '@poolmaster/shared/domain';
@@ -185,6 +187,8 @@ describe('LiveStandings.queueDue', () => {
   let matches: Map<string, SportEventRoundMatch[]>;
   let positions: Map<string, number | null>;
   let failingContestId: string | null;
+  /** Events whose Round rows the rounds read leaves out. */
+  let missingRounds: Set<string>;
   let failure: unknown;
   let sportLeagueFound: boolean;
 
@@ -201,9 +205,35 @@ describe('LiveStandings.queueDue', () => {
     slotNames = ['First Round', 'Second Round', 'Sweet 16', 'Elite Eight', 'Final Four', 'National Championship'];
     positions = new Map();
     failingContestId = null;
+    missingRounds = new Set();
     failure = new Error('leaderboard unavailable');
     sportLeagueFound = true;
   });
+
+  /** The event's Round rows, as the rounds read returns them: one per round it counts or has matches in. */
+  function roundsOf(sportEventId: string): SportEventRound[] {
+    if (missingRounds.has(sportEventId)) return [];
+    const roundCount = Math.max(world.sportEvents.get(sportEventId)?.roundCount ?? 0, ...(matches.get(sportEventId) ?? []).map((match) => match.roundNumber));
+    return Array.from({ length: roundCount }, (_, index) => ({
+      id: roundIdOf(sportEventId, index + 1),
+      sportEventId,
+      roundNumber: index + 1,
+      scheduledDate: new Date('2026-01-01T00:00:00.000Z'),
+      scheduledEndAt: null,
+      slot: roundSlot(SlotKind.TOURNAMENT),
+      createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    }));
+  }
+
+  function roundIdOf(sportEventId: string, roundNumber: number): string {
+    return `${sportEventId}-round-${String(roundNumber)}`;
+  }
+
+  /** What the email is about. */
+  function aboutOf(email: { id: string }) {
+    return outbox.abouts.get(email.id);
+  }
 
   function standings(config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' })): LiveStandings {
     const email = new EmailService({
@@ -222,6 +252,7 @@ describe('LiveStandings.queueDue', () => {
       sportEvents: world.sportEventRepo(),
       eventParticipants: { listEventParticipants: async (sportEventId) => fields.get(sportEventId) ?? [] },
       slotStandings: world.slotStandingRepo(),
+      rounds: { findBySportEvent: async (sportEventId) => roundsOf(sportEventId) },
       leaderboards: {
         leaderboardOf: async (contest: Contest, sportEventId?: string): Promise<ContestLeaderboardModel> => {
           if (contest.id === failingContestId) throw failure;
@@ -377,7 +408,7 @@ describe('LiveStandings.queueDue', () => {
     await service.queueDue(after(ROUND_1_DONE, 31));
     await service.queueDue(after(ROUND_1_DONE, 36));
     await service.queueDue(after(ROUND_1_DONE, 89));
-    expect(outbox.rows.map((email) => email.idempotencyKey)).toEqual([`CONTEST_STANDINGS:${contest.id}:${masters.id}:round-1:${ana.user.id}`]);
+    expect(outbox.rows.map((email) => [email.recipientUserId, aboutOf(email)])).toEqual([[ana.user.id, { kind: EmailSubjectKind.CONTEST_ROUND, contestId: contest.id, sportEventRoundId: roundIdOf(masters.id, 1) }]]);
 
     outbox.rows.length = 0;
     await standings().queueDue(after(ROUND_1_DONE, 91));
@@ -525,7 +556,7 @@ describe('LiveStandings.queueDue', () => {
     expect(toAna.textBody).toContain('1. Entry e1, yours, -9, this event T2, -9');
     expect(toAna.textBody).toContain('Next event: PGA Championship');
     expect(toAna.textBody).toContain('Picks close: ');
-    expect(toAna.idempotencyKey).toBe(`CONTEST_STANDINGS:${contest.id}:${masters.id}:event:${ana.user.id}`);
+    expect(aboutOf(toAna)).toEqual({ kind: EmailSubjectKind.CONTEST_EVENT, contestId: contest.id, sportEventId: masters.id });
 
     outbox.rows.length = 0;
     world.sportEvents.set(pga.id, { ...pga, status: SportEventStatus.COMPLETED });
@@ -643,7 +674,7 @@ describe('LiveStandings.queueDue', () => {
     expect(emailsTo(watcher.user.id)).toHaveLength(0);
     const [toBen] = emailsTo(ben.user.id);
     expect(toBen.subject).toBe('After Week 1: NFL Pick\'em');
-    expect(toBen.idempotencyKey).toBe(`CONTEST_STANDINGS:${contest.id}:${week1.id}:week:${ben.user.id}`);
+    expect(aboutOf(toBen)).toEqual({ kind: EmailSubjectKind.CONTEST_EVENT, contestId: contest.id, sportEventId: week1.id });
     expect(toBen.textBody).toContain('Week 1 is done. Entry e1 won the week.');
     expect(toBen.textBody).toContain(`Week 1, everyone:\n1. Entry e1, 12\n2. Entry e2, yours, 9 <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e2>\n`);
     expect(toBen.textBody).toContain(`Season standings, by points:\n1. Entry e1, 12\n2. Entry e2, yours, 9 <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e2>\n3. Entry e3, yours, 0`);
@@ -874,7 +905,7 @@ describe('LiveStandings.queueDue', () => {
 
     const [toBen] = emailsTo(ben.user.id);
     expect(toBen.subject).toBe('After First Round: March Madness');
-    expect(toBen.idempotencyKey).toBe(`CONTEST_STANDINGS:${contest.id}:${tournament.id}:bracket-round-1:${ben.user.id}`);
+    expect(aboutOf(toBen)).toEqual({ kind: EmailSubjectKind.CONTEST_ROUND, contestId: contest.id, sportEventRoundId: roundIdOf(tournament.id, 1) });
     expect(toBen.textBody).toContain('First Round of NCAA Tournament is done.');
     expect(toBen.textBody).toContain(`Entry e2: your champion, Kansas, is out, with 120 points possible. <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e2>`);
     expect(toBen.textBody).not.toContain('Duke');
@@ -960,6 +991,19 @@ describe('LiveStandings.queueDue', () => {
     expect(failure.action).toBe('email.liveStandings.failed');
     expect(failure.data?.contestId).toBe(broken.id);
   });
+  it('logs a contest whose event has no Round row for the round that finished, and sends it no round email', async () => {
+    const { league, masters, contest } = liveMasters();
+    const ana = member(league.id, 'Ana');
+    boards.set(contest.id, [row('e1', ana.squad, 1, -6)]);
+    missingRounds.add(masters.id);
+
+    await standings().queueDue(after(ROUND_1_DONE, 31));
+
+    expect(outbox.rows).toHaveLength(0);
+    const [failure] = logger.error.mock.calls.map(([entry]) => entry as { action?: string; data?: { contestId?: string; error?: string } });
+    expect(failure).toMatchObject({ action: 'email.liveStandings.failed', data: { contestId: contest.id, error: `Event ${masters.id} has no round 1 to report standings after` } });
+  });
+
   it('sends nothing and logs nothing when no contest is live', async () => {
     liveMasters({ status: SportEventStatus.COMPLETED });
     for (const contest of world.contests.values()) world.contests.set(contest.id, { ...contest, status: ContestStatus.COMPLETED });

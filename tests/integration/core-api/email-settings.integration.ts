@@ -146,16 +146,15 @@ describe('league invite by email under the EMAIL_CONFIG setting', () => {
     // Queued as an API-only task queues email: recorded, and left for a sender to find.
     const recipientEmail = `queued-then-off-${Date.now()}@integration.test`;
     const { message } = await new PrismaEmailMessageRepository(getAppPrisma()).record({
-      templateKey: 'EVENT_STILL_DRAFT',
+      templateKey: 'PASSWORD_CHANGED',
       recipientEmail,
       about: NO_EMAIL_SUBJECT,
-      idempotencyKey: `email-settings-test:${recipientEmail}`,
       fromName: 'Primetime Commissioner',
       fromAddress: 'noreply@integration.test',
       status: 'QUEUED',
-      subject: 'Still in draft',
-      textBody: 'Still in draft',
-      htmlBody: '<p>Still in draft</p>',
+      subject: 'Your password changed',
+      textBody: 'Your password changed',
+      htmlBody: '<p>Your password changed</p>',
       dueAt: new Date(),
     });
 
@@ -177,16 +176,15 @@ describe('league invite by email under the EMAIL_CONFIG setting', () => {
     // Queued as an API-only task queues email: recorded, and left for a sender to find.
     const recipientEmail = `queued-then-not-allowed-${Date.now()}@integration.test`;
     const { message } = await new PrismaEmailMessageRepository(getAppPrisma()).record({
-      templateKey: 'EVENT_STILL_DRAFT',
+      templateKey: 'PASSWORD_CHANGED',
       recipientEmail,
       about: NO_EMAIL_SUBJECT,
-      idempotencyKey: `email-settings-test:${recipientEmail}`,
       fromName: 'Primetime Commissioner',
       fromAddress: 'noreply@integration.test',
       status: 'QUEUED',
-      subject: 'Still in draft',
-      textBody: 'Still in draft',
-      htmlBody: '<p>Still in draft</p>',
+      subject: 'Your password changed',
+      textBody: 'Your password changed',
+      htmlBody: '<p>Your password changed</p>',
       dueAt: new Date(),
     });
 
