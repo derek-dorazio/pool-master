@@ -26,6 +26,7 @@ import {
   matchParticipantIds,
   SportEventStatus,
   type SportEvent,
+  type SportEventRound,
   type SportEventRoundMatch,
   isSportEventStatusFinished,
   requireProviderCodeOfSourceId,
@@ -42,6 +43,8 @@ import type { SportEventRoundService } from './sport-event-round-service';
 
 /** The event's rounds as a slate places games in them: its neutral-site rounds, and the round each provider place's slot is. */
 interface EventRounds {
+  /** The event's rounds, with their slots: whether its rounds of games take later games (`roundTakesMoreGames`). */
+  rounds: ReadonlyArray<Pick<SportEventRound, 'slot'>>;
   neutralRounds: ReadonlySet<number>;
   roundOfPlace: ReadonlyArray<{ place: ProviderPlace; roundNumber: number }>;
   /** The round of the slot each confirmed game is on (#2349, #2442), by the provider's game id. */
@@ -241,6 +244,7 @@ export class ProviderGameSlateService {
       .filter((round) => rounds.filter((other) => other.slot.seasonSlotId === round.slot.seasonSlotId).length === 1)
       .map((round) => [round.slot.seasonSlotId, round.roundNumber]));
     return {
+      rounds,
       neutralRounds: new Set(rounds.filter((round) => round.slot.isNeutralSite).map((round) => round.roundNumber)),
       roundOfPlace: (scope?.slotPlaces ?? []).flatMap(({ seasonSlotId, place }) => {
         const roundNumber = roundOfSlot.get(seasonSlotId);
@@ -289,11 +293,11 @@ export class ProviderGameSlateService {
       }
       // A seated event's draft loads its feed-placed rounds with its seats' bracket (`withFeedRounds`),
       // and one whose seats cannot be read waits for them: the feed opens rounds only where there are none.
-      const opened = seeded.kind === 'NONE' ? await this.openFeedRounds(event, stored, slate, feedPlacedRounds) : [];
+      const opened = seeded.kind === 'NONE' ? await this.openFeedRounds(event, stored, slate, feedPlacedRounds, eventRounds.rounds) : [];
       return this.updateMatches(event, opened.length === 0 ? stored : await this.deps.matches.findBySportEvent(event.id), slate, opened);
     }
     const placed = await this.placeReseededRounds(event, stored, slate);
-    const opened = await this.openFeedRounds(event, stored, slate, feedPlacedRounds);
+    const opened = await this.openFeedRounds(event, stored, slate, feedPlacedRounds, eventRounds.rounds);
     const current = placed.length === 0 && opened.length === 0 ? stored : await this.deps.matches.findBySportEvent(event.id);
     return this.updateMatches(event, current, slate, [...placed, ...opened]);
   }
@@ -312,11 +316,12 @@ export class ProviderGameSlateService {
     stored: readonly SportEventRoundMatch[],
     slate: readonly BracketMatchInput[],
     feedPlacedRounds: ReadonlySet<number>,
+    rounds: EventRounds['rounds'],
   ): Promise<MatchPlace[]> {
     const storedRounds = new Set(stored.map((match) => match.roundNumber));
     const fresh = slate.filter((match) => feedPlacedRounds.has(match.roundNumber) && !storedRounds.has(match.roundNumber));
     const joining = [...feedPlacedRounds]
-      .filter((roundNumber) => storedRounds.has(roundNumber) && roundTakesMoreGames(stored, roundNumber))
+      .filter((roundNumber) => storedRounds.has(roundNumber) && roundTakesMoreGames(stored, roundNumber, rounds))
       .flatMap((roundNumber) => {
         const round = stored.filter((match) => match.roundNumber === roundNumber);
         const playing = new Set(round.flatMap(matchParticipantIds));

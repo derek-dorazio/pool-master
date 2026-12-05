@@ -158,16 +158,17 @@ export interface ContestCreateSportEventReader {
   findActiveFieldPrices(sportEventId: string): Promise<number[]>;
   /**
    * How many games the event has to pick in the rounds the contest covers, cancelled games left out
-   * (#716, #2241): a tournament's matchday pick'em picks that matchday's games alone.
+   * (#716, #2241): a tournament's matchday pick'em picks that matchday's games alone. A null
+   * coverage counts every round's.
    */
-  countGames(sportEventId: string, coverage: ContestRoundCoverage): Promise<number>;
+  countGames(sportEventId: string, coverage: ContestRoundCoverage | null): Promise<number>;
   /**
    * How many of those games still have a team to be decided: in every covered round, or with
    * `openingRoundOnly` in the first of them, as a playoff survivor pool needs (#785).
    */
-  countUndecidedGames(sportEventId: string, coverage: ContestRoundCoverage, options?: { openingRoundOnly: boolean }): Promise<number>;
+  countUndecidedGames(sportEventId: string, coverage: ContestRoundCoverage | null, options?: { openingRoundOnly: boolean }): Promise<number>;
   /** How many of those games have no spread yet (#720). */
-  countGamesWithoutSpread(sportEventId: string, coverage: ContestRoundCoverage): Promise<number>;
+  countGamesWithoutSpread(sportEventId: string, coverage: ContestRoundCoverage | null): Promise<number>;
   /** Why the event's games cannot be filled in as a bracket, or null when they can (#721). */
   findBracketProblem(sportEventId: string): Promise<string | null>;
   /**
@@ -1193,8 +1194,10 @@ export class ContestManagementService {
       // teams must be known: the later rounds' come from the results. No pick earns points: the
       // leaderboard and settlement count weeks survived: its setup scores by CORRECT_PICK.
       for (const each of sportEvents) {
-        await this.assertEventHasGames(each.id, coverage);
-        await this.assertEventGamesDecided(each.id, coverage, { openingRoundOnly: true });
+        // The event's opening round, whatever the contest covers: a playoff whose first covered
+        // round waits on its play-in (the NCAA tournament's First Four) is still picked round by round.
+        await this.assertEventHasGames(each.id, null);
+        await this.assertEventGamesDecided(each.id, null, { openingRoundOnly: true });
       }
       return {
         rules: storedContestRules(rules),
@@ -1299,7 +1302,7 @@ export class ContestManagementService {
     );
   }
 
-  private async assertEventHasGames(sportEventId: string, coverage: ContestRoundCoverage): Promise<void> {
+  private async assertEventHasGames(sportEventId: string, coverage: ContestRoundCoverage | null): Promise<void> {
     if (await this.sportEventReader.countGames(sportEventId, coverage) > 0) {
       return;
     }
@@ -1311,7 +1314,7 @@ export class ContestManagementService {
   }
 
   /** A pick names one of a game's two teams, so a week with a team still to be decided could never be submitted. */
-  private async assertEventGamesDecided(sportEventId: string, coverage: ContestRoundCoverage, options?: { openingRoundOnly: boolean }): Promise<void> {
+  private async assertEventGamesDecided(sportEventId: string, coverage: ContestRoundCoverage | null, options?: { openingRoundOnly: boolean }): Promise<void> {
     const undecided = await this.sportEventReader.countUndecidedGames(sportEventId, coverage, options);
     if (undecided === 0) {
       return;

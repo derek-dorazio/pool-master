@@ -40,10 +40,10 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
   /**
    * The event's games a contest covers (#2241), cancelled ones left out: those of its covered slots'
    * rounds (`coversMatchRound`), so a matchday pick'em on a tournament's event asks about that
-   * matchday's games, never the knockout's still to be decided.
+   * matchday's games, never the knockout's still to be decided; every game for a null coverage.
    */
-  const coveredGames = async (sportEventId: string, coverage: ContestRoundCoverage) =>
-    (await matches.findBySportEvent(sportEventId)).filter((match) => match.status !== MatchStatus.CANCELLED && coversMatchRound(coverage, match));
+  const coveredGames = async (sportEventId: string, coverage: ContestRoundCoverage | null) =>
+    (await matches.findBySportEvent(sportEventId)).filter((match) => match.status !== MatchStatus.CANCELLED && (coverage === null || coversMatchRound(coverage, match)));
   /**
    * The events' states from one read each of the events and their loaded field
    * counts, however many events (#1355): a contest's events are all asked about at once.

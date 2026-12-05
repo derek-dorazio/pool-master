@@ -33,7 +33,11 @@ const KICKOFF = new Date('2026-11-15T18:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
 const TEAMS = ['Bears', 'Lions', 'Packers', 'Vikings'] as const;
 
-function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neutralSite = false }: { status?: Status; synced?: boolean; rounds?: number; neutralSite?: boolean } = {}) {
+function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neutralSite = false, slotKind }: {
+  status?: Status; synced?: boolean; rounds?: number; neutralSite?: boolean;
+  /** The kind of the event's one slot; the store's test slot when not given. */
+  slotKind?: SlotKind;
+} = {}) {
   const store = new InMemorySportEvents();
   const sport = store.addSport(Sport.FOOTBALL);
   const league = store.addSportLeague(sport.id, 'NFL');
@@ -44,6 +48,7 @@ function setup({ status = SportEventStatus.DRAFT, synced = true, rounds = 1, neu
     providerRef: { providerId: PROVIDER, externalId: WEEK_EVENT },
     ...(synced && { syncProviderId: PROVIDER }),
   });
+  if (slotKind !== undefined) store.eventSlotOf(event.id, { slotKind });
   // The week's slot is played at a neutral site when its definition says so (#2154).
   if (neutralSite) store.neutralSiteSlots.add(store.eventSlotOf(event.id).id);
   void store.addRounds(event.id, Array.from({ length: rounds }, (_, index) => ({ roundNumber: index + 1, scheduledDate: KICKOFF })));
@@ -249,6 +254,21 @@ describe('ProviderGameSlateService', () => {
     ]);
     expect(logger.warn).toHaveBeenCalledWith(
       expect.objectContaining({ sportEventId: event.id, unmatchedPairings: [[field.Bears, field.Vikings].sort().join('|')] }),
+      expect.any(String),
+    );
+  });
+
+  it('logs a game the feed adds to a released week event instead of adding it, since the week\'s games are fixed once released and a week plays no knockout round', async () => {
+    const { service, event, store, matchesNow, field, logger } = setup({ slotKind: SlotKind.WEEK });
+    await service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: [game('g1', 'Bears', 'Lions', 0)] });
+    await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
+
+    await expect(service.syncGames({ sportEventId: event.id, providerId: PROVIDER, externalId: WEEK_EVENT, games: WEEK }))
+      .resolves.toEqual({ outcome: 'UNCHANGED', sportEventId: event.id });
+
+    expect(await matchesNow()).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({ sportEventId: event.id, unmatchedPairings: [[field.Packers, field.Vikings].sort().join('|')] }),
       expect.any(String),
     );
   });

@@ -159,12 +159,20 @@ export function formsNoBracket<M extends { roundNumber: number }>(matches: reado
 }
 
 /**
- * Whether a round's stored matches are a round of games a later game can join (#2241): it holds
- * matches, each with both teams, none sending its winner or loser on and none fed by another
- * match. A tournament's group matchday is one, its games arriving as the feed places them; a
- * bracket's round, whose matches are linked or wait for their teams, never is.
+ * Whether a round's stored matches are a round of games a later game can join (#2241): the event
+ * plays a knockout round (a tournament: its group matchdays come before its knockout rounds), and
+ * the round holds matches, each with both teams, none sending its winner or loser on and none fed
+ * by another match. A tournament's group matchday is one, its games arriving as the feed places
+ * them; a bracket's round, whose matches are linked or wait for their teams, never is; nor is a
+ * week event's one round (an NFL week, a league matchweek), whose released games are fixed, so a
+ * game the feed adds later is logged rather than joined.
  */
-export function roundTakesMoreGames(stored: readonly SportEventRoundMatch[], roundNumber: number): boolean {
+export function roundTakesMoreGames(
+  stored: readonly SportEventRoundMatch[],
+  roundNumber: number,
+  rounds: ReadonlyArray<Pick<SportEventRound, 'slot'>>,
+): boolean {
+  if (!rounds.some((round) => playsKnockoutRounds(round.slot.slotKind))) return false;
   const round = stored.filter((match) => match.roundNumber === roundNumber);
   const ids = new Set(round.map((match) => match.id));
   const fed = stored.some((match) => (match.advancesToMatchId !== null && ids.has(match.advancesToMatchId))
@@ -429,7 +437,7 @@ export class SportEventBracketService {
     const problems = roundNumbers.flatMap((roundNumber) => {
       const added = matches.filter((match) => match.roundNumber === roundNumber);
       if (!storedRounds.has(roundNumber)) return findBracketProblems(added, context);
-      if (!roundTakesMoreGames(stored, roundNumber)) return [`round ${roundNumber} already holds a bracket's matches`];
+      if (!roundTakesMoreGames(stored, roundNumber, rounds)) return [`round ${roundNumber} already holds a bracket's matches`];
       const playing = new Set(stored.filter((match) => match.roundNumber === roundNumber).flatMap(matchParticipantIds));
       return [
         ...added.flatMap((match) => [
