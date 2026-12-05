@@ -12,9 +12,9 @@ import type {
 import type {
   Participant,
   ParticipantProviderMapping,
-  InjuryStatus, ParticipantType
+  ParticipantType
 } from '@poolmaster/shared/domain';
-import { InjuryStatusCode, ParticipantStatus } from '@poolmaster/shared/domain';
+import { ParticipantStatus } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 
@@ -43,17 +43,12 @@ export interface UpdateParticipantInput {
   nationality?: string;
   ranking?: number | null;
   status?: Participant['status'];
-  injuryStatus?: InjuryStatus;
 }
 
 export interface SearchParticipantsInput {
   query?: string;
   filters: ParticipantSearchFilters;
 }
-
-// --- Default values ---
-
-const DEFAULT_INJURY_STATUS: InjuryStatus = { status: InjuryStatusCode.HEALTHY };
 
 // --- Service ---
 
@@ -118,7 +113,6 @@ export class ParticipantService {
       shortName: input.shortName,
       nationality: input.nationality,
       status: ParticipantStatus.ACTIVE,
-      injuryStatus: DEFAULT_INJURY_STATUS,
       isTestData,
     };
     let participant: Participant;

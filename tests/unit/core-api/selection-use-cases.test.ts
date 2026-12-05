@@ -162,7 +162,6 @@ function buildWorld(options: WorldOptions = {}) {
     name: `Golfer ${golfer.toUpperCase()}`,
     participantType: 'INDIVIDUAL',
     status: 'ACTIVE',
-    injuryStatus: { status: 'HEALTHY' },
     ...TIMESTAMPS,
   }));
   const tierGroups = TIERS.map((tier) => ({

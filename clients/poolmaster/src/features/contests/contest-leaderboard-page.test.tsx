@@ -193,7 +193,6 @@ function participant(overrides: {
       name: overrides.name,
       participantType: 'INDIVIDUAL' as const,
       status: 'ACTIVE' as const,
-      injuryStatus: { status: 'HEALTHY' as const },
       externalIds: {},
       createdAt: '2026-04-01T00:00:00.000Z',
       updatedAt: '2026-04-01T00:00:00.000Z',

@@ -33,6 +33,9 @@ function backfill(input: {
   syncDue?: boolean;
   reads?: GameBoxScoreSyncResult;
   leaseHeld?: boolean;
+  /** The league's one Season: under way by default. */
+  season?: { startsAt: Date; endsAt: Date };
+  seasonLeadDays?: number;
 }) {
   const asked: { sportLeagueId: string; gameIds: readonly string[] }[] = [];
   const dueAsked: { providerId: string; types: readonly BackgroundJobType[]; now: Date }[] = [];
@@ -43,10 +46,10 @@ function backfill(input: {
     ratings: { findMissingWindowGames: async () => input.missing ?? [] },
     dueWork: {
       findPlayerPickLeagueIds: async () => new Set(input.offersPlayerPicks === false ? [] : ['league-1']),
-      // In season: its Season spans now.
-      findSeasonSpans: async () => [{ sportLeagueId: 'league-1', startsAt: new Date('2026-09-01T00:00:00.000Z'), endsAt: new Date('2027-02-15T00:00:00.000Z') }],
+      // In season by default: its Season spans now.
+      findSeasonSpans: async () => [{ sportLeagueId: 'league-1', ...(input.season ?? { startsAt: new Date('2026-09-01T00:00:00.000Z'), endsAt: new Date('2027-02-15T00:00:00.000Z') }) }],
     },
-    schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: INTERVAL_MINUTES }, OFFSEASON: { intervalMinutes: INTERVAL_MINUTES * 4 } } } }) },
+    schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: INTERVAL_MINUTES }, OFFSEASON: { intervalMinutes: INTERVAL_MINUTES * 4 } } }, seasonLeadDays: input.seasonLeadDays ?? 0 }) },
     jobHistory: { hasDueJob: async (due) => { dueAsked.push(due); return input.syncDue === true; } },
     providerIdOf: () => PROVIDER_ROW,
     boxScores: { syncGames: async (sportLeagueId, gameIds) => { asked.push({ sportLeagueId, gameIds }); return input.reads ?? read(5); } },
@@ -72,6 +75,18 @@ describe('RatingBoxScoreBackfill.run', () => {
       runAt: LATER,
       dedupeKey: `${BackgroundJobType.BACKFILL_RATING_BOX_SCORES}:league-1`,
     })]);
+  });
+
+  it('queues its next run one in-season interval later within the schedule\'s Season lead before its league\'s Season starts, and one off-season interval later before that lead (#2259)', async () => {
+    const tenDaysOut = { startsAt: new Date(NOW.getTime() + 10 * 24 * 60 * 60_000), endsAt: new Date(NOW.getTime() + 200 * 24 * 60 * 60_000) };
+    const withinLead = backfill({ missing: [game('g2', 'event-1'), game('g1', 'event-0')], season: tenDaysOut, seasonLeadDays: 14 });
+    const beforeLead = backfill({ missing: [game('g2', 'event-1'), game('g1', 'event-0')], season: tenDaysOut, seasonLeadDays: 7 });
+
+    await withinLead.service.run({ sportLeagueId: 'league-1', askedGameIds: [], rowsWritten: 0 }, withinLead.context);
+    await beforeLead.service.run({ sportLeagueId: 'league-1', askedGameIds: [], rowsWritten: 0 }, beforeLead.context);
+
+    expect(withinLead.queued.map((job) => job.runAt)).toEqual([LATER]);
+    expect(beforeLead.queued.map((job) => job.runAt)).toEqual([new Date(NOW.getTime() + INTERVAL_MINUTES * 4 * 60_000)]);
   });
 
   it('skips the Games an earlier run asked for, and on reading the last event rates the league once', async () => {

@@ -49,7 +49,7 @@ export interface RatingBoxScoreBackfillDeps {
   sportLeagues: Pick<SportLeagueRepository, 'findById'>;
   ratings: Pick<PlayerRatingService, 'findMissingWindowGames'>;
   dueWork: Pick<SyncDueWorkReader, 'findPlayerPickLeagueIds' | 'findSeasonSpans'>;
-  schedule: { getConfig(): Promise<Pick<IngestionScheduleConfig, 'BOX_SCORES'>> };
+  schedule: { getConfig(): Promise<Pick<IngestionScheduleConfig, 'BOX_SCORES' | 'seasonLeadDays'>> };
   jobHistory: Pick<BackgroundJobRepository, 'hasDueJob'>;
   /** The Provider row of a code, as the job queue keys a sync job to it; undefined for a code with no row. */
   providerIdOf: (code: ProviderCode) => string | undefined;
@@ -131,7 +131,7 @@ export class RatingBoxScoreBackfill {
   /** The league's BOX_SCORES interval for its Season state now, as the sync tick reads it. */
   private async boxScoreIntervalMs(league: { sportLeagueId: string; sportLeagueProviderMappingId: string }, now: Date): Promise<number> {
     const [config, spans] = await Promise.all([this.deps.schedule.getConfig(), this.deps.dueWork.findSeasonSpans({ leagues: [league], now })]);
-    return schedulePolicyDelayMs(config.BOX_SCORES, syncSeasonStateOf(spans, now));
+    return schedulePolicyDelayMs(config.BOX_SCORES, syncSeasonStateOf(spans, now, config.seasonLeadDays));
   }
 
   private now(): Date {

@@ -171,7 +171,6 @@ const PARTICIPANTS = ['p-a', 'p-b', 'p-c', 'p-d'].map(
       name: `Golfer ${id}`,
       participantType: 'INDIVIDUAL',
       status: 'ACTIVE',
-      injuryStatus: { status: 'HEALTHY' },
       externalIds: {},
       ...TIMESTAMPS,
     }),

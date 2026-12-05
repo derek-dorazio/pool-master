@@ -8,6 +8,7 @@ import { nbaGames, nbaPlayInGames, nbaRoutes } from '../../../support/balldontli
 import { feedScope } from '../../../support/balldontlie-feed-scope';
 import { BALLDONTLIE_TEST_LEAGUES } from '../../../support/balldontlie-provider-rows';
 import { playIn, mappedSeasonTypes } from '../../../support/provider-places';
+import { setTestProviderCatalog } from '../../../support/provider-catalog';
 
 /**
  * The adapter's NBA playoffs reads against a fake BALLDONTLIE that checks every request it
@@ -274,9 +275,10 @@ describe('BalldontlieAdapter (NBA playoffs)', () => {
   it('imports into a sport league synced to the BALLDONTLIE nba league only the playoffs of the provider season it is asked for', async () => {
     const harness = setup();
     restore = harness.restore;
+    setTestProviderCatalog({ provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE' }, league: { id: 'provider-league', code: 'nba', name: 'NBA', statCorrectionHours: 120 } });
     const league = {
       id: 'league', name: 'NBA Playoffs', sport: { sport: Sport.BASKETBALL },
-      selectedProviderMapping: { id: 'mapping', providerLeague: { id: 'provider-league', code: 'nba', name: 'NBA', provider: { code: 'BALLDONTLIE', name: 'BALLDONTLIE' } } },
+      selectedProviderMapping: { id: 'mapping', providerLeagueId: 'provider-league' },
     };
     // The league's slot mappings name the play-in and the postseason, so those are what is read (#2442).
     const prisma = {

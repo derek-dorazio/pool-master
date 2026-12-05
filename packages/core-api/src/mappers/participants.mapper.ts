@@ -1,13 +1,5 @@
 import type { Participant, ParticipantProviderMapping } from '@poolmaster/shared/domain';
-import type {
-  ParticipantProviderMappingDto,
-  UpdateParticipantRequest,
-} from '@poolmaster/shared/dto/participants.dto';
-import type { UpdateParticipantInput } from '../modules/participants/service';
-
-function toIso(value?: Date | null): string | undefined {
-  return value ? value.toISOString() : undefined;
-}
+import type { ParticipantProviderMappingDto } from '@poolmaster/shared/dto/participants.dto';
 
 export function mapParticipantToDto(participant: Participant) {
   return {
@@ -22,13 +14,6 @@ export function mapParticipantToDto(participant: Participant) {
     nationality: participant.nationality,
     abbreviation: participant.abbreviation ?? null,
     status: participant.status,
-    injuryStatus: {
-      status: participant.injuryStatus.status,
-      detail: participant.injuryStatus.detail,
-      expectedReturn: toIso(participant.injuryStatus.expectedReturn),
-      updatedAt: toIso(participant.injuryStatus.updatedAt),
-      source: participant.injuryStatus.source,
-    },
     // Deprecated and always empty (#2040): kept so the response keeps its shape.
     externalIds: {},
     createdAt: participant.createdAt.toISOString(),
@@ -46,21 +31,5 @@ export function mapParticipantProviderMappingToDto(mapping: ParticipantProviderM
     providerName: mapping.providerName,
     externalId: mapping.externalId,
     mappedAt: mapping.mappedAt.toISOString(),
-  };
-}
-
-export function toUpdateParticipantInput(request: UpdateParticipantRequest): UpdateParticipantInput {
-  const { injuryStatus, ...fields } = request;
-  if (!injuryStatus) {
-    return fields;
-  }
-  const { expectedReturn, updatedAt, ...injuryFields } = injuryStatus;
-  return {
-    ...fields,
-    injuryStatus: {
-      ...injuryFields,
-      ...(expectedReturn !== undefined && { expectedReturn: new Date(expectedReturn) }),
-      ...(updatedAt !== undefined && { updatedAt: new Date(updatedAt) }),
-    },
   };
 }

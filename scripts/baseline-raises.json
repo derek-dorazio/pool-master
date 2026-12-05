@@ -2783,6 +2783,30 @@
       "key": "own:packages/shared/dto/sport-catalog.dto.ts",
       "now": 38,
       "reason": "#2064: SyncableProviderLeagueListResponseSchema is exported for its functional contract check, as rules:check:contract-verification requires of every response schema"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "injuryStatus",
+      "now": 0,
+      "reason": "retired by #2121"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "InjuryStatus",
+      "now": 0,
+      "reason": "retired by #2121"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "InjuryStatusCode",
+      "now": 0,
+      "reason": "retired by #2121"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "injury_status",
+      "now": 0,
+      "reason": "retired by #2121"
     }
   ]
 }

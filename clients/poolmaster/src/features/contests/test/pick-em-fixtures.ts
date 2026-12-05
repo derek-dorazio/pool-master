@@ -397,7 +397,6 @@ export function pickEmEventFieldFixture(sportEventId: string): SportEventPartici
       shortName: SHORT_NAMES[key],
       participantType: 'TEAM',
       status: 'ACTIVE',
-      injuryStatus: { status: 'HEALTHY' },
       externalIds: {},
       createdAt: '2099-01-01T00:00:00.000Z',
       updatedAt: '2099-01-01T00:00:00.000Z',

@@ -5133,7 +5133,7 @@ export interface components {
                 }[];
             };
         };
-        /** @description Partial ingestion schedule update: only the sync kinds, states and properties it names change. */
+        /** @description Partial ingestion schedule update: only the sync kinds, states and properties it names, and the Season lead when given, change. */
         IngestionScheduleConfigPatch: {
             /** @description Partial scheduling update for a sync kind with a switch. */
             EVENTS?: {
@@ -5238,8 +5238,10 @@ export interface components {
                     };
                 };
             };
+            /** @description How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60. */
+            seasonLeadDays?: number;
         };
-        /** @description Feed-aware ingestion scheduling configuration, one schedule for every sport league, keyed by sync kind. */
+        /** @description Feed-aware ingestion scheduling configuration, one schedule for every sport league: each sync kind's policy, and how long before a Season starts its league goes in season. */
         IngestionScheduleConfig: {
             /** @description The EVENTS sync: how often each synced sport league's events sync is queued. */
             EVENTS: {
@@ -5347,6 +5349,8 @@ export interface components {
                     };
                 };
             };
+            /** @description How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60. */
+            seasonLeadDays: number;
         };
         /** @description One sync kind's schedule as the read answers it: its intervals per Season state, whether it runs, and whether it has a switch. */
         IngestionSyncSchedule: {
@@ -5374,7 +5378,7 @@ export interface components {
             /** @description Whether the sync has a switch an admin can turn off; a sync with none always runs. */
             switchable: boolean;
         };
-        /** @description The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch. */
+        /** @description The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead. */
         IngestionSchedule: {
             /** @description One sync kind's schedule as the read answers it: its intervals per Season state, whether it runs, and whether it has a switch. */
             EVENTS: {
@@ -5506,6 +5510,8 @@ export interface components {
                 /** @description Whether the sync has a switch an admin can turn off; a sync with none always runs. */
                 switchable: boolean;
             };
+            /** @description How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60. */
+            seasonLeadDays: number;
         };
         /** @description Each cap's limit on one plan. */
         PlanCapsDto: {
@@ -9376,28 +9382,6 @@ export interface components {
              * @enum {string}
              */
             status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-            /** @description Normalized participant injury or availability state. */
-            injuryStatus: {
-                /**
-                 * @description Current injury or availability status code.
-                 * @enum {string}
-                 */
-                status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                /** @description Optional injury-status detail or summary. */
-                detail?: string;
-                /**
-                 * Format: date-time
-                 * @description Expected return timestamp when known.
-                 */
-                expectedReturn?: string;
-                /**
-                 * Format: date-time
-                 * @description When the injury-status record was last updated.
-                 */
-                updatedAt?: string;
-                /** @description Source that provided the injury-status update. */
-                source?: string;
-            };
             /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
             externalIds: {
                 [key: string]: string;
@@ -9465,28 +9449,6 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                /** @description Normalized participant injury or availability state. */
-                injuryStatus: {
-                    /**
-                     * @description Current injury or availability status code.
-                     * @enum {string}
-                     */
-                    status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                    /** @description Optional injury-status detail or summary. */
-                    detail?: string;
-                    /**
-                     * Format: date-time
-                     * @description Expected return timestamp when known.
-                     */
-                    expectedReturn?: string;
-                    /**
-                     * Format: date-time
-                     * @description When the injury-status record was last updated.
-                     */
-                    updatedAt?: string;
-                    /** @description Source that provided the injury-status update. */
-                    source?: string;
-                };
                 /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                 externalIds: {
                     [key: string]: string;
@@ -9540,28 +9502,6 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                /** @description Normalized participant injury or availability state. */
-                injuryStatus: {
-                    /**
-                     * @description Current injury or availability status code.
-                     * @enum {string}
-                     */
-                    status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                    /** @description Optional injury-status detail or summary. */
-                    detail?: string;
-                    /**
-                     * Format: date-time
-                     * @description Expected return timestamp when known.
-                     */
-                    expectedReturn?: string;
-                    /**
-                     * Format: date-time
-                     * @description When the injury-status record was last updated.
-                     */
-                    updatedAt?: string;
-                    /** @description Source that provided the injury-status update. */
-                    source?: string;
-                };
                 /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                 externalIds: {
                     [key: string]: string;
@@ -9626,28 +9566,6 @@ export interface components {
             status?: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             /** @description Rank in the sport league; null unranks. */
             ranking?: number | null;
-            /** @description Normalized participant injury or availability state. */
-            injuryStatus?: {
-                /**
-                 * @description Current injury or availability status code.
-                 * @enum {string}
-                 */
-                status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                /** @description Optional injury-status detail or summary. */
-                detail?: string;
-                /**
-                 * Format: date-time
-                 * @description Expected return timestamp when known.
-                 */
-                expectedReturn?: string;
-                /**
-                 * Format: date-time
-                 * @description When the injury-status record was last updated.
-                 */
-                updatedAt?: string;
-                /** @description Source that provided the injury-status update. */
-                source?: string;
-            };
         };
         /** @description A sport the platform runs contests on. */
         SportDto: {
@@ -15207,28 +15125,6 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                /** @description Normalized participant injury or availability state. */
-                injuryStatus: {
-                    /**
-                     * @description Current injury or availability status code.
-                     * @enum {string}
-                     */
-                    status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                    /** @description Optional injury-status detail or summary. */
-                    detail?: string;
-                    /**
-                     * Format: date-time
-                     * @description Expected return timestamp when known.
-                     */
-                    expectedReturn?: string;
-                    /**
-                     * Format: date-time
-                     * @description When the injury-status record was last updated.
-                     */
-                    updatedAt?: string;
-                    /** @description Source that provided the injury-status update. */
-                    source?: string;
-                };
                 /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                 externalIds: {
                     [key: string]: string;
@@ -15399,28 +15295,6 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                    /** @description Normalized participant injury or availability state. */
-                    injuryStatus: {
-                        /**
-                         * @description Current injury or availability status code.
-                         * @enum {string}
-                         */
-                        status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                        /** @description Optional injury-status detail or summary. */
-                        detail?: string;
-                        /**
-                         * Format: date-time
-                         * @description Expected return timestamp when known.
-                         */
-                        expectedReturn?: string;
-                        /**
-                         * Format: date-time
-                         * @description When the injury-status record was last updated.
-                         */
-                        updatedAt?: string;
-                        /** @description Source that provided the injury-status update. */
-                        source?: string;
-                    };
                     /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                     externalIds: {
                         [key: string]: string;
@@ -15625,28 +15499,6 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                    /** @description Normalized participant injury or availability state. */
-                    injuryStatus: {
-                        /**
-                         * @description Current injury or availability status code.
-                         * @enum {string}
-                         */
-                        status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                        /** @description Optional injury-status detail or summary. */
-                        detail?: string;
-                        /**
-                         * Format: date-time
-                         * @description Expected return timestamp when known.
-                         */
-                        expectedReturn?: string;
-                        /**
-                         * Format: date-time
-                         * @description When the injury-status record was last updated.
-                         */
-                        updatedAt?: string;
-                        /** @description Source that provided the injury-status update. */
-                        source?: string;
-                    };
                     /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                     externalIds: {
                         [key: string]: string;
@@ -19934,28 +19786,6 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                    /** @description Normalized participant injury or availability state. */
-                    injuryStatus: {
-                        /**
-                         * @description Current injury or availability status code.
-                         * @enum {string}
-                         */
-                        status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                        /** @description Optional injury-status detail or summary. */
-                        detail?: string;
-                        /**
-                         * Format: date-time
-                         * @description Expected return timestamp when known.
-                         */
-                        expectedReturn?: string;
-                        /**
-                         * Format: date-time
-                         * @description When the injury-status record was last updated.
-                         */
-                        updatedAt?: string;
-                        /** @description Source that provided the injury-status update. */
-                        source?: string;
-                    };
                     /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                     externalIds: {
                         [key: string]: string;
@@ -22247,6 +22077,8 @@ export interface components {
                         };
                     };
                 };
+                /** @description How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60. */
+                seasonLeadDays: number;
             };
             /** @description The value a reset would store. */
             defaults: {
@@ -22356,6 +22188,8 @@ export interface components {
                         };
                     };
                 };
+                /** @description How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60. */
+                seasonLeadDays: number;
             };
         } | {
             /** @enum {string} */
@@ -23087,6 +22921,8 @@ export interface components {
                             };
                         };
                     };
+                    /** @description How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60. */
+                    seasonLeadDays: number;
                 };
                 /** @description The value a reset would store. */
                 defaults: {
@@ -23196,6 +23032,8 @@ export interface components {
                             };
                         };
                     };
+                    /** @description How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60. */
+                    seasonLeadDays: number;
                 };
             } | {
                 /** @enum {string} */
@@ -23902,6 +23740,8 @@ export interface components {
                         };
                     };
                 };
+                /** @description How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60. */
+                seasonLeadDays: number;
             };
             /**
              * Format: date-time
@@ -24317,6 +24157,8 @@ export interface components {
                         };
                     };
                 };
+                /** @description How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60. */
+                seasonLeadDays: number;
             } | null;
             /** @description The value the save stored. */
             newValue: {
@@ -24426,6 +24268,8 @@ export interface components {
                         };
                     };
                 };
+                /** @description How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60. */
+                seasonLeadDays: number;
             };
         } | {
             /** @enum {string} */
@@ -25129,6 +24973,8 @@ export interface components {
                             };
                         };
                     };
+                    /** @description How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60. */
+                    seasonLeadDays: number;
                 } | null;
                 /** @description The value the save stored. */
                 newValue: {
@@ -25238,6 +25084,8 @@ export interface components {
                             };
                         };
                     };
+                    /** @description How many days before a Season starts its league counts as in season, so the opening slot's field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60. */
+                    seasonLeadDays: number;
                 };
             } | {
                 /** @enum {string} */
@@ -45205,7 +45053,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch. */
+            /** @description The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45247,7 +45095,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch. */
+            /** @description The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -45285,7 +45133,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch. */
+            /** @description The ingestion schedule as the API answers it: per sync kind, its policy, whether it runs and whether it has a switch; and the Season lead. */
             200: {
                 headers: {
                     [name: string]: unknown;

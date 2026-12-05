@@ -141,15 +141,6 @@ export const enUS = {
       INNING: 'Innings',
       HOLE: 'Holes',
     },
-    InjuryStatusCode: {
-      HEALTHY: 'Healthy',
-      QUESTIONABLE: 'Questionable',
-      DOUBTFUL: 'Doubtful',
-      OUT: 'Out',
-      WITHDRAWN: 'Withdrawn',
-      SUSPENDED: 'Suspended',
-      SCRATCHED: 'Scratched',
-    },
     FormTrend: {
       RISING: 'Rising',
       STABLE: 'Stable',
