@@ -1072,6 +1072,10 @@ Derek's decisions for the provider (2026-11-09 to 11-12), as recorded in the BAL
   round start, a player's round completed and tournament end for golf; never per-play or per-hole
   events, which would cost hundreds of deliveries a game and the job refetches the box score
   anyway. The safety net's cadence and quiet gaps are in §4 *Webhooks*.
+- **Injury reports are not read** (#2121): BALLDONTLIE's `player_injuries` endpoints go unused
+  and a participant has no injury status. Injured and reserve players stay pickable. If injuries
+  are ever wanted, they come as a fed roster-row status that is shown only and never blocks a
+  pick (#1934).
 - **No LPGA**: BALLDONTLIE has none. Out of scope with it: college hockey, PWHL, NWSL and the
   Women's World Cup.
 

@@ -9382,28 +9382,6 @@ export interface components {
              * @enum {string}
              */
             status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-            /** @description Normalized participant injury or availability state. */
-            injuryStatus: {
-                /**
-                 * @description Current injury or availability status code.
-                 * @enum {string}
-                 */
-                status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                /** @description Optional injury-status detail or summary. */
-                detail?: string;
-                /**
-                 * Format: date-time
-                 * @description Expected return timestamp when known.
-                 */
-                expectedReturn?: string;
-                /**
-                 * Format: date-time
-                 * @description When the injury-status record was last updated.
-                 */
-                updatedAt?: string;
-                /** @description Source that provided the injury-status update. */
-                source?: string;
-            };
             /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
             externalIds: {
                 [key: string]: string;
@@ -9471,28 +9449,6 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                /** @description Normalized participant injury or availability state. */
-                injuryStatus: {
-                    /**
-                     * @description Current injury or availability status code.
-                     * @enum {string}
-                     */
-                    status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                    /** @description Optional injury-status detail or summary. */
-                    detail?: string;
-                    /**
-                     * Format: date-time
-                     * @description Expected return timestamp when known.
-                     */
-                    expectedReturn?: string;
-                    /**
-                     * Format: date-time
-                     * @description When the injury-status record was last updated.
-                     */
-                    updatedAt?: string;
-                    /** @description Source that provided the injury-status update. */
-                    source?: string;
-                };
                 /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                 externalIds: {
                     [key: string]: string;
@@ -9546,28 +9502,6 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                /** @description Normalized participant injury or availability state. */
-                injuryStatus: {
-                    /**
-                     * @description Current injury or availability status code.
-                     * @enum {string}
-                     */
-                    status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                    /** @description Optional injury-status detail or summary. */
-                    detail?: string;
-                    /**
-                     * Format: date-time
-                     * @description Expected return timestamp when known.
-                     */
-                    expectedReturn?: string;
-                    /**
-                     * Format: date-time
-                     * @description When the injury-status record was last updated.
-                     */
-                    updatedAt?: string;
-                    /** @description Source that provided the injury-status update. */
-                    source?: string;
-                };
                 /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                 externalIds: {
                     [key: string]: string;
@@ -9632,28 +9566,6 @@ export interface components {
             status?: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
             /** @description Rank in the sport league; null unranks. */
             ranking?: number | null;
-            /** @description Normalized participant injury or availability state. */
-            injuryStatus?: {
-                /**
-                 * @description Current injury or availability status code.
-                 * @enum {string}
-                 */
-                status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                /** @description Optional injury-status detail or summary. */
-                detail?: string;
-                /**
-                 * Format: date-time
-                 * @description Expected return timestamp when known.
-                 */
-                expectedReturn?: string;
-                /**
-                 * Format: date-time
-                 * @description When the injury-status record was last updated.
-                 */
-                updatedAt?: string;
-                /** @description Source that provided the injury-status update. */
-                source?: string;
-            };
         };
         /** @description A sport the platform runs contests on. */
         SportDto: {
@@ -15213,28 +15125,6 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                /** @description Normalized participant injury or availability state. */
-                injuryStatus: {
-                    /**
-                     * @description Current injury or availability status code.
-                     * @enum {string}
-                     */
-                    status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                    /** @description Optional injury-status detail or summary. */
-                    detail?: string;
-                    /**
-                     * Format: date-time
-                     * @description Expected return timestamp when known.
-                     */
-                    expectedReturn?: string;
-                    /**
-                     * Format: date-time
-                     * @description When the injury-status record was last updated.
-                     */
-                    updatedAt?: string;
-                    /** @description Source that provided the injury-status update. */
-                    source?: string;
-                };
                 /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                 externalIds: {
                     [key: string]: string;
@@ -15405,28 +15295,6 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                    /** @description Normalized participant injury or availability state. */
-                    injuryStatus: {
-                        /**
-                         * @description Current injury or availability status code.
-                         * @enum {string}
-                         */
-                        status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                        /** @description Optional injury-status detail or summary. */
-                        detail?: string;
-                        /**
-                         * Format: date-time
-                         * @description Expected return timestamp when known.
-                         */
-                        expectedReturn?: string;
-                        /**
-                         * Format: date-time
-                         * @description When the injury-status record was last updated.
-                         */
-                        updatedAt?: string;
-                        /** @description Source that provided the injury-status update. */
-                        source?: string;
-                    };
                     /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                     externalIds: {
                         [key: string]: string;
@@ -15631,28 +15499,6 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                    /** @description Normalized participant injury or availability state. */
-                    injuryStatus: {
-                        /**
-                         * @description Current injury or availability status code.
-                         * @enum {string}
-                         */
-                        status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                        /** @description Optional injury-status detail or summary. */
-                        detail?: string;
-                        /**
-                         * Format: date-time
-                         * @description Expected return timestamp when known.
-                         */
-                        expectedReturn?: string;
-                        /**
-                         * Format: date-time
-                         * @description When the injury-status record was last updated.
-                         */
-                        updatedAt?: string;
-                        /** @description Source that provided the injury-status update. */
-                        source?: string;
-                    };
                     /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                     externalIds: {
                         [key: string]: string;
@@ -19940,28 +19786,6 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                    /** @description Normalized participant injury or availability state. */
-                    injuryStatus: {
-                        /**
-                         * @description Current injury or availability status code.
-                         * @enum {string}
-                         */
-                        status: "HEALTHY" | "QUESTIONABLE" | "DOUBTFUL" | "OUT" | "WITHDRAWN" | "SUSPENDED" | "SCRATCHED";
-                        /** @description Optional injury-status detail or summary. */
-                        detail?: string;
-                        /**
-                         * Format: date-time
-                         * @description Expected return timestamp when known.
-                         */
-                        expectedReturn?: string;
-                        /**
-                         * Format: date-time
-                         * @description When the injury-status record was last updated.
-                         */
-                        updatedAt?: string;
-                        /** @description Source that provided the injury-status update. */
-                        source?: string;
-                    };
                     /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
                     externalIds: {
                         [key: string]: string;
