@@ -123,6 +123,7 @@ import { createEventLifecycleService, createPlayerTierSetService, createSportEve
 import { DomainEvents } from './modules/domain-events';
 import { EventLifecycleScheduler } from './modules/events/event-lifecycle-scheduler';
 import { SquaresAutoDrawScheduler } from './modules/selections/squares-auto-draw-scheduler';
+import { drawSquaresBoardJobHandler } from './modules/selections/squares-draw-job-handler';
 import { SportEventAutoReleaseScheduler } from './modules/events/sport-event-auto-release-scheduler';
 import { releaseSportEventJobHandler } from './modules/events/release-sport-event-job';
 import { voidUnplayedGamePicksJobHandler } from './modules/selections/void-game-picks-job';
@@ -347,10 +348,11 @@ export function buildApp(options: BuildAppOptions = {}) {
     jobLock,
     logger: app.log,
   });
-  // A squares board nobody has drawn draws its numbers five minutes before kickoff (#1760).
+  // A squares board nobody has drawn draws its numbers five minutes before kickoff (#1760), in a job of its own (#1773).
+  const squaresAutoDraws = createSquaresService(prisma, app.log.child({ module: 'squares.autoDraw' }), { email, appBaseUrl });
   const squaresAutoDrawScheduler = new SquaresAutoDrawScheduler({
     squares: new PrismaSquaresRepository(prisma),
-    service: createSquaresService(prisma, app.log.child({ module: 'squares.autoDraw' }), { email, appBaseUrl }),
+    jobs: backgroundJobs,
     jobLock,
     logger: app.log,
   });
@@ -628,6 +630,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
       FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
       REMAP_PROVIDER: (payload) => providerRemap.run(payload),
+      DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
       CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.sportLeagueSeasonId),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {

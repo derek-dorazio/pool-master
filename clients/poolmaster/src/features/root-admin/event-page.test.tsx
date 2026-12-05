@@ -200,8 +200,11 @@ function renderEventPage(path: string, {
   event = tournament(),
   overview = eventOverview(),
   synced = false,
-}: { event?: ReturnType<typeof tournament>; overview?: SportEventOverviewDto; synced?: boolean } = {}) {
-  getEventMock.mockResolvedValue({ data: { event } });
+  testEventInSyncedLeague = false,
+}: { event?: ReturnType<typeof tournament>; overview?: SportEventOverviewDto; synced?: boolean; testEventInSyncedLeague?: boolean } = {}) {
+  // A synced league's own event carries its provider; a test event in that league carries none (the API's `providerName`).
+  getEventMock.mockResolvedValue({ data: { event: synced ? { ...event, providerName: 'BALLDONTLIE' } : event } });
+  synced ||= testEventInSyncedLeague;
   getEventOverviewMock.mockResolvedValue({ data: { overview } });
   listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [synced ? { ...PGA, selectedProviderMapping: providerMappingFixture() } : PGA] } });
   listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [leagueOverview(synced ? { providerId: 'balldontlie' } : {})] } });
@@ -401,6 +404,26 @@ describe('Event page syncs', () => {
 
     expect(await screen.findByTestId('root-admin-event-sync-FIELD', {}, { timeout: 5_000 })).toHaveTextContent('Runs on the ingestion schedule');
     expect(screen.queryByTestId('root-admin-event-sync-now-FIELD')).not.toBeInTheDocument();
+  });
+});
+
+describe('Event page Field tab in a synced league', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    mockLogger.child.mockReturnValue(mockLogger);
+  });
+
+  it('lets the root admin add players to a test event\'s field in a synced league, since the API says no provider syncs that event', async () => {
+    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ status: 'DRAFT', tiersLocked: false, isTestData: true, providerMappings: [] }), testEventInSyncedLeague: true });
+
+    expect(await screen.findByTestId('root-admin-event-field-add', {}, { timeout: 5_000 })).toBeInTheDocument();
+  });
+
+  it('offers no add on the synced league\'s own event, whose field comes from the feed', async () => {
+    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ status: 'DRAFT', tiersLocked: false }), synced: true });
+
+    expect(await screen.findByTestId('root-admin-tier-auto-tiers', {}, { timeout: 5_000 })).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-event-field-add')).not.toBeInTheDocument();
   });
 });
 
