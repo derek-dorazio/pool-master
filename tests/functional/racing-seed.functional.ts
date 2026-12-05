@@ -35,7 +35,9 @@ async function cleanup(): Promise<void> {
     await db.sportEventSlotTier.deleteMany({ where: { slot: where } });
     await db.sportEvent.deleteMany({ where: series });
   }
-  // The run's players: every participant of the run's own leagues (the loader finds a player by name, #2040).
+  // The run's players: every participant of the run's own leagues (the loader finds a player by name, #2040),
+  // after the feed ids the loader bound for them (#1864).
+  if (leagueIds.length) await db.participantProviderMapping.deleteMany({ where: { participant: { sportLeagueId: { in: leagueIds } } } });
   if (leagueIds.length) await db.participant.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   if (leagueIds.length) await deleteTestSportLeagues(db, leagueIds);
 }

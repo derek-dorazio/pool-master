@@ -19,7 +19,7 @@
   "testData": true,
   "provenance": {
     "gatheredAt": "2026-10-21",
-    "gatheredBy": "load-sport-data, matchweeks 20 to 38 of the 2025-26 Premier League as played, each week its own event whose matches form no bracket, every week's field all 20 clubs. Kickoffs (UK local time, turned to UTC), home sides, full-time and half-time scores from openfootball; across the whole season every club's wins, draws, losses and goals for and against agree with Wikipedia's final table, and ESPN's scoreboards agree on kickoff, home side and score for the 17 matches of five dates. Clubs are ranked by their final 2025-26 table position, the same in both halves' files. Odds to win are made up from the ranking. The season is split by the year each matchweek starts in, as a file holds one season year. Two matchweek 31 matches were rescheduled weeks later (Wolverhampton Wanderers v Arsenal, played 18 February 2026, and Manchester City v Crystal Palace, played 13 May 2026), so they stay in matchweek 31 marked cancelled, with no kickoff and no result, and the load cancels them after the week is released, as an admin cancels a postponed game; neither is played in a later week, since a club plays once a week.",
+    "gatheredBy": "load-sport-data, matchweeks 20 to 38 of the 2025-26 Premier League as played, each week its own event whose matches form no bracket, every week's field all 20 clubs. Kickoffs (UK local time, turned to UTC), home sides, full-time and half-time scores from openfootball; across the whole season every club's wins, draws, losses and goals for and against agree with Wikipedia's final table, and ESPN's scoreboards agree on kickoff, home side and score for the 17 matches of five dates. Clubs are ranked by their final 2025-26 table position, the same in both halves' files. Odds to win are made up from the ranking. The season is split by the year each matchweek starts in, as a file holds one season year. Two matchweek 31 matches were rescheduled weeks later (Wolverhampton Wanderers v Arsenal, played 18 February 2026, and Manchester City v Crystal Palace, played 13 May 2026), so they stay in matchweek 31 marked cancelled, with no kickoff and no result, and the load cancels them after the week is released, as an admin cancels a postponed game; neither is played in a later week, since a club plays once a week. Feed ids: each club's BALLDONTLIE id, read from the BALLDONTLIE Premier League teams endpoint for the 2025 season on 2026-12-05 and matched by name (Bournemouth by the vendor's short name for AFC Bournemouth).",
     "sources": [
       {
         "name": "openfootball, English Premier League 2025/26",
@@ -57,120 +57,180 @@
       "players": [
         {
           "key": "pl-arsenal",
+          "feedIds": {
+            "BALLDONTLIE": "2"
+          },
           "name": "Arsenal",
           "countryCode": "GB",
           "ranking": 1
         },
         {
           "key": "pl-manchester-city",
+          "feedIds": {
+            "BALLDONTLIE": "13"
+          },
           "name": "Manchester City",
           "countryCode": "GB",
           "ranking": 2
         },
         {
           "key": "pl-manchester-united",
+          "feedIds": {
+            "BALLDONTLIE": "14"
+          },
           "name": "Manchester United",
           "countryCode": "GB",
           "ranking": 3
         },
         {
           "key": "pl-aston-villa",
+          "feedIds": {
+            "BALLDONTLIE": "3"
+          },
           "name": "Aston Villa",
           "countryCode": "GB",
           "ranking": 4
         },
         {
           "key": "pl-liverpool",
+          "feedIds": {
+            "BALLDONTLIE": "12"
+          },
           "name": "Liverpool",
           "countryCode": "GB",
           "ranking": 5
         },
         {
           "key": "pl-bournemouth",
+          "feedIds": {
+            "BALLDONTLIE": "1"
+          },
           "name": "Bournemouth",
           "countryCode": "GB",
           "ranking": 6
         },
         {
           "key": "pl-sunderland",
+          "feedIds": {
+            "BALLDONTLIE": "17"
+          },
           "name": "Sunderland",
           "countryCode": "GB",
           "ranking": 7
         },
         {
           "key": "pl-brighton-hove-albion",
+          "feedIds": {
+            "BALLDONTLIE": "5"
+          },
           "name": "Brighton & Hove Albion",
           "countryCode": "GB",
           "ranking": 8
         },
         {
           "key": "pl-brentford",
+          "feedIds": {
+            "BALLDONTLIE": "4"
+          },
           "name": "Brentford",
           "countryCode": "GB",
           "ranking": 9
         },
         {
           "key": "pl-chelsea",
+          "feedIds": {
+            "BALLDONTLIE": "7"
+          },
           "name": "Chelsea",
           "countryCode": "GB",
           "ranking": 10
         },
         {
           "key": "pl-fulham",
+          "feedIds": {
+            "BALLDONTLIE": "10"
+          },
           "name": "Fulham",
           "countryCode": "GB",
           "ranking": 11
         },
         {
           "key": "pl-newcastle-united",
+          "feedIds": {
+            "BALLDONTLIE": "15"
+          },
           "name": "Newcastle United",
           "countryCode": "GB",
           "ranking": 12
         },
         {
           "key": "pl-everton",
+          "feedIds": {
+            "BALLDONTLIE": "9"
+          },
           "name": "Everton",
           "countryCode": "GB",
           "ranking": 13
         },
         {
           "key": "pl-leeds-united",
+          "feedIds": {
+            "BALLDONTLIE": "11"
+          },
           "name": "Leeds United",
           "countryCode": "GB",
           "ranking": 14
         },
         {
           "key": "pl-crystal-palace",
+          "feedIds": {
+            "BALLDONTLIE": "8"
+          },
           "name": "Crystal Palace",
           "countryCode": "GB",
           "ranking": 15
         },
         {
           "key": "pl-nottingham-forest",
+          "feedIds": {
+            "BALLDONTLIE": "16"
+          },
           "name": "Nottingham Forest",
           "countryCode": "GB",
           "ranking": 16
         },
         {
           "key": "pl-tottenham-hotspur",
+          "feedIds": {
+            "BALLDONTLIE": "18"
+          },
           "name": "Tottenham Hotspur",
           "countryCode": "GB",
           "ranking": 17
         },
         {
           "key": "pl-west-ham-united",
+          "feedIds": {
+            "BALLDONTLIE": "19"
+          },
           "name": "West Ham United",
           "countryCode": "GB",
           "ranking": 18
         },
         {
           "key": "pl-burnley",
+          "feedIds": {
+            "BALLDONTLIE": "6"
+          },
           "name": "Burnley",
           "countryCode": "GB",
           "ranking": 19
         },
         {
           "key": "pl-wolverhampton-wanderers",
+          "feedIds": {
+            "BALLDONTLIE": "20"
+          },
           "name": "Wolverhampton Wanderers",
           "countryCode": "GB",
           "ranking": 20

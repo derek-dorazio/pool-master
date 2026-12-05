@@ -20,7 +20,7 @@
   "testData": true,
   "provenance": {
     "gatheredAt": "2026-10-18",
-    "gatheredBy": "load-sport-data, 2026 races as played so far. Formula 1: every finishing order from Jolpica (Ergast), matched against the ESPN F1 scoreboard in every race; circuits from Wikipedia; Jolpica's Miami start (20:00Z) differs from ESPN's (17:00Z). NASCAR Cup Series: the 32 completed points races from the ESPN scoreboard, names and tracks from Wikipedia, which matches every winner; the Daytona 500, Coca-Cola 600 and Brickyard 400 full orders and grids from their Wikipedia pages, which match ESPN; the Daytona 500 lists its four non-qualifiers as not starting. IndyCar: all 18 races from the ESPN scoreboard, names and tracks from Wikipedia; the Indianapolis 500 grid and order from its Wikipedia page, which matches ESPN. Start times are UTC except a US evening start, given in local time. Grid positions are given where a source has them. Rankings are each driver's average finish across the season; odds to win are made up from them.",
+    "gatheredBy": "load-sport-data, 2026 races as played so far. Formula 1: every finishing order from Jolpica (Ergast), matched against the ESPN F1 scoreboard in every race; circuits from Wikipedia; Jolpica's Miami start (20:00Z) differs from ESPN's (17:00Z). NASCAR Cup Series: the 32 completed points races from the ESPN scoreboard, names and tracks from Wikipedia, which matches every winner; the Daytona 500, Coca-Cola 600 and Brickyard 400 full orders and grids from their Wikipedia pages, which match ESPN; the Daytona 500 lists its four non-qualifiers as not starting. IndyCar: all 18 races from the ESPN scoreboard, names and tracks from Wikipedia; the Indianapolis 500 grid and order from its Wikipedia page, which matches ESPN. Start times are UTC except a US evening start, given in local time. Grid positions are given where a source has them. Rankings are each driver's average finish across the season; odds to win are made up from them. Feed ids: each Formula 1 driver's BALLDONTLIE id, read from the BALLDONTLIE Formula 1 drivers endpoint on 2026-12-05 and matched by name; NASCAR and IndyCar have no feed and carry none.",
     "sources": [
       {
         "name": "Jolpica F1 API (Ergast-compatible) 2026 results",
@@ -86,138 +86,207 @@
       "players": [
         {
           "key": "formula-1-kimi-antonelli",
+          "feedIds": {
+            "BALLDONTLIE": "23495"
+          },
           "name": "Kimi Antonelli",
           "countryCode": "IT",
           "ranking": 1
         },
         {
           "key": "formula-1-lewis-hamilton",
+          "feedIds": {
+            "BALLDONTLIE": "21962"
+          },
           "name": "Lewis Hamilton",
           "countryCode": "GB",
           "ranking": 2
         },
         {
           "key": "formula-1-charles-leclerc",
+          "feedIds": {
+            "BALLDONTLIE": "21958"
+          },
           "name": "Charles Leclerc",
           "countryCode": "MC",
           "ranking": 3
         },
         {
           "key": "formula-1-george-russell",
+          "feedIds": {
+            "BALLDONTLIE": "21961"
+          },
           "name": "George Russell",
           "countryCode": "GB",
           "ranking": 4
         },
         {
           "key": "formula-1-max-verstappen",
+          "feedIds": {
+            "BALLDONTLIE": "21956"
+          },
           "name": "Max Verstappen",
           "countryCode": "NL",
           "ranking": 5
         },
         {
           "key": "formula-1-isack-hadjar",
+          "feedIds": {
+            "BALLDONTLIE": "23094"
+          },
           "name": "Isack Hadjar",
           "countryCode": "FR",
           "ranking": 6
         },
         {
           "key": "formula-1-lando-norris",
+          "feedIds": {
+            "BALLDONTLIE": "21957"
+          },
           "name": "Lando Norris",
           "countryCode": "GB",
           "ranking": 7
         },
         {
           "key": "formula-1-oscar-piastri",
+          "feedIds": {
+            "BALLDONTLIE": "21959"
+          },
           "name": "Oscar Piastri",
           "countryCode": "AU",
           "ranking": 8
         },
         {
           "key": "formula-1-liam-lawson",
+          "feedIds": {
+            "BALLDONTLIE": "21976"
+          },
           "name": "Liam Lawson",
           "countryCode": "NZ",
           "ranking": 9
         },
         {
           "key": "formula-1-arvid-lindblad",
+          "feedIds": {
+            "BALLDONTLIE": "24397"
+          },
           "name": "Arvid Lindblad",
           "countryCode": "GB",
           "ranking": 10
         },
         {
           "key": "formula-1-pierre-gasly",
+          "feedIds": {
+            "BALLDONTLIE": "21965"
+          },
           "name": "Pierre Gasly",
           "countryCode": "FR",
           "ranking": 11
         },
         {
           "key": "formula-1-yuki-tsunoda",
+          "feedIds": {
+            "BALLDONTLIE": "21967"
+          },
           "name": "Yuki Tsunoda",
           "countryCode": "JP",
           "ranking": 12
         },
         {
           "key": "formula-1-franco-colapinto",
+          "feedIds": {
+            "BALLDONTLIE": "21974"
+          },
           "name": "Franco Colapinto",
           "countryCode": "AR",
           "ranking": 13
         },
         {
           "key": "formula-1-gabriel-bortoleto",
+          "feedIds": {
+            "BALLDONTLIE": "24396"
+          },
           "name": "Gabriel Bortoleto",
           "countryCode": "BR",
           "ranking": 14
         },
         {
           "key": "formula-1-esteban-ocon",
+          "feedIds": {
+            "BALLDONTLIE": "21969"
+          },
           "name": "Esteban Ocon",
           "countryCode": "FR",
           "ranking": 15
         },
         {
           "key": "formula-1-nico-hulkenberg",
+          "feedIds": {
+            "BALLDONTLIE": "21966"
+          },
           "name": "Nico Hülkenberg",
           "countryCode": "DE",
           "ranking": 16
         },
         {
           "key": "formula-1-oliver-bearman",
+          "feedIds": {
+            "BALLDONTLIE": "21973"
+          },
           "name": "Oliver Bearman",
           "countryCode": "GB",
           "ranking": 17
         },
         {
           "key": "formula-1-carlos-sainz",
+          "feedIds": {
+            "BALLDONTLIE": "21960"
+          },
           "name": "Carlos Sainz",
           "countryCode": "ES",
           "ranking": 18
         },
         {
           "key": "formula-1-fernando-alonso",
+          "feedIds": {
+            "BALLDONTLIE": "21964"
+          },
           "name": "Fernando Alonso",
           "countryCode": "ES",
           "ranking": 19
         },
         {
           "key": "formula-1-alexander-albon",
+          "feedIds": {
+            "BALLDONTLIE": "21971"
+          },
           "name": "Alexander Albon",
           "countryCode": "TH",
           "ranking": 20
         },
         {
           "key": "formula-1-sergio-perez",
+          "feedIds": {
+            "BALLDONTLIE": "21963"
+          },
           "name": "Sergio Pérez",
           "countryCode": "MX",
           "ranking": 21
         },
         {
           "key": "formula-1-valtteri-bottas",
+          "feedIds": {
+            "BALLDONTLIE": "21977"
+          },
           "name": "Valtteri Bottas",
           "countryCode": "FI",
           "ranking": 22
         },
         {
           "key": "formula-1-lance-stroll",
+          "feedIds": {
+            "BALLDONTLIE": "21968"
+          },
           "name": "Lance Stroll",
           "countryCode": "CA",
           "ranking": 23

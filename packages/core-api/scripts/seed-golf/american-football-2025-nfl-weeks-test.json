@@ -19,7 +19,7 @@
   "testData": true,
   "provenance": {
     "gatheredAt": "2026-10-19",
-    "gatheredBy": "load-sport-data, regular-season weeks 1 to 3 of the 2025 NFL season as played, each week its own event whose games form no bracket: kickoffs, home teams, neutral sites and scores from the ESPN scoreboard, cross-checked game by game against FixtureDownload. Teams in the 2025 playoffs keep the playoffs test file's ranking; the rest are ranked 15 to 32 by their final 2025 record from Wikipedia. Odds to win are made up from the ranking.",
+    "gatheredBy": "load-sport-data, regular-season weeks 1 to 3 of the 2025 NFL season as played, each week its own event whose games form no bracket: kickoffs, home teams, neutral sites and scores from the ESPN scoreboard, cross-checked game by game against FixtureDownload. Teams in the 2025 playoffs keep the playoffs test file's ranking; the rest are ranked 15 to 32 by their final 2025 record from Wikipedia. Odds to win are made up from the ranking. Feed ids: each team's BALLDONTLIE id, read from the BALLDONTLIE NFL teams endpoint on 2026-12-05 and matched by full name.",
     "sources": [
       {
         "name": "ESPN NFL scoreboard, regular season week 1",
@@ -49,192 +49,288 @@
       "players": [
         {
           "key": "nfl-denver-broncos",
+          "feedIds": {
+            "BALLDONTLIE": "15"
+          },
           "name": "Denver Broncos",
           "countryCode": "US",
           "ranking": 1
         },
         {
           "key": "nfl-seattle-seahawks",
+          "feedIds": {
+            "BALLDONTLIE": "31"
+          },
           "name": "Seattle Seahawks",
           "countryCode": "US",
           "ranking": 2
         },
         {
           "key": "nfl-new-england-patriots",
+          "feedIds": {
+            "BALLDONTLIE": "1"
+          },
           "name": "New England Patriots",
           "countryCode": "US",
           "ranking": 3
         },
         {
           "key": "nfl-chicago-bears",
+          "feedIds": {
+            "BALLDONTLIE": "24"
+          },
           "name": "Chicago Bears",
           "countryCode": "US",
           "ranking": 4
         },
         {
           "key": "nfl-jacksonville-jaguars",
+          "feedIds": {
+            "BALLDONTLIE": "13"
+          },
           "name": "Jacksonville Jaguars",
           "countryCode": "US",
           "ranking": 5
         },
         {
           "key": "nfl-philadelphia-eagles",
+          "feedIds": {
+            "BALLDONTLIE": "18"
+          },
           "name": "Philadelphia Eagles",
           "countryCode": "US",
           "ranking": 6
         },
         {
           "key": "nfl-pittsburgh-steelers",
+          "feedIds": {
+            "BALLDONTLIE": "7"
+          },
           "name": "Pittsburgh Steelers",
           "countryCode": "US",
           "ranking": 7
         },
         {
           "key": "nfl-carolina-panthers",
+          "feedIds": {
+            "BALLDONTLIE": "29"
+          },
           "name": "Carolina Panthers",
           "countryCode": "US",
           "ranking": 8
         },
         {
           "key": "nfl-houston-texans",
+          "feedIds": {
+            "BALLDONTLIE": "10"
+          },
           "name": "Houston Texans",
           "countryCode": "US",
           "ranking": 9
         },
         {
           "key": "nfl-los-angeles-rams",
+          "feedIds": {
+            "BALLDONTLIE": "32"
+          },
           "name": "Los Angeles Rams",
           "countryCode": "US",
           "ranking": 10
         },
         {
           "key": "nfl-buffalo-bills",
+          "feedIds": {
+            "BALLDONTLIE": "3"
+          },
           "name": "Buffalo Bills",
           "countryCode": "US",
           "ranking": 11
         },
         {
           "key": "nfl-san-francisco-49ers",
+          "feedIds": {
+            "BALLDONTLIE": "30"
+          },
           "name": "San Francisco 49ers",
           "countryCode": "US",
           "ranking": 12
         },
         {
           "key": "nfl-los-angeles-chargers",
+          "feedIds": {
+            "BALLDONTLIE": "17"
+          },
           "name": "Los Angeles Chargers",
           "countryCode": "US",
           "ranking": 13
         },
         {
           "key": "nfl-green-bay-packers",
+          "feedIds": {
+            "BALLDONTLIE": "22"
+          },
           "name": "Green Bay Packers",
           "countryCode": "US",
           "ranking": 14
         },
         {
           "key": "nfl-detroit-lions",
+          "feedIds": {
+            "BALLDONTLIE": "25"
+          },
           "name": "Detroit Lions",
           "countryCode": "US",
           "ranking": 15
         },
         {
           "key": "nfl-minnesota-vikings",
+          "feedIds": {
+            "BALLDONTLIE": "23"
+          },
           "name": "Minnesota Vikings",
           "countryCode": "US",
           "ranking": 16
         },
         {
           "key": "nfl-indianapolis-colts",
+          "feedIds": {
+            "BALLDONTLIE": "12"
+          },
           "name": "Indianapolis Colts",
           "countryCode": "US",
           "ranking": 17
         },
         {
           "key": "nfl-baltimore-ravens",
+          "feedIds": {
+            "BALLDONTLIE": "6"
+          },
           "name": "Baltimore Ravens",
           "countryCode": "US",
           "ranking": 18
         },
         {
           "key": "nfl-tampa-bay-buccaneers",
+          "feedIds": {
+            "BALLDONTLIE": "28"
+          },
           "name": "Tampa Bay Buccaneers",
           "countryCode": "US",
           "ranking": 19
         },
         {
           "key": "nfl-atlanta-falcons",
+          "feedIds": {
+            "BALLDONTLIE": "27"
+          },
           "name": "Atlanta Falcons",
           "countryCode": "US",
           "ranking": 20
         },
         {
           "key": "nfl-dallas-cowboys",
+          "feedIds": {
+            "BALLDONTLIE": "19"
+          },
           "name": "Dallas Cowboys",
           "countryCode": "US",
           "ranking": 21
         },
         {
           "key": "nfl-miami-dolphins",
+          "feedIds": {
+            "BALLDONTLIE": "5"
+          },
           "name": "Miami Dolphins",
           "countryCode": "US",
           "ranking": 22
         },
         {
           "key": "nfl-kansas-city-chiefs",
+          "feedIds": {
+            "BALLDONTLIE": "14"
+          },
           "name": "Kansas City Chiefs",
           "countryCode": "US",
           "ranking": 23
         },
         {
           "key": "nfl-new-orleans-saints",
+          "feedIds": {
+            "BALLDONTLIE": "26"
+          },
           "name": "New Orleans Saints",
           "countryCode": "US",
           "ranking": 24
         },
         {
           "key": "nfl-cincinnati-bengals",
+          "feedIds": {
+            "BALLDONTLIE": "9"
+          },
           "name": "Cincinnati Bengals",
           "countryCode": "US",
           "ranking": 25
         },
         {
           "key": "nfl-washington-commanders",
+          "feedIds": {
+            "BALLDONTLIE": "21"
+          },
           "name": "Washington Commanders",
           "countryCode": "US",
           "ranking": 26
         },
         {
           "key": "nfl-cleveland-browns",
+          "feedIds": {
+            "BALLDONTLIE": "8"
+          },
           "name": "Cleveland Browns",
           "countryCode": "US",
           "ranking": 27
         },
         {
           "key": "nfl-new-york-giants",
+          "feedIds": {
+            "BALLDONTLIE": "20"
+          },
           "name": "New York Giants",
           "countryCode": "US",
           "ranking": 28
         },
         {
           "key": "nfl-arizona-cardinals",
+          "feedIds": {
+            "BALLDONTLIE": "33"
+          },
           "name": "Arizona Cardinals",
           "countryCode": "US",
           "ranking": 29
         },
         {
           "key": "nfl-las-vegas-raiders",
+          "feedIds": {
+            "BALLDONTLIE": "16"
+          },
           "name": "Las Vegas Raiders",
           "countryCode": "US",
           "ranking": 30
         },
         {
           "key": "nfl-tennessee-titans",
+          "feedIds": {
+            "BALLDONTLIE": "11"
+          },
           "name": "Tennessee Titans",
           "countryCode": "US",
           "ranking": 31
         },
         {
           "key": "nfl-new-york-jets",
+          "feedIds": {
+            "BALLDONTLIE": "4"
+          },
           "name": "New York Jets",
           "countryCode": "US",
           "ranking": 32
