@@ -18,7 +18,8 @@ const LOADING_OPERATIONS = new Set([
  * read. A joined statement plans differently from the separate ones (the integration run's index
  * check, the pinned statement counts), so the repo default stays `query` and a read opts in where
  * one statement beats several: a row with many optional one-to-one settings rows, such as a
- * contest's rules and scoring. Every client the app or its tests build goes through this.
+ * contest's rules and scoring. The clients that run the app's reads go through this: the API's,
+ * the route modules' fallback, and the integration and functional suites' clients.
  *
  * `relationJoins` is a Prisma preview feature. When it goes GA, or Prisma lets a client set its
  * default strategy, this file and the reads that pass `relationLoadStrategy: 'join'` are what change.
