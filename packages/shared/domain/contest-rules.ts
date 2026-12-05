@@ -116,7 +116,7 @@ export type SquaresContestRules = z.infer<typeof SquaresContestRulesSchema>;
  * The bounds and defaults of the rules a commissioner sets (#2107), as the API hands them to the
  * rules form so it holds none of its own. Read from the same constants the rules schemas check.
  */
-export const CONTEST_RULES_LIMITS = {
+const CONTEST_RULES_LIMITS = {
   rosterSizeMax: BUDGET_ROSTER_SIZE_MAX,
   picksPerEntryMax: RANDOM_DRAW_PICKS_PER_ENTRY_MAX,
   maxSquaresPerEntryMax: SQUARES_PER_ENTRY_MAX,
@@ -125,7 +125,7 @@ export const CONTEST_RULES_LIMITS = {
 } as const;
 
 /** The rules' bounds, with the ones a league's feed sets (#2165). */
-export interface ContestRulesLimits {
+interface ContestRulesLimits {
   rosterSizeMax: number;
   picksPerEntryMax: number;
   maxSquaresPerEntryMax: number;

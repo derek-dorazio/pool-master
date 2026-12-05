@@ -37,7 +37,7 @@ function TeamName({ game, spread, team }: { game: PickEmGame; spread: string | n
   return (
     <span className="flex min-w-0 items-baseline gap-2">
       {pollRank === null ? null : (
-        <Text className="shrink-0 tabular-nums" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-rank-${team.sportEventParticipantId}`} variant="caption">
+        <Text className="shrink-0" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-rank-${team.sportEventParticipantId}`} variant="caption">
           {`#${pollRank}`}
         </Text>
       )}

@@ -215,7 +215,7 @@ function PickEmRulesInputs({
       </FormField>
       {rankedTopNMax !== null && (
         <Text as="div" className="space-y-3">
-          <label className="flex items-center gap-3 font-medium text-foreground">
+          <label className="flex items-center gap-3">
             <Checkbox
               aria-describedby="contest-pick-em-ranked-hint"
               checked={values.pickEmRanked}
@@ -226,7 +226,7 @@ function PickEmRulesInputs({
                 ...(event.target.checked && values.pickEmRankedTopN === '' && { pickEmRankedTopN: String(rankedTopNMax) }),
               })}
             />
-            <span>Ranked games only</span>
+            <Text as="span" tone="default" weight="medium">Ranked games only</Text>
           </label>
           <Text as="p" id="contest-pick-em-ranked-hint" size="inherit" tone="muted">
             {describeRankedTopN(values.pickEmRanked ? Number(values.pickEmRankedTopN) || rankedTopNMax : rankedTopNMax)}
