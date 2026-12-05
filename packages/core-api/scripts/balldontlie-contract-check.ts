@@ -133,6 +133,7 @@ function feedScope(providerLeagueCode: string, providerSeasonId: string | null, 
     // The check reads by places or the whole Season, never by a date window (#2155) or a week (26.4d).
     dateWindow: null,
     weeks: [],
+    windows: [],
   };
 }
 

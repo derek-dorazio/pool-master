@@ -657,7 +657,7 @@ describe('Seeded soccer competitions and their knockout templates', () => {
 
 // League seasons and group matchdays (#787): a week of games is a week event, as an NFL week is.
 describe('Seeded soccer week templates', () => {
-  it('gives the Premier League pick\'em straight up and confidence on draw-pick weeks and Last Man Standing, whose teams can be picked again once all 20 are used', async () => {
+  it('gives the Premier League pick\'em straight up and confidence, offering no draw pick, and Last Man Standing, whose teams can be picked again once all 20 are used', async () => {
     const templates = await getPrisma().contestConfigTemplate.findMany({
       where: { sportLeague: { sport: { sport: Sport.SOCCER }, name: 'Premier League' } },
       orderBy: [{ sortOrder: 'asc' }],
@@ -668,7 +668,15 @@ describe('Seeded soccer week templates', () => {
       ['premier-league-pick-em-confidence', ContestType.PICK_EM, TemplateCoverageMode.ONE_SLOT, false, { contestType: 'PICK_EM', mode: 'CONFIDENCE', maxEntriesPerSquad: 1 }],
       ['premier-league-survivor', ContestType.SURVIVOR, TemplateCoverageMode.FROM_SLOT, true, { contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 1 }],
     ]);
-    expect(templates.map((template) => template.description).join(' ')).toMatch(/or a draw/);
+  });
+
+  it('offers a draw pick in no pick\'em description, every game pick naming a team (#2016)', async () => {
+    const offeringDraws = await getPrisma().contestConfigTemplate.findMany({
+      where: { contestType: ContestType.PICK_EM, description: { contains: 'or a draw' } },
+      select: { templateKey: true },
+    });
+
+    expect(offeringDraws).toEqual([]);
   });
 
   it.each(SOCCER_COMPETITIONS.filter(([name]) => ['FIFA World Cup', 'FIFA Women\'s World Cup', 'UEFA European Championship', 'Copa América', 'UEFA Champions League'].includes(name)))(

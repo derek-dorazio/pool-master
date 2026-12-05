@@ -14,6 +14,7 @@ export function feedScope(
   eventGrouping: EventGrouping = EventGrouping.ONE_EVENT,
   dateWindow: ProviderEventScope['dateWindow'] = null,
   weeks: ProviderEventScope['weeks'] = [],
+  windows: ProviderEventScope['windows'] = [],
 ): ProviderEventScope {
   return {
     providerLeagueCode,
@@ -23,5 +24,6 @@ export function feedScope(
     eventGrouping,
     dateWindow,
     weeks,
+    windows,
   };
 }

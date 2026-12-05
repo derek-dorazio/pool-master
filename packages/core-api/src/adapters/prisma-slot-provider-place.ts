@@ -5,6 +5,7 @@
  */
 
 import { PrismaSlotProviderMatchType, type PrismaClient, type PrismaProviderSeasonType } from '@prisma/client';
+import { placesByWindow } from './slot-placement';
 import { calendarWeek, compareByEnumOrder, ProviderSeasonTypeOrder, seasonPlace, vendorPlace, type CalendarWeek, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
 
 /** The columns of a slot provider mapping row that name its place. */
@@ -72,6 +73,21 @@ export function dateWindowOfMappings(rows: ReadonlyArray<{
 }>): ProviderEventScope['dateWindow'] {
   const seasonSlots = rows.flatMap((row) => (row.matchType === PrismaSlotProviderMatchType.DATE_WINDOW ? row.slot.seasonSlots : []));
   return seasonSlots.length === 0 ? null : { span: spanOfWindows(seasonSlots) };
+}
+
+/**
+ * The window of each of an event's Season slots its league mapping places by window (#2241,
+ * `ProviderEventScope.windows`), from the same slot mapping rows as `dateWindowOfMappings`: a slot
+ * with no window yet is left out. Which match types place by window is `slot-placement.ts`'s rule.
+ */
+export function windowsOfMappings(rows: ReadonlyArray<{
+  matchType: PrismaSlotProviderMatchType;
+  slot: { seasonSlots: ReadonlyArray<{ id: string; windowStartsAt: Date | null; windowEndsAt: Date | null }> };
+}>): ProviderEventScope['windows'] {
+  return rows.flatMap((row) => (placesByWindow(row.matchType) ? row.slot.seasonSlots : []))
+    .flatMap(({ id, windowStartsAt, windowEndsAt }) => (windowStartsAt === null || windowEndsAt === null
+      ? []
+      : [{ seasonSlotId: id, window: { startsAt: windowStartsAt, endsAt: windowEndsAt } }]));
 }
 
 /**

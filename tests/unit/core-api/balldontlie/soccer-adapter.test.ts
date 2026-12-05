@@ -243,6 +243,18 @@ describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
     expect(worldCupRequests(harness.api)).toEqual(['/fifa/worldcup/v1/matches?seasons[]=2026&per_page=100', '/fifa/worldcup/v1/teams?seasons[]=2026']);
   });
 
+  it('reads an edition\'s group matches kicking off in its matchday windows beside its coded knockout matches, a group match with no place, and none outside the windows (#2241)', async () => {
+    const harness = setup();
+    restore = harness.restore;
+    const windows = { span: { startsAt: new Date('2022-11-20T10:00:00Z'), endsAt: new Date('2022-12-03T10:00:00Z') } };
+
+    const detail = await harness.adapter.getEventDetails('2022', { ...feedScope('worldcup', '2022', KNOCKOUT_PLACES, EventGrouping.ONE_EVENT, windows) });
+    const outside = await harness.adapter.getEventDetails('2022', { ...feedScope('worldcup', '2022', KNOCKOUT_PLACES, EventGrouping.ONE_EVENT, { span: { startsAt: new Date('2022-11-21T10:00:00Z'), endsAt: new Date('2022-12-03T10:00:00Z') } }) });
+
+    expect(detail?.games?.map((game) => [game.games[0]?.providerGameId, game.slotPlace ?? null])).toEqual([['2201', null], ['2249', post(2)], ['2253', post(2)], ['2263', post(5)], ['2264', post(6)]]);
+    expect(outside?.games?.map((game) => game.games[0]?.providerGameId)).toEqual(['2249', '2253', '2263', '2264']);
+  });
+
   it('gives nothing for an edition with no match on its slots\' codes, without reading the teams', async () => {
     const harness = setup();
     restore = harness.restore;

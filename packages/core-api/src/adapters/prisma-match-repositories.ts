@@ -106,6 +106,22 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
   }
 
   async replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+    const inserts = await this.matchInserts(sportEventId, matches);
+    await this.prisma.$transaction([
+      // The event's head-to-head matches; a FIELD match keeps its side results.
+      this.prisma.sportEventRoundMatch.deleteMany({ where: { sportEventId, NOT: FIELD_MATCH_WHERE } }),
+      ...inserts,
+      ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : []),
+    ]);
+  }
+
+  async addMatches(sportEventId: string, matches: readonly SportEventRoundMatchWrite[], jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+    const inserts = await this.matchInserts(sportEventId, matches);
+    await this.prisma.$transaction([...inserts, ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : [])]);
+  }
+
+  /** The inserts of `matches` with their sides, Game 1s and side results, one per table; ids chosen here. */
+  private async matchInserts(sportEventId: string, matches: readonly SportEventRoundMatchWrite[]) {
     const rounds = await this.prisma.sportEventRound.findMany({
       where: { sportEventId },
       select: { id: true, roundNumber: true, sportEventSlotId: true },
@@ -125,9 +141,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
         sides: sides.map((side) => ({ ...side, id: randomUUID() })),
       };
     });
-    await this.prisma.$transaction([
-      // The event's head-to-head matches; a FIELD match keeps its side results.
-      this.prisma.sportEventRoundMatch.deleteMany({ where: { sportEventId, NOT: FIELD_MATCH_WHERE } }),
+    return [
       this.prisma.sportEventRoundMatch.createMany({ data: data.map((each) => each.match) }),
       this.prisma.sportEventRoundMatchSide.createMany({
         data: data.flatMap(({ match, sides }) => sides.map(({ homeAway: _homeAway, ...side }) => ({ ...side, sportEventId, sportEventRoundMatchId: match.id }))),
@@ -141,8 +155,7 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
           sportEventRoundMatchId: match.id, sportEventRoundMatchGameId: gameId, sportEventRoundMatchSideId: side.id, homeAway: side.homeAway,
         }))),
       }),
-      ...(jobs.length > 0 ? [backgroundJobsInsert(this.prisma, jobs)] : []),
-    ]);
+    ];
   }
 
   async update(id: string, { sides = [], spread, gameOneHomeAway = [], isNeutralSite, ...patch }: SportEventRoundMatchPatch, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
