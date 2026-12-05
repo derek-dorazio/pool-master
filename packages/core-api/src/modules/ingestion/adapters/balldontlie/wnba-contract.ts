@@ -14,7 +14,7 @@
 
 import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
-import { competitionStatusStateSchema } from './competition-status';
+import { competitionStatusStateSchema, feedGameScoreSchema } from './competition-status';
 
 /** `WNBATeam`, from `/wnba/v1/teams` and on each side of a game. */
 export const wnbaTeamSchema = z.object({
@@ -49,8 +49,8 @@ export const wnbaGameSchema = z.object({
   status_state: competitionStatusStateSchema,
   home_team: wnbaTeamSchema.optional(),
   visitor_team: wnbaTeamSchema.optional(),
-  home_score: z.number().int().optional(),
-  away_score: z.number().int().optional(),
+  home_score: feedGameScoreSchema,
+  away_score: feedGameScoreSchema,
 });
 export type WnbaGame = z.infer<typeof wnbaGameSchema>;
 

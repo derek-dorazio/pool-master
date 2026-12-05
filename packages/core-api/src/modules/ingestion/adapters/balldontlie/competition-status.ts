@@ -24,6 +24,14 @@ export type CompetitionStatusState = (typeof CompetitionStatusState)[keyof typeo
 
 export const competitionStatusStateSchema = z.enum(CompetitionStatusState);
 
+/**
+ * A team's score on a game, as every league's feed sends it: null until the game has one. Some
+ * documents list a game's score as a plain integer (`NFLGame`, `NBAGame`), yet their own examples
+ * and the live feed send null for a game not yet played, so every league reads it as nullable. A
+ * null score is no result, never 0.
+ */
+export const feedGameScoreSchema = z.number().int().nullable().optional();
+
 /** The game state each vendor state reports; `unknown` has none, and its game is left out. */
 export const GAME_STATE_BY_STATUS: Readonly<Record<Exclude<CompetitionStatusState, 'unknown'>, ProviderGameState>> = {
   [CompetitionStatusState.SCHEDULED]: ProviderGameState.SCHEDULED,
