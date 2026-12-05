@@ -95,7 +95,7 @@ export interface SelectionRequest {
  * The rules an engine reads: a contest's stored configuration, or a pick preview's unsaved rules
  * (#1612). Only the rules themselves are read, so either serves.
  */
-export type EngineRules = Pick<ContestConfiguration, 'configJson'> | null;
+export type EngineRules = Pick<ContestConfiguration, 'rules'> | null;
 
 /** What an engine needs to judge a lineup: the contest's rules, its tiers and the entry's picks. */
 export interface LineupInput {

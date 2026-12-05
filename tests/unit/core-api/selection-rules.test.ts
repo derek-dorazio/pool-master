@@ -53,6 +53,7 @@ function configuration(overrides: Partial<ContestConfiguration> = {}): ContestCo
     templateId: 'template-1',
     tiebreaker: null,
     scoring: TEST_SCORING,
+    rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
     contestId: 'contest-1',
     createdAt: new Date('2026-01-01T00:00:00.000Z'),
     updatedAt: new Date('2026-01-01T00:00:00.000Z'),

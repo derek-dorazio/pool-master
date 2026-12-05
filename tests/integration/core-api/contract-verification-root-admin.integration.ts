@@ -128,6 +128,7 @@ import { EventGrouping, ProviderCode, ProviderSyncKind, Sport, SportEventPartici
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 
 // The shared package exports the participant response schema but not its inferred type.
 type ParticipantResponse = z.infer<typeof ParticipantResponseSchema>;
@@ -784,7 +785,6 @@ describe('Contract verification (root admin)', () => {
           sortOrder: template.sortOrder,
           isDefault: template.isDefault,
           active: template.active,
-          configJson: template.configuration,
         },
       });
     }
@@ -1560,7 +1560,7 @@ describe('Contract verification (root admin)', () => {
       // A tiered setup over the event's slot: its tiers and prices are what such a contest picks from.
       const { seasonSlot } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
       const tieredSetup = await getPrisma().contestConfigTemplate.create({
-        data: { scoringConfigurationId: await newScoringConfigurationId(getPrisma()), sportLeagueId: leagueId, templateKey: `z3l-tiered-${stamp}`, coverageMode: 'ONE_SLOT', contestType: 'TIERED', name: 'Tiered', description: 'Tiered', sortOrder: 1, configJson: {} },
+        data: { scoringConfigurationId: await newScoringConfigurationId(getPrisma()), sportLeagueId: leagueId, templateKey: `z3l-tiered-${stamp}`, coverageMode: 'ONE_SLOT', contestType: 'TIERED', name: 'Tiered', description: 'Tiered', sortOrder: 1, rulesConfigurationId: await newRulesConfigurationId(getPrisma(), testRules('TIERED'))},
       });
       await getPrisma().contestConfigTemplateSlot.create({ data: { sportLeagueId: leagueId, templateId: tieredSetup.id, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId } });
       const releaseRefusedRes = await getApp().inject({

@@ -23,7 +23,7 @@ import {
 
 /** The contest's salary cap when it carries budget rules (#2050), else null. */
 function salaryCapOf(configuration: EngineRules, salaryCap: number | null): number | null {
-  return configuration?.configJson?.contestType === ContestType.BUDGET_PICK ? salaryCap : null;
+  return configuration?.rules.contestType === ContestType.BUDGET_PICK ? salaryCap : null;
 }
 
 /**
@@ -55,7 +55,7 @@ export const budgetPickSelectionEngine: SelectionEngine = {
 
   /** The roster size the contest's budget rules carry, and 0 when it carries none. */
   rosterSize: ({ configuration }) =>
-    configuration?.configJson?.contestType === ContestType.BUDGET_PICK ? configuration.configJson.rosterSize : 0,
+    configuration?.rules.contestType === ContestType.BUDGET_PICK ? configuration.rules.rosterSize : 0,
 
   evaluate: ({ participant, existingPicks, rosterSize }) => {
     if (participant.price === undefined) {

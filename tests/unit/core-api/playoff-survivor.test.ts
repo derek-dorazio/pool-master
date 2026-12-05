@@ -100,7 +100,7 @@ function setup(options: { untimedLaterRounds?: boolean; leaveOutRound1?: boolean
       : {}),
   });
   world.addConfiguration(contest.id, {
-    configJson: { contestType: ContestType.SURVIVOR },
+    rules: { contestType: ContestType.SURVIVOR },
   });
 
   // Each round is its own entry slot (18.A0): its covered slot, by the Season slot it plays.

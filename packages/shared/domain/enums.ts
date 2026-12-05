@@ -807,6 +807,23 @@ export const PickEmModeOrder = explicitOrder<PickEmMode>({
 });
 
 /**
+ * Whether a survivor entry can pick a team again once it has used every team (#787, #2120).
+ * NEVER: each team once. AGAIN_ONCE_ALL_USED: an entry that has picked every team starts a new
+ * cycle with all of them. Stored on a survivor contest's rules; the domain rules read it as
+ * `reuseTeamsOnceAllUsed`. Mirrors `PrismaSurvivorTeamReuse`.
+ */
+export const SurvivorTeamReuse = {
+  NEVER: 'NEVER',
+  AGAIN_ONCE_ALL_USED: 'AGAIN_ONCE_ALL_USED',
+} as const;
+export type SurvivorTeamReuse = (typeof SurvivorTeamReuse)[keyof typeof SurvivorTeamReuse];
+/** The order the values are declared in. */
+export const SurvivorTeamReuseOrder = explicitOrder<SurvivorTeamReuse>({
+  [SurvivorTeamReuse.NEVER]: 0,
+  [SurvivorTeamReuse.AGAIN_ONCE_ALL_USED]: 1,
+});
+
+/**
  * What a correct game pick names (#720, #2018). STRAIGHT_UP: the team that wins the game.
  * AGAINST_THE_SPREAD: the team that covers its spread. A pick'em scoring setting; a bracket's
  * knockout picks are always straight up. Mirrors `PrismaGamePickBasis`.

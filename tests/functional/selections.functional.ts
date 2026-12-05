@@ -239,7 +239,7 @@ async function seedBudgetPickFixture(options: { rosterSize?: number; salaryCap?:
     name: 'Budget Functional Contest',
     contestType: ContestType.BUDGET_PICK,
     configuration: {
-      configJson: {
+      rules: {
         contestType: ContestType.BUDGET_PICK,
         rosterSize: options.rosterSize ?? 1,
         countedScores: 1,
@@ -367,7 +367,7 @@ async function seedTieredDraftFixture(options: {
     contestType: ContestType.TIERED,
     configuration: {
       // The contest's picks per tier, which every event tier takes (#479).
-      configJson: { contestType: ContestType.TIERED, picksPerTier: picksFromTier, countedScores: 1 },
+      rules: { contestType: ContestType.TIERED, picksPerTier: picksFromTier, countedScores: 1 },
     },
   });
 

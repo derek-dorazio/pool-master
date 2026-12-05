@@ -58,6 +58,7 @@ import { oneEventSlotId } from '../../support/test-slots';
 import { createMatchRow } from '../../support/match-rows';
 import { contestTemplateId, coverEvents, entrySlotIdsOfRow, entrySlotOfEventRow, placeEventForTemplate, seasonYearOf } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId, templateRulesConfigurationId } from '../../support/rules-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -838,7 +839,7 @@ describe('Contract verification (web)', () => {
     });
     await getPrisma().contestConfiguration.create({
       data: {
-        scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), contest.id)),
+        scoringConfigurationId: await templateScoringConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), contest.id)), rulesConfigurationId: await templateRulesConfigurationId(getPrisma(), await contestTemplateId(getPrisma(), contest.id)),
         contestId: contest.id,
         templateId: await contestTemplateId(getPrisma(), contest.id),
         maxEntriesPerSquad: 1,
@@ -901,7 +902,7 @@ describe('Contract verification (web)', () => {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         maxEntriesPerSquad: 1,
-        configJson: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 }),
       },
     });
     // Entered before the contest has an event, so the entry does not wait on a loaded field.
@@ -972,7 +973,7 @@ describe('Contract verification (web)', () => {
         contestId: contest.id,
         templateId: await contestTemplateId(prisma, contest.id),
         maxEntriesPerSquad: 1,
-        configJson: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE },
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE }),
       },
     });
     // Entered before the contest has an event, so the entry does not wait on a loaded field.

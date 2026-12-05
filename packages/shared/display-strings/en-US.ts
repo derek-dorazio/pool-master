@@ -258,6 +258,10 @@ export const enUS = {
       STRAIGHT_UP: 'Straight up',
       CONFIDENCE: 'Confidence',
     },
+    SurvivorTeamReuse: {
+      NEVER: 'Each team once',
+      AGAIN_ONCE_ALL_USED: 'Teams again once all are used',
+    },
     PickOutcome: {
       CORRECT: 'Correct',
       BUSTED: 'Busted',

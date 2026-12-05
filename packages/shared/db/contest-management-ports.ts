@@ -219,7 +219,9 @@ export interface ContestConfigTemplateUpdate {
   sortOrder?: number;
   isDefault?: boolean;
   active?: boolean;
-  configJson?: ContestConfigTemplate['configJson'];
+  /** Replaces the template's rules (#2120), of its own contest type; contests already made keep their copy. */
+  rules?: ContestConfigTemplate['rules'];
+  maxEntriesPerSquad?: ContestConfigTemplate['maxEntriesPerSquad'];
   /** Replaces the template's scoring settings (#2018); contests already made keep their copy. */
   scoring?: ContestConfigTemplate['scoring'];
   coverageMode?: ContestConfigTemplate['coverageMode'];

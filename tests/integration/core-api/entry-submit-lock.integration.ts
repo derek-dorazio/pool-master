@@ -21,6 +21,7 @@ import { holdEntryLock, waitUntilBlockedBy } from '../contest-lock';
 import { seedEventWithField, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
 import { contestOnEvents, contestTemplateId, entrySlotIdsOfRow, entrySlotsCreate } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -54,7 +55,7 @@ async function seedFullEntry(status: ContestEntryStatus) {
       scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
       contestId: contest.id,
       templateId: await contestTemplateId(prisma, contest.id),
-      configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 },
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
     },
   });
   const entry = await prisma.contestEntry.create({

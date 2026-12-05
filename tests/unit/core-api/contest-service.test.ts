@@ -99,6 +99,7 @@ function createMockContestConfigurationRepo(
       contestType: SharedDomainEnums.ContestType.TIERED,
       tiebreaker: null,
       scoring: TEST_SCORING,
+      rules: { contestType: SharedDomainEnums.ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
       createdAt: new Date(),
       updatedAt: new Date(),
       ...updates,
@@ -348,11 +349,11 @@ function receiptValuation(
 }
 
 /** A contest configuration holding the given typed rules. */
-function receiptConfiguration(configJson: NonNullable<ContestConfiguration['configJson']>): ContestConfiguration {
+function receiptConfiguration(rules: NonNullable<ContestConfiguration['rules']>): ContestConfiguration {
   return {
     id: 'configuration-1',
     contestId: 'contest-1',
-    configJson,
+    rules,
   } as ContestConfiguration;
 }
 
@@ -381,6 +382,7 @@ const GOLF_TIEBREAKER_CONFIGURATION: ContestConfiguration = {
   templateId: 'template-1',
   tiebreaker: { kind: SharedDomainEnums.TiebreakerKind.WINNING_SCORE_TO_PAR, min: -30, max: 10 },
   scoring: TEST_SCORING,
+  rules: { contestType: SharedDomainEnums.ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
   createdAt: new Date('2026-01-01'),
   updatedAt: new Date('2026-01-01'),
 };
@@ -1156,7 +1158,7 @@ describe('ContestService', () => {
         contests: contestRepo,
         configurations: createMockContestConfigurationRepo({
           findByContest: jest.fn().mockResolvedValue({
-            configJson: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+            rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
             maxEntriesPerSquad: null,
           }),
         }),
@@ -1236,7 +1238,7 @@ describe('ContestService', () => {
         findByContest: jest.fn().mockResolvedValue({
           id: 'config-1',
           contestId: 'contest-1',
-          configJson: { countedScores: 2 },
+          rules: { countedScores: 2 },
           // Every configuration carries its scoring (#246, #2018); there is no golf fallback.
           scoring: TEST_SCORING,
         }),
@@ -1373,7 +1375,7 @@ describe('ContestService', () => {
         configurations: createMockContestConfigurationRepo({
           findByContest: jest.fn().mockResolvedValue({
             id: 'config-1', contestId: 'contest-1',
-            configJson: { contestType: 'CLUTCH_CARD', picksPerTier: 1, countedScores: 2 },
+            rules: { contestType: 'CLUTCH_CARD', picksPerTier: 1, countedScores: 2 },
             scoring: { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} },
           }),
         }),
@@ -2218,7 +2220,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     findByContest: jest.fn().mockResolvedValue({
       id: 'config-1',
       contestId: 'contest-1',
-      configJson: { countedScores: 2 },
+      rules: { countedScores: 2 },
       scoring: TEST_SCORING,
       ...overrides,
     }),
@@ -2268,7 +2270,7 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
     const service = buildService({
       contests: contestRepoFor(),
       memberships: member(),
-      configurations: configuration({ configJson: {} }),
+      configurations: configuration({ rules: {} }),
     });
 
     await expect(service.getLeaderboard('contest-1', 'user-1'))
@@ -2643,7 +2645,7 @@ describe('ContestService boards read for emails and my entries', () => {
     const listEventParticipants = jest.fn().mockResolvedValue([]);
     const service = buildService({
       configurations: createMockContestConfigurationRepo({
-        findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', configJson: { countedScores: 2 }, scoring: TEST_SCORING }),
+        findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', rules: { countedScores: 2 }, scoring: TEST_SCORING }),
       }),
       eventParticipants: fieldReads(listEventParticipants),
     });
@@ -2819,7 +2821,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
       id: 'config-squares',
       contestId: squares.id,
       contestType: ContestType.SQUARES,
-      configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
+      rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
     });
     const findBySportEvents = jest.fn().mockResolvedValue([
       legacyMatch({ id: 'game-1', sportEventId: STARTED_EVENT.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: KICKOFF }),
@@ -2868,7 +2870,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
       id: `config-${contest.id}`,
       contestId: contest.id,
       contestType: ContestType.SQUARES,
-      configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
+      rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
     })));
     const findBySportEvents = jest.fn().mockResolvedValue([
       legacyMatch({ id: 'game-1', sportEventId: STARTED_EVENT.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.IN_PROGRESS, scheduledDate: KICKOFF }),
@@ -2901,7 +2903,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
       id: 'config-squares',
       contestId: squares.id,
       contestType: ContestType.SQUARES,
-      configJson: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
+      rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
     });
     const findBySportEvents = jest.fn().mockResolvedValue([
       legacyMatch({ id: 'game-1', sportEventId: STARTED_EVENT.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, scheduledDate: KICKOFF }),

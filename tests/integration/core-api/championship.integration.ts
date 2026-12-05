@@ -18,6 +18,7 @@ import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { sportPlay } from '../../support/sport-play';
+import { templateRulesConfigurationId } from '../../support/rules-configuration';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -258,7 +259,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
       });
       if (withTemplate) {
         const templateId = await contestTemplateId(prisma, row.id);
-        await prisma.contestConfiguration.create({ data: { contestId: row.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId) } });
+        await prisma.contestConfiguration.create({ data: { contestId: row.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId), rulesConfigurationId: await templateRulesConfigurationId(prisma, templateId) } });
       }
       return { ...row, event };
     };

@@ -137,7 +137,7 @@ export async function loadContestScoringConfiguration(
     return null;
   }
   return {
-    configJson: configuration.configJson ?? null,
+    rules: configuration.rules,
     coverage: contestRoundCoverage(contest),
     tiebreaker: configuration.tiebreaker,
     scoring: configuration.scoring,

@@ -364,7 +364,7 @@ export class SquaresService {
     if (!sportEvent) throw selectionErrors.contestHasNoEvent(contestId);
     const match = matched?.sportEventId === sportEvent.id ? matched : undefined;
     const game = match?.games.find((candidate) => candidate.id === contest.squaresGame?.sportEventRoundMatchGameId);
-    const rules = configuration?.configJson;
+    const rules = configuration?.rules;
     const periods = match?.slot.periods ?? null;
     if (!match || !game || rules?.contestType !== ContestType.SQUARES || periods === null) {
       this.deps.logger?.error({ action: 'squares.context.invalid', data: { contestId, hasGame: game !== undefined, hasRules: rules?.contestType === ContestType.SQUARES } }, 'A squares contest is missing its Game, its rules or its slot\'s periods');

@@ -1,4 +1,4 @@
-import { ContestRulesSchema, ContestRulesWithEntryLimitSchema, ContestType, canFillBudgetRoster, survivorLivesOf } from '@poolmaster/shared/domain';
+import { ContestRulesWithEntryLimitSchema, ContestType, PickEmMode, canFillBudgetRoster, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
 
 describe('canFillBudgetRoster', () => {
   it('fits when the cheapest golfers for every place cost exactly the cap', () => {
@@ -18,6 +18,22 @@ describe('canFillBudgetRoster', () => {
   });
 });
 
+describe('storedContestRules', () => {
+  it('writes a survivor\'s defaults in when its request names none: one life, and teams usable again once all are used', () => {
+    expect(storedContestRules({ contestType: ContestType.SURVIVOR })).toEqual({ contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true });
+  });
+
+  it('keeps a survivor\'s own lives and reuse choice', () => {
+    expect(storedContestRules({ contestType: ContestType.SURVIVOR, lives: 2, reuseTeamsOnceAllUsed: false }))
+      .toEqual({ contestType: ContestType.SURVIVOR, lives: 2, reuseTeamsOnceAllUsed: false });
+  });
+
+  it('stores every other contest type\'s rules as given', () => {
+    const pickEm = { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE } as const;
+    expect(storedContestRules(pickEm)).toBe(pickEm);
+  });
+});
+
 describe('survivorLivesOf', () => {
   it('reads a survivor contest\'s lives, 1 when its rules name none, and 1 for any other format', () => {
     expect(survivorLivesOf({ contestType: ContestType.SURVIVOR, lives: 2 })).toBe(2);
@@ -29,15 +45,11 @@ describe('survivorLivesOf', () => {
 
 describe('the retired bracket start round and tiers used', () => {
   it('drops a starting round sent with bracket rules, so every bracket is picked from the first round to the final', () => {
-    for (const schema of [ContestRulesSchema, ContestRulesWithEntryLimitSchema]) {
-      expect(schema.parse({ contestType: ContestType.BRACKET, startsAtRound: 3 })).toEqual({ contestType: ContestType.BRACKET });
-    }
+    expect(ContestRulesWithEntryLimitSchema.parse({ contestType: ContestType.BRACKET, startsAtRound: 3 })).toEqual({ contestType: ContestType.BRACKET });
   });
 
   it('drops the tiers used sent with tiered rules, so a tiered entry picks from every tier of the event', () => {
-    for (const schema of [ContestRulesSchema, ContestRulesWithEntryLimitSchema]) {
-      expect(schema.parse({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, tiersUsed: 4 }))
-        .toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 });
-    }
+    expect(ContestRulesWithEntryLimitSchema.parse({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, tiersUsed: 4 }))
+      .toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 });
   });
 });

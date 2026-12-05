@@ -65,6 +65,7 @@ export type SharedEnums = {
   BoardLayout: Enums.BoardLayout;
   GamePickBasis: Enums.GamePickBasis;
   PickEmMode: Enums.PickEmMode;
+  SurvivorTeamReuse: Enums.SurvivorTeamReuse;
   PickOutcome: Enums.PickOutcome;
   PredictionVoidReason: Enums.PredictionVoidReason;
   SurvivorWeekOutcome: Enums.SurvivorWeekOutcome;

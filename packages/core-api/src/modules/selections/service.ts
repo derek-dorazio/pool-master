@@ -221,7 +221,7 @@ export class SelectionService {
     const { selectionParticipants, tierGroups, salaryCap } = await this.readEventField(sportEvent, field);
     // A budget setup picks under the cap of the set it reads, so an event never priced has none to preview under.
     if (rules.contestType === ContestType.BUDGET_PICK && salaryCap === null) throw selectionErrors.eventNotPriced(sportEvent.id);
-    const configuration: EngineRules = { configJson: rules };
+    const configuration: EngineRules = { rules };
     const participantByRowId = new Map(selectionParticipants.map((row) => [row.sportEventParticipantId, row]));
     const picked = input.sportEventParticipantIds.map((rowId) => {
       const row = participantByRowId.get(rowId);
@@ -1055,7 +1055,7 @@ function buildSelectionGroups(
  * refuses picks with SELECTION_CONFIG_INVALID rather than guessing a number.
  */
 function selectionTiersOf(configuration: EngineRules, tierGroups: readonly SportEventTierGroup[]): SelectionTierConfig[] {
-  const rules = configuration?.configJson;
+  const rules = configuration?.rules;
   return rules != null && isPicksByTierRules(rules)
     ? buildSelectionTiers(tierGroups, rules.picksPerTier)
     : buildSelectionTiers(tierGroups, 0);
