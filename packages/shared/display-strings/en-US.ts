@@ -2050,5 +2050,15 @@ export const enUS = {
     },
   },
   // Each area's page sentences move here one PR at a time (#1962).
-  page: {},
+  page: {
+    contests: {
+      // A ranked pick'em (#2165): the setting on the contest form, and the pick page's slate.
+      rankedGamesOnly: 'Ranked games only',
+      rankedInTheTop: 'Ranked in the top',
+      pollRank: '#{{rank}}',
+      notInSlate: 'No Top {{topN}} team',
+      slateWaiting: 'This week\u2019s games are set when its poll comes out: you\u2019ll pick the games with a team in the Top {{topN}}.',
+      slateSet: 'This week counts the {{count}} games with a team in the poll\u2019s Top {{topN}}. The other games are shown but not picked.',
+    },
+  },
 } as const satisfies DisplayStringsModule;

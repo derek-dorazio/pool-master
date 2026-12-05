@@ -353,7 +353,7 @@ describe('Pick\'em contest entry page', () => {
     primeMocks({ week: pickEmWeekFixture({ games: [monday, ranked, late], gameCount: 2, slate: { rankedTopN: 25, setAt: '2099-09-07T16:00:00.000Z' } }) });
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('pick-em-slate-set')).toHaveTextContent('This week counts the 2 games with a team in the poll\'s Top 25.');
+    expect(await screen.findByTestId('pick-em-slate-set')).toHaveTextContent('This week counts the 2 games with a team in the poll’s Top 25.');
     expect(screen.getByTestId(`pick-em-game-1-2-rank-${NFL_TEAMS.chiefs.sportEventParticipantId}`)).toHaveTextContent('#4');
     expect(screen.queryByTestId(`pick-em-game-1-2-rank-${NFL_TEAMS.bills.sportEventParticipantId}`)).not.toBeInTheDocument();
     expect(screen.getByTestId('pick-em-game-1-1-not-in-slate')).toHaveTextContent('No Top 25 team');
@@ -365,7 +365,7 @@ describe('Pick\'em contest entry page', () => {
     primeMocks({ week: pickEmWeekFixture({ games: week1Games({ 1: { inSlate: false }, 2: { inSlate: false }, 3: { inSlate: false } }), gameCount: 0, slate: { rankedTopN: 25, setAt: null } }) });
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('pick-em-slate-waiting')).toHaveTextContent('This week\'s games are set when its poll comes out');
+    expect(await screen.findByTestId('pick-em-slate-waiting')).toHaveTextContent('This week’s games are set when its poll comes out');
     expect(within(screen.getByTestId('pick-em-games')).queryAllByRole('button')).toHaveLength(0);
     expect(screen.queryByTestId('pick-em-game-1-1-not-in-slate')).not.toBeInTheDocument();
   });

@@ -38,7 +38,7 @@ function TeamName({ game, spread, team }: { game: PickEmGame; spread: string | n
     <span className="flex min-w-0 items-baseline gap-2">
       {pollRank === null ? null : (
         <Text className="shrink-0" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-rank-${team.sportEventParticipantId}`} variant="caption">
-          {`#${pollRank}`}
+          {displayString('page.contests.pollRank', { rank: pollRank })}
         </Text>
       )}
       <span className="truncate">{team.name}</span>
@@ -136,7 +136,7 @@ function PickEmGameCard({
           <EventScheduleChip status={game.status} testId={`pick-em-game-${game.roundNumber}-${game.matchNumber}-schedule`} />
           {isTiebreakerGame ? <Chip tone="info">Tiebreaker game</Chip> : null}
           {!game.inSlate && gamePicks.slate?.setAt != null ? (
-            <Chip data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-not-in-slate`} tone="neutral">{`No Top ${gamePicks.slate.rankedTopN} team`}</Chip>
+            <Chip data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-not-in-slate`} tone="neutral">{displayString('page.contests.notInSlate', { topN: gamePicks.slate.rankedTopN })}</Chip>
           ) : null}
           {game.locked ? (
             <span className="inline-flex items-center gap-1" data-testid={`pick-em-game-${game.roundNumber}-${game.matchNumber}-locked`}>
@@ -230,12 +230,12 @@ export function PickEmGames({
     <>
     {slate !== null && slate.setAt === null ? (
       <Notice className="mb-3" data-testid="pick-em-slate-waiting" tone="info">
-        {`This week's games are set when its poll comes out: you'll pick the games with a team in the Top ${slate.rankedTopN}.`}
+        {displayString('page.contests.slateWaiting', { topN: slate.rankedTopN })}
       </Notice>
     ) : null}
     {slate !== null && slate.setAt !== null ? (
       <Text as="p" className="mb-3" data-testid="pick-em-slate-set" variant="meta">
-        {`This week counts the ${gamePicks.gameCount} games with a team in the poll's Top ${slate.rankedTopN}. The other games are shown but not picked.`}
+        {displayString('page.contests.slateSet', { count: gamePicks.gameCount, topN: slate.rankedTopN })}
       </Text>
     ) : null}
     <ul className="grid gap-3 lg:grid-cols-2" data-testid="pick-em-games">

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ReactElement } from 'react';
 import {
   PickEmMode,
@@ -226,13 +227,13 @@ function PickEmRulesInputs({
                 ...(event.target.checked && values.pickEmRankedTopN === '' && { pickEmRankedTopN: String(rankedTopNMax) }),
               })}
             />
-            <Text as="span" tone="default" weight="medium">Ranked games only</Text>
+            <Text as="span" tone="default" weight="medium">{displayString('page.contests.rankedGamesOnly')}</Text>
           </label>
           <Text as="p" id="contest-pick-em-ranked-hint" size="inherit" tone="muted">
             {describeRankedTopN(values.pickEmRanked ? Number(values.pickEmRankedTopN) || rankedTopNMax : rankedTopNMax)}
           </Text>
           {values.pickEmRanked && (
-            <FormField label="Ranked in the top">
+            <FormField label={displayString('page.contests.rankedInTheTop')}>
               <Input
                 data-testid="contest-pick-em-ranked-top-n"
                 max={rankedTopNMax}
