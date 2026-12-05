@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Navigate, useSearchParams } from 'react-router';
 import { useAuth } from '@/features/auth/auth-context';
 import { MANAGE_LANDING_PATH } from '@/features/root-admin/manage-navigation';
@@ -29,7 +30,7 @@ export function WelcomePage() {
   if (leaguesQuery.isLoading) {
     return (
       <LoadingState
-        body="Loading your leagues..."
+        body={displayString('page.leagues.leaguesLoadingYourLeagues')}
         testId="authenticated-landing-loading"
       />
     );
@@ -38,7 +39,7 @@ export function WelcomePage() {
   if (leaguesQuery.isError) {
     return (
       <ErrorState
-        body="We couldn't load your leagues."
+        body={displayString('page.leagues.leaguesWeCouldnT')}
         onRetry={() => void leaguesQuery.refetch()}
         testId="authenticated-landing-error"
       />
@@ -59,13 +60,13 @@ export function WelcomePage() {
               }}
               type="button"
             >
-              Create league
+              {displayString('page.leagues.createLeagueCreateLeague')}
             </Button>
           )}
-          title={auth.user ? `Welcome to ${PRODUCT_NAME}, ${auth.user.name}` : `Welcome to ${PRODUCT_NAME}`}
+          title={auth.user ? displayString('page.leagues.leaguesWelcomeNamed', { product: PRODUCT_NAME, name: auth.user.name }) : displayString('page.leagues.leaguesWelcome', { product: PRODUCT_NAME })}
         />
-        <SectionCard testId="authenticated-landing-empty" title="Your leagues">
-          <SectionEmpty testId="authenticated-landing-empty-line">No leagues yet.</SectionEmpty>
+        <SectionCard testId="authenticated-landing-empty" title={displayString('page.leagues.leaguesYourLeagues')}>
+          <SectionEmpty testId="authenticated-landing-empty-line">{displayString('page.leagues.leaguesNoLeaguesYet')}</SectionEmpty>
         </SectionCard>
         <ComingUpRow testId="welcome-coming-up" />
       </section>

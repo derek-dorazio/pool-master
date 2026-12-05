@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Settings } from 'lucide-react';
 import { useLocation } from 'react-router';
 import { LeagueMenu, LinkButton } from '@/features/shared/ui';
@@ -21,7 +22,7 @@ export function LeagueMenuBar({ leagueCode }: { leagueCode: string }) {
     <LeagueMenu
       action={canOpenCommissionerTools ? (
         <LinkButton
-          aria-label="Commissioner tools"
+          aria-label={displayString('page.leagues.commissionerToolsCommissionerTools')}
           className="max-sm:h-10 max-sm:w-10 max-sm:px-0"
           data-testid="league-menu-commissioner-tools"
           size="sm"
@@ -30,10 +31,10 @@ export function LeagueMenuBar({ leagueCode }: { leagueCode: string }) {
         >
           <Settings aria-hidden size={16} />
           {/* A phone shows the gear alone, so the league's own links keep the menu's width. */}
-          <span className="hidden sm:inline">Commissioner tools</span>
+          <span className="hidden sm:inline">{displayString('page.leagues.commissionerToolsCommissionerTools')}</span>
         </LinkButton>
       ) : null}
-      aria-label="League"
+      aria-label={displayString('page.leagues.menuBarLeague')}
       items={buildLeagueMenuItems(leagueCode, pathname, hasSquad)}
     />
   );

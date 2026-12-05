@@ -23,7 +23,7 @@ import { HowItWorksSteps } from "@/features/contest-types/how-it-works";
 import {
   joinLeagueHeadline,
   joinTeamHeadline,
-  SIGN_IN_HEADLINE,
+  signInHeadline,
 } from "@/features/contest-types/public-headlines";
 import {
   fetchInvitationPreview,
@@ -249,7 +249,7 @@ export function AuthHomePage() {
     ? joinLeagueHeadline(inviteContext.league.name)
     : teamInviteContext
       ? joinTeamHeadline(teamInviteContext.team.name, teamInviteContext.league.name)
-      : SIGN_IN_HEADLINE;
+      : signInHeadline();
   // A league or co-owner invite shows the league it leads to where the steps would be.
   const besideTheForm = inviteContext ? (
     <InvitationCard

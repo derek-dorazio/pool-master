@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useMemo } from 'react';
 import { Link } from 'react-router';
 import type { Sport } from '@poolmaster/shared/domain';
@@ -22,7 +23,7 @@ export function ComingUpRow({ sport, testId = 'coming-up' }: { sport?: Sport; te
     return null;
   }
   return (
-    <SectionCard bare testId={testId} title="Coming up">
+    <SectionCard bare testId={testId} title={displayString('page.eventPages.comingUpComingUp')}>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {upcoming.map(({ page, primary }, index) => {
           const copy = eventPageCopy(page);
@@ -37,7 +38,7 @@ export function ComingUpRow({ sport, testId = 'coming-up' }: { sport?: Sport; te
                 <Eyebrow tone="muted">{formatStartsIn(primary.nextSlot.startDate, now)}</Eyebrow>
                 <Heading level={3} variant="card" size="xl">{copy.name}</Heading>
                 <Text as="p" variant="meta">{page.offers.map((offer) => eventPageOfferCopy(copy, offer).contestTypeName).join(' · ')}</Text>
-                <Text as="p" variant="strong" weight="semibold">See ways to play ›</Text>
+                <Text as="p" variant="strong" weight="semibold">{displayString('page.eventPages.comingUpSeeWaysTo')}</Text>
               </Tile>
             </Link>
           );

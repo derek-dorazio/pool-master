@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Outlet, useLocation, useParams } from 'react-router';
 import { ToolsArea } from '@/features/shared/ui';
 import {
@@ -34,39 +35,39 @@ export function CommissionerToolsLayout() {
 
   return (
     <ToolsArea
-      back={{ label: 'Back to league', testId: 'commissioner-tools-back', to: buildLeaguePath(leagueCode) }}
-      eyebrow="Commissioner tools"
+      back={{ label: displayString('page.leagues.toolsBackToLeague'), testId: 'commissioner-tools-back', to: buildLeaguePath(leagueCode) }}
+      eyebrow={displayString('page.leagues.commissionerToolsCommissionerTools')}
       tabs={[
         {
           isActive: pathname === settingsPath
             || pathname === buildLeagueAdminChampionshipsEditPath(leagueCode)
             || pathname === buildLeagueAdminEventEmailsEditPath(leagueCode)
             || pathname === buildLeagueAdminPlanPath(leagueCode),
-          label: 'Settings',
+          label: displayString('page.leagues.toolsSettings'),
           testId: 'commissioner-tools-menu-settings',
           to: settingsPath,
         },
         {
           isActive: isAtOrUnder(pathname, teamsPath),
-          label: 'Members',
+          label: displayString('page.leagues.toolsMembers'),
           testId: 'commissioner-tools-menu-teams',
           to: teamsPath,
         },
         {
           isActive: isAtOrUnder(pathname, invitesPath),
-          label: 'Invites',
+          label: displayString('page.leagues.toolsInvites'),
           testId: 'commissioner-tools-menu-invites',
           to: invitesPath,
         },
         {
           // Contest types sits beside Create contest (#1392), so Contests stays lit on it.
           isActive: isAtOrUnder(pathname, contestsPath) || pathname === buildLeagueContestTypesPath(leagueCode),
-          label: 'Contests',
+          label: displayString('page.leagues.toolsContests'),
           testId: 'commissioner-tools-menu-contests',
           to: contestsPath,
         },
       ]}
-      tabsLabel="Commissioner tools"
+      tabsLabel={displayString('page.leagues.commissionerToolsCommissionerTools')}
       testId="commissioner-tools"
       title={league?.name ?? leagueCode}
     >

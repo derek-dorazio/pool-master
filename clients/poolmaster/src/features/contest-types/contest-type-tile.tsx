@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ContestConfigTemplateDto } from '@/lib/api';
 import { formatContestTypeName } from '@poolmaster/shared/domain';
 import { CONTEST_TYPE_ICONS } from '@/features/contests/contest-type-icons';
@@ -32,7 +33,7 @@ export function ContestTypeTileCard({ tile, createPathFor, testId }: ContestType
       </div>
       {variations.length ? (
         <div className="space-y-2 border-t border-border pt-3" data-testid={`${testId}-${featured.templateKey}-variations`}>
-          <Eyebrow tone="muted">Also try</Eyebrow>
+          <Eyebrow tone="muted">{displayString('page.contestTypes.tileAlsoTry')}</Eyebrow>
           <ul className="space-y-2">
             {variations.map((variation) => {
               const variationPath = createPathFor?.(variation);
@@ -40,7 +41,7 @@ export function ContestTypeTileCard({ tile, createPathFor, testId }: ContestType
                 <li className="flex flex-wrap items-center justify-between gap-2" key={variation.id}>
                   <span className="flex items-center">
                     <Text>{variation.name}</Text>
-                    <HelpTip className="-my-2" label={`How ${variation.name} works`} testId={`${testId}-${variation.templateKey}-help`}>
+                    <HelpTip className="-my-2" label={displayString('page.contestTypes.tileHowItWorks', { name: variation.name })} testId={`${testId}-${variation.templateKey}-help`}>
                       {variation.description}
                     </HelpTip>
                   </span>
@@ -51,7 +52,7 @@ export function ContestTypeTileCard({ tile, createPathFor, testId }: ContestType
                       to={variationPath}
                       variant="subtle"
                     >
-                      Create
+                      {displayString('page.contestTypes.tileCreate')}
                     </LinkButton>
                   ) : null}
                 </li>
@@ -64,11 +65,11 @@ export function ContestTypeTileCard({ tile, createPathFor, testId }: ContestType
         <div className="mt-auto pt-1">
           {featuredPath ? (
             <LinkButton data-testid={`${testId}-create-${featured.templateKey}`} size="sm" to={featuredPath}>
-              Create this contest
+              {displayString('page.contestTypes.tileCreateThisContest')}
             </LinkButton>
           ) : (
             <Text as="p" data-testid={`${testId}-no-events-${featured.templateKey}`} variant="meta">
-              No upcoming events yet
+              {displayString('page.contestTypes.tileNoUpcomingEvents')}
             </Text>
           )}
         </div>

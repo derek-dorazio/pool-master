@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { ContestStatus, ContestType, formatContestTypeName } from '@poolmaster/shared/domain';
 import type { ContestDto } from '@/lib/api';
 import { describeContestNextStep } from '@/features/contests/my-contest-entry';
@@ -15,7 +16,6 @@ import {
   Text,
   Tile,
   cn,
-  formatCount,
   formatDateTimeDisplay,
   formatNumber,
   formatPlace,
@@ -130,13 +130,13 @@ function LiveHero({
     <HeroTile
       actions={(
         <LinkButton data-testid={`${testId}-leaderboard`} size="sm" to={buildLeagueContestPath(leagueCode, contest.id)}>
-          {isIn ? 'Leaderboard' : 'Watch'}
+          {isIn ? displayString('page.leagues.homeHeroesLeaderboard') : displayString('page.leagues.homeHeroesWatch')}
         </LinkButton>
       )}
       edge="live"
       eyebrow={(
         <div className="flex flex-wrap items-center gap-2">
-          <StatusBadge tone="live">Live</StatusBadge>
+          <StatusBadge tone="live">{displayString('page.leagues.homeHeroesLive')}</StatusBadge>
           {progress ? <Eyebrow data-testid={`${testId}-progress`} tone="inverse">{progress}</Eyebrow> : null}
         </div>
       )}
@@ -149,17 +149,17 @@ function LiveHero({
         <div className="flex flex-wrap items-baseline gap-2" data-testid={`${testId}-place`}>
           <Text size="xl" variant="numeral">{formatPlace(bestPlace)}</Text>
           <Text tone="onInverseMuted">
-            {myBestRow?.total ? `of ${entered} · ${myBestRow.total}` : `of ${entered}`}
+            {myBestRow?.total ? displayString('page.leagues.homeHeroesOfEnteredTotal', { entered, total: myBestRow.total }) : displayString('page.leagues.homeHeroesOfEntered', { entered })}
           </Text>
         </div>
       ) : null}
       {/* The standings sit on the deeper navy, so the shared states read on it as on a card. */}
       <Tile as="div" className="relative" data-testid={`${testId}-standings`} padding="none" variant="inverseDeep">
         <QueryState
-          empty="No submitted entries yet."
-          error="We couldn't load the standings."
+          empty={displayString('page.leagues.homeHeroesNoSubmittedEntries')}
+          error={displayString('page.leagues.homeHeroesWeCouldnT')}
           isEmpty={(top) => !top.rows.length}
-          loading="Loading standings..."
+          loading={displayString('page.leagues.homeHeroesLoadingStandings')}
           query={{ data: standings ?? undefined, isError, refetch: leaderboardQuery.refetch }}
           rows={3}
         >
@@ -182,7 +182,7 @@ function HeroStandingRow({ row, testId }: { row: StandingRow; testId: string }) 
       data-testid={`${testId}-standing-${row.entryId}`}
     >
       <Text truncate weight={row.isMine ? 'semibold' : undefined}>
-        {`${row.position ?? '–'} · ${row.name}${row.isMine ? ' (you)' : ''}`}
+        {displayString(row.isMine ? 'page.leagues.homeHeroesStandingRowMine' : 'page.leagues.homeHeroesStandingRow', { position: row.position ?? '–', name: row.name })}
       </Text>
       <Text variant="value" tone="inherit" weight={row.isMine ? 'semibold' : undefined}>{row.total ?? '–'}</Text>
     </li>
@@ -222,24 +222,23 @@ function OpenHero({
     now,
   });
   const closesAt = listedContestStartsAt(contest);
-  const entryCount = formatCount(contest.entryCount ?? 0, 'entry', displayPreferences.locale, 'entries');
   const note = step.kind === 'note'
     ? step.note
     : step.kind === 'entered' && entries?.length
-      ? entries.length === 1 && entries[0] ? `${entries[0].name} is in` : `Your ${formatNumber(entries.length, displayPreferences.locale)} entries are in`
-      : `${entryCount} so far`;
+      ? entries.length === 1 && entries[0] ? displayString('page.leagues.homeHeroesEntryIn', { name: entries[0].name }) : displayString('page.leagues.homeHeroesEntriesIn', { n: formatNumber(entries.length, displayPreferences.locale) })
+      : displayString('page.leagues.homeHeroesEntriesSoFar', { count: contest.entryCount ?? 0, n: formatNumber(contest.entryCount ?? 0, displayPreferences.locale) });
 
   return (
     <HeroTile
       actions={(
         <>
           {step.kind === 'start' ? (
-            <StartEntryButton contestId={contest.id} label="Make your picks" leagueCode={leagueCode} size="sm" testId={`${testId}-make-picks`} />
+            <StartEntryButton contestId={contest.id} label={displayString('page.leagues.homeHeroesMakeYourPicks')} leagueCode={leagueCode} size="sm" testId={`${testId}-make-picks`} />
           ) : step.kind === 'entered' ? (
             <>
               <LinkButton data-testid={`${testId}-edit-picks`} size="sm" to={step.edit.to}>{step.edit.label}</LinkButton>
               {step.canAddEntry ? (
-                <StartEntryButton contestId={contest.id} label="Add entry" leagueCode={leagueCode} size="sm" testId={`${testId}-add-entry`} variant="inverse" />
+                <StartEntryButton contestId={contest.id} label={displayString('page.leagues.homeHeroesAddEntry')} leagueCode={leagueCode} size="sm" testId={`${testId}-add-entry`} variant="inverse" />
               ) : null}
             </>
           ) : null}
@@ -247,7 +246,7 @@ function OpenHero({
         </>
       )}
       edge="open"
-      eyebrow={<Eyebrow tone="inverse">{`Open for entries · ${formatContestTypeName(contest.contestType)}`}</Eyebrow>}
+      eyebrow={<Eyebrow tone="inverse">{displayString('page.leagues.homeHeroesOpenForEntries', { contestType: formatContestTypeName(contest.contestType) })}</Eyebrow>}
       isHighlighted={isHighlighted}
       testId={testId}
       title={contest.name}
@@ -256,9 +255,9 @@ function OpenHero({
       {closesAt ? (
         <>
           <Text data-testid={`${testId}-closes`} tone="onInverseMuted">
-            {`Entries close ${formatDateTimeDisplay(closesAt, displayPreferences)}`}
+            {displayString('page.leagues.homeHeroesEntriesClose', { when: formatDateTimeDisplay(closesAt, displayPreferences) })}
           </Text>
-          <Countdown label="Entries close in" now={now} testId={`${testId}-countdown`} tone="inverseAccent" until={closesAt} />
+          <Countdown label={displayString('page.leagues.homeHeroesEntriesCloseIn')} now={now} testId={`${testId}-countdown`} tone="inverseAccent" until={closesAt} />
         </>
       ) : null}
     </HeroTile>

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
@@ -55,17 +56,17 @@ export function EditEventEmailsPage() {
     return <Navigate replace to={buildLeagueAdminPath(league.leagueCode)} />;
   }
   if (!hasEventEmails(league)) {
-    return <PlanLockedNotice feature={EVENT_EMAIL_FEATURES[0]} isCommissioner={viewer.isCommissioner} leagueCode={league.leagueCode} title="Event emails" />;
+    return <PlanLockedNotice feature={EVENT_EMAIL_FEATURES[0]} isCommissioner={viewer.isCommissioner} leagueCode={league.leagueCode} title={displayString('page.leagues.editEventEventEmails')} />;
   }
   // Keyed by the league so a background refetch never overwrites the draft
   // (rules/react-ui-rules.md §5 Server Data Form-State Hazard). Nothing to save until the sport
   // leagues are in.
   return (
     <QueryState
-      empty="There are no sport leagues to hear about yet."
-      error={extractErrorMessage(sportLeaguesQuery.error, { fallback: 'We could not load the sport leagues.' })}
+      empty={displayString('page.leagues.editEventThereAreNo')}
+      error={extractErrorMessage(sportLeaguesQuery.error, { fallback: displayString('page.leagues.eventEmailsLoadFailed') })}
       isEmpty={(sportLeagues) => sportLeagues.length === 0}
-      loading="Loading sport leagues..."
+      loading={displayString('page.leagues.editEventLoadingSportLeagues')}
       query={sportLeaguesQuery}
       testId="edit-event-emails"
     >
@@ -122,22 +123,22 @@ function EventEmailsForm({ league, sports }: { league: LeagueDto; sports: EventE
       cancelTo={settingsPath}
       help={describeEventEmailsPage(league)}
       errorMessage={saveMutation.isError
-        ? extractErrorMessage(saveMutation.error, { fallback: 'We could not save the event email settings.' })
+        ? extractErrorMessage(saveMutation.error, { fallback: displayString('page.leagues.eventEmailsSaveFailed') })
         : null}
       isPending={isPending}
       onSubmit={(event) => {
         event.preventDefault();
         saveMutation.mutate({ mutedSportLeagueIds: [...muted], eventEmailDelivery: delivery });
       }}
-      pendingLabel="Saving..."
-      submitLabel="Save settings"
+      pendingLabel={displayString('page.leagues.editEventSaving')}
+      submitLabel={displayString('page.leagues.editEventSaveSettings')}
       submitTestId="edit-event-emails-save"
       testId="edit-event-emails-page"
-      title="Edit event emails"
+      title={displayString('page.leagues.editEventEditEventEmails')}
     >
       {offersDigest ? (
-        <FormSection testId="edit-event-emails-delivery" title="How you get them">
-          <div aria-label="How you get them" className="grid gap-2" role="radiogroup">
+        <FormSection testId="edit-event-emails-delivery" title={displayString('page.leagues.editEventHowYouGet')}>
+          <div aria-label={displayString('page.leagues.editEventHowYouGet')} className="grid gap-2" role="radiogroup">
             {EVENT_EMAIL_DELIVERIES.map((option) => (
               <ChoiceCard
                 isDisabled={isPending}
@@ -154,16 +155,16 @@ function EventEmailsForm({ league, sports }: { league: LeagueDto; sports: EventE
       ) : null}
 
       <FormSection
-        help="Sport leagues added later are included until you clear them. Each commissioner can also turn off Commissioner updates for themselves in their email settings."
+        help={displayString('page.leagues.editEventSportLeaguesAdded')}
         testId="edit-event-emails-leagues"
-        title="Sport leagues"
+        title={displayString('page.leagues.editEventSportLeagues')}
       >
         <div className="flex flex-wrap gap-2">
           <Button data-testid="edit-event-emails-all" disabled={isPending} onClick={() => setHeard(allIds, true)} size="sm" type="button" variant="secondary">
-            Select all
+            {displayString('page.leagues.editEventSelectAll')}
           </Button>
           <Button data-testid="edit-event-emails-none" disabled={isPending} onClick={() => setHeard(allIds, false)} size="sm" type="button" variant="secondary">
-            Clear all
+            {displayString('page.leagues.editEventClearAll')}
           </Button>
         </div>
 
@@ -181,7 +182,7 @@ function EventEmailsForm({ league, sports }: { league: LeagueDto; sports: EventE
             >
               <label className="flex cursor-pointer items-center gap-3 border-b border-border px-4 py-2">
                 <Checkbox
-                  aria-label={`All ${sport.name}`}
+                  aria-label={displayString('page.leagues.eventEmailsAllOfSport', { sport: sport.name })}
                   checked={heardCount === ids.length}
                   data-testid={`edit-event-emails-sport-${sport.sport}-all`}
                   disabled={isPending}
@@ -190,7 +191,7 @@ function EventEmailsForm({ league, sports }: { league: LeagueDto; sports: EventE
                 />
                 <Text variant="label">{sport.name}</Text>
                 <Text className="ml-auto" data-testid={`edit-event-emails-sport-${sport.sport}-count`} variant="caption">
-                  {`${formatNumber(heardCount, locale)} chosen`}
+                  {displayString('page.leagues.eventEmailsChosen', { n: formatNumber(heardCount, locale) })}
                 </Text>
               </label>
               <SectionRows>

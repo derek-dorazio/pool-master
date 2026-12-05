@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { InvitationState } from '@poolmaster/shared/domain';
 import type { InvitationPreview } from './invitation-preview';
 
@@ -18,16 +19,20 @@ export type UnusableInvitation = {
  * a new server status fails to compile here rather than silently showing Join.
  */
 const UNUSABLE_INVITATIONS: Record<Exclude<InvitationPreviewStatus, typeof InvitationState.PENDING>, UnusableInvitation> = {
-  EXPIRED: { kind: 'expired', title: 'This invitation has expired', body: 'Ask the commissioner for a new one.' },
-  REVOKED: { kind: 'expired', title: 'This invitation was withdrawn', body: 'Ask the commissioner for a new one.' },
-  ACCEPTED: { kind: 'expired', title: 'This invitation was already used', body: 'Open your leagues to reach it.' },
+  EXPIRED: { kind: 'expired', get title() { return displayString('page.leagues.unusableExpiredTitle'); }, get body() { return displayString('page.leagues.unusableAskForNew'); } },
+  REVOKED: { kind: 'expired', get title() { return displayString('page.leagues.unusableRevokedTitle'); }, get body() { return displayString('page.leagues.unusableAskForNew'); } },
+  ACCEPTED: { kind: 'expired', get title() { return displayString('page.leagues.unusableAcceptedTitle'); }, get body() { return displayString('page.leagues.unusableAcceptedBody'); } },
 };
 
 /** An invite code the server doesn't know: mistyped, or cut short when it was copied. */
 export const UNKNOWN_INVITATION: UnusableInvitation = {
   kind: 'notFound',
-  title: "This invitation link doesn't work",
-  body: 'Check the link, or ask the commissioner for a new one.',
+  get title() {
+    return displayString('page.leagues.unusableUnknownTitle');
+  },
+  get body() {
+    return displayString('page.leagues.unusableUnknownBody');
+  },
 };
 
 export function describeUnusableInvitation(status: InvitationPreviewStatus | undefined): UnusableInvitation | null {

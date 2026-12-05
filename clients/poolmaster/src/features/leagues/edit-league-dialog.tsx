@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -56,7 +57,7 @@ export function EditLeagueDialog({ league, onClose, open }: { league: LeagueDto;
       syncLeagueCaches(queryClient, updated);
     },
     onClose,
-    successToast: { title: 'League saved', tone: 'success' },
+    successToast: { title: displayString('page.leagues.editLeagueSaved'), tone: 'success' },
   });
   const cancel = () => {
     // A failed save's reason belongs to that attempt; the next opening starts clean.
@@ -92,7 +93,7 @@ function EditLeagueForm({ league, onCancel, save }: { league: LeagueDto; onCance
   return (
     <FormModal
       error={save.error}
-      errorFallback="We could not save the league."
+      errorFallback={displayString('page.leagues.editLeagueWeCouldNot')}
       isPending={save.isPending}
       onCancel={onCancel}
       onOpenChange={(isOpen) => {
@@ -103,15 +104,15 @@ function EditLeagueForm({ league, onCancel, save }: { league: LeagueDto; onCance
       // A failed save shows its reason in the dialog, so the rejection is already handled.
       onSave={() => void form.handleSubmit((values) => save.run(values).catch(() => undefined))()}
       open
-      pendingLabel="Saving..."
-      saveLabel="Save league"
+      pendingLabel={displayString('page.leagues.editEventSaving')}
+      saveLabel={displayString('page.leagues.editLeagueSaveLeague')}
       saveTestId="edit-league-save"
       size="lg"
       testId="edit-league-dialog"
-      title="Edit league"
+      title={displayString('page.leagues.editLeagueEditLeague')}
     >
       <div className="space-y-4">
-        <FormField error={form.formState.errors.name?.message} id="edit-league-name" label="League name">
+        <FormField error={form.formState.errors.name?.message} id="edit-league-name" label={displayString('page.leagues.createLeagueLeagueName')}>
           <Input
             data-testid="edit-league-name"
             disabled={save.isPending}
@@ -124,7 +125,7 @@ function EditLeagueForm({ league, onCancel, save }: { league: LeagueDto; onCance
         <FormField
           error={form.formState.errors.description?.message}
           id="edit-league-description"
-          label="Description"
+          label={displayString('page.leagues.createLeagueDescription')}
           optional
         >
           <Textarea
@@ -136,9 +137,9 @@ function EditLeagueForm({ league, onCancel, save }: { league: LeagueDto; onCance
         </FormField>
 
         <fieldset className="space-y-2">
-          <legend><Text variant="strong">Icon</Text></legend>
+          <legend><Text variant="strong">{displayString('page.leagues.editLeagueIcon')}</Text></legend>
           <IconPalette
-            aria-label="League icon"
+            aria-label={displayString('page.leagues.editLeagueLeagueIcon')}
             disabled={save.isPending}
             iconTone="primary"
             onSelect={(key) => form.setValue('iconKey', key, { shouldDirty: true })}

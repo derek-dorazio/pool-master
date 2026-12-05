@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { NavMenuItem } from '@/features/shared/ui';
 import {
   buildLeagueChampionshipsPath,
@@ -28,19 +29,19 @@ export function buildLeagueMenuItems(
 
   return [
     // A contest's pages sit under Home, the one list of contests, so they keep Home lit.
-    { isActive: pathname === homePath || isUnder(`${homePath}/contests`), label: 'Home', testId: 'league-menu-home', to: homePath },
+    { isActive: pathname === homePath || isUnder(`${homePath}/contests`), label: displayString('page.leagues.menuHome'), testId: 'league-menu-home', to: homePath },
     {
       isActive: isUnder(buildLeagueChampionshipsPath(leagueCode)) || isUnder(buildLeagueHistoryPath(leagueCode)),
-      label: 'Championships',
+      label: displayString('page.leagues.menuChampionships'),
       testId: 'league-menu-championships',
       to: buildLeagueChampionshipsPath(leagueCode),
     },
     {
       isActive: isUnder(myTeamPath),
-      label: hasSquad ? 'My team' : 'Yours',
+      label: hasSquad ? displayString('page.leagues.menuMyTeam') : displayString('page.leagues.menuYours'),
       testId: 'league-menu-my-team',
       to: myTeamPath,
     },
-    { isActive: isUnder(teamsPath), label: 'Members', testId: 'league-menu-teams', to: teamsPath },
+    { isActive: isUnder(teamsPath), label: displayString('page.leagues.menuMembers'), testId: 'league-menu-teams', to: teamsPath },
   ];
 }

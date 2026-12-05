@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useNavigate } from 'react-router';
@@ -97,7 +98,7 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
   return (
     <>
       <SectionCard
-        help="Actions that stop or remove the league. Each asks you to confirm."
+        help={displayString('page.leagues.dangerZoneActionsThatStop')}
         testId="league-danger-zone"
         tone="danger"
       >
@@ -112,15 +113,15 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
                   onClick={() => activateMutation.mutate()}
                   size="sm"
                 >
-                  {activateMutation.isPending ? 'Activating...' : 'Activate league'}
+                  {activateMutation.isPending ? displayString('page.leagues.dangerZoneActivating') : displayString('page.leagues.dangerZoneActivateLeague')}
                 </Button>
               )}
               facts={(
                 <>
-                  The league is inactive. Activate it to reopen entries and changes.
+                  {displayString('page.leagues.dangerZoneInactiveFacts')}
                   {activateMutation.isError ? (
                     <Notice className="mt-2" tone="danger">
-                      {extractErrorMessage(activateMutation.error, { fallback: 'We could not activate this league.' })}
+                      {extractErrorMessage(activateMutation.error, { fallback: displayString('page.leagues.dangerZoneActivateFailed') })}
                     </Notice>
                   ) : null}
                 </>
@@ -140,10 +141,10 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
                   size="sm"
                   variant="danger"
                 >
-                  Inactivate league
+                  {displayString('page.leagues.dangerZoneInactivateLeague')}
                 </Button>
               )}
-              facts="Stops new entries and changes. Members can still see standings and history. You can activate it again later."
+              facts={displayString('page.leagues.dangerZoneInactivateFacts')}
               name="Inactivate league"
             />
           )}
@@ -157,21 +158,21 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
                 size="sm"
                 variant="danger"
               >
-                Delete league
+                {displayString('page.leagues.dangerZoneDeleteLeague')}
               </Button>
             )}
             facts={isInactive
-              ? 'Permanently removes the league and all its history.'
-              : 'Permanently removes the league and all its history. Inactivate the league first.'}
+              ? displayString('page.leagues.dangerZoneDeleteFacts')
+              : displayString('page.leagues.dangerZoneDeleteFactsInactivateFirst')}
             name="Delete league"
           />
         </SectionRows>
       </SectionCard>
 
       <ConfirmDialog
-        confirmLabel="Inactivate"
+        confirmLabel={displayString('page.leagues.dangerZoneInactivate')}
         confirmTestId="league-inactivate"
-        description="Inactivating the league stops new entries and changes but keeps its history. The league can be deleted once it is inactive."
+        description={displayString('page.leagues.dangerZoneInactivatingTheLeague')}
         isPending={inactivateMutation.isPending}
         onCancel={() => setActiveDialog(null)}
         onConfirm={() => inactivateMutation.mutate()}
@@ -179,22 +180,22 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
         // which ConfirmDialog refuses while the write is still running.
         onOpenChange={() => setActiveDialog(null)}
         open={activeDialog === 'inactivate'}
-        pendingLabel="Inactivating..."
+        pendingLabel={displayString('page.leagues.dangerZoneInactivating')}
         testId="league-inactivate-modal"
-        title="Inactivate league"
+        title={displayString('page.leagues.dangerZoneInactivateLeague')}
         tone="danger"
       >
         {inactivateMutation.isError ? (
           <Notice tone="danger">
-            {extractErrorMessage(inactivateMutation.error, { fallback: 'We could not inactivate this league.' })}
+            {extractErrorMessage(inactivateMutation.error, { fallback: displayString('page.leagues.dangerZoneInactivateFailed') })}
           </Notice>
         ) : null}
       </ConfirmDialog>
 
       <ConfirmDialog
-        confirmLabel="Delete league"
+        confirmLabel={displayString('page.leagues.dangerZoneDeleteLeague')}
         confirmTestId="league-delete-submit"
-        description="Type the end of the league web address to permanently delete this inactive league."
+        description={displayString('page.leagues.dangerZoneTypeTheEnd')}
         isConfirmDisabled={!isDeleteConfirmed}
         isPending={deleteMutation.isPending}
         onCancel={closeDeleteDialog}
@@ -202,12 +203,12 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
         // Opened by its row's button, so the one change the dialog reports is a close (Escape).
         onOpenChange={closeDeleteDialog}
         open={activeDialog === 'delete'}
-        pendingLabel="Deleting..."
+        pendingLabel={displayString('page.leagues.dangerZoneDeleting')}
         testId="league-delete-modal"
-        title="Delete league"
+        title={displayString('page.leagues.dangerZoneDeleteLeague')}
         tone="danger"
       >
-        <FormField id="league-delete-confirmation" label={`Type ${league.leagueCode}`}>
+        <FormField id="league-delete-confirmation" label={displayString('page.leagues.dangerZoneTypeCode', { code: league.leagueCode })}>
           <Input
             className="font-mono uppercase"
             data-testid="league-delete-confirmation"
@@ -222,7 +223,7 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
 
         {deleteMutation.isError ? (
           <Notice className="mt-4" tone="danger">
-            {extractErrorMessage(deleteMutation.error, { fallback: 'We could not delete this league.' })}
+            {extractErrorMessage(deleteMutation.error, { fallback: displayString('page.leagues.dangerZoneDeleteFailed') })}
           </Notice>
         ) : null}
       </ConfirmDialog>

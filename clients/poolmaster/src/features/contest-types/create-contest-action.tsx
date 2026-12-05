@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { Link } from 'react-router';
 import type { ContestConfigTemplateDto, LeagueDto } from '@/lib/api';
 import {
@@ -12,8 +13,6 @@ import {
   Text,
 } from '@/features/shared/ui';
 import { buildLeagueAdminContestCreateFromTemplatePath } from '@/features/leagues/league-routing';
-
-const CREATE_IN = 'Create contest in';
 
 /**
  * Create contest on a way to play's template (#1104), for a viewer who runs a league: one league
@@ -35,17 +34,17 @@ export function CreateContestAction({ layout = 'inline', leagues, template, test
   }
   const pathIn = (league: LeagueDto) => buildLeagueAdminContestCreateFromTemplatePath(league.leagueCode, template.id);
   if (layout === 'compact') {
-    const name = `Create a ${typeName} contest`;
+    const name = displayString('page.contestTypes.createContestNamed', { type: typeName });
     if (leagues.length === 1) {
-      return <LinkButton aria-label={name} data-testid={`${testId}-quick-create`} size="sm" to={pathIn(leagues[0])}>+ Create</LinkButton>;
+      return <LinkButton aria-label={name} data-testid={`${testId}-quick-create`} size="sm" to={pathIn(leagues[0])}>{displayString('page.contestTypes.createContestCreate')}</LinkButton>;
     }
     return (
       <DropdownMenu>
         <DropdownMenuTriggerSlot>
-          <Button aria-label={name} data-testid={`${testId}-quick-create`} size="sm">+ Create</Button>
+          <Button aria-label={name} data-testid={`${testId}-quick-create`} size="sm">{displayString('page.contestTypes.createContestCreate')}</Button>
         </DropdownMenuTriggerSlot>
         <DropdownMenuContent align="end" testId={`${testId}-quick-create-menu`} width="md">
-          <DropdownMenuLabel>{CREATE_IN}</DropdownMenuLabel>
+          <DropdownMenuLabel>{displayString('page.contestTypes.createContestIn')}</DropdownMenuLabel>
           {leagues.map((league) => (
             <DropdownMenuItem asChild key={league.id}>
               <Link data-testid={`${testId}-quick-create-${league.leagueCode}`} to={pathIn(league)}>
@@ -60,13 +59,13 @@ export function CreateContestAction({ layout = 'inline', leagues, template, test
   if (leagues.length === 1) {
     return (
       <LinkButton data-testid={`${testId}-create`} size="sm" to={pathIn(leagues[0])}>
-        Create contest
+        {displayString('page.contestTypes.createContestCreateContest')}
       </LinkButton>
     );
   }
   return (
     <div className="flex flex-wrap items-center gap-2" data-testid={`${testId}-create`}>
-      <Text size="inherit" tone="muted">{CREATE_IN}</Text>
+      <Text size="inherit" tone="muted">{displayString('page.contestTypes.createContestIn')}</Text>
       {leagues.map((league) => (
         <LinkButton
           data-testid={`${testId}-create-${league.leagueCode}`}
