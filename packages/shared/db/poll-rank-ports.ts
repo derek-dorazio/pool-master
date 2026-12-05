@@ -4,6 +4,13 @@
  */
 import type { SeasonSlotPoll } from '../domain';
 
+/** An open or live ranked pick'em contest of a sport league, as the provider switch gate names it (#2567). */
+export interface OpenRankedContest {
+  id: string;
+  name: string;
+  rankedTopN: number;
+}
+
 export interface PollRankReader {
   /**
    * How many teams each league's weekly poll ranks (`ProviderLeague.pollRankCount` of its selected
@@ -13,6 +20,13 @@ export interface PollRankReader {
   findPollRankCounts(sportLeagueIds: readonly string[]): Promise<Map<string, number>>;
   /** How many teams the weekly poll of the Season's league ranks, as `findPollRankCounts`; null when it sends none. */
   findPollRankCountOfSeason(sportLeagueSeasonId: string): Promise<number | null>;
+  /** How many teams a provider league's weekly poll ranks (`ProviderLeague.pollRankCount`); null when it sends none (#2567). */
+  findPollRankCountOfProviderLeague(providerLeagueId: string): Promise<number | null>;
+  /**
+   * The sport league's open and live pick'em contests that count only ranked games (`rankedTopN`
+   * set), each with its top N (#2567): the contests whose later weeks wait on the league's poll.
+   */
+  findOpenRankedContests(sportLeagueId: string): Promise<OpenRankedContest[]>;
   /**
    * The stored polls of the events' Season slots, each team ranked by its row in the slot's
    * event's field: a ranked team not in that field plays no game of the week and is left out. A

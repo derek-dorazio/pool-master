@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import {
+  ContestStatus,
   ParticipantType,
   ProviderCode,
   ProviderSyncFindingKind,
@@ -25,11 +26,12 @@ import type { SportDataProviderLookup } from '../../../packages/core-api/src/mod
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
+import { createPickEmContestRow } from '../../support/ranked-pick-em-contests';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
-import { createTestUser, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements } from '../statement-log';
 
 const NOW = new Date('2026-12-04T12:00:00.000Z');
@@ -38,6 +40,8 @@ const leagueIds: string[] = [];
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
   const prisma = getPrisma();
+  // The ranked pick'em contests' leagues, which have no member, and their contests.
+  await cleanupTestData();
   await prisma.backgroundJob.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await prisma.providerSyncFinding.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
   await prisma.participantProviderMapping.deleteMany({ where: { sportLeagueId: { in: leagueIds } } });
@@ -53,8 +57,9 @@ async function balldontlie() {
 /**
  * A football league synced from BALLDONTLIE's NFL, also mapped to its College Football league:
  * the switch a root admin makes by picking another provider league. Each mapping names the Season.
+ * `from` and `to` turn it round: College Football, whose feed sends a weekly poll, to the NFL's.
  */
-async function footballLeague() {
+async function footballLeague({ from, to }: { from: string; to: string } = { from: 'nfl', to: 'ncaaf' }) {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
   const league = await prisma.sportLeague.create({
@@ -62,9 +67,9 @@ async function footballLeague() {
     select: { id: true, name: true },
   });
   leagueIds.push(league.id);
-  const currentMappingId = await syncLeagueTo(prisma, league.id, 'nfl');
+  const currentMappingId = await syncLeagueTo(prisma, league.id, from);
   const [seasonId] = await syncSeasonsTo(prisma, league.id, currentMappingId, [2026]);
-  const otherProviderLeague = await prisma.providerLeague.findFirstOrThrow({ where: { code: 'ncaaf', provider: { code: ProviderCode.BALLDONTLIE } }, select: { id: true } });
+  const otherProviderLeague = await prisma.providerLeague.findFirstOrThrow({ where: { code: to, provider: { code: ProviderCode.BALLDONTLIE } }, select: { id: true } });
   const { id: nextMappingId } = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId: league.id, providerLeagueId: otherProviderLeague.id }, select: { id: true } });
   await prisma.sportLeagueSeasonProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, sportLeagueProviderMappingId: nextMappingId, providerSeasonId: '2026' } });
   return { ...league, seasonId, currentMappingId, nextMappingId, nextProviderLeagueId: otherProviderLeague.id };
@@ -198,6 +203,24 @@ describe('Provider switch (#2032)', () => {
       { providerValue: 'i-1', status: ProviderSyncFindingStatus.RESOLVED, statusChangedByUserId: null },
       { providerValue: 'w-1', status: ProviderSyncFindingStatus.RESOLVED, statusChangedByUserId: null },
     ]);
+  });
+
+  it('refuses with 409, naming the contest, a switch to a feed that sends no poll while a ranked pick\'em of the league is open, and allows it once that contest is final', async () => {
+    const league = await footballLeague({ from: 'ncaaf', to: 'nfl' });
+    const ranked = await createPickEmContestRow(getPrisma(), { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId, name: 'Top 25 Saturdays', status: ContestStatus.OPEN, rankedTopN: 25 });
+    await createPickEmContestRow(getPrisma(), { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId, name: 'Every Game Saturdays', status: ContestStatus.OPEN, rankedTopN: null });
+    await runRemapJob(league);
+
+    const settings = buildSportLeagueService(getPrisma(), undefined, await providerLookup());
+    const refusal = settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
+    await expect(refusal).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+    await expect(refusal).rejects.toThrow(/Top 25 Saturdays \(top 25\)/);
+    await expect(refusal).rejects.not.toThrow(/Every Game Saturdays/);
+    expect((await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { selectedProviderMappingId: true } })).selectedProviderMappingId).toBe(league.currentMappingId);
+
+    await getPrisma().contest.update({ where: { id: ranked.id }, data: { status: ContestStatus.COMPLETED } });
+    const switched = await settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
+    expect(switched.selectedProviderMapping?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });
 
   it('re-maps nothing of a same-provider switch\'s players or Games, whose ids stay valid, and confirms each admin-confirmed slot game for the new mapping as the same game', async () => {

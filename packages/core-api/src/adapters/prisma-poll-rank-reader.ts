@@ -3,8 +3,8 @@
  * by the slot's event's field rows, and each league's poll size from its selected provider league.
  */
 import type { PrismaClient } from '@prisma/client';
-import type { PollRankReader } from '@poolmaster/shared/db';
-import type { SeasonSlotPoll } from '@poolmaster/shared/domain';
+import type { OpenRankedContest, PollRankReader } from '@poolmaster/shared/db';
+import { ContestStatus, type SeasonSlotPoll } from '@poolmaster/shared/domain';
 
 export class PrismaPollRankReader implements PollRankReader {
   constructor(private readonly prisma: PrismaClient) {}
@@ -27,6 +27,27 @@ export class PrismaPollRankReader implements PollRankReader {
       select: { sportLeague: { select: { selectedProviderMapping: { select: { providerLeague: { select: { pollRankCount: true } } } } } } },
     });
     return season?.sportLeague.selectedProviderMapping?.providerLeague.pollRankCount ?? null;
+  }
+
+  async findPollRankCountOfProviderLeague(providerLeagueId: string): Promise<number | null> {
+    const league = await this.prisma.providerLeague.findUnique({ where: { id: providerLeagueId }, select: { pollRankCount: true } });
+    return league?.pollRankCount ?? null;
+  }
+
+  async findOpenRankedContests(sportLeagueId: string): Promise<OpenRankedContest[]> {
+    const contests = await this.prisma.contest.findMany({
+      where: {
+        status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] },
+        sportLeagueSeason: { sportLeagueId },
+        configuration: { is: { rulesConfiguration: { pickEm: { is: { rankedTopN: { not: null } } } } } },
+      },
+      select: { id: true, name: true, configuration: { select: { rulesConfiguration: { select: { pickEm: { select: { rankedTopN: true } } } } } } },
+      orderBy: { name: 'asc' },
+    });
+    return contests.flatMap((contest) => {
+      const rankedTopN = contest.configuration?.rulesConfiguration.pickEm?.rankedTopN ?? null;
+      return rankedTopN === null ? [] : [{ id: contest.id, name: contest.name, rankedTopN }];
+    });
   }
 
   async findForEvents(sportEventIds: readonly string[]): Promise<SeasonSlotPoll[]> {

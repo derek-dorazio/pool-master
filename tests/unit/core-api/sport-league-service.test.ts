@@ -88,6 +88,7 @@ function buildService(overrides: {
   platformRatingProfiles?: { exists: jest.Mock };
   findings?: { countOpen: jest.Mock; resolveOpenBelowError?: jest.Mock };
   remapRuns?: { findLatestRemapStatus: jest.Mock; findMappedProviderLeagueIds?: jest.Mock };
+  polls?: { findPollRankCountOfProviderLeague?: jest.Mock; findOpenRankedContests?: jest.Mock };
 } = {}) {
   const deps = {
     sports: fakeSportRepo({ findBySport: jest.fn().mockResolvedValue(GOLF), findAll: jest.fn().mockResolvedValue([GOLF, BASKETBALL]), ...overrides.sports }),
@@ -119,6 +120,12 @@ function buildService(overrides: {
     remapRuns: {
       findLatestRemapStatus: overrides.remapRuns?.findLatestRemapStatus ?? jest.fn().mockResolvedValue(BackgroundJobStatus.SUCCEEDED),
       findMappedProviderLeagueIds: overrides.remapRuns?.findMappedProviderLeagueIds ?? jest.fn().mockResolvedValue([]),
+    },
+    // No ranked pick'em is open or live, unless a test says so.
+    polls: {
+      findPollRankCountOfProviderLeague: jest.fn().mockResolvedValue(null),
+      findOpenRankedContests: jest.fn().mockResolvedValue([]),
+      ...overrides.polls,
     },
   };
   return { service: new SportLeagueService(deps), deps };
@@ -385,6 +392,39 @@ describe('SportLeagueService — event sync (ADR 0011)', () => {
       expect(remapRuns.findLatestRemapStatus).toHaveBeenCalledWith('sl-pga', 'pl-pga');
       expect(deps.sportLeagues.update).not.toHaveBeenCalled();
     }
+  });
+
+  it('refuses with 409 PROVIDER_SWITCH_NOT_READY, naming the contests, a switch to a provider league whose poll is missing or smaller than an open or live ranked pick\'em\'s top N, and switches when the poll covers every one', async () => {
+    const synced = { findById: jest.fn().mockResolvedValue(sportLeague({ selectedProviderMapping: { ...SYNCED_TO_PGA, providerLeagueId: 'pl-lpga' } })) };
+    const findOpenRankedContests = jest.fn().mockResolvedValue([
+      { id: 'contest-top-25', name: 'Top 25 Pick\'em', rankedTopN: 25 },
+      { id: 'contest-top-10', name: 'Top 10 Pick\'em', rankedTopN: 10 },
+    ]);
+
+    const noPoll = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced, polls: { findOpenRankedContests } });
+    const noPollRefusal = noPoll.service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' });
+    await expect(noPollRefusal).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+    await expect(noPollRefusal).rejects.toThrow(/Top 25 Pick'em.*Top 10 Pick'em/);
+    expect(noPoll.deps.polls.findPollRankCountOfProviderLeague).toHaveBeenCalledWith('pl-pga');
+    expect(findOpenRankedContests).toHaveBeenCalledWith('sl-pga');
+    expect(noPoll.deps.sportLeagues.update).not.toHaveBeenCalled();
+
+    const smaller = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced, polls: { findOpenRankedContests, findPollRankCountOfProviderLeague: jest.fn().mockResolvedValue(10) } });
+    const smallerRefusal = smaller.service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' });
+    await expect(smallerRefusal).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+    await expect(smallerRefusal).rejects.toThrow(/Top 25 Pick'em/);
+    await expect(smallerRefusal).rejects.not.toThrow(/Top 10 Pick'em/);
+
+    const covers = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced, polls: { findOpenRankedContests, findPollRankCountOfProviderLeague: jest.fn().mockResolvedValue(25) } });
+    await covers.service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' });
+    expect(covers.deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ syncProviderLeagueId: 'pl-pga' }));
+  });
+
+  it('switches to a provider league with no poll when the league has no open or live ranked pick\'em', async () => {
+    const synced = { findById: jest.fn().mockResolvedValue(sportLeague({ selectedProviderMapping: { ...SYNCED_TO_PGA, providerLeagueId: 'pl-lpga' } })) };
+    const { service, deps } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced });
+    await service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' });
+    expect(deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ syncProviderLeagueId: 'pl-pga' }));
   });
 
   it('counts and closes no findings for a first turn-on, a turn-off or the same provider league, which are no switch', async () => {
