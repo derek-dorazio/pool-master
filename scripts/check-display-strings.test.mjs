@@ -108,6 +108,13 @@ describe('check-display-strings (#1956)', () => {
     assert.deepEqual(failures, ['en-US: page.contests.makeYourPicks is used nowhere. Delete it, or use it through displayString.']);
   });
 
+  it('lists an email sentence as email.<template>.<key>, fails one no renderer reads, and passes one a renderer reads', () => {
+    const module = { ...COMPLETE, email: { leagueMemberInvite: { subject: '{{inviter}} invited you to {{league}}', title: 'League invitation' } } };
+    assert.ok(flatKeys(module).includes('email.leagueMemberInvite.subject'));
+    const failures = unusedKeyFailures(module, ["displayString('email.leagueMemberInvite.subject', values, language)"]);
+    assert.deepEqual(failures, ['en-US: email.leagueMemberInvite.title is used nowhere. Delete it, or use it through displayString.']);
+  });
+
   it('passes sport word entries and their roles\' generic words, read by role, and fails a sport entry whose role is not a sport word role', () => {
     const module = {
       ...COMPLETE,

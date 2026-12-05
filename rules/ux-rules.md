@@ -762,8 +762,9 @@ tested is `docs/EMAIL-DELIVERY.md`; this section is what an email looks like and
 10. **Codes in, words out.** A notification puts codes and numbers in a template's data (a
    trophy, a digest event's state), never finished words; the renderer reads the words with
    `enumLabel` and `displayString` in the recipient's language (`EmailRenderContext.language`,
-   their account locale), per §16 *Display Strings*. Sentences of the email itself stay in
-   the renderer for now.
+   their account locale), per §16 *Display Strings*. The email's own sentences are display
+   strings too, under `email.<template>.*` (§16 item 3). The contest emails still type theirs
+   and move in #1962's next email PR; a new or changed sentence goes in the module.
 
 ## 15. Showing More
 
@@ -826,8 +827,11 @@ sends codes and numbers, never these words.
    commissioner or a visitor reads on a page (headings, button text, dialog text, empty and
    loading states, help, How to Play, event page copy) is an entry under `page.<feature>.<key>`
    (`page.contests.makeYourPicks`), shown through `displayString`; `<feature>` is the page's folder
-   under `features/`. The body of every email to a member moves too; the email PR of #1962 settles
-   its key shape, since an email has no folder under `features/`. Placeholders and plurals
+   under `features/`. Every sentence of an email to a member or commissioner (subject, heading,
+   body, button and label) is an entry under `email.<template>.<key>`, `<template>` being its
+   `EmailTemplateKey` in camel case (`email.leagueMemberInvite.subject`), and what every email
+   shares (the footer, "Hi {{name}},", possessives) is under `email.common`; a list is joined with `Intl.ListFormat` in the reader's language. Emails only root
+   admins get (the email test, an event still in draft) are not localized. Placeholders and plurals
    work as for `word.`. Brand strings stay in `brand.ts`. Root admin pages
    (`features/root-admin/**`) are not localized, since only the owner uses them (Derek,
    2026-12-04), and type their English in the page. The `poolmaster/no-inline-page-text` ESLint
