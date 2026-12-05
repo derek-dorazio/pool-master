@@ -26,6 +26,7 @@ import type {
   MatchSideTeam,
   SportEventRoundMatchGameRepository,
   SportEventRoundMatchRepository,
+  SportEventRoundMatchWrite,
   SportEventRepository,
   SportLeagueSeasonRepository,
   SportEventRoundRepository,
@@ -1254,21 +1255,7 @@ export class InMemorySportEvents {
         return { ...side, sportEventParticipantId: team.sportEventParticipantId, teamSetAt };
       });
     };
-    return {
-      findById: async (id) => {
-        const row = this.matchRows.find((match) => match.id === id);
-        return row ? copyMatch(row) : null;
-      },
-      findByGameId: async (gameId) => {
-        const row = this.matchRows.find((match) => match.games.some((game) => game.id === gameId));
-        return row ? copyMatch(row) : null;
-      },
-      findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
-      findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
-      findBySportEvents,
-      findEventSeedGroups: async (sportEventId) => (this.eventSeedGroups.get(sportEventId) ?? []).map(({ id, code }) => ({ id, code })),
-      replaceBracket: async (sportEventId, matches, jobs) => {
-        this.backgroundJobs.push(...(jobs ?? []));
+    const matchRowsOf = (sportEventId: string, matches: readonly SportEventRoundMatchWrite[]) => {
         const roundsByNumber = new Map(this.roundRows.filter((round) => round.sportEventId === sportEventId).map((round) => [round.roundNumber, round]));
         const roundOf = (roundNumber: number) => {
           const round = roundsByNumber.get(roundNumber);
@@ -1276,12 +1263,8 @@ export class InMemorySportEvents {
           return round;
         };
         for (const match of matches) roundOf(match.roundNumber);
-        // As the Prisma adapter does: the event's Games go with its matches, and each match has its sides and its Game 1.
-        const goneGames = new Set(this.gameRows.filter((game) => game.sportEventId === sportEventId).map((game) => game.id));
-        this.gameMappings = this.gameMappings.filter((mapping) => !goneGames.has(mapping.sportEventRoundMatchGameId));
-        this.matchRows = [
-          ...this.matchRows.filter((row) => row.sportEventId !== sportEventId),
-          ...matches.map(({ sides, isNeutralSite, ...match }) => {
+        // As the Prisma adapter does: each match has its sides and its Game 1.
+        return matches.map(({ sides, isNeutralSite, ...match }) => {
             const stored = sides.map((side) => ({ id: `${match.id}-s${String(side.sideNumber)}`, sideNumber: side.sideNumber, sportEventParticipantId: side.sportEventParticipantId, spread: null, outcome: MatchSideOutcome.PENDING, teamSetAt: side.teamSetAt ?? null }));
             const group = match.seedGroupId === null ? undefined : [...this.eventSeedGroups.values()].flat().find((each) => each.id === match.seedGroupId);
             return stamp({
@@ -1299,8 +1282,32 @@ export class InMemorySportEvents {
                 sideResults: sides.map((side, index) => ({ sportEventRoundMatchSideId: stored[index].id, sideNumber: side.sideNumber, score: null, homeAway: side.homeAway, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] })),
               })],
             });
-          }),
-        ];
+          });
+    };
+    return {
+      findById: async (id) => {
+        const row = this.matchRows.find((match) => match.id === id);
+        return row ? copyMatch(row) : null;
+      },
+      findByGameId: async (gameId) => {
+        const row = this.matchRows.find((match) => match.games.some((game) => game.id === gameId));
+        return row ? copyMatch(row) : null;
+      },
+      findMovedToSlots: async (ids) => movedToSlotsOf(this.matchRows, ids),
+      findBySportEvent: async (sportEventId) => findBySportEvents([sportEventId]),
+      findBySportEvents,
+      findEventSeedGroups: async (sportEventId) => (this.eventSeedGroups.get(sportEventId) ?? []).map(({ id, code }) => ({ id, code })),
+      replaceBracket: async (sportEventId, matches, jobs) => {
+        this.backgroundJobs.push(...(jobs ?? []));
+        const added = matchRowsOf(sportEventId, matches);
+        // As the Prisma adapter does: the event's Games go with its matches.
+        const goneGames = new Set(this.gameRows.filter((game) => game.sportEventId === sportEventId).map((game) => game.id));
+        this.gameMappings = this.gameMappings.filter((mapping) => !goneGames.has(mapping.sportEventRoundMatchGameId));
+        this.matchRows = [...this.matchRows.filter((row) => row.sportEventId !== sportEventId), ...added];
+      },
+      addMatches: async (sportEventId, matches, jobs) => {
+        this.backgroundJobs.push(...(jobs ?? []));
+        this.matchRows = [...this.matchRows, ...matchRowsOf(sportEventId, matches)];
       },
       applyStatuses: async (statuses) => {
         for (const { id, status } of statuses) {

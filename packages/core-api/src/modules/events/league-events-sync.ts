@@ -627,7 +627,9 @@ export class LeagueEventsSync {
    * One INFO GAMES_UNPLACED per league, Provider and Season for the games with no code that no
    * slot's window holds and that are dated inside the Season's span (#2012). A game outside the
    * span is not this Season's, so waiving the finding covers one Season's known games, never a
-   * later Season's gap. The finding names the events the games are in.
+   * later Season's gap. The finding names the events the games are in. A run that places every
+   * game of the Season resolves it (#2241): a tournament's first run, before its event has a field,
+   * places no group game on its matchday, and the next run, with the field loaded, places them all.
    */
   private async raiseGamesUnplaced(
     sportLeagueId: string,
@@ -637,7 +639,10 @@ export class LeagueEventsSync {
   ): Promise<void> {
     const outside = new Set(playsOutsideSeason(unplaced, season));
     const inSeason = unplaced.filter((game) => !outside.has(game));
-    if (inSeason.length === 0) return;
+    if (inSeason.length === 0) {
+      await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId, providerValues: [season.providerSeasonId] });
+      return;
+    }
     await this.options.findings.raiseOfSource(providerId, [{
       kind: ProviderSyncFindingKind.GAMES_UNPLACED,
       severity: ProviderSyncFindingSeverity.INFO,

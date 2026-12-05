@@ -162,6 +162,11 @@ export interface SportEventRoundMatchRepository {
    * background jobs it causes (the event's leaderboard rebuild, #1466) and writes them with it.
    */
   replaceBracket(sportEventId: string, matches: readonly SportEventRoundMatchWrite[], jobs?: readonly BackgroundJobRequest[]): Promise<void>;
+  /**
+   * Adds `matches` to the event, each with its two sides and its Game 1, as `replaceBracket` writes
+   * them, all or none, leaving every stored match as it is (#2241). Every round named must exist.
+   */
+  addMatches(sportEventId: string, matches: readonly SportEventRoundMatchWrite[], jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   update(id: string, patch: SportEventRoundMatchPatch, jobs?: readonly BackgroundJobRequest[]): Promise<void>;
   /**
    * Writes each match's status while it is played, all or none. A match that has since been given

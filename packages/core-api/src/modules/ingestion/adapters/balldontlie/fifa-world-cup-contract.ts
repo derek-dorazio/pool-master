@@ -106,6 +106,9 @@ export const WORLD_CUP_MATCHES_ENDPOINT: GamesEndpoint<FifaMatch> = {
   seasonType: { field: 'group', spellings: [{ value: null, seasonType: ProviderSeasonType.POSTSEASON }, { value: undefined, seasonType: ProviderSeasonType.POSTSEASON }] },
   place: 'stage',
   placeField: 'order',
+  // A group match names no place (its group is no season type's spelling): it is kept by its kickoff
+  // in the Season's group matchday windows (#2241).
+  start: 'datetime',
 };
 
 /** `FIFAStanding`, from an edition's group standings: a team's place in its group (10h.3a). */

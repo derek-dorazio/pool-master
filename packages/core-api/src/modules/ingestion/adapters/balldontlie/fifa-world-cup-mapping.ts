@@ -5,9 +5,9 @@
  * PoolMaster's World Cup event is an edition's tournament competition: its group matchdays and its
  * knockout rounds. The vendor's edition is one provider event under its own season id (`2026`),
  * each match placed by `WORLD_CUP_MATCHES_ENDPOINT`'s row, so a knockout match places on the Season
- * slot its stage's place maps to. A group stage match has no place until its matchday is fed, and
- * places on no slot. The bracket is the Season's seats (10h.3a), never the feed's: the feed's
- * sources and teams are a check, by the game linking only to the match its two teams hold.
+ * slot its stage's place maps to. A group stage match names no place (the feed gives no matchday
+ * we can confirm): it is read by its kickoff in the Season's group matchday windows, and the slate
+ * places it in the matchday whose window holds it (#2241).
  *
  * A knockout match level after extra time is settled by a shoot-out, whose scores the vendor
  * gives apart from the match score (`home_score_penalties`); they go on the game for the writer
@@ -18,7 +18,7 @@
  * (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, type ProviderDateSpan, type ProviderSlotPlay, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -26,7 +26,7 @@ import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './comp
 import { WORLD_CUP_MATCHES_ENDPOINT, type FifaMatch, type FifaStanding, type FifaTeam } from './fifa-world-cup-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
-import { gamePlaceOf, slotPlaysOf } from './provider-slot-places';
+import { gamePlaceOf, gameStartOf, slotPlaysOf, startsInSpan } from './provider-slot-places';
 
 /** A field the document leaves optional but without which a row cannot be used. */
 function required<Value>(value: Value | null | undefined, path: string, row: string, field: string): Value {
@@ -53,20 +53,50 @@ export function toWorldCupGamesEvent(sport: Sport, externalId: string, matches: 
     sport,
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
-    providerSlots: slotPlaysOf(matches.flatMap((match, index) => {
-      const place = gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, match);
-      return place === null ? [] : [{ place, start: times[index] }];
-    })),
+    providerSlots: [
+      // A group match names no place (#2241): a play of its own, with its two teams and its id, which
+      // the Season slot whose date window holds it takes, placing the event on its group matchday.
+      // Its teams are always set; one without both would be no game to place.
+      ...matches.flatMap((match, index) => (gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, match) === null && match.home_team && match.away_team
+        ? [unplacedPlayOf(match, new Date(times[index]))] : [])),
+      ...slotPlaysOf(matches.flatMap((match, index) => {
+        const place = gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, match);
+        return place === null ? [] : [{ place, start: times[index] }];
+      })),
+    ].sort((left, right) => left.startsAt.getTime() - right.startsAt.getTime()),
+  };
+}
+
+/** A match with no place as a play: its kick-off, its two teams' feed ids and its id. */
+function unplacedPlayOf(match: FifaMatch, startsAt: Date): ProviderSlotPlay {
+  const path = WORLD_CUP_MATCHES_ENDPOINT.path;
+  return {
+    place: null,
+    startsAt,
+    endsAt: startsAt,
+    teams: [
+      participantFeedId(required(match.home_team?.id, path, matchName(match), 'home team id')),
+      participantFeedId(required(match.away_team?.id, path, matchName(match), 'away team id')),
+    ],
+    gameIds: [String(required(match.id, path, matchName(match), 'id'))],
   };
 }
 
 /**
- * An edition's matches as its one event under the provider's own season id (#2182, 10h.3a); none
- * while no match has a place.
+ * An edition's matches as its one event under the provider's own season id (#2182, 10h.3a): its
+ * placed matches, and its group matches kicking off in the Season's group matchday windows
+ * (`span`, #2241), whose dates the event spans though they place no slot. None while no match is
+ * either; a Season with no window yet reads no group match.
  */
-export function toWorldCupSeasonEvents(sport: Sport, season: number, matches: readonly FifaMatch[]): SportEvent[] {
-  const placed = matches.filter((match) => gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, match) !== null);
-  return placed.length === 0 ? [] : [toWorldCupGamesEvent(sport, String(season), placed)];
+export function toWorldCupSeasonEvents(sport: Sport, season: number, matches: readonly FifaMatch[], span: ProviderDateSpan | null): SportEvent[] {
+  const kept = matches.filter((match) => gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, match) !== null || inWindows(match, span));
+  return kept.length === 0 ? [] : [toWorldCupGamesEvent(sport, String(season), kept)];
+}
+
+/** Whether a match no place names kicks off in the Season's group matchday windows (#2241). */
+function inWindows(match: FifaMatch, span: ProviderDateSpan | null): boolean {
+  const start = gameStartOf(WORLD_CUP_MATCHES_ENDPOINT, match);
+  return span !== null && start !== null && startsInSpan(start, span);
 }
 
 export function toWorldCupTeamParticipant(sport: Sport, team: FifaTeam, path: string): ProviderParticipant {
@@ -105,9 +135,9 @@ export function toWorldCupGameScoreUpdates(matches: readonly FifaMatch[]): GameS
 }
 
 /**
- * Each placed match with both teams decided, with its place (#2341): the schedule sync puts it in
- * the event's round whose Season slot the place maps to, and links it to the match its two teams
- * hold there, so a match the seats do not pair is no match's game (10h.2d). Its slot says neutral
+ * Each match read with both teams decided (#2341, #2241): a knockout match with its place, which
+ * puts it in the event's round whose Season slot the place maps to, and a group match with none,
+ * which the slate places in the matchday whose window holds its kickoff. Its slot says neutral
  * site (#2154), the hosts' included.
  */
 export function toWorldCupScheduledGames(matches: readonly FifaMatch[]): ProviderScheduledGame[] {
@@ -115,10 +145,10 @@ export function toWorldCupScheduledGames(matches: readonly FifaMatch[]): Provide
     const slotPlace = gamePlaceOf(WORLD_CUP_MATCHES_ENDPOINT, match);
     const home = match.home_team?.id;
     const away = match.away_team?.id;
-    if (slotPlace === null || home === undefined || away === undefined) return [];
+    if (home === undefined || away === undefined) return [];
     return [{
       games: [{ providerGameId: String(required(match.id, WORLD_CUP_MATCHES_ENDPOINT.path, 'a match', 'id')), gameNumber: 1 }],
-      slotPlace,
+      ...(slotPlace !== null && { slotPlace }),
       homeTeamExternalId: participantFeedId(home),
       awayTeamExternalId: participantFeedId(away),
       scheduledAt: match.datetime ? new Date(match.datetime) : null,

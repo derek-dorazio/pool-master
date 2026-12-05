@@ -215,6 +215,66 @@ async function codedRound(games: number) {
   return { event, externalId, slate, uncoded, confirmAll };
 }
 
+/**
+ * A synced draft tournament (#2241) as the World Cup's: three group matchday slots the league's
+ * provider mapping places by date window, each Season slot with its window, then a Round of 32 slot
+ * named by place POSTSEASON 2, with four teams on its field. Its group matches name no place.
+ */
+async function windowedTournament() {
+  const prisma = getPrisma();
+  const sport = await prisma.sport.upsert({ where: { sport: Sport.SOCCER }, create: { sport: Sport.SOCCER, ...sportRowKeys(Sport.SOCCER) }, update: {} });
+  const sportLeague = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(sport.sport), sportId: sport.id, name: `Tournament ${randomUUID()}` } });
+  const sportLeagueProviderMappingId = await syncLeagueTo(prisma, sportLeague.id, 'worldcup');
+  const externalId = `worldcup-${randomUUID().slice(0, 6)}`;
+  const event = await createSportEventRow(new PrismaSportEventRepository(getAppPrisma()), {
+    sportLeagueId: sportLeague.id,
+    sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeague.id, 2026),
+    providerRef: { providerId: PROVIDER, externalId },
+    name: 'Windowed Tournament',
+    startDate: WINDOWS[0].startsAt,
+    status: SportEventStatus.DRAFT,
+    autoLifecycleEnabled: true,
+  });
+  const eventSlotIds = await eventRoundSlots(prisma, event.id, [
+    ...[1, 2, 3].map((weekNumber) => ({ slotKind: 'WEEK' as const, weekNumber, key: `WEEK_${String(weekNumber)}` })),
+    { slotKind: 'ROUND_OF_32' as const },
+  ], { isTestData: false });
+  const eventSlots = await prisma.sportEventSlot.findMany({ where: { id: { in: eventSlotIds } }, select: { id: true, seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true } } } });
+  const seasonSlots = eventSlotIds.map((id) => {
+    const found = eventSlots.find((eventSlot) => eventSlot.id === id);
+    if (found === undefined) throw new Error('fixture: an event slot is missing');
+    return found.seasonSlot;
+  });
+  await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(seasonSlots.map((seasonSlot, index) => ({ sportEventId: event.id, seasonSlotId: seasonSlot.id, roundNumber: index + 1, scheduledDate: WINDOWS[0].startsAt })));
+  await prisma.sportLeagueCompetitionSlotProviderMapping.createMany({
+    data: [
+      ...seasonSlots.slice(0, 3).map((seasonSlot) => ({ sportLeagueId: sportLeague.id, sportLeagueCompetitionSlotId: seasonSlot.sportLeagueCompetitionSlotId, sportLeagueProviderMappingId, matchType: 'DATE_WINDOW' as const })),
+      { sportLeagueId: sportLeague.id, sportLeagueCompetitionSlotId: seasonSlots[3].sportLeagueCompetitionSlotId, sportLeagueProviderMappingId, matchType: 'SEASON_PLACE' as const, providerSeasonType: 'POSTSEASON' as const, providerPlace: 2 },
+    ],
+  });
+  for (const [index, window] of WINDOWS.entries()) {
+    // poolmaster-allow-query-in-loop: a test fixture's three matchday windows
+    await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlots[index].id }, data: { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: 'CONFIRMED' } });
+  }
+  const teams = ['Argentina', 'Brazil', 'France', 'Japan'].map((name) => `${externalId}-${name}`);
+  const participants = await prisma.participant.createManyAndReturn({ data: teams.map((name) => ({ sportLeagueId: sportLeague.id, name, participantType: 'TEAM' as const })) });
+  await prisma.participantProviderMapping.createMany({ data: participants.map((participant) => ({ participantId: participant.id, sportLeagueId: sportLeague.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM' as const, externalId: participant.name })) });
+  const rows = await prisma.sportEventParticipant.createManyAndReturn({ data: participants.map((participant) => ({ sportEventId: event.id, participantId: participant.id })) });
+  const rowOf = (name: string) => rows.find((row) => row.participantId === participants.find((participant) => participant.name === `${externalId}-${name}`)?.id)?.id ?? null;
+  const match = (id: string, home: string, away: string, kickoff: string, slotPlace?: ProviderPlace): ProviderScheduledGame => ({
+    games: [{ providerGameId: `${externalId}-${id}`, gameNumber: 1 }], ...(slotPlace !== undefined && { slotPlace }),
+    homeTeamExternalId: `${externalId}-${home}`, awayTeamExternalId: `${externalId}-${away}`, scheduledAt: new Date(kickoff),
+  });
+  return { event, externalId, rowOf, match };
+}
+
+/** The 2026 World Cup's three group matchday windows, as migration 20271219001100 sets them. */
+const WINDOWS = [
+  { startsAt: new Date('2026-06-11T10:00:00Z'), endsAt: new Date('2026-06-18T10:00:00Z') },
+  { startsAt: new Date('2026-06-18T10:00:00Z'), endsAt: new Date('2026-06-24T10:00:00Z') },
+  { startsAt: new Date('2026-06-24T10:00:00Z'), endsAt: new Date('2026-06-28T10:00:00Z') },
+];
+
 describe('Provider game slate (#1728)', () => {
   it('writes a synced draft week\'s games as its matches, then moves a released week\'s kickoff the provider moved', async () => {
     const { event, externalId, field, game } = await syncedWeek();
@@ -766,5 +826,38 @@ describe('Provider game slate (#1728)', () => {
 
       expect(await fieldOf(event.id)).toEqual([1, 2, 3, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
     });
+  });
+});
+
+describe('Provider game slate over a tournament whose group matchdays are placed by window (#2241)', () => {
+  it('writes each group match in the matchday whose window holds its kickoff, a late Pacific kickoff in its own matchday, and a knockout match by its place, then appends the knockout round after release with the group stage untouched', async () => {
+    const { providerGames } = integrationSportEventServices();
+    const { event, externalId, rowOf, match } = await windowedTournament();
+    const groupStage = [
+      match('m1', 'Argentina', 'Brazil', '2026-06-11T19:00:00Z'),
+      // 9 pm Pacific on the last day of matchday 1 is 04:00Z the next day: still matchday 1.
+      match('m2', 'France', 'Japan', '2026-06-18T04:00:00Z'),
+      match('m3', 'Argentina', 'France', '2026-06-19T16:00:00Z'),
+      match('m4', 'Brazil', 'Japan', '2026-06-27T22:00:00Z'),
+    ];
+
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: groupStage });
+    const roundsOf = async () => (await getPrisma().sportEventRoundMatch.findMany({
+      where: { sportEventId: event.id }, include: { sides: true, sportEventRound: { select: { roundNumber: true } } }, orderBy: [{ sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
+    })).map((row) => [row.sportEventRound.roundNumber, row.id, rowSideTeam(row, HOME_SIDE), rowSideTeam(row, AWAY_SIDE)]);
+    const group = await roundsOf();
+    expect(group.map(([roundNumber, , home, away]) => [roundNumber, home, away])).toEqual([
+      [1, rowOf('Argentina'), rowOf('Brazil')], [1, rowOf('France'), rowOf('Japan')],
+      [2, rowOf('Argentina'), rowOf('France')],
+      [3, rowOf('Brazil'), rowOf('Japan')],
+    ]);
+
+    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games: [...groupStage, match('k1', 'Japan', 'Argentina', '2026-06-28T16:00:00Z', post(2))] }))
+      .resolves.toEqual({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 4, matchNumber: 1 }] });
+
+    const after = await roundsOf();
+    expect(after.slice(0, 4)).toEqual(group);
+    expect(after.slice(4).map(([roundNumber, , home, away]) => [roundNumber, home, away])).toEqual([[4, rowOf('Japan'), rowOf('Argentina')]]);
   });
 });
