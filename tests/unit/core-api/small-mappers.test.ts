@@ -279,6 +279,7 @@ describe('billing mappers', () => {
       payer,
       amountCents: 500,
       description: 'More entries',
+      grantReason: 'Charity',
       paidAt: AT,
     });
 
@@ -288,6 +289,7 @@ describe('billing mappers', () => {
     ]);
 
     expect(dto.payments.map((line) => line.payer)).toEqual([{ id: 'u1', name: 'Ada Lovelace' }, null]);
+    expect(dto.payments.map((line) => line.grantReason)).toEqual(['Charity', 'Charity']);
     expect(dto.payments[0].paidAt).toBe(ISO);
   });
 

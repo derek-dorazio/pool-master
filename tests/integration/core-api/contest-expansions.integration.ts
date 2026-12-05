@@ -137,6 +137,7 @@ describe('PrismaContestExpansionRepository (#987)', () => {
     kind: LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF,
     amountCents,
     describe: (expandedTo) => `${expandedTo ?? 'none'} to ${entriesPerContest}`,
+    grantReason: null,
   });
 
   it('reads a contest with no expansion and no entries as such', async () => {

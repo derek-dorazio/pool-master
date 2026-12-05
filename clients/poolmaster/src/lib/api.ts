@@ -4,7 +4,8 @@ import { client } from '@poolmaster/shared/generated/hey-api/client.gen';
 import { poolMasterConfig } from './config';
 import { readCookie } from './cookies';
 import { isErrorEnvelope } from './errors';
-import { createCorrelationId, getOrCreateClientTraceId } from './logger';
+import { getOrCreateClientTraceId } from './logger';
+import { createCorrelationId } from './logger/client-trace-id';
 
 const AUTH_REFRESHABLE_ERROR_CODES = new Set([
   'AUTH_SESSION_REQUIRED',

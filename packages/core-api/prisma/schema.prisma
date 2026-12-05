@@ -1113,7 +1113,7 @@ model LeaguePayment {
   /// Why a root admin gave the expansion free: set on a grant (CONTEST_EXPANSION_GRANT) and on
   /// nothing else (database check). Older grants, written before #1080, hold none and carry the
   /// reason in their description.
-  /// Source: USER (root admin, the grant's reason). Write: ONCE.
+  /// Source: ADMIN (the root admin's reason, given with the grant). Write: ONCE.
   grantReason String?                @map("grant_reason")
   /// Source: SYSTEM. Write: ONCE.
   paidAt      DateTime                @default(now()) @map("paid_at") @db.Timestamptz
