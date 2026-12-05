@@ -15,7 +15,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository } from '@poolmaster/shared/db';
-import { LeaguePlan, PlanCap, type League, type User, formatPersonName } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, LeaguePlan, PlanCap, type League, type User, formatPersonName } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
   emailRecipientOf,
@@ -40,7 +40,7 @@ export interface PlanPreviewNoticeDeps extends LeagueMemberDeps {
   plans: Pick<LeaguePlanService, 'moveEndedToFree'>;
   /** The reminder says what Free allows. */
   planEntitlements: Pick<PlanEntitlementsService, 'forPlan'>;
-  email: Pick<EmailService, 'send' | 'leaguesRecordedAbout'>;
+  email: Pick<EmailService, 'send' | 'leaguesToldAbout'>;
   /** Reminders go at the overnight hour every scheduled league email uses. */
   readConfig: () => Pick<EmailConfig, 'weeklyDigestHour'>;
   appBaseUrl: string;
@@ -58,10 +58,6 @@ function reminderFor(daysLeft: number): PlanPreviewReminderDays | null {
   return [...PLAN_PREVIEW_REMINDER_DAYS].reverse().find((days) => days >= daysLeft) ?? null;
 }
 
-/** The reminder's outbox subject, less the league: one per renewal date and reminder. */
-function reminderAbout(renewsAt: Date, days: PlanPreviewReminderDays): string {
-  return `${renewsAt.toISOString()}:${String(days)}`;
-}
 
 export class PlanPreviewNotices implements DueNotifications {
   constructor(private readonly deps: PlanPreviewNoticeDeps) {}
@@ -82,18 +78,18 @@ export class PlanPreviewNotices implements DueNotifications {
       .flatMap((league) => {
         const daysLeft = daysBetween(today, easternDateOf(league.planRenewsAt));
         const days = reminderFor(daysLeft);
-        return days === null ? [] : [{ league, days, daysLeft, about: reminderAbout(league.planRenewsAt, days) }];
+        return days === null ? [] : [{ league, days, daysLeft }];
       });
     if (due.length === 0) return;
     // Every reminder's told check, and the commissioners of every league still to be told, are
     // read once for the sweep, not once per league (#1336).
-    const told = await this.deps.email.leaguesRecordedAbout('LEAGUE_PLAN_PREVIEW_ENDING', [...new Set(due.map(({ about }) => about))]);
-    const untold = due.filter(({ league, about }) => !told.get(about)?.has(league.id));
+    const told = await this.deps.email.leaguesToldAbout('LEAGUE_PLAN_PREVIEW_ENDING', due.map(({ league, days }) => ({ kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, renewsAt: league.planRenewsAt, reminderDays: days })));
+    const untold = due.filter(({ league }, index) => !told[index].has(league.id));
     if (untold.length === 0) return;
     const commissioners = await activeCommissionersByLeague(this.deps, untold.map(({ league }) => league.id));
-    for (const { league, days, daysLeft, about } of untold) {
+    for (const { league, days, daysLeft } of untold) {
       try {
-        await this.send(league, daysLeft, about, commissioners.get(league.id) ?? []);
+        await this.send(league, daysLeft, days, commissioners.get(league.id) ?? []);
       } catch (error) {
         this.deps.logger?.error({
           action: 'email.planPreviewEnding.failed',
@@ -103,14 +99,13 @@ export class PlanPreviewNotices implements DueNotifications {
     }
   }
 
-  private async send(league: League, daysLeft: number, noticeAbout: string, commissioners: readonly User[]): Promise<void> {
+  private async send(league: League, daysLeft: number, days: PlanPreviewReminderDays, commissioners: readonly User[]): Promise<void> {
     const free = this.deps.planEntitlements.forPlan(LeaguePlan.FREE).caps;
     const planUrl = buildLeaguePlanUrl(this.deps.appBaseUrl, league.leagueCode);
     for (const user of commissioners) {
       await this.deps.email.send('LEAGUE_PLAN_PREVIEW_ENDING', {
         to: emailRecipientOf(user),
-        about: `${noticeAbout}:${league.id}`,
-        noticeAbout,
+        about: { kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, leagueId: league.id, renewsAt: league.planRenewsAt, reminderDays: days },
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
         data: {
           userName: formatPersonName(user),

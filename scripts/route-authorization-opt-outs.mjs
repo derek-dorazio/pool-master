@@ -94,14 +94,6 @@ export const ROUTE_AUTHORIZATION_OPT_OUTS = [
     route,
     reason: 'Actor in the signature: UserService receives the session actor and requires self or root admin (requireReadableUser / requireWritableUser).',
   })),
-  {
-    route: 'POST /api/v1/users/:userId/reset-password',
-    reason: 'Actor in the signature: UserService.resetPassword requires root admin (requireRootAdmin).',
-  },
-  {
-    route: 'POST /api/v1/users/:userId/root-admin',
-    reason: 'Actor in the signature: UserService.setRootAdmin requires root admin (requireRootAdmin).',
-  },
   ...[
     'POST /api/v1/users/:userId/disable',
     'POST /api/v1/users/:userId/enable',
@@ -109,10 +101,6 @@ export const ROUTE_AUTHORIZATION_OPT_OUTS = [
     route,
     reason: 'Actor in the signature: UserService receives the session actor and requires the caller\'s own account (requireOwnAccount, #2415).',
   })),
-  {
-    route: 'PUT /api/v1/users/:userId/status',
-    reason: 'Actor in the signature: UserService.setStatus requires root admin (requireRootAdmin, #2415).',
-  },
 
   // --- Global objects (docs/DOMAIN-OPERATIONS.md A11): reads are `authenticated` ---
   // The writes beside them are root-admin and declare `onRequest: requireRootAdmin`.

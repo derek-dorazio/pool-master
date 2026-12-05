@@ -12,16 +12,27 @@ import type {
   EmailSendSummary,
   SentEmailContent,
 } from '@poolmaster/shared/db';
+import { randomUUID } from 'node:crypto';
 import {
-  ADMIN_COPY_KEY_MARKER,
   DELIVERY_OUTCOME_FROM,
+  EmailSubjectKind,
   EmailMessageStatus,
   EmailTemplateKey,
   type DeliveryOutcomeStatus,
   type EmailMessage,
-  ContestEventChangeKind,
+  type EmailLeagueSubjectQuery,
   type EmailSkipReason,
+  type EmailSubject,
+  emailRecipientKey,
 } from '@poolmaster/shared/domain';
+import {
+  findEmailsBySubject,
+  findSubjectsTold,
+  writeEmailSubjects,
+  type EmailSubjectMatch,
+  type EmailSubjectWrite,
+  type TypedEmailSubjectKind,
+} from './prisma-email-subjects';
 
 const CLEARED_CONTENT = { subject: null, textBody: null, htmlBody: null, listUnsubscribeUrl: null };
 
@@ -40,7 +51,7 @@ const SENT_STATUSES = [
 const ALL_TEMPLATE_KEYS = Object.values(EmailTemplateKey);
 
 /** Not a root admin's copy of a send (#1870): copies are not sends. */
-const NOT_ADMIN_COPY = { idempotencyKey: { not: { contains: ADMIN_COPY_KEY_MARKER } } } as const;
+const NOT_ADMIN_COPY = { adminCopyOfEmailMessageId: null } as const;
 
 /** A sent row whose content is still kept: subject and both bodies. */
 const KEEPS_CONTENT = { subject: { not: null }, textBody: { not: null }, htmlBody: { not: null } } as const;
@@ -54,13 +65,12 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
   }
 
   async record(input: EmailMessageRecord): Promise<EmailMessageRecordResult> {
-    // ON CONFLICT DO NOTHING: a key already recorded writes nothing, and raises nothing that
-    // would abort a surrounding transaction.
-    const { count } = await this.prisma.emailMessage.createMany({ data: toCreateData(input), skipDuplicates: true });
-    const row = await this.prisma.emailMessage.findUniqueOrThrow({
-      where: { idempotencyKey: input.idempotencyKey },
-    });
-    return { message: toEmailMessage(row), created: count === 1 };
+    // The write answers the whole row, so the email recorded is not read again (#2418).
+    const [recorded] = await this.prisma.$transaction((tx) => recordIn(tx, [input], {
+      write: (data) => tx.emailMessage.createManyAndReturn({ data }),
+      read: (ids) => tx.emailMessage.findMany({ where: { id: { in: ids } } }),
+    }));
+    return { message: toEmailMessage(recorded.row), created: recorded.created };
   }
 
   async recordMany(inputs: readonly EmailMessageRecord[]): Promise<EmailMessageRecordState[]> {
@@ -185,54 +195,60 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     return count;
   }
 
-  async existsForContest(query: { contestId: string; templateKey: EmailTemplateKey; noticeAbout: string }): Promise<boolean> {
-    const row = await this.prisma.emailMessage.findFirst({
-      where: { contestId: query.contestId, templateKey: query.templateKey, noticeAbout: query.noticeAbout },
-      select: { id: true },
-    });
-    return row !== null;
-  }
-
-  async findEventsToldOfChangeSince(query: { sportEventIds: readonly string[]; eventChangeKind: ContestEventChangeKind; since: Date }): Promise<Set<string>> {
-    const rows = await this.prisma.emailMessage.findMany({
-      where: { sportEventId: { in: [...query.sportEventIds] }, eventChangeKind: query.eventChangeKind, createdAt: { gte: query.since } },
+  async findEventsToldOfMoveSince(query: { sportEventIds: readonly string[]; since: Date }): Promise<Set<string>> {
+    if (query.sportEventIds.length === 0) return new Set();
+    const rows = await this.prisma.emailSubjectContestEventRescheduled.findMany({
+      where: { sportEventId: { in: [...query.sportEventIds] }, createdAt: { gte: query.since } },
       distinct: ['sportEventId'],
       select: { sportEventId: true },
     });
-    return new Set(rows.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])));
+    return new Set(rows.map((row) => row.sportEventId));
   }
 
   async findLastToldStarts(sportEventIds: readonly string[]): Promise<Map<string, Date>> {
     if (sportEventIds.length === 0) return new Map();
     // Grouped in the database by event and told start, so a move told to many members is one row,
     // not one per member and contest; each event keeps the start of its latest group.
-    const groups = await this.prisma.emailMessage.groupBy({
-      by: ['sportEventId', 'eventStartsAt'],
-      where: { sportEventId: { in: [...sportEventIds] }, eventChangeKind: ContestEventChangeKind.RESCHEDULED, eventStartsAt: { not: null } },
+    const groups = await this.prisma.emailSubjectContestEventRescheduled.groupBy({
+      by: ['sportEventId', 'startsAt'],
+      where: { sportEventId: { in: [...sportEventIds] } },
       _max: { createdAt: true },
     });
     const latest = new Map<string, { startsAt: Date; toldAt: Date }>();
     for (const group of groups) {
       const toldAt = group._max.createdAt;
-      if (group.sportEventId === null || group.eventStartsAt === null || toldAt === null) continue;
+      if (toldAt === null) continue;
       const kept = latest.get(group.sportEventId);
-      if (kept === undefined || toldAt > kept.toldAt) latest.set(group.sportEventId, { startsAt: group.eventStartsAt, toldAt });
+      if (kept === undefined || toldAt > kept.toldAt) latest.set(group.sportEventId, { startsAt: group.startsAt, toldAt });
     }
     return new Map([...latest].map(([sportEventId, { startsAt }]) => [sportEventId, startsAt]));
   }
 
-  async findLeagueIdsByNotice(query: { templateKey: EmailTemplateKey; noticeAbouts: readonly string[] }): Promise<Map<string, Set<string>>> {
-    const recorded = new Map(query.noticeAbouts.map((about) => [about, new Set<string>()]));
-    if (recorded.size === 0) return recorded;
-    const rows = await this.prisma.emailMessage.findMany({
-      where: { templateKey: query.templateKey, noticeAbout: { in: [...recorded.keys()] }, leagueId: { not: null } },
-      distinct: ['noticeAbout', 'leagueId'],
-      select: { noticeAbout: true, leagueId: true },
-    });
-    for (const row of rows) {
-      if (row.noticeAbout !== null && row.leagueId !== null) recorded.get(row.noticeAbout)?.add(row.leagueId);
+  async findTold(query: { templateKey: EmailTemplateKey; abouts: readonly EmailSubject[] }): Promise<boolean[]> {
+    const told = new Set((await this.subjectsTold(query.templateKey, query.abouts)).map(aboutKey));
+    return query.abouts.map((about) => told.has(aboutKey(about)));
+  }
+
+  async findLeaguesTold(query: { templateKey: EmailTemplateKey; abouts: readonly EmailLeagueSubjectQuery[] }): Promise<Set<string>[]> {
+    const leagues = new Map<string, Set<string>>();
+    for (const about of await this.subjectsTold(query.templateKey, query.abouts)) {
+      if (!('leagueId' in about)) continue;
+      const { leagueId, ...withoutLeague } = about;
+      const key = aboutKey(withoutLeague);
+      leagues.set(key, (leagues.get(key) ?? new Set()).add(leagueId));
     }
-    return recorded;
+    return query.abouts.map((about) => new Set(leagues.get(aboutKey(about))));
+  }
+
+  /** The subjects told among `abouts`, one read a subject kind. */
+  private async subjectsTold(templateKey: EmailTemplateKey, abouts: readonly EmailSubjectMatch[]): Promise<EmailSubject[]> {
+    const byKind = new Map<TypedEmailSubjectKind, EmailSubjectMatch[]>();
+    for (const about of abouts) {
+      if (about.kind === EmailSubjectKind.NONE) continue;
+      byKind.set(about.kind, [...byKind.get(about.kind) ?? [], about]);
+    }
+    const told = await Promise.all([...byKind].map(([kind, matches]) => findSubjectsTold(this.prisma, kind, templateKey, matches)));
+    return told.flat();
   }
 
   async summarizeSentSince(since: Date): Promise<EmailSendSummary[]> {
@@ -304,37 +320,107 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
 
 /**
  * `recordMany` on any client, so a caller can record its emails in its own transaction with the
- * rows they are about (#1357).
+ * rows they are about (#1357). An email with a typed subject (#2418) is written with its subject
+ * in that subject's table, whose unique key refuses a repeat: a repeat's row is removed again in
+ * the same transaction, and the email recorded before answers for it.
  */
 export async function recordEmailMessages(
   db: PrismaClient | Prisma.TransactionClient,
   inputs: readonly EmailMessageRecord[],
 ): Promise<EmailMessageRecordState[]> {
   if (inputs.length === 0) return [];
-  const state = { id: true, idempotencyKey: true, status: true, skipReason: true } as const;
-  // One write answering the rows it wrote, ids and status only (in a transaction of its own, or the caller's).
-  const written = await db.emailMessage.createManyAndReturn({
-    data: inputs.map(toCreateData),
-    skipDuplicates: true,
-    select: state,
+  const states = (tx: Prisma.TransactionClient) => recordIn(tx, inputs, {
+    write: (data) => tx.emailMessage.createManyAndReturn({ data, select: STATE }),
+    read: (ids) => tx.emailMessage.findMany({ where: { id: { in: ids } }, select: STATE }),
   });
-  const writtenKeys = new Set(written.map((row) => row.idempotencyKey));
-  const already = inputs.map((input) => input.idempotencyKey).filter((key) => !writtenKeys.has(key));
-  // Only the emails recorded before are read, and only where they stand.
-  const stored = already.length === 0 ? [] : await db.emailMessage.findMany({
-    where: { idempotencyKey: { in: [...new Set(already)] } },
-    select: state,
+  const recorded = await ('$transaction' in db ? db.$transaction(states) : states(db));
+  return recorded.map(({ id, status, skipReason, created }) => ({ id, status, skipReason, created }));
+}
+
+const STATE = { id: true, status: true, skipReason: true } as const;
+type StateRow = Prisma.EmailMessageGetPayload<{ select: typeof STATE }>;
+
+/**
+ * How a record answers its emails: a batch only their ids and status (`STATE`), one email its
+ * whole row. `write` writes the rows given, `read` reads the earlier emails repeats repeat.
+ */
+interface RecordRows<Row extends StateRow> {
+  write(data: Prisma.EmailMessageCreateManyInput[]): Promise<Row[]>;
+  read(ids: string[]): Promise<Row[]>;
+}
+
+async function recordIn<Row extends StateRow>(
+  db: Prisma.TransactionClient,
+  inputs: readonly EmailMessageRecord[],
+  rows: RecordRows<Row>,
+): Promise<(EmailMessageRecordState & { row: Row })[]> {
+  const ids = inputs.map(() => randomUUID());
+  // One write answering the rows it wrote.
+  const written = await rows.write(inputs.map((input, index) => toCreateData(input, ids[index])));
+  const writtenIds = new Set(written.map((row) => row.id));
+
+  // Each typed subject in its table, one statement a kind: a repeat writes no subject, so its row goes again.
+  const typed = new Map<TypedEmailSubjectKind, EmailSubjectWrite[]>();
+  inputs.forEach((input, index) => {
+    if (input.about.kind === EmailSubjectKind.NONE || !writtenIds.has(ids[index])) return;
+    typed.set(input.about.kind, [...typed.get(input.about.kind) ?? [], subjectWrite(input, ids[index])]);
   });
-  const byKey = new Map([...stored, ...written].map((row) => [row.idempotencyKey, row]));
-  const answered = new Set<string>();
-  return inputs.map((input) => {
-    const row = byKey.get(input.idempotencyKey);
-    if (!row) throw new Error(`Email ${input.idempotencyKey} was neither written nor found`);
-    // A key the batch names twice was written by its first mention only.
-    const created = writtenKeys.has(row.idempotencyKey) && !answered.has(row.idempotencyKey);
-    answered.add(row.idempotencyKey);
-    return { id: row.id, status: row.status, skipReason: row.skipReason ?? undefined, created };
+  const repeats = new Map<TypedEmailSubjectKind, EmailSubjectWrite[]>();
+  for (const [kind, rows] of typed) {
+    const subjectWritten = await writeEmailSubjects(db, kind, rows);
+    const refused = rows.filter((row) => !subjectWritten.has(row.emailMessageId));
+    if (refused.length > 0) repeats.set(kind, refused);
+  }
+  const removed = [...repeats.values()].flat().map((row) => row.emailMessageId);
+  if (removed.length > 0) {
+    await db.emailMessage.deleteMany({ where: { id: { in: removed } } });
+    for (const id of removed) writtenIds.delete(id);
+  }
+
+  // The email each repeat repeats, by its subject.
+  const repeatOf = new Map<string, string>();
+  for (const [kind, rows] of repeats) {
+    const found = await findEmailsBySubject(db, kind, rows);
+    const byKey = new Map(found.filter((row) => !removed.includes(row.emailMessageId)).map((row) => [subjectMatchKey(row), row.emailMessageId]));
+    for (const row of rows) {
+      const earlier = byKey.get(subjectMatchKey(row));
+      if (earlier !== undefined) repeatOf.set(row.emailMessageId, earlier);
+    }
+  }
+  const earlierIds = [...new Set(repeatOf.values())].filter((id) => !writtenIds.has(id));
+  const stored = earlierIds.length === 0 ? [] : await rows.read(earlierIds);
+  const byId = new Map([...stored, ...written].map((row) => [row.id, row]));
+  return ids.map((id) => {
+    if (writtenIds.has(id)) {
+      const row = byId.get(id);
+      if (!row) throw new Error(`Email ${id} was written but not answered`);
+      return { id, status: row.status, skipReason: row.skipReason ?? undefined, created: true, row };
+    }
+    const earlier = byId.get(repeatOf.get(id) ?? '');
+    if (!earlier) throw new Error(`Email ${id} was neither written nor found`);
+    return { id: earlier.id, status: earlier.status, skipReason: earlier.skipReason ?? undefined, created: false, row: earlier };
   });
+}
+
+function subjectWrite(input: EmailMessageRecord, emailMessageId: string): EmailSubjectWrite {
+  return { emailMessageId, templateKey: input.templateKey, recipientKey: recipientKeyOf(input), about: input.about };
+}
+
+function recipientKeyOf(input: EmailMessageRecord): string {
+  return emailRecipientKey({ userId: input.recipientUserId, email: input.recipientEmail });
+}
+
+/** A repeat and the email it repeats compared in memory: a map key only, never stored or parsed. */
+function subjectMatchKey(row: Omit<EmailSubjectWrite, 'emailMessageId'>): string {
+  return JSON.stringify([row.templateKey, row.recipientKey, aboutKey(row.about)]);
+}
+
+/**
+ * A subject compared in memory, its fields in one order whatever order they were written in: a
+ * map key only, never stored or parsed.
+ */
+function aboutKey(about: EmailSubjectMatch): string {
+  return JSON.stringify(Object.entries(about).sort(([left], [right]) => left.localeCompare(right)));
 }
 
 function toEmailMessage(row: EmailMessageRow): EmailMessage {
@@ -349,11 +435,9 @@ function toEmailMessage(row: EmailMessageRow): EmailMessage {
     contestId: row.contestId ?? undefined,
     entryId: row.entryId ?? undefined,
     invitationId: row.invitationId ?? undefined,
-    sportEventId: row.sportEventId ?? undefined,
-    eventChangeKind: row.eventChangeKind ?? undefined,
-    eventStartsAt: row.eventStartsAt ?? undefined,
-    idempotencyKey: row.idempotencyKey,
-    noticeAbout: row.noticeAbout ?? undefined,
+    subjectKind: row.subjectKind,
+    recipientKey: row.recipientKey,
+    adminCopyOfEmailMessageId: row.adminCopyOfEmailMessageId ?? undefined,
     fromName: row.fromName,
     fromAddress: row.fromAddress,
     subject: row.subject ?? undefined,
@@ -371,20 +455,19 @@ function toEmailMessage(row: EmailMessageRow): EmailMessage {
 }
 
 /** An email's outbox row as written: its content only when it is queued. */
-function toCreateData(input: EmailMessageRecord): Prisma.EmailMessageCreateManyInput {
+function toCreateData(input: EmailMessageRecord, id: string): Prisma.EmailMessageCreateManyInput {
   const base = {
+    id,
     templateKey: input.templateKey,
+    subjectKind: input.about.kind,
+    recipientKey: recipientKeyOf(input),
+    adminCopyOfEmailMessageId: input.adminCopyOfEmailMessageId,
     recipientUserId: input.recipientUserId,
     recipientEmail: input.recipientEmail,
     leagueId: input.leagueId,
     contestId: input.contestId,
     entryId: input.entryId,
     invitationId: input.invitationId,
-    sportEventId: input.sportEventId,
-    eventChangeKind: input.eventChangeKind,
-    eventStartsAt: input.eventStartsAt,
-    idempotencyKey: input.idempotencyKey,
-    noticeAbout: input.noticeAbout,
     fromName: input.fromName,
     fromAddress: input.fromAddress,
     status: input.status,

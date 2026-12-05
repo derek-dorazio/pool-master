@@ -115,6 +115,7 @@ describe('rankRecords', () => {
       slotDefinitionIds: ['masters'],
       name: 'Masters Tiered',
       templateName: 'Tiered majors pool',
+      sportLeagueId: 'pga',
       sportLeagueName: 'PGA Tour',
       contestType: ContestType.TIERED,
       plates: plates.map(([year, contestId, winnerSquadIds]) => {

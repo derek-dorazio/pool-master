@@ -21,6 +21,7 @@ import type {
 import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
+  EmailSubjectKind,
   assertNever,
   formatPersonName,
   InvitationStatus,
@@ -49,7 +50,6 @@ import {
   acceptRefusalOf,
   daysAfter,
   freshInviteTerms,
-  inviteEmailAbout,
   inviteEmailRefusal,
   InvitationRefusal,
   newInviteCode,
@@ -277,7 +277,7 @@ export class InvitationService {
   private inviteEmail(input: LeagueInvitationEmail): EmailSendInput<'LEAGUE_MEMBER_INVITE'> {
     return {
       to: { email: input.email },
-      about: inviteEmailAbout({ id: input.invitationId, inviteCode: input.inviteCode }),
+      about: { kind: EmailSubjectKind.LEAGUE_INVITATION_CODE, leagueInvitationId: input.invitationId, inviteCode: input.inviteCode },
       league: input.league,
       refs: { invitationId: input.invitationId },
       data: {
@@ -632,7 +632,7 @@ export class InvitationService {
     try {
       await this.deps.email.send(templateKey, {
         to: recipient.to,
-        about: input.invitationId,
+        about: { kind: EmailSubjectKind.LEAGUE_INVITATION, leagueInvitationId: input.invitationId },
         league: input.league,
         refs: { invitationId: input.invitationId },
         data: {

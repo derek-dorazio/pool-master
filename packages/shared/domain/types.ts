@@ -11,7 +11,7 @@ import type {
   AuthProvider,
   UserStatus,
   ContestEntryStatus,
-  ContestEventChangeKind,
+  EmailSubjectKind,
   ContestStatus,
   CupCoverage,
   CupName,
@@ -176,15 +176,12 @@ export interface EmailMessage extends DomainEntity {
   contestId?: string;
   entryId?: string;
   invitationId?: string;
-  /** A CONTEST_EVENT_CHANGED email's event and what happened to it (#1735); unset on any other. */
-  sportEventId?: string;
-  eventChangeKind?: ContestEventChangeKind;
-  /** A RESCHEDULED email's told start: the start members were told the event moved to. */
-  eventStartsAt?: Date;
-  /** Template, what the email is about, and the recipient: one email per key, ever. */
-  idempotencyKey: string;
-  /** The subject a sweep asks "already told?" about (#1169); unset on an email no sweep checks for. */
-  noticeAbout?: string;
+  /** What it is about (#2418): its kind's own table holds the typed subject. */
+  subjectKind: EmailSubjectKind;
+  /** Who it is to, as a subject's unique key compares recipients (`emailRecipientKey`). */
+  recipientKey: string;
+  /** The email a root admin's copy repeats (#1870); unset on every other email. */
+  adminCopyOfEmailMessageId?: string;
   fromName: string;
   fromAddress: string;
   /** Absent on a skipped email and once the bodies are cleared. */

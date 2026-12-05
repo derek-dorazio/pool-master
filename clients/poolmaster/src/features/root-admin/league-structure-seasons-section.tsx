@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { Button, DataGrid, DetailEditModal, FactList, SectionCard, StatusBadge, Text, type Fact } from '@/features/shared/ui';
 import type { SportLeagueSeasonDto } from '@/lib/api';
 import { seasonCompetitionsOf, seasonSlotRowsOf, seasonMappingText, type SeasonSlotRow } from './league-structure-rows';
+import { SeasonProviderIdForm } from './season-provider-id-form';
 import { SeasonSlotDialog } from './season-slot-dialog';
 import { SeasonSlotGamesDialog } from './season-slot-games-dialog';
 import { SeasonSlotSeedsDialog } from './season-slot-seeds-dialog';
@@ -51,9 +52,10 @@ function NeedsDatesBadge({ count }: { count: number }) {
 
 /**
  * The Structure tab's Seasons section (#2003): the league's Seasons, latest first, added by
- * migration, with the league's time zone above them; ⤢ opens one to read.
+ * migration or the Add next Season form, with the league's time zone above them; ⤢ opens one to
+ * read, and to enter its id at another provider league that has none (#2596).
  */
-export function LeagueStructureSeasonsSection({ seasons, timeZone }: { seasons: readonly SportLeagueSeasonDto[]; timeZone: string }) {
+export function LeagueStructureSeasonsSection({ seasons, sportLeagueId, timeZone }: { seasons: readonly SportLeagueSeasonDto[]; sportLeagueId: string; timeZone: string }) {
   const [openSeasonId, setOpenSeasonId] = useState<string | null>(null);
   const openSeason = seasons.find((season) => season.id === openSeasonId);
 
@@ -71,13 +73,13 @@ export function LeagueStructureSeasonsSection({ seasons, timeZone }: { seasons: 
         tableTestId="root-admin-league-structure-seasons-table"
         urlKey="seasons"
       />
-      {openSeason ? <SeasonDialog onClose={() => setOpenSeasonId(null)} season={openSeason} /> : null}
+      {openSeason ? <SeasonDialog onClose={() => setOpenSeasonId(null)} season={openSeason} sportLeagueId={sportLeagueId} /> : null}
     </SectionCard>
   );
 }
 
-/** A Season to read, with no Edit: migrations own these rows. */
-function SeasonDialog({ onClose, season }: { onClose: () => void; season: SportLeagueSeasonDto }) {
+/** A Season to read, with no Edit: its facts are written once; an id at another provider league can be added. */
+function SeasonDialog({ onClose, season, sportLeagueId }: { onClose: () => void; season: SportLeagueSeasonDto; sportLeagueId: string }) {
   const facts: Fact[] = [
     { id: 'name', label: 'Season', value: season.name },
     { id: 'championshipYear', label: 'Championship year', value: String(season.championshipYear) },
@@ -96,6 +98,7 @@ function SeasonDialog({ onClose, season }: { onClose: () => void; season: SportL
       open
       testId="root-admin-league-structure-season"
       title={season.name}
+      viewContent={<SeasonProviderIdForm season={season} sportLeagueId={sportLeagueId} />}
     />
   );
 }

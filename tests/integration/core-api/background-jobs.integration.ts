@@ -32,6 +32,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
+import { recordStatements } from '../statement-log';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -85,6 +86,20 @@ describe('background job table (#1440)', () => {
     expect([...ran].sort()).toEqual([...eventIds].sort());
     const rows = await getPrisma().backgroundJob.findMany();
     expect(rows.every((row) => row.status === BackgroundJobStatus.SUCCEEDED && row.attempts === 1 && row.completedAt !== null)).toBe(true);
+  });
+
+  it('finds nothing due on an idle poll in one read with no transaction, and claims a due job once there is one (#1446)', async () => {
+    const jobs = repository();
+    const now = soonAfterQueued();
+
+    const idle = await recordStatements(() => jobs.claimDue({ now, limit: 2, leaseUntil: new Date(now.getTime() + 5 * MINUTE) }));
+
+    expect(idle.result).toEqual([]);
+    expect(idle.statements.map((statement) => statement.sql.trim().split(/\s+/)[0])).toEqual(['SELECT']);
+
+    await jobs.enqueue({ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('idle-then-due'), start: TEST_JOB_START });
+    const due = await jobs.claimDue({ now: soonAfterQueued(), limit: 2, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
+    expect(due).toEqual([expect.objectContaining({ status: BackgroundJobStatus.RUNNING, attempts: 1 })]);
   });
 
   it('claims a running job again only once its lease has ended, counting one more attempt', async () => {

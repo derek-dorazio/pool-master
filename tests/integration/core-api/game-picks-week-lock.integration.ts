@@ -208,3 +208,76 @@ describe('a week of game picks judged under the entry\'s lock (#1268)', () => {
     await expect(stored()).resolves.toEqual({ status: ContestEntryStatus.SUBMITTED, pickedCount: 3 });
   });
 });
+
+/**
+ * An OPEN survivor pool over two weeks next month, one entry with the same team picked in both,
+ * both still drafts (#1326): week 2's home team is the one week 1's home team stands for.
+ */
+async function seedSameTeamTwice() {
+  const prisma = getPrisma();
+  const seeded = await seedLeagueWithTeams(1);
+  const squad = expectDefined(seeded.squads[0]);
+  const weeks = [
+    await seedFootballWeek({ games: 1, startDate: new Date(Date.now() + 30 * DAY), status: SportEventStatus.SCHEDULED }),
+    await seedFootballWeek({ games: 1, startDate: new Date(Date.now() + 37 * DAY), status: SportEventStatus.SCHEDULED }),
+  ] as const;
+  const [firstGame, secondGame] = weeks.map((week) => expectDefined(week.games[0]));
+  const homeRow = (game: typeof firstGame) => expectDefined(rowSideTeam(game, HOME_SIDE) ?? undefined);
+  const { participantId } = await prisma.sportEventParticipant.findUniqueOrThrow({ where: { id: homeRow(firstGame) } });
+  await prisma.sportEventParticipant.update({ where: { id: homeRow(secondGame) }, data: { participantId } });
+  const contest = await prisma.contest.create({
+    data: {
+      leagueId: seeded.league.id,
+      ...(await contestOnEvents(prisma, weeks.map((week) => week.event.id))),
+      name: `Survivor lock ${seeded.suffix}`,
+      status: ContestStatus.OPEN,
+      contestType: ContestType.SURVIVOR,
+    },
+  });
+  await prisma.contestConfiguration.create({
+    data: {
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)),
+      contestId: contest.id,
+      templateId: await contestTemplateId(prisma, contest.id),
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.SURVIVOR }),
+    },
+  });
+  const stored = expectDefined(await new PrismaContestRepository(prisma).findById(contest.id));
+  const slotIds = weeks.map((week) => expectDefined(entrySlotOfEventInFixture(stored, week.event.id)));
+  const entry = await prisma.contestEntry.create({
+    data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: slotIds.map((contestSeasonSlotId) => ({ contestSeasonSlotId })) } },
+  });
+  await prisma.contestEntryRoundMatchPrediction.createMany({
+    data: [firstGame, secondGame].map((game) => ({
+      contestEntryId: entry.id,
+      sportEventRoundMatchId: game.id,
+      sportEventParticipantId: homeRow(game),
+      sportEventRoundMatchSideId: rowSideId(game, HOME_SIDE),
+      pickedAt: new Date(),
+    })),
+  });
+  const owner = await prisma.squadMembership.findFirstOrThrow({ where: { squadId: squad.id } });
+  const weekOf = (index: number) => ({ contestId: contest.id, entryId: entry.id, contestSeasonSlotId: expectDefined(slotIds[index]), actorUserId: owner.userId });
+  /** Each week's status, in week order. */
+  const statuses = async () => {
+    const after = expectDefined(await new PrismaContestEntryRepository(prisma).findByIdWithSquad(entry.id));
+    return slotIds.map((slotId) => contestEntrySlotStatus(after, slotId));
+  };
+  return { weekOf, statuses };
+}
+
+describe('a survivor week judged against the entry\'s other weeks under its lock (#1326)', () => {
+  it('refuses the second of two weeks submitted at once with the same team, leaving it a draft, so the team is used once', async () => {
+    const { weekOf, statuses } = await seedSameTeamTwice();
+    const { first, second, firstDone } = race();
+
+    const [later, earlier] = await Promise.allSettled([
+      second.submitGamePicks(weekOf(1)),
+      first.submitGamePicks(weekOf(0)).finally(firstDone),
+    ]);
+
+    expect(earlier.status).toBe('fulfilled');
+    expect(later).toMatchObject({ status: 'rejected', reason: { code: 'PREDICTION_TEAM_ALREADY_USED' } });
+    await expect(statuses()).resolves.toEqual([ContestEntryStatus.SUBMITTED, ContestEntryStatus.DRAFT]);
+  });
+});

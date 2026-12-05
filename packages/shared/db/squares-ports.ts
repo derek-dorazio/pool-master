@@ -42,9 +42,10 @@ export interface ContestSquaresRepository {
   findDraw(contestId: string): Promise<ContestSquaresDraw | null>;
   /**
    * Records the digits and submits, for its event, every entry holding a box, in one transaction
-   * under the contest row lock. 'alreadyDrawn' when the contest has its digits: nothing is written.
+   * under the contest row lock, and answers the boxes as drawn, read under that lock, so the caller
+   * need not read them again. 'alreadyDrawn' when the contest has its digits: nothing is written.
    */
-  recordDraw(draw: ContestSquaresDrawWrite): Promise<'drawn' | 'alreadyDrawn'>;
+  recordDraw(draw: ContestSquaresDrawWrite): Promise<ContestEntrySquare[] | 'alreadyDrawn'>;
   /**
    * The squares contests the automatic draw looks at (#1760): open or live, with no digits, whose
    * game is under way or kicks off (its own time, else its event's start) by `kickoffBy`, or

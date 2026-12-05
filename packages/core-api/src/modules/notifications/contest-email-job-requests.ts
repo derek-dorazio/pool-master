@@ -89,10 +89,10 @@ export function contestSettledEmailsJob(jobs: ContestEmailJobRequests, contestId
 }
 
 /**
- * The outbox `about` of an event change: the change and the start it leaves, and a move both
- * starts, so a move back to an earlier new date is told again.
+ * An event change in its job's dedupe key: the change and the start it leaves, and a move both
+ * starts, so a move back to an earlier new date is told again. A job key only, never parsed.
  */
-export function sportEventChangeAbout(sportEventId: string, change: ContestEventChangedEmailsJobPayload['change']): string {
+function sportEventChangeAbout(sportEventId: string, change: ContestEventChangedEmailsJobPayload['change']): string {
   switch (change.kind) {
     case ContestEventChangeKind.RESCHEDULED:
       return `${sportEventId}:moved-${change.previousStart}-to-${change.startsAt}`;
@@ -145,10 +145,10 @@ export function tiebreakerGameChangedEmailsJob(
 }
 
 /**
- * The outbox `about` of a reopen: the contest, the event and the start it reopened to, so a
- * second postponement to a later start tells the league again and a retry does not.
+ * A reopen in its job's dedupe key: the contest, the event and the start it reopened to, so a
+ * second postponement to a later start queues again and a retry does not. A job key only, never parsed.
  */
-export function contestReopenedAbout(payload: ContestReopenedEmailsJobPayload): string {
+function contestReopenedAbout(payload: ContestReopenedEmailsJobPayload): string {
   return `${payload.contestId}:${payload.sportEventId}:reopened-${payload.startsAt}`;
 }
 

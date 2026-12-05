@@ -6,6 +6,7 @@ import type {
   ContestEntryRoundMatchPredictionSaveResult,
   ContestEntrySeasonPrediction,
   GamePickVoid,
+  LockedPredictionSeason,
   LockedPredictionWeek,
   VoidedGamePick,
 } from '@poolmaster/shared/db';
@@ -130,26 +131,40 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
     });
   }
 
-  async save({ contestEntryId, sportEventId, contestSeasonSlotId, at, decide }: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult> {
+  async save({ contestEntryId, sportEventId, contestSeasonSlotId, seasonSportEventIds, at, decide }: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult> {
     return this.prisma.$transaction(async (tx) => {
       // Touching the entry first takes its row lock, and the week is read under it, so two
       // changes to one entry's picks run one after the other and each judges the week the other
       // left (#1268). Otherwise both could delete a game's pick before either inserts, hitting
       // the (entry, game) unique index (#1254), or a submit could pass picks a clear was removing.
+      // A survivor week also reads the entry's other weeks under the lock (#1326): its slots and
+      // its picks on the season's events, in the same read.
+      const seasonEventIds = seasonSportEventIds === undefined ? null : [...new Set([sportEventId, ...seasonSportEventIds])];
       const locked = await tx.contestEntry.update({
         where: { id: contestEntryId },
         data: { updatedAt: at },
         select: {
           contestId: true,
-          slots: { where: { contestSeasonSlotId }, select: WEEK_SLOT },
-          predictions: { where: { sportEventRoundMatch: { sportEventId } }, include: WITH_MATCH_PLACE },
+          slots: { ...(seasonEventIds === null && { where: { contestSeasonSlotId } }), select: WEEK_SLOT },
+          predictions: {
+            where: { sportEventRoundMatch: { sportEventId: seasonEventIds === null ? sportEventId : { in: seasonEventIds } } },
+            include: { sportEventRoundMatch: { select: { matchNumber: true, sportEventId: true, sportEventRound: { select: { roundNumber: true } } } }, sportEventParticipant: { select: { participantId: true } } },
+          },
         },
       });
-      // At most one row: (entry, slot) is unique.
-      const lockedSlot = locked.slots.at(0);
+      const weekRows = locked.predictions.filter((row) => row.sportEventRoundMatch.sportEventId === sportEventId);
+      // At most one row for the slot: (entry, slot) is unique.
+      const lockedSlot = locked.slots.find((row) => row.contestSeasonSlotId === contestSeasonSlotId);
+      const season: LockedPredictionSeason | null = seasonEventIds === null ? null : {
+        slots: locked.slots.map(toEntrySlotStatus),
+        predictions: [...locked.predictions]
+          .sort((left, right) => compareMatchPlaces(placeOf(left), placeOf(right)))
+          .map((row): ContestEntrySeasonPrediction => ({ ...toPrediction(row), sportEventId: row.sportEventRoundMatch.sportEventId, participantId: row.sportEventParticipant?.participantId ?? null })),
+      };
       const before: LockedPredictionWeek = {
-        predictions: inGameOrder(locked.predictions),
+        predictions: inGameOrder(weekRows),
         slot: lockedSlot === undefined ? null : toEntrySlotStatus(lockedSlot),
+        season,
       };
       const change = decide(before);
       if (change === null) return { written: null, week: before };
@@ -201,10 +216,12 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
         written: change,
         week: {
           predictions: inGameOrder([
-            ...locked.predictions.filter((row) => !replacedMatchIds.has(row.sportEventRoundMatchId)),
+            ...weekRows.filter((row) => !replacedMatchIds.has(row.sportEventRoundMatchId)),
             ...created,
           ]),
           slot,
+          // The season is the entry's other weeks, which this change does not write.
+          season,
         },
       };
     });

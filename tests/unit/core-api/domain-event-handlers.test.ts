@@ -154,6 +154,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       PLAYER_RATINGS_WRITTEN: ['score-unscored-rating-games', 'backfill-rating-box-scores', 'build-player-tier-sets-on-ratings'],
       CONTEST_RESULTS_CORRECTED: ['rebuild-corrected-contest-leaderboards', 'tell-commissioners-results-corrected', 'flag-crowned-cup-correction'],
       CUP_CROWNED: ['close-crowned-cup-year'],
+      SPORT_LEAGUE_SEASON_CREATED: ['sync-created-season'],
       ENTRY_REMINDER_HOURS_CHANGED: ['recheck-all-reminders'],
     });
   });
@@ -299,6 +300,22 @@ describe('SPORT_EVENT_FIELD_SYNCED handlers', () => {
     for (const status of [SportEventStatus.COMPLETED, SportEventStatus.CANCELLED]) {
       expect(follow.when?.(fieldSynced(status))).toBe(false);
     }
+  });
+});
+
+describe('SPORT_LEAGUE_SEASON_CREATED handlers', () => {
+  const [sync] = DOMAIN_EVENT_HANDLERS.SPORT_LEAGUE_SEASON_CREATED;
+
+  it('queues one events sync of the league that a root admin\'s new Season names, so its events are read at once', async () => {
+    const sportLeagueId = '00000000-0000-4000-8000-000000000001';
+    const sportLeagueSeasonId = '00000000-0000-4000-8000-000000000002';
+    const created = { type: DomainEventType.SPORT_LEAGUE_SEASON_CREATED, sportLeagueId, sportLeagueSeasonId } as const;
+
+    expect(await sync.jobs(created, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([expect.objectContaining({
+      type: BackgroundJobType.SYNC_LEAGUE_EVENTS,
+      payload: { sportLeagueId, sportLeagueSeasonId },
+      sportLeagueId,
+    })]);
   });
 });
 
@@ -1016,13 +1033,14 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `flag-crowned-cup-correction` | `FLAG_CROWNED_CUP_CORRECTION` |',
       '| `CUP_CROWNED` | `close-crowned-cup-year` | `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR` |',
+      '| `SPORT_LEAGUE_SEASON_CREATED` | `sync-created-season` | `SYNC_LEAGUE_EVENTS` |',
       '| `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_ALL_REMINDERS` |',
       DOMAIN_EVENT_TABLE_END,
     ].join('\n'));
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SEASON_PHASE_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], CUP_CROWNED: [], ENTRY_REMINDER_HOURS_CHANGED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SEASON_PHASE_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], CUP_CROWNED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });

@@ -360,6 +360,7 @@ export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail): Spor
       id: mapping.id,
       providerId: mapping.providerId,
       providerName: mapping.providerName,
+      providerLeagueId: mapping.providerLeagueId,
       providerLeagueCode: mapping.providerLeagueCode,
       providerSeasonId: mapping.providerSeasonId,
     })),

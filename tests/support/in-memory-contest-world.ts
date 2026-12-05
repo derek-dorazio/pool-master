@@ -553,6 +553,7 @@ export class InMemoryContestWorld {
       // The world records no draw rows, so none owes its receipts.
       findDrawReceiptsPending: async () => [],
       clearDrawReceiptsPending: async () => undefined,
+      recordDrawReceiptsFailed: async () => undefined,
       create: async ({ seasonSlotIds, ...input }, limits) => this.yearFull(input.leagueId, input.championshipYear, limits)
         ?? { status: 'created', contest: this.addContest(input.leagueId, { ...input, coveredSeasonSlotIds: [...seasonSlotIds] }) },
       update: async (id, updates) => {

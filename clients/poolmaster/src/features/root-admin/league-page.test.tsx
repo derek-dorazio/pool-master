@@ -28,6 +28,7 @@ import { providerMappingFixture, sportLeagueFixture, sportsQueryClient } from '.
 // The root admin's League page (#1866): the header, the tab set, and each tab's grid and dialog.
 
 const {
+  getNextSportLeagueSeasonProposalMock,
   getSportLeagueStructureMock,
   listActivityMock,
   listContestConfigTemplatesMock,
@@ -48,6 +49,7 @@ const {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
   logger.child.mockReturnValue(logger);
   return {
+    getNextSportLeagueSeasonProposalMock: vi.fn(),
     getSportLeagueStructureMock: vi.fn(),
     listActivityMock: vi.fn(),
     listContestConfigTemplatesMock: vi.fn(),
@@ -68,6 +70,7 @@ const {
 });
 
 bindApiMocks({
+  getNextSportLeagueSeasonProposal: getNextSportLeagueSeasonProposalMock,
   getSportLeagueStructure: getSportLeagueStructureMock,
   listActivity: listActivityMock,
   listContestConfigTemplates: listContestConfigTemplatesMock,
@@ -129,7 +132,7 @@ function season(id: string, year: number, overrides: Partial<SportLeagueSeasonDt
 const SEASONS = [
   season('s2027', 2027, {
     isCurrent: true,
-    providerMappings: [{ id: 'm1', providerId: 'balldontlie', providerName: 'BALLDONTLIE', providerLeagueCode: 'nba', providerSeasonId: '2026' }],
+    providerMappings: [{ id: 'm1', providerId: 'balldontlie', providerName: 'BALLDONTLIE', providerLeagueId: 'pl-nba', providerLeagueCode: 'nba', providerSeasonId: '2026' }],
     phases: [{
       id: 'p-reg', phase: 'REGULAR', isSynced: true, status: 'IN_PROGRESS', competitions: [{
         id: 'sc-reg', sportLeagueCompetitionId: 'c-reg', code: 'REGULAR', orderIndex: 1, status: 'IN_PROGRESS', championParticipantId: null, championName: null, slotsNeedingDates: 0,
@@ -613,6 +616,25 @@ describe('League page', () => {
     const dialog = await screen.findByTestId('root-admin-league-structure-season');
     expect(dialog).toHaveTextContent('BALLDONTLIE nba · 2026');
     expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+
+  it('offers Add next Season on the Structure tab of a league with a selected provider, with the proposed values filled in', async () => {
+    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: STRUCTURE } });
+    getNextSportLeagueSeasonProposalMock.mockResolvedValue({ data: { previousName: '2027-28', previousProviderSeasonId: '2027', championshipYear: 2029, startsAt: null, endsAt: null } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
+
+    expect(await screen.findByTestId('root-admin-next-season-create')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('root-admin-next-season-create-year')).toHaveValue('2029'));
+    expect(getNextSportLeagueSeasonProposalMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' } }));
+  });
+
+  it('hides Add next Season on the Structure tab of a league with no selected provider', async () => {
+    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: STRUCTURE } });
+    renderLeaguePage('/manage/sports/basketball/leagues/summer/structure');
+
+    expect(await screen.findByTestId('root-admin-league-structure-seasons-table')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-next-season-create')).not.toBeInTheDocument();
+    expect(getNextSportLeagueSeasonProposalMock).not.toHaveBeenCalled();
   });
 
   it('shows each slot\'s match format, whether its games can end tied and its periods, in the grid and its dialog', async () => {

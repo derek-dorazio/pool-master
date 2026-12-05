@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestEventChangeKind, ProviderCode, ProviderSyncFindingKind, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
-import { PrismaBackgroundJobRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
+import { ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { PrismaBackgroundJobRepository, PrismaEmailMessageRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
@@ -270,14 +270,16 @@ describe('Synced event creation (ADR 0011)', () => {
     const noticeJobs = () => noticeCalls().length;
     const flapping = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: synced.id, kind: ProviderSyncFindingKind.EVENT_START_FLAPPING }, select: { severity: true, status: true, sportEventId: true } });
     const startOf = async () => (await prisma.sportEvent.findUniqueOrThrow({ where: { id: moving.id } })).startDate.toISOString();
-    /** The member's email of the move to `startsAt`, as its job records it, recorded `hoursAgo` before now. */
+    /** The member's email of the move to `startsAt`, from a day before, as its job records it, recorded `hoursAgo` before now. */
     const toldMembers = async (hoursAgo: number, startsAt: string) => {
-      const row = await prisma.emailMessage.create({ data: {
-        templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id, sportEventId: moving.id, eventChangeKind: 'RESCHEDULED', eventStartsAt: new Date(startsAt),
-        recipientEmail: `member-${suffix.toLowerCase()}@integration.test`, idempotencyKey: `CONTEST_EVENT_CHANGED:${randomUUID()}`,
+      const movedTo = new Date(startsAt);
+      const { message } = await new PrismaEmailMessageRepository(prisma).record({
+        templateKey: 'CONTEST_EVENT_CHANGED', leagueId: league.id, contestId: contest.id,
+        about: { kind: EmailSubjectKind.CONTEST_EVENT_RESCHEDULED, contestId: contest.id, sportEventId: moving.id, previousStart: new Date(movedTo.getTime() - 24 * 3_600_000), startsAt: movedTo },
+        recipientEmail: `member-${suffix.toLowerCase()}@integration.test`,
         fromName: 'Flapping League', fromAddress: 'league@integration.test', status: 'SKIPPED', skipReason: 'OPTED_OUT',
-      } });
-      await prisma.emailMessage.update({ where: { id: row.id }, data: { createdAt: new Date(Date.now() - hoursAgo * 3_600_000) } });
+      });
+      await prisma.emailSubjectContestEventRescheduled.update({ where: { emailMessageId: message.id }, data: { createdAt: new Date(Date.now() - hoursAgo * 3_600_000) } });
     };
 
     feed.shiftDays = 1;
@@ -305,7 +307,7 @@ describe('Synced event creation (ADR 0011)', () => {
 
     // The gap is the setting's: shortened, the email a little longer ago than it is lies outside.
     emailConfig.rescheduleNoticeGapHours = 2;
-    await prisma.emailMessage.updateMany({ where: { sportEventId: moving.id }, data: { createdAt: new Date(Date.now() - (2 * 60 + 1) * 60_000) } });
+    await prisma.emailSubjectContestEventRescheduled.updateMany({ where: { sportEventId: moving.id }, data: { createdAt: new Date(Date.now() - (2 * 60 + 1) * 60_000) } });
     feed.shiftDays = 3;
     await scheduler.runSweep();
     expect(await startOf()).toBe('2027-06-13T12:00:00.000Z');

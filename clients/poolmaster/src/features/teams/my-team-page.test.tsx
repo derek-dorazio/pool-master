@@ -20,7 +20,7 @@ import {
 } from '@/features/leagues/test/fixtures';
 import { getTeamIconOption } from './team-icon-catalog';
 import { buildContest, buildContestEntry, buildContestSportEvent } from '@/features/contests/test/contest-admin-fixtures';
-import { buildContestResult, buildSquadChampionship, buildSquadCup, buildSquadHistory, buildSquadYear, buildChampionshipCalendar } from '@/features/championships/test/fixtures';
+import { buildContestResult, buildSquadChampionship, buildSquadCup, buildSquadHistory, buildSquadYear, buildChampionshipCalendar, buildRecurringSportLeagues } from '@/features/championships/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import type { LeagueDto, SquadDto } from '@/lib/api';
 import { QueryKeys } from '@/lib/query-keys';
@@ -36,6 +36,7 @@ const getContestLeaderboardMock = vi.fn();
 const getSquadYearMock = vi.fn();
 const getChampionshipCalendarMock = vi.fn();
 const getSquadHistoryMock = vi.fn();
+const getSquadRecurringContestsMock = vi.fn();
 const listContestResultsMock = vi.fn();
 const listRecordsMock = vi.fn();
 const listPerpetualTrophiesMock = vi.fn();
@@ -57,6 +58,7 @@ bindApiMocks({
   getUser: getCurrentUserMock,
   getContestLeaderboard: getContestLeaderboardMock,
   getSquadHistory: getSquadHistoryMock,
+  getSquadRecurringContests: getSquadRecurringContestsMock,
   getSquadYear: getSquadYearMock,
   getChampionshipCalendar: getChampionshipCalendarMock,
   listContestResults: listContestResultsMock,
@@ -165,6 +167,7 @@ function primeTeam({
   listContestResultsMock.mockResolvedValue(apiSuccess({ contests: [] }));
   getSquadHistoryMock.mockResolvedValue(apiSuccess({ squadHistory: buildSquadHistory({ medals: { firsts: 0, seconds: 0, thirds: 0, topTens: 0 }, trophies: [], years: [] }) }));
   listRecordsMock.mockResolvedValue(apiSuccess({ records: [] }));
+  getSquadRecurringContestsMock.mockResolvedValue(apiSuccess({ sportLeagues: [] }));
   listPerpetualTrophiesMock.mockResolvedValue(apiSuccess({ trophies: [] }));
   listContestsMock.mockResolvedValue(apiSuccess({ contests: [] }));
   listMyContestEntriesMock.mockResolvedValue(apiSuccess({ entries: [], places: [] }));
@@ -176,7 +179,7 @@ afterEach(() => {
     createLeagueSquadMock, createSquadOwnerInvitationMock, getCurrentUserMock, getLeagueByCodeMock,
     listLeagueMembersMock, getLeagueSquadMock, listSquadOwnerInvitationsMock, refreshTokenMock,
     replaceSquadOwnerMock, revokeSquadOwnerInvitationMock, updateLeagueSquadMock,
-    getContestLeaderboardMock, listMyContestEntriesMock, listContestsMock, listContestFinishedYearsMock, getSquadYearMock, getChampionshipCalendarMock, getSquadHistoryMock, listContestResultsMock, listRecordsMock, listPerpetualTrophiesMock,
+    getContestLeaderboardMock, listMyContestEntriesMock, listContestsMock, listContestFinishedYearsMock, getSquadYearMock, getChampionshipCalendarMock, getSquadHistoryMock, getSquadRecurringContestsMock, listContestResultsMock, listRecordsMock, listPerpetualTrophiesMock,
   ]) {
     mock.mockReset();
   }
@@ -567,6 +570,63 @@ describe('My team › This year', () => {
 
     expect(await screen.findByTestId('squad-year-championship-standing')).toHaveTextContent('1st of 3 · 180 points · Leads');
     expect(getSquadYearMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', squadId: 'team-2' }, query: { year: YEAR } }));
+  });
+});
+
+describe('My team › Contests run every Season', () => {
+  it('shows the first recurring contest Season by Season, newest first, with the team\'s place of the entries ranked, a tie, a did-not-play Season, and each place linking to its contest', async () => {
+    primeTeam();
+    getSquadRecurringContestsMock.mockResolvedValue(apiSuccess({ sportLeagues: buildRecurringSportLeagues() }));
+
+    renderTeamRoutes();
+
+    const card = await screen.findByTestId('recurring-history');
+    expect(within(card).getByText('Contests run every Season')).toBeInTheDocument();
+    expect(screen.getByTestId('recurring-history-picker')).toHaveDisplayValue('Masters Tiered: 1 golfer per tier');
+    const rows = within(screen.getByTestId('recurring-history-seasons'));
+    expect(rows.getByTestId('recurring-history-contest-contest-masters-26')).toHaveTextContent('2026');
+    expect(rows.getByTestId('recurring-history-contest-contest-masters-26')).toHaveTextContent('T1');
+    expect(rows.getByTestId('recurring-history-contest-contest-masters-26')).toHaveTextContent('of 12 entries');
+    expect(rows.getByTestId('recurring-history-contest-contest-masters-26')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-masters-26');
+    expect(rows.getByTestId('recurring-history-contest-contest-masters-25')).toHaveTextContent('3rd');
+    expect(rows.getByTestId('recurring-history-contest-contest-masters-25')).toHaveTextContent('of 1 entry');
+    expect(rows.getByTestId('recurring-history-season-00000000-0000-4000-8000-000000000403-did-not-play')).toHaveTextContent('2024Did not play');
+    expect(getSquadRecurringContestsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', squadId: 'team-1' } }));
+  });
+
+  it('groups the picker by sport league and shows another recurring contest\'s Seasons when it is picked', async () => {
+    primeTeam();
+    getSquadRecurringContestsMock.mockResolvedValue(apiSuccess({ sportLeagues: buildRecurringSportLeagues() }));
+
+    renderTeamRoutes();
+
+    const picker = await screen.findByTestId('recurring-history-picker');
+    expect(within(picker).getAllByRole('group').map((group) => group.getAttribute('label'))).toEqual(['PGA Tour', 'NFL']);
+    fireEvent.change(picker, { target: { value: within(picker).getByRole<HTMLOptionElement>('option', { name: 'NFL Playoffs Bracket' }).value } });
+
+    const row = await screen.findByTestId('recurring-history-contest-contest-bracket-26');
+    expect(row).toHaveTextContent('2025-26');
+    expect(row).toHaveTextContent('2nd');
+    expect(screen.queryByTestId('recurring-history-contest-contest-masters-26')).not.toBeInTheDocument();
+  });
+
+  it('leaves the card off when the league runs no recurring contest the team could have played', async () => {
+    primeTeam();
+
+    renderTeamRoutes();
+
+    await screen.findByTestId('squad-history-trophies-none');
+    await waitFor(() => expect(getSquadRecurringContestsMock).toHaveBeenCalled());
+    expect(screen.queryByTestId('recurring-history')).not.toBeInTheDocument();
+  });
+
+  it('says the recurring contests could not load, with a retry, when the read fails', async () => {
+    primeTeam();
+    getSquadRecurringContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } } });
+
+    renderTeamRoutes();
+
+    expect(await screen.findByTestId('recurring-history-error')).toHaveTextContent("We couldn't load this team's contests run every Season.");
   });
 });
 

@@ -12,7 +12,7 @@ import '@poolmaster/shared/dto/email-test.dto';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
 import { toEmailTestResponseDto } from '../../mappers/email-test.mapper';
-import { requireRootAdmin } from '../../core/root-admin-guard';
+import { restrictToRootAdmin } from '../../core/root-admin-guard';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import type { EmailTestService } from './email-test-service';
 
@@ -22,7 +22,7 @@ export interface EmailTestModuleOptions {
 
 export function emailTestModule(fastify: FastifyInstance, opts: EmailTestModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  fastify.addHook('onRequest', requireRootAdmin);
+  restrictToRootAdmin(fastify);
 
   fastify.post('/test', {
     schema: {

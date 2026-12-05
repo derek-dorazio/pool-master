@@ -981,7 +981,7 @@ describe('LeagueEventsSync', () => {
       expect(findings.resolveOfSource).not.toHaveBeenCalledWith('balldontlie', expect.objectContaining({ kind: ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING }));
     });
 
-    it('raises no SEASON_MISSING finding while a Season the provider has an id for has not ended', async () => {
+    it('raises no SEASON_MISSING finding while a Season the provider has an id for has not ended, and resolves the one a root admin\'s new Season answered', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const pga = syncedLeague(seasons);
       const { sync, findings } = build({ leagues: [pga], seasons });
@@ -989,6 +989,7 @@ describe('LeagueEventsSync', () => {
       await sync.run({ sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
 
       expect(findings.raiseOfSource).not.toHaveBeenCalled();
+      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.SEASON_MISSING, sportLeagueId: pga.id });
     });
 
     it('records one COMPLETED EVENTS run linked to its job, with each Season\'s events it created, updated and skipped, and reports the counts as its result', async () => {
@@ -1111,7 +1112,8 @@ describe('LeagueEventsSync', () => {
         providerValue: 'pga',
         providerValueName: 'PGA TOUR',
       }]);
-      expect(findings.resolveOfSource).not.toHaveBeenCalled();
+      // Only the check of the league's own Seasons, which a failed read does not touch, resolves anything.
+      expect(findings.resolveOfSource.mock.calls.map(([, filter]) => (filter as { kind: string }).kind)).toEqual([ProviderSyncFindingKind.SEASON_MISSING]);
       expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, lastError: expect.stringContaining('PROVIDER_LEAGUE_UNKNOWN') });
       expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.FAILED });
     });

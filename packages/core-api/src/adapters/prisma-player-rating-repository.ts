@@ -141,7 +141,8 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
       select: {
         id: true,
         sportLeagueSeasonId: true,
-        eventSlot: { select: { sportEventId: true, _count: { select: { games: true } } } },
+        // One game is enough to know the week has some; a relation count would group every game row (WHERE 1=1).
+        eventSlot: { select: { sportEventId: true, games: { select: { id: true }, take: 1 } } },
         seasonCompetition: { select: { firstGameAt: true, competition: { select: { sportLeague: { select: { timeZone: true } } } } } },
         definition: { select: { weekNumber: true, providerMappings: { where: byWeek, select: { matchType: true } } } },
       },
@@ -149,7 +150,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
     });
     return slots.flatMap((slot) => {
       const week = calendarWeekOf(slot);
-      const event = slot.eventSlot === null ? null : { sportEventId: slot.eventSlot.sportEventId, hasGames: slot.eventSlot._count.games > 0 };
+      const event = slot.eventSlot === null ? null : { sportEventId: slot.eventSlot.sportEventId, hasGames: slot.eventSlot.games.length > 0 };
       return week === null ? [] : [{ seasonSlotId: slot.id, sportLeagueSeasonId: slot.sportLeagueSeasonId, week, event }];
     });
   }

@@ -1352,8 +1352,9 @@ export const ProviderSyncFindingKind = {
   WEBHOOK_SECRET_MISSING: 'WEBHOOK_SECRET_MISSING',
   /**
    * The league's events sync has no Season to read from its selected Provider (#2003): its last
-   * Season mapped to the Provider has ended and no later one is mapped. Seasons are added by
-   * migration, so nothing of the next Season syncs until one lands. Subject: league and Provider.
+   * Season mapped to the Provider has ended and no later one is mapped. A root admin adds the next
+   * Season (#1995, createSportLeagueSeason); the sync resolves this once a mapped Season covers
+   * today. Subject: league and Provider.
    */
   SEASON_MISSING: 'SEASON_MISSING',
   /**
@@ -3018,6 +3019,84 @@ export const ContestEventChangeKindOrder = explicitOrder<ContestEventChangeKind>
   [ContestEventChangeKind.RESCHEDULED]: 0,
   [ContestEventChangeKind.CANCELLED]: 1,
   [ContestEventChangeKind.TIEBREAKER_GAME_CHANGED]: 2,
+});
+
+/**
+ * What one system email is about (#2418): the shape of its typed subject, recorded in that kind's
+ * own table, whose unique key says the same email is recorded once. NONE has no subject: such an
+ * email is never refused as a repeat.
+ */
+export const EmailSubjectKind = {
+  /** Nothing to dedupe: a root admin's copy, a test email, a password-changed notice. */
+  NONE: 'NONE',
+  /** A league invitation and the invite code it carries: a new code sends again. */
+  LEAGUE_INVITATION_CODE: 'LEAGUE_INVITATION_CODE',
+  /** A league invitation alone. */
+  LEAGUE_INVITATION: 'LEAGUE_INVITATION',
+  /** A squad owner invitation and the invite code it carries: a new code sends again. */
+  OWNER_INVITATION_CODE: 'OWNER_INVITATION_CODE',
+  /** A squad owner invitation alone. */
+  OWNER_INVITATION: 'OWNER_INVITATION',
+  /** A password reset token. */
+  PASSWORD_RESET_TOKEN: 'PASSWORD_RESET_TOKEN',
+  /** An email-change undo token. */
+  EMAIL_CHANGE_UNDO_TOKEN: 'EMAIL_CHANGE_UNDO_TOKEN',
+  /** A league's championship year. */
+  LEAGUE_YEAR: 'LEAGUE_YEAR',
+  /** A contest. */
+  CONTEST: 'CONTEST',
+  /** A contest and one of its events. */
+  CONTEST_EVENT: 'CONTEST_EVENT',
+  /** A contest and the entries-per-team limit it was raised to. */
+  CONTEST_ENTRIES_LIMIT: 'CONTEST_ENTRIES_LIMIT',
+  /** A contest and the re-settle job that corrected its results. */
+  CONTEST_RESETTLE: 'CONTEST_RESETTLE',
+  /** An entry. */
+  ENTRY: 'ENTRY',
+  /** An entry's picks for one event, as submitted at one moment. */
+  ENTRY_SUBMISSION: 'ENTRY_SUBMISSION',
+  CONTEST_ROUND: 'CONTEST_ROUND',
+  CONTEST_EVENT_RESCHEDULED: 'CONTEST_EVENT_RESCHEDULED',
+  CONTEST_EVENT_START: 'CONTEST_EVENT_START',
+  CONTEST_TIEBREAKER_GAME: 'CONTEST_TIEBREAKER_GAME',
+  CONTEST_SLOT_COUNTDOWN: 'CONTEST_SLOT_COUNTDOWN',
+  CONTEST_EVENT_COUNTDOWN: 'CONTEST_EVENT_COUNTDOWN',
+  CONTEST_SLOT_OPENED: 'CONTEST_SLOT_OPENED',
+  LEAGUE_SLOT_SET: 'LEAGUE_SLOT_SET',
+  LEAGUE_DAY: 'LEAGUE_DAY',
+  LEAGUE_MEMBERSHIP: 'LEAGUE_MEMBERSHIP',
+  LEAGUE_PLAN_RENEWAL: 'LEAGUE_PLAN_RENEWAL',
+  EVENT_COUNTDOWN: 'EVENT_COUNTDOWN',
+} as const;
+export type EmailSubjectKind = (typeof EmailSubjectKind)[keyof typeof EmailSubjectKind];
+/** The order the values are declared in. */
+export const EmailSubjectKindOrder = explicitOrder<EmailSubjectKind>({
+  [EmailSubjectKind.NONE]: 0,
+  [EmailSubjectKind.LEAGUE_INVITATION_CODE]: 1,
+  [EmailSubjectKind.LEAGUE_INVITATION]: 2,
+  [EmailSubjectKind.OWNER_INVITATION_CODE]: 3,
+  [EmailSubjectKind.OWNER_INVITATION]: 4,
+  [EmailSubjectKind.PASSWORD_RESET_TOKEN]: 5,
+  [EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN]: 6,
+  [EmailSubjectKind.LEAGUE_YEAR]: 7,
+  [EmailSubjectKind.CONTEST]: 8,
+  [EmailSubjectKind.CONTEST_EVENT]: 9,
+  [EmailSubjectKind.CONTEST_ENTRIES_LIMIT]: 10,
+  [EmailSubjectKind.CONTEST_RESETTLE]: 11,
+  [EmailSubjectKind.ENTRY]: 12,
+  [EmailSubjectKind.ENTRY_SUBMISSION]: 13,
+  [EmailSubjectKind.CONTEST_ROUND]: 14,
+  [EmailSubjectKind.CONTEST_EVENT_RESCHEDULED]: 15,
+  [EmailSubjectKind.CONTEST_EVENT_START]: 16,
+  [EmailSubjectKind.CONTEST_TIEBREAKER_GAME]: 17,
+  [EmailSubjectKind.CONTEST_SLOT_COUNTDOWN]: 18,
+  [EmailSubjectKind.CONTEST_EVENT_COUNTDOWN]: 19,
+  [EmailSubjectKind.CONTEST_SLOT_OPENED]: 20,
+  [EmailSubjectKind.LEAGUE_SLOT_SET]: 21,
+  [EmailSubjectKind.LEAGUE_DAY]: 22,
+  [EmailSubjectKind.LEAGUE_MEMBERSHIP]: 23,
+  [EmailSubjectKind.LEAGUE_PLAN_RENEWAL]: 24,
+  [EmailSubjectKind.EVENT_COUNTDOWN]: 25,
 });
 
 /** Why an address is on the email suppression list. */

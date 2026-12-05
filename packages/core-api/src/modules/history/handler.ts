@@ -1,7 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { GetSquadYearQuery, ListContestResultsQuery } from '@poolmaster/shared/dto';
 import { sendError } from '../../core/error-handler';
-import { toContestResultSummaryDto, toHistorySummaryDto, toPerpetualTrophyDto, toRecordDto, toSquadHistoryDto, toSquadYearDto, toYearReviewDto } from '../../mappers/history.mapper';
+import { toContestResultSummaryDto, toHistorySummaryDto, toPerpetualTrophyDto, toRecordDto, toRecurringSportLeagueDto, toSquadHistoryDto, toSquadYearDto, toYearReviewDto } from '../../mappers/history.mapper';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { squadHistoryInPlan, squadYearInPlan } from './plan-visibility';
 import { HistorySquadNotFoundError, HistorySquadRequiredError, type HistoryService } from './service';
@@ -18,7 +18,7 @@ export function createHistoryHandlers(
   yearReviews: YearReviewService,
   planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>,
 ) {
-  return { listContestResults, getHistorySummary, getSquadYear, getSquadHistory, getYearReview, sendYearReview, listRecords, listPerpetualTrophies };
+  return { listContestResults, getHistorySummary, getSquadYear, getSquadHistory, getSquadRecurringContests, getYearReview, sendYearReview, listRecords, listPerpetualTrophies };
 
   async function getYearReview(
     request: FastifyRequest<{ Params: { id: string } }>,
@@ -64,6 +64,21 @@ export function createHistoryHandlers(
       const view = await service.getSquadHistory(request.params.id, request.params.squadId);
       const { features } = await planEntitlements.forLeague(request.params.id);
       return reply.send({ squadHistory: toSquadHistoryDto(squadHistoryInPlan(view, features)) });
+    } catch (error) {
+      if (error instanceof HistorySquadNotFoundError) {
+        return sendError(reply, 404, error.code, error.message);
+      }
+      throw error;
+    }
+  }
+
+  async function getSquadRecurringContests(
+    request: FastifyRequest<{ Params: { id: string; squadId: string } }>,
+    reply: FastifyReply,
+  ): Promise<void> {
+    try {
+      const sportLeagues = await service.getSquadRecurringContests(request.params.id, request.params.squadId);
+      return reply.send({ sportLeagues: sportLeagues.map(toRecurringSportLeagueDto) });
     } catch (error) {
       if (error instanceof HistorySquadNotFoundError) {
         return sendError(reply, 404, error.code, error.message);

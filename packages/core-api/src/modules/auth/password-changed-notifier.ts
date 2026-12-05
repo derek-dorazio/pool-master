@@ -9,7 +9,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { UserRepository } from '@poolmaster/shared/db';
-import { EmailMessageStatus, EmailTemplateKey } from '@poolmaster/shared/domain';
+import { NO_EMAIL_SUBJECT, EmailMessageStatus, EmailTemplateKey } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailService } from '../email';
 
 export class PasswordChangedNotifier {
@@ -26,8 +26,8 @@ export class PasswordChangedNotifier {
       if (!user) return;
       const email = await this.email.send(EmailTemplateKey.PASSWORD_CHANGED, {
         to: emailRecipientOf(user),
-        // One email per change: the outbox records an email once per template, about and recipient.
-        about: changedAt.toISOString(),
+        // Sent once, by the change itself: nothing to record it against.
+        about: NO_EMAIL_SUBJECT,
         data: {
           firstName: user.firstName,
           username: user.username,

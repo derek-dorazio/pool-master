@@ -4,11 +4,12 @@
  */
 
 import type {
-  ContestEventChangeKind,
   DeliveryOutcomeStatus,
   EmailMessage,
   EmailMessageStatus,
+  EmailLeagueSubjectQuery,
   EmailSkipReason,
+  EmailSubject,
   EmailSuppression,
   EmailSuppressionReason,
   EmailTemplateKey,
@@ -26,14 +27,14 @@ interface EmailMessageRecordBase {
   contestId?: string;
   entryId?: string;
   invitationId?: string;
-  /** A CONTEST_EVENT_CHANGED email's event and what happened to it (#1735); unset on any other. */
-  sportEventId?: string;
-  eventChangeKind?: ContestEventChangeKind;
-  /** A RESCHEDULED email's told start: the start members were told the event moved to (#1735). */
-  eventStartsAt?: Date;
-  idempotencyKey: string;
-  /** The subject a sweep asks "already told?" about (#1169), without the league or the recipient. */
-  noticeAbout?: string;
+  /**
+   * What it is about (#2418): recorded in its kind's own table, whose unique key, with the template
+   * and the recipient (`emailRecipientKey`, which the repository works out), records the same email
+   * once. NONE is never refused as a repeat.
+   */
+  about: EmailSubject;
+  /** The email a root admin's copy repeats (#1870); its subject is NONE. */
+  adminCopyOfEmailMessageId?: string;
   fromName: string;
   fromAddress: string;
 }
@@ -56,13 +57,13 @@ export type EmailMessageRecord =
 /** Where one recorded email stands (#1173): its id and status, without its content. */
 export interface EmailMessageRecordState extends EmailMessageState {
   id: string;
-  /** False when the idempotency key was already recorded: nothing was written. */
+  /** False when the same email was already recorded (its template, recipient and subject): nothing was written. */
   created: boolean;
 }
 
 export interface EmailMessageRecordResult {
   message: EmailMessage;
-  /** False when the idempotency key was already recorded: nothing was written. */
+  /** False when the same email was already recorded (its template, recipient and subject): nothing was written. */
   created: boolean;
 }
 
@@ -97,22 +98,22 @@ export interface SentEmailContent {
 
 export interface EmailMessageRepository {
   /**
-   * Which of `sportEventIds` have an email of `eventChangeKind` recorded at or after `since`, in
-   * one read (#1735): queued, sent or skipped alike, since each was the told change.
+   * Which of `sportEventIds` had a contest told it moved at or after `since`, in one read (#1735):
+   * queued, sent or skipped alike, since each was the told change.
    */
-  findEventsToldOfChangeSince(query: { sportEventIds: readonly string[]; eventChangeKind: ContestEventChangeKind; since: Date }): Promise<Set<string>>;
+  findEventsToldOfMoveSince(query: { sportEventIds: readonly string[]; since: Date }): Promise<Set<string>>;
   /**
-   * The start each of `sportEventIds` was last told it moved to, by its latest RESCHEDULED email
-   * (#1735), in one read; an event never told of a move is absent.
+   * The start each of `sportEventIds` was last told it moved to, by its latest move email (#1735),
+   * in one read; an event never told of a move is absent.
    */
   findLastToldStarts(sportEventIds: readonly string[]): Promise<Map<string, Date>>;
   /** One email by id, or undefined. */
   findById(id: string): Promise<EmailMessage | undefined>;
-  /** Records one email, unless its idempotency key is already recorded; then returns that row. */
+  /** Records one email, unless the same email (its template, recipient and subject) is recorded; then returns that one. */
   record(input: EmailMessageRecord): Promise<EmailMessageRecordResult>;
   /**
-   * `record` for many emails in one write (#1173): each is written unless its idempotency key is
-   * already recorded. Answers where each stands, in the order given, without reading its content.
+   * `record` for many emails at once (#1173): each is written unless the same email is already
+   * recorded, or named earlier in the batch. Answers where each stands, in the order given, without reading its content.
    */
   recordMany(inputs: readonly EmailMessageRecord[]): Promise<EmailMessageRecordState[]>;
   /**
@@ -161,26 +162,26 @@ export interface EmailMessageRepository {
    */
   deleteBatchCreatedBefore(cutoff: Date, limit: number): Promise<number>;
   /**
-   * Whether an email of `templateKey` about the contest is recorded with the notice subject
-   * `noticeAbout` (#1169): for anyone, in any state.
+   * Whether an email of `templateKey` is recorded about each of `abouts` (#1169, #2418), in the
+   * order given: for anyone, in any state, matching the subject whole. One read a subject kind.
    */
-  existsForContest(query: { contestId: string; templateKey: EmailTemplateKey; noticeAbout: string }): Promise<boolean>;
+  findTold(query: { templateKey: EmailTemplateKey; abouts: readonly EmailSubject[] }): Promise<boolean[]>;
   /**
-   * The leagues an email of `templateKey` is recorded from, by each of `noticeAbouts` (#1169), in
-   * one read matching the subject exactly: for anyone, in any state. A subject nothing is
-   * recorded about has an empty set.
+   * The leagues an email of `templateKey` is recorded from about each of `abouts`, a league-scoped
+   * subject without its league (#1169, #2418), in the order given: for anyone, in any state. A
+   * subject nothing is recorded about has an empty set. One read a subject kind.
    */
-  findLeagueIdsByNotice(query: { templateKey: EmailTemplateKey; noticeAbouts: readonly string[] }): Promise<Map<string, Set<string>>>;
+  findLeaguesTold(query: { templateKey: EmailTemplateKey; abouts: readonly EmailLeagueSubjectQuery[] }): Promise<Set<string>[]>;
   /**
    * Every email key sent at or after `since` (#1870): how many, the last send, and the last send
    * that still keeps its content, in two grouped reads however many emails there are. A key
    * nothing was sent of is absent. Sent means the transport accepted it, whatever SES said after.
-   * A root admin's copy (ADMIN_COPY_KEY_MARKER) is not a send.
+   * A root admin's copy (`adminCopyOfEmailMessageId`) is not a send.
    */
   summarizeSentSince(since: Date): Promise<EmailSendSummary[]>;
   /**
    * The newest email of `templateKey` sent at or after `since` that still keeps its subject and
-   * bodies (#1870), or undefined. Never a root admin's copy (ADMIN_COPY_KEY_MARKER).
+   * bodies (#1870), or undefined. Never a root admin's copy.
    */
   findLatestSentWithContent(templateKey: EmailTemplateKey, since: Date): Promise<SentEmailContent | undefined>;
   /** Where each invitation's latest email of `templateKey` stands, by invitation id. */

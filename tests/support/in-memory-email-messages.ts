@@ -16,14 +16,15 @@ import type {
   SentEmailContent,
 } from '@poolmaster/shared/db';
 import {
-  ADMIN_COPY_KEY_MARKER,
-  ContestEventChangeKind,
+  EmailSubjectKind,
   DELIVERY_OUTCOME_FROM,
   EmailMessageStatus,
+  type EmailSubject,
   type EmailSuppression,
   type EmailMessage,
   type EmailTemplateKey,
   type OptionalEmailCategory,
+  emailRecipientKey,
 } from '@poolmaster/shared/domain';
 
 /** Accepted by the transport, whatever SES said after. */
@@ -39,10 +40,27 @@ const CLEARED_CONTENT = { subject: undefined, textBody: undefined, htmlBody: und
 export interface InMemoryEmailMessages extends EmailMessageRepository {
   /** Every recorded email, in the order recorded. */
   rows: EmailMessage[];
+  /** What each recorded email is about (#2418), by its id: its subject table's row. */
+  abouts: Map<string, EmailSubject>;
+}
+
+/** A subject compared in memory, its fields in one order whatever order they were written in. */
+function aboutKey(about: object): string {
+  return JSON.stringify(Object.entries(about).sort(([left], [right]) => left.localeCompare(right)));
+}
+
+/** The same email, as a subject table's unique key says: its template, recipient and subject. */
+function sameEmail(row: EmailMessage, about: EmailSubject | undefined, input: EmailMessageRecord): boolean {
+  return input.about.kind !== EmailSubjectKind.NONE
+    && about !== undefined
+    && row.templateKey === input.templateKey
+    && row.recipientKey === emailRecipientKey({ userId: input.recipientUserId, email: input.recipientEmail })
+    && aboutKey(about) === aboutKey(input.about);
 }
 
 export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMemoryEmailMessages {
   const rows: EmailMessage[] = [];
+  const abouts = new Map<string, EmailSubject>();
   let nextId = 1;
 
   function update(id: string, changes: Partial<EmailMessage>): void {
@@ -51,8 +69,17 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
     Object.assign(row, changes, { updatedAt: now() });
   }
 
+  /** Every move email recorded, with its subject (#1735). */
+  function moves() {
+    return rows.flatMap((row) => {
+      const about = abouts.get(row.id);
+      return about?.kind === EmailSubjectKind.CONTEST_EVENT_RESCHEDULED ? [{ row, about }] : [];
+    });
+  }
+
   return {
     rows,
+    abouts,
     findById(id: string): Promise<EmailMessage | undefined> {
       const row = rows.find((candidate) => candidate.id === id);
       return Promise.resolve(row ? { ...row } : undefined);
@@ -66,14 +93,18 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
       return states;
     },
     record(input: EmailMessageRecord): Promise<EmailMessageRecordResult> {
-      const existing = rows.find((row) => row.idempotencyKey === input.idempotencyKey);
+      const existing = rows.find((row) => sameEmail(row, abouts.get(row.id), input));
       if (existing) return Promise.resolve({ message: { ...existing }, created: false });
-      const { dueAt, ...queued } = input.status === EmailMessageStatus.QUEUED
+      const { dueAt, about, ...queued } = input.status === EmailMessageStatus.QUEUED
         ? input
         : { ...input, dueAt: undefined };
+      const id = `email-${String(nextId++)}`;
+      abouts.set(id, about);
       const message: EmailMessage = {
         ...queued,
-        id: `email-${String(nextId++)}`,
+        subjectKind: about.kind,
+        recipientKey: emailRecipientKey({ userId: input.recipientUserId, email: input.recipientEmail }),
+        id,
         createdAt: now(),
         updatedAt: now(),
         attempts: 0,
@@ -153,28 +184,34 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
       }
       return Promise.resolve(old.length);
     },
-    existsForContest({ contestId, templateKey, noticeAbout }) {
-      return Promise.resolve(rows.some((row) =>
-        row.contestId === contestId && row.templateKey === templateKey && row.noticeAbout === noticeAbout));
-    },
-    findEventsToldOfChangeSince({ sportEventIds, eventChangeKind, since }) {
-      return Promise.resolve(new Set(rows.flatMap((row) =>
-        row.sportEventId !== undefined && sportEventIds.includes(row.sportEventId) && row.eventChangeKind === eventChangeKind && row.createdAt >= since ? [row.sportEventId] : [])));
+    findEventsToldOfMoveSince({ sportEventIds, since }) {
+      return Promise.resolve(new Set(moves().flatMap(({ row, about }) =>
+        sportEventIds.includes(about.sportEventId) && row.createdAt >= since ? [about.sportEventId] : [])));
     },
     findLastToldStarts(sportEventIds) {
       // Newest last, so each event keeps its latest told move.
-      return Promise.resolve(new Map([...rows].sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime()).flatMap((row) =>
-        row.sportEventId !== undefined && sportEventIds.includes(row.sportEventId) && row.eventChangeKind === ContestEventChangeKind.RESCHEDULED && row.eventStartsAt !== undefined
-          ? [[row.sportEventId, row.eventStartsAt] as const] : [])));
+      return Promise.resolve(new Map(moves().sort((left, right) => left.row.createdAt.getTime() - right.row.createdAt.getTime()).flatMap(({ about }) =>
+        sportEventIds.includes(about.sportEventId) ? [[about.sportEventId, about.startsAt] as const] : [])));
     },
-    findLeagueIdsByNotice({ templateKey, noticeAbouts }) {
-      return Promise.resolve(new Map(noticeAbouts.map((noticeAbout) => [noticeAbout, new Set(rows.flatMap((row) =>
-        row.templateKey === templateKey && row.noticeAbout === noticeAbout && row.leagueId ? [row.leagueId] : []))])));
+    findTold({ templateKey, abouts: asked }) {
+      const told = new Set(rows.flatMap((row) => {
+        const about = abouts.get(row.id);
+        return row.templateKey === templateKey && about !== undefined ? [aboutKey(about)] : [];
+      }));
+      return Promise.resolve(asked.map((about) => told.has(aboutKey(about))));
+    },
+    findLeaguesTold({ templateKey, abouts: asked }) {
+      return Promise.resolve(asked.map((query) => new Set(rows.flatMap((row) => {
+        const about = abouts.get(row.id);
+        if (row.templateKey !== templateKey || about === undefined || !('leagueId' in about)) return [];
+        const { leagueId, ...withoutLeague } = about;
+        return aboutKey(withoutLeague) === aboutKey(query) ? [leagueId] : [];
+      }))));
     },
     summarizeSentSince(since: Date): Promise<EmailSendSummary[]> {
       const summaries = new Map<EmailTemplateKey, EmailSendSummary>();
       for (const row of rows) {
-        if (!row.sentAt || row.sentAt < since || !SENT_STATUSES.includes(row.status) || row.idempotencyKey.includes(ADMIN_COPY_KEY_MARKER)) continue;
+        if (!row.sentAt || row.sentAt < since || !SENT_STATUSES.includes(row.status) || row.adminCopyOfEmailMessageId !== undefined) continue;
         const summary = summaries.get(row.templateKey) ?? { templateKey: row.templateKey, sentCount: 0, lastSentAt: row.sentAt };
         summary.sentCount += 1;
         if (row.sentAt > summary.lastSentAt) summary.lastSentAt = row.sentAt;
@@ -187,7 +224,7 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
       let latest: SentEmailContent | undefined;
       for (const row of rows) {
         const { sentAt, subject, textBody, htmlBody } = row;
-        if (row.templateKey !== templateKey || !SENT_STATUSES.includes(row.status) || row.idempotencyKey.includes(ADMIN_COPY_KEY_MARKER)) continue;
+        if (row.templateKey !== templateKey || !SENT_STATUSES.includes(row.status) || row.adminCopyOfEmailMessageId !== undefined) continue;
         if (!sentAt || sentAt < since || subject === undefined || textBody === undefined || htmlBody === undefined) continue;
         if (latest && latest.sentAt >= sentAt) continue;
         latest = { id: row.id, templateKey, recipientEmail: row.recipientEmail, fromName: row.fromName, fromAddress: row.fromAddress, subject, textBody, htmlBody, sentAt };

@@ -104,6 +104,7 @@ so on purpose.
 | `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |
 | `CONTEST_RESULTS_CORRECTED` | `flag-crowned-cup-correction` | `FLAG_CROWNED_CUP_CORRECTION` |
 | `CUP_CROWNED` | `close-crowned-cup-year` | `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR` |
+| `SPORT_LEAGUE_SEASON_CREATED` | `sync-created-season` | `SYNC_LEAGUE_EVENTS` |
 | `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_ALL_REMINDERS` |
 <!-- domain-event-handlers:end -->
 
@@ -166,7 +167,7 @@ of the sport league and event it is about (`sportLeague`, `sportEvent`; a job on
 its event's league), read in one batched query each (#1887). Sync now's 202 answers its job the
 same way. There is no paging: the read is bounded
 by its window instead, `from` to `to`, which defaults to the last 24 hours, or the whole 30 days
-kept when a league or event narrows it; a `from` after `to` answers 400 `ACTIVITY_WINDOW_INVALID`. One address may read it 60 times a minute (`@fastify/rate-limit` on this route only, per process); more answer 429 `ACTIVITY_RATE_LIMITED`. It costs the same statements for any number of jobs
+kept when a league or event narrows it; a `from` after `to` answers 400 `ACTIVITY_WINDOW_INVALID`. It is rate limited per address as every root admin route is (`docs/DOMAIN-OPERATIONS.md` A10), and Run again more tightly, 20 a minute; more answer 429 `ROOT_ADMIN_RATE_LIMITED`. It costs the same statements for any number of jobs
 (pinned in `root-admin-route-query-scaling.integration.ts`).
 
 `POST /api/v1/activity/jobs/:jobId/retry` (`retryActivityJob`, root admin, #2432) runs a `FAILED`
@@ -232,8 +233,10 @@ old and new workers overlapping in a deploy run each scheduled job once. No envi
 
 The runner polls every `BACKGROUND_JOB_POLL_MS` (default 10000, #1446) and on each wake. It runs at
 most 2 jobs at a time, and each slot claims its next due job with `FOR UPDATE SKIP LOCKED` as
-soon as its last one finishes, so one slow job never holds up the jobs behind it (#1447). Each
-job runs outside any request: its own reads, no request query budget.
+soon as its last one finishes, so one slow job never holds up the jobs behind it (#1447). A poll
+that finds nothing due, an idle task's usual one, is one read with no transaction: the claim's
+transaction and locking read run only when a job is due (#1446). Each job runs outside any
+request: its own reads, no request query budget.
 
 | What happens | The job becomes |
 |---|---|

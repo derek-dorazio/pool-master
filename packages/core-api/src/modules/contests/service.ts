@@ -52,6 +52,7 @@ import type {
   ContestCoveredSlot,
 } from '@poolmaster/shared/domain';
 import {
+  EmailSubjectKind,
   formatPersonName,
   contestRoundCoverage,
   isActiveAccount,
@@ -1940,6 +1941,9 @@ export class ContestService {
         spent: entryPicks.reduce((total, pick) => total + (priceBySportEventParticipantId.get(pick.sportEventParticipantId) ?? 0), 0),
       };
       const tiebreakerValue = contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest));
+      // One receipt per submission of the entry in the event. A drawn entry's one submission is
+      // the contest's one draw (#1362): its time, not the entry's, which any later write moves.
+      const receiptTime = quickPick && contest.drawnAt !== undefined ? contest.drawnAt : entry.updatedAt;
       const data = {
         leagueName: league.name,
         event: buildEmailEventHeader(this.appBaseUrl, sportEvent, sportLeague?.name ?? ''),
@@ -1971,10 +1975,9 @@ export class ContestService {
           userId: user.id,
           input: {
             to: emailRecipientOf(user),
-            // One receipt per submission of the entry in the event.
-            about: `${entryId}:${sportEvent.id}:${entry.updatedAt.toISOString()}`,
+            about: { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId, sportEventId: sportEvent.id, submittedAt: receiptTime },
             league: { id: contest.leagueId, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-            refs: { contestId, entryId },
+            refs: { contestId },
             data: { userName: formatPersonName(user), ...data },
           },
         });

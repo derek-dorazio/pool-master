@@ -541,6 +541,17 @@ export interface PendingDrawReceipts {
 }
 
 /**
+ * A draw marked as owing its receipts, as the receipts sweep finds it (#1361): the event it dealt,
+ * null when the dealt slot has since lost its event and so the receipts can never send, and how
+ * many sweeps have failed to send them.
+ */
+export interface DrawOwingReceipts {
+  contestId: string;
+  sportEventId: string | null;
+  failedAttempts: number;
+}
+
+/**
  * A contest's own row, without its Season, sport or covered slots (#2089): what a leaderboard
  * poll needs to check the reader's league and whether its stored board is current.
  */
@@ -621,10 +632,15 @@ export interface ContestRepository {
    * because the reminder hours changed (#1366). One write.
    */
   recheckReminders(scope: { contestIds: readonly string[] } | { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void>;
-  /** The drawn sweepstakes contests whose entries' receipts are still to send (#1171), with the event dealt, oldest draw first. */
-  findDrawReceiptsPending(): Promise<PendingDrawReceipts[]>;
-  /** Marks the contests' draws as having sent their receipts (#1171), in one write. */
+  /**
+   * The drawn sweepstakes contests whose entries' receipts are still to send (#1171), with the
+   * event dealt and the sweeps failed so far (#1361), oldest draw first.
+   */
+  findDrawReceiptsPending(): Promise<DrawOwingReceipts[]>;
+  /** Marks the contests' draws as owing no receipts (#1171), sent or given up on, in one write. */
   clearDrawReceiptsPending(contestIds: readonly string[]): Promise<void>;
+  /** Counts one more failed sweep on each of the contests' draws still owing receipts (#1361), in one write. */
+  recordDrawReceiptsFailed(contestIds: readonly string[]): Promise<void>;
   /**
    * Creates the contest unless the league's plan has no room for its sports league in its season
    * (#947): under the league's row lock, the championship year's sports leagues are counted as
@@ -868,6 +884,19 @@ export interface LockedPredictionWeek {
   predictions: readonly ContestEntryRoundMatchPrediction[];
   /** Its status and tiebreaker for the slot; null while it has no row for the slot. */
   slot: ContestEntrySlotStatus | null;
+  /**
+   * The entry's other weeks as they stand under its lock (#1326), when the save asked for them
+   * (`seasonSportEventIds`): every row of its slots, and its picks on the season's events, so a
+   * survivor week is judged against the teams its other weeks used as they are now. Null when not
+   * asked for.
+   */
+  season: LockedPredictionSeason | null;
+}
+
+/** An entry's slots and season picks, read under its lock (#1326). */
+export interface LockedPredictionSeason {
+  slots: readonly ContestEntrySlotStatus[];
+  predictions: readonly ContestEntrySeasonPrediction[];
 }
 
 /** What one change writes to an entry's picks for one event's games. */
@@ -895,6 +924,11 @@ export interface ContestEntryRoundMatchPredictionSave {
   sportEventId: string;
   /** The covered slot whose entry row holds the status and tiebreaker (#2016). */
   contestSeasonSlotId: string;
+  /**
+   * The events of the entry's season, for a week judged against its other weeks (survivor,
+   * #1326): their picks and the entry's slots are read under the lock too. Left out, none are.
+   */
+  seasonSportEventIds?: readonly string[];
   at: Date;
   decide: (week: LockedPredictionWeek) => ContestEntryRoundMatchPredictionChange | null;
 }

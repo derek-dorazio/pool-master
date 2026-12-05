@@ -7,7 +7,6 @@
  * render or call a transport themselves.
  */
 
-import { randomUUID } from 'crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type {
@@ -20,7 +19,6 @@ import type {
   SentEmailContent,
 } from '@poolmaster/shared/db';
 import {
-  ADMIN_COPY_ABOUT,
   DEFAULT_DISPLAY_LOCALE,
   DEFAULT_DISPLAY_TIME_ZONE,
   EmailMessageStatus,
@@ -31,12 +29,18 @@ import {
   isKnownTimeZone,
   isOptionalEmailCategory,
   TimeFormat,
-  ContestEventChangeKind,
+  emailSubjectContestId,
+  emailSubjectEntryId,
+  emailSubjectLeagueId,
+  NO_EMAIL_SUBJECT,
+  type EmailLeagueSubjectQuery,
   type EmailMessage,
+  type EmailSubject,
   type LeaguePlan,
   type OptionalEmailCategory,
   type User,
 } from '@poolmaster/shared/domain';
+import type { EmailAboutInput, EmailSubjectByTemplate } from './email-subjects';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { domainOf, emailSwitchedOffReason, mayReceive } from './email-settings';
 import type { MailAddress, MailDeliveryProviderName } from './mail-delivery';
@@ -91,13 +95,6 @@ export interface EmailRefs {
   contestId?: string;
   entryId?: string;
   invitationId?: string;
-  /**
-   * A CONTEST_EVENT_CHANGED email's event and what happened to it (#1735), recorded on its row; a
-   * move records the start members are told, which the events sync compares with the event's.
-   */
-  eventChange?:
-    | { sportEventId: string; kind: typeof ContestEventChangeKind.RESCHEDULED; startsAt: Date }
-    | { sportEventId: string; kind: Exclude<ContestEventChangeKind, typeof ContestEventChangeKind.RESCHEDULED> };
 }
 
 type LeagueOf<Key extends SystemEmailTemplateKey> =
@@ -107,22 +104,9 @@ type LeagueOf<Key extends SystemEmailTemplateKey> =
 
 export type EmailSendInput<Key extends SystemEmailTemplateKey> = {
   to: EmailRecipient;
-  /**
-   * What this one email is about, such as an invitation and its code: with the template and the
-   * recipient it makes the idempotency key, so the same email is recorded once however often
-   * the action that sends it runs. Something the person asked to have sent again is a new subject.
-   */
-  about: string;
-  /**
-   * The subject a sweep later asks "already told?" about (#1169), without the league or the
-   * recipient: the event an "event coming up" email is about, the day a next-day email covers.
-   * Recorded on the outbox row, where `leaguesRecordedAbout` and `hasRecordedForContest` match it
-   * exactly. Only an email a sweep checks for sets it.
-   */
-  noticeAbout?: string;
   data: SystemEmailTemplateDataByKey[Key];
   refs?: EmailRefs;
-} & LeagueOf<Key>;
+} & EmailAboutInput<Key> & LeagueOf<Key>;
 
 /**
  * League codes that are role addresses (RFC 2142 and common practice). A league can't take one,
@@ -152,7 +136,7 @@ interface PreparedEmail {
 }
 
 export interface EmailServiceOptions {
-  messages: Pick<EmailMessageRepository, 'record' | 'recordMany' | 'existsForContest' | 'findLeagueIdsByNotice' | 'findLatestStateByInvitations'>;
+  messages: Pick<EmailMessageRepository, 'record' | 'recordMany' | 'findTold' | 'findLeaguesTold' | 'findLatestStateByInvitations'>;
   /** Addresses that bounced for good or complained: their email is skipped, not queued. */
   suppressions: Pick<EmailSuppressionRepository, 'findByEmail' | 'findSuppressedEmails'>;
   /** Categories each user turned off: their email in one is skipped, not queued. */
@@ -207,20 +191,20 @@ export class EmailService {
    * contest. It obeys what every email of its template obeys before it is queued (the overall
    * switch, its own switch, "Only send to", the suppression list) but not the league plan or the
    * original recipient's opt-outs, which are about the person it first went to. Each press is
-   * its own email, keyed as a copy (ADMIN_COPY_KEY_MARKER) so the Notifications page never counts
+   * its own email, recorded as a copy of `source` so the Notifications page never counts
    * it as a send. `source` must already be without the first recipient's links (`withoutMemberLinks`).
    */
   async sendCopy(source: SentEmailContent, to: EmailRecipient): Promise<EmailMessage> {
     const config = this.options.readConfig();
-    // A fresh key each press: the outbox records an email once per template, about and recipient.
-    const about = `${ADMIN_COPY_ABOUT}:${source.id}:${randomUUID()}`;
     const address = to.email.trim();
     const refs = { templateKey: source.templateKey };
+    // A copy is about nothing (NONE): each press is its own email, never refused as a repeat.
     const recipient = {
       templateKey: source.templateKey,
+      about: NO_EMAIL_SUBJECT,
+      adminCopyOfEmailMessageId: source.id,
       recipientUserId: to.userId,
       recipientEmail: address,
-      idempotencyKey: `${idempotencyKeyPrefix(source.templateKey, about)}${to.userId ?? address.toLowerCase()}`,
       fromName: source.fromName,
       fromAddress: source.fromAddress,
     };
@@ -283,11 +267,13 @@ export class EmailService {
   /** What one email is before any query: its refs, its outbox row's addressing, and a skip known already. */
   private prepare<Key extends SystemEmailTemplateKey>(templateKey: Key, input: EmailSendInput<Key>, config: EmailConfig): PreparedEmail {
     const league: EmailLeague | undefined = input.league;
+    const about: EmailSubject = input.about;
+    // A subject's league, contest and entry are its email's own, written from the one value.
     const refs = {
       templateKey,
-      leagueId: league?.id,
-      contestId: input.refs?.contestId,
-      entryId: input.refs?.entryId,
+      leagueId: scopeOf('league', emailSubjectLeagueId(about), league?.id),
+      contestId: scopeOf('contest', emailSubjectContestId(about), input.refs?.contestId),
+      entryId: scopeOf('entry', emailSubjectEntryId(about), input.refs?.entryId),
       invitationId: input.refs?.invitationId,
     };
     const address = input.to.email.trim();
@@ -296,13 +282,9 @@ export class EmailService {
       refs,
       recipient: {
         ...refs,
+        about,
         recipientUserId: input.to.userId,
         recipientEmail: address,
-        idempotencyKey: `${idempotencyKeyPrefix(templateKey, input.about)}${input.to.userId ?? address.toLowerCase()}`,
-        noticeAbout: input.noticeAbout,
-        sportEventId: input.refs?.eventChange?.sportEventId,
-        eventChangeKind: input.refs?.eventChange?.kind,
-        eventStartsAt: input.refs?.eventChange?.kind === ContestEventChangeKind.RESCHEDULED ? input.refs.eventChange.startsAt : undefined,
         fromName: from.name,
         fromAddress: from.address,
       },
@@ -355,21 +337,22 @@ export class EmailService {
   }
 
   /**
-   * Whether an email of `templateKey` with the notice subject `noticeAbout` is already recorded for
-   * anyone in the contest, sent or skipped. A clock-driven email whose moment stays due for a while
-   * asks it, to do the work that goes with queueing it only once.
+   * Whether an email of `templateKey` is already recorded about each of `abouts` (#1169, #2418), in
+   * the order given: for anyone, sent or skipped. A clock-driven email whose moment stays due for a
+   * while asks it, to do the work that goes with queueing it only once.
    */
-  async hasRecordedForContest(templateKey: SystemEmailTemplateKey, contestId: string, noticeAbout: string): Promise<boolean> {
-    return this.options.messages.existsForContest({ contestId, templateKey, noticeAbout });
+  async toldAbout<Key extends SystemEmailTemplateKey>(templateKey: Key, abouts: readonly EmailSubjectByTemplate[Key][]): Promise<boolean[]> {
+    return abouts.length === 0 ? [] : this.options.messages.findTold({ templateKey, abouts });
   }
 
   /**
-   * The leagues an email of `templateKey` is already recorded from, by notice subject (#1169), for
-   * anyone, sent or skipped, in one exact read. An email every league sends about one subject, such
-   * as an event coming up, asks it to tell each league once.
+   * The leagues an email of `templateKey` is already recorded from about each of `abouts`, a
+   * league's subject without its league (#1169, #2418), in the order given: for anyone, sent or
+   * skipped. An email every league sends about one subject, such as an event coming up, asks it to
+   * tell each league once.
    */
-  async leaguesRecordedAbout(templateKey: SystemEmailTemplateKey, noticeAbouts: readonly string[]): Promise<Map<string, Set<string>>> {
-    return this.options.messages.findLeagueIdsByNotice({ templateKey, noticeAbouts });
+  async leaguesToldAbout(templateKey: SystemEmailTemplateKey, abouts: readonly EmailLeagueSubjectQuery[]): Promise<Set<string>[]> {
+    return abouts.length === 0 ? [] : this.options.messages.findLeaguesTold({ templateKey, abouts });
   }
 
   /**
@@ -475,7 +458,14 @@ function optionalCategoryOf(templateKey: SystemEmailTemplateKey): OptionalEmailC
   return isOptionalEmailCategory(category) ? category : undefined;
 }
 
-/** What every idempotency key of one email about one subject starts with; the recipient follows. */
-function idempotencyKeyPrefix(templateKey: SystemEmailTemplateKey, about: string): string {
-  return `${templateKey}:${about}:`;
+/**
+ * An email's league, contest or entry: its subject's when it has one, which must be the one the
+ * send names too, else the one the send names.
+ */
+function scopeOf(what: string, ofSubject: string | undefined, named: string | undefined): string | undefined {
+  if (ofSubject !== undefined && named !== undefined && ofSubject !== named) {
+    throw new Error(`An email's subject is about another ${what} than the email`);
+  }
+  return ofSubject ?? named;
 }
+

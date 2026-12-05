@@ -23,6 +23,7 @@ import {
   rateLeagueOnSlotCompletedHandler,
 } from '../player-ratings/rate-league-players-job';
 import { settleFinishedSlotContestsHandler } from '../contests/settle-slot-job-requests';
+import { syncCreatedSeasonHandler } from '../events/league-events-sync-job';
 import {
   tellCommissionersResultsCorrectedHandler,
   tellLeagueContestReopenedHandler,
@@ -114,6 +115,8 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.CONTEST_RESULTS_CORRECTED]: [rebuildCorrectedContestLeaderboardsHandler, tellCommissionersResultsCorrectedHandler, flagCrownedCupCorrectionHandler],
   // A crowned cup can be the last thing its league's year waits on (#2036).
   [DomainEventType.CUP_CROWNED]: [closeCrownedCupYearHandler],
+  // A root admin's new Season has its slate read at once (#1995).
+  [DomainEventType.SPORT_LEAGUE_SEASON_CREATED]: [syncCreatedSeasonHandler],
   // New reminder hours have every open and live contest's next reminder worked out again (#1366).
   [DomainEventType.ENTRY_REMINDER_HOURS_CHANGED]: [recheckAllRemindersHandler],
 } as const satisfies DomainEventHandlerMap;

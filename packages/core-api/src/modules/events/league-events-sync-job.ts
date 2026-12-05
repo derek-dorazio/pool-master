@@ -9,6 +9,8 @@ import { z } from 'zod';
 import { BackgroundJobType } from '@poolmaster/shared/domain';
 import type { BackgroundJobOptions, BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
+import type { DomainEventHandler } from '../domain-events/domain-event-handler';
+import type { DomainEventType } from '../domain-events/domain-event';
 
 export const SyncLeagueEventsJobPayloadSchema = z.object({
   sportLeagueId: z.uuid(),
@@ -32,3 +34,13 @@ export function syncLeagueEventsJob(
     dedupeKey: `${BackgroundJobType.SYNC_LEAGUE_EVENTS}:${payload.sportLeagueId}:${payload.sportLeagueSeasonId ?? 'current'}`,
   });
 }
+
+/**
+ * A root admin's new Season (#1995) has its slate read at once: one events sync of that Season,
+ * named so the run does not depend on which Season is current.
+ */
+export const syncCreatedSeasonHandler: DomainEventHandler<typeof DomainEventType.SPORT_LEAGUE_SEASON_CREATED> = {
+  key: 'sync-created-season',
+  queues: [BackgroundJobType.SYNC_LEAGUE_EVENTS],
+  jobs: (event, { queue }) => [syncLeagueEventsJob(queue, { sportLeagueId: event.sportLeagueId, sportLeagueSeasonId: event.sportLeagueSeasonId }, {})],
+};

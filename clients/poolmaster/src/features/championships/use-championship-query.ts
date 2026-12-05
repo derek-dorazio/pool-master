@@ -4,6 +4,7 @@ import {
   getChampionshipCalendar,
   getHistorySummary,
   getSquadHistory,
+  getSquadRecurringContests,
   getSquadYear,
   getYearReview,
   listChampionshipProfiles,
@@ -21,6 +22,7 @@ import {
   type PerpetualTrophyDto,
   type RecordDto,
   type SquadHistoryDto,
+  type RecurringSportLeagueDto,
   type SquadYearDto,
   type YearReviewDto,
 } from '@/lib/api';
@@ -231,6 +233,27 @@ export function useSquadHistoryQuery(leagueId: string, squadId: string) {
       }
 
       return response.data.squadHistory;
+    },
+    enabled: Boolean(leagueId) && Boolean(squadId),
+    retry: false,
+  });
+}
+
+/**
+ * One squad's place in each recurring contest, Season by Season (#1996), by sport league: what
+ * its team page's recurring-contest picker offers and shows.
+ */
+export function useSquadRecurringContestsQuery(leagueId: string, squadId: string) {
+  return useQuery({
+    queryKey: QueryKeys.championship.squadRecurringContests(leagueId, squadId),
+    queryFn: async (): Promise<RecurringSportLeagueDto[]> => {
+      const response = await getSquadRecurringContests({ path: { id: leagueId, squadId } });
+
+      if (!response.data?.sportLeagues) {
+        throwApiError(response.error, 'Recurring contest history response is missing data.');
+      }
+
+      return response.data.sportLeagues;
     },
     enabled: Boolean(leagueId) && Boolean(squadId),
     retry: false,

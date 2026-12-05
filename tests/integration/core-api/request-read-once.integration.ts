@@ -163,12 +163,20 @@ async function measureRequest(request: InjectOptions): Promise<{ response: Light
 }
 
 /** The emails queued about one contest, by template, and to whom. */
+/**
+ * A contest's emails. Each one about a contest is about the one it is filed under (#2418): its subject row's
+ * contest and its own are written from one subject value, so they agree.
+ */
 async function contestEmails(contestId: string): Promise<Array<{ templateKey: string; recipientUserId: string | null }>> {
-  return getPrisma().emailMessage.findMany({
+  const rows = await getPrisma().emailMessage.findMany({
     where: { contestId },
-    select: { templateKey: true, recipientUserId: true },
+    select: { templateKey: true, recipientUserId: true, contestId: true, subjectKind: true, subjectContests: { select: { contestId: true } } },
     orderBy: [{ templateKey: 'asc' }, { recipientUserId: 'asc' }],
   });
+  for (const row of rows.filter((email) => email.subjectKind === 'CONTEST')) {
+    expect(row.subjectContests.map((about) => about.contestId)).toEqual([row.contestId]);
+  }
+  return rows.map(({ templateKey, recipientUserId }) => ({ templateKey, recipientUserId }));
 }
 
 /**
@@ -585,7 +593,7 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
     // Once by settlement for its championship finishes, and once by the results email job it queued.
     expect(finalPlaceReads(jobStatements, contestId)).toBe(2);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
-    // A retry of the email job queues nothing twice: each email is recorded under its idempotency key.
+    // A retry of the email job queues nothing twice: each email is recorded once for its contest and recipient.
     await integrationBackgroundJobs().queue.enqueue(BackgroundJobType.CONTEST_SETTLED_EMAILS, { contestId });
     await drainBackgroundJobs();
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);

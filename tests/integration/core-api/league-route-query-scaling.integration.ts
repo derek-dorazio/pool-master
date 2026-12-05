@@ -7,7 +7,8 @@
  * `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
 import { randomUUID } from 'crypto';
-import { ContestStatus, LEAGUE_PLANS, OptionalEmailCategory, ContestType } from '@poolmaster/shared/domain';
+import { ContestStatus, EmailSubjectKind, LEAGUE_PLANS, OptionalEmailCategory, ContestType } from '@poolmaster/shared/domain';
+import { PrismaEmailMessageRepository } from '../../../packages/core-api/src/adapters';
 import {
   EmailPreferencesResponseSchema,
   LeagueContextResponseSchema,
@@ -21,6 +22,7 @@ import {
 import {
   cleanupTestData,
   createTestUser,
+  getAppPrisma,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
@@ -75,19 +77,18 @@ async function seedInvitations(invitations: number) {
       },
     });
     if (email) {
-      await prisma.emailMessage.create({
-        data: {
-          templateKey: 'LEAGUE_MEMBER_INVITE',
-          recipientEmail: email,
-          leagueId: seeded.league.id,
-          invitationId: invitation.id,
-          idempotencyKey: `scaling-invite-${invitation.id}`,
-          fromName: 'Scaling',
-          fromAddress: 'scaling@integration.test',
-          status: 'SENT',
-          sentAt: new Date(),
-        },
+      const { message } = await new PrismaEmailMessageRepository(getAppPrisma()).record({
+        templateKey: 'LEAGUE_MEMBER_INVITE',
+        about: { kind: EmailSubjectKind.LEAGUE_INVITATION_CODE, leagueInvitationId: invitation.id, inviteCode: invitation.inviteCode },
+        recipientEmail: email,
+        leagueId: seeded.league.id,
+        invitationId: invitation.id,
+        fromName: 'Scaling',
+        fromAddress: 'scaling@integration.test',
+        status: 'SKIPPED',
+        skipReason: 'EMAIL_DISABLED',
       });
+      await prisma.emailMessage.update({ where: { id: message.id }, data: { status: 'SENT', skipReason: null, sentAt: new Date() } });
     }
   }
   return seeded;

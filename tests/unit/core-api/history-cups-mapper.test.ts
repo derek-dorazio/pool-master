@@ -441,7 +441,7 @@ describe('history mappers', () => {
   });
 
   it('shows a perpetual trophy by its template and slots, with a plate per Season by its name and each plate\'s winners', () => {
-    const trophy = { templateId: 'masters-tiered', slotDefinitionIds: ['masters'], name: 'Masters Tiered', templateName: 'Tiered majors pool', sportLeagueName: 'PGA Tour', contestType: ContestType.TIERED };
+    const trophy = { templateId: 'masters-tiered', slotDefinitionIds: ['masters'], name: 'Masters Tiered', templateName: 'Tiered majors pool', sportLeagueId: 'pga', sportLeagueName: 'PGA Tour', contestType: ContestType.TIERED };
     expect(toPerpetualTrophyDto({
       ...trophy,
       plates: [
@@ -449,7 +449,12 @@ describe('history mappers', () => {
         { seasonId: 's-2025', seasonName: '2025', year: 2025, contestIds: ['masters-2025'], winners: [] },
       ],
     })).toEqual({
-      ...trophy,
+      templateId: trophy.templateId,
+      slotDefinitionIds: trophy.slotDefinitionIds,
+      name: trophy.name,
+      templateName: trophy.templateName,
+      sportLeagueName: trophy.sportLeagueName,
+      contestType: trophy.contestType,
       plates: [
         { seasonId: 's-2026', seasonName: '2026', year: 2026, contestIds: ['masters-2026'], winners: [{ squadId: 'squad-eagles', squadName: 'Eagles', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }] },
         { seasonId: 's-2025', seasonName: '2025', year: 2025, contestIds: ['masters-2025'], winners: [] },

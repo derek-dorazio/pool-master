@@ -86,7 +86,7 @@ describe('MemberJoinedNotices', () => {
     expect(email.textBody).toContain('Members and owners: https://app.example.test/league/OFFICE/admin/teams');
   });
 
-  it('reads every busy league in one read, and who was told, the day\'s email and each join\'s own, in one outbox read, however many leagues were busy (#1255, #1169)', async () => {
+  it('reads every busy league in one read, and who was told, the day\'s email in one outbox read and each join\'s own in another, however many leagues were busy (#1255, #1169)', async () => {
     const other = world.addLeague({ name: 'Golf Pool', leagueCode: 'GOLF' });
     world.addMember({ league: other, user: commissioner, role: LeagueRole.COMMISSIONER });
     for (const [index, name] of ['Ann', 'Ben', 'Cal', 'Dee'].entries()) {
@@ -94,13 +94,13 @@ describe('MemberJoinedNotices', () => {
       await join(`${name}2`, new Date(THURSDAY_MORNING.getTime() + index * MINUTE), { inLeague: other });
     }
     const leagueReads = [jest.spyOn(world.leagues, 'findByIds'), jest.spyOn(world.leagues, 'findById')];
-    const toldReads = [jest.spyOn(outbox, 'findLeagueIdsByNotice')];
+    const toldReads = [jest.spyOn(outbox, 'findLeaguesTold'), jest.spyOn(outbox, 'findTold')];
 
     await notices().service.queueDue(FRIDAY_OVERNIGHT);
 
     expect(new Set(nextDayEmails().map((row) => row.subject))).toEqual(new Set(['1 more joined Golf Pool', '1 more joined Office Pool']));
     expect(leagueReads.map((read) => read.mock.calls.length)).toEqual([1, 0]);
-    expect(toldReads.map((read) => read.mock.calls.length)).toEqual([1]);
+    expect(toldReads.map((read) => read.mock.calls.length)).toEqual([1, 1]);
   });
 
   it('reads no league and sends nothing on each sweep of a day whose joins were all told at once, though nothing records the day (#1169)', async () => {

@@ -129,6 +129,8 @@ export const QueryKeys = {
   sportLeagues: {
     detail: (sportLeagueId: QueryKeyId) => ['poolmaster', 'sport-league', sportLeagueId] as const,
     seasons: (sportLeagueId: QueryKeyId) => ['poolmaster', 'sport-league', sportLeagueId, 'seasons'] as const,
+    /** Under `seasons`, so a new Season clears it with the list (#1995). */
+    nextSeasonProposal: (sportLeagueId: QueryKeyId) => ['poolmaster', 'sport-league', sportLeagueId, 'seasons', 'next-proposal'] as const,
     list: () => ['poolmaster', 'sport-leagues'] as const,
   },
   /** The public event pages (#1007): one by its address, and the active ones of a sport or all. */
@@ -188,6 +190,8 @@ export const QueryKeys = {
       ['poolmaster', 'championship', leagueId, year, 'squad', squadId] as const,
     squadHistory: (leagueId: QueryKeyId, squadId: QueryKeyId) =>
       ['poolmaster', 'championship', leagueId, 'squad', squadId] as const,
+    squadRecurringContests: (leagueId: QueryKeyId, squadId: QueryKeyId) =>
+      ['poolmaster', 'championship', leagueId, 'squad', squadId, 'recurring-contests'] as const,
     contests: (leagueId: QueryKeyId, year: number | null, squadId: QueryKeyId | null, place: number | null, finishOf: QueryKeyId | null = null, finishedSince: string | null = null) =>
       ['poolmaster', 'championship', leagueId, year, 'contests', squadId, place, finishOf, finishedSince] as const,
   },

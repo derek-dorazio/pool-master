@@ -4,7 +4,7 @@
  * cover what each email says and when; this file runs a whole sweep, wired as index.ts wires it.
  */
 import { expect } from '@jest/globals';
-import { createHash, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import { PrismaContestRepository, PrismaSportEventRepository } from '../../../packages/core-api/src/adapters';
 import { recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
@@ -79,11 +79,6 @@ async function offerDefaultSetup(event: { id: string; sportLeagueId: string; spo
     },
   });
   return seasonSlot.id;
-}
-
-/** What a commissioner email about a set of Season slots is recorded about: the set's ids, sorted and hashed. */
-function slotSetSubject(seasonSlotIds: readonly string[]): string {
-  return createHash('sha256').update([...seasonSlotIds].sort().join(',')).digest('hex');
 }
 
 /** The coming Monday at 09:00 UTC: past the 3am Eastern digest hour, winter or summer. */
@@ -242,27 +237,35 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     // The event starts when its slot does, on the feed's first score; its contest goes live on the clock.
     await expect(getPrisma().sportEvent.findUniqueOrThrow({ where: { id: started.event.id } })).resolves.toMatchObject({ status: SportEventStatus.SCHEDULED });
     await expect(getPrisma().contest.findUniqueOrThrow({ where: { id: open.id } })).resolves.toMatchObject({ status: ContestStatus.ACTIVE });
+    // Each email names its template and what it is about: the contest, or the league's slot set.
     const told = async (leagueId: string | null, userId: string) => (await getPrisma().emailMessage.findMany({ where: { leagueId, recipientUserId: userId } }))
-      .map((message) => message.idempotencyKey.split(':').slice(0, 2).join(':'))
+      .map((message) => `${message.templateKey}:${message.subjectKind}:${message.contestId ?? ''}`)
       .sort();
     await expect(told(league.id, commissioner.user.id)).resolves.toEqual([
-      `CONTEST_ENTRY_REMINDER:${reminded.id}`,
-      `CONTEST_STANDINGS:${season.id}`,
-      `EVENT_COMING_UP:${slotSetSubject([comingUpSlot])}`,
-      `EVENT_READY_FOR_CONTESTS:${slotSetSubject([readySlot])}`,
-      expect.stringMatching(/^LEAGUE_MEMBER_JOINED:/),
-      expect.stringMatching(/^LEAGUE_PLAN_PREVIEW_ENDING:/),
+      `CONTEST_ENTRY_REMINDER:CONTEST_SLOT_COUNTDOWN:${reminded.id}`,
+      `CONTEST_STANDINGS:CONTEST_EVENT:${season.id}`,
+      'EVENT_COMING_UP:LEAGUE_SLOT_SET:',
+      'EVENT_READY_FOR_CONTESTS:LEAGUE_SLOT_SET:',
+      'LEAGUE_MEMBER_JOINED:LEAGUE_DAY:',
+      'LEAGUE_PLAN_PREVIEW_ENDING:LEAGUE_PLAN_RENEWAL:',
     ]);
+    await expect(getPrisma().emailSubjectLeagueSlotSet.findMany({ where: { leagueId: league.id, recipientKey: commissioner.user.id }, select: { templateKey: true, seasonSlotIds: true }, orderBy: { templateKey: 'asc' } }))
+      .resolves.toEqual([{ templateKey: 'EVENT_COMING_UP', seasonSlotIds: [comingUpSlot] }, { templateKey: 'EVENT_READY_FOR_CONTESTS', seasonSlotIds: [readySlot] }]);
     // The standings go to the commissioner alone, as no member has an entry placed on the week's
     // board; the reminder goes to every member too, as no squad has an entry in that contest yet.
     // The season's first week has closed and its second's games are known, so each entry's owner,
     // with nothing submitted for it, is told its picks are open (18.C).
     for (const squad of squads) {
       const owner = await getPrisma().squadMembership.findFirstOrThrow({ where: { squadId: squad.id } });
-      await expect(told(league.id, owner.userId)).resolves.toEqual([reminded.id, season.id].map((contestId) => `CONTEST_ENTRY_REMINDER:${contestId}`).sort());
+      await expect(told(league.id, owner.userId)).resolves.toEqual([
+        `CONTEST_ENTRY_REMINDER:CONTEST_SLOT_COUNTDOWN:${reminded.id}`,
+        `CONTEST_ENTRY_REMINDER:CONTEST_SLOT_OPENED:${season.id}`,
+      ].sort());
     }
-    await expect(told(digest.league.id, digest.commissioner.user.id)).resolves.toEqual([expect.stringMatching(/^EVENT_WEEKLY_DIGEST:/)]);
-    await expect(told(null, rootAdmin.user.id)).resolves.toEqual([`EVENT_STILL_DRAFT:${stillDraft.event.id}`]);
+    await expect(told(digest.league.id, digest.commissioner.user.id)).resolves.toEqual(['EVENT_WEEKLY_DIGEST:LEAGUE_DAY:']);
+    await expect(told(null, rootAdmin.user.id)).resolves.toEqual(['EVENT_STILL_DRAFT:EVENT_COUNTDOWN:']);
+    await expect(getPrisma().emailSubjectEventCountdown.findMany({ where: { recipientKey: rootAdmin.user.id }, select: { sportEventId: true } }))
+      .resolves.toEqual([{ sportEventId: stillDraft.event.id }]);
     await expect(getPrisma().league.findUniqueOrThrow({ where: { id: digest.league.id } })).resolves.toMatchObject({ plan: 'FREE' });
   });
 
@@ -399,7 +402,8 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     const sent = await reminders();
     expect(sent.map((message) => message.recipientUserId)).toEqual([drafter.userId]);
     expect(sent[0]?.subject).toMatch(/ picks are open: /);
-    expect(sent[0]?.idempotencyKey).toContain(`${season.id}:${weekTwoSlot}:opened`);
+    await expect(getPrisma().emailSubjectContestSlotOpened.findMany({ where: { emailMessageId: expectDefined(sent[0]).id }, select: { contestId: true, contestSeasonSlotId: true } }))
+      .resolves.toEqual([{ contestId: season.id, contestSeasonSlotId: weekTwoSlot }]);
   });
 
   it('runs a sweep with nothing due as a no-op, sending no email and logging no failure', async () => {

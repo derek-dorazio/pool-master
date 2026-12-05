@@ -43,14 +43,6 @@ export function daysAfter(now: Date, days: number): Date {
   return date;
 }
 
-/**
- * The invite email's "about" key: a new code is a new email, so a resend is queued again while a
- * repeated request for the same code is not.
- */
-export function inviteEmailAbout(invitation: { id: string; inviteCode: string }): string {
-  return `${invitation.id}:${invitation.inviteCode}`;
-}
-
 /** An invited address as compared: trimmed and lower-cased. */
 export function normalizeInviteEmail(email: string): string {
   return email.trim().toLowerCase();

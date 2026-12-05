@@ -71,7 +71,9 @@ three ways:
 ## Consequences
 
 - A new league, season or format is data: definition rows by migration and mapping rows,
-  with no adapter constants and no code per league.
+  with no adapter constants and no code per league. A league's next Season is entered by a root
+  admin (#1995): its name, championship year, dates and the selected provider's id for it; the
+  rest is copied from the league's definitions in one write.
 - Partial coverage (one round, the last two rounds, one game of a Finals) is one mechanism
   for every contest type, and a Clutch Card on any round needs no new league.
 - Golf, racing and team sports share one result shape, so leaderboards, status and scoring

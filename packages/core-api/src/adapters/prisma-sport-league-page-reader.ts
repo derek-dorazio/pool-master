@@ -168,7 +168,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
           providerMappings: {
             select: {
               id: true, sportLeagueProviderMappingId: true, providerSeasonId: true,
-              sportLeagueProviderMapping: { select: { providerLeague: { select: { code: true, provider: { select: { id: true, name: true } } } } } },
+              sportLeagueProviderMapping: { select: { providerLeague: { select: { id: true, code: true, provider: { select: { id: true, name: true } } } } } },
             },
           },
         },
@@ -234,6 +234,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
         ...mapping,
         providerId: providerLeague.provider.id,
         providerName: providerLeague.provider.name,
+        providerLeagueId: providerLeague.id,
         providerLeagueCode: providerLeague.code,
       })),
       phases: phases
