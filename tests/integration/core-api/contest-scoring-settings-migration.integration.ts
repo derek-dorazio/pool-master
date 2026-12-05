@@ -29,6 +29,9 @@ function expectedDefinition(contestType: ContestType, scoringFamily: string): Sc
 describe('the contest scoring settings migration', () => {
   async function seededTemplates() {
     return getPrisma().contestConfigTemplate.findMany({
+      // The seeded leagues' templates only (a seeded league alone has a display order): a template
+      // another test file makes meanwhile on a league of its own is not reference data.
+      where: { sportLeague: { displayOrder: { not: null } } },
       select: {
         templateKey: true,
         contestType: true,
