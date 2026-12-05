@@ -35,6 +35,10 @@ describe('formatOrdinal', () => {
   ])('writes place %i as "%s"', (place, expected) => {
     expect(formatOrdinal(place)).toBe(expected);
   });
+
+  it('chooses the ordinal form by the viewer locale\'s ordinal rules', () => {
+    expect([formatOrdinal(1, 'en-GB'), formatOrdinal(2, 'en-GB'), formatOrdinal(3, 'en-GB'), formatOrdinal(12, 'en-GB')]).toEqual(['1st', '2nd', '3rd', '12th']);
+  });
 });
 
 describe('formatPlace', () => {

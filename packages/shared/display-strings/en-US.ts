@@ -2054,6 +2054,13 @@ export const enUS = {
   // Each area's page sentences move here one PR at a time (#1962).
   page: {
     shared: {
+      cupPoints_one: '{{n}} point',
+      cupPoints_other: '{{n}} points',
+      ordinalOne: '{{n}}st',
+      ordinalTwo: '{{n}}nd',
+      ordinalFew: '{{n}}rd',
+      ordinalOther: '{{n}}th',
+      placeTied: 'T{{n}}',
       checkListDone: 'Done: ',
       checkListMissing: 'Missing: ',
       columnFilterMatchAny: 'Match any',
