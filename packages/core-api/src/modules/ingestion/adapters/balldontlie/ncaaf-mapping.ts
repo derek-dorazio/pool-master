@@ -2,16 +2,18 @@
  * Pure mappings from BALLDONTLIE's college football responses to the provider port's shapes, for
  * the College Football Playoff (#1496). No I/O.
  *
- * The vendor's games carry no postseason flag, bowl name, round or venue, so the adapter reads a
- * season's whole slate as one event, named by the vendor's season id (#2182, 10h.2d), and names no
- * place for any game: each game is a play with no code and its two teams. The events sync places
- * them (#2372): a CFP game links to the bracket match whose two seated sides it has, and a bowl or
- * title game to the slot a root admin confirmed for it. A game nothing places is not synced.
+ * The vendor's games carry no postseason flag, bowl name, round or venue, only a week numbered on
+ * across the whole season, so the adapter reads a season's whole slate as one event, named by the
+ * vendor's season id (#2182, 10h.2d), and names each game's place as that week with no season type
+ * (WHOLE_SEASON, #2165). The events sync places them (#2372): a week a slot mapping names goes to
+ * that slot; any other game is placed as one with no place is, a CFP game to the bracket match whose
+ * two seated sides it has, and a bowl or title game to the slot a root admin confirmed for it. A
+ * game nothing places is not synced.
  *
  * Team ids are the provider's own (`participantFeedId`, #2040), mapped per sport league.
  */
 
-import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
+import { ProviderEventIdKind, ProviderSeasonType, seasonPlace, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
@@ -35,8 +37,8 @@ const gameName = (game: NcaafGame) => `game ${game.id === undefined ? '(no id)' 
 /**
  * One event for a season's games, which must be at least one: the season's whole slate, since the
  * vendor marks no playoff game. It is the Season's slate, named by the vendor's season id (#2182,
- * 10h.2d), as the NFL's is: its events are found by their Season slots and hold no copy of the id. Each game is a play with no code and
- * its two teams.
+ * 10h.2d), as the NFL's is: its events are found by their Season slots and hold no copy of the id.
+ * Each game is a play at its feed week (none when the feed sends no week) with its two teams.
  */
 export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly NcaafGame[], path: string): SportEvent {
   const times = games.map((game) => Date.parse(required(game.date, path, gameName(game), 'date')));
@@ -48,7 +50,7 @@ export function toNcaafSeasonEvent(sport: Sport, season: number, games: readonly
     startDate: new Date(Math.min(...times)),
     endDate: new Date(Math.max(...times)),
     providerSlots: games.map((game, index) => ({
-      place: null,
+      place: game.week === undefined ? null : seasonPlace(ProviderSeasonType.WHOLE_SEASON, game.week),
       startsAt: new Date(times[index]),
       endsAt: new Date(times[index]),
       teams: teamFeedIdsOf(game, path),
@@ -62,8 +64,8 @@ const providerGameIdOf = (game: NcaafGame, path: string) => String(required(game
 /**
  * Each game as a one-game match (#2154): the sync gives an event the games a root admin confirmed
  * on its rest-of-phase slots (a season's bowls, its conference title games), each in its slot's
- * round, and their Matches come from them. The feed names no week or round, so a game carries no
- * place of its own (#2442). The feed names no venue, so the home team it names is the home side.
+ * round, and their Matches come from them. The feed's week names no season type and the slot is
+ * already the one confirmed, so a scheduled game carries no place of its own (#2442, #2165). The feed names no venue, so the home team it names is the home side.
  */
 export function toNcaafScheduledGames(games: readonly NcaafGame[], path: string): ProviderScheduledGame[] {
   return games.map((game) => {

@@ -8,7 +8,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderSyncFindingRepository, SeasonSlotGameChoices, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, type ProviderSyncFinding } from '@poolmaster/shared/domain';
+import { isWholeSeasonWeek, ProviderSyncFindingKind, type ProviderSyncFinding } from '@poolmaster/shared/domain';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { SportEventError } from './errors';
 
@@ -129,7 +129,10 @@ export class SeasonSlotGamesService {
     ]);
   }
 
-  /** The Season's feed games with no place, one per provider game id, by start. */
+  /**
+   * The Season's feed games with no place, or only a week of a feed naming no season type (#2165),
+   * one per provider game id, by start.
+   */
   private async feedGames(choices: SeasonSlotGameChoices): Promise<Array<{ gameId: string; startsAt: Date; teams: readonly string[] }>> {
     const providerSeasonId = choices.provider?.providerSeasonId ?? null;
     if (providerSeasonId === null) {
@@ -138,7 +141,7 @@ export class SeasonSlotGamesService {
     const providerEvents = await this.deps.seasonSchedule.listSeasonEvents(choices.sportLeagueId, providerSeasonId);
     const games = new Map<string, { gameId: string; startsAt: Date; teams: readonly string[] }>();
     for (const play of providerEvents.flatMap((providerEvent) => providerEvent.providerSlots)) {
-      if (play.place !== null) continue;
+      if (play.place !== null && !isWholeSeasonWeek(play.place)) continue;
       for (const gameId of play.gameIds ?? []) games.set(gameId, { gameId, startsAt: play.startsAt, teams: play.teams ?? [] });
     }
     return [...games.values()].sort((one, other) => one.startsAt.getTime() - other.startsAt.getTime() || one.gameId.localeCompare(other.gameId));

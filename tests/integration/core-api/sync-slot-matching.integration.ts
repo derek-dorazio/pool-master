@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { EventGrouping, ProviderCode, ProviderEventIdKind, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
+import { EventGrouping, ProviderCode, ProviderEventIdKind, providerSourceIdOf, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace } from '@poolmaster/shared/domain';
 import { PrismaProviderSyncRunRepository, PrismaSportEventRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
 import { readMappedSeasonTypes, readSeasonDateWindow } from '../../../packages/core-api/src/adapters/prisma-slot-provider-place';
@@ -465,7 +465,7 @@ async function windowedLeague(slots: ReadonlyArray<{ key: string; window: TestSl
 
 /** A game with no code, as the college football adapter sends it: its kickoff and its two teams' feed ids. */
 /** One game with no code, as the college football adapter sends it, with its feed id where a test names one. */
-const kickoff = (iso: string, teams: readonly string[] = ['bowl-a', 'bowl-b'], gameIds?: readonly string[]) => ({
+const kickoff = (iso: string, teams: readonly string[] = ['bowl-a', 'bowl-b'], gameIds?: readonly string[]): { place: ProviderPlace | null; startsAt: Date; endsAt: Date; teams: readonly string[]; gameIds?: readonly string[] } => ({
   place: null, startsAt: new Date(iso), endsAt: new Date(iso), teams, ...(gameIds !== undefined && { gameIds }),
 });
 
@@ -679,6 +679,29 @@ describe('The events sync places a game with no code only on the slot a root adm
     // Army-Navy is still in no slot.
     expect((await findingsOf(league.id)).filter((finding) => finding.kind === ProviderSyncFindingKind.GAMES_UNPLACED).map((finding) => finding.status)).toEqual([ProviderSyncFindingStatus.OPEN]);
     expect(await confirmedIn(league.id)).toEqual([[slotIds.get('titles'), 'sec-title']]);
+  });
+
+  it('places a feed week a slot maps on its week slot, and a feed week no slot maps as a game with no place: a confirmed week-15 title game on its slot, an unconfirmed week-16 Army-Navy game unplaced, never an unmapped value (#2165)', async () => {
+    const { league, seasonId, sportLeagueProviderMappingId, slotIds } = await windowedLeague([
+      { key: 'titles', window: windowOf('2027-12-03T10:00:00Z', '2027-12-12T12:00:00Z', 'TENTATIVE'), restOfPhase: true, competitionCode: 'CONFERENCE_CHAMPIONSHIPS' },
+    ]);
+    const [week14] = await syncSlotsFor(getPrisma(), { sportLeagueId: league.id, sportLeagueProviderMappingId, place: seasonPlace(ProviderSeasonType.WHOLE_SEASON, 14), seasonIds: [seasonId], weekNumber: 14 });
+    // The regular season an event per week, as the reference data groups it.
+    await getPrisma().sportLeagueCompetition.updateMany({ where: { sportLeagueId: league.id, leaguePhase: 'REGULAR' }, data: { eventGrouping: EventGrouping.EVENT_PER_SLOT } });
+    const feedWeek = (week: number, iso: string, teams: readonly string[], gameId: string) => ({ ...kickoff(iso, teams, [gameId]), place: seasonPlace(ProviderSeasonType.WHOLE_SEASON, week) });
+    const sync = buildSync({ events: [seasonSlate([
+      feedWeek(14, '2027-11-27T17:00:00Z', ['ohio-state', 'michigan'], 'the-game'),
+      feedWeek(15, '2027-12-04T21:00:00Z', ['sec-1', 'sec-2'], 'sec-title'),
+      feedWeek(16, '2027-12-11T20:00:00Z', ['army', 'navy'], 'army-navy'),
+    ])] });
+    await confirmGames(league.id, sportLeagueProviderMappingId, slotIds.get('titles'), ['sec-title']);
+
+    await runSync(sync, league.id);
+
+    expect(new Set((await eventsWithSlots(league.id)).map((event) => event.slotIds.join()))).toEqual(new Set([week14, slotIds.get('titles')]));
+    expect(await slotOf(week14)).toMatchObject({ startsAt: new Date('2027-11-27T17:00:00Z'), endsAt: new Date('2027-11-27T17:00:00Z') });
+    expect((await findingsOf(league.id)).map((finding) => finding.kind)).not.toContain(ProviderSyncFindingKind.SLOT_VALUE_UNMAPPED);
+    expect((await findingsOf(league.id)).filter((finding) => finding.kind === ProviderSyncFindingKind.GAMES_UNPLACED).map((finding) => finding.status)).toEqual([ProviderSyncFindingStatus.OPEN]);
   });
 
   it('makes the confirmed bowls an event of their own beside the CFP event, dated by the bowls alone, and the CFP event never takes the bowls slot', async () => {
