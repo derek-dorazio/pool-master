@@ -59,6 +59,10 @@ import {
   sportVocabulary,
   type User,
   DEFAULT_DISPLAY_TIME_ZONE,
+  EmailSubjectKind,
+  emailDay,
+  emailSlotSet,
+  type EmailSlotSet,
 } from '@poolmaster/shared/domain';
 import type { EventPageService } from '../event-pages/service';
 import type { ContestOffering } from '../contest-management/offerings';
@@ -120,7 +124,7 @@ export interface CommissionerNoticeDeps extends LeagueMemberDeps {
   eventPages: Pick<EventPageService, 'pagesByEvent'>;
   /** Last year's contests' winners. */
   standings: Pick<ContestEntryStandingRepository, 'findWinnersByContests'>;
-  email: Pick<EmailService, 'send' | 'leaguesRecordedAbout'>;
+  email: Pick<EmailService, 'send' | 'toldAbout' | 'leaguesToldAbout'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
 }
@@ -130,7 +134,9 @@ export interface CommissionerNoticeDeps extends LeagueMemberDeps {
  * about.
  */
 interface SlotSet {
-  /** The outbox subject: the set's Season slot ids, sorted then hashed so a run of weeks fits. */
+  /** The set's Season slots, as its emails are about them (#2418). */
+  seasonSlotIds: EmailSlotSet;
+  /** The set, as an in-memory map key: its slot ids, sorted then hashed. Never stored or parsed. */
   key: string;
   sportLeagueId: string;
   /** The event a contest on the set is made on. */
@@ -155,10 +161,7 @@ interface SlotSetAbout {
   sportLeagueName: string;
 }
 
-/**
- * A slot set's notice subject: the same for any order of the same slots, never parsed. Hashed, as
- * a season-long set of weeks names more ids than the outbox's subject holds.
- */
+/** A slot set as a map key in memory: the same for any order of the same slots, never stored or parsed. */
 function slotSetKey(seasonSlotIds: readonly string[]): string {
   return createHash('sha256').update([...seasonSlotIds].sort().join(',')).digest('hex');
 }
@@ -184,6 +187,7 @@ function slotSetsOf(read: ContestOfferingsRead): SlotSet[] {
       set.setups.push({ template, offering });
     } else {
       sets.set(key, {
+        seasonSlotIds: emailSlotSet(offering.seasonSlotIds),
         key,
         sportLeagueId: offering.sportLeagueId,
         sportEventId: offering.sportEventId,
@@ -297,10 +301,12 @@ export class CommissionerNotices implements DueNotifications {
     // The leagues told of each due set, and the leagues with a contest on each set ready for
     // contests, are read once for the run, not once per set (#1255).
     const ready = due.filter(({ templateKey }) => templateKey === 'EVENT_READY_FOR_CONTESTS').map(({ set }) => set);
-    const [toldComingUp, toldReady] = await Promise.all([
-      this.deps.email.leaguesRecordedAbout('EVENT_COMING_UP', due.filter(({ templateKey }) => templateKey === 'EVENT_COMING_UP').map(({ set }) => set.key)),
-      this.deps.email.leaguesRecordedAbout('EVENT_READY_FOR_CONTESTS', ready.map((set) => set.key)),
-    ]);
+    const comingUp = due.filter(({ templateKey }) => templateKey === 'EVENT_COMING_UP').map(({ set }) => set);
+    const leaguesTold = async (templateKey: EventNoticeKey, sets: readonly SlotSet[]) => {
+      const told = await this.deps.email.leaguesToldAbout(templateKey, sets.map((set) => ({ kind: EmailSubjectKind.LEAGUE_SLOT_SET, seasonSlotIds: set.seasonSlotIds })));
+      return new Map(sets.map((set, index) => [set.key, told[index]]));
+    };
+    const [toldComingUp, toldReady] = await Promise.all([leaguesTold('EVENT_COMING_UP', comingUp), leaguesTold('EVENT_READY_FOR_CONTESTS', ready)]);
     const leagues = (await this.deps.leagues.findActive())
       .filter((league) => league.eventEmailDelivery === EventEmailDelivery.PER_EVENT);
     if (leagues.length === 0) return;
@@ -372,7 +378,7 @@ export class CommissionerNotices implements DueNotifications {
   ): Promise<void> {
     const monday = digestMondayOf(now, this.deps.readConfig().weeklyDigestHour);
     if (monday === null) return;
-    const told = (await this.deps.email.leaguesRecordedAbout('EVENT_WEEKLY_DIGEST', [monday])).get(monday) ?? new Set<string>();
+    const [told] = await this.deps.email.leaguesToldAbout('EVENT_WEEKLY_DIGEST', [{ kind: EmailSubjectKind.LEAGUE_DAY, day: emailDay(monday) }]);
     const due = (await this.deps.leagues.findActive())
       .filter((league) => league.eventEmailDelivery === EventEmailDelivery.WEEKLY_DIGEST && !told.has(league.id));
     if (due.length === 0) return;
@@ -419,8 +425,7 @@ export class CommissionerNotices implements DueNotifications {
         for (const user of await commissioners.of(league.id)) {
           await this.deps.email.send('EVENT_WEEKLY_DIGEST', {
             to: emailRecipientOf(user),
-            about: `${monday}:${league.id}`,
-            noticeAbout: monday,
+            about: { kind: EmailSubjectKind.LEAGUE_DAY, leagueId: league.id, day: emailDay(monday) },
             league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
             data: { userName: formatPersonName(user), leagueName: league.name, thisWeek, nextWeek, contestsUrl },
           });
@@ -455,8 +460,7 @@ export class CommissionerNotices implements DueNotifications {
       for (const user of await commissioners.of(league.id)) {
         await this.deps.email.send('EVENT_COMING_UP', {
           to: emailRecipientOf(user),
-          about: `${set.key}:${league.id}`,
-          noticeAbout: set.key,
+          about: { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId: league.id, seasonSlotIds: set.seasonSlotIds },
           league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
           data: {
             userName: formatPersonName(user),
@@ -545,8 +549,7 @@ export class CommissionerNotices implements DueNotifications {
       for (const user of await commissioners.of(league.id)) {
         await this.deps.email.send('EVENT_READY_FOR_CONTESTS', {
           to: emailRecipientOf(user),
-          about: `${set.key}:${league.id}`,
-          noticeAbout: set.key,
+          about: { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId: league.id, seasonSlotIds: set.seasonSlotIds },
           league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
           data: {
             userName: formatPersonName(user),
@@ -609,9 +612,8 @@ export class CommissionerNotices implements DueNotifications {
       return closesIn > 0 && closesIn <= NOT_OPEN_MS ? [{ contest, closesAt }] : [];
     });
     if (closing.length === 0) return;
-    // The email is about its contest, so the one league recorded about a contest is the contest's.
-    const told = await this.deps.email.leaguesRecordedAbout('CONTEST_NOT_OPEN', closing.map(({ contest }) => contest.id));
-    const untold = closing.filter(({ contest }) => !told.get(contest.id)?.has(contest.leagueId));
+    const told = await this.deps.email.toldAbout('CONTEST_NOT_OPEN', closing.map(({ contest }) => ({ kind: EmailSubjectKind.CONTEST, contestId: contest.id })));
+    const untold = closing.filter((_closing, index) => !told[index]);
     if (untold.length === 0) return;
     const leagues = new Map((await this.deps.leagues.findByIds([...new Set(untold.map(({ contest }) => contest.leagueId))]))
       .filter((league) => league.isActive)
@@ -642,10 +644,8 @@ export class CommissionerNotices implements DueNotifications {
     for (const user of await commissioners.of(league.id)) {
       await this.deps.email.send('CONTEST_NOT_OPEN', {
         to: emailRecipientOf(user),
-        about: contest.id,
-        noticeAbout: contest.id,
+        about: { kind: EmailSubjectKind.CONTEST, contestId: contest.id },
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-        refs: { contestId: contest.id },
         data: {
           userName: formatPersonName(user),
           leagueName: league.name,

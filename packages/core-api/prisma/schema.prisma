@@ -279,13 +279,6 @@ enum PrismaBackgroundJobStatus {
   FAILED
 }
 
-/// What a CONTEST_EVENT_CHANGED email told (#1735): ContestEventChangeKind.
-enum PrismaContestEventChangeKind {
-  RESCHEDULED
-  CANCELLED
-  TIEBREAKER_GAME_CHANGED
-}
-
 /// What one system email is about (#2418): EmailSubjectKind.
 enum PrismaEmailSubjectKind {
   NONE
@@ -302,6 +295,18 @@ enum PrismaEmailSubjectKind {
   CONTEST_RESETTLE
   ENTRY
   ENTRY_SUBMISSION
+  CONTEST_ROUND
+  CONTEST_EVENT_RESCHEDULED
+  CONTEST_EVENT_START
+  CONTEST_TIEBREAKER_GAME
+  CONTEST_SLOT_COUNTDOWN
+  CONTEST_EVENT_COUNTDOWN
+  CONTEST_SLOT_OPENED
+  LEAGUE_SLOT_SET
+  LEAGUE_DAY
+  LEAGUE_MEMBERSHIP
+  LEAGUE_PLAN_RENEWAL
+  EVENT_COUNTDOWN
 }
 
 enum PrismaEmailSkipReason {
@@ -1068,6 +1073,10 @@ model League {
 
   emailSubjectYears EmailSubjectLeagueYear[]
 
+  emailSubjectSlotSets     EmailSubjectLeagueSlotSet[]
+  emailSubjectDays         EmailSubjectLeagueDay[]
+  emailSubjectPlanRenewals EmailSubjectLeaguePlanRenewal[]
+
   @@index([planRenewsAt])
   /// Serve the profile foreign keys: removing a league's own points profile checks nothing names it (#2035).
   @@index([platformPointsProfileId])
@@ -1212,6 +1221,8 @@ model LeagueMembership {
   league League @relation(fields: [leagueId], references: [id])
   user   User   @relation(fields: [userId], references: [id])
 
+  emailSubjects EmailSubjectLeagueMembership[]
+
   @@unique([leagueId, userId])
   @@index([leagueId, status])
   @@index([userId, status])
@@ -1344,91 +1355,69 @@ model LeagueInvitation {
 /// reason. A check constraint holds skip_reason to exactly the SKIPPED rows.
 /// Definitive for: a system email sent or skipped, and its delivery attempts.
 model EmailMessage {
-  id                        String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                        String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: SYSTEM (the code that queues it). Write: ONCE.
-  templateKey               PrismaEmailTemplateKey        @map("template_key")
+  templateKey               PrismaEmailTemplateKey   @map("template_key")
   /// Null for an address with no account (an invitee).
   /// Source: FK (User). Write: ONCE.
-  recipientUserId           String?                       @map("recipient_user_id") @db.Uuid
+  recipientUserId           String?                  @map("recipient_user_id") @db.Uuid
   /// The address it went to, kept as sent.
   /// Source: COPY (User.email, or the invitation's address). Write: ONCE.
-  recipientEmail            String                        @map("recipient_email") @db.VarChar(255)
+  recipientEmail            String                   @map("recipient_email") @db.VarChar(255)
   /// Source: FK (League). Write: ONCE.
-  leagueId                  String?                       @map("league_id") @db.Uuid
+  leagueId                  String?                  @map("league_id") @db.Uuid
   /// Source: FK (Contest). Write: ONCE.
-  contestId                 String?                       @map("contest_id") @db.Uuid
+  contestId                 String?                  @map("contest_id") @db.Uuid
   /// Source: FK (ContestEntry). Write: ONCE.
-  entryId                   String?                       @map("entry_id") @db.Uuid
+  entryId                   String?                  @map("entry_id") @db.Uuid
   /// Source: FK (LeagueInvitation). Write: ONCE.
-  invitationId              String?                       @map("invitation_id") @db.Uuid
+  invitationId              String?                  @map("invitation_id") @db.Uuid
   /// What it is about (#2418): its kind's own table holds the typed subject, whose unique key
   /// records the same email once. NONE has no subject and is never refused as a repeat. A check
   /// holds each template to its kinds. The subject row cascades with what it is about, so an email
   /// of a typed kind can outlive its subject row once that contest, token or job is deleted.
   /// Source: SYSTEM (the code that queues it). Write: ONCE.
-  subjectKind               PrismaEmailSubjectKind        @map("subject_kind")
+  subjectKind               PrismaEmailSubjectKind   @map("subject_kind")
   /// Who it is to, as a subject's unique key compares recipients: the account's id when there is
   /// one, else the address lower-cased (`emailRecipientKey`). Never parsed.
   /// Source: COMPUTED (`emailRecipientKey`). Write: ONCE.
-  recipientKey              String                        @map("recipient_key") @db.VarChar(255)
+  recipientKey              String                   @map("recipient_key") @db.VarChar(255)
   /// The email a root admin's copy repeats (#1870, #2418): set only on a copy, which is never a
-  /// send on the Notifications page; null on every other email, and once the copied email is gone.
+  /// send on the Notifications page; null on every other email. A copy goes with the email it copies,
+  /// since unpointed it would read as a send about nothing.
   /// Source: FK (EmailMessage). Write: ONCE.
-  adminCopyOfEmailMessageId String?                       @map("admin_copy_of_email_message_id") @db.Uuid
-  /// One email per key, for the templates whose subjects are not typed yet: a second queue with
-  /// the same key writes nothing. Null on an email with a typed subject.
-  /// PENDING REFACTOR #2418: dropped once every template records a typed subject (PR 2).
-  /// Source: SYSTEM (the code that queues it). Write: ONCE.
-  idempotencyKey            String?                       @unique @map("idempotency_key")
-  /// The subject a sweep asks "already told?" about (#1169), such as the event an "event coming
-  /// up" email is about: its idempotency key without the league or the recipient. Matched exactly,
-  /// so the check reads only that subject's rows. Null on an email no sweep checks for.
-  /// Source: SYSTEM (the code that queues it). Write: ONCE.
-  noticeAbout               String?                       @map("notice_about") @db.VarChar(200)
-  /// The event a CONTEST_EVENT_CHANGED email is about (#1735), and what happened to it: the
-  /// events sync reads whether members were told of a move recently by these, never by
-  /// `noticeAbout`. Null on every other email: a check constraint holds the kind to that template.
-  /// Source: FK (SportEvent). Write: ONCE.
-  sportEventId              String?                       @map("sport_event_id") @db.Uuid
-  /// Source: SYSTEM (the code that queues it). Write: ONCE.
-  eventChangeKind           PrismaContestEventChangeKind? @map("event_change_kind")
-  /// A RESCHEDULED email's told start: the start members were told the event moved to (#1735).
-  /// The events sync compares it with the event's start, so a start the feed settled on after a
-  /// move it held back is told once. Null on every other email: a check constraint holds it to
-  /// that kind.
-  /// Source: SYSTEM (the change the job carries). Write: ONCE.
-  eventStartsAt             DateTime?                     @map("event_starts_at") @db.Timestamptz
+  adminCopyOfEmailMessageId String?                  @map("admin_copy_of_email_message_id") @db.Uuid
   /// Source: SYSTEM (email settings at queue time). Write: ONCE.
-  fromName                  String                        @map("from_name") @db.VarChar(255)
+  fromName                  String                   @map("from_name") @db.VarChar(255)
   /// Source: SYSTEM (email settings at queue time). Write: ONCE.
-  fromAddress               String                        @map("from_address") @db.VarChar(255)
+  fromAddress               String                   @map("from_address") @db.VarChar(255)
   /// Rendered when queued; null on a skipped email.
   /// Source: COMPUTED (`EmailService`, from the template's renderer). Write: ONCE.
   subject                   String?
   /// Source: COMPUTED (`EmailService`, from the template's renderer). Write: ONCE.
-  textBody                  String?                       @map("text_body")
+  textBody                  String?                  @map("text_body")
   /// Source: COMPUTED (`EmailService`, from the template's renderer). Write: ONCE.
-  htmlBody                  String?                       @map("html_body")
+  htmlBody                  String?                  @map("html_body")
   /// The one-click unsubscribe URL sent as List-Unsubscribe, on an email a member can turn off.
   /// Source: SYSTEM. Write: ONCE.
-  listUnsubscribeUrl        String?                       @map("list_unsubscribe_url")
+  listUnsubscribeUrl        String?                  @map("list_unsubscribe_url")
   /// Source: SYSTEM (`EmailService` and the sender). Write: UPDATED.
   status                    PrismaEmailMessageStatus
   /// Source: SYSTEM. Write: ONCE.
-  skipReason                PrismaEmailSkipReason?        @map("skip_reason")
+  skipReason                PrismaEmailSkipReason?   @map("skip_reason")
   /// Source: SYSTEM (the sender). Write: UPDATED.
-  attempts                  Int                           @default(0)
+  attempts                  Int                      @default(0)
   /// Source: SYSTEM (the sender). Write: UPDATED.
-  nextAttemptAt             DateTime?                     @map("next_attempt_at") @db.Timestamptz
+  nextAttemptAt             DateTime?                @map("next_attempt_at") @db.Timestamptz
   /// Source: SYSTEM (the sender). Write: UPDATED.
-  lastError                 String?                       @map("last_error")
+  lastError                 String?                  @map("last_error")
   /// The mail service's id for the sent message; bounce and complaint notices are matched on it.
   /// Source: SYSTEM (the mail service's send response). Write: ONCE.
-  providerMessageId         String?                       @map("provider_message_id") @db.VarChar(255)
+  providerMessageId         String?                  @map("provider_message_id") @db.VarChar(255)
   /// Source: SYSTEM (the sender). Write: ONCE.
-  sentAt                    DateTime?                     @map("sent_at") @db.Timestamptz
-  createdAt                 DateTime                      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt                 DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
+  sentAt                    DateTime?                @map("sent_at") @db.Timestamptz
+  createdAt                 DateTime                 @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                 DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
 
   // Deleting an account deletes the emails it was sent; deleting what an email is about keeps it.
   recipient   User?             @relation(fields: [recipientUserId], references: [id], onDelete: Cascade)
@@ -1436,24 +1425,35 @@ model EmailMessage {
   contest     Contest?          @relation(fields: [contestId], references: [id], onDelete: SetNull)
   entry       ContestEntry?     @relation(fields: [entryId], references: [id], onDelete: SetNull)
   invitation  LeagueInvitation? @relation(fields: [invitationId], references: [id], onDelete: SetNull)
-  sportEvent  SportEvent?       @relation(fields: [sportEventId], references: [id], onDelete: SetNull)
-  adminCopyOf EmailMessage?     @relation("EmailMessageAdminCopy", fields: [adminCopyOfEmailMessageId], references: [id], onDelete: SetNull)
+  adminCopyOf EmailMessage?     @relation("EmailMessageAdminCopy", fields: [adminCopyOfEmailMessageId], references: [id], onDelete: Cascade)
 
-  suppressions                 EmailSuppression[]
-  adminCopies                  EmailMessage[]                     @relation("EmailMessageAdminCopy")
-  subjectLeagueInvitationCodes EmailSubjectLeagueInvitationCode[]
-  subjectLeagueInvitations     EmailSubjectLeagueInvitation[]
-  subjectOwnerInvitationCodes  EmailSubjectOwnerInvitationCode[]
-  subjectOwnerInvitations      EmailSubjectOwnerInvitation[]
-  subjectPasswordResetTokens   EmailSubjectPasswordResetToken[]
-  subjectEmailChangeUndoTokens EmailSubjectEmailChangeUndoToken[]
-  subjectLeagueYears           EmailSubjectLeagueYear[]
-  subjectContests              EmailSubjectContest[]
-  subjectContestEvents         EmailSubjectContestEvent[]
-  subjectContestEntriesLimits  EmailSubjectContestEntriesLimit[]
-  subjectContestResettles      EmailSubjectContestResettle[]
-  subjectEntries               EmailSubjectEntry[]
-  subjectEntrySubmissions      EmailSubjectEntrySubmission[]
+  suppressions                   EmailSuppression[]
+  adminCopies                    EmailMessage[]                        @relation("EmailMessageAdminCopy")
+  subjectLeagueInvitationCodes   EmailSubjectLeagueInvitationCode[]
+  subjectLeagueInvitations       EmailSubjectLeagueInvitation[]
+  subjectOwnerInvitationCodes    EmailSubjectOwnerInvitationCode[]
+  subjectOwnerInvitations        EmailSubjectOwnerInvitation[]
+  subjectPasswordResetTokens     EmailSubjectPasswordResetToken[]
+  subjectEmailChangeUndoTokens   EmailSubjectEmailChangeUndoToken[]
+  subjectLeagueYears             EmailSubjectLeagueYear[]
+  subjectContests                EmailSubjectContest[]
+  subjectContestEvents           EmailSubjectContestEvent[]
+  subjectContestEntriesLimits    EmailSubjectContestEntriesLimit[]
+  subjectContestResettles        EmailSubjectContestResettle[]
+  subjectEntries                 EmailSubjectEntry[]
+  subjectEntrySubmissions        EmailSubjectEntrySubmission[]
+  subjectContestRounds           EmailSubjectContestRound[]
+  subjectContestEventReschedules EmailSubjectContestEventRescheduled[]
+  subjectContestEventStarts      EmailSubjectContestEventStart[]
+  subjectContestTiebreakerGames  EmailSubjectContestTiebreakerGame[]
+  subjectContestSlotCountdowns   EmailSubjectContestSlotCountdown[]
+  subjectContestEventCountdowns  EmailSubjectContestEventCountdown[]
+  subjectContestSlotOpenings     EmailSubjectContestSlotOpened[]
+  subjectLeagueSlotSets          EmailSubjectLeagueSlotSet[]
+  subjectLeagueDays              EmailSubjectLeagueDay[]
+  subjectLeagueMemberships       EmailSubjectLeagueMembership[]
+  subjectLeaguePlanRenewals      EmailSubjectLeaguePlanRenewal[]
+  subjectEventCountdowns         EmailSubjectEventCountdown[]
 
   /// The key each subject table's foreign key names (#2418).
   @@unique([id, subjectKind, templateKey, recipientKey])
@@ -1462,8 +1462,6 @@ model EmailMessage {
   @@index([createdAt])
   @@index([providerMessageId])
   @@index([contestId, templateKey])
-  @@index([templateKey, noticeAbout, leagueId])
-  @@index([sportEventId, eventChangeKind, createdAt])
   @@index([entryId])
   @@index([leagueId])
   @@index([recipientUserId])
@@ -1826,6 +1824,386 @@ model EmailSubjectEntrySubmission {
   @@index([entryId])
   @@index([sportEventId])
   @@map("email_subject_entry_submissions")
+}
+
+/// An email about a contest after one round of its event (#2418): a golf round's or a bracket round's standings.
+/// Definitive for: which round of an event a contest's standings email to its recipient was about; the unique key says once.
+model EmailSubjectContestRound {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId    String                 @id @map("email_message_id") @db.Uuid
+  /// Always CONTEST_ROUND (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind       PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey       PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey      String                 @map("recipient_key") @db.VarChar(255)
+  /// The contest, the same as its email's own contest.
+  /// Source: FK (Contest). Write: ONCE.
+  contestId         String                 @map("contest_id") @db.Uuid
+  /// The round that finished.
+  /// Source: FK (SportEventRound). Write: ONCE.
+  sportEventRoundId String                 @map("sport_event_round_id") @db.Uuid
+
+  emailMessage    EmailMessage    @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_contest_rounds_email_message_fkey")
+  contest         Contest         @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  sportEventRound SportEventRound @relation(fields: [sportEventRoundId], references: [id], onDelete: Cascade)
+
+  @@unique([templateKey, recipientKey, contestId, sportEventRoundId])
+  @@index([contestId])
+  @@index([sportEventRoundId])
+  @@map("email_subject_contest_rounds")
+}
+
+/// An email telling a contest one of its events moved (#2418, #1735): the move from one start to another, so a move back is told again.
+/// Definitive for: which move of a contest's event an event-changed email to its recipient told; the unique key says once.
+model EmailSubjectContestEventRescheduled {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId String                 @id @map("email_message_id") @db.Uuid
+  /// Always CONTEST_EVENT_RESCHEDULED (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind    PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey    PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey   String                 @map("recipient_key") @db.VarChar(255)
+  /// The contest, the same as its email's own contest.
+  /// Source: FK (Contest). Write: ONCE.
+  contestId      String                 @map("contest_id") @db.Uuid
+  /// The event that moved.
+  /// Source: FK (SportEvent). Write: ONCE.
+  sportEventId   String                 @map("sport_event_id") @db.Uuid
+  /// The start it moved from.
+  /// Source: COPY (SportEvent.startDate before the move). Write: ONCE.
+  previousStart  DateTime               @map("previous_start") @db.Timestamptz
+  /// The start it moved to, the start the email told.
+  /// Source: COPY (SportEvent.startDate after the move). Write: ONCE.
+  startsAt       DateTime               @map("starts_at") @db.Timestamptz
+  /// When the move was told: its email's recording, which the events sync reads to know the
+  /// latest move told and whether one was told recently (#1735). Not part of what it is about.
+  /// Source: SYSTEM (recorded with its email). Write: ONCE.
+  createdAt      DateTime               @default(now()) @map("created_at") @db.Timestamptz
+
+  emailMessage EmailMessage @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_contest_event_reschedules_email_message_fkey")
+  contest      Contest      @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  sportEvent   SportEvent   @relation(fields: [sportEventId], references: [id], onDelete: Cascade)
+
+  @@unique([templateKey, recipientKey, contestId, sportEventId, previousStart, startsAt])
+  @@index([contestId])
+  @@index([sportEventId, createdAt])
+  @@map("email_subject_contest_event_reschedules")
+}
+
+/// An email about a contest's event as of one start (#2418): its cancellation, or its contest taking picks again until that start.
+/// Definitive for: which start of a contest's event a cancelled or reopened email to its recipient was about; the unique key says once.
+model EmailSubjectContestEventStart {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId String                 @id @map("email_message_id") @db.Uuid
+  /// Always CONTEST_EVENT_START (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind    PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey    PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey   String                 @map("recipient_key") @db.VarChar(255)
+  /// The contest, the same as its email's own contest.
+  /// Source: FK (Contest). Write: ONCE.
+  contestId      String                 @map("contest_id") @db.Uuid
+  /// The event.
+  /// Source: FK (SportEvent). Write: ONCE.
+  sportEventId   String                 @map("sport_event_id") @db.Uuid
+  /// The event's start as the change left it.
+  /// Source: COPY (SportEvent.startDate at the change). Write: ONCE.
+  startsAt       DateTime               @map("starts_at") @db.Timestamptz
+
+  emailMessage EmailMessage @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_contest_event_starts_email_message_fkey")
+  contest      Contest      @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  sportEvent   SportEvent   @relation(fields: [sportEventId], references: [id], onDelete: Cascade)
+
+  @@unique([templateKey, recipientKey, contestId, sportEventId, startsAt])
+  @@index([contestId])
+  @@index([sportEventId])
+  @@map("email_subject_contest_event_starts")
+}
+
+/// An email telling a contest a Season slot's tiebreaker game was replaced (#2418, #2016): the slot and its new game.
+/// Definitive for: which tiebreaker game of a Season slot an event-changed email to its recipient told; the unique key says once.
+model EmailSubjectContestTiebreakerGame {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId             String                 @id @map("email_message_id") @db.Uuid
+  /// Always CONTEST_TIEBREAKER_GAME (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind                PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey                PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey               String                 @map("recipient_key") @db.VarChar(255)
+  /// The contest, the same as its email's own contest.
+  /// Source: FK (Contest). Write: ONCE.
+  contestId                  String                 @map("contest_id") @db.Uuid
+  /// The Season slot whose tiebreaker game changed.
+  /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
+  seasonSlotId               String                 @map("season_slot_id") @db.Uuid
+  /// The slot's new tiebreaker game.
+  /// Source: FK (SportEventRoundMatchGame). Write: ONCE.
+  sportEventRoundMatchGameId String                 @map("sport_event_round_match_game_id") @db.Uuid
+
+  emailMessage                     EmailMessage                     @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_contest_tiebreaker_games_email_message_fkey")
+  contest                          Contest                          @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  sportLeagueSeasonCompetitionSlot SportLeagueSeasonCompetitionSlot @relation(fields: [seasonSlotId], references: [id], onDelete: Cascade)
+  sportEventRoundMatchGame         SportEventRoundMatchGame         @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Cascade)
+
+  @@unique([templateKey, recipientKey, contestId, seasonSlotId, sportEventRoundMatchGameId])
+  @@index([contestId])
+  @@index([seasonSlotId])
+  @@index([sportEventRoundMatchGameId])
+  @@map("email_subject_contest_tiebreaker_games")
+}
+
+/// An entry reminder for one of a contest's slots (#2418): the slot and how many hours before its picks close, so each reminder offset is sent once.
+/// Definitive for: which reminder offset for a contest slot an entry reminder to its recipient was; the unique key says once.
+model EmailSubjectContestSlotCountdown {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId      String                 @id @map("email_message_id") @db.Uuid
+  /// Always CONTEST_SLOT_COUNTDOWN (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind         PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey         PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey        String                 @map("recipient_key") @db.VarChar(255)
+  /// The contest, the same as its email's own contest.
+  /// Source: FK (Contest). Write: ONCE.
+  contestId           String                 @map("contest_id") @db.Uuid
+  /// The contest's slot.
+  /// Source: FK (ContestSeasonSlot). Write: ONCE.
+  contestSeasonSlotId String                 @map("contest_season_slot_id") @db.Uuid
+  /// Hours before its picks close: one of the reminder offsets.
+  /// Source: SYSTEM (the reminder offset that fell due). Write: ONCE.
+  hoursBefore         Int                    @map("hours_before")
+
+  emailMessage      EmailMessage      @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_contest_slot_countdowns_email_message_fkey")
+  contest           Contest           @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  contestSeasonSlot ContestSeasonSlot @relation(fields: [contestSeasonSlotId], references: [id], onDelete: Cascade)
+
+  @@unique([templateKey, recipientKey, contestId, contestSeasonSlotId, hoursBefore])
+  @@index([contestId])
+  @@index([contestSeasonSlotId])
+  @@map("email_subject_contest_slot_countdowns")
+}
+
+/// An entry reminder for one of a contest's events (#2418): the event and how many hours before its picks close.
+/// Definitive for: which reminder offset for a contest event an entry reminder to its recipient was; the unique key says once.
+model EmailSubjectContestEventCountdown {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId String                 @id @map("email_message_id") @db.Uuid
+  /// Always CONTEST_EVENT_COUNTDOWN (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind    PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey    PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey   String                 @map("recipient_key") @db.VarChar(255)
+  /// The contest, the same as its email's own contest.
+  /// Source: FK (Contest). Write: ONCE.
+  contestId      String                 @map("contest_id") @db.Uuid
+  /// The event.
+  /// Source: FK (SportEvent). Write: ONCE.
+  sportEventId   String                 @map("sport_event_id") @db.Uuid
+  /// Hours before its picks close: one of the reminder offsets.
+  /// Source: SYSTEM (the reminder offset that fell due). Write: ONCE.
+  hoursBefore    Int                    @map("hours_before")
+
+  emailMessage EmailMessage @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_contest_event_countdowns_email_message_fkey")
+  contest      Contest      @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  sportEvent   SportEvent   @relation(fields: [sportEventId], references: [id], onDelete: Cascade)
+
+  @@unique([templateKey, recipientKey, contestId, sportEventId, hoursBefore])
+  @@index([contestId])
+  @@index([sportEventId])
+  @@map("email_subject_contest_event_countdowns")
+}
+
+/// An entry reminder that one of a contest's slots takes picks now (#2418): sent once per slot.
+/// Definitive for: which contest slot's opening an entry reminder to its recipient told; the unique key says once.
+model EmailSubjectContestSlotOpened {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId      String                 @id @map("email_message_id") @db.Uuid
+  /// Always CONTEST_SLOT_OPENED (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind         PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey         PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey        String                 @map("recipient_key") @db.VarChar(255)
+  /// The contest, the same as its email's own contest.
+  /// Source: FK (Contest). Write: ONCE.
+  contestId           String                 @map("contest_id") @db.Uuid
+  /// The contest's slot that opened.
+  /// Source: FK (ContestSeasonSlot). Write: ONCE.
+  contestSeasonSlotId String                 @map("contest_season_slot_id") @db.Uuid
+
+  emailMessage      EmailMessage      @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_contest_slot_openings_email_message_fkey")
+  contest           Contest           @relation(fields: [contestId], references: [id], onDelete: Cascade)
+  contestSeasonSlot ContestSeasonSlot @relation(fields: [contestSeasonSlotId], references: [id], onDelete: Cascade)
+
+  @@unique([templateKey, recipientKey, contestId, contestSeasonSlotId])
+  @@index([contestId])
+  @@index([contestSeasonSlotId])
+  @@map("email_subject_contest_slot_openings")
+}
+
+/// A league commissioner's email about a set of Season slots (#2418): an event coming up or ready for contests. One event can have more than one set (a Wild Card round and the whole playoffs), and no row stands for a set, so the set is its slots.
+/// Definitive for: which set of Season slots a league's event email to its recipient was about; the unique key says once.
+model EmailSubjectLeagueSlotSet {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId String                 @id @map("email_message_id") @db.Uuid
+  /// Always LEAGUE_SLOT_SET (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind    PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey    PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey   String                 @map("recipient_key") @db.VarChar(255)
+  /// The league, the same as its email's own league.
+  /// Source: FK (League). Write: ONCE.
+  leagueId       String                 @map("league_id") @db.Uuid
+  /// The set's Season slots, sorted and without repeats, never empty (`emailSlotSet` builds it; a check holds it non-empty). Not a foreign key: Postgres has none on an array's elements, and a set has no row of its own to point at; the slots outlive the email, which is kept 30 days.
+  /// Source: SYSTEM (`emailSlotSet` over the set's Season slots). Write: ONCE.
+  seasonSlotIds  String[]               @map("season_slot_ids") @db.Uuid
+
+  emailMessage EmailMessage @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_league_slot_sets_email_message_fkey")
+  league       League       @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+
+  @@unique([templateKey, recipientKey, leagueId, seasonSlotIds])
+  @@index([leagueId])
+  @@map("email_subject_league_slot_sets")
+}
+
+/// A league email about one day (#2418): the weekly digest's Monday, or the day whose joins a next-day email tells.
+/// Definitive for: which day of a league a digest or next-day email to its recipient was about; the unique key says once.
+model EmailSubjectLeagueDay {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId String                 @id @map("email_message_id") @db.Uuid
+  /// Always LEAGUE_DAY (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind    PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey    PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey   String                 @map("recipient_key") @db.VarChar(255)
+  /// The league, the same as its email's own league.
+  /// Source: FK (League). Write: ONCE.
+  leagueId       String                 @map("league_id") @db.Uuid
+  /// The day, in US Eastern time.
+  /// Source: SYSTEM (the sweep's day). Write: ONCE.
+  day            DateTime               @map("day") @db.Date
+
+  emailMessage EmailMessage @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_league_days_email_message_fkey")
+  league       League       @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+
+  @@unique([templateKey, recipientKey, leagueId, day])
+  @@index([leagueId])
+  @@map("email_subject_league_days")
+}
+
+/// An email told at once of a member joining (#2418): the membership and when it joined, as a rejoin is a new join.
+/// Definitive for: which join of a membership a member-joined email to its recipient told; the unique key says once.
+model EmailSubjectLeagueMembership {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId     String                 @id @map("email_message_id") @db.Uuid
+  /// Always LEAGUE_MEMBERSHIP (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind        PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey        PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey       String                 @map("recipient_key") @db.VarChar(255)
+  /// The membership.
+  /// Source: FK (LeagueMembership). Write: ONCE.
+  leagueMembershipId String                 @map("league_membership_id") @db.Uuid
+  /// When it joined, as it was then.
+  /// Source: COPY (LeagueMembership.joinedAt). Write: ONCE.
+  joinedAt           DateTime               @map("joined_at") @db.Timestamptz
+
+  emailMessage     EmailMessage     @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_league_memberships_email_message_fkey")
+  leagueMembership LeagueMembership @relation(fields: [leagueMembershipId], references: [id], onDelete: Cascade)
+
+  @@unique([templateKey, recipientKey, leagueMembershipId, joinedAt])
+  @@index([leagueMembershipId])
+  @@map("email_subject_league_memberships")
+}
+
+/// A league's plan preview ending reminder (#2418): the renewal it is before and which reminder it is.
+/// Definitive for: which reminder before a league's plan renewal an email to its recipient was; the unique key says once.
+model EmailSubjectLeaguePlanRenewal {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId String                 @id @map("email_message_id") @db.Uuid
+  /// Always LEAGUE_PLAN_RENEWAL (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind    PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey    PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey   String                 @map("recipient_key") @db.VarChar(255)
+  /// The league, the same as its email's own league.
+  /// Source: FK (League). Write: ONCE.
+  leagueId       String                 @map("league_id") @db.Uuid
+  /// The renewal the reminder is before.
+  /// Source: COPY (League.planRenewsAt). Write: ONCE.
+  renewsAt       DateTime               @map("renews_at") @db.Timestamptz
+  /// Which reminder: its days before the renewal.
+  /// Source: SYSTEM (the reminder that fell due). Write: ONCE.
+  reminderDays   Int                    @map("reminder_days")
+
+  emailMessage EmailMessage @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_league_plan_renewals_email_message_fkey")
+  league       League       @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+
+  @@unique([templateKey, recipientKey, leagueId, renewsAt, reminderDays])
+  @@index([leagueId])
+  @@map("email_subject_league_plan_renewals")
+}
+
+/// A root admin's warning that an event is still a draft (#2418): its next start and the days left, each sent once.
+/// Definitive for: which warning about a draft event an email to its recipient was; the unique key says once.
+model EmailSubjectEventCountdown {
+  /// Source: FK (EmailMessage). Write: ONCE.
+  emailMessageId String                 @id @map("email_message_id") @db.Uuid
+  /// Always EVENT_COUNTDOWN (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// unique below hangs from, as SquadMembership.leagueId does.
+  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
+  subjectKind    PrismaEmailSubjectKind @map("subject_kind")
+  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
+  templateKey    PrismaEmailTemplateKey @map("template_key")
+  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
+  recipientKey   String                 @map("recipient_key") @db.VarChar(255)
+  /// The event.
+  /// Source: FK (SportEvent). Write: ONCE.
+  sportEventId   String                 @map("sport_event_id") @db.Uuid
+  /// The next start of its slots.
+  /// Source: SYSTEM (the event's next slot to start). Write: ONCE.
+  startsAt       DateTime               @map("starts_at") @db.Timestamptz
+  /// Days left before that start.
+  /// Source: SYSTEM (the sweep). Write: ONCE.
+  daysLeft       Int                    @map("days_left")
+
+  emailMessage EmailMessage @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_event_countdowns_email_message_fkey")
+  sportEvent   SportEvent   @relation(fields: [sportEventId], references: [id], onDelete: Cascade)
+
+  @@unique([templateKey, recipientKey, sportEventId, startsAt, daysLeft])
+  @@index([sportEventId])
+  @@map("email_subject_event_countdowns")
 }
 
 /// #844 SES slice 4: addresses the app no longer emails, after a permanent bounce or a complaint.
@@ -2697,6 +3075,14 @@ model Contest {
   emailSubjectEntriesLimits EmailSubjectContestEntriesLimit[]
   emailSubjectResettles     EmailSubjectContestResettle[]
 
+  emailSubjectRounds           EmailSubjectContestRound[]
+  emailSubjectEventReschedules EmailSubjectContestEventRescheduled[]
+  emailSubjectEventStarts      EmailSubjectContestEventStart[]
+  emailSubjectTiebreakerGames  EmailSubjectContestTiebreakerGame[]
+  emailSubjectSlotCountdowns   EmailSubjectContestSlotCountdown[]
+  emailSubjectEventCountdowns  EmailSubjectContestEventCountdown[]
+  emailSubjectSlotOpenings     EmailSubjectContestSlotOpened[]
+
   @@unique([id, sportLeagueSeasonId])
   /// The scoped target of a squad finish's key (#2022, #2335).
   @@unique([id, leagueId, championshipYear])
@@ -2983,6 +3369,9 @@ model ContestSeasonSlot {
   entrySlots           ContestEntrySlot[]
   entrySlotStandings   ContestEntrySlotStanding[]
   leaderboardSnapshots ContestLeaderboardSnapshot[]
+
+  emailSubjectCountdowns EmailSubjectContestSlotCountdown[]
+  emailSubjectOpenings   EmailSubjectContestSlotOpened[]
 
   @@unique([contestId, sportLeagueSeasonCompetitionSlotId])
   /// The key an entry slot's (slot, contest) foreign key names, so its slot is its contest's.
@@ -4024,11 +4413,15 @@ model SportEvent {
   sportLeagueSeason      SportLeagueSeason           @relation(fields: [sportLeagueId, sportLeagueSeasonId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_events_season_fkey")
   providerMappings       SportEventProviderMapping[]
   slots                  SportEventSlot[]
-  emailMessages          EmailMessage[]
 
   /// The target of an event slot's composite key, which keeps its slot in the event's own Season.
   emailSubjectContestEvents EmailSubjectContestEvent[]
   emailSubjectSubmissions   EmailSubjectEntrySubmission[]
+
+  emailSubjectContestReschedules EmailSubjectContestEventRescheduled[]
+  emailSubjectContestStarts      EmailSubjectContestEventStart[]
+  emailSubjectContestCountdowns  EmailSubjectContestEventCountdown[]
+  emailSubjectCountdowns         EmailSubjectEventCountdown[]
 
   @@unique([id, sportLeagueSeasonId])
   @@index([sportLeagueId, sportLeagueSeasonId])
@@ -4246,6 +4639,8 @@ model SportEventRound {
   eventSlot  SportEventSlot         @relation(fields: [sportEventId, sportEventSlotId], references: [sportEventId, id], onDelete: Restrict, map: "sport_event_rounds_event_slot_fkey")
   matches    SportEventRoundMatch[]
 
+  emailSubjectContestRounds EmailSubjectContestRound[]
+
   @@unique([sportEventId, roundNumber])
   @@map("sport_event_rounds")
 }
@@ -4433,6 +4828,8 @@ model SportEventRoundMatchGame {
   /// The Game's box score (#2026).
   playerStats      SportEventRoundMatchGamePlayerStat[]
   playerScores     SportEventRoundMatchGamePlayerScore[]
+
+  emailSubjectTiebreakers EmailSubjectContestTiebreakerGame[]
 
   @@unique([sportEventRoundMatchId, gameNumber])
   /// The target of a side result's composite key, which keeps the result in its Game's match.
@@ -5931,6 +6328,8 @@ model SportLeagueSeasonCompetitionSlot {
   playInLinks          SportLeagueSeasonCompetitionPlayInLink[]
 
   /// The target of an event slot's composite key.
+  emailSubjectTiebreakerGames EmailSubjectContestTiebreakerGame[]
+
   @@unique([sportLeagueSeasonId, id], map: "sport_league_season_competition_slots_season_id_key")
   /// The target of a provider link's composite key, which keeps the link on the slot's own league.
   @@unique([sportLeagueId, id], map: "sport_league_season_competition_slots_league_id_key")

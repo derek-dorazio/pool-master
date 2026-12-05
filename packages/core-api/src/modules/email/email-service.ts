@@ -29,18 +29,18 @@ import {
   isKnownTimeZone,
   isOptionalEmailCategory,
   TimeFormat,
-  ContestEventChangeKind,
-  emailRecipientKey,
   emailSubjectContestId,
   emailSubjectEntryId,
   emailSubjectLeagueId,
   NO_EMAIL_SUBJECT,
+  type EmailLeagueSubjectQuery,
   type EmailMessage,
+  type EmailSubject,
   type LeaguePlan,
   type OptionalEmailCategory,
   type User,
 } from '@poolmaster/shared/domain';
-import type { EmailAboutInput } from './email-subjects';
+import type { EmailAboutInput, EmailSubjectByTemplate } from './email-subjects';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { domainOf, emailSwitchedOffReason, mayReceive } from './email-settings';
 import type { MailAddress, MailDeliveryProviderName } from './mail-delivery';
@@ -95,13 +95,6 @@ export interface EmailRefs {
   contestId?: string;
   entryId?: string;
   invitationId?: string;
-  /**
-   * A CONTEST_EVENT_CHANGED email's event and what happened to it (#1735), recorded on its row; a
-   * move records the start members are told, which the events sync compares with the event's.
-   */
-  eventChange?:
-    | { sportEventId: string; kind: typeof ContestEventChangeKind.RESCHEDULED; startsAt: Date }
-    | { sportEventId: string; kind: Exclude<ContestEventChangeKind, typeof ContestEventChangeKind.RESCHEDULED> };
 }
 
 type LeagueOf<Key extends SystemEmailTemplateKey> =
@@ -143,7 +136,7 @@ interface PreparedEmail {
 }
 
 export interface EmailServiceOptions {
-  messages: Pick<EmailMessageRepository, 'record' | 'recordMany' | 'existsForContest' | 'findLeagueIdsByNotice' | 'findLatestStateByInvitations'>;
+  messages: Pick<EmailMessageRepository, 'record' | 'recordMany' | 'findTold' | 'findLeaguesTold' | 'findLatestStateByInvitations'>;
   /** Addresses that bounced for good or complained: their email is skipped, not queued. */
   suppressions: Pick<EmailSuppressionRepository, 'findByEmail' | 'findSuppressedEmails'>;
   /** Categories each user turned off: their email in one is skipped, not queued. */
@@ -274,7 +267,7 @@ export class EmailService {
   /** What one email is before any query: its refs, its outbox row's addressing, and a skip known already. */
   private prepare<Key extends SystemEmailTemplateKey>(templateKey: Key, input: EmailSendInput<Key>, config: EmailConfig): PreparedEmail {
     const league: EmailLeague | undefined = input.league;
-    const about = typeof input.about === 'string' ? NO_EMAIL_SUBJECT : input.about;
+    const about: EmailSubject = input.about;
     // A subject's league, contest and entry are its email's own, written from the one value.
     const refs = {
       templateKey,
@@ -284,7 +277,6 @@ export class EmailService {
       invitationId: input.refs?.invitationId,
     };
     const address = input.to.email.trim();
-    const recipientKey = emailRecipientKey({ userId: input.to.userId, email: address });
     const from = this.senderFor(league);
     return {
       refs,
@@ -293,12 +285,6 @@ export class EmailService {
         about,
         recipientUserId: input.to.userId,
         recipientEmail: address,
-        // PENDING REFACTOR #2418: only a template not typed yet builds a key.
-        idempotencyKey: typeof input.about === 'string' ? `${idempotencyKeyPrefix(templateKey, input.about)}${recipientKey}` : undefined,
-        noticeAbout: input.noticeAbout,
-        sportEventId: input.refs?.eventChange?.sportEventId,
-        eventChangeKind: input.refs?.eventChange?.kind,
-        eventStartsAt: input.refs?.eventChange?.kind === ContestEventChangeKind.RESCHEDULED ? input.refs.eventChange.startsAt : undefined,
         fromName: from.name,
         fromAddress: from.address,
       },
@@ -351,21 +337,22 @@ export class EmailService {
   }
 
   /**
-   * Whether an email of `templateKey` with the notice subject `noticeAbout` is already recorded for
-   * anyone in the contest, sent or skipped. A clock-driven email whose moment stays due for a while
-   * asks it, to do the work that goes with queueing it only once.
+   * Whether an email of `templateKey` is already recorded about each of `abouts` (#1169, #2418), in
+   * the order given: for anyone, sent or skipped. A clock-driven email whose moment stays due for a
+   * while asks it, to do the work that goes with queueing it only once.
    */
-  async hasRecordedForContest(templateKey: SystemEmailTemplateKey, contestId: string, noticeAbout: string): Promise<boolean> {
-    return this.options.messages.existsForContest({ contestId, templateKey, noticeAbout });
+  async toldAbout<Key extends SystemEmailTemplateKey>(templateKey: Key, abouts: readonly EmailSubjectByTemplate[Key][]): Promise<boolean[]> {
+    return abouts.length === 0 ? [] : this.options.messages.findTold({ templateKey, abouts });
   }
 
   /**
-   * The leagues an email of `templateKey` is already recorded from, by notice subject (#1169), for
-   * anyone, sent or skipped, in one exact read. An email every league sends about one subject, such
-   * as an event coming up, asks it to tell each league once.
+   * The leagues an email of `templateKey` is already recorded from about each of `abouts`, a
+   * league's subject without its league (#1169, #2418), in the order given: for anyone, sent or
+   * skipped. An email every league sends about one subject, such as an event coming up, asks it to
+   * tell each league once.
    */
-  async leaguesRecordedAbout(templateKey: SystemEmailTemplateKey, noticeAbouts: readonly string[]): Promise<Map<string, Set<string>>> {
-    return this.options.messages.findLeagueIdsByNotice({ templateKey, noticeAbouts });
+  async leaguesToldAbout(templateKey: SystemEmailTemplateKey, abouts: readonly EmailLeagueSubjectQuery[]): Promise<Set<string>[]> {
+    return abouts.length === 0 ? [] : this.options.messages.findLeaguesTold({ templateKey, abouts });
   }
 
   /**
@@ -482,7 +469,3 @@ function scopeOf(what: string, ofSubject: string | undefined, named: string | un
   return ofSubject ?? named;
 }
 
-/** What every idempotency key of one email about one subject starts with; the recipient follows. */
-function idempotencyKeyPrefix(templateKey: SystemEmailTemplateKey, about: string): string {
-  return `${templateKey}:${about}:`;
-}
