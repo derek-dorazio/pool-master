@@ -7,7 +7,7 @@
  *    type check could not ask for its words;
  * 2. a module misses a value of a shared enum or an API error code, or keeps one that no longer
  *    exists — each failure names the enum (or `error`) and the code;
- * 3. a `word.` key, or an error context (`error.<CODE>.<context>`), is used nowhere in the
+ * 3. a `word.` or `page.` key, or an error context (`error.<CODE>.<context>`), is used nowhere in the
  *    source, or a plural has `_one` without `_other`. A
  *    `sport.<SPORT>.<role>` entry, and the generic `word.<role>` it falls back to, are read
  *    through `sportWord` by role rather than by key, so they count as used when the role is a
@@ -119,6 +119,9 @@ export function flatKeys(module) {
     for (const [context, entry] of Object.entries(contexts ?? {})) add(`error.${code}.${context}`, entry);
   }
   for (const [key, entry] of Object.entries(module.word ?? {})) add(`word.${key}`, entry);
+  for (const [feature, keys] of Object.entries(module.page ?? {})) {
+    for (const [key, entry] of Object.entries(keys ?? {})) add(`page.${feature}.${key}`, entry);
+  }
   for (const [sport, roles] of Object.entries(module.sport ?? {})) {
     for (const [role, entry] of Object.entries(roles ?? {})) add(`sport.${sport}.${role}`, entry);
   }
@@ -134,13 +137,13 @@ export function flatKeys(module) {
 const quoted = (text, value) => text.includes(`'${value}'`) || text.includes(`"${value}"`) || text.includes(`\`${value}\``);
 
 /**
- * 3: `word.` keys no source file uses (a plural counts as used through its base key), sport
+ * 3: `word.` and `page.` keys no source file uses (a plural counts as used through its base key), sport
  * word entries whose role is not a `SportWordRole`, error contexts no source file names, and plurals with `_one` but no `_other`.
  * Sport word entries and the generic words of their roles are read by role (`sportWord`), so
  * they count as used.
  */
 export function unusedKeyFailures(module, sourceTexts, sportWordRoles = []) {
-  const keys = flatKeys(module).filter((key) => (key.startsWith('word.') || key.startsWith('sport.')) && !key.endsWith('.short'));
+  const keys = flatKeys(module).filter((key) => (key.startsWith('word.') || key.startsWith('page.') || key.startsWith('sport.')) && !key.endsWith('.short'));
   const failures = [];
   const contexts = new Set(Object.values(module.errorContext ?? {}).flatMap((byContext) => Object.keys(byContext ?? {})));
   for (const context of [...contexts].sort()) {
@@ -156,7 +159,7 @@ export function unusedKeyFailures(module, sourceTexts, sportWordRoles = []) {
       if (!roles.has(role)) failures.push(`${SOURCE_LOCALE}: ${base} is not a sport word role. Add ${role} to SPORT_WORD_ROLES, or delete it.`);
       continue;
     }
-    if (roles.has(base.slice('word.'.length))) continue;
+    if (base.startsWith('word.') && roles.has(base.slice('word.'.length))) continue;
     if (!sourceTexts.some((text) => quoted(text, base))) {
       failures.push(`${SOURCE_LOCALE}: ${base} is used nowhere. Delete it, or use it through displayString.`);
     }
@@ -185,6 +188,9 @@ export function flatEntries(module) {
   }
   for (const [code, entry] of Object.entries(module.error ?? {})) add(`error.${code}`, entry);
   for (const [key, entry] of Object.entries(module.word ?? {})) add(`word.${key}`, entry);
+  for (const [feature, keys] of Object.entries(module.page ?? {})) {
+    for (const [key, entry] of Object.entries(keys ?? {})) add(`page.${feature}.${key}`, entry);
+  }
   for (const [sport, roles] of Object.entries(module.sport ?? {})) {
     for (const [role, entry] of Object.entries(roles ?? {})) add(`sport.${sport}.${role}`, entry);
   }
