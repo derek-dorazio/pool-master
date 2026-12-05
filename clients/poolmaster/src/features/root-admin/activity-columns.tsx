@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
 import {
   BackgroundJobKindOrder,
@@ -60,7 +60,7 @@ export function activityColumns({ showSportLeague, showEvent }: { showSportLeagu
         })]
       : []),
     ...(showEvent
-      ? [columnHelper.accessor((job) => job.sportEvent?.name ?? null, {
+      ? [columnHelper.accessor((job) => (job.sportEvent === null ? null : eventNameLabel(job.sportEvent)), {
           id: 'event',
           header: 'Event',
           meta: { info: 'The event the job is about; blank for a job on a whole sport league or on no event.', type: { kind: 'text' } },

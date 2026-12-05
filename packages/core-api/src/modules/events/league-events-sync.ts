@@ -28,6 +28,7 @@ import {
   ProviderSyncKind,
   seasonsToSync,
   playsOutsideSeason,
+  ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   JobTrigger,
   type BackgroundJob,
@@ -178,7 +179,7 @@ export class LeagueEventsSync {
       status: ProviderSyncRunStatus.IN_PROGRESS,
       startedAt,
       completedAt: null,
-      ...progressOutcome(sportLeague, [], seasons.length),
+      ...progressOutcome([], seasons.length),
       createdAt: startedAt,
     });
 
@@ -205,7 +206,7 @@ export class LeagueEventsSync {
         // poolmaster-allow-query-in-loop: the run's progress after each Season
         await this.options.syncRuns.update(run.id, {
           status: ProviderSyncRunStatus.IN_PROGRESS,
-          ...progressOutcome(sportLeague, synced, seasons.length),
+          ...progressOutcome(synced, seasons.length),
         });
       }
       // A week of a Season the run reads no slate of (the previous one): that week's games alone.
@@ -234,12 +235,13 @@ export class LeagueEventsSync {
     // The league's provider league code is read again: an earlier unknown-code finding resolves.
     await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: sportLeague.id });
     const counts = countsOf(synced);
-    const read = seasons.length === 0 ? 'no Season, since none is mapped to its provider from the current one on' : seasons.map((season) => season.name).join(' and ');
     await this.options.syncRuns.update(run.id, {
       status: ProviderSyncRunStatus.COMPLETED,
       startedAt,
       completedAt: this.now(),
-      summary: `Synced ${sportLeague.name}'s events for ${read}: ${String(counts.created)} created, ${String(counts.updated)} updated, ${String(counts.skipped)} skipped.`,
+      // No Season mapped to the provider from the current one on: it read nothing (#2095).
+      outcomeCode: seasons.length === 0 ? ProviderSyncRunOutcomeCode.NOTHING_MAPPED : null,
+      errorMessage: null,
       stats: counts,
       changedCount: counts.created + counts.updated,
       errorCount: 0,
@@ -708,7 +710,8 @@ export class LeagueEventsSync {
       await this.options.syncRuns.update(run.id, {
         status: ProviderSyncRunStatus.FAILED,
         completedAt: this.now(),
-        summary: 'Interrupted: an earlier try of this sync stopped before it finished.',
+        outcomeCode: ProviderSyncRunOutcomeCode.INTERRUPTED,
+        errorMessage: null,
         stats: run.stats,
         changedCount: null,
         errorCount: 1,
@@ -728,7 +731,8 @@ export class LeagueEventsSync {
       status: ProviderSyncRunStatus.FAILED,
       startedAt,
       completedAt: this.now(),
-      summary: `Failed: ${message}`,
+      outcomeCode: null,
+      errorMessage: message,
       stats: countsOf(seasons),
       changedCount: null,
       errorCount: 1,
@@ -758,9 +762,10 @@ function countsOf(seasons: readonly SeasonSync[]): { created: number; updated: n
 }
 
 /** A running sync's outcome so far: how far it has got. */
-function progressOutcome(sportLeague: SportLeague, seasons: readonly SeasonSync[], seasonCount: number): ProviderSyncRunOutcome {
+function progressOutcome(seasons: readonly SeasonSync[], seasonCount: number): ProviderSyncRunOutcome {
   return {
-    summary: `Syncing ${sportLeague.name}'s events: ${String(seasons.length)} of ${String(seasonCount)} Seasons done.`,
+    outcomeCode: null,
+    errorMessage: null,
     stats: { ...countsOf(seasons), seasonsDone: seasons.length, seasonCount },
     changedCount: null,
     errorCount: 0,

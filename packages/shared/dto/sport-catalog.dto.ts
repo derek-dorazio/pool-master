@@ -27,6 +27,7 @@ import {
   ParticipantType,
   ProviderCode,
   ProviderSyncKind,
+  ProviderSyncRunOutcomeCode,
   ProviderSyncRunStatus,
   ContestType,
   Sport,
@@ -45,7 +46,7 @@ import {
 } from '../domain/enums';
 import { ScoringFamily } from '../domain/sports/scoring-family';
 import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
-import { DateTimeSchema } from './common.dto';
+import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { URL_SEGMENT_PATTERN } from '../domain/url-segment';
 
 // --- Sport ---------------------------------------------------------------------
@@ -181,7 +182,6 @@ const SportLeagueIssueTargetDtoSchema = z.object({
 }).describe('What an issue item links to.');
 
 const issueItemFields = {
-  label: z.string().describe('The item\'s name as data, never a sentence: a failed run\'s outcome summary as the sync history shows it (its sync kind when it has none), or an event\'s name.'),
   occurredAt: DateTimeSchema.describe('When the run was written, or the event was last checked.'),
   target: SportLeagueIssueTargetDtoSchema,
 };
@@ -200,6 +200,7 @@ export const SportLeagueSyncIssueDtoSchema = z.object({
   count: z.number().int().min(1).describe('How many of its syncs\' latest runs failed.'),
   items: z.array(z.object({
     ...issueItemFields,
+    label: z.string().describe('The run\'s error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none.'),
     syncKind: z.enum(ProviderSyncKind).describe('Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).'),
   }).describe('A sync whose latest run failed; its target is that run.')).describe('Event list, then field, then scores.'),
 }).describe('Syncs whose latest run failed.');
@@ -209,8 +210,9 @@ export const SportLeagueReleaseIssueDtoSchema = z.object({
   count: z.number().int().min(1).describe('How many draft events the latest automatic release check held.'),
   items: z.array(z.object({
     ...issueItemFields,
+    ...EVENT_NAME_FIELDS,
     failedChecks: z.array(z.enum(ReleaseCheckKey)).min(1).describe('The ready checks that held it, in check order.'),
-  }).describe('A draft event its latest automatic release check held; its target is the event.')).describe('By event name.'),
+  }).describe('A draft event its latest automatic release check held; its target is the event.')).describe('By event name, a week event by its league and week number (compareEventNames).'),
 }).describe('Draft events held by a failed ready check.');
 
 export const SportLeagueIssueDtoSchema = z.discriminatedUnion('type', [
@@ -256,7 +258,8 @@ export const SportLeagueSyncDtoSchema = z.object({
     status: z.enum(ProviderSyncRunStatus),
     createdAt: DateTimeSchema.describe('When it was queued.'),
     startedAt: DateTimeSchema.nullable().describe('When it started; null while it waits.'),
-    summary: z.string().nullable().describe('Its outcome summary as the sync history shows it, as data; null when it has none.'),
+    outcomeCode: z.enum(ProviderSyncRunOutcomeCode).nullable().describe('Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).'),
+    errorMessage: z.string().nullable().describe('Its error, when it failed; null otherwise.'),
     changedCount: z.number().int().min(0).nullable().describe('Rows it created or updated; null unless it completed and counted them.'),
   }).nullable().describe('Its latest run; null before any.'),
 }).describe('One of a sport league\'s syncs, as the League page\'s Syncs card shows it.');
@@ -282,7 +285,7 @@ export type SportLeagueSyncListResponse = z.infer<typeof SportLeagueSyncListResp
 
 export const SportLeagueEventOverviewDtoSchema = z.object({
   id: z.uuid(),
-  name: z.string(),
+  ...EVENT_NAME_FIELDS,
   sportLeagueSeasonId: z.uuid().describe('The Season it is played in (SportLeagueSeasonDto).'),
   startDate: DateTimeSchema,
   endDate: DateTimeSchema.nullable(),

@@ -41,6 +41,7 @@ are covered by the `sports/` row, not one row each.
 | Release ready checks and the auto-release window | `release-checks.ts` | `releaseCheckHoldOf`, `isWithinAutoReleaseWindow` |
 | Whether an event plays matches or a field | `event-match-format.ts` | `eventPlaysMatches`, `eventPlaysField` |
 | A bracket from its seats | `bracket-seats.ts` | `bracketFromSeats`; seeds come only from seats, never derived |
+| An event's shown name: its stored name, else a week event's league and week number (#2314) | `event-name.ts` | `eventNameOf` on every read (adapters call it through `eventNamesOf`); `isWeekEventSlot` for which synced events store no name; screens and emails word it with `eventNameLabel` from the display strings, never their own "Week" string |
 | A seed group's name to show (a region's name this Season) | `bracket-seats.ts` | `seedGroupNameOf`; the Season's name, else the group's; read, never copied onto a match |
 | A bracket's final rounds | `bracket-final.ts` | `finalRoundNumbers` |
 | Where a match is (round and number) | `match-place.ts` | `matchPlaceOf`, `compareMatchPlaces` |

@@ -1,3 +1,4 @@
+import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { ContestType, type ContestScoring, type Sport, type SportNoun } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRequest } from '@poolmaster/shared/dto';
@@ -34,7 +35,7 @@ import { tiebreakerLabel } from './pick-em-week';
 import { RosterContestEntryLineupSection } from './roster-contest-entry-lineup-section';
 
 /** The event a preview draws: its field, tiers, prices and games are the ones members pick from. */
-export type PickPreviewEvent = Pick<SportEventDto, 'id' | 'participantCount' | 'name' | 'pricing' | 'sport' | 'sportLeagueId'>;
+export type PickPreviewEvent = Pick<SportEventDto, 'id' | 'participantCount' | 'name' | 'weekName' | 'pricing' | 'sport' | 'sportLeagueId'>;
 
 const PREVIEW_ERROR = 'We could not draw the picks page. Please try again.';
 
@@ -243,9 +244,9 @@ export function PickPreviewAction({
   const reason = pickPreviewUnavailableReason({ event, participant, rulesError, contestType, tierCount })
     ?? (previewRules === null ? 'Finish the rules to preview the picks page.' : null);
   const shownName = contestName.trim() || 'Untitled contest';
-  const title = event === null || shownName.toLowerCase().includes(event.name.trim().toLowerCase())
+  const title = event === null || shownName.toLowerCase().includes(eventNameLabel(event).trim().toLowerCase())
     ? shownName
-    : `${shownName} · ${event.name}`;
+    : `${shownName} · ${eventNameLabel(event)}`;
   return (
     <span className="inline-flex items-center gap-1.5">
       <Button

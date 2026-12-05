@@ -15,6 +15,20 @@ export type SuccessResponse = {
 };
 
 /**
+ * A week event's name as its parts (#2314): a week event stores no name. Screens and emails word it with the display string word.eventWeekName ("{{league}} Week {{n}}") in the reader's language; the API never words it.
+ */
+export type EventWeekName = {
+    /**
+     * The event's sport league's name, such as "NFL". Data, never translated.
+     */
+    league: string;
+    /**
+     * The week's number in its phase, from 1.
+     */
+    weekNumber: number;
+};
+
+/**
  * Version metadata for one deployed component.
  */
 export type VersionComponent = {
@@ -7853,10 +7867,6 @@ export type SportLeagueOverviewDto = {
          */
         items: Array<{
             /**
-             * The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name.
-             */
-            label: string;
-            /**
              * When the run was written, or the event was last checked.
              */
             occurredAt: string;
@@ -7873,6 +7883,10 @@ export type SportLeagueOverviewDto = {
                  */
                 id: string;
             };
+            /**
+             * The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none.
+             */
+            label: string;
             /**
              * Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
              */
@@ -7885,13 +7899,9 @@ export type SportLeagueOverviewDto = {
          */
         count: number;
         /**
-         * By event name.
+         * By event name, a week event by its league and week number (compareEventNames).
          */
         items: Array<{
-            /**
-             * The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name.
-             */
-            label: string;
             /**
              * When the run was written, or the event was last checked.
              */
@@ -7909,6 +7919,23 @@ export type SportLeagueOverviewDto = {
                  */
                 id: string;
             };
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
             /**
              * The ready checks that held it, in check order.
              */
@@ -8006,10 +8033,6 @@ export type SportLeagueOverviewListResponse = {
              */
             items: Array<{
                 /**
-                 * The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name.
-                 */
-                label: string;
-                /**
                  * When the run was written, or the event was last checked.
                  */
                 occurredAt: string;
@@ -8026,6 +8049,10 @@ export type SportLeagueOverviewListResponse = {
                      */
                     id: string;
                 };
+                /**
+                 * The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none.
+                 */
+                label: string;
                 /**
                  * Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
                  */
@@ -8038,13 +8065,9 @@ export type SportLeagueOverviewListResponse = {
              */
             count: number;
             /**
-             * By event name.
+             * By event name, a week event by its league and week number (compareEventNames).
              */
             items: Array<{
-                /**
-                 * The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name.
-                 */
-                label: string;
                 /**
                  * When the run was written, or the event was last checked.
                  */
@@ -8062,6 +8085,23 @@ export type SportLeagueOverviewListResponse = {
                      */
                     id: string;
                 };
+                /**
+                 * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+                 */
+                name: string | null;
+                /**
+                 * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+                 */
+                weekName: {
+                    /**
+                     * The event's sport league's name, such as "NFL". Data, never translated.
+                     */
+                    league: string;
+                    /**
+                     * The week's number in its phase, from 1.
+                     */
+                    weekNumber: number;
+                } | null;
                 /**
                  * The ready checks that held it, in check order.
                  */
@@ -8126,9 +8166,13 @@ export type SportLeagueSyncDto = {
          */
         startedAt: string | null;
         /**
-         * Its outcome summary as the sync history shows it, as data; null when it has none.
+         * Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
          */
-        summary: string | null;
+        outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+        /**
+         * Its error, when it failed; null otherwise.
+         */
+        errorMessage: string | null;
         /**
          * Rows it created or updated; null unless it completed and counted them.
          */
@@ -8174,9 +8218,13 @@ export type SportLeagueSyncListResponse = {
              */
             startedAt: string | null;
             /**
-             * Its outcome summary as the sync history shows it, as data; null when it has none.
+             * Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
              */
-            summary: string | null;
+            outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+            /**
+             * Its error, when it failed; null otherwise.
+             */
+            errorMessage: string | null;
             /**
              * Rows it created or updated; null unless it completed and counted them.
              */
@@ -8239,7 +8287,23 @@ export type SyncableProviderLeagueListResponse = {
  */
 export type SportLeagueEventOverviewDto = {
     id: string;
-    name: string;
+    /**
+     * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+     */
+    name: string | null;
+    /**
+     * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+     */
+    weekName: {
+        /**
+         * The event's sport league's name, such as "NFL". Data, never translated.
+         */
+        league: string;
+        /**
+         * The week's number in its phase, from 1.
+         */
+        weekNumber: number;
+    } | null;
     /**
      * The Season it is played in (SportLeagueSeasonDto).
      */
@@ -8316,10 +8380,6 @@ export type SportLeagueEventOverviewDto = {
          */
         items: Array<{
             /**
-             * The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name.
-             */
-            label: string;
-            /**
              * When the run was written, or the event was last checked.
              */
             occurredAt: string;
@@ -8336,6 +8396,10 @@ export type SportLeagueEventOverviewDto = {
                  */
                 id: string;
             };
+            /**
+             * The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none.
+             */
+            label: string;
             /**
              * Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
              */
@@ -8348,13 +8412,9 @@ export type SportLeagueEventOverviewDto = {
          */
         count: number;
         /**
-         * By event name.
+         * By event name, a week event by its league and week number (compareEventNames).
          */
         items: Array<{
-            /**
-             * The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name.
-             */
-            label: string;
             /**
              * When the run was written, or the event was last checked.
              */
@@ -8372,6 +8432,23 @@ export type SportLeagueEventOverviewDto = {
                  */
                 id: string;
             };
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
             /**
              * The ready checks that held it, in check order.
              */
@@ -8393,7 +8470,23 @@ export type SportLeagueEventOverviewListResponse = {
      */
     events: Array<{
         id: string;
-        name: string;
+        /**
+         * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+         */
+        name: string | null;
+        /**
+         * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+         */
+        weekName: {
+            /**
+             * The event's sport league's name, such as "NFL". Data, never translated.
+             */
+            league: string;
+            /**
+             * The week's number in its phase, from 1.
+             */
+            weekNumber: number;
+        } | null;
         /**
          * The Season it is played in (SportLeagueSeasonDto).
          */
@@ -8470,10 +8563,6 @@ export type SportLeagueEventOverviewListResponse = {
              */
             items: Array<{
                 /**
-                 * The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name.
-                 */
-                label: string;
-                /**
                  * When the run was written, or the event was last checked.
                  */
                 occurredAt: string;
@@ -8490,6 +8579,10 @@ export type SportLeagueEventOverviewListResponse = {
                      */
                     id: string;
                 };
+                /**
+                 * The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none.
+                 */
+                label: string;
                 /**
                  * Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
                  */
@@ -8502,13 +8595,9 @@ export type SportLeagueEventOverviewListResponse = {
              */
             count: number;
             /**
-             * By event name.
+             * By event name, a week event by its league and week number (compareEventNames).
              */
             items: Array<{
-                /**
-                 * The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name.
-                 */
-                label: string;
                 /**
                  * When the run was written, or the event was last checked.
                  */
@@ -8526,6 +8615,23 @@ export type SportLeagueEventOverviewListResponse = {
                      */
                     id: string;
                 };
+                /**
+                 * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+                 */
+                name: string | null;
+                /**
+                 * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+                 */
+                weekName: {
+                    /**
+                     * The event's sport league's name, such as "NFL". Data, never translated.
+                     */
+                    league: string;
+                    /**
+                     * The week's number in its phase, from 1.
+                     */
+                    weekNumber: number;
+                } | null;
                 /**
                  * The ready checks that held it, in check order.
                  */
@@ -8599,9 +8705,13 @@ export type SportEventOverviewDto = {
              */
             startedAt: string | null;
             /**
-             * Its outcome summary as the sync history shows it, as data; null when it has none.
+             * Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
              */
-            summary: string | null;
+            outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+            /**
+             * Its error, when it failed; null otherwise.
+             */
+            errorMessage: string | null;
             /**
              * Rows it created or updated; null unless it completed and counted them.
              */
@@ -8641,10 +8751,6 @@ export type SportEventOverviewDto = {
          */
         items: Array<{
             /**
-             * The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name.
-             */
-            label: string;
-            /**
              * When the run was written, or the event was last checked.
              */
             occurredAt: string;
@@ -8661,6 +8767,10 @@ export type SportEventOverviewDto = {
                  */
                 id: string;
             };
+            /**
+             * The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none.
+             */
+            label: string;
             /**
              * Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
              */
@@ -8673,13 +8783,9 @@ export type SportEventOverviewDto = {
          */
         count: number;
         /**
-         * By event name.
+         * By event name, a week event by its league and week number (compareEventNames).
          */
         items: Array<{
-            /**
-             * The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name.
-             */
-            label: string;
             /**
              * When the run was written, or the event was last checked.
              */
@@ -8697,6 +8803,23 @@ export type SportEventOverviewDto = {
                  */
                 id: string;
             };
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
             /**
              * The ready checks that held it, in check order.
              */
@@ -8796,9 +8919,13 @@ export type SportEventOverviewResponse = {
                  */
                 startedAt: string | null;
                 /**
-                 * Its outcome summary as the sync history shows it, as data; null when it has none.
+                 * Why it ended as it did, where its status alone does not say (NOTHING_MAPPED, NO_PLAYER_STATS, INTERRUPTED); null otherwise. The web words it (#2095).
                  */
-                summary: string | null;
+                outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+                /**
+                 * Its error, when it failed; null otherwise.
+                 */
+                errorMessage: string | null;
                 /**
                  * Rows it created or updated; null unless it completed and counted them.
                  */
@@ -8838,10 +8965,6 @@ export type SportEventOverviewResponse = {
              */
             items: Array<{
                 /**
-                 * The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name.
-                 */
-                label: string;
-                /**
                  * When the run was written, or the event was last checked.
                  */
                 occurredAt: string;
@@ -8858,6 +8981,10 @@ export type SportEventOverviewResponse = {
                      */
                     id: string;
                 };
+                /**
+                 * The run's error as the provider or the sync raised it, as data, never a sentence; its sync kind when it has none.
+                 */
+                label: string;
                 /**
                  * Which sync failed: the event list (EVENTS), the field (FIELD) or live scores and results (SCORES).
                  */
@@ -8870,13 +8997,9 @@ export type SportEventOverviewResponse = {
              */
             count: number;
             /**
-             * By event name.
+             * By event name, a week event by its league and week number (compareEventNames).
              */
             items: Array<{
-                /**
-                 * The item's name as data, never a sentence: a failed run's outcome summary as the sync history shows it (its sync kind when it has none), or an event's name.
-                 */
-                label: string;
                 /**
                  * When the run was written, or the event was last checked.
                  */
@@ -8894,6 +9017,23 @@ export type SportEventOverviewResponse = {
                      */
                     id: string;
                 };
+                /**
+                 * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+                 */
+                name: string | null;
+                /**
+                 * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+                 */
+                weekName: {
+                    /**
+                     * The event's sport league's name, such as "NFL". Data, never translated.
+                     */
+                    league: string;
+                    /**
+                     * The week's number in its phase, from 1.
+                     */
+                    weekNumber: number;
+                } | null;
                 /**
                  * The ready checks that held it, in check order.
                  */
@@ -11444,9 +11584,22 @@ export type SportEventDto = {
      */
     sportUrlSegment: string;
     /**
-     * Event name shown in contest and event selectors.
+     * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
      */
-    name: string;
+    name: string | null;
+    /**
+     * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+     */
+    weekName: {
+        /**
+         * The event's sport league's name, such as "NFL". Data, never translated.
+         */
+        league: string;
+        /**
+         * The week's number in its phase, from 1.
+         */
+        weekNumber: number;
+    } | null;
     /**
      * Venue name when known; null otherwise.
      */
@@ -12108,9 +12261,22 @@ export type SportEventListResponse = {
          */
         sportUrlSegment: string;
         /**
-         * Event name shown in contest and event selectors.
+         * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
          */
-        name: string;
+        name: string | null;
+        /**
+         * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+         */
+        weekName: {
+            /**
+             * The event's sport league's name, such as "NFL". Data, never translated.
+             */
+            league: string;
+            /**
+             * The week's number in its phase, from 1.
+             */
+            weekNumber: number;
+        } | null;
         /**
          * Venue name when known; null otherwise.
          */
@@ -12747,9 +12913,22 @@ export type SportEventResponse = {
          */
         sportUrlSegment: string;
         /**
-         * Event name shown in contest and event selectors.
+         * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
          */
-        name: string;
+        name: string | null;
+        /**
+         * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+         */
+        weekName: {
+            /**
+             * The event's sport league's name, such as "NFL". Data, never translated.
+             */
+            league: string;
+            /**
+             * The week's number in its phase, from 1.
+             */
+            weekNumber: number;
+        } | null;
         /**
          * Venue name when known; null otherwise.
          */
@@ -19776,9 +19955,22 @@ export type ContestSportEventDto = {
      */
     sportEventId: string;
     /**
-     * The event's name.
+     * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
      */
-    name: string;
+    name: string | null;
+    /**
+     * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+     */
+    weekName: {
+        /**
+         * The event's sport league's name, such as "NFL". Data, never translated.
+         */
+        league: string;
+        /**
+         * The week's number in its phase, from 1.
+         */
+        weekNumber: number;
+    } | null;
     /**
      * The event's scheduled start: when its picks close.
      */
@@ -19973,9 +20165,22 @@ export type ContestDto = {
          */
         sportEventId: string;
         /**
-         * The event's name.
+         * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
          */
-        name: string;
+        name: string | null;
+        /**
+         * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+         */
+        weekName: {
+            /**
+             * The event's sport league's name, such as "NFL". Data, never translated.
+             */
+            league: string;
+            /**
+             * The week's number in its phase, from 1.
+             */
+            weekNumber: number;
+        } | null;
         /**
          * The event's scheduled start: when its picks close.
          */
@@ -21106,9 +21311,22 @@ export type ContestResponse = {
              */
             sportEventId: string;
             /**
-             * The event's name.
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
              */
-            name: string;
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
             /**
              * The event's scheduled start: when its picks close.
              */
@@ -21298,9 +21516,22 @@ export type ContestListResponse = {
              */
             sportEventId: string;
             /**
-             * The event's name.
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
              */
-            name: string;
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
             /**
              * The event's scheduled start: when its picks close.
              */
@@ -30345,7 +30576,23 @@ export type ProviderSyncFindingDto = {
      */
     sportEvent: {
         id: string;
-        name: string;
+        /**
+         * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+         */
+        name: string | null;
+        /**
+         * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+         */
+        weekName: {
+            /**
+             * The event's sport league's name, such as "NFL". Data, never translated.
+             */
+            league: string;
+            /**
+             * The week's number in its phase, from 1.
+             */
+            weekNumber: number;
+        } | null;
     } | null;
     /**
      * The Provider it is about; null when its kind names none.
@@ -30566,7 +30813,23 @@ export type ProviderSyncFindingListResponse = {
          */
         sportEvent: {
             id: string;
-            name: string;
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
         } | null;
         /**
          * The Provider it is about; null when its kind names none.
@@ -30722,7 +30985,23 @@ export type ProviderSyncFindingResponse = {
          */
         sportEvent: {
             id: string;
-            name: string;
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
         } | null;
         /**
          * The Provider it is about; null when its kind names none.
@@ -31005,7 +31284,23 @@ export type SeasonSlotGamesDto = {
          */
         sportEvent: {
             id: string;
-            name: string;
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
         } | null;
         /**
          * The Provider it is about; null when its kind names none.
@@ -31216,7 +31511,23 @@ export type SeasonSlotGamesResponse = {
              */
             sportEvent: {
                 id: string;
-                name: string;
+                /**
+                 * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+                 */
+                name: string | null;
+                /**
+                 * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+                 */
+                weekName: {
+                    /**
+                     * The event's sport league's name, such as "NFL". Data, never translated.
+                     */
+                    league: string;
+                    /**
+                     * The week's number in its phase, from 1.
+                     */
+                    weekNumber: number;
+                } | null;
             } | null;
             /**
              * The Provider it is about; null when its kind names none.
@@ -32127,9 +32438,27 @@ export type CupDto = {
      */
     isRecentlyCrowned: boolean;
     /**
-     * The event that plays its last covered slot ("Tour Championship"); null with no expected crowning, or before that event is made.
+     * The name of the event that plays its last covered slot ("Tour Championship"), a week event's by its parts (#2314); null with no expected crowning, or before that event is made.
      */
-    expectedCrowningEventName: string | null;
+    expectedCrowningEvent: {
+        /**
+         * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+         */
+        name: string | null;
+        /**
+         * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+         */
+        weekName: {
+            /**
+             * The event's sport league's name, such as "NFL". Data, never translated.
+             */
+            league: string;
+            /**
+             * The week's number in its phase, from 1.
+             */
+            weekNumber: number;
+        } | null;
+    } | null;
     /**
      * Best first; squads sharing a place in name order.
      */
@@ -32278,9 +32607,27 @@ export type CupListResponse = {
          */
         isRecentlyCrowned: boolean;
         /**
-         * The event that plays its last covered slot ("Tour Championship"); null with no expected crowning, or before that event is made.
+         * The name of the event that plays its last covered slot ("Tour Championship"), a week event's by its parts (#2314); null with no expected crowning, or before that event is made.
          */
-        expectedCrowningEventName: string | null;
+        expectedCrowningEvent: {
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
+        } | null;
         /**
          * Best first; squads sharing a place in name order.
          */
@@ -32430,9 +32777,27 @@ export type CupResponse = {
          */
         isRecentlyCrowned: boolean;
         /**
-         * The event that plays its last covered slot ("Tour Championship"); null with no expected crowning, or before that event is made.
+         * The name of the event that plays its last covered slot ("Tour Championship"), a week event's by its parts (#2314); null with no expected crowning, or before that event is made.
          */
-        expectedCrowningEventName: string | null;
+        expectedCrowningEvent: {
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
+        } | null;
         /**
          * Best first; squads sharing a place in name order.
          */
@@ -33584,9 +33949,22 @@ export type EventPageNextSlotDto = {
      */
     sportEventId: string;
     /**
-     * The event's name, such as "Conference Championships".
+     * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
      */
-    name: string;
+    name: string | null;
+    /**
+     * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+     */
+    weekName: {
+        /**
+         * The event's sport league's name, such as "NFL". Data, never translated.
+         */
+        league: string;
+        /**
+         * The week's number in its phase, from 1.
+         */
+        weekNumber: number;
+    } | null;
     /**
      * The year the slot's Season is named for (SportEventDto.championshipYear).
      */
@@ -34077,9 +34455,22 @@ export type EventPageOfferDto = {
          */
         sportEventId: string;
         /**
-         * The event's name, such as "Conference Championships".
+         * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
          */
-        name: string;
+        name: string | null;
+        /**
+         * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+         */
+        weekName: {
+            /**
+             * The event's sport league's name, such as "NFL". Data, never translated.
+             */
+            league: string;
+            /**
+             * The week's number in its phase, from 1.
+             */
+            weekNumber: number;
+        } | null;
         /**
          * The year the slot's Season is named for (SportEventDto.championshipYear).
          */
@@ -34652,9 +35043,22 @@ export type EventPageDto = {
              */
             sportEventId: string;
             /**
-             * The event's name, such as "Conference Championships".
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
              */
-            name: string;
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
             /**
              * The year the slot's Season is named for (SportEventDto.championshipYear).
              */
@@ -35232,9 +35636,22 @@ export type EventPageResponse = {
                  */
                 sportEventId: string;
                 /**
-                 * The event's name, such as "Conference Championships".
+                 * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
                  */
-                name: string;
+                name: string | null;
+                /**
+                 * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+                 */
+                weekName: {
+                    /**
+                     * The event's sport league's name, such as "NFL". Data, never translated.
+                     */
+                    league: string;
+                    /**
+                     * The week's number in its phase, from 1.
+                     */
+                    weekNumber: number;
+                } | null;
                 /**
                  * The year the slot's Season is named for (SportEventDto.championshipYear).
                  */
@@ -35831,9 +36248,22 @@ export type EventPageListResponse = {
                  */
                 sportEventId: string;
                 /**
-                 * The event's name, such as "Conference Championships".
+                 * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
                  */
-                name: string;
+                name: string | null;
+                /**
+                 * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+                 */
+                weekName: {
+                    /**
+                     * The event's sport league's name, such as "NFL". Data, never translated.
+                     */
+                    league: string;
+                    /**
+                     * The week's number in its phase, from 1.
+                     */
+                    weekNumber: number;
+                } | null;
                 /**
                  * The year the slot's Season is named for (SportEventDto.championshipYear).
                  */
@@ -38673,9 +39103,13 @@ export type ProviderSyncRunDto = {
      */
     createdAt: string;
     /**
-     * One line for the sync history: what the run did, or why it failed.
+     * Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
      */
-    summary: string;
+    outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+    /**
+     * A FAILED run's error, as the provider or the sync raised it; null for any other run.
+     */
+    errorMessage: string | null;
     /**
      * The run's numeric counts by name, for diagnostics; empty until it reports any.
      */
@@ -38693,7 +39127,7 @@ export type ProviderSyncRunDto = {
 };
 
 /**
- * One feed's sync against a provider, with its summary and its detailed diagnostics.
+ * One feed's sync against a provider, with its outcome and its detailed diagnostics.
  */
 export type ProviderSyncRunDetailDto = {
     id: string;
@@ -38747,9 +39181,13 @@ export type ProviderSyncRunDetailDto = {
      */
     createdAt: string;
     /**
-     * One line for the sync history: what the run did, or why it failed.
+     * Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
      */
-    summary: string;
+    outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+    /**
+     * A FAILED run's error, as the provider or the sync raised it; null for any other run.
+     */
+    errorMessage: string | null;
     /**
      * The run's numeric counts by name, for diagnostics; empty until it reports any.
      */
@@ -38941,7 +39379,7 @@ export type ProviderSyncRunListQuery = {
 };
 
 /**
- * Sync runs submitted inside the requested window, newest submission first, each with its summary only.
+ * Sync runs submitted inside the requested window, newest submission first, each with its outcome only.
  */
 export type ProviderSyncRunListResponse = {
     syncRuns: Array<{
@@ -38996,9 +39434,13 @@ export type ProviderSyncRunListResponse = {
          */
         createdAt: string;
         /**
-         * One line for the sync history: what the run did, or why it failed.
+         * Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
          */
-        summary: string;
+        outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+        /**
+         * A FAILED run's error, as the provider or the sync raised it; null for any other run.
+         */
+        errorMessage: string | null;
         /**
          * The run's numeric counts by name, for diagnostics; empty until it reports any.
          */
@@ -39085,9 +39527,13 @@ export type ProviderManualSyncSubmissionResponse = {
          */
         createdAt: string;
         /**
-         * One line for the sync history: what the run did, or why it failed.
+         * Why the run ended as it did, where its status alone does not say; null otherwise. The web words it with the status and counts (#2095).
          */
-        summary: string;
+        outcomeCode: 'NOTHING_MAPPED' | 'NO_PLAYER_STATS' | 'INTERRUPTED' | null;
+        /**
+         * A FAILED run's error, as the provider or the sync raised it; null for any other run.
+         */
+        errorMessage: string | null;
         /**
          * The run's numeric counts by name, for diagnostics; empty until it reports any.
          */
@@ -39162,7 +39608,23 @@ export type ActivityJobDto = {
      */
     sportEvent: {
         id: string;
-        name: string;
+        /**
+         * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+         */
+        name: string | null;
+        /**
+         * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+         */
+        weekName: {
+            /**
+             * The event's sport league's name, such as "NFL". Data, never translated.
+             */
+            league: string;
+            /**
+             * The week's number in its phase, from 1.
+             */
+            weekNumber: number;
+        } | null;
     } | null;
     /**
      * Tries so far, counting one in progress.
@@ -39291,7 +39753,23 @@ export type ActivityListResponse = {
          */
         sportEvent: {
             id: string;
-            name: string;
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
         } | null;
         /**
          * Tries so far, counting one in progress.
@@ -39397,7 +39875,23 @@ export type ActivityJobResponse = {
          */
         sportEvent: {
             id: string;
-            name: string;
+            /**
+             * The event's own name, such as "Super Bowl LX" or "Masters Tournament"; null for a week event, which is named by weekName. Exactly one of name and weekName is set.
+             */
+            name: string | null;
+            /**
+             * For a week event, which stores no name, its league and week number; null for every other event. Exactly one of name and weekName is set.
+             */
+            weekName: {
+                /**
+                 * The event's sport league's name, such as "NFL". Data, never translated.
+                 */
+                league: string;
+                /**
+                 * The week's number in its phase, from 1.
+                 */
+                weekNumber: number;
+            } | null;
         } | null;
         /**
          * Tries so far, counting one in progress.
@@ -48144,7 +48638,7 @@ export type ListProviderSyncRunsError = ListProviderSyncRunsErrors[keyof ListPro
 
 export type ListProviderSyncRunsResponses = {
     /**
-     * Sync runs submitted inside the requested window, newest submission first, each with its summary only.
+     * Sync runs submitted inside the requested window, newest submission first, each with its outcome only.
      */
     200: ProviderSyncRunListResponse;
 };
@@ -48179,7 +48673,7 @@ export type GetProviderSyncRunError = GetProviderSyncRunErrors[keyof GetProvider
 
 export type GetProviderSyncRunResponses = {
     /**
-     * One feed's sync against a provider, with its summary and its detailed diagnostics.
+     * One feed's sync against a provider, with its outcome and its detailed diagnostics.
      */
     200: ProviderSyncRunDetailDto;
 };

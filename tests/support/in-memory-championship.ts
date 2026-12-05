@@ -127,7 +127,7 @@ export function buildTrophyContest(id: string, championshipYear: number, overrid
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     contestType: ContestType.TIERED,
     slotDefinitions: [{ id: 'masters', name: 'Masters', awardsTrophy: true }],
-    eventName: `Masters Tournament ${String(championshipYear)}`,
+    event: { name: `Masters Tournament ${String(championshipYear)}`, weekName: null },
     sportLeagueId: 'pga',
     sportLeagueName: 'PGA Tour',
     season: { id: `season-${String(championshipYear)}`, name: String(championshipYear), championshipYear },

@@ -12,6 +12,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { AutoReleaseCheckOutcome, ProviderSyncFindingKind, ProviderSyncFindingStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import { SYNC_PROVIDER_SELECT, syncProviderIdOf, syncProviderNameOf } from './prisma-sync-provider';
+import { eventNameIn, eventNamesOf } from './event-names';
 
 export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReader {
   constructor(private readonly prisma: PrismaClient) {}
@@ -57,6 +58,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
     // written before its events.
     const leagueOfSeason = seasonLeagues(await this.prisma.sportLeagueSeason.findMany({ select: { id: true, sportLeagueId: true } }));
 
+    const names = await eventNamesOf(this.prisma, heldEvents);
     return {
       leagues: leagues.map((league) => ({
         id: league.id,
@@ -73,7 +75,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
       heldEvents: heldEvents.flatMap((event) => {
         // The check constraint sets the time with the outcome.
         if (event.autoReleaseCheckedAt === null) return [];
-        return [{ id: event.id, sportLeagueId: leagueOfSeason(event.sportLeagueSeasonId), name: event.name, checkedAt: event.autoReleaseCheckedAt, failedChecks: event.autoReleaseFailedChecks }];
+        return [{ id: event.id, sportLeagueId: leagueOfSeason(event.sportLeagueSeasonId), ...eventNameIn(names, event.id), checkedAt: event.autoReleaseCheckedAt, failedChecks: event.autoReleaseFailedChecks }];
       }),
       eventCounts: eventCounts(countGroups, leagueOfSeason),
       currentSeasonSpans: new Map(leagues.flatMap((league) => (league.currentSeason === null
@@ -88,7 +90,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
   private async failedSyncs(): Promise<SportLeagueFailedSync[]> {
     const rows = await this.prisma.providerSyncFinding.findMany({
       where: { kind: ProviderSyncFindingKind.SYNC_FAILED, status: ProviderSyncFindingStatus.OPEN },
-      select: { sportLeagueId: true, syncKind: true, lastSeenAt: true, syncRun: { select: { id: true, summary: true } } },
+      select: { sportLeagueId: true, syncKind: true, lastSeenAt: true, syncRun: { select: { id: true, errorMessage: true } } },
       orderBy: { id: 'asc' },
     });
     return rows.map((row) => {
@@ -98,7 +100,7 @@ export class PrismaSportLeagueOverviewReader implements SportLeagueOverviewReade
         sportLeagueId: row.sportLeagueId,
         syncKind: row.syncKind,
         lastFailedAt: row.lastSeenAt,
-        run: row.syncRun === null ? null : { id: row.syncRun.id, summary: row.syncRun.summary === '' ? null : row.syncRun.summary },
+        run: row.syncRun === null ? null : { id: row.syncRun.id, errorMessage: row.syncRun.errorMessage },
       };
     });
   }

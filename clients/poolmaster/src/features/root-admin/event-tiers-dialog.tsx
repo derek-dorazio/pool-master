@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { ArrowDown, ArrowUp, X } from 'lucide-react';
 import { useFieldArray, useForm, useWatch } from 'react-hook-form';
 import { replaceEventSlotTiers, type SportEventDto, type SportEventTierDto } from '@/lib/api';
-import { tierLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, tierLabel } from '@poolmaster/shared/display-strings';
 import { Button, FormField, FormModal, FormSection, Select, showToast, Text } from '@/features/shared/ui';
 import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
@@ -58,7 +58,7 @@ export function EventTiersDialog({
     },
     invalidates: [...fieldWriteKeys(event.id), QueryKeys.rootAdmin.manageSport.eventOverview(event.id)],
     onSuccess: () => {
-      showToast({ title: `Saved ${event.name}'s tiers`, tone: 'success' });
+      showToast({ title: `Saved ${eventNameLabel(event)}'s tiers`, tone: 'success' });
       onClose();
     },
     onError: (error) => logger.warn({ action: 'event.tiers.save.failed', data: { sportEventId: event.id }, err: error }, 'Tier change was rejected'),
@@ -80,7 +80,7 @@ export function EventTiersDialog({
       pendingLabel="Saving..."
       saveLabel="Save tiers"
       testId={testId}
-      title={`${event.name} tiers`}
+      title={`${eventNameLabel(event)} tiers`}
     >
       <div className="grid gap-4">
         <FormSection

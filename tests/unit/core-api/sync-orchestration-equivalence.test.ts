@@ -16,7 +16,7 @@ import type { StoredSyncRunDetails } from '../../support/sync-run-payload';
 import { TEST_PROVIDER_ROWS } from '../../support/balldontlie-provider-rows';
 
 /** A run's outcome and its detailed diagnostics, read together. */
-type StoredSyncRun = Pick<ProviderSyncRun, 'summary' | 'stats' | 'changedCount' | 'errorCount'> & StoredSyncRunDetails;
+type StoredSyncRun = Pick<ProviderSyncRun, 'outcomeCode' | 'errorMessage' | 'stats' | 'changedCount' | 'errorCount'> & StoredSyncRunDetails;
 
 function createLedgerStore() {
   const rows = new Map<string, ProviderSyncRun>();
@@ -49,7 +49,8 @@ function createLedgerStore() {
         status: update.status,
         startedAt: update.startedAt ?? current.startedAt,
         completedAt: update.completedAt ?? current.completedAt,
-        summary: update.summary,
+        outcomeCode: update.outcomeCode,
+        errorMessage: update.errorMessage,
         stats: update.stats,
         changedCount: update.changedCount,
         errorCount: update.errorCount,
@@ -161,8 +162,8 @@ async function runAndReadPayload(input: {
   }
 
   await ledger.executeFeedRun(syncRun, async () => input.job);
-  const { summary, stats, changedCount, errorCount } = rowFor(syncRun);
-  return { summary, stats, changedCount, errorCount, ...detailsFor(syncRun) };
+  const { outcomeCode, errorMessage, stats, changedCount, errorCount } = rowFor(syncRun);
+  return { outcomeCode, errorMessage, stats, changedCount, errorCount, ...detailsFor(syncRun) };
 }
 
 describe('sync orchestration equivalence', () => {
@@ -232,7 +233,8 @@ describe('sync orchestration equivalence', () => {
 
     expect(clonePayload(scheduledPayload)).toEqual(clonePayload(manualPayload));
     expect(clonePayload(scheduledPayload)).toMatchObject({
-      summary: 'Failed Live scores and results sync for sport-event-1: Provider returned no live scores',
+      outcomeCode: null,
+      errorMessage: 'Provider returned no live scores',
       changedCount: null,
       errorCount: 1,
       providerPayload: {

@@ -6,6 +6,7 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ProviderRemapRepository, RemapConfirmedSlotGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
 import { BackgroundJobType, ContestStatus, ParticipantType, type BackgroundJobStatus, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import { toSelectedProviderMapping } from './prisma-sport-catalog-repositories';
+import { eventNameIn, eventNamesOf } from './event-names';
 import { catalogProviderLeague } from './provider-catalog';
 
 function expectMapping(mapping: SportLeagueProviderMapping | null): SportLeagueProviderMapping {
@@ -154,10 +155,11 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
   async findEventsUnmappedAt(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapUnmappedEvent[]> {
     const rows = await this.prisma.sportEventProviderMapping.findMany({
       where: { sportLeagueProviderMappingId: from.id, sportEvent: { providerMappings: { none: { providerId: to.providerRowId } } } },
-      select: { sportEventId: true, externalId: true, sportEvent: { select: { name: true } } },
+      select: { sportEventId: true, externalId: true, sportEvent: { select: { id: true, name: true } } },
       orderBy: { sportEventId: 'asc' },
     });
-    return rows.map((row) => ({ sportEventId: row.sportEventId, name: row.sportEvent.name, currentExternalId: row.externalId }));
+    const names = await eventNamesOf(this.prisma, rows.map((row) => row.sportEvent));
+    return rows.map((row) => ({ sportEventId: row.sportEventId, ...eventNameIn(names, row.sportEventId), currentExternalId: row.externalId }));
   }
 
   async findPlayersToRemap(from: RemapProviderMapping, to: RemapProviderMapping): Promise<RemapPlayers> {

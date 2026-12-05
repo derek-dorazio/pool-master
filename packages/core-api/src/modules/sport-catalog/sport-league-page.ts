@@ -164,7 +164,7 @@ export function buildSportLeagueSyncs(
         mode,
         lastRun: run === null
           ? null
-          : { id: run.id, status: run.status, createdAt: run.createdAt, startedAt: run.startedAt, summary: run.summary, changedCount: run.changedCount },
+          : { id: run.id, status: run.status, createdAt: run.createdAt, startedAt: run.startedAt, outcomeCode: run.outcomeCode, errorMessage: run.errorMessage, changedCount: run.changedCount },
       };
     });
 }
@@ -176,13 +176,14 @@ export function buildSportLeagueEvents(facts: SportLeagueEventFacts, now: Date):
     const failedRuns = runs.filter((run) => run.status === ProviderSyncRunStatus.FAILED);
     const check = event.lastReleaseCheck;
     const held = event.status === SportEventStatus.DRAFT && check?.outcome === AutoReleaseCheckOutcome.HELD
-      ? [{ id: event.id, name: event.name, checkedAt: check.checkedAt, failedChecks: check.failedChecks }]
+      ? [{ id: event.id, name: event.name, weekName: event.weekName, checkedAt: check.checkedAt, failedChecks: check.failedChecks }]
       : [];
     const release = sportEventReleaseOf(event, facts.league, now);
     const lastSyncedAt = runs.reduce<Date | null>((latest, run) => (latest === null || run.createdAt > latest ? run.createdAt : latest), null);
     return {
       id: event.id,
       name: event.name,
+      weekName: event.weekName,
       sportLeagueSeasonId: event.sportLeagueSeasonId,
       startDate: event.startDate,
       endDate: event.endDate,
@@ -242,7 +243,7 @@ export function buildSportEventOverview(
   const failedRuns = eventRuns.filter((run) => run.status === ProviderSyncRunStatus.FAILED);
   const check = event.lastReleaseCheck;
   const held = event.status === SportEventStatus.DRAFT && check?.outcome === AutoReleaseCheckOutcome.HELD
-    ? [{ id: event.id, name: event.name, checkedAt: check.checkedAt, failedChecks: check.failedChecks }]
+    ? [{ id: event.id, name: event.name, weekName: event.weekName, checkedAt: check.checkedAt, failedChecks: check.failedChecks }]
     : [];
   const active = facts.field.filter((row) => row.status === SportEventParticipantStatus.ACTIVE);
   const decision = active.length === 0 ? null : fieldOrderDecision(active, league.tierSources);

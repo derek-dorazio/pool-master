@@ -47,7 +47,7 @@ const pages: EventPageRepository = {
   findByUrlSegments: () => Promise.resolve(PAGE),
   findActive: () => Promise.resolve([PAGE]),
   findOffers: () => Promise.resolve([OFFER]),
-  findSlotsNotOver: (definitionIds) => Promise.resolve(definitionIds.map(() => [{ seasonSlotId: 'cw-slot-2027', sportEventId: 'cw-2027', name: 'Conference Championships', championshipYear: 2027, startDate: STAMP, endDate: null }])),
+  findSlotsNotOver: (definitionIds) => Promise.resolve(definitionIds.map(() => [{ seasonSlotId: 'cw-slot-2027', sportEventId: 'cw-2027', name: 'Conference Championships', weekName: null, championshipYear: 2027, startDate: STAMP, endDate: null }])),
 };
 
 /** An app whose offer closes at each of `cutoffs` in turn, one per time the page is computed. */

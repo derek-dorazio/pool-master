@@ -2,6 +2,7 @@
  * The root admin's Sports page (#1847): one row per sport league with what is healthy, what needs
  * attention and when it plays. Read whole, never paged.
  */
+import type { EventNameFields } from './event-name';
 import type {
   AutoReleaseCheckOutcome,
   ProviderSyncFindingSeverity,
@@ -29,20 +30,20 @@ export interface SportLeagueIssueTarget {
   id: string;
 }
 
-/** What every issue item carries: a name to show, when it happened and what to open. */
+/** What every issue item carries: when it happened and what to open. */
 interface SportLeagueIssueItemBase {
-  label: string;
   occurredAt: Date;
   target: SportLeagueIssueTarget;
 }
 
-/** A sync whose latest finished run failed: the run's own summary, when it failed, and the run. */
+/** A sync whose latest finished run failed: the run's error, when it has one, and the run. */
 export interface SportLeagueSyncIssueItem extends SportLeagueIssueItemBase {
+  label: string;
   syncKind: ProviderSyncKind;
 }
 
-/** A draft event its latest automatic release check held: its name, when it was checked, the checks that failed. */
-export interface SportLeagueReleaseIssueItem extends SportLeagueIssueItemBase {
+/** A draft event its latest automatic release check held: its name (#2314), when it was checked, the checks that failed. */
+export interface SportLeagueReleaseIssueItem extends SportLeagueIssueItemBase, EventNameFields {
   failedChecks: ReleaseCheckKey[];
 }
 

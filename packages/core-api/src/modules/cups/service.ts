@@ -20,6 +20,7 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import {
+  type EventNameFields,
   ContestStatus,
   contestCountsInCup,
   CupContestCount,
@@ -106,8 +107,8 @@ export interface CupContestView {
 /** When an open cup is expected to crown: the end of the last slot it covers. */
 export interface CupExpectedCrowning {
   at: Date;
-  /** The event that plays that slot ("Tour Championship"); null before one is made. */
-  eventName: string | null;
+  /** The name of the event that plays that slot ("Tour Championship"), a week event's by its parts (#2314); null before one is made. */
+  event: EventNameFields | null;
 }
 
 export interface CupView {
@@ -583,7 +584,7 @@ function expectedCrowningOf(slots: readonly CupSeasonSlot[]): CupExpectedCrownin
     if (slot.endsAt === null) return null;
     if (last?.endsAt == null || slot.endsAt.getTime() > last.endsAt.getTime()) last = slot;
   }
-  return last?.endsAt == null ? null : { at: last.endsAt, eventName: last.eventName };
+  return last?.endsAt == null ? null : { at: last.endsAt, event: last.event };
 }
 
 function finalContestIds(contests: readonly CupContest[]): string[] {

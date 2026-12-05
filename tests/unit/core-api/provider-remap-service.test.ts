@@ -142,7 +142,7 @@ describe('ProviderRemapService.run', () => {
         theirs('n100', 'slate-2026', '2026-09-13T17:00:00Z', ['n-buf', 'n-kc']),
         theirs('n200', 'slate-2026', '2026-09-20T17:00:00Z', ['n-den', 'n-kc']),
       ] },
-      unmappedEvents: [{ sportEventId: 'golf-open', name: 'The Open', currentExternalId: 'old-open' }],
+      unmappedEvents: [{ sportEventId: 'golf-open', name: 'The Open', weekName: null, currentExternalId: 'old-open' }],
     });
 
     const result = await service.run({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: NEXT.id });
@@ -177,12 +177,12 @@ describe('ProviderRemapService.run', () => {
   });
 
   it('maps a player only to the one new-provider player on his team who states his current id, never by name; raises an ERROR for an unmatched player an open contest counts and a WARNING on each new-provider player left over', async () => {
-    const mahomes = { participantId: 'mahomes', name: 'Patrick Mahomes', currentExternalId: 'old-15', teamExternalIdAtTarget: 'n-kc', inOpenContest: true };
+    const mahomes = { participantId: 'mahomes', name: 'Patrick Mahomes', weekName: null, currentExternalId: 'old-15', teamExternalIdAtTarget: 'n-kc', inOpenContest: true };
     // Two players named Josh Allen: the new provider states neither's old id, so neither is guessed.
-    const allenBuf = { participantId: 'allen-buf', name: 'Josh Allen', currentExternalId: 'old-17', teamExternalIdAtTarget: 'n-buf', inOpenContest: true };
-    const allenJax = { participantId: 'allen-jax', name: 'Josh Allen', currentExternalId: 'old-41', teamExternalIdAtTarget: 'n-jax', inOpenContest: false };
+    const allenBuf = { participantId: 'allen-buf', name: 'Josh Allen', weekName: null, currentExternalId: 'old-17', teamExternalIdAtTarget: 'n-buf', inOpenContest: true };
+    const allenJax = { participantId: 'allen-jax', name: 'Josh Allen', weekName: null, currentExternalId: 'old-41', teamExternalIdAtTarget: 'n-jax', inOpenContest: false };
     // Traded: the new provider states his old id, but on another team.
-    const traded = { participantId: 'traded', name: 'Traded Player', currentExternalId: 'old-80', teamExternalIdAtTarget: 'n-den', inOpenContest: false };
+    const traded = { participantId: 'traded', name: 'Traded Player', weekName: null, currentExternalId: 'old-80', teamExternalIdAtTarget: 'n-den', inOpenContest: false };
     const roster = (externalId: string, name: string, teamExternalId: string, oldId?: string): ProviderRosterPlayer => ({
       externalId, name, teamExternalId, teamName: teamExternalId, positionCode: 'QB',
       ...(oldId !== undefined && { crossReferenceIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: oldId }] }),
@@ -211,7 +211,7 @@ describe('ProviderRemapService.run', () => {
   });
 
   it('maps neither of two of our players whose stated id points at the same new-provider player', async () => {
-    const player = (participantId: string) => ({ participantId, name: 'Same Id', currentExternalId: 'old-9', teamExternalIdAtTarget: 'n-kc', inOpenContest: false });
+    const player = (participantId: string) => ({ participantId, name: 'Same Id', weekName: null, currentExternalId: 'old-9', teamExternalIdAtTarget: 'n-kc', inOpenContest: false });
     const { service, playersWritten, raised } = harness({
       players: { providerSeasonIdAtTarget: '2026', players: [player('a'), player('b')], externalIdsMappedAtTarget: [] },
       rosterBySeason: { 2026: [{ externalId: 'n-9', name: 'Same Id', teamExternalId: 'n-kc', teamName: 'KC', positionCode: 'QB', crossReferenceIds: [{ providerCode: ProviderCode.BALLDONTLIE, externalId: 'old-9' }] }] },
@@ -226,7 +226,7 @@ describe('ProviderRemapService.run', () => {
   it('re-maps no Game, event or player onto another provider league of the same provider, whose ids are the same', async () => {
     const { service, raised, written, playersWritten, feedReads } = harness({
       seasons: [{ sportLeagueSeasonId: 'season-2026', providerSeasonIdAtTarget: '2026', games: [game('g1', 'week-1', '2026-09-13T17:00:00Z', ['n-kc', 'n-buf'])] }],
-      unmappedEvents: [{ sportEventId: 'week-1', name: 'Week 1', currentExternalId: 'slate' }],
+      unmappedEvents: [{ sportEventId: 'week-1', name: 'Week 1', weekName: null, currentExternalId: 'slate' }],
       players: { providerSeasonIdAtTarget: '2026', players: [{ participantId: 'p', name: 'P', currentExternalId: '1', teamExternalIdAtTarget: 'n-kc', inOpenContest: true }], externalIdsMappedAtTarget: [] },
     });
 

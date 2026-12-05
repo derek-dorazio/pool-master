@@ -76,7 +76,7 @@ describe('toActivityJobDto', () => {
     const dto = toActivityJobDto(presented(
       buildJob({ type: BackgroundJobType.RELEASE_SPORT_EVENT, sportEventId: EVENT_ID, trigger: JobTrigger.SYSTEM }),
       [],
-      { sportLeague: { id: LEAGUE_ID, name: 'PGA Tour' }, sportEvent: { id: EVENT_ID, name: 'The Sentry' } },
+      { sportLeague: { id: LEAGUE_ID, name: 'PGA Tour' }, sportEvent: { id: EVENT_ID, name: 'The Sentry', weekName: null } },
     ));
 
     expect(dto).toMatchObject({

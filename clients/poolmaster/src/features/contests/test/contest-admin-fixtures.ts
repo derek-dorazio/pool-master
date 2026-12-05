@@ -1,3 +1,4 @@
+import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { withCoverage } from './covered-slots';
 import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, TierSetKind } from '@poolmaster/shared/domain';
 import { sportContestTypes, sportPlay } from '@/test/sport-play';
@@ -109,6 +110,7 @@ export function buildSportEvent(overrides: Partial<SportEventDto> = {}): SportEv
     sport: 'GOLF',
     sportUrlSegment: 'golf',
     name: 'The Masters',
+    weekName: null,
     venue: 'Augusta National',
     location: 'Augusta, GA',
     status: 'SCHEDULED',
@@ -160,6 +162,7 @@ export function buildContestSportEvent(
   return {
     sportEventId,
     name: 'The Masters',
+    weekName: null,
     startDate: FUTURE_START,
     endDate: null,
     status: 'SCHEDULED',
@@ -284,7 +287,7 @@ export function buildSelectionState(overrides: Partial<SelectionStateResponse> =
 }
 
 type MockRead = ((options: Record<string, unknown>) => unknown) | undefined;
-type ServedEvent = Pick<SportEventDto, 'id' | 'name' | 'sport' | 'sportLeagueId' | 'slotDefinitionIds' | 'contestOpenings' | 'startDate'> & { endDate?: string | null };
+type ServedEvent = Pick<SportEventDto, 'id' | 'name' | 'weekName' | 'sport' | 'sportLeagueId' | 'slotDefinitionIds' | 'contestOpenings' | 'startDate'> & { endDate?: string | null };
 type ServedTemplate = Pick<ContestConfigTemplateDto, 'id' | 'contestType' | 'sportLeagueId' | 'scoring'>;
 
 /**
@@ -292,7 +295,7 @@ type ServedTemplate = Pick<ContestConfigTemplateDto, 'id' | 'contestType' | 'spo
  * slot named for the event, and suggesting the event's name and the contest type.
  */
 export function offeringFixture(
-  event: Pick<ServedEvent, 'id' | 'name' | 'startDate'> & { endDate?: string | null },
+  event: Pick<ServedEvent, 'id' | 'name' | 'weekName' | 'startDate'> & { endDate?: string | null },
   template: ServedTemplate,
   opening: typeof ContestOpening.OPEN | typeof ContestOpening.NOT_YET = ContestOpening.OPEN,
 ): ContestOfferingDto {
@@ -304,8 +307,8 @@ export function offeringFixture(
     sportEventId: event.id,
     startingSlotId: `season-slot-${event.id}`,
     seasonSlotIds: [`season-slot-${event.id}`],
-    label: event.name,
-    suggestedName: `${event.name} ${formatContestTypeName(template.contestType)}`,
+    label: eventNameLabel(event),
+    suggestedName: `${eventNameLabel(event)} ${formatContestTypeName(template.contestType)}`,
     startsAt: event.startDate,
     endsAt: event.endDate ?? null,
     opening,

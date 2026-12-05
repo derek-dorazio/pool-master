@@ -323,6 +323,7 @@ function singleEvent(overrides: Record<string, unknown> = {}) {
           id: 'event-1',
           sport: 'GOLF',
           name: 'Masters Tournament',
+          weekName: null,
           status: 'SCHEDULED',
           startDate: '2099-04-09T12:00:00.000Z',
           participantCount: 144,
@@ -621,7 +622,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     // count is known, and its default applied, before the preset arrives.
     let releaseTemplates: (value: unknown) => void = () => undefined;
     listContestConfigTemplatesMock.mockReturnValue(new Promise((resolve) => { releaseTemplates = resolve; }));
-    const [event] = (singleEvent() as { data: { events: Array<{ id: string; name: string; startDate: string }> } }).data.events;
+    const [event] = (singleEvent() as { data: { events: Array<{ id: string; name: string; weekName: null; startDate: string }> } }).data.events;
     listContestOfferingsMock.mockResolvedValue({ data: {
       offerings: [offeringFixture(event, { id: '44444444-4444-4444-8444-444444444444', contestType: 'TIERED', sportLeagueId: 'GOLF-league', scoring: GOLF_SCORING })],
       events: [],
@@ -1824,7 +1825,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
   it('says a playoff under way is under way and names its next slot, and lets a setup that can start at either open slot cover the one chosen', async () => {
     primeFootballMocks();
     createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-squares' } } });
-    const playoffs = { id: 'nfl-playoffs', name: 'NFL Playoffs', startDate: '2099-01-10T18:00:00.000Z' };
+    const playoffs = { id: 'nfl-playoffs', name: 'NFL Playoffs', weekName: null, startDate: '2099-01-10T18:00:00.000Z' };
     const squares = { id: NFL_SQUARES_TEMPLATE.id, contestType: 'SQUARES', sportLeagueId: NFL_SQUARES_TEMPLATE.sportLeagueId, scoring: NFL_SQUARES_TEMPLATE.scoring } as const;
     // The playoffs' squares setup can start at either slot still open; every other event is served as usual.
     const served = await offeringsServedFrom({ listEvents: listEventsMock.getMockImplementation(), listTemplates: listContestConfigTemplatesMock.getMockImplementation(), sports: SUPPORTED_SPORTS });
@@ -1858,7 +1859,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
 
   it('starts at the slot a commissioner email names, so a Super Bowl email opens on the Super Bowl rather than the playoffs\' first open slot', async () => {
     primeFootballMocks();
-    const playoffs = { id: 'nfl-playoffs', name: 'NFL Playoffs', startDate: '2099-01-10T18:00:00.000Z' };
+    const playoffs = { id: 'nfl-playoffs', name: 'NFL Playoffs', weekName: null, startDate: '2099-01-10T18:00:00.000Z' };
     const squares = { id: NFL_SQUARES_TEMPLATE.id, contestType: 'SQUARES', sportLeagueId: NFL_SQUARES_TEMPLATE.sportLeagueId, scoring: NFL_SQUARES_TEMPLATE.scoring } as const;
     const served = await offeringsServedFrom({ listEvents: listEventsMock.getMockImplementation(), listTemplates: listContestConfigTemplatesMock.getMockImplementation(), sports: SUPPORTED_SPORTS });
     listContestOfferingsMock.mockResolvedValue({ data: {

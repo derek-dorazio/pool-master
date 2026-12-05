@@ -1,4 +1,4 @@
-import type { BackgroundJobStatus, ProviderSeasonPlace, Sport, SportLeagueProviderMapping } from '../domain';
+import type { BackgroundJobStatus, EventWeekName, ProviderSeasonPlace, Sport, SportLeagueProviderMapping } from '../domain';
 
 /** A provider league mapping a re-map reads (#2032): the league's current one, or the one it will switch to. */
 export interface RemapProviderMapping extends SportLeagueProviderMapping {
@@ -53,7 +53,9 @@ export interface RemapGameMappingWrite {
 /** An event the current provider has an id for and the new one does not. */
 export interface RemapUnmappedEvent {
   sportEventId: string;
-  name: string;
+  /** Its shown name (#2314, `eventNameOf`): its stored name, or a week event's parts. */
+  name: string | null;
+  weekName: EventWeekName | null;
   currentExternalId: string;
 }
 

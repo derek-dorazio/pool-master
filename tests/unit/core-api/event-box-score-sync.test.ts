@@ -1,4 +1,4 @@
-import { JobTrigger, ProviderSyncKind, ProviderSyncRunStatus, type ProviderSyncRun, type SportLeague } from '../../../packages/shared/domain';
+import { JobTrigger, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, type ProviderSyncRun, type SportLeague } from '../../../packages/shared/domain';
 import { EventBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/event-box-score-sync';
 import type { GameBoxScoreSyncResult } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
@@ -20,7 +20,7 @@ function harness(options: { league?: SportLeague | null; result?: () => Promise<
     ? buildSportLeague({ id: LEAGUE_ID, selectedProviderMapping: buildProviderMapping({ providerLeagueCode: 'nfl' }) })
     : options.league;
   const created: ProviderSyncRun[] = [];
-  const updates: Array<{ id: string; status: string; summary: string; stats: Record<string, number>; changedCount: number | null; errorCount: number }> = [];
+  const updates: Array<{ id: string; status: string; outcomeCode: string | null; errorMessage: string | null; stats: Record<string, number>; changedCount: number | null; errorCount: number }> = [];
   const checked: string[] = [];
   const asked: Array<readonly string[]> = [];
   const sync = new EventBoxScoreSync({
@@ -59,7 +59,8 @@ describe('EventBoxScoreSync', () => {
     expect(created).toEqual([expect.objectContaining({ kind: ProviderSyncKind.BOX_SCORES, sportLeagueId: LEAGUE_ID, sportEventId: EVENT_ID, backgroundJobId: 'job-1', status: ProviderSyncRunStatus.IN_PROGRESS })]);
     expect(updates).toEqual([expect.objectContaining({
       id: 'run-1', status: ProviderSyncRunStatus.COMPLETED, changedCount: 1, errorCount: 0,
-      summary: 'Read 1 box scores: 1 Games changed, 2 stat rows written.',
+      outcomeCode: null,
+      errorMessage: null,
       stats: { gamesRead: 1, gamesChanged: 1, rowsWritten: 2, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0 },
     })]);
     expect(checked).toEqual([ProviderSyncRunStatus.COMPLETED]);
@@ -71,7 +72,7 @@ describe('EventBoxScoreSync', () => {
 
     const outcome = await run();
 
-    expect(updates).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.COMPLETED, changedCount: 0, summary: "BALLDONTLIE's plan has no player stats, so no box score was read." })]);
+    expect(updates).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.COMPLETED, changedCount: 0, outcomeCode: ProviderSyncRunOutcomeCode.NO_PLAYER_STATS, errorMessage: null })]);
     expect(outcome).toEqual({ changedCount: 0, result: { syncRunId: 'run-1', planHasStats: false } });
   });
 
@@ -80,7 +81,7 @@ describe('EventBoxScoreSync', () => {
 
     await expect(run()).rejects.toThrow('rate limited');
 
-    expect(updates).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.FAILED, summary: 'Failed: rate limited', errorCount: 1, changedCount: null })]);
+    expect(updates).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.FAILED, outcomeCode: null, errorMessage: 'rate limited', errorCount: 1, changedCount: null })]);
     expect(checked).toEqual([ProviderSyncRunStatus.FAILED]);
   });
 

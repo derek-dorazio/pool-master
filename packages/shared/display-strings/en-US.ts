@@ -313,6 +313,11 @@ export const enUS = {
       FAILED: 'failed',
       CANCELLED: 'cancelled',
     },
+    ProviderSyncRunOutcomeCode: {
+      NOTHING_MAPPED: 'nothing mapped to read',
+      NO_PLAYER_STATS: 'the provider\'s plan has no player stats',
+      INTERRUPTED: 'stopped before it finished',
+    },
     ProviderSyncKind: {
       EVENTS: 'Event list',
       FIELD: 'Field',
@@ -1609,6 +1614,8 @@ export const enUS = {
     // Weeks of a season's pick'em and survivor.
     week: 'Week',
     weekNumber: 'Week {{n}}',
+    // A week event's name (#2314): its league's name and its week number, never stored on the event.
+    eventWeekName: '{{league}} Week {{n}}',
     weekRange: 'Weeks {{first}}–{{last}}',
     // A contest offering (#2020): what its covered slots are called, and the contest name it suggests.
     slotRange: '{{first}} to {{last}}',

@@ -169,7 +169,7 @@ function job(overrides: Partial<ActivityJobDto> = {}): ActivityJobDto {
     sportLeagueId: 'league-1',
     sportEventId: 'tour-1',
     sportLeague: { id: 'league-1', name: 'PGA Tour' },
-    sportEvent: { id: 'tour-1', name: 'Rolling Weekend Invitational' },
+    sportEvent: { id: 'tour-1', name: 'Rolling Weekend Invitational', weekName: null },
     attempts: 1,
     runAt: at,
     createdAt: at,
@@ -310,7 +310,7 @@ describe('Event page header and tabs', () => {
         syncHealth: 'ERROR',
         issues: [
           { type: 'SYNC', count: 1, items: [{ label: 'Field sync failed', occurredAt: '2026-05-01T09:00:00.000Z', target: { type: 'SYNC_RUN', id: 'run-1' }, syncKind: 'FIELD' }] },
-          { type: 'RELEASE', count: 1, items: [{ label: 'Rolling Weekend Invitational', occurredAt: '2026-05-01T10:00:00.000Z', target: { type: 'SPORT_EVENT', id: 'tour-1' }, failedChecks: ['TIERS_ASSIGNED'] }] },
+          { type: 'RELEASE', count: 1, items: [{ name: 'Rolling Weekend Invitational', weekName: null, occurredAt: '2026-05-01T10:00:00.000Z', target: { type: 'SPORT_EVENT', id: 'tour-1' }, failedChecks: ['TIERS_ASSIGNED'] }] },
         ],
       }),
     });
@@ -350,7 +350,7 @@ describe('Event page syncs', () => {
   const syncedOverview = eventOverview({
     syncHealth: 'OK',
     syncs: [
-      { kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', lastRun: { id: 'run-1', status: 'COMPLETED', createdAt: '2026-05-01T09:00:00.000Z', startedAt: '2026-05-01T09:00:00.000Z', summary: null, changedCount: 4 } },
+      { kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', lastRun: { id: 'run-1', status: 'COMPLETED', createdAt: '2026-05-01T09:00:00.000Z', startedAt: '2026-05-01T09:00:00.000Z', outcomeCode: null, errorMessage: null, changedCount: 4 } },
       { kind: 'SCORES', health: 'NOT_RUN_YET', mode: 'WEBHOOK', lastRun: null },
     ],
   });

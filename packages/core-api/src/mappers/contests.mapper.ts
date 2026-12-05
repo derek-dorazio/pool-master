@@ -18,24 +18,25 @@ import type {
   ContestLeaderboardResponse,
   MyContestEntriesResponse,
 } from '@poolmaster/shared/dto';
+import type { EventWeekName,
+  ParticipantType,
+  Sport,
+  Contest,
+  ContestCoveredSlot,
+  ContestEntry,
+  ContestStatus,
+  ParticipantScoringDefinitionId,
+  ContestType,
+  SportEventStatus } from '@poolmaster/shared/domain';
 import type { ContestEntryTotals } from '@poolmaster/shared/db';
 import {
   BoardLayout,
   ScoringFamily,
-  type ParticipantType,
-  type Sport,
-  type Contest,
-  type ContestCoveredSlot,
-  type ContestEntry,
-  type ContestStatus,
   contestFormatForContestType,
   entrySlotOfCoveredSlot,
   formatParticipantScore,
   markSharedPlaces,
-  type ParticipantScoringDefinitionId,
   ScoringDefinition,
-  type ContestType,
-  type SportEventStatus,
 } from '@poolmaster/shared/domain';
 import {
   participantScoreDetailFor,
@@ -159,7 +160,9 @@ export interface ContestLeaderboardModel {
 /** What a contest read shows of each of its events. */
 export interface ContestSportEventRow {
   id: string;
-  name: string;
+  /** Its shown name (#2314, `eventNameOf`): its stored name, or a week event's parts. */
+  name: string | null;
+  weekName: EventWeekName | null;
   startDate: Date;
   endDate?: Date;
   status: SportEventStatus;
@@ -176,6 +179,7 @@ function toContestSportEventDto(
     ...(tierSetSeasonSlots === undefined ? {} : { tierSetSeasonSlotId: tierSetSeasonSlots.get(event.id) ?? null }),
     sportEventId: event.id,
     name: event.name,
+    weekName: event.weekName,
     startDate: event.startDate.toISOString(),
     endDate: event.endDate?.toISOString() ?? null,
     status: event.status,

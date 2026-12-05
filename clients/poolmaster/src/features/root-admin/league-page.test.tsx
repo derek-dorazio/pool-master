@@ -152,6 +152,7 @@ function event(overrides: Partial<SportLeagueEventOverviewDto>): SportLeagueEven
   return {
     id: 'evt-1',
     name: 'NBA Cup 2027',
+    weekName: null,
     sportLeagueSeasonId: 's2027',
     startDate: '2027-12-01T00:00:00.000Z',
     endDate: null,

@@ -232,7 +232,7 @@ describe('Synced event creation (ADR 0011)', () => {
       const read = mapSportEventToDto(await sportEvents.requireAdminSummary(id));
       return [read.name, !read.isTestData] as const;
     }));
-    const byName = (a: readonly [string, boolean], b: readonly [string, boolean]) => a[0].localeCompare(b[0]);
+    const byName = (a: readonly [string | null, boolean], b: readonly [string | null, boolean]) => String(a[0]).localeCompare(String(b[0]));
     expect([...flags].sort(byName)).toEqual(([
       ['Members Cup', false],
       [`${synced.name} Open`, true],

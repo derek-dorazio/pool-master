@@ -18,7 +18,9 @@ import {
   type ProviderSyncFindingSubject,
   type ProviderSeasonPlace,
   type ProviderSeasonType,
+  type EventName,
 } from '@poolmaster/shared/domain';
+import { eventNameIn, eventNamesOf } from './event-names';
 
 const FINDING_INCLUDE = {
   sportLeague: { select: { id: true, name: true, sport: { select: { sport: true, urlSegment: true } } } },
@@ -104,12 +106,18 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return count;
   }
 
+  /** Findings from their rows, each event among them named (#2314). */
+  private async toFindings(rows: readonly FindingRow[]): Promise<ProviderSyncFinding[]> {
+    const names = await eventNamesOf(this.prisma, rows.flatMap((row) => (row.sportEvent === null ? [] : [row.sportEvent])));
+    return rows.map((row) => toFinding(row, names));
+  }
+
   async findAll(): Promise<ProviderSyncFinding[]> {
     const rows = await this.prisma.providerSyncFinding.findMany({
       include: FINDING_INCLUDE,
       orderBy: [{ lastSeenAt: 'desc' }, { id: 'asc' }],
     });
-    return rows.map(toFinding);
+    return this.toFindings(rows);
   }
 
   async findOpen(filters: readonly ProviderSyncFindingResolveFilter[]): Promise<ProviderSyncFinding[]> {
@@ -119,12 +127,12 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
       include: FINDING_INCLUDE,
       orderBy: [{ lastSeenAt: 'desc' }, { id: 'asc' }],
     });
-    return rows.map(toFinding);
+    return this.toFindings(rows);
   }
 
   async findById(id: string): Promise<ProviderSyncFinding | null> {
     const row = await this.prisma.providerSyncFinding.findUnique({ where: { id }, include: FINDING_INCLUDE });
-    return row === null ? null : toFinding(row);
+    return row === null ? null : (await this.toFindings([row]))[0];
   }
 
   async setStatus(id: string, change: ProviderSyncFindingStatusChange): Promise<ProviderSyncFinding | null> {
@@ -139,7 +147,7 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
         },
         include: FINDING_INCLUDE,
       });
-      return toFinding(row);
+      return (await this.toFindings([row]))[0];
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2025') return null;
       throw error;
@@ -310,14 +318,14 @@ function isUniqueViolation(error: unknown): boolean {
   return error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002';
 }
 
-function toFinding(row: FindingRow): ProviderSyncFinding {
+function toFinding(row: FindingRow, names: ReadonlyMap<string, EventName>): ProviderSyncFinding {
   return {
     id: row.id,
     kind: row.kind,
     severity: row.severity,
     status: row.status,
     sportLeague: { id: row.sportLeague.id, name: row.sportLeague.name, sport: row.sportLeague.sport.sport, sportUrlSegment: row.sportLeague.sport.urlSegment },
-    sportEvent: row.sportEvent,
+    sportEvent: row.sportEvent === null ? null : { id: row.sportEvent.id, ...eventNameIn(names, row.sportEvent.id) },
     provider: row.provider,
     providerValue: row.providerValue,
     providerValueName: row.providerValueName,

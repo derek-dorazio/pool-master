@@ -14,6 +14,7 @@ import {
   NOT_OVER_SPORT_EVENT_STATUSES,
 } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplate, TEMPLATE_INCLUDE } from './prisma-contest-management-repositories';
+import { eventNameIn, eventNamesOf } from './event-names';
 
 /**
  * A page's sport is its sport league's (#2414), and its address reads that sport's and that
@@ -114,6 +115,7 @@ export class PrismaEventPageRepository implements EventPageRepository {
       },
       orderBy: [{ sportEvent: { startDate: 'asc' } }, { id: 'asc' }],
     });
+    const names = await eventNamesOf(this.prisma, rows.map((row) => row.sportEvent));
     return sportLeagueCompetitionSlotIds.map((definitionId) => {
       const slots = rows.filter((row) => row.seasonSlot.sportLeagueCompetitionSlotId === definitionId);
       // The slot under way comes first, then the rest soonest first.
@@ -122,7 +124,7 @@ export class PrismaEventPageRepository implements EventPageRepository {
       return [...underWay, ...rest].map((row) => ({
         seasonSlotId: row.sportLeagueSeasonCompetitionSlotId,
         sportEventId: row.sportEvent.id,
-        name: row.sportEvent.name,
+        ...eventNameIn(names, row.sportEvent.id),
         championshipYear: row.seasonSlot.season.championshipYear,
         startDate: row.sportEvent.startDate,
         endDate: row.sportEvent.endDate,

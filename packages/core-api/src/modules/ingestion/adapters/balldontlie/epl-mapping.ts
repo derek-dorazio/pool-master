@@ -38,7 +38,7 @@ const matchName = (match: SoccerMatch) => `match ${match.id === undefined ? '(no
  * event's read by its slot's place (#2182), which keeps the id it was asked by. A slate names none
  * of our events (#2442): its matchweeks do.
  */
-export function toEplGamesEvent(sport: Sport, externalId: string, matches: readonly SoccerMatch[], placeName?: (match: SoccerMatch) => string): SportEvent {
+export function toEplGamesEvent(sport: Sport, externalId: string, matches: readonly SoccerMatch[]): SportEvent {
   const times = matches.map((match) => Date.parse(required(match.date, EPL_MATCHES_ENDPOINT.path, matchName(match), 'date')));
   return {
     externalId,
@@ -50,19 +50,19 @@ export function toEplGamesEvent(sport: Sport, externalId: string, matches: reado
     endDate: new Date(Math.max(...times)),
     providerSlots: slotPlaysOf(matches.flatMap((match, index) => {
       const place = gamePlaceOf(EPL_MATCHES_ENDPOINT, match);
-      return place === null ? [] : [{ place, start: times[index], ...(placeName !== undefined && { name: placeName(match) }) }];
+      return place === null ? [] : [{ place, start: times[index] }];
     })),
   };
 }
 
 /**
  * A season's matches as its one event under the provider's own season id (#2182), every match
- * placed by its matchweek's slot and named for its matchweek; none while no match has a round number.
+ * placed by its matchweek's slot; none while no match has a round number. The feed names no event (#2314).
  */
 export function toEplSeasonEvents(sport: Sport, season: number, matches: readonly SoccerMatch[]): SportEvent[] {
   const placed = matches.filter((match) => gamePlaceOf(EPL_MATCHES_ENDPOINT, match) !== null);
-  // Each matchweek's event takes the matchweek's name (#2182), as the matchweek events were named before.
-  return placed.length === 0 ? [] : [toEplGamesEvent(sport, String(season), placed, (match) => `Premier League Matchweek ${String(match.round_number)}`)];
+  // Each matchweek's event stores no name (#2314): it is shown by its league and week number.
+  return placed.length === 0 ? [] : [toEplGamesEvent(sport, String(season), placed)];
 }
 
 /** A team of the teams list, read from `teamsPath`, the league's teams endpoint. */

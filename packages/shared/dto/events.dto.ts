@@ -24,7 +24,7 @@ import {
   ValuationSource,
 } from '@poolmaster/shared/domain';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
-import { DateTimeSchema, EventSyncKindSchema } from './common.dto';
+import { DateTimeSchema, EventSyncKindSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { ParticipantDtoSchema } from './participants.dto';
 import { SportLeagueSeasonSlotDtoSchema } from './sport-catalog.dto';
 
@@ -149,7 +149,7 @@ export const SportEventDtoSchema = z.object({
   providerName: z.string().nullable().describe(`The name of the provider syncing the event: its sport league's sync provider, when that provider has an id for it (#1999); null for a test event. ${ADMIN_ONLY}`),
   sport: z.enum(Sport).describe('Sport the event belongs to.'),
   sportUrlSegment: z.string().describe('The URL segment of the event\'s sport, read through its sport league: what a web address names the sport by.'),
-  name: z.string().describe('Event name shown in contest and event selectors.'),
+  ...EVENT_NAME_FIELDS,
   venue: z.string().nullable().describe('Venue name when known; null otherwise.'),
   location: z.string().nullable().describe('Human-readable location when known; null otherwise.'),
   status: EventStatusDtoSchema.describe('Event lifecycle status.'),

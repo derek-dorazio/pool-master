@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { eventNameLabel, enumLabel } from '@poolmaster/shared/display-strings';
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { submitEventSync, listEvents, type SportEventDto } from '@/lib/api';
@@ -34,7 +34,7 @@ function formatEventOptionLabel(event: SportEventDto, displayPreferences: Displa
   const participantText = `${event.participantCount} participants`;
 
   return [
-    event.name,
+    eventNameLabel(event),
     event.status,
     event.readinessStatus,
     formatDateTimeDisplay(event.startDate, displayPreferences),
