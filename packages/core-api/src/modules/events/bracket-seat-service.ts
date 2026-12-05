@@ -18,8 +18,10 @@
  * field of its seated teams: a seat write adds a newly seated team's row and removes the row of a
  * team it unseated, and the field sync, before it builds the bracket, adds any seated team missing
  * and removes any row no seat holds, so an event the events sync makes after its seats were set
- * takes its seated teams then. A FEED competition's
- * field is never written here.
+ * takes its seated teams then. A FEED competition's field is its feed's teams, and its seated
+ * teams join it the same way (#1926), so a team on a bye, which plays no game the feed lists yet,
+ * is on the field the bracket is built from; a FEED field loses no team here, since its feed's
+ * teams are its own.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
@@ -28,6 +30,9 @@ import { BracketShapeProblemKind, CompetitionFieldSource, ProviderPlayoffSeeds, 
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { SportEventError } from './errors';
 import { DomainEventType, type DomainEvents } from '../domain-events';
+
+/** The teams a FEED competition's field may lose to its seats: none, since its feed's teams are its own. */
+const FEED_KEEPS_ITS_TEAMS: ReadonlySet<string> = new Set();
 import { changedPlayInMatches, playInAdvancesOf, playInLinkOf, playInLinkProblem, type PlayInLinkInput } from './play-in-links';
 import { providerSeedChanges, seasonSeatChangeProblem, seededBracketOf, withSeatGroups, withSeatTeams, type ProviderSeed, type SeasonSeatChange } from './seeded-bracket';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
@@ -97,8 +102,10 @@ export class BracketSeatService {
   async seatedBracket(event: Pick<SportEvent, 'id' | 'sportLeagueId'>, neutralRounds: ReadonlySet<number>): Promise<SeatedBracket> {
     const data = await this.deps.seats.findForEvent(event.id);
     if (data === null) return { kind: 'NONE' };
-    const fieldSeats = data.fieldSource === CompetitionFieldSource.SEATS ? seatedTeams(data.seats) : null;
+    const seated = seatedTeams(data.seats);
+    const fieldSeats = data.fieldSource === CompetitionFieldSource.SEATS ? seated : null;
     if (fieldSeats !== null) await this.deps.fieldWriter.followSeats(event.id, fieldSeats);
+    else if (seated.size > 0) await this.deps.fieldWriter.followSeats(event.id, seated, FEED_KEEPS_ITS_TEAMS);
     const field = await this.deps.field.findBySportEvent(event.id);
     const seats = data.seats;
     await this.followEmptySeats(event, field.length > 0 ? emptySeatCount(data) : 0);
@@ -354,6 +361,8 @@ export class BracketSeatService {
         // Only the teams this write unseated may leave: another slot's seats may still be to come.
         const unseated = new Set(data.seats.flatMap((seat) => (seat.participantId !== null && teams.some((team) => team.seatId === seat.seatId && team.participantId !== seat.participantId) ? [seat.participantId] : [])));
         await this.deps.fieldWriter.followSeats(event.id, seatedTeams(eventSeats.seats), unseated);
+      } else if (eventSeats !== null) {
+        await this.deps.fieldWriter.followSeats(event.id, seatedTeams(eventSeats.seats), FEED_KEEPS_ITS_TEAMS);
       }
       const field = await this.deps.field.findBySportEvent(event.id);
       const empty = eventSeats === null ? 0 : emptySeatCount(eventSeats);

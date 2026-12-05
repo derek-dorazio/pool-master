@@ -5,7 +5,6 @@ import { NFL_GAMES_ENDPOINT, nflStandingListSchema, type NflGame, type NflStandi
 import {
   toGameScoreUpdates,
   toNflFieldParticipants,
-  toNflPlayoffField,
   toNflPlayoffSeeds,
   toNflPostseasonDetail,
   toNflSlotDetail,
@@ -23,8 +22,10 @@ const postseason2025 = gamesIn('games-2025-postseason.json');
 const postseason2026 = gamesIn('games-2026-postseason-partial.json');
 const standingRows = z.object({ data: z.array(z.looseObject({ season: z.number() })) }).parse(readBalldontlieFixture('nfl', 'standings.json')).data;
 const standings2025: NflStanding[] = nflStandingListSchema.parse({ data: standingRows.filter((row) => row.season === 2025) }).data;
-/** A postseason's games as the event its slots' codes read them into, with the 2025 standings' seeds as its field. */
-const postseasonEvent = (games: readonly NflGame[]) => toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', games, toNflPlayoffField(Sport.FOOTBALL, standings2025, BALLDONTLIE_PATHS.nfl.standings));
+/** The 2025 postseason's teams, the field its games give. */
+const field2025 = toNflFieldParticipants(Sport.FOOTBALL, postseason2025);
+/** A postseason's games as the event its slots' codes read them into, with the 2025 postseason's teams as its field. */
+const postseasonEvent = (games: readonly NflGame[]) => toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', games, field2025);
 
 /** A week's games as the event its slot's code reads them into, under the id it was asked by. */
 const weekEvent = (games: readonly NflGame[]) => toNflSlotDetail(Sport.FOOTBALL, 'week-12-event', games);
@@ -134,21 +135,13 @@ describe('NFL game scores', () => {
 });
 
 describe('NFL postseason field and games', () => {
-  const field = toNflPlayoffField(Sport.FOOTBALL, standings2025, BALLDONTLIE_PATHS.nfl.standings);
+  const field = field2025;
   const games = toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', postseason2025, field).games ?? [];
 
-  it('fields each conference\'s top seven from the standings, AFC first and best seed first, with no seed of their own, and leaves out the eighth', () => {
-    expect(field.map((participant) => participant.abbreviation)).toEqual([
-      'KC', 'BUF', 'BAL', 'HOU', 'LAC', 'PIT', 'DEN',
-      'DET', 'PHI', 'TB', 'LAR', 'MIN', 'WAS', 'GB',
-    ]);
-    expect(field.every((participant) => participant.seed === undefined)).toBe(true);
-  });
-
-  it('gives each conference\'s seeds 1 to 7 from the standings by the team\'s feed id, for a root admin to load, and leaves out the eighth', () => {
+  it('gives every seed the standings send by the team\'s feed id, the eighth too, with no cutoff of its own: a seed with no seat in the Season slot seats nobody', () => {
     const seeds = toNflPlayoffSeeds(Sport.FOOTBALL, standings2025, BALLDONTLIE_PATHS.nfl.standings);
-    expect(seeds.map((seed) => seed.seed)).toEqual([1, 2, 3, 4, 5, 6, 7, 1, 2, 3, 4, 5, 6, 7]);
-    expect(seeds.map((seed) => seed.externalId)).toEqual(field.map((participant) => participant.externalId));
+    expect(seeds.map((seed) => seed.seed)).toEqual([1, 2, 3, 4, 6, 5, 7, 1, 2, 3, 4, 5, 6, 7, 8]);
+    expect(seeds.at(-1)).toEqual({ externalId: '1', seed: 8, groupValue: null });
   });
 
   it('codes each postseason game by its vendor week, the Super Bowl POST:5, and never counts a round from the week\'s place', () => {

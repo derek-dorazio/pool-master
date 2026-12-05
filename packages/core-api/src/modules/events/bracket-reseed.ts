@@ -1,14 +1,14 @@
 /**
  * Reseeded brackets (#722): the pure rules for a round whose teams are placed by seed rather
- * than by the links of the round before it. The NFL reseeds after Wild Card weekend: in each
+ * than by the links of the round before it. A league whose later rounds reseed (the NFL after Wild Card weekend) pairs them so that in each
  * conference the best seed left hosts the worst, and the other two meet.
  *
- * A round is reseeded when a match of the round before it names no next match. Its teams are
+ * A round is reseeded when its slot is paired by reseeding (`SlotPairing.RESEEDED`). Its teams are
  * the winners of the round before plus any team placed straight into it (a bye), and each stays
  * in its own seed group (its region or conference). A side an earlier match's link fills keeps that winner.
  */
 
-import { finalRoundsOfMatches, isMatchUnplayed, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatch, hasPeriodScores } from '@poolmaster/shared/domain';
+import { isMatchUnplayed, SlotPairing, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatch, hasPeriodScores } from '@poolmaster/shared/domain';
 
 /** Both sides of one match of a reseeded round, as the admin sets them: the host on side 2. */
 export interface RoundMatchup {
@@ -53,12 +53,13 @@ function isLinked(linked: readonly { matchId: string; sideNumber: number }[], ma
   return linked.some((each) => each.matchId === matchId && each.sideNumber === sideNumber);
 }
 
-/** The rounds whose teams are placed by reseeding: each after a round with a match that links nowhere, short of the final's (#2006). */
-export function reseededRounds(bracket: readonly SportEventRoundMatch[]): Set<number> {
-  const finals = finalRoundsOfMatches(bracket);
-  return new Set(bracket
-    .filter((match) => match.advancesToMatchId === null && !finals.has(match.roundNumber))
-    .map((match) => match.roundNumber + 1));
+/**
+ * The rounds whose teams are placed by reseeding: each whose slot the model pairs by reseeding
+ * (`SlotPairing.RESEEDED`, set on the slot definition and copied to the Season slot), never
+ * inferred from the links of the round before (#1926).
+ */
+export function reseededRounds(bracket: readonly Pick<SportEventRoundMatch, 'roundNumber' | 'slot'>[]): Set<number> {
+  return new Set(bracket.filter((match) => match.slot.pairing === SlotPairing.RESEEDED).map((match) => match.roundNumber));
 }
 
 /** One seed group of a reseeded round whose open places do not match the winners still to come into it. */

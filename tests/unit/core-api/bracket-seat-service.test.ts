@@ -202,6 +202,7 @@ describe('BracketSeatService', () => {
     const fed = harness({ seats: playoff(full) });
     const fedBuilt = await fed.service.seatedBracket(fed.event, new Set());
     if (fedBuilt.kind !== 'SEATED') throw new Error('Expected a seated bracket');
+    fed.followed.length = 0;
     await fed.service.followLoadedBracket(EVENT_ID, fedBuilt);
     expect(fed.followed).toEqual([]);
   });
@@ -303,13 +304,14 @@ describe('BracketSeatService', () => {
     expect(reads).toEqual(['follow', 'field']);
   });
 
-  it('never writes a feed-fed competition\'s field from its seats', async () => {
-    const { service, followed } = harness({ seats: playoff(EMPTY), season: season(EMPTY, { id: EVENT_ID, isDraft: true }) });
+  it('adds a feed-fed draft\'s seated teams to its field on a seat write and on the field sync, taking none of the feed\'s teams off, so a team on a bye is on the field before its first game', async () => {
+    const seated = EMPTY.map((each) => (each.seatId === 'SF-LEAGUE-1' ? { ...each, participantId: 'a' } : each));
+    const { service, followed } = harness({ seats: playoff(seated), season: season(EMPTY, { id: EVENT_ID, isDraft: true }) });
 
     await service.setSeasonSlotSeats('SF', [{ seatId: 'SF-LEAGUE-1', participantId: 'a', seedGroupId: null }], 'admin-1');
     await service.seatedBracket({ id: EVENT_ID, sportLeagueId: LEAGUE_ID }, new Set());
 
-    expect(followed).toEqual([]);
+    expect(followed).toEqual([[EVENT_ID, ['a'], []], [EVENT_ID, ['a'], []]]);
   });
 
   it('writes only seats while no event plays the slot, so the events sync gives the event its seated teams later', async () => {

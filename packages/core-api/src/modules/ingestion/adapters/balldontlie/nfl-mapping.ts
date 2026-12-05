@@ -22,12 +22,6 @@ import { participantFeedId } from './participant-feed-id';
 import { feedPeriodScores, type FeedPeriods } from './period-scores';
 import { gamePlaceOf, slotPlaysOf } from './provider-slot-places';
 
-/** Teams each conference sends to the postseason, seeded 1 to 7; the 1 seed's bye skips the Wild Card. */
-const NFL_PLAYOFF_SEEDS = 7;
-
-/** The conferences in the field's order, the AFC first. */
-const NFL_CONFERENCES = ['AFC', 'NFC'] as const;
-
 /** A field the document leaves optional but without which a game cannot be placed or scored. */
 function required<Value>(value: Value | undefined, gameId: number | undefined, field: string): Value {
   if (value === undefined) {
@@ -165,8 +159,9 @@ export function toNflSlotDetail(sport: Sport, eventId: string, games: readonly N
 }
 
 /**
- * A postseason event read by its slots' codes (#2182): its games in their rounds, its field (the
- * standings' seeds, or until they seed anyone the given teams); its rounds are its slots.
+ * A postseason event read by its slots' codes (#2182): its games in their rounds and its field, the
+ * given teams (its games' NFL teams); its rounds are its slots. A team on a bye, which plays no game
+ * yet, joins the field from its Season seat (#1926).
  */
 export function toNflPostseasonDetail(sport: Sport, eventId: string, games: readonly NflGame[], participants: ProviderParticipant[]): SportEventDetail {
   return {
@@ -182,36 +177,22 @@ export function allPostseason(games: readonly NflGame[]): boolean {
 }
 
 /**
- * The postseason's field from a season's standings (#1728): each conference's seeded teams, AFC
- * first and best seed first. The field carries no seed: a team's seed is its Season seat's, which a
- * root admin loads (`toNflPlayoffSeeds`) or keys in (#2182, 10h.2c.4).
- */
-export function toNflPlayoffField(sport: Sport, standings: readonly NflStanding[], path: string): ProviderParticipant[] {
-  return seededStandings(sport, standings, path).map(({ participant }) => participant);
-}
-
-/**
- * Each team's playoff seed from a season's standings (#2182, 10h.2c.4): each conference's seeds 1
- * to 7, by the team's feed id, read only when a root admin loads a Season's seeds. A team the
- * standings seed below 7 is left out.
+ * Each team's playoff seed as the standings send it (#2182, 10h.2c.4; #1926), by the team's feed
+ * id, read only when a root admin loads a Season's seeds. No seed is cut off here: the vendor seeds
+ * teams outside the playoffs too, and a seed with no seat in the Season slot seats nobody
+ * (`providerSeedChanges`), so the slot's seats are the cutoff.
  */
 export function toNflPlayoffSeeds(sport: Sport, standings: readonly NflStanding[], path: string): ProviderPlayoffSeed[] {
   return seededStandings(sport, standings, path).map(({ participant, seed }) => ({ externalId: participant.externalId, seed, groupValue: null }));
 }
 
-/** The standings' seeded teams, AFC first and best seed first. */
+/** The standings' seeded teams, in the standings' order. */
 function seededStandings(sport: Sport, standings: readonly NflStanding[], path: string): Array<{ participant: ProviderParticipant; seed: number }> {
-  return standings
-    .flatMap((standing) => {
-      const seed = standing.playoff_seed;
-      if (seed === undefined || seed < 1 || seed > NFL_PLAYOFF_SEEDS || standing.team === undefined) return [];
-      return [{ participant: toNflTeamParticipant(sport, standing.team, path), seed }];
-    })
-    .sort((left, right) => conferenceOrder(left.participant) - conferenceOrder(right.participant) || left.seed - right.seed);
-}
-
-function conferenceOrder(participant: ProviderParticipant): number {
-  return NFL_CONFERENCES.findIndex((conference) => conference === participant.conference?.providerCode);
+  return standings.flatMap((standing) => {
+    const seed = standing.playoff_seed;
+    if (seed === undefined || seed < 1 || standing.team === undefined) return [];
+    return [{ participant: toNflTeamParticipant(sport, standing.team, path), seed }];
+  });
 }
 
 /**
