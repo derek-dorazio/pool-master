@@ -1214,13 +1214,13 @@ function renderLeagueJoinSuccessEmail(
   const { language } = context;
   const subject = displayString('email.leagueJoinSuccess.subject', { league: data.leagueName }, language);
   const leagueCode = displayString('email.common.leagueCode', undefined, language);
-  const playingAs = displayString('email.leagueJoinSuccess.playingAs', undefined, language);
+  const playingAs = displayString('email.common.playingAs', undefined, language);
   const openForEntries = displayString('email.leagueJoinSuccess.openForEntries', undefined, language);
   const openLeague = displayString('email.common.openLeague', undefined, language);
   const bodyBlocks = [
     paragraph(displayString('email.leagueJoinSuccess.joined', { name: escapeHtml(data.userName), league: strong(data.leagueName) }, language)),
     detailList([
-      [displayString('email.leagueJoinSuccess.league', undefined, language), data.leagueName],
+      [displayString('email.common.league', undefined, language), data.leagueName],
       [leagueCode, data.leagueCode],
       ...(data.teamName ? ([[playingAs, data.teamName]] as Array<[string, string]>) : []),
     ]),
@@ -1458,119 +1458,148 @@ function renderSquadOwnerAddedEmail(
  * receipt for an entry nobody submitted (a sweepstakes draw, a squares draw) says what happened
  * instead of "was submitted".
  */
-function entryReceiptContent(receipt: EntryReceipt, dates: EmailDateStyle): {
+function entryReceiptContent(receipt: EntryReceipt, dates: EmailReaderStyle): {
   sections: Array<{ title: string; rows: Array<[string, string]> }>;
   changeLine: string;
-  event?: { subject: string; lead: string };
+  kind: 'submitted' | 'quickPicked' | 'numbersDrawn';
 } {
+  const { language } = dates;
   switch (receipt.kind) {
     case EntryReceiptKind.LINEUP:
       return {
         sections: [{
-          title: 'Selections',
+          title: displayString('email.contestEntryCompleted.selections', undefined, language),
           rows: [
             ...receipt.tiers.map((tier): [string, string] => [
               tier.tierName,
-              tier.participantNames.length > 0 ? tier.participantNames.join(', ') : 'No selections',
+              tier.participantNames.length > 0 ? tier.participantNames.join(', ') : displayString('email.contestEntryCompleted.noSelections', undefined, language),
             ]),
             ...(receipt.budget === undefined
               ? []
-              : [['Salary', `${formatDollars(receipt.budget.spent)} of ${formatDollars(receipt.budget.salaryCap)}`] as [string, string]]),
+              : [[
+                displayString('email.contestEntryCompleted.salary', undefined, language),
+                displayString('email.contestEntryCompleted.salaryOfCap', { spent: formatDollars(receipt.budget.spent), cap: formatDollars(receipt.budget.salaryCap) }, language),
+              ] as [string, string]]),
           ],
         }],
         changeLine: receipt.changeUntil === null
-          ? 'You can change your picks until the first game starts.'
-          : `You can change your picks until ${formatDay(receipt.changeUntil, dates)}.`,
+          ? displayString('email.contestEntryCompleted.changePicksUntilFirstGame', undefined, language)
+          : displayString('email.contestEntryCompleted.changePicksUntil', { day: formatDay(receipt.changeUntil, dates) }, language),
+        kind: 'submitted',
       };
     case EntryReceiptKind.GAME_PICKS:
       return {
         sections: [{
-          title: `${receipt.eventName} picks`,
+          title: displayString('email.contestEntryCompleted.eventPicks', { event: receipt.eventName }, language),
           rows: receipt.games.map((game): [string, string] => [
             game.matchup,
-            game.confidence === undefined ? game.pick : `${game.pick} (${String(game.confidence)})`,
+            game.confidence === undefined ? game.pick : displayString('email.contestEntryCompleted.pickWithConfidence', { pick: game.pick, confidence: String(game.confidence) }, language),
           ]),
         }],
-        changeLine: 'You can change each pick until its game starts.',
+        changeLine: displayString('email.contestEntryCompleted.changeEachPick', undefined, language),
+        kind: 'submitted',
       };
     case EntryReceiptKind.BRACKET:
       return {
         sections: [{
-          title: `${receipt.eventName} bracket`,
+          title: displayString('email.contestEntryCompleted.eventBracket', { event: receipt.eventName }, language),
           rows: receipt.rounds.map((round): [string, string] => [round.name, round.picks.join(', ')]),
         }],
         changeLine: receipt.changeUntil === null
-          ? 'You can change your bracket until the first game starts.'
-          : `You can change your bracket until ${formatDay(receipt.changeUntil, dates)}.`,
+          ? displayString('email.contestEntryCompleted.changeBracketUntilFirstGame', undefined, language)
+          : displayString('email.contestEntryCompleted.changeBracketUntil', { day: formatDay(receipt.changeUntil, dates) }, language),
+        kind: 'submitted',
       };
     case EntryReceiptKind.SURVIVOR:
       return {
         sections: [{
-          title: `${receipt.eventName} ${receipt.picks.length === 1 ? 'pick' : 'picks'}`,
-          rows: receipt.picks.map((pick): [string, string] => [pick.team, `${pick.matchup}, ${formatDay(pick.kickoff, dates)}`]),
+          title: displayString('email.contestEntryCompleted.survivorPicks', { event: receipt.eventName, count: receipt.picks.length }, language),
+          rows: receipt.picks.map((pick): [string, string] => [pick.team, displayString('email.contestEntryCompleted.survivorGame', { matchup: pick.matchup, day: formatDay(pick.kickoff, dates) }, language)]),
         }],
         changeLine: receipt.picks.length === 1
-          ? `You can change your pick until ${formatDay(receipt.picks[0].kickoff, dates)}.`
-          : 'You can change each pick until its game starts.',
+          ? displayString('email.contestEntryCompleted.changePickUntil', { day: formatDay(receipt.picks[0].kickoff, dates) }, language)
+          : displayString('email.contestEntryCompleted.changeEachPick', undefined, language),
+        kind: 'submitted',
       };
     case EntryReceiptKind.QUICK_PICK:
       return {
-        sections: [{ title: 'Your picks', rows: receipt.picks.map((pick, index): [string, string] => [`Pick ${String(index + 1)}`, pick]) }],
-        changeLine: 'The sweepstakes draw made these picks for you, so there\'s nothing to change.',
-        event: { subject: 'Your sweepstakes picks', lead: 'got its picks in the sweepstakes draw for' },
+        sections: [{
+          title: displayString('email.contestEntryCompleted.yourPicks', undefined, language),
+          rows: receipt.picks.map((pick, index): [string, string] => [displayString('email.contestEntryCompleted.pickNumber', { number: String(index + 1) }, language), pick]),
+        }],
+        changeLine: displayString('email.contestEntryCompleted.quickPickNoChange', undefined, language),
+        kind: 'quickPicked',
       };
     case EntryReceiptKind.SQUARES:
       return {
         sections: [{
-          title: 'Your boxes',
+          title: displayString('email.contestEntryCompleted.yourBoxes', undefined, language),
           rows: receipt.boxes.map((box, index): [string, string] => [
-            `Box ${String(index + 1)}`,
-            `${receipt.rowTeam ?? 'Away'} ${String(box.rowNumber)}, ${receipt.columnTeam ?? 'Home'} ${String(box.columnNumber)}`,
+            displayString('email.contestEntryCompleted.boxNumber', { number: String(index + 1) }, language),
+            displayString('email.contestEntryCompleted.box', {
+              rowTeam: receipt.rowTeam ?? displayString('email.contestEntryCompleted.away', undefined, language),
+              row: String(box.rowNumber),
+              columnTeam: receipt.columnTeam ?? displayString('email.contestEntryCompleted.home', undefined, language),
+              column: String(box.columnNumber),
+            }, language),
           ]),
         }],
-        changeLine: 'A box wins when the last digit of each team\'s score matches its numbers.',
-        event: { subject: 'Your numbers', lead: 'has its numbers drawn for' },
+        changeLine: displayString('email.contestEntryCompleted.squaresHowToWin', undefined, language),
+        kind: 'numbersDrawn',
       };
   }
 }
+
+/** A receipt's subject and lead sentence, by how the entry got its picks. */
+const RECEIPT_WORDING = {
+  submitted: { subject: 'email.contestEntryCompleted.subjectSubmitted', lead: 'email.contestEntryCompleted.submitted' },
+  quickPicked: { subject: 'email.contestEntryCompleted.subjectQuickPick', lead: 'email.contestEntryCompleted.quickPicked' },
+  numbersDrawn: { subject: 'email.contestEntryCompleted.subjectSquares', lead: 'email.contestEntryCompleted.numbersDrawn' },
+} as const;
 
 function renderContestEntryCompletedEmail(
   data: ContestEntryCompletedEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
+  const { language } = context;
   const submittedLine = formatDateTime(data.submittedAt, context);
-  const { sections, changeLine, event } = entryReceiptContent(data.receipt, context);
-  const subject = `${event?.subject ?? 'Entry submitted'}: ${data.contestName}`;
-  const lead = event?.lead ?? 'was submitted for';
+  const { sections, changeLine, kind } = entryReceiptContent(data.receipt, context);
+  const wording = RECEIPT_WORDING[kind];
+  const subject = displayString(wording.subject, { contest: data.contestName }, language);
+  const league = displayString('email.common.league', undefined, language);
+  const playingAs = displayString('email.common.playingAs', undefined, language);
+  const submitted = displayString('email.contestEntryCompleted.submittedAt', undefined, language);
+  const tiebreaker = displayString('email.contestEntryCompleted.tiebreaker', undefined, language);
+  const review = displayString('email.contestEntryCompleted.reviewEntry', undefined, language);
   const bodyBlocks = [
-    paragraph(`${escapeHtml(data.userName)}, your ${strong(data.entryName)} entry ${lead} ${strong(data.contestName)}.`),
+    paragraph(displayString(wording.lead, { name: escapeHtml(data.userName), entry: strong(data.entryName), contest: strong(data.contestName) }, language)),
     detailList([
-      ['League', data.leagueName],
-      ['Playing as', data.teamName],
-      ['Entry', data.entryName],
-      ...(submittedLine ? ([['Submitted', submittedLine]] as Array<[string, string]>) : []),
-      ...(data.tiebreaker ? ([['Tiebreaker', data.tiebreaker]] as Array<[string, string]>) : []),
+      [league, data.leagueName],
+      [playingAs, data.teamName],
+      [displayString('email.contestEntryCompleted.entry', undefined, language), data.entryName],
+      ...(submittedLine ? ([[submitted, submittedLine]] as Array<[string, string]>) : []),
+      ...(data.tiebreaker ? ([[tiebreaker, data.tiebreaker]] as Array<[string, string]>) : []),
     ]),
     ...sections.flatMap((section) => [sectionTitle(section.title), detailList(section.rows)]),
     paragraph(escapeHtml(changeLine)),
-    button('Review entry', data.entryUrl),
+    button(review, data.entryUrl),
   ].join('');
   const textLines = [
-    `${data.userName}, your ${data.entryName} entry ${lead} ${data.contestName}.`,
-    `League: ${data.leagueName}`,
-    `Playing as: ${data.teamName}`,
-    ...(submittedLine ? [`Submitted: ${submittedLine}`] : []),
-    ...(data.tiebreaker ? [`Tiebreaker: ${data.tiebreaker}`] : []),
+    displayString(wording.lead, { name: data.userName, entry: data.entryName, contest: data.contestName }, language),
+    `${league}: ${data.leagueName}`,
+    `${playingAs}: ${data.teamName}`,
+    ...(submittedLine ? [`${submitted}: ${submittedLine}`] : []),
+    ...(data.tiebreaker ? [`${tiebreaker}: ${data.tiebreaker}`] : []),
     ...sections.flatMap((section) => [`${section.title}:`, ...section.rows.map(([label, value]) => `- ${label}: ${value}`)]),
     changeLine,
-    `Review entry: ${data.entryUrl}`,
+    `${review}: ${data.entryUrl}`,
   ];
 
   return buildMessage(context, {
     templateKey: 'CONTEST_ENTRY_COMPLETED',
     subject,
-    preheader: `Your ${data.contestName} entry is saved.`,
-    title: 'Entry completed',
+    preheader: displayString('email.contestEntryCompleted.preheader', { contest: data.contestName }, language),
+    title: displayString('email.contestEntryCompleted.title', undefined, language),
     leagueName: data.leagueName,
     eventStrip: { event: data.event, line: formatDay(data.event.startsAt, context) },
     notAffiliatedWith: [data.event.sportLeagueName],
@@ -1583,21 +1612,22 @@ function renderContestStartedSummaryEmail(
   data: ContestStartedSummaryEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const subject = `${data.contestName} is live`;
-  const entries = `${String(data.entryCount)} ${data.entryCount === 1 ? 'entry' : 'entries'}`;
-  const intro = `Good luck, everyone. ${data.contestName} is live with ${entries}.`;
+  const { language } = context;
+  const subject = displayString('email.contestStartedSummary.subject', { contest: data.contestName }, language);
+  const entries = displayString('email.common.entries', { count: data.entryCount }, language);
+  const intro = displayString('email.contestStartedSummary.intro', { contest: data.contestName, entries }, language);
   const followAlong = data.hasEntry
     ? null
-    : 'You didn\'t enter this one, but you can follow every entry on the leaderboard.';
+    : displayString('email.contestStartedSummary.followAlong', undefined, language);
   // The live email lists no entries (Derek, 2026-10-21): the leaderboard has them.
   const stats: Array<[string, string]> = [
-    ['Entries', String(data.entryCount)],
-    ['Format', data.format.name],
-    ...(data.eventFormat ? ([['Event', data.eventFormat]] as Array<[string, string]>) : []),
+    [displayString('email.contestStartedSummary.entries', undefined, language), String(data.entryCount)],
+    [displayString('email.contestStartedSummary.format', undefined, language), data.format.name],
+    ...(data.eventFormat ? ([[displayString('email.contestStartedSummary.event', undefined, language), data.eventFormat]] as Array<[string, string]>) : []),
   ];
-  const action = 'Watch the leaderboard';
+  const action = displayString('email.contestStartedSummary.watchLeaderboard', undefined, language);
   const bodyBlocks = [
-    paragraph(`Good luck, everyone. ${strong(data.contestName)} is live with ${escapeHtml(entries)}.`),
+    paragraph(displayString('email.contestStartedSummary.intro', { contest: strong(data.contestName), entries: escapeHtml(entries) }, language)),
     statRow(stats),
     paragraph(escapeHtml(data.rules)),
     ...(followAlong ? [paragraph(escapeHtml(followAlong))] : []),
@@ -1617,7 +1647,7 @@ function renderContestStartedSummaryEmail(
     templateKey: 'CONTEST_STARTED_SUMMARY',
     subject,
     preheader: intro,
-    title: 'Contest is live',
+    title: displayString('email.contestStartedSummary.title', undefined, language),
     leagueName: data.leagueName,
     eventHeader: data.event,
     notAffiliatedWith: [data.event.sportLeagueName],
@@ -1630,25 +1660,29 @@ function renderContestOpenedEmail(
   data: ContestOpenedEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const subject = `New contest: ${data.contestName}`;
+  const { language } = context;
+  const subject = displayString('email.contestOpened.subject', { contest: data.contestName }, language);
   // When picks close, to the minute: an entry made the evening before a start is still in time. A
   // round not scheduled yet closes at its first game, whenever that is.
-  const closesLine = data.closesAt === null ? 'When the first game starts' : formatInstant(data.closesAt, context);
-  const closesLabel = data.events.length === 1 ? 'Picks close' : 'First picks close';
-  const intro = `${data.contestName} is open in ${data.leagueName}.`;
+  const closesLine = data.closesAt === null ? displayString('email.contestOpened.whenFirstGameStarts', undefined, language) : formatInstant(data.closesAt, context);
+  const closesLabel = data.events.length === 1
+    ? displayString('email.common.picksClose', undefined, language)
+    : displayString('email.contestOpened.firstPicksClose', undefined, language);
+  const intro = displayString('email.contestOpened.intro', { contest: data.contestName, league: data.leagueName }, language);
   // A season's events after the first, which the header doesn't name.
-  const laterEvents = data.events.slice(1).map((event) => `${event.name}, ${formatDay(event.startsAt, context)}`);
-  const laterTitle = 'Then';
+  const laterEvents = data.events.slice(1).map((event) => displayString('email.contestOpened.laterEvent', { event: event.name, day: formatDay(event.startsAt, context) }, language));
+  const laterTitle = displayString('email.contestOpened.then', undefined, language);
+  const enter = displayString('email.contestOpened.enterContest', undefined, language);
   const bodyBlocks = [
-    paragraph(`Hi ${escapeHtml(data.userName)},`),
-    paragraph(`${strong(data.contestName)} is open in ${strong(data.leagueName)}.`),
+    paragraph(greeting(data.userName, language, escapeHtml)),
+    paragraph(displayString('email.contestOpened.intro', { contest: strong(data.contestName), league: strong(data.leagueName) }, language)),
     contestCard(data.format, data.contestName, data.rules, data.entriesPerMember),
     ...(laterEvents.length > 0 ? [sectionTitle(laterTitle), ...laterEvents.map((line) => paragraph(escapeHtml(line)))] : []),
     goldBand(closesLabel, closesLine),
-    button('Enter contest', data.contestUrl),
+    button(enter, data.contestUrl),
   ].join('');
   const textLines = [
-    `Hi ${data.userName},`,
+    greeting(data.userName, language),
     '',
     intro,
     '',
@@ -1656,14 +1690,18 @@ function renderContestOpenedEmail(
     ...(laterEvents.length > 0 ? ['', `${laterTitle}:`, ...laterEvents] : []),
     '',
     `${closesLabel}: ${closesLine}`,
-    `Enter contest: ${data.contestUrl}`,
+    `${enter}: ${data.contestUrl}`,
   ];
 
   return buildMessage(context, {
     templateKey: 'CONTEST_OPENED',
     subject,
-    preheader: `${data.contestName} is open. ${closesLabel} ${data.closesAt === null ? 'when the first game starts' : closesLine}.`,
-    title: 'New contest open',
+    preheader: displayString('email.contestOpened.preheader', {
+      contest: data.contestName,
+      closes: closesLabel,
+      when: data.closesAt === null ? displayString('email.contestOpened.whenFirstGameStartsInSentence', undefined, language) : closesLine,
+    }, language),
+    title: displayString('email.contestOpened.title', undefined, language),
     leagueName: data.leagueName,
     eventHeader: data.event,
     notAffiliatedWith: [data.event.sportLeagueName],
@@ -1673,7 +1711,7 @@ function renderContestOpenedEmail(
 }
 
 /** What a reminder says to its reader, by why it goes to them. */
-function entryReminderWording(data: ContestEntryReminderEmailData): {
+function entryReminderWording(data: ContestEntryReminderEmailData, language: string | undefined): {
   subject: string;
   title: string;
   message: string;
@@ -1681,52 +1719,54 @@ function entryReminderWording(data: ContestEntryReminderEmailData): {
   action: string;
 } {
   const { standing } = data;
+  const contest = data.contestName;
+  const picksClose = displayString('email.common.picksClose', undefined, language);
+  const makeYourPicks = displayString('email.common.makeYourPicks', undefined, language);
   if (data.openedSlotName !== null) {
+    const slot = data.openedSlotName;
     return {
-      subject: `${data.openedSlotName} picks are open: ${data.contestName}`,
-      title: `${data.openedSlotName} picks are open`,
-      message: `${data.openedSlotName}'s games are set. Make your ${data.contestName} picks for it before they close.`,
-      closesLabel: 'Picks close',
-      action: 'Make your picks',
+      subject: displayString('email.contestEntryReminder.slotOpenSubject', { slot, contest }, language),
+      title: displayString('email.contestEntryReminder.slotOpenTitle', { slot }, language),
+      message: displayString('email.contestEntryReminder.slotOpenMessage', { slot, contest }, language),
+      closesLabel: picksClose,
+      action: makeYourPicks,
     };
   }
+  const picksCloseSoon = {
+    subject: displayString('email.contestEntryReminder.picksSubject', { contest }, language),
+    title: displayString('email.contestEntryReminder.picksTitle', undefined, language),
+    closesLabel: picksClose,
+    action: makeYourPicks,
+  };
+  const event = data.event.eventName;
   switch (standing.kind) {
     case EntryReminderKind.NOT_JOINED:
       return {
-        subject: `Entries close soon: ${data.contestName}`,
-        title: 'Entries close soon',
-        message: `Just join ${data.contestName} before entries close. It's a sweepstakes, so your picks are made for you.`,
-        closesLabel: 'Entries close',
-        action: 'Join the contest',
+        subject: displayString('email.contestEntryReminder.notJoinedSubject', { contest }, language),
+        title: displayString('email.contestEntryReminder.notJoinedTitle', undefined, language),
+        message: displayString('email.contestEntryReminder.notJoinedMessage', { contest }, language),
+        closesLabel: displayString('email.contestEntryReminder.entriesClose', undefined, language),
+        action: displayString('email.contestEntryReminder.joinContest', undefined, language),
       };
     case EntryReminderKind.NO_BOX:
       return {
-        subject: `Boxes close soon: ${data.contestName}`,
-        title: 'Boxes close soon',
-        message: `You haven't claimed a box on the ${data.contestName} grid yet. Boxes close when the game starts, or sooner if the numbers are drawn first.`,
-        closesLabel: 'Game starts',
-        action: 'Claim your boxes',
+        subject: displayString('email.contestEntryReminder.noBoxSubject', { contest }, language),
+        title: displayString('email.contestEntryReminder.noBoxTitle', undefined, language),
+        message: displayString('email.contestEntryReminder.noBoxMessage', { contest }, language),
+        closesLabel: displayString('email.contestEntryReminder.gameStarts', undefined, language),
+        action: displayString('email.contestEntryReminder.claimBoxes', undefined, language),
       };
     case EntryReminderKind.DRAFT:
       return {
-        subject: `Picks close soon: ${data.contestName}`,
-        title: 'Picks close soon',
+        ...picksCloseSoon,
         message: standing.drafts > 1
-          ? `You have ${String(standing.drafts)} draft entries for ${data.event.eventName}. They won't count until you submit them.`
+          ? displayString('email.contestEntryReminder.drafts', { count: String(standing.drafts), event }, language)
           : standing.progress === undefined
-            ? `Your ${data.event.eventName} entry is saved as a draft. It won't count until you submit it.`
-            : `Your ${data.event.eventName} entry is a draft with ${String(standing.progress.made)} of ${String(standing.progress.of)} picked. It won't count until you submit it.`,
-        closesLabel: 'Picks close',
-        action: 'Make your picks',
+            ? displayString('email.contestEntryReminder.draft', { event }, language)
+            : displayString('email.contestEntryReminder.draftProgress', { event, made: String(standing.progress.made), of: String(standing.progress.of) }, language),
       };
     case EntryReminderKind.NOT_ENTERED:
-      return {
-        subject: `Picks close soon: ${data.contestName}`,
-        title: 'Picks close soon',
-        message: `You haven't entered ${data.contestName} for ${data.event.eventName} yet.`,
-        closesLabel: 'Picks close',
-        action: 'Make your picks',
-      };
+      return { ...picksCloseSoon, message: displayString('email.contestEntryReminder.notEntered', { contest, event }, language) };
   }
 }
 
@@ -1737,27 +1777,27 @@ function entryReminderWording(data: ContestEntryReminderEmailData): {
 const SAME_DAY_HOURS = 24;
 
 /** How long a reminder's countdown says is left: "3 hours", "1 day", "2 days". */
-function timeLeft(hoursBefore: number): string {
-  if (hoursBefore < SAME_DAY_HOURS) return `${String(hoursBefore)} ${hoursBefore === 1 ? 'hour' : 'hours'}`;
-  const days = Math.round(hoursBefore / SAME_DAY_HOURS);
-  return `${String(days)} ${days === 1 ? 'day' : 'days'}`;
+function timeLeft(hoursBefore: number, language: string | undefined): string {
+  if (hoursBefore < SAME_DAY_HOURS) return displayString('email.contestEntryReminder.hoursLeft', { count: hoursBefore }, language);
+  return displayString('email.contestEntryReminder.daysLeft', { count: Math.round(hoursBefore / SAME_DAY_HOURS) }, language);
 }
 
 function renderContestEntryReminderEmail(
   data: ContestEntryReminderEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
+  const { language } = context;
   // The opened notice gives the closing time to the minute however far ahead it is.
   const closesLine = data.hoursBefore < SAME_DAY_HOURS || data.openedSlotName !== null
     ? formatInstant(data.closesAt, context)
     : formatDay(data.closesAt, context);
-  const wording = entryReminderWording(data);
-  const countdownLabel = `${wording.closesLabel} in`;
-  const left = timeLeft(data.hoursBefore);
-  const soFar = `${String(data.entryCount)} ${data.entryCount === 1 ? 'entry' : 'entries'} so far`;
+  const wording = entryReminderWording(data, language);
+  const countdownLabel = displayString('email.contestEntryReminder.closesIn', { label: wording.closesLabel }, language);
+  const left = timeLeft(data.hoursBefore, language);
+  const soFar = displayString('email.contestEntryReminder.soFar', { count: data.entryCount }, language);
   const bodyBlocks = [
     countdown(countdownLabel, left, closesLine),
-    paragraph(`Hi ${escapeHtml(data.userName)},`),
+    paragraph(greeting(data.userName, language, escapeHtml)),
     paragraph(escapeHtml(wording.message)),
     contestCard(data.format, data.contestName, data.rules, soFar),
     button(wording.action, data.contestUrl),
@@ -1765,7 +1805,7 @@ function renderContestEntryReminderEmail(
   const textLines = [
     `${countdownLabel} ${left}: ${closesLine}`,
     '',
-    `Hi ${data.userName},`,
+    greeting(data.userName, language),
     '',
     wording.message,
     '',
@@ -1777,7 +1817,7 @@ function renderContestEntryReminderEmail(
   return buildMessage(context, {
     templateKey: 'CONTEST_ENTRY_REMINDER',
     subject: wording.subject,
-    preheader: `${wording.closesLabel} ${closesLine}.`,
+    preheader: displayString('email.contestEntryReminder.preheader', { label: wording.closesLabel, when: closesLine }, language),
     title: wording.title,
     leagueName: data.leagueName,
     eventStrip: { event: data.event, line: formatDay(data.event.startsAt, context) },
@@ -1788,62 +1828,77 @@ function renderContestEntryReminderEmail(
 }
 
 /** What a standings email is called and how it opens, by what it reports on. */
-function standingsWording(data: ContestStandingsEmailData): { subject: string; title: string; lead: string } {
+function standingsWording(data: ContestStandingsEmailData, language: string | undefined): { subject: string; title: string; lead: string } {
   const { moment } = data;
+  const contest = data.contestName;
+  const standsNow = displayString('email.contestStandings.standsNow', { contest }, language);
   switch (moment.kind) {
-    case StandingsMomentKind.ROUND:
+    case StandingsMomentKind.ROUND: {
+      const round = String(moment.roundNumber);
       return {
-        subject: `After round ${String(moment.roundNumber)}: ${data.contestName}`,
-        title: `Round ${String(moment.roundNumber)} standings`,
-        lead: `Here's where ${data.contestName} stands after round ${String(moment.roundNumber)} of ${moment.eventName}.`,
+        subject: displayString('email.contestStandings.roundSubject', { round, contest }, language),
+        title: displayString('email.contestStandings.roundTitle', { round }, language),
+        lead: displayString('email.contestStandings.roundLead', { contest, round, event: moment.eventName }, language),
       };
+    }
     case StandingsMomentKind.EVENT:
       return {
-        subject: `After ${moment.eventName}: ${data.contestName}`,
-        title: `${moment.eventName} results`,
-        lead: `${moment.eventName} is done. Here's where ${data.contestName} stands.`,
+        subject: displayString('email.contestStandings.afterSubject', { event: moment.eventName, contest }, language),
+        title: displayString('email.contestStandings.resultsTitle', { event: moment.eventName }, language),
+        lead: `${displayString('email.contestStandings.eventDone', { event: moment.eventName }, language)} ${standsNow}`,
       };
     case StandingsMomentKind.PICK_EM_WEEK:
       return {
-        subject: `After ${moment.eventName}: ${data.contestName}`,
-        title: `${moment.eventName} results`,
-        lead: [`${moment.eventName} is done.`, describeWeekWinners(moment.winners), `Here's where ${data.contestName} stands.`]
+        subject: displayString('email.contestStandings.afterSubject', { event: moment.eventName, contest }, language),
+        title: displayString('email.contestStandings.resultsTitle', { event: moment.eventName }, language),
+        lead: [displayString('email.contestStandings.eventDone', { event: moment.eventName }, language), describeWeekWinners(moment.winners, language), standsNow]
           .filter((sentence) => sentence !== null)
           .join(' '),
       };
     case StandingsMomentKind.BRACKET_ROUND:
       return {
-        subject: `After ${moment.roundName}: ${data.contestName}`,
-        title: `${moment.roundName} results`,
-        lead: `${moment.roundName} of ${moment.eventName} is done. Here's where ${data.contestName} stands.`,
+        subject: displayString('email.contestStandings.afterSubject', { event: moment.roundName, contest }, language),
+        title: displayString('email.contestStandings.resultsTitle', { event: moment.roundName }, language),
+        lead: `${displayString('email.contestStandings.bracketRoundDone', { round: moment.roundName, event: moment.eventName }, language)} ${standsNow}`,
       };
     case StandingsMomentKind.SURVIVOR_WEEK:
       return {
-        subject: `After ${moment.eventName}: ${data.contestName}`,
-        title: `${moment.eventName} results`,
-        lead: `${moment.eventName} is done. ${String(moment.stillIn)} of ${String(data.entryCount)} ${data.entryCount === 1 ? 'entry' : 'entries'} ${moment.stillIn === 1 ? 'is' : 'are'} still in ${data.contestName}.`,
+        subject: displayString('email.contestStandings.afterSubject', { event: moment.eventName, contest }, language),
+        title: displayString('email.contestStandings.resultsTitle', { event: moment.eventName }, language),
+        lead: displayString('email.contestStandings.stillIn', {
+          event: moment.eventName,
+          count: moment.stillIn,
+          entries: displayString('email.common.entries', { count: data.entryCount }, language),
+          contest,
+        }, language),
       };
   }
 }
 
 /** "Eagle Eyes won the week."; null when nobody did. Entries go by their names alone (#1564). */
-function describeWeekWinners(winners: readonly StandingsEntryName[]): string | null {
+function describeWeekWinners(winners: readonly StandingsEntryName[], language: string | undefined): string | null {
   const names = winners.map((winner) => winner.entryName);
   if (names.length === 0) return null;
-  if (names.length === 1) return `${names[0]} won the week.`;
-  return `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''} tied for the week.`;
+  if (names.length === 1) return displayString('email.contestStandings.weekWinner', { winner: names[0] ?? '' }, language);
+  return displayString('email.contestStandings.weekTie', { winners: listOf(names, 'conjunction', language) }, language);
 }
 
 /** The heading over the contest's leaders, by how its entries are scored. */
-function standingsLeadersTitle(data: ContestStandingsEmailData): string {
-  const shown = data.top.length < data.entryCount ? `Top ${String(data.top.length)} of ${String(data.entryCount)}` : 'Standings';
+function standingsLeadersTitle(data: ContestStandingsEmailData, language: string | undefined): string {
+  const partial = data.top.length < data.entryCount;
+  const counts = { shown: String(data.top.length), count: String(data.entryCount) };
+  const shown = partial
+    ? displayString('email.contestStandings.topOf', counts, language)
+    : displayString('email.contestStandings.standings', undefined, language);
   switch (data.moment.kind) {
     case StandingsMomentKind.PICK_EM_WEEK:
-      return `Season ${shown.toLowerCase()}, by points`;
+      return partial
+        ? displayString('email.contestStandings.seasonTopOf', counts, language)
+        : displayString('email.contestStandings.seasonStandings', undefined, language);
     case StandingsMomentKind.BRACKET_ROUND:
-      return `${shown}, by points`;
+      return displayString('email.contestStandings.byPoints', { shown }, language);
     case StandingsMomentKind.SURVIVOR_WEEK:
-      return `${shown}, by weeks survived`;
+      return displayString('email.contestStandings.byWeeksSurvived', { shown }, language);
     case StandingsMomentKind.ROUND:
     case StandingsMomentKind.EVENT:
       return shown;
@@ -1851,23 +1906,29 @@ function standingsLeadersTitle(data: ContestStandingsEmailData): string {
 }
 
 /** "Chalk Talk: your champion, Duke, is still alive, with 96 points possible." */
-function describeChampion(champion: StandingsChampion): string {
-  return `${champion.entryName}: your champion, ${champion.team}, ${champion.alive ? 'is still alive' : 'is out'}, with ${String(champion.maxPossiblePoints)} points possible.`;
+function describeChampion(champion: StandingsChampion, language: string | undefined): string {
+  return displayString(champion.alive ? 'email.contestStandings.championAlive' : 'email.contestStandings.championOut', {
+    entry: champion.entryName,
+    team: champion.team,
+    points: String(champion.maxPossiblePoints),
+  }, language);
 }
 
 /** "Lucky Picks is out: Chicago didn't win in Week 5." */
-function describeElimination(out: StandingsElimination, eventName: string): string {
-  const when = out.roundName === null ? eventName : `the ${out.roundName} of ${eventName}`;
+function describeElimination(out: StandingsElimination, eventName: string, language: string | undefined): string {
+  const when = out.roundName === null ? eventName : displayString('email.contestStandings.roundOfEvent', { round: out.roundName, event: eventName }, language);
   return out.team === null
-    ? `${out.entryName} is out: it had no pick in ${when}.`
-    : `${out.entryName} is out: ${out.team} didn't win in ${when}.`;
+    ? displayString('email.contestStandings.outNoPick', { entry: out.entryName, when }, language)
+    : displayString('email.contestStandings.outLost', { entry: out.entryName, team: out.team, when }, language);
 }
 
 /** "up 2", "down 1", "no change"; null with nothing to compare with. */
-function describeMovement(movement: number | null): string | null {
+function describeMovement(movement: number | null, language: string | undefined): string | null {
   if (movement === null) return null;
-  if (movement === 0) return 'no change';
-  return movement > 0 ? `up ${String(movement)}` : `down ${String(-movement)}`;
+  if (movement === 0) return displayString('email.common.noChange', undefined, language);
+  return movement > 0
+    ? displayString('email.common.movedUp', { count: String(movement) }, language)
+    : displayString('email.common.movedDown', { count: String(-movement) }, language);
 }
 
 /** "▲2", "▼1", "="; blank with nothing to compare with. */
@@ -1882,13 +1943,14 @@ function formatEventResult(result: { place: string | null; score: string | null 
   return `${result.place ?? '-'}, ${result.score ?? '-'}`;
 }
 
-function standingsTextLine(line: StandingsLine): string {
-  const movement = describeMovement(line.movement);
+function standingsTextLine(line: StandingsLine, language: string | undefined): string {
+  const movement = describeMovement(line.movement, language);
+  const name = { place: line.place ?? '-', entry: line.entryName };
   return [
-    `${line.place ?? '-'}. ${line.entryName}${line.isYours ? ', yours' : ''}`,
-    line.score ?? 'no score yet',
-    ...(line.isOut ? ['out'] : []),
-    ...(line.eventResult ? [`this event ${formatEventResult(line.eventResult)}`] : []),
+    line.isYours ? displayString('email.common.standingsLineYours', name, language) : displayString('email.common.standingsLine', name, language),
+    line.score ?? displayString('email.common.noScoreYet', undefined, language),
+    ...(line.isOut ? [displayString('email.common.out', undefined, language)] : []),
+    ...(line.eventResult ? [displayString('email.common.thisEventText', { result: formatEventResult(line.eventResult) }, language)] : []),
     ...(movement ? [movement] : []),
   ].join(', ') + (line.entryUrl ? ` <${line.entryUrl}>` : '');
 }
@@ -1900,15 +1962,20 @@ function movementColor(movement: number | null): string {
 }
 
 /** Entries by place; the reader's rows are tinted gold and marked "YOU". */
-function standingsTable(lines: StandingsLine[]): string {
+function standingsTable(lines: StandingsLine[], language: string | undefined): string {
   const cell = `padding:10px 12px;border-top:1px solid ${EMAIL_THEME.subtleBorder};font-size:14px;line-height:1.4;color:${EMAIL_THEME.navy};vertical-align:top;`;
+  const youWord = escapeHtml(displayString('email.common.you', undefined, language));
+  const outWord = escapeHtml(displayString('email.common.out', undefined, language));
   const rows = lines.map((line) => {
     const row = line.isYours ? `${cell}background:${EMAIL_THEME.goldTint};` : cell;
-    const you = line.isYours ? ` <span style="font-size:12px;font-weight:700;color:${EMAIL_THEME.goldInk};">YOU</span>` : '';
+    const you = line.isYours ? ` <span style="font-size:12px;font-weight:700;color:${EMAIL_THEME.goldInk};">${youWord}</span>` : '';
+    const eventResult = line.eventResult
+      ? `<br><span style="font-size:12px;color:${EMAIL_THEME.muted};">${escapeHtml(displayString('email.common.thisEvent', { result: formatEventResult(line.eventResult) }, language))}</span>`
+      : '';
     return `<tr>
         <td style="${row}font-weight:700;">${escapeHtml(line.place ?? '-')}</td>
-        <td style="${row}">${line.entryUrl ? entryLink(line.entryName, line.entryUrl) : strong(line.entryName)}${you}${line.eventResult ? `<br><span style="font-size:12px;color:${EMAIL_THEME.muted};">This event ${escapeHtml(formatEventResult(line.eventResult))}</span>` : ''}</td>
-        <td style="${row}text-align:right;font-weight:700;">${escapeHtml(line.score ?? '-')}${line.isOut ? `<br><span style="font-size:12px;font-weight:400;color:${EMAIL_THEME.muted};">out</span>` : ''}</td>
+        <td style="${row}">${line.entryUrl ? entryLink(line.entryName, line.entryUrl) : strong(line.entryName)}${you}${eventResult}</td>
+        <td style="${row}text-align:right;font-weight:700;">${escapeHtml(line.score ?? '-')}${line.isOut ? `<br><span style="font-size:12px;font-weight:400;color:${EMAIL_THEME.muted};">${outWord}</span>` : ''}</td>
         <td style="${row}text-align:right;font-weight:700;color:${movementColor(line.movement)};">${escapeHtml(movementMark(line.movement))}</td>
       </tr>`;
   }).join('');
@@ -1919,58 +1986,72 @@ function renderContestStandingsEmail(
   data: ContestStandingsEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const wording = standingsWording(data);
+  const { language } = context;
+  const wording = standingsWording(data, language);
   const { moment } = data;
   const nextRows: Array<[string, string]> = [];
   if (moment.kind === StandingsMomentKind.EVENT && moment.nextEvent) {
     const next = moment.nextEvent;
-    nextRows.push(['Next event', `${next.name}, ${formatDay(next.startsAt, context)}`]);
-    if (next.picksCloseAt) nextRows.push(['Picks close', formatDay(next.picksCloseAt, context)]);
+    nextRows.push([
+      displayString('email.contestStandings.nextEvent', undefined, language),
+      displayString('email.contestStandings.nextEventValue', { event: next.name, day: formatDay(next.startsAt, context) }, language),
+    ]);
+    if (next.picksCloseAt) nextRows.push([displayString('email.common.picksClose', undefined, language), formatDay(next.picksCloseAt, context)]);
   }
   if (moment.kind === StandingsMomentKind.BRACKET_ROUND && moment.nextRound) {
-    nextRows.push([displayString('word.nextRound', undefined, context.language), `${moment.nextRound.name}, ${formatDay(moment.nextRound.startsAt, context)}`]);
+    nextRows.push([
+      displayString('word.nextRound', undefined, language),
+      displayString('email.contestStandings.nextEventValue', { event: moment.nextRound.name, day: formatDay(moment.nextRound.startsAt, context) }, language),
+    ]);
   }
   if ((moment.kind === StandingsMomentKind.PICK_EM_WEEK || moment.kind === StandingsMomentKind.SURVIVOR_WEEK) && moment.nextWeek) {
-    nextRows.push([displayString('word.nextWeek', undefined, context.language), `${moment.nextWeek.name}, first kickoff ${formatDay(moment.nextWeek.firstKickoffAt, context)}`]);
+    nextRows.push([
+      displayString('word.nextWeek', undefined, language),
+      displayString('email.contestStandings.nextWeekValue', { week: moment.nextWeek.name, day: formatDay(moment.nextWeek.firstKickoffAt, context) }, language),
+    ]);
   }
   const weekLeaders = moment.kind === StandingsMomentKind.PICK_EM_WEEK ? moment.weekLeaders : [];
-  const weekLeadersTitle = moment.kind === StandingsMomentKind.PICK_EM_WEEK
-    ? `${moment.eventName}, ${weekLeaders.length < moment.weekEntryCount ? `top ${String(weekLeaders.length)} of ${String(moment.weekEntryCount)}` : 'everyone'}`
-    : '';
-  const leadersTitle = standingsLeadersTitle(data);
+  const weekLeadersTitle = moment.kind !== StandingsMomentKind.PICK_EM_WEEK
+    ? ''
+    : weekLeaders.length < moment.weekEntryCount
+      ? displayString('email.contestStandings.weekLeadersTopOf', { event: moment.eventName, shown: String(weekLeaders.length), count: String(moment.weekEntryCount) }, language)
+      : displayString('email.contestStandings.weekLeadersEveryone', { event: moment.eventName }, language);
+  const leadersTitle = standingsLeadersTitle(data, language);
   const personalLines: EntryNews[] = [
-    ...data.out.map((out) => ({ ...out, sentence: describeElimination(out, moment.eventName) })),
-    ...data.champions.map((champion) => ({ ...champion, sentence: describeChampion(champion) })),
-    ...data.cut.map((news) => ({ ...news, sentence: `Missed the cut from ${news.entryName}: ${news.names.join(', ')}.` })),
+    ...data.out.map((out) => ({ ...out, sentence: describeElimination(out, moment.eventName, language) })),
+    ...data.champions.map((champion) => ({ ...champion, sentence: describeChampion(champion, language) })),
+    ...data.cut.map((news) => ({ ...news, sentence: displayString('email.contestStandings.missedCut', { entry: news.entryName, names: news.names.join(', ') }, language) })),
   ];
-  const picksAction = 'Make picks for next week';
-  const leaderboardAction = 'Full leaderboard';
+  const picksAction = displayString('email.contestStandings.picksForNextWeek', undefined, language);
+  const leaderboardAction = displayString('email.contestStandings.fullLeaderboard', undefined, language);
+  const yoursTitle = displayString('email.common.yourEntries', { count: data.yours.length }, language);
   const yourBest = yourBestLine([...data.top, ...data.yours]);
-  const placeNote = yourBest ? describePlaceMove(yourBest.movement) : null;
+  const placeNote = yourBest ? describePlaceMove(yourBest.movement, language) : null;
   const bodyBlocks = [
-    paragraph(`Hi ${escapeHtml(data.userName)},`),
+    paragraph(greeting(data.userName, language, escapeHtml)),
     paragraph(escapeHtml(wording.lead)),
-    ...(yourBest ? [placeCallout(yourBest, placeNote)] : []),
+    ...(yourBest ? [placeCallout(yourBest, placeNote, language)] : []),
     ...personalLines.map((line) => paragraph(entryNewsHtml(line))),
-    ...(weekLeaders.length > 0 ? [sectionTitle(weekLeadersTitle), standingsTable(weekLeaders)] : []),
+    ...(weekLeaders.length > 0 ? [sectionTitle(weekLeadersTitle), standingsTable(weekLeaders, language)] : []),
     sectionTitle(leadersTitle),
-    standingsTable(data.top),
-    ...(data.yours.length > 0 ? [sectionTitle(data.yours.length === 1 ? 'Your entry' : 'Your entries'), standingsTable(data.yours)] : []),
+    standingsTable(data.top, language),
+    ...(data.yours.length > 0 ? [sectionTitle(yoursTitle), standingsTable(data.yours, language)] : []),
     ...(nextRows.length > 0 ? [detailList(nextRows)] : []),
     ...(data.picksUrl ? [button(picksAction, data.picksUrl)] : []),
     button(leaderboardAction, data.leaderboardUrl),
   ].join('');
+  const textLine = (line: StandingsLine): string => standingsTextLine(line, language);
   const textLines = [
-    `Hi ${data.userName},`,
+    greeting(data.userName, language),
     '',
     wording.lead,
-    ...(yourBest ? ['', placeCalloutLine(yourBest, placeNote)] : []),
+    ...(yourBest ? ['', placeCalloutLine(yourBest, placeNote, language)] : []),
     ...(personalLines.length > 0 ? ['', ...personalLines.map(entryNewsText)] : []),
-    ...(weekLeaders.length > 0 ? ['', `${weekLeadersTitle}:`, ...weekLeaders.map(standingsTextLine)] : []),
+    ...(weekLeaders.length > 0 ? ['', `${weekLeadersTitle}:`, ...weekLeaders.map(textLine)] : []),
     '',
     `${leadersTitle}:`,
-    ...data.top.map(standingsTextLine),
-    ...(data.yours.length > 0 ? ['', `${data.yours.length === 1 ? 'Your entry' : 'Your entries'}:`, ...data.yours.map(standingsTextLine)] : []),
+    ...data.top.map(textLine),
+    ...(data.yours.length > 0 ? ['', `${yoursTitle}:`, ...data.yours.map(textLine)] : []),
     ...(nextRows.length > 0 ? ['', ...nextRows.map(([label, value]) => `${label}: ${value}`)] : []),
     '',
     ...(data.picksUrl ? [`${picksAction}: ${data.picksUrl}`] : []),
@@ -1983,7 +2064,10 @@ function renderContestStandingsEmail(
     preheader: wording.lead,
     title: wording.title,
     leagueName: data.leagueName,
-    eventStrip: { event: data.event, line: `${data.contestName} · ${String(data.entryCount)} ${data.entryCount === 1 ? 'entry' : 'entries'}` },
+    eventStrip: {
+      event: data.event,
+      line: displayString('email.contestStandings.strip', { contest: data.contestName, entries: displayString('email.common.entries', { count: data.entryCount }, language) }, language),
+    },
     notAffiliatedWith: [data.event.sportLeagueName],
     bodyBlocks,
     textLines,
@@ -1991,24 +2075,24 @@ function renderContestStandingsEmail(
 }
 
 /** "Chalk won." or "Chalk and Upsets tied for first."; null with no winner. Entries go by their names alone (#1564). */
-function describeWinners(winners: readonly StandingsEntryName[]): string | null {
+function describeWinners(winners: readonly StandingsEntryName[], language: string | undefined): string | null {
   const names = winners.map((winner) => winner.entryName);
   if (names.length === 0) return null;
-  if (names.length === 1) return `${names[0]} won.`;
-  return `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''} tied for first.`;
+  if (names.length === 1) return displayString('email.contestResults.winner', { winner: names[0] ?? '' }, language);
+  return displayString('email.contestResults.tie', { winners: listOf(names, 'conjunction', language) }, language);
 }
 
 /** "Chalk Talk wins", or "Chalk Talk and Upsets tie for first". */
-function winnersHeadline(winners: readonly StandingsEntryName[]): string {
+function winnersHeadline(winners: readonly StandingsEntryName[], language: string | undefined): string {
   const names = winners.map((winner) => winner.entryName);
-  if (names.length === 0) return 'Final results';
-  if (names.length === 1) return `${names[0]} wins`;
-  return `${names.slice(0, -1).join(', ')} and ${names.at(-1) ?? ''} tie for first`;
+  if (names.length === 0) return displayString('email.contestResults.title', undefined, language);
+  if (names.length === 1) return displayString('email.contestResults.headlineWinner', { winner: names[0] ?? '' }, language);
+  return displayString('email.contestResults.headlineTie', { winners: listOf(names, 'conjunction', language) }, language);
 }
 
 /** Under the headline: the winners' squads and the winning score, "Sam · -17". */
-function winnersLine(outcome: Extract<ContestResultsOutcome, { kind: typeof ContestResultsKind.SCORED }>): string {
-  const squads = [...new Set(outcome.winners.map((winner) => winner.squadName))].join(' and ');
+function winnersLine(outcome: Extract<ContestResultsOutcome, { kind: typeof ContestResultsKind.SCORED }>, language: string | undefined): string {
+  const squads = listOf([...new Set(outcome.winners.map((winner) => winner.squadName))], 'conjunction', language);
   const score = outcome.top[0]?.score ?? null;
   return score === null ? squads : `${squads} · ${score}`;
 }
@@ -2017,99 +2101,112 @@ function renderContestResultsEmail(
   data: ContestResultsEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
+  const { language } = context;
   const { outcome } = data;
+  const contest = data.contestName;
   if (outcome.kind === ContestResultsKind.NO_SCORES) {
-    const cancelled = outcome.cancelledEvents.length === 1 ? `${outcome.cancelledEvents[0]} was` : 'Every event was';
     const lead = outcome.cancelledEvents.length === 0
-      ? `${data.contestName} has ended with no scores.`
-      : `${cancelled} cancelled, so ${data.contestName} ends with no scores.`;
+      ? displayString('email.contestResults.endedLead', { contest }, language)
+      : outcome.cancelledEvents.length === 1
+        ? displayString('email.contestResults.cancelledLead', { event: outcome.cancelledEvents[0] ?? '', contest }, language)
+        : displayString('email.contestResults.allCancelledLead', { contest }, language);
+    const view = displayString('email.common.viewContest', undefined, language);
     return buildMessage(context, {
       templateKey: 'CONTEST_RESULTS',
-      subject: `${data.contestName} ended with no scores`,
+      subject: displayString('email.contestResults.noScoresSubject', { contest }, language),
       preheader: lead,
-      title: 'No scores',
+      title: displayString('email.contestResults.noScoresTitle', undefined, language),
       leagueName: data.leagueName,
-      bodyBlocks: [paragraph(`Hi ${escapeHtml(data.userName)},`), paragraph(escapeHtml(lead)), button('View contest', data.leaderboardUrl)].join(''),
-      textLines: [`Hi ${data.userName},`, '', lead, '', `View contest: ${data.leaderboardUrl}`],
+      bodyBlocks: [paragraph(greeting(data.userName, language, escapeHtml)), paragraph(escapeHtml(lead)), button(view, data.leaderboardUrl)].join(''),
+      textLines: [greeting(data.userName, language), '', lead, '', `${view}: ${data.leaderboardUrl}`],
     });
   }
-  const lead = [`${data.contestName} is over.`, describeWinners(outcome.winners)].filter((sentence) => sentence !== null).join(' ');
+  const lead = [displayString('email.contestResults.over', { contest }, language), describeWinners(outcome.winners, language)].filter((sentence) => sentence !== null).join(' ');
   const tied = outcome.winners.length > 1;
   const congratulations: EntryNews[] = outcome.yourWins.map((win) => ({
     ...win,
-    sentence: `Congratulations, ${win.squadName}${tied ? ' tied for first in' : ' won'} ${data.contestName} with ${win.entryName}!`,
+    sentence: displayString(tied ? 'email.contestResults.congratulationsTie' : 'email.contestResults.congratulations', { team: win.squadName, contest, entry: win.entryName }, language),
   }));
   const leadersTitle = outcome.top.length < outcome.entryCount
-    ? `Final top ${String(outcome.top.length)} of ${String(outcome.entryCount)}`
-    : 'Final standings';
-  const yoursTitle = outcome.yours.length === 1 ? 'Your entry' : 'Your entries';
+    ? displayString('email.contestResults.finalTopOf', { shown: String(outcome.top.length), count: String(outcome.entryCount) }, language)
+    : displayString('email.contestResults.finalStandings', undefined, language);
+  const yoursTitle = displayString('email.common.yourEntries', { count: outcome.yours.length }, language);
   const yourBest = yourBestLine([...outcome.top, ...outcome.yours]);
-  const placeNote = 'Your final place.';
+  const placeNote = displayString('email.contestResults.yourFinalPlace', undefined, language);
+  const finalLeaderboard = displayString('email.contestResults.finalLeaderboard', undefined, language);
+  const textLine = (line: StandingsLine): string => standingsTextLine(line, language);
   const bodyBlocks = [
-    paragraph(`Hi ${escapeHtml(data.userName)},`),
+    paragraph(greeting(data.userName, language, escapeHtml)),
     ...congratulations.map((line) => paragraph(`<strong style="color:${EMAIL_THEME.navy};">${entryNewsHtml(line)}</strong>`)),
     paragraph(escapeHtml(lead)),
-    ...(yourBest ? [placeCallout(yourBest, placeNote)] : []),
+    ...(yourBest ? [placeCallout(yourBest, placeNote, language)] : []),
     sectionTitle(leadersTitle),
-    standingsTable(outcome.top),
-    ...(outcome.yours.length > 0 ? [sectionTitle(yoursTitle), standingsTable(outcome.yours)] : []),
-    button('Final leaderboard', data.leaderboardUrl),
+    standingsTable(outcome.top, language),
+    ...(outcome.yours.length > 0 ? [sectionTitle(yoursTitle), standingsTable(outcome.yours, language)] : []),
+    button(finalLeaderboard, data.leaderboardUrl),
   ].join('');
   const textLines = [
-    `Hi ${data.userName},`,
+    greeting(data.userName, language),
     '',
     ...(congratulations.length > 0 ? [...congratulations.map(entryNewsText), ''] : []),
     lead,
-    ...(yourBest ? ['', placeCalloutLine(yourBest, placeNote)] : []),
+    ...(yourBest ? ['', placeCalloutLine(yourBest, placeNote, language)] : []),
     '',
     `${leadersTitle}:`,
-    ...outcome.top.map(standingsTextLine),
-    ...(outcome.yours.length > 0 ? ['', `${yoursTitle}:`, ...outcome.yours.map(standingsTextLine)] : []),
+    ...outcome.top.map(textLine),
+    ...(outcome.yours.length > 0 ? ['', `${yoursTitle}:`, ...outcome.yours.map(textLine)] : []),
     '',
-    `Final leaderboard: ${data.leaderboardUrl}`,
+    `${finalLeaderboard}: ${data.leaderboardUrl}`,
   ];
   return buildMessage(context, {
     templateKey: 'CONTEST_RESULTS',
-    subject: `Final results: ${data.contestName}`,
+    subject: displayString('email.contestResults.subject', { contest }, language),
     preheader: lead,
-    title: 'Final results',
+    title: displayString('email.contestResults.title', undefined, language),
     leagueName: data.leagueName,
-    trophy: { eyebrow: `${data.contestName} · Final results`, headline: winnersHeadline(outcome.winners), line: winnersLine(outcome) },
+    trophy: {
+      eyebrow: displayString('email.contestResults.eyebrow', { contest }, language),
+      headline: winnersHeadline(outcome.winners, language),
+      line: winnersLine(outcome, language),
+    },
     bodyBlocks,
     textLines,
   });
 }
 
 /** The subject, title and sentences an event change email says, by what happened. */
-function contestEventChangeWording(data: ContestEventChangedEmailData, dates: EmailDateStyle): { subject: string; title: string; sentences: string[] } {
+function contestEventChangeWording(data: ContestEventChangedEmailData, dates: EmailReaderStyle): { subject: string; title: string; sentences: string[] } {
   const { change } = data;
+  const { language } = dates;
+  const event = data.event.eventName;
+  const contest = data.contestName;
   switch (change.kind) {
     case ContestEventChangeKind.RESCHEDULED:
       return {
-        subject: `New date: ${data.event.eventName}`,
-        title: 'Event moved',
+        subject: displayString('email.contestEventChanged.movedSubject', { event }, language),
+        title: displayString('email.contestEventChanged.movedTitle', undefined, language),
         sentences: [
-          `${data.event.eventName} has moved from ${formatMove(change.previousStart, change.newStart, dates)}.`,
-          ...(change.picksOpen ? [`Picks for ${data.contestName} stay open until the new start.`] : []),
+          displayString('email.contestEventChanged.moved', { event, move: formatMove(change.previousStart, change.newStart, dates) }, language),
+          ...(change.picksOpen ? [displayString('email.contestEventChanged.picksStayOpen', { contest }, language)] : []),
         ],
       };
     case ContestEventChangeKind.CANCELLED:
       return {
-        subject: `Cancelled: ${data.event.eventName}`,
-        title: 'Event cancelled',
-        sentences: [`${data.event.eventName} has been cancelled. It counts for nothing in ${data.contestName}.`],
+        subject: displayString('email.contestEventChanged.cancelledSubject', { event }, language),
+        title: displayString('email.contestEventChanged.cancelledTitle', undefined, language),
+        sentences: [displayString('email.contestEventChanged.cancelled', { event, contest }, language)],
       };
-    case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED: {
-      const until = change.gameStartsAt === null ? 'it starts' : `it starts on ${formatInstant(change.gameStartsAt, dates)}`;
+    case ContestEventChangeKind.TIEBREAKER_GAME_CHANGED:
       return {
-        subject: `New tiebreaker game: ${change.slotName}`,
-        title: 'Tiebreaker game changed',
+        subject: displayString('email.contestEventChanged.tiebreakerSubject', { slot: change.slotName }, language),
+        title: displayString('email.contestEventChanged.tiebreakerTitle', undefined, language),
         sentences: [
-          `The tiebreaker game for ${change.slotName} in ${data.contestName} has changed.`,
-          `Your guess of the total score stays on your entry, and you can change it until ${until}.`,
+          displayString('email.contestEventChanged.tiebreakerChanged', { slot: change.slotName, contest }, language),
+          change.gameStartsAt === null
+            ? displayString('email.contestEventChanged.guessStays', undefined, language)
+            : displayString('email.contestEventChanged.guessStaysUntil', { when: formatInstant(change.gameStartsAt, dates) }, language),
         ],
       };
-    }
   }
 }
 
@@ -2117,7 +2214,9 @@ function renderContestEventChangedEmail(
   data: ContestEventChangedEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
+  const { language } = context;
   const { subject, title, sentences } = contestEventChangeWording(data, context);
+  const view = displayString('email.common.viewContest', undefined, language);
   return buildMessage(context, {
     templateKey: 'CONTEST_EVENT_CHANGED',
     subject,
@@ -2131,11 +2230,11 @@ function renderContestEventChangedEmail(
     },
     notAffiliatedWith: [data.event.sportLeagueName],
     bodyBlocks: [
-      paragraph(`Hi ${escapeHtml(data.userName)},`),
+      paragraph(greeting(data.userName, language, escapeHtml)),
       ...sentences.map((sentence) => paragraph(escapeHtml(sentence))),
-      button('View contest', data.contestUrl),
+      button(view, data.contestUrl),
     ].join(''),
-    textLines: [`Hi ${data.userName},`, '', ...sentences, '', `View contest: ${data.contestUrl}`],
+    textLines: [greeting(data.userName, language), '', ...sentences, '', `${view}: ${data.contestUrl}`],
   });
 }
 
@@ -2143,35 +2242,37 @@ function renderContestReopenedEmail(
   data: ContestReopenedEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const closesLabel = 'Picks close';
+  const { language } = context;
+  const closesLabel = displayString('email.common.picksClose', undefined, language);
   // To the minute: a postponement is often to later the same day, which the day alone can't say.
   const closesLine = formatInstant(data.closesAt, context);
   const newDay = formatDay(data.event.startsAt, context);
-  const postponed = `${data.event.eventName} has been postponed to ${newDay}.`;
-  const reopened = `${data.contestName} is open again, so you can make or change your picks before the new start.`;
+  const postponed = displayString('email.contestReopened.postponed', { event: data.event.eventName, day: newDay }, language);
+  const reopened = displayString('email.contestReopened.reopened', { contest: data.contestName }, language);
+  const makeYourPicks = displayString('email.common.makeYourPicks', undefined, language);
   return buildMessage(context, {
     templateKey: 'CONTEST_REOPENED',
-    subject: `Postponed: ${data.event.eventName}. Picks are open again`,
+    subject: displayString('email.contestReopened.subject', { event: data.event.eventName }, language),
     preheader: postponed,
-    title: 'Event postponed',
+    title: displayString('email.contestReopened.title', undefined, language),
     leagueName: data.leagueName,
     eventStrip: { event: data.event, line: newDay },
     notAffiliatedWith: [data.event.sportLeagueName],
     bodyBlocks: [
-      paragraph(`Hi ${escapeHtml(data.userName)},`),
+      paragraph(greeting(data.userName, language, escapeHtml)),
       paragraph(escapeHtml(postponed)),
-      paragraph(`${strong(data.contestName)} is open again, so you can make or change your picks before the new start.`),
+      paragraph(displayString('email.contestReopened.reopened', { contest: strong(data.contestName) }, language)),
       goldBand(closesLabel, closesLine),
-      button('Make your picks', data.contestUrl),
+      button(makeYourPicks, data.contestUrl),
     ].join(''),
     textLines: [
-      `Hi ${data.userName},`,
+      greeting(data.userName, language),
       '',
       postponed,
       reopened,
       '',
       `${closesLabel}: ${closesLine}`,
-      `Make your picks: ${data.contestUrl}`,
+      `${makeYourPicks}: ${data.contestUrl}`,
     ],
   });
 }
@@ -2180,27 +2281,29 @@ function renderContestResultsCorrectedEmail(
   data: ContestResultsCorrectedEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const corrected = `A result in ${data.slotName} was corrected after ${data.contestName} settled, so ${data.slotName} was settled again.`;
-  const counted = 'The standings and finishes now count the corrected result.';
+  const { language } = context;
+  const corrected = displayString('email.contestResultsCorrected.corrected', { slot: data.slotName, contest: data.contestName, slotAgain: data.slotName }, language);
+  const counted = displayString('email.contestResultsCorrected.counted', undefined, language);
+  const seeStandings = displayString('email.contestResultsCorrected.seeStandings', undefined, language);
   return buildMessage(context, {
     templateKey: 'CONTEST_RESULTS_CORRECTED',
-    subject: `Results corrected: ${data.contestName}`,
+    subject: displayString('email.contestResultsCorrected.subject', { contest: data.contestName }, language),
     preheader: corrected,
-    title: 'Results corrected',
+    title: displayString('email.contestResultsCorrected.title', undefined, language),
     leagueName: data.leagueName,
     bodyBlocks: [
-      paragraph(`Hi ${escapeHtml(data.userName)},`),
-      paragraph(`A result in ${strong(data.slotName)} was corrected after ${strong(data.contestName)} settled, so ${escapeHtml(data.slotName)} was settled again.`),
+      paragraph(greeting(data.userName, language, escapeHtml)),
+      paragraph(displayString('email.contestResultsCorrected.corrected', { slot: strong(data.slotName), contest: strong(data.contestName), slotAgain: escapeHtml(data.slotName) }, language)),
       paragraph(escapeHtml(counted)),
-      button('See the standings', data.leaderboardUrl),
+      button(seeStandings, data.leaderboardUrl),
     ].join(''),
     textLines: [
-      `Hi ${data.userName},`,
+      greeting(data.userName, language),
       '',
       corrected,
       counted,
       '',
-      `See the standings: ${data.leaderboardUrl}`,
+      `${seeStandings}: ${data.leaderboardUrl}`,
     ],
   });
 }
@@ -2894,28 +2997,33 @@ function yourBestLine(lines: readonly StandingsLine[]): StandingsLine | undefine
   return lines.find((line) => line.isYours && line.place !== null);
 }
 
+/** A place's ordinal form by the reader's language's ordinal rules. */
+const ORDINAL_KEYS = {
+  one: 'email.common.ordinalOne',
+  two: 'email.common.ordinalTwo',
+  few: 'email.common.ordinalFew',
+  other: 'email.common.ordinalOther',
+} as const;
+
 /** "3rd" for a place of 3; a tie ("T3") stays as it is. */
-function ordinalPlace(place: string): string {
+function ordinalPlace(place: string, language: string | undefined): string {
   if (!/^\d+$/.test(place)) return place;
-  const value = Number(place);
-  const lastTwo = value % 100;
-  const suffix = lastTwo >= 11 && lastTwo <= 13 ? 'th' : ({ 1: 'st', 2: 'nd', 3: 'rd' } as Record<number, string>)[value % 10] ?? 'th';
-  return `${place}${suffix}`;
+  const category = new Intl.PluralRules(language ?? DEFAULT_DISPLAY_LOCALE, { type: 'ordinal' }).select(Number(place));
+  return displayString(category === 'zero' || category === 'many' ? ORDINAL_KEYS.other : ORDINAL_KEYS[category], { place }, language);
 }
 
 /** "Up 4 places since the last update."; null with nothing to compare with. */
-function describePlaceMove(movement: number | null): string | null {
+function describePlaceMove(movement: number | null, language: string | undefined): string | null {
   if (movement === null) return null;
-  if (movement === 0) return 'Same place as the last update.';
-  const places = Math.abs(movement) === 1 ? 'place' : 'places';
-  return `${movement > 0 ? 'Up' : 'Down'} ${String(Math.abs(movement))} ${places} since the last update.`;
+  if (movement === 0) return displayString('email.common.samePlace', undefined, language);
+  return displayString(movement > 0 ? 'email.common.upPlaces' : 'email.common.downPlaces', { count: Math.abs(movement) }, language);
 }
 
 /** The reader's place in big type on a gold band, with their entry, its score and `note` beside it. */
-function placeCallout(line: StandingsLine, note: string | null): string {
+function placeCallout(line: StandingsLine, note: string | null, language: string | undefined): string {
   return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 20px;background:${EMAIL_THEME.goldTint};border-radius:12px;">
     <tr>
-      <td width="1" style="padding:16px 0 16px 18px;font-family:Archivo,Arial,sans-serif;font-size:40px;font-weight:800;line-height:1;color:${EMAIL_THEME.navy};white-space:nowrap;vertical-align:middle;">${escapeHtml(ordinalPlace(line.place ?? ''))}</td>
+      <td width="1" style="padding:16px 0 16px 18px;font-family:Archivo,Arial,sans-serif;font-size:40px;font-weight:800;line-height:1;color:${EMAIL_THEME.navy};white-space:nowrap;vertical-align:middle;">${escapeHtml(ordinalPlace(line.place ?? '', language))}</td>
       <td style="padding:16px 18px;font-size:15px;line-height:1.45;color:${EMAIL_THEME.navy};vertical-align:middle;">
         <strong>${line.entryUrl ? entryLink(line.entryName, line.entryUrl) : escapeHtml(line.entryName)}${line.score === null ? '' : ` · ${escapeHtml(line.score)}`}</strong>
         ${note === null ? '' : `<br><span style="color:${EMAIL_THEME.ink};">${escapeHtml(note)}</span>`}
@@ -2925,8 +3033,11 @@ function placeCallout(line: StandingsLine, note: string | null): string {
 }
 
 /** The callout's plain-text twin: "Your place: 3rd, Fairway Bandits, -8", then the entry's link when it has one. */
-function placeCalloutLine(line: StandingsLine, note: string | null): string {
-  const place = `Your place: ${ordinalPlace(line.place ?? '')}, ${line.entryName}${line.score === null ? '' : `, ${line.score}`}`;
+function placeCalloutLine(line: StandingsLine, note: string | null, language: string | undefined): string {
+  const values = { place: ordinalPlace(line.place ?? '', language), entry: line.entryName };
+  const place = line.score === null
+    ? displayString('email.common.yourPlace', values, language)
+    : displayString('email.common.yourPlaceWithScore', { ...values, score: line.score }, language);
   const sentence = note === null ? place : `${place}. ${note}`;
   return line.entryUrl ? `${sentence} <${line.entryUrl}>` : sentence;
 }
@@ -3081,10 +3192,10 @@ function formatInstant(date: Date, dates: EmailDateStyle): string {
 }
 
 /** "<old> to <new>" for a moved start: the days, or the times when it moved within one day. */
-function formatMove(previousStart: Date, newStart: Date, dates: EmailDateStyle): string {
+function formatMove(previousStart: Date, newStart: Date, dates: EmailReaderStyle): string {
   const sameDay = formatDay(previousStart, dates) === formatDay(newStart, dates);
   const format = sameDay ? formatInstant : formatDay;
-  return `${format(previousStart, dates)} to ${format(newStart, dates)}`;
+  return displayString('email.common.moved', { from: format(previousStart, dates), to: format(newStart, dates) }, dates.language);
 }
 
 function escapeHtml(value: string): string {
