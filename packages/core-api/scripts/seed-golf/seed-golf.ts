@@ -1303,7 +1303,6 @@ async function currentSeasonEvents(client: Client, league: Pick<SportLeagueDto, 
   return events.map(storedEventOf);
 }
 
-/** Loads the file, or in a dry run reports what loading it would do. Returns one row per subject. */
 /** The file league's row on the site: by its stored URL segment where the file names one, else, for an older file, by name. */
 function siteLeagueOf(sportLeagues: readonly SportLeagueDto[], league: Pick<SportDataLeague, 'name' | 'urlSegment'>): SportLeagueDto | undefined {
   return league.urlSegment === undefined
@@ -1311,6 +1310,7 @@ function siteLeagueOf(sportLeagues: readonly SportLeagueDto[], league: Pick<Spor
     : sportLeagues.find((row) => row.urlSegment === league.urlSegment);
 }
 
+/** Loads the file, or in a dry run reports what loading it would do. Returns one row per subject. */
 export async function loadSportData(file: SportDataFile, options: LoadSportDataOptions): Promise<LoadRow[]> {
   const { sports } = await must(listSports({ client: await options.getClient() }), 'List sports');
   if (!findSportRow(sports, file.scope.sport)) throw new Error(`No ${file.scope.sport} sport row; the reference-data migration has not run.`);
