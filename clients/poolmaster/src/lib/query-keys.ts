@@ -322,6 +322,9 @@ export const QueryKeys = {
     platformPricingProfiles: ['poolmaster', 'root-admin', 'pricing-profiles'] as const,
     platformScoringProfiles: ['poolmaster', 'root-admin', 'scoring-profiles'] as const,
     platformRatingProfiles: ['poolmaster', 'root-admin', 'rating-profiles'] as const,
+    // The platform's points and championship profiles (#2483), which leagues pick for their championship.
+    platformPointsProfiles: ['poolmaster', 'root-admin', 'points-profiles'] as const,
+    platformChampionshipProfiles: ['poolmaster', 'root-admin', 'championship-profiles'] as const,
     // The prefix every settings group's reads sit under (#450), so any save refreshes them all.
     settings: ['poolmaster', 'root-admin', 'settings'] as const,
     // One group, for a screen that edits or reads only it; under `settings`, so any save refreshes it.

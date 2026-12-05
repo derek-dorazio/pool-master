@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   deletePlatformPricingProfile: vi.fn(),
   listPlatformScoringProfiles: vi.fn(),
   listPlatformRatingProfiles: vi.fn(),
+  listPlatformPointsProfiles: vi.fn(),
+  listPlatformChampionshipProfiles: vi.fn(),
   listSportLeagues: vi.fn(),
 }));
 
@@ -32,6 +34,12 @@ const RANGES_ID = '00000000-0000-4000-8000-0000000000a3';
 const REDZONE_ID = '00000000-0000-4000-8000-0000000000c1';
 const STANDARD_RATING_ID = '00000000-0000-4000-8000-0000000000d1';
 const STANDARD_RATING = { id: STANDARD_RATING_ID, code: 'STANDARD', description: 'The latest four games, the lowest dropped.', gamesCounted: 4, lowestDropped: 1, baselineFillPercent: 100, sportLeagueCount: 1 };
+
+const STANDARD_POINTS_ID = '00000000-0000-4000-8000-0000000000e1';
+const FIELD_BEATEN_ID = '00000000-0000-4000-8000-0000000000e2';
+const CUP_CONTESTS_ID = '00000000-0000-4000-8000-0000000000f1';
+const STANDARD_POINTS = { id: STANDARD_POINTS_ID, code: 'STANDARD', kind: 'TABLE' as const, pointsAfterTable: 5, places: [{ place: 1, points: 100 }, { place: 2, points: 80 }, { place: 3, points: 65 }] };
+const FIELD_BEATEN = { id: FIELD_BEATEN_ID, code: 'FIELD_BEATEN', kind: 'FIELD_BEATEN' as const, pointsAfterTable: 0, places: [] };
 
 type EqualGroupsProfile = Extract<PlatformTierProfileDto, { type: 'EQUAL_GROUPS' }>;
 
@@ -69,6 +77,8 @@ function seed(platformTierProfiles: PlatformTierProfileDto[] = [platformTierProf
     },
   });
   mocks.listPlatformRatingProfiles.mockResolvedValue({ data: { platformRatingProfiles: [STANDARD_RATING] } });
+  mocks.listPlatformPointsProfiles.mockResolvedValue({ data: { platformPointsProfiles: [FIELD_BEATEN, STANDARD_POINTS] } });
+  mocks.listPlatformChampionshipProfiles.mockResolvedValue({ data: { platformChampionshipProfiles: [{ id: CUP_CONTESTS_ID, code: 'CUP_CONTESTS', counting: 'CUP_CONTESTS' }] } });
   mocks.listSportLeagues.mockResolvedValue({
     data: {
       sportLeagues: [
@@ -194,6 +204,100 @@ describe('RootAdminProfilesPage', () => {
 
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('root-admin-rating-profile-dialog')).not.toBeInTheDocument());
+  });
+
+  it('lists each points profile by its seeded name with its kind and places, and opens a table profile to read only, each place with its points, with no Edit, and Escape closes it', async () => {
+    seed();
+    renderPage();
+
+    const standard = await screen.findByTestId(`root-admin-points-profile-${STANDARD_POINTS_ID}`);
+    expect(within(standard).getByText('Points by place')).toBeInTheDocument();
+    expect(within(standard).getByText('100 for 1st, 80 for 2nd, 65 for 3rd, down to 7 for 20th, then 5 for every place after.')).toBeInTheDocument();
+    const fieldBeaten = screen.getByTestId(`root-admin-points-profile-${FIELD_BEATEN_ID}`);
+    expect(within(fieldBeaten).getAllByText('Field beaten')).toHaveLength(2);
+    expect(within(screen.getByTestId('root-admin-points-profiles')).queryByRole('button', { name: 'New' })).not.toBeInTheDocument();
+
+    await userEvent.click(standard);
+    const dialog = await screen.findByTestId('root-admin-points-profile-dialog');
+    expect(within(dialog).getByText('100 for 1st, 80 for 2nd, 65 for 3rd, down to 7 for 20th, then 5 for every place after.')).toBeInTheDocument();
+    expect(within(dialog).getByTestId('root-admin-points-profile-dialog-place-2nd')).toHaveTextContent('2nd80');
+    expect(within(dialog).getByTestId('root-admin-points-profile-dialog-after')).toHaveTextContent('5');
+    expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('root-admin-points-profile-dialog')).not.toBeInTheDocument());
+  });
+
+  it('opens a field beaten points profile with no place list and no points after a table, since its points come from the field', async () => {
+    seed();
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId(`root-admin-points-profile-${FIELD_BEATEN_ID}`));
+    const dialog = await screen.findByTestId('root-admin-points-profile-dialog');
+
+    expect(within(dialog).getByText('One point for every entry finished behind, plus one for finishing. Bigger fields are worth more.')).toBeInTheDocument();
+    expect(within(dialog).queryByTestId('root-admin-points-profile-dialog-places')).not.toBeInTheDocument();
+    expect(within(dialog).queryByTestId('root-admin-points-profile-dialog-after')).not.toBeInTheDocument();
+  });
+
+  it('lists each championship profile by its seeded name with what it counts, and opens it to read only with no Edit', async () => {
+    seed();
+    renderPage();
+
+    const cupContests = await screen.findByTestId(`root-admin-championship-profile-${CUP_CONTESTS_ID}`);
+    expect(within(cupContests).getAllByText('Cup contests')).toHaveLength(2);
+    expect(within(screen.getByTestId('root-admin-championship-profiles')).queryByRole('button', { name: 'New' })).not.toBeInTheDocument();
+
+    await userEvent.click(cupContests);
+    const dialog = await screen.findByTestId('root-admin-championship-profile-dialog');
+    expect(within(dialog).getByText('Only contests that count in a sports league cup count toward the championship.')).toBeInTheDocument();
+    expect(within(dialog).getByTestId('root-admin-championship-profile-dialog-counting')).toHaveTextContent('Cup contests');
+    expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+
+  it('says so when the points profiles cannot be read, and still shows the championship profiles', async () => {
+    seed();
+    mocks.listPlatformPointsProfiles.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Database unavailable.' } } });
+    renderPage();
+
+    expect(await screen.findByTestId('root-admin-points-profiles-state-error')).toHaveAttribute('role', 'alert');
+    expect(await screen.findByTestId(`root-admin-championship-profile-${CUP_CONTESTS_ID}`)).toBeInTheDocument();
+  });
+
+  it('shows a points profile with no seeded words by its code with its line not written yet, in the grid and its view', async () => {
+    seed();
+    mocks.listPlatformPointsProfiles.mockResolvedValue({ data: { platformPointsProfiles: [{ ...STANDARD_POINTS, code: 'UNNAMED_TABLE' }] } });
+    renderPage();
+
+    const row = await screen.findByTestId(`root-admin-points-profile-${STANDARD_POINTS_ID}`);
+    expect(within(row).getAllByText('UNNAMED_TABLE')).toHaveLength(2);
+    expect(within(row).getByText('Not written yet.')).toBeInTheDocument();
+
+    await userEvent.click(row);
+    expect(within(await screen.findByTestId('root-admin-points-profile-dialog')).getByText('Not written yet.')).toBeInTheDocument();
+  });
+
+  it('shows a championship profile with no seeded words by its code with its line not written yet', async () => {
+    seed();
+    mocks.listPlatformChampionshipProfiles.mockResolvedValue({ data: { platformChampionshipProfiles: [{ id: CUP_CONTESTS_ID, code: 'UNNAMED_COUNTING', counting: 'ALL_FINISHES' }] } });
+    renderPage();
+
+    const row = await screen.findByTestId(`root-admin-championship-profile-${CUP_CONTESTS_ID}`);
+    expect(within(row).getAllByText('UNNAMED_COUNTING')).toHaveLength(2);
+
+    await userEvent.click(row);
+    const dialog = await screen.findByTestId('root-admin-championship-profile-dialog');
+    expect(within(dialog).getByText('Not written yet.')).toBeInTheDocument();
+    expect(within(dialog).getByTestId('root-admin-championship-profile-dialog-counting')).toHaveTextContent('All contests');
+  });
+
+  it('says so when the championship profiles cannot be read, and still shows the points profiles', async () => {
+    seed();
+    mocks.listPlatformChampionshipProfiles.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Database unavailable.' } } });
+    renderPage();
+
+    expect(await screen.findByTestId('root-admin-championship-profiles-state-error')).toHaveAttribute('role', 'alert');
+    expect(await screen.findByTestId(`root-admin-points-profile-${STANDARD_POINTS_ID}`)).toBeInTheDocument();
   });
 
   it('refuses a new pricing profile with no description before it asks the server', async () => {

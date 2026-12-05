@@ -1,10 +1,14 @@
 /**
  * Tier and pricing profile DTOs (#1844): platform-level definitions each sport league names one of
  * (`SportLeagueDto.platformTierProfileId`, `platformPricingProfileId`). Nothing is set per sport. Root admin only.
+ * Also the scoring (#2027), rating (#2028) and points and championship (#2483) profiles, which a
+ * migration seeds and nothing edits.
  */
 import { z } from 'zod';
 import {
   BudgetPricingProfileSchema,
+  ChampionshipCounting,
+  PointsProfileKind,
   EqualGroupsLayoutSchema,
   ProfileSourcesSchema,
   RangesLayoutSchema,
@@ -13,6 +17,7 @@ import {
   RATING_PROFILE_LOWEST_DROPPED_RANGE,
   SportStat,
 } from '@poolmaster/shared/domain';
+import { PointsProfilePlaceDtoSchema } from './championship.dto';
 import { DateTimeSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
 
@@ -125,6 +130,34 @@ export const PlatformRatingProfileListResponseSchema = z.object({
 }).describe('Every rating profile.');
 export type PlatformRatingProfileListResponse = z.infer<typeof PlatformRatingProfileListResponseSchema>;
 
+// --- Points and championship profiles (#2035, #2483) ---------------------------
+
+const PlatformPointsProfileDtoSchema = z.object({
+  id: z.uuid(),
+  code: z.string().describe('The profile\'s key, such as STANDARD: migrations and display strings (pointsProfile.<CODE>.name) find it by this.'),
+  kind: z.enum(PointsProfileKind).describe('TABLE: each place\'s points from `places`, then `pointsAfterTable` for every place after them. FIELD_BEATEN: one point per entry finished behind, plus one.'),
+  pointsAfterTable: z.number().int().describe('A TABLE profile\'s points for every place after `places`: 5 on Standard, else 0.'),
+  places: z.array(PointsProfilePlaceDtoSchema).describe('A TABLE profile\'s places, 1st first; empty for FIELD_BEATEN.'),
+}).describe('A platform points profile (#2035): what each finishing place earns in cups and the championship. Seeded by migration and never edited (#2364); a league picks one in its championship settings. A league\'s own custom points are not platform profiles and are not listed.');
+export type PlatformPointsProfileDto = z.infer<typeof PlatformPointsProfileDtoSchema>;
+
+export const PlatformPointsProfileListResponseSchema = z.object({
+  platformPointsProfiles: z.array(PlatformPointsProfileDtoSchema).describe('Every platform points profile, by code.'),
+}).describe('Every platform points profile.');
+export type PlatformPointsProfileListResponse = z.infer<typeof PlatformPointsProfileListResponseSchema>;
+
+const PlatformChampionshipProfileDtoSchema = z.object({
+  id: z.uuid(),
+  code: z.string().describe('The profile\'s key, such as ALL_CONTESTS: migrations and display strings (championshipProfile.<CODE>.name) find it by this.'),
+  counting: z.enum(ChampionshipCounting).describe('Which finishes the championship counts: every contest\'s (ALL_FINISHES), or only those of contests that count in a sports league cup (CUP_CONTESTS).'),
+}).describe('A championship profile (#2035): which finishes a league championship counts. Seeded by migration and never edited (#2364); a league picks one in its championship settings.');
+export type PlatformChampionshipProfileDto = z.infer<typeof PlatformChampionshipProfileDtoSchema>;
+
+export const PlatformChampionshipProfileListResponseSchema = z.object({
+  platformChampionshipProfiles: z.array(PlatformChampionshipProfileDtoSchema).describe('Every championship profile, by code.'),
+}).describe('Every championship profile.');
+export type PlatformChampionshipProfileListResponse = z.infer<typeof PlatformChampionshipProfileListResponseSchema>;
+
 registerSchema('PlatformTierProfileWriteRequest', PlatformTierProfileWriteRequestSchema);
 registerSchema('PlatformTierProfileDto', PlatformTierProfileDtoSchema);
 registerSchema('PlatformTierProfileListResponse', PlatformTierProfileListResponseSchema);
@@ -139,3 +172,7 @@ registerSchema('PlatformScoringProfileDto', PlatformScoringProfileDtoSchema);
 registerSchema('PlatformScoringProfileListResponse', PlatformScoringProfileListResponseSchema);
 registerSchema('PlatformRatingProfileDto', PlatformRatingProfileDtoSchema);
 registerSchema('PlatformRatingProfileListResponse', PlatformRatingProfileListResponseSchema);
+registerSchema('PlatformPointsProfileDto', PlatformPointsProfileDtoSchema);
+registerSchema('PlatformPointsProfileListResponse', PlatformPointsProfileListResponseSchema);
+registerSchema('PlatformChampionshipProfileDto', PlatformChampionshipProfileDtoSchema);
+registerSchema('PlatformChampionshipProfileListResponse', PlatformChampionshipProfileListResponseSchema);

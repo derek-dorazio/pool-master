@@ -1,7 +1,8 @@
 /**
  * Tier and pricing profiles (#1844): the platform-level definitions each sport league names one
  * of. Mounted at /api/v1/tier-profiles and /api/v1/pricing-profiles, the scoring profiles
- * (#2027) at /api/v1/scoring-profiles and the rating profiles (#2028) at /api/v1/rating-profiles.
+ * (#2027) at /api/v1/scoring-profiles, the rating profiles (#2028) at /api/v1/rating-profiles, and
+ * the points and championship profiles (#2483) at /api/v1/points-profiles and /api/v1/championship-profiles.
  * Root admin only.
  */
 
@@ -9,6 +10,8 @@ import rateLimit from '@fastify/rate-limit';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type {
   ApiErrorCode,
+  PlatformChampionshipProfileListResponse,
+  PlatformPointsProfileListResponse,
   PlatformPricingProfileListResponse,
   PlatformPricingProfileResponse,
   PlatformPricingProfileWriteRequest,
@@ -25,7 +28,8 @@ import '@poolmaster/shared/dto/profiles.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { requireRootAdmin } from '../../core/root-admin-guard';
-import { toPlatformPricingProfileDto, toPlatformRatingProfileDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../mappers';
+import { toPlatformChampionshipProfileDto, toPlatformPointsProfileDto, toPlatformPricingProfileDto, toPlatformRatingProfileDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../mappers';
+import type { PlatformChampionshipSettingsProfileService } from '../championship/platform-profile-service';
 import type { PlatformRatingProfileService } from '../player-ratings/rating-profile-service';
 import type { PlatformScoringProfileService } from '../player-scores/scoring-profile-service';
 import type { PlatformPricingProfileService, PlatformTierProfileService } from './profile-service';
@@ -265,6 +269,54 @@ export async function platformRatingProfilesModule(fastify: FastifyInstance, opt
     config: RATE_LIMIT_CONFIG,
     handler: async (): Promise<PlatformRatingProfileListResponse> => ({
       platformRatingProfiles: (await platformRatingProfiles.list()).map(toPlatformRatingProfileDto),
+    }),
+  });
+}
+
+export interface PlatformChampionshipSettingsProfilesModuleOptions {
+  platformChampionshipSettingsProfiles: PlatformChampionshipSettingsProfileService;
+}
+
+/** Points profiles (#2483): read only, since a migration seeds them and a profile is never edited (#2364). */
+export async function platformPointsProfilesModule(fastify: FastifyInstance, opts: PlatformChampionshipSettingsProfilesModuleOptions): Promise<void> {
+  void fastify.register(schemaComponentsPlugin);
+  await registerProfileRateLimit(fastify);
+  fastify.addHook('onRequest', requireRootAdmin);
+  const { platformChampionshipSettingsProfiles } = opts;
+
+  fastify.get('/', {
+    schema: {
+      tags: ['Points profiles'],
+      summary: 'List points profiles',
+      description: 'Every platform points profile, by code, each with its places and the points every place after them earns. A league\'s own custom points are left out. A migration seeds them and nothing edits them; a commissioner picks one in the league\'s championship settings. Root admin only.' + RATE_LIMITED,
+      operationId: 'listPlatformPointsProfiles',
+      response: { 200: schemaRef('PlatformPointsProfileListResponse'), ...errors(401, 403) },
+    },
+    config: RATE_LIMIT_CONFIG,
+    handler: async (): Promise<PlatformPointsProfileListResponse> => ({
+      platformPointsProfiles: (await platformChampionshipSettingsProfiles.listPointsProfiles()).map(toPlatformPointsProfileDto),
+    }),
+  });
+}
+
+/** Championship profiles (#2483): read only, since a migration seeds them and a profile is never edited (#2364). */
+export async function platformChampionshipProfilesModule(fastify: FastifyInstance, opts: PlatformChampionshipSettingsProfilesModuleOptions): Promise<void> {
+  void fastify.register(schemaComponentsPlugin);
+  await registerProfileRateLimit(fastify);
+  fastify.addHook('onRequest', requireRootAdmin);
+  const { platformChampionshipSettingsProfiles } = opts;
+
+  fastify.get('/', {
+    schema: {
+      tags: ['Championship profiles'],
+      summary: 'List platform championship profiles',
+      description: 'Every championship profile, by code, with which finishes it counts. A migration seeds them and nothing edits them; a commissioner picks one in the league\'s championship settings. Root admin only.' + RATE_LIMITED,
+      operationId: 'listPlatformChampionshipProfiles',
+      response: { 200: schemaRef('PlatformChampionshipProfileListResponse'), ...errors(401, 403) },
+    },
+    config: RATE_LIMIT_CONFIG,
+    handler: async (): Promise<PlatformChampionshipProfileListResponse> => ({
+      platformChampionshipProfiles: (await platformChampionshipSettingsProfiles.listChampionshipProfiles()).map(toPlatformChampionshipProfileDto),
     }),
   });
 }
