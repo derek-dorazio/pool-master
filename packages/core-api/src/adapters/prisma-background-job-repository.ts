@@ -129,8 +129,23 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
 
   async claimDue(claim: { now: Date; limit: number; leaseUntil: Date }): Promise<BackgroundJob[]> {
     const { now, limit, leaseUntil } = claim;
+    // An idle poll, every task's usual one, is one read with no transaction (#1446): the claim's
+    // BEGIN, locking read and COMMIT run only when a job is due. A job that falls due in between
+    // waits for the next poll, or for the wake its queueing sends. Its due rule is the locking
+    // read's below: change both together.
+    const anyDue = await this.prisma.backgroundJob.findFirst({
+      where: {
+        OR: [
+          { status: BackgroundJobStatus.QUEUED, runAt: { lte: now } },
+          { status: BackgroundJobStatus.RUNNING, leaseUntil: { lte: now } },
+        ],
+      },
+      select: { id: true },
+    });
+    if (anyDue === null) return [];
     return this.prisma.$transaction(async (tx) => {
-      // SKIP LOCKED: two tasks never claim the same job (a row lock; raw SQL only for it).
+      // SKIP LOCKED: two tasks never claim the same job (a row lock; raw SQL only for it). Its due
+      // rule is the idle check's above: change both together.
       // poolmaster-allow-raw-sql: claims due rows with FOR UPDATE SKIP LOCKED: Prisma can't lock rows or skip locked ones
       const due = await tx.$queryRaw<{ id: string }[]>`
         SELECT "id" FROM "background_jobs"
