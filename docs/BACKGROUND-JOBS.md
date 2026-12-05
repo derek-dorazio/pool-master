@@ -232,8 +232,10 @@ old and new workers overlapping in a deploy run each scheduled job once. No envi
 
 The runner polls every `BACKGROUND_JOB_POLL_MS` (default 10000, #1446) and on each wake. It runs at
 most 2 jobs at a time, and each slot claims its next due job with `FOR UPDATE SKIP LOCKED` as
-soon as its last one finishes, so one slow job never holds up the jobs behind it (#1447). Each
-job runs outside any request: its own reads, no request query budget.
+soon as its last one finishes, so one slow job never holds up the jobs behind it (#1447). A poll
+that finds nothing due, an idle task's usual one, is one read with no transaction: the claim's
+transaction and locking read run only when a job is due (#1446). Each job runs outside any
+request: its own reads, no request query budget.
 
 | What happens | The job becomes |
 |---|---|
