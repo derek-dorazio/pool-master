@@ -39,7 +39,7 @@
  */
 
 import { z } from 'zod';
-import { describeMatchPlace, getSportDefinition, isAtPlace, SportStat, LEAGUE_PLAY_BY_SCORING_FAMILY, MatchFormat, ProviderCode, HomeAway, MatchEnding, ParticipantType, GameSideStatus, ScoringFamily, type Sport, SUPPORTED_SPORTS, URL_SEGMENT_PATTERN } from '@poolmaster/shared/domain';
+import { describeMatchPlace, getSportDefinition, isAtPlace, playsKnockoutRounds, type SlotKind, SportStat, LEAGUE_PLAY_BY_SCORING_FAMILY, MatchFormat, ProviderCode, HomeAway, MatchEnding, ParticipantType, GameSideStatus, ScoringFamily, type Sport, SUPPORTED_SPORTS, URL_SEGMENT_PATTERN } from '@poolmaster/shared/domain';
 import { findBracketProblems, formsNoBracket } from '../../src/modules/events/sport-event-bracket-service';
 import { placesFormFinishingOrder } from '../../src/modules/scoring-families/finish-position/race-order';
 
@@ -407,9 +407,10 @@ function duplicates(values: readonly string[]): string[] {
 
 /**
  * The bracket's shape problems, by the same check the bracket endpoint applies, with each side
- * named by a player key; empty when the event's field is the file's to say.
+ * named by a player key; empty when the event's field is the file's to say. `nonKnockoutRounds`
+ * are the rounds whose slot plays no knockout round (a group matchday), as the endpoint reads them.
  */
-function bracketProblems(event: SportDataEvent, matches: readonly SportDataMatch[]): string[] {
+function bracketProblems(event: SportDataEvent, matches: readonly SportDataMatch[], nonKnockoutRounds: ReadonlySet<number>): string[] {
   return findBracketProblems(
     matches.map((match) => ({
       matchNumber: match.matchNumber,
@@ -425,6 +426,7 @@ function bracketProblems(event: SportDataEvent, matches: readonly SportDataMatch
       // The final and a reseed are the event's slots' (#2006), which the file does not carry: the
       // bracket load checks them.
       finalRoundNumbers: null,
+      nonKnockoutRounds,
     },
   );
 }
@@ -523,7 +525,6 @@ function checkLeague(league: SportDataLeague, file: ParsedSportDataFile, hasPar:
     if (matches.length > 0) {
       if (!playsBracket) problems.push(`${where}: has a bracket, which only a sport played as a bracket has.`);
       else if (!contents.has(SportDataContent.BRACKET)) problems.push(`${where}: has a bracket, but the scope's contents leave out BRACKET.`);
-      else for (const problem of bracketProblems(event, matches)) problems.push(`${where}: bracket: ${problem}.`);
     }
     if (!playsBracket && event.field.some((entry) => entry.seed !== undefined)) {
       problems.push(`${where}: marks a seed, which only a sport played as a bracket has.`);
@@ -562,7 +563,6 @@ function checkLeague(league: SportDataLeague, file: ParsedSportDataFile, hasPar:
     }
     for (const problem of periodScoreProblems(matches)) problems.push(`${where}: ${problem}.`);
     for (const problem of seriesGameProblems(matches)) problems.push(`${where}: ${problem}.`);
-    for (const problem of tieProblems(event, matches)) problems.push(`${where}: ${problem}.`);
     if ((event.boxScores ?? []).length > 0 && !contents.has(SportDataContent.BOX_SCORES)) {
       problems.push(`${where}: has box scores, but the scope's contents leave out BOX_SCORES.`);
     }
@@ -632,19 +632,49 @@ function unplacedFieldMembers(event: SportDataEvent, matches: readonly SportData
 
 /**
  * What is wrong with the matches left level (#787): only a week's game (an event of one round
- * whose games form no bracket), played to its end at level scores with no shoot-out, has no winner.
+ * whose games form no bracket) or a group matchday's (a round in `nonKnockoutRounds`, #2241),
+ * played to its end at level scores with no shoot-out, has no winner.
  */
-function tieProblems(event: SportDataEvent, matches: readonly SportDataMatch[]): string[] {
+function tieProblems(event: SportDataEvent, matches: readonly SportDataMatch[], nonKnockoutRounds: ReadonlySet<number>): string[] {
   return matches.flatMap((match) => {
     const result = match.result;
     if (result?.winnerSideNumber !== null) return [];
-    if (event.rounds > 1 || match.advancesTo !== null) return [`${describeMatchPlace(match)} has no winner, but a bracket match always has one`];
+    const roundOfGames = event.rounds === 1 || nonKnockoutRounds.has(match.roundNumber);
+    if (!roundOfGames || match.advancesTo !== null) return [`${describeMatchPlace(match)} has no winner, but a bracket match always has one`];
     const scores = result.sides.map((side) => side.score);
     const level = scores.every((score) => score !== null && score === scores[0]);
     const shootout = result.sides.some((side) => side.shootoutScore !== undefined);
     if (!level || shootout || result.ending !== undefined) return [`${describeMatchPlace(match)} has no winner, so it needs level scores, played to its end with no shoot-out`];
     return [];
   });
+}
+
+/**
+ * The problems with a parsed file's matches that hang on its rounds' slot kinds (#2562): the
+ * bracket's shape, by the same check the bracket endpoint applies, and the games left level. A round
+ * whose slot plays no knockout round (`playsKnockoutRounds`: a tournament's group matchday) names
+ * each team once of its own and may end level; whether it does is its slot definition's kind, which
+ * the file names only by key, so the caller says it: the loader reads each league's definitions
+ * before it writes anything. A key `slotKindOf` does not know is read as a knockout round, so with
+ * no kinds a group round is refused. Every problem is phrased as `parseSportDataFile`'s.
+ */
+export function roundKindProblems(file: SportDataFile, slotKindOf: (sportLeague: string, slotKey: string) => SlotKind | undefined): string[] {
+  const contents = new Set(file.scope.contents);
+  return file.sportLeagues.flatMap((league) => league.events.flatMap((event) => {
+    const where = `${league.name}, ${event.name}`;
+    // One slot plays every round of a one-slot event (a tennis draw), so each round reads its kind.
+    const { slotKey } = event;
+    const slotKeys = event.roundSlotKeys ?? (slotKey === undefined ? [] : Array.from({ length: event.rounds }, () => slotKey));
+    const nonKnockoutRounds = new Set(slotKeys.flatMap((slotKey, index) => {
+      const kind = slotKindOf(league.name, slotKey);
+      return kind !== undefined && !playsKnockoutRounds(kind) ? [index + 1] : [];
+    }));
+    const matches = event.matches ?? [];
+    return [
+      ...(matches.length > 0 && contents.has(SportDataContent.BRACKET) ? bracketProblems(event, matches, nonKnockoutRounds).map((problem) => `${where}: bracket: ${problem}.`) : []),
+      ...tieProblems(event, matches, nonKnockoutRounds).map((problem) => `${where}: ${problem}.`),
+    ];
+  }));
 }
 
 /**
