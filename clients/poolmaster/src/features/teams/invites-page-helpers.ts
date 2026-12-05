@@ -1,5 +1,5 @@
 import { EmailMessageStatus, EmailSkipReason, InvitationState } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { LeagueInvitationDto, SendLeagueInvitationsResponse } from '@/lib/api';
 import { buildInvitePath } from '@/features/leagues/league-routing';
 
@@ -40,28 +40,22 @@ export function describeInviteResult(result: SendLeagueInvitationsResponse): Inv
   if (sent) {
     // No email went out, so the commissioner has to share the link themselves: that stays on the page.
     if (sent.emailSkipReason === EmailSkipReason.SUPPRESSED) {
-      return { kind: 'notice', tone: 'warning', message: `Invitation made for ${sent.email}, but we can't email that address. Copy its link below to share it.` };
+      return { kind: 'notice', tone: 'warning', message: displayString('page.teams.inviteSuppressed', { email: sent.email ?? '' }) };
     }
     return sent.emailStatus === EmailMessageStatus.SKIPPED
-      ? { kind: 'notice', tone: 'warning', message: `Invitation made for ${sent.email}, but no email was sent. Copy its link below to share it.` }
-      : { kind: 'sent', message: `Invitation sent to ${sent.email}` };
+      ? { kind: 'notice', tone: 'warning', message: displayString('page.teams.inviteNoEmail', { email: sent.email ?? '' }) }
+      : { kind: 'sent', message: displayString('page.teams.inviteSent', { email: sent.email ?? '' }) };
   }
   const [member] = result.skippedMembers;
   if (member) {
-    return { kind: 'notice', tone: 'info', message: `${member} is already a member of this league.` };
+    return { kind: 'notice', tone: 'info', message: displayString('page.teams.inviteAlreadyMember', { email: member }) };
   }
   const [duplicate] = result.skippedDuplicates;
   if (duplicate) {
-    return { kind: 'notice', tone: 'info', message: `${duplicate} already has a pending invitation.` };
+    return { kind: 'notice', tone: 'info', message: displayString('page.teams.inviteAlreadyPending', { email: duplicate }) };
   }
   return null;
 }
-
-/**
- * Not sent because the address is on the suppression list. That list is platform-wide, so the
- * line never says why: the bounce or complaint may have come from another league's email.
- */
-const SUPPRESSED_LABEL = 'We can\'t email this address. Copy the link to share it.';
 
 const EMAIL_PROBLEM_STATUSES: ReadonlySet<EmailMessageStatus> = new Set([
   EmailMessageStatus.FAILED,
@@ -69,8 +63,12 @@ const EMAIL_PROBLEM_STATUSES: ReadonlySet<EmailMessageStatus> = new Set([
   EmailMessageStatus.COMPLAINED,
 ]);
 
+/**
+ * An invite's email status. One not sent because the address is on the suppression list says
+ * only that: the list is platform-wide, so the bounce or complaint may be another league's.
+ */
 export function emailStatusLabel(invitation: LeagueInvitationDto, status: EmailMessageStatus): string {
-  return invitation.emailSkipReason === EmailSkipReason.SUPPRESSED ? SUPPRESSED_LABEL : enumLabel('EmailMessageStatus', status);
+  return invitation.emailSkipReason === EmailSkipReason.SUPPRESSED ? displayString('page.teams.inviteSuppressedLabel') : enumLabel('EmailMessageStatus', status);
 }
 
 export function isEmailProblem(invitation: LeagueInvitationDto, status: EmailMessageStatus): boolean {
@@ -78,5 +76,5 @@ export function isEmailProblem(invitation: LeagueInvitationDto, status: EmailMes
 }
 
 export function joinedCount(count: number): string {
-  return count === 1 ? '1 person has used it' : `${String(count)} people have used it`;
+  return displayString('page.teams.joinedCount', { count });
 }

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo } from 'react';
 import type { ChampionshipStandingRowDto } from '@/lib/api';
@@ -46,18 +47,18 @@ export function ChampionshipStandingsGrid({
                 <CountButton
                   count={count}
                   isActive={filter?.squadId === row.original.squadId && filter.place === index + 1}
-                  label={`Show the contests ${row.original.squadName} finished ${formatOrdinal(index + 1)}`}
+                  label={displayString('page.championships.gridShowFinished', { team: row.original.squadName, place: formatOrdinal(index + 1) })}
                   onClick={() => onFilter({ squadId: row.original.squadId, place: index + 1 })}
                   testId={`championship-cell-${row.original.squadId}-${index + 1}`}
                 />
               )
-            : <Text aria-label="None" variant="meta">·</Text>;
+            : <Text aria-label={displayString('page.championships.standingsGridNone')} variant="meta">·</Text>;
         },
       })),
       {
         id: 'played',
         meta: { type: { kind: 'number' } },
-        header: 'Played',
+        header: displayString('page.championships.standingsGridPlayed'),
         accessorFn: (row) => row.played,
         enableGlobalFilter: false,
         cell: ({ row }) => (row.original.played
@@ -65,7 +66,7 @@ export function ChampionshipStandingsGrid({
               <CountButton
                 count={row.original.played}
                 isActive={filter?.squadId === row.original.squadId && filter.place === null}
-                label={`Show the contests ${row.original.squadName} played`}
+                label={displayString('page.championships.gridShowPlayed', { team: row.original.squadName })}
                 onClick={() => onFilter({ squadId: row.original.squadId, place: null })}
                 testId={`championship-played-${row.original.squadId}`}
               />

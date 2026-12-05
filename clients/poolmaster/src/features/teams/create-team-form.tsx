@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { TeamIconKey } from '@poolmaster/shared/domain';
 import { useForm } from 'react-hook-form';
@@ -53,14 +54,14 @@ export function CreateTeamForm({
   return (
     <FormPage
       cancelTo={buildLeaguePath(leagueCode)}
-      help="Every member plays in this league as a team, with a name and an icon of their choosing. You can change both later."
-      {...formPageSave(form, createMutation, 'We could not save your team.')}
+      help={displayString('page.teams.createTeamEveryMemberPlays')}
+      {...formPageSave(form, createMutation, displayString('page.teams.createTeamWeCouldNot'))}
       isSubmitDisabled={isInactiveLeague}
-      pendingLabel="Creating..."
-      submitLabel="Save"
+      pendingLabel={displayString('page.teams.createTeamCreating')}
+      submitLabel={displayString('page.teams.createTeamSave')}
       submitTestId="create-team-save"
       testId="create-team-page"
-      title="Create your team"
+      title={displayString('page.teams.createTeamCreateYourTeam')}
     >
       <TeamFormFields
         disabled={isInactiveLeague || createMutation.isPending}

@@ -1,7 +1,8 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { SquadDto } from '@/lib/api';
 import { Notice, ConfirmDialog } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
-import { type ActiveTeamDialog, TEAM_PAGE_FALLBACK_ERROR } from './my-team-shared';
+import { type ActiveTeamDialog, teamPageFallbackError } from './my-team-shared';
 import type { MyTeamLifecycle } from './use-my-team-lifecycle';
 
 /** Why an inactivate or delete failed. Success closes the dialog and shows a toast. */
@@ -11,10 +12,10 @@ export function MyTeamLifecycleNotices({ lifecycle }: { lifecycle: MyTeamLifecyc
   return (
     <>
       {inactivateTeamMutation.isError ? (
-        <Notice tone="danger">{extractErrorMessage(inactivateTeamMutation.error, { fallback: TEAM_PAGE_FALLBACK_ERROR })}</Notice>
+        <Notice tone="danger">{extractErrorMessage(inactivateTeamMutation.error, { fallback: teamPageFallbackError() })}</Notice>
       ) : null}
       {deleteTeamMutation.isError ? (
-        <Notice tone="danger">{extractErrorMessage(deleteTeamMutation.error, { fallback: TEAM_PAGE_FALLBACK_ERROR })}</Notice>
+        <Notice tone="danger">{extractErrorMessage(deleteTeamMutation.error, { fallback: teamPageFallbackError() })}</Notice>
       ) : null}
     </>
   );
@@ -47,32 +48,32 @@ export function MyTeamLifecycleDialogs({
   return (
     <>
       <ConfirmDialog
-        confirmLabel="Inactivate"
+        confirmLabel={displayString('page.teams.lifecycleInactivate')}
         confirmTestId="my-team-confirm-inactivate"
-        description={`${selectedTeam.name} will become inactive and its active owners will be removed from this league. Their accounts stay active, and inviting them back restores it.`}
+        description={displayString('page.teams.lifecycleInactivateDesc', { team: selectedTeam.name })}
         isPending={inactivateTeamMutation.isPending}
         onCancel={closeInactivate}
         onConfirm={() => void inactivateTeamMutation.mutateAsync().catch(() => undefined)}
         onOpenChange={closeInactivate}
         open={activeDialog === 'inactivate'}
-        pendingLabel="Inactivating..."
+        pendingLabel={displayString('page.teams.lifecycleInactivating')}
         testId="my-team-inactivate-dialog"
-        title={`Inactivate ${selectedTeam.name}`}
+        title={displayString('page.teams.manageTeamInactivate', { team: selectedTeam.name })}
         tone="danger"
       />
 
       <ConfirmDialog
-        confirmLabel="Delete"
+        confirmLabel={displayString('page.teams.lifecycleDelete')}
         confirmTestId="my-team-confirm-delete"
-        description={`${selectedTeam.name} will be permanently deleted. This is only available once it is inactive.`}
+        description={displayString('page.teams.lifecycleDeleteDesc', { team: selectedTeam.name })}
         isPending={deleteTeamMutation.isPending}
         onCancel={closeDelete}
         onConfirm={() => void deleteTeamMutation.mutateAsync().catch(() => undefined)}
         onOpenChange={closeDelete}
         open={activeDialog === 'delete'}
-        pendingLabel="Deleting..."
+        pendingLabel={displayString('page.teams.lifecycleDeleting')}
         testId="my-team-delete-dialog"
-        title={`Delete ${selectedTeam.name}`}
+        title={displayString('page.teams.manageTeamDelete', { team: selectedTeam.name })}
         tone="danger"
       />
     </>

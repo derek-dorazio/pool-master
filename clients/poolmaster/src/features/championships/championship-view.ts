@@ -1,4 +1,4 @@
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { ContestResultCount, CupStatus } from '@poolmaster/shared/domain';
 import type { ChampionshipDto, ChampionshipStandingRowDto, ContestResultSummaryDto, HistoryCupDto, HistoryYearDto } from '@/lib/api';
 import { formatCupPointsCount, formatOrdinal } from '@/features/shared/ui';
@@ -38,21 +38,21 @@ export function describeChampionshipStanding(championship: ChampionshipDto, loca
   const leaders = championshipLeaders(championship);
   if (!leaders.length) {
     return championship.isOver
-      ? `No contest counted in ${championship.year}.`
-      : `No contest has counted in ${championship.year} yet.`;
+      ? displayString('page.championships.viewNoneCounted', { year: championship.year })
+      : displayString('page.championships.viewNoneCountedYet', { year: championship.year });
   }
   const names = joinNames(leaders.map((row) => row.squadName));
   if (championship.isOver) {
-    return leaders.length === 1 ? `${names} won with ${formatCupPointsCount(leaders[0]?.points ?? 0, locale)}.` : `${names} share the championship.`;
+    return leaders.length === 1 ? displayString('page.championships.viewWonWith', { names, points: formatCupPointsCount(leaders[0]?.points ?? 0, locale) }) : displayString('page.championships.viewShareChampionship', { names });
   }
   const chaser = championship.standings.find((row) => row.position > 1);
   const lead = leaders.length > 1
-    ? `${names} share the lead`
+    ? displayString('page.championships.viewShareLead', { names })
     : chaser
-      ? `${names} leads by ${formatCupPointsCount((leaders[0]?.points ?? 0) - chaser.points, locale)}`
-      : `${names} leads`;
+      ? displayString('page.championships.viewLeadsBy', { names, points: formatCupPointsCount((leaders[0]?.points ?? 0) - chaser.points, locale) })
+      : displayString('page.championships.viewLeads', { names });
   const toGo = championship.contestsToGo;
-  return toGo ? `${lead} with ${toGo} ${toGo === 1 ? 'contest' : 'contests'} to go.` : `${lead}.`;
+  return toGo ? displayString('page.championships.viewToGo', { lead, count: toGo }) : displayString('page.championships.viewLeadEnd', { lead });
 }
 
 /** What a row's trailing slot shows of the squad finish it carries. */
@@ -83,26 +83,26 @@ export function parseContestResultFilter(search: URLSearchParams, standings: Cha
 /** The contest list's heading: the year's contests, a squad's, or those it finished in one place. */
 export function describeContestResultFilter(filter: ContestResultFilter | null, squadName: string, year: number): string {
   if (filter === null) {
-    return `Contests in ${year}`;
+    return displayString('page.championships.viewContestsIn', { year });
   }
   return filter.place === null
-    ? `Contests ${squadName} played in ${year}`
-    : `Contests ${squadName} finished ${formatOrdinal(filter.place)} in ${year}`;
+    ? displayString('page.championships.viewContestsPlayed', { team: squadName, year })
+    : displayString('page.championships.viewContestsFinished', { team: squadName, place: formatOrdinal(filter.place), year });
 }
 
 export type ContestResultState = { badge: string | null; note: string };
 
 /** A final contest's line: who won it and how many entries, or why it has no winner; and whether it counted. */
 export function describeContestResult(contest: ContestResultSummaryDto): ContestResultState {
-  const entries = `${contest.rankedEntryCount} ${contest.rankedEntryCount === 1 ? 'entry' : 'entries'}`;
-  const won = `Won by ${joinNames(contest.winners.map((winner) => winner.squadName))} · ${entries}`;
+  const entries = displayString('page.championships.viewEntries', { count: contest.rankedEntryCount });
+  const won = displayString('page.championships.viewWonBy', { names: joinNames(contest.winners.map((winner) => winner.squadName)), entries });
   switch (contest.count) {
     case ContestResultCount.COUNTED:
       return { badge: null, note: won };
     case ContestResultCount.NOT_COUNTED:
       return { badge: enumLabel('ContestResultCount', contest.count), note: won };
     case ContestResultCount.NO_RESULT:
-      return { badge: enumLabel('ContestResultCount', contest.count), note: 'Every event was cancelled, so nobody placed' };
+      return { badge: enumLabel('ContestResultCount', contest.count), note: displayString('page.championships.viewAllCancelled') };
     case ContestResultCount.NOT_IN_CHAMPIONSHIP:
       // Its own page shows the winning boxes.
       return { badge: enumLabel('ContestResultCount', contest.count), note: entries };
@@ -111,28 +111,28 @@ export function describeContestResult(contest: ContestResultSummaryDto): Contest
 
 /** A year as All years heads it: "2026 so far" while it runs. */
 export function historyYearTitle(year: Pick<HistoryYearDto, 'year' | 'isOver'>): string {
-  return year.isOver ? String(year.year) : `${year.year} so far`;
+  return year.isOver ? String(year.year) : displayString('page.championships.viewSoFar', { year: year.year });
 }
 
 /** Who won the year's championship, or leads it while the year runs. */
 export function describeHistoryChampions(year: HistoryYearDto): string {
   if (!year.champions.length) {
-    return 'No championship contest counted';
+    return displayString('page.championships.viewNoChampionship');
   }
   const names = joinNames(year.champions.map((squad) => squad.squadName));
   if (!year.isOver) {
-    return `${names} ${year.champions.length > 1 ? 'lead' : 'leads'}`;
+    return displayString('page.championships.viewHistoryLead', { names, count: year.champions.length });
   }
-  return year.champions.length > 1 ? `Champions: ${names}` : `Champion: ${names}`;
+  return year.champions.length > 1 ? displayString('page.championships.viewChampions', { names }) : displayString('page.championships.viewChampion', { names });
 }
 
 /** A cup's line on All years: its champions once crowned, its leaders while open, or nobody yet. */
 export function describeHistoryCup(cup: HistoryCupDto): string {
   if (!cup.winners.length) {
-    return cup.status === CupStatus.CROWNED ? 'Crowned' : 'Nobody leads yet';
+    return cup.status === CupStatus.CROWNED ? displayString('page.championships.viewCrowned') : displayString('page.championships.viewNobodyLeads');
   }
   const names = joinNames(cup.winners.map((squad) => squad.squadName));
-  return cup.status === CupStatus.CROWNED ? `Won by ${names}` : `${names} ${cup.winners.length > 1 ? 'lead' : 'leads'}`;
+  return cup.status === CupStatus.CROWNED ? displayString('page.championships.viewCupWonBy', { names }) : displayString('page.championships.viewHistoryLead', { names, count: cup.winners.length });
 }
 
 /** The years All years lists, with the cups the API shows (#2036); a year with no champion and no cup on show is skipped. */

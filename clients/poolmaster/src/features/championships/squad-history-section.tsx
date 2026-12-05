@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { Trophy } from 'lucide-react';
 import { useLocation, useSearchParams } from 'react-router';
@@ -62,9 +63,9 @@ export function SquadHistorySection({
   return (
     <section className="space-y-6" data-testid="squad-history">
       {calendarQuery.isError ? (
-        <ErrorState body="We couldn't load the league's championship years." onRetry={() => void calendarQuery.refetch()} testId="squad-history-calendar-error" />
+        <ErrorState body={displayString('page.championships.championshipsLayoutWeCouldnT')} onRetry={() => void calendarQuery.refetch()} testId="squad-history-calendar-error" />
       ) : year === null ? (
-        calendar ? null : <LoadingState body="Loading this team's year..." />
+        calendar ? null : <LoadingState body={displayString('page.championships.historyLoadingThisTeam')} />
       ) : (
         <SectionCard
           bare
@@ -78,23 +79,23 @@ export function SquadHistorySection({
       {!hasShelf ? (
         <PlanLockedNotice feature={PlanFeature.TROPHY_SHELF} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />
       ) : historyQuery.isError ? (
-        <ErrorState body="We couldn't load this team's trophies and past years." onRetry={() => void historyQuery.refetch()} testId="squad-history-error" />
+        <ErrorState body={displayString('page.championships.historyWeCouldnT')} onRetry={() => void historyQuery.refetch()} testId="squad-history-error" />
       ) : !historyQuery.data ? (
-        <LoadingState body="Loading this team's trophies..." />
+        <LoadingState body={displayString('page.championships.historyLoadingThisTeam2')} />
       ) : (
         <>
           <SectionCard
-            help="A podium finish in a crowned cup or a finished championship, or a win in a contest the league runs every year, puts a trophy here."
-            title="Trophy case"
+            help={displayString('page.championships.historyAPodiumFinish')}
+            title={displayString('page.championships.historyTrophyCase')}
           >
             <SectionBody>
               {/* The medals count every contest the team placed in, counted toward the Championship or not. */}
-              <SectionNote testId="squad-history-medals-scope">All contests</SectionNote>
+              <SectionNote testId="squad-history-medals-scope">{displayString('page.championships.historyAllContests')}</SectionNote>
               <MetricGrid className="sm:grid-cols-4">
-                <div data-testid="squad-history-medal-firsts"><MetricTile label="Contest 1sts" value={historyQuery.data.medals.firsts} /></div>
-                <div data-testid="squad-history-medal-seconds"><MetricTile label="Contest 2nds" value={historyQuery.data.medals.seconds} /></div>
-                <div data-testid="squad-history-medal-thirds"><MetricTile label="Contest 3rds" value={historyQuery.data.medals.thirds} /></div>
-                <div data-testid="squad-history-medal-top-tens"><MetricTile label="Contest top 10s" value={historyQuery.data.medals.topTens} /></div>
+                <div data-testid="squad-history-medal-firsts"><MetricTile label={displayString('page.championships.historyContest1sts')} value={historyQuery.data.medals.firsts} /></div>
+                <div data-testid="squad-history-medal-seconds"><MetricTile label={displayString('page.championships.historyContest2nds')} value={historyQuery.data.medals.seconds} /></div>
+                <div data-testid="squad-history-medal-thirds"><MetricTile label={displayString('page.championships.historyContest3rds')} value={historyQuery.data.medals.thirds} /></div>
+                <div data-testid="squad-history-medal-top-tens"><MetricTile label={displayString('page.championships.historyContestTop10s')} value={historyQuery.data.medals.topTens} /></div>
               </MetricGrid>
             </SectionBody>
             {trophies.length || plates.length ? (
@@ -117,14 +118,14 @@ export function SquadHistorySection({
                 <SquadPerpetualPlates plates={plates} />
               </SectionRows>
             ) : (
-              <SectionEmpty testId="squad-history-trophies-none">No trophies yet.</SectionEmpty>
+              <SectionEmpty testId="squad-history-trophies-none">{displayString('page.championships.historyNoTrophiesYet')}</SectionEmpty>
             )}
           </SectionCard>
 
           {hasPlanFeature(league, PlanFeature.RECORD_BOOK) ? <SquadRecords leagueId={leagueId} squadId={squad.id} /> : null}
 
           {placedYears.length ? (
-            <SectionCard title="All years">
+            <SectionCard title={displayString('page.championships.allYearsAllYears')}>
               <SectionRows testId="squad-history-years">
                 {placedYears.map((row) => {
                   const line = describeSquadYearLine(row);

@@ -34,14 +34,14 @@ export function CupSquadPointsPage() {
     return <PlanLockedNotice feature={PlanFeature.CUP_STANDINGS} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />;
   }
   if (pointsQuery.isLoading) {
-    return <LoadingState body="Loading cup points..." />;
+    return <LoadingState body={displayString('page.championships.cupSquadLoadingCupPoints')} />;
   }
   if (pointsQuery.isError && !hasErrorCode(pointsQuery.error, 'CUP_NOT_FOUND')) {
-    return <ErrorState body="We couldn't load this team's cup points." onRetry={() => void pointsQuery.refetch()} testId="cup-squad-points-error" />;
+    return <ErrorState body={displayString('page.championships.cupSquadWeCouldnT')} onRetry={() => void pointsQuery.refetch()} testId="cup-squad-points-error" />;
   }
   if (!pointsQuery.data) {
     return (
-      <SectionCard testId="cup-squad-points-no-cup" title="Cup not found">
+      <SectionCard testId="cup-squad-points-no-cup" title={displayString('page.championships.cupSquadCupNotFound')}>
         <SectionEmpty>{displayString('word.noSuchCup', { year })}</SectionEmpty>
       </SectionCard>
     );
@@ -58,7 +58,7 @@ export function CupSquadPointsPage() {
       />
       <SectionCard
         title={squadPoints.squadName}
-        trailing={<span data-testid="cup-squad-points-total">{formatCupPoints(squadPoints.points, locale)} pts</span>}
+        trailing={<span data-testid="cup-squad-points-total">{displayString('page.championships.cupPoints', { points: formatCupPoints(squadPoints.points, locale) })}</span>}
       >
         {squadPoints.contests.length ? (
           <SectionRows>
@@ -68,17 +68,17 @@ export function CupSquadPointsPage() {
                 key={contest.contestId}
                 name={contest.name}
                 note={contest.displayPlace
-                  ? `${contest.displayPlace} of ${contest.rankedEntryCount}`
-                  : 'No entry'}
+                  ? displayString('page.championships.placeOf', { place: contest.displayPlace, n: contest.rankedEntryCount })
+                  : displayString('page.championships.cupSquadNoEntry')}
                 startsAt={null}
                 testId={`cup-squad-contest-${contest.contestId}`}
                 to={buildLeagueContestPath(leagueCode, contest.contestId)}
-                trailing={`${formatCupPoints(contest.points, locale)} pts`}
+                trailing={displayString('page.championships.cupPoints', { points: formatCupPoints(contest.points, locale) })}
               />
             ))}
           </SectionRows>
         ) : (
-          <SectionEmpty>No contest in this cup has counted yet.</SectionEmpty>
+          <SectionEmpty>{displayString('page.championships.cupSquadNoContestIn')}</SectionEmpty>
         )}
       </SectionCard>
     </div>

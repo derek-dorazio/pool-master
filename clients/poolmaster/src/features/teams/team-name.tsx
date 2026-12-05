@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { TeamIconKey } from '@poolmaster/shared/domain';
 import { Link } from 'react-router';
 import { MineMarker } from '@/features/contests/mine-marker';
@@ -31,7 +32,7 @@ export function TeamName({
 }) {
   return (
     <div className="flex min-w-0 items-center gap-3">
-      {showIcon ? <TeamAvatar iconKey={iconKey} label={`${name} icon`} /> : null}
+      {showIcon ? <TeamAvatar iconKey={iconKey} label={displayString('page.teams.teamIcon', { team: name })} /> : null}
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-2">
           {to ? (
@@ -42,7 +43,7 @@ export function TeamName({
             <Text data-testid={testId} size="inherit" truncate variant="strong" weight="semibold">{name}</Text>
           )}
           {isMine ? <MineMarker /> : null}
-          {!isActive ? <Chip>Inactive</Chip> : null}
+          {!isActive ? <Chip>{displayString('page.teams.teamNameInactive')}</Chip> : null}
         </div>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import { buildLeagueTeamHomePath } from '@/features/leagues/league-routing';
 import type { TeamDirectoryRow } from './team-directory';
@@ -14,7 +15,7 @@ export function teamNameColumn<Row extends TeamDirectoryRow>(
   return {
     id: 'team',
     meta: { type: { kind: 'text' } },
-    header: 'Name',
+    header: displayString('page.teams.teamNameName'),
     accessorFn: (row) => row.team.name,
     cell: ({ row }) => (
       <TeamName

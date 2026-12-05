@@ -28,7 +28,7 @@ import { useCupProjectionQuery, useSeasonCupsQuery } from './use-cups-query';
 /** The year's cups as chips, one per cup, scrolling sideways when there are many. */
 function CupChips({ cups, leagueCode, selectedId, year }: { cups: CupDto[]; leagueCode: string; selectedId: string; year: number }) {
   return (
-    <nav aria-label="Sports league cups" className="flex gap-2 overflow-x-auto pb-1">
+    <nav aria-label={displayString('page.championships.pointsRaceSportsLeagueCups')} className="flex gap-2 overflow-x-auto pb-1">
       {cups.map((cup) => {
         const isSelected = cup.id === selectedId;
         return (
@@ -59,26 +59,26 @@ function CupStatTiles({ cup, isSeasonOver, mySquadId }: { cup: CupDto; isSeasonO
   return (
     <MetricGrid>
       <MetricTile
-        helperText={leaders.length ? `${formatCupPoints(leaderPoints, displayPreferences.locale)} pts` : undefined}
-        label={isCrowned ? (leaders.length > 1 ? 'Champions' : 'Champion') : isSeasonOver ? 'Finished 1st' : 'Leader'}
-        value={leaders.length ? leaders.map((row) => row.squadName).join(', ') : 'Nobody yet'}
+        helperText={leaders.length ? displayString('page.championships.cupPoints', { points: formatCupPoints(leaderPoints, displayPreferences.locale) }) : undefined}
+        label={isCrowned ? (leaders.length > 1 ? displayString('page.championships.championshipChampions') : displayString('page.championships.championshipChampion')) : isSeasonOver ? displayString('page.championships.pointsRaceFinished1st') : displayString('page.championships.pointsRaceLeader')}
+        value={leaders.length ? leaders.map((row) => row.squadName).join(', ') : displayString('page.championships.allYearsNobodyYet')}
       />
       {mine ? (
         <MetricTile
           helperText={!leaders.length
             ? undefined
-            : mine.position === 1 ? 'In the lead' : `${formatCupPoints(leaderPoints - mine.points, displayPreferences.locale)} behind`}
-          label="You"
+            : mine.position === 1 ? displayString('page.championships.pointsRaceInTheLead') : displayString('page.championships.raceBehind', { points: formatCupPoints(leaderPoints - mine.points, displayPreferences.locale) })}
+          label={displayString('page.championships.pointsRaceYou')}
           value={formatPlace(mine)}
         />
       ) : null}
       {isCrowned || isSeasonOver ? null : (
         <MetricTile
           helperText={next
-            ? next.status === ContestStatus.ACTIVE ? 'Live now' : `Starts ${formatDateDisplay(next.firstEventStartsAt, displayPreferences)}`
+            ? next.status === ContestStatus.ACTIVE ? displayString('page.championships.pointsRaceLiveNow') : displayString('page.championships.raceStarts', { when: formatDateDisplay(next.firstEventStartsAt, displayPreferences) })
             : undefined}
-          label="Next to count"
-          value={next?.name ?? 'Every contest is final'}
+          label={displayString('page.championships.pointsRaceNextToCount')}
+          value={next?.name ?? displayString('page.championships.raceEveryFinal')}
         />
       )}
     </MetricGrid>
@@ -96,7 +96,7 @@ export function PointsRaceOldLinkRedirect() {
   const isInPlan = hasPlanFeature(league, PlanFeature.CUP_STANDINGS);
   const cupsQuery = useSeasonCupsQuery(isInPlan ? leagueId : '', year);
   if (isInPlan && cupsQuery.isLoading) {
-    return <LoadingState body="Loading the points race..." />;
+    return <LoadingState body={displayString('page.championships.pointsRaceLoadingThePoints')} />;
   }
   const cup = cupOfOldLink(cupsQuery.data ?? [], sportLeagueId);
   if (!cup) {
@@ -135,10 +135,10 @@ export function PointsRacePage() {
     return <PlanLockedNotice feature={PlanFeature.CUP_STANDINGS} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />;
   }
   if (cupsQuery.isLoading) {
-    return <LoadingState body="Loading the points race..." />;
+    return <LoadingState body={displayString('page.championships.pointsRaceLoadingThePoints')} />;
   }
   if (cupsQuery.isError) {
-    return <ErrorState body="We couldn't load this year's cups." onRetry={() => void cupsQuery.refetch()} testId="points-race-error" />;
+    return <ErrorState body={displayString('page.championships.pointsRaceWeCouldnT')} onRetry={() => void cupsQuery.refetch()} testId="points-race-error" />;
   }
   // The chips offer the cups on show; a link straight to another cup still opens it.
   const allCups = cupsQuery.data ?? [];
@@ -148,7 +148,7 @@ export function PointsRacePage() {
     return firstCup
       ? <Navigate replace to={buildLeaguePointsRacePath(leagueCode, year, firstCup.id)} />
       : (
-        <SectionCard help={displayString('word.cupsHelp')} testId="points-race-empty" title="No cups yet">
+        <SectionCard help={displayString('word.cupsHelp')} testId="points-race-empty" title={displayString('page.championships.pointsRaceNoCupsYet')}>
           <SectionEmpty>{displayString('word.noCupsYet')}</SectionEmpty>
         </SectionCard>
       );
@@ -156,9 +156,9 @@ export function PointsRacePage() {
   if (!cup) {
     return (
       <SectionCard
-        footer={{ label: 'Trophy case', testId: 'points-race-trophy-case', to: buildLeagueTrophyCasePath(leagueCode, year) }}
+        footer={{ label: displayString('page.championships.historyTrophyCase'), testId: 'points-race-trophy-case', to: buildLeagueTrophyCasePath(leagueCode, year) }}
         testId="points-race-no-cup"
-        title="Cup not found"
+        title={displayString('page.championships.cupSquadCupNotFound')}
       >
         <SectionEmpty>{displayString('word.noSuchCup', { year })}</SectionEmpty>
       </SectionCard>
@@ -189,7 +189,7 @@ export function PointsRacePage() {
           : null}
         <CupStatTiles cup={cup} isSeasonOver={isSeasonOver} mySquadId={viewer.mySquadId} />
         {projectionQuery.isError ? (
-          <ErrorState body="We couldn't work out where teams would stand if the live contests ended now." onRetry={() => void projectionQuery.refetch()} size="inline" testId="cup-projection-error" />
+          <ErrorState body={displayString('page.championships.pointsRaceWeCouldnT2')} onRetry={() => void projectionQuery.refetch()} size="inline" testId="cup-projection-error" />
         ) : null}
         <CupStandingsGrid
           focusSquadId={viewer.mySquadId}
@@ -199,10 +199,10 @@ export function PointsRacePage() {
           squadPath={squadPath}
         />
       </SectionCard>
-      <SectionCard help="The top five, after each final contest." padded title="The race so far">
+      <SectionCard help={displayString('page.championships.pointsRaceTheTopFive')} padded title={displayString('page.championships.pointsRaceTheRaceSo')}>
         <CupRaceChart focusSquadId={viewer.mySquadId} series={buildRaceSeries(cup)} />
       </SectionCard>
-      <SectionCard title="Contests in this cup">
+      <SectionCard title={displayString('page.championships.pointsRaceContestsInThis')}>
         <CupContestList contests={cup.contests} leagueCode={leagueCode} />
       </SectionCard>
     </div>

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { ContestResultSummaryDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { SectionEmpty, SectionRows, StatusBadge, formatCupPoints, formatPlace, useDisplayPreferences } from '@/features/shared/ui';
@@ -60,5 +61,5 @@ function describeSquadFinish(finish: NonNullable<ContestResultSummaryDto['squadF
   if (shown === SquadFinishShown.PLACE) {
     return formatPlace({ position: finish.place, tied: finish.tied });
   }
-  return `${finish.displayPlace} · ${formatCupPoints(finish.points, locale)} pts`;
+  return displayString('page.championships.contestFinishPoints', { place: finish.displayPlace, points: formatCupPoints(finish.points, locale) });
 }

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
@@ -170,7 +171,7 @@ export function JoinTeamOwnerPage() {
   }
 
   const invitation = invitationQuery.data;
-  const title = invitation ? `Join ${invitation.team.name} in ${invitation.league.name}` : 'Join team';
+  const title = invitation ? displayString('page.teams.joinTeamIn', { team: invitation.team.name, league: invitation.league.name }) : displayString('page.teams.joinTeamJoinTeam');
   const invitationCard = invitation ? (
     <InvitationCard
       inviteCode={invitation.inviteCode}
@@ -180,10 +181,10 @@ export function JoinTeamOwnerPage() {
   ) : null;
   const invitationState = (
     <>
-      {invitationQuery.isLoading ? <LoadingState body="Loading invitation..." size="plain" testId="team-owner-invite-loading" /> : null}
+      {invitationQuery.isLoading ? <LoadingState body={displayString('page.teams.joinTeamLoadingInvitation')} size="plain" testId="team-owner-invite-loading" /> : null}
       {invitationQuery.isError ? (
         <ErrorState
-          body="We could not load this co-owner invitation."
+          body={displayString('page.teams.joinTeamWeCouldNot')}
           onRetry={() => void invitationQuery.refetch()}
           size="plain"
           testId="team-owner-invite-error"
@@ -203,7 +204,7 @@ export function JoinTeamOwnerPage() {
             to="/"
             variant="secondary"
           >
-            I already have an account
+            {displayString('page.teams.joinTeamIAlreadyHave')}
           </LinkButton>
         )}
         testId="team-owner-invite-signed-out"
@@ -215,15 +216,15 @@ export function JoinTeamOwnerPage() {
           {invitation ? (
             <SectionCard
               headingLevel={3}
-              help="Your account uses the email this invitation was sent to, so there is nothing to confirm. You'll land straight in the league."
+              help={displayString('page.teams.joinTeamYourAccountUses')}
               padded
               testId="team-invite-register"
-              title="Create your account"
+              title={displayString('page.teams.joinTeamCreateYourAccount')}
             >
               <SignUpForm
                 onRegistered={handleRegistered}
-                pendingLabel="Creating your account..."
-                submitLabel="Create account and join"
+                pendingLabel={displayString('page.teams.joinTeamCreatingYourAccount')}
+                submitLabel={displayString('page.teams.joinTeamCreateAccountAnd')}
                 mode={{ kind: 'teamInvite', inviteCode }}
               />
             </SectionCard>
@@ -242,7 +243,7 @@ export function JoinTeamOwnerPage() {
           onClick={() => acceptMutation.mutate()}
           type="button"
         >
-          {acceptMutation.isPending ? 'Joining...' : 'Join as co-owner'}
+          {acceptMutation.isPending ? displayString('page.teams.joinTeamJoining') : displayString('page.teams.joinTeamJoinAsCo')}
         </Button>
       ) : null}
       secondaryAction={invitation ? (
@@ -251,7 +252,7 @@ export function JoinTeamOwnerPage() {
           to={buildLeaguePath(invitation.league.leagueCode)}
           variant="secondary"
         >
-          Not now
+          {displayString('page.teams.joinTeamNotNow')}
         </LinkButton>
       ) : null}
       testId="team-owner-invite-page"
@@ -262,7 +263,7 @@ export function JoinTeamOwnerPage() {
         {invitationCard}
         {acceptMutation.isError ? (
           <Notice data-testid="team-owner-invite-accept-error" tone="danger">
-            {extractErrorMessage(acceptMutation.error, { fallback: 'We could not accept this co-owner invitation. Please try again.' })}
+            {extractErrorMessage(acceptMutation.error, { fallback: displayString('page.teams.joinTeamWeCouldNot2') })}
           </Notice>
         ) : null}
       </div>

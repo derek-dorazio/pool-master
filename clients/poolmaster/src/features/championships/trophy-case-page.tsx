@@ -37,13 +37,13 @@ function SeasonCups() {
   const cupsQuery = useSeasonCupsQuery(leagueId, year);
 
   if (cupsQuery.isLoading) {
-    return <LoadingState body="Loading cups..." />;
+    return <LoadingState body={displayString('page.championships.trophyCaseLoadingCups')} />;
   }
   if (cupsQuery.isError) {
-    return <ErrorState body="We couldn't load this year's cups." onRetry={() => void cupsQuery.refetch()} testId="trophy-case-error" />;
+    return <ErrorState body={displayString('page.championships.pointsRaceWeCouldnT')} onRetry={() => void cupsQuery.refetch()} testId="trophy-case-error" />;
   }
   const cups = cupsOnShow(cupsQuery.data ?? []);
-  const title = `${year} cups`;
+  const title = displayString('page.championships.trophyCaseYearCups', { year });
   if (!cups.length) {
     return (
       <SectionCard help={displayString('word.cupsHelp')} title={title}>

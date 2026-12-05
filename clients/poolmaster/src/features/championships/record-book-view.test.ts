@@ -1,17 +1,23 @@
+import { enumLabel } from '@poolmaster/shared/display-strings';
 import { RecordType } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
-import { RECORD_WORDING, describeRecordStand } from './record-book-view';
+import { describeHeldRecord, describeRecordStand } from './record-book-view';
+
+/** A record's value as the record book counts it, with no holdings to name. */
+function recordValue(type: RecordType, value: number): string {
+  return describeHeldRecord({ type, value, holdings: [] });
+}
 
 describe('record book wording', () => {
   it('counts a run as so many in a row, and a run of one as just one', () => {
-    expect(RECORD_WORDING[RecordType.LONGEST_PODIUM_RUN].value(3)).toBe('3 podiums in a row');
-    expect(RECORD_WORDING[RecordType.LONGEST_PODIUM_RUN].value(1)).toBe('1 podium');
-    expect(RECORD_WORDING[RecordType.BACK_TO_BACK_CHAMPIONS].value(2)).toBe('2 years in a row');
+    expect(recordValue(RecordType.LONGEST_PODIUM_RUN, 3)).toBe('3 podiums in a row');
+    expect(recordValue(RecordType.LONGEST_PODIUM_RUN, 1)).toBe('1 podium');
+    expect(recordValue(RecordType.BACK_TO_BACK_CHAMPIONS, 2)).toBe('2 years in a row');
   });
 
   it('names a repeat winner by its years in a row with the contest', () => {
-    expect(RECORD_WORDING[RecordType.REPEAT_WINNER].title).toBe('Most repeat wins');
-    expect(RECORD_WORDING[RecordType.REPEAT_WINNER].value(3)).toBe('3 years in a row');
+    expect(enumLabel('RecordType', RecordType.REPEAT_WINNER)).toBe('Most repeat wins');
+    expect(recordValue(RecordType.REPEAT_WINNER, 3)).toBe('3 years in a row');
     expect(describeRecordStand(RecordType.REPEAT_WINNER, {
       value: 3,
       holders: [{
@@ -24,8 +30,8 @@ describe('record book wording', () => {
   });
 
   it('counts wins, championships and entries in the singular for one', () => {
-    expect(RECORD_WORDING[RecordType.MOST_WINS_ALL_TIME].value(1)).toBe('1 win');
-    expect(RECORD_WORDING[RecordType.MOST_CHAMPIONSHIPS].value(2)).toBe('2 championships');
-    expect(RECORD_WORDING[RecordType.BIGGEST_FIELD_WON].value(1)).toBe('1 entry');
+    expect(recordValue(RecordType.MOST_WINS_ALL_TIME, 1)).toBe('1 win');
+    expect(recordValue(RecordType.MOST_CHAMPIONSHIPS, 2)).toBe('2 championships');
+    expect(recordValue(RecordType.BIGGEST_FIELD_WON, 1)).toBe('1 entry');
   });
 });

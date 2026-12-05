@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect } from 'react';
 import { useParams } from 'react-router';
 import { buildLeagueTeamEditPath, buildLeagueTeamsPath } from '@/features/leagues/league-routing';
@@ -20,7 +21,7 @@ import { CreateTeamForm } from './create-team-form';
 import { PastContestsSection } from './past-contests-section';
 import { YourEntriesSection } from './your-entries-section';
 import { TeamAvatar } from './team-avatar';
-import { TEAM_PAGE_FALLBACK_ERROR } from './my-team-shared';
+import { teamPageFallbackError } from './my-team-shared';
 import { formatOwnerCount } from './team-directory';
 import { TeamOwnersSection } from './team-owners-section';
 import { useLeagueSquadQuery } from './use-league-squad-query';
@@ -67,10 +68,10 @@ export function MyTeamPage() {
     return (
       <PendingPage spacing={8} testId="my-team-pending">
         <ErrorState
-          body={extractErrorMessage(myTeamQuery.error, { fallback: TEAM_PAGE_FALLBACK_ERROR })}
+          body={extractErrorMessage(myTeamQuery.error, { fallback: teamPageFallbackError() })}
           onRetry={() => void myTeamQuery.refetch()}
           testId="my-team-error"
-          title="This page is unavailable"
+          title={displayString('page.teams.myTeamThisPageIs')}
         />
       </PendingPage>
     );
@@ -83,17 +84,17 @@ export function MyTeamPage() {
       <section className="space-y-6" data-testid="my-team-page">
         {viewer.isMember && isInactiveLeague ? (
           <Notice data-testid="my-team-league-inactive" tone="warning">
-            This league is inactive, so you can&apos;t create a team in it.
+            {displayString('page.teams.myTeamThisLeagueIs')}
           </Notice>
         ) : null}
         {viewer.isMember ? (
           <CreateTeamForm isInactiveLeague={isInactiveLeague} leagueCode={leagueCode} leagueId={leagueId} />
         ) : (
           <EmptyState
-            action={<LinkButton to={buildLeagueTeamsPath(leagueCode)} variant="secondary">See every member</LinkButton>}
-            body="Only league members have a team here."
+            action={<LinkButton to={buildLeagueTeamsPath(leagueCode)} variant="secondary">{displayString('page.teams.myTeamSeeEveryMember')}</LinkButton>}
+            body={displayString('page.teams.myTeamOnlyLeagueMembers')}
             testId="my-team-none"
-            title="You aren't playing in this league"
+            title={displayString('page.teams.myTeamYouArenT')}
           />
         )}
       </section>
@@ -111,18 +112,18 @@ export function MyTeamPage() {
             to={buildLeagueTeamEditPath(leagueCode)}
             variant="secondary"
           >
-            Edit team
+            {displayString('page.teams.myTeamEditTeam')}
           </LinkButton>
         )}
-        avatar={<TeamAvatar iconKey={myTeam.iconKey} label={`${myTeam.name} icon`} size="md" />}
-        meta={`Your team in ${league.name} · ${formatOwnerCount(myTeam)}`}
+        avatar={<TeamAvatar iconKey={myTeam.iconKey} label={displayString('page.teams.teamIcon', { team: myTeam.name })} size="md" />}
+        meta={displayString('page.teams.myTeamIn', { league: league.name, owners: formatOwnerCount(myTeam) })}
         testId="my-team-identity"
         title={myTeam.name}
       />
 
       {isInactiveLeague ? (
         <Notice data-testid="my-team-league-inactive" tone="warning">
-          This league is inactive, so this page is read-only.
+          {displayString('page.teams.manageTeamThisLeagueIs')}
         </Notice>
       ) : null}
 

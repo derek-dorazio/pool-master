@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { PlanFeature } from '@poolmaster/shared/domain';
 import { useEffect, useMemo } from 'react';
 import { Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router';
@@ -31,10 +32,10 @@ export function ChampionshipsRedirect() {
   const { league } = useLeagueContext(leagueCode);
   const calendarQuery = useChampionshipCalendarQuery(league?.id ?? '');
   if (calendarQuery.isError) {
-    return <ErrorState body="We couldn't load the league's championship years." onRetry={() => void calendarQuery.refetch()} testId="championships-calendar-error" />;
+    return <ErrorState body={displayString('page.championships.championshipsLayoutWeCouldnT')} onRetry={() => void calendarQuery.refetch()} testId="championships-calendar-error" />;
   }
   if (!calendarQuery.data) {
-    return <LoadingState body="Loading championships..." />;
+    return <LoadingState body={displayString('page.championships.championshipsLayoutLoadingChampionships')} />;
   }
   const { currentYear } = calendarQuery.data;
   return <Navigate replace to={currentYear === null ? buildLeagueHistoryPath(leagueCode) : buildLeagueChampionshipsPath(leagueCode, currentYear)} />;
@@ -74,7 +75,7 @@ export function ChampionshipsLayout() {
     }
   }, [leagueCode, leagueQuery.error, leagueQuery.isError, logger]);
 
-  const leagueContext = useLeagueContextGuard(leagueQuery, { loadingBody: 'Loading championships...' });
+  const leagueContext = useLeagueContextGuard(leagueQuery, { loadingBody: displayString('page.championships.championshipsLayoutLoadingChampionships') });
   if (year === null) {
     return <Navigate replace to={buildLeagueChampionshipsPath(leagueCode)} />;
   }
@@ -82,11 +83,11 @@ export function ChampionshipsLayout() {
     return leagueContext.element;
   }
   if (calendarQuery.isError) {
-    return <ErrorState body="We couldn't load the league's championship years." onRetry={() => void calendarQuery.refetch()} testId="championships-calendar-error" />;
+    return <ErrorState body={displayString('page.championships.championshipsLayoutWeCouldnT')} onRetry={() => void calendarQuery.refetch()} testId="championships-calendar-error" />;
   }
   // Whether the year is closed decides its title and its lock, so the page waits for the calendar.
   if (!calendarQuery.data) {
-    return <LoadingState body="Loading championships..." />;
+    return <LoadingState body={displayString('page.championships.championshipsLayoutLoadingChampionships')} />;
   }
   const calendar = calendarQuery.data;
   const isClosed = isChampionshipYearClosed(calendar, year);

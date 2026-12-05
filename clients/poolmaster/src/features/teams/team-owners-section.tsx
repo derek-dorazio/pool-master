@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import type { SquadDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { Notice, SectionCard } from '@/features/shared/ui';
@@ -37,15 +38,14 @@ export function TeamOwnersSection({
   const teamOwnerInvitations = (invitationsQuery.data ?? []).filter((invitation) => invitation.squadId === team.id);
 
   return (
-    <SectionCard bare testId={testId} title="Owners">
+    <SectionCard bare testId={testId} title={displayString('page.teams.teamOwnersOwners')}>
       {invitationsQuery.isError ? (
         <Notice
           data-testid={`${testId}-invitations-error`}
-          title="Owner invitations are temporarily unavailable"
+          title={displayString('page.teams.teamOwnersOwnerInvitationsAre')}
           tone="warning"
         >
-          Active owners are still shown below, but pending owner invitations for {team.name}
-          could not be loaded right now.
+          {displayString('page.teams.ownersInvitesUnavailable', { team: team.name })}
         </Notice>
       ) : null}
       <MyTeamOwnersPanel

@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { PointsProfileKind, PlanFeature } from '@poolmaster/shared/domain';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
@@ -81,7 +82,7 @@ function ChampionshipSettingsLoader({ league }: { league: LeagueDto }) {
   const currentYear = useChampionshipCalendarQuery(league.id).data?.currentYear ?? null;
   const profilesQuery = useChampionshipProfilesQuery(league.id, currentYear);
   return (
-    <QueryState error="We could not load the championship settings." loading="Loading the championship settings..." query={profilesQuery} testId="edit-championships">
+    <QueryState error={displayString('page.championships.championshipSettingsWeCouldNot')} loading={displayString('page.championships.championshipSettingsLoadingTheChampionship')} query={profilesQuery} testId="edit-championships">
       {(profiles) => (
         // Keyed by the league so a background refetch never overwrites the draft
         // (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
@@ -94,7 +95,7 @@ function ChampionshipSettingsLoader({ league }: { league: LeagueDto }) {
 /** What the first places earn on the points chosen, so the commissioner sees what it pays. */
 function PointsPreview({ places }: { places: readonly { place: number; points: number }[] | null }) {
   if (places === null) {
-    return <Text as="p" data-testid="championship-points-preview-empty" variant="meta">Enter the custom points to see what each place earns.</Text>;
+    return <Text as="p" data-testid="championship-points-preview-empty" variant="meta">{displayString('page.championships.championshipSettingsEnterTheCustom')}</Text>;
   }
   return (
     <div className="space-y-2" data-testid="championship-points-preview">
@@ -167,19 +168,21 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
   return (
     <FormPage
       cancelTo={settingsPath}
-      {...formPageSave(form, saveMutation, 'We could not save the championship settings.')}
-      pendingLabel="Saving..."
-      submitLabel="Save settings"
+      {...formPageSave(form, saveMutation, displayString('page.championships.championshipSettingsWeCouldNot2'))}
+      pendingLabel={displayString('page.championships.championshipSettingsSaving')}
+      submitLabel={displayString('page.championships.championshipSettingsSaveSettings')}
       submitTestId="edit-championships-save"
       testId="edit-championships-page"
-      title="Edit championships"
+      title={displayString('page.championships.championshipSettingsEditChampionships')}
     >
       <FormSection
-        help={`The championship every contest counts toward. Members see it with the year in front${cupName && currentYear !== null ? `: ${currentYear} ${cupName}` : ''}.`}
+        help={cupName && currentYear !== null
+          ? displayString('page.championships.settingsNameHelpExample', { year: currentYear, cup: cupName })
+          : displayString('page.championships.settingsNameHelp')}
         testId="edit-championships-name-section"
-        title="Name"
+        title={displayString('page.championships.championshipSettingsName')}
       >
-        <FormField error={form.formState.errors.cupName?.message} id="edit-championships-name" label="Championship name">
+        <FormField error={form.formState.errors.cupName?.message} id="edit-championships-name" label={displayString('page.championships.championshipSettingsChampionshipName')}>
           <Input
             data-testid="edit-championships-name"
             disabled={saveMutation.isPending}
@@ -191,11 +194,13 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
       </FormSection>
 
       <FormSection
-        help={`What each finishing place earns in the championship and in every sports league cup. ${chosenProfile?.kind === PointsProfileKind.FIELD_BEATEN ? `The preview is a contest of ${String(profiles.previewEntryCount)} entries. ` : ''}Every contest counts the same. Squads tied on a place share its points.`}
+        help={chosenProfile?.kind === PointsProfileKind.FIELD_BEATEN
+          ? displayString('page.championships.settingsPointsHelpPreview', { n: profiles.previewEntryCount })
+          : displayString('page.championships.settingsPointsHelp')}
         testId="edit-championships-points-section"
-        title="Points"
+        title={displayString('page.championships.championshipSettingsPoints')}
       >
-        <div aria-label="Points" className="grid gap-2" role="radiogroup">
+        <div aria-label={displayString('page.championships.championshipSettingsPoints')} className="grid gap-2" role="radiogroup">
           {platformProfiles.map((profile) => {
             const words = pointsProfileWords(profile);
             return (
@@ -216,7 +221,7 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
             onSelect={() => form.setValue('pointsChoice', CUSTOM_CHOICE, { shouldDirty: true })}
             testId="edit-championships-points-custom"
           >
-            <ChoiceCardText description="Your own points for each place. Places past your list score nothing." label="Custom" />
+            <ChoiceCardText description={displayString('page.championships.championshipSettingsYourOwnPoints')} label={displayString('page.championships.championshipSettingsCustom')} />
           </ChoiceCard>
         </div>
 
@@ -224,7 +229,7 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
           <FormField
             error={form.formState.errors.customPoints?.message}
             id="edit-championships-custom-points"
-            label="Custom points"
+            label={displayString('page.championships.championshipSettingsCustomPoints')}
           >
             <Input
               data-testid="edit-championships-custom-points"
@@ -239,17 +244,19 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
         ) : null}
 
         <div className="space-y-2">
-          <Text as="div" variant="strong">What each place earns</Text>
+          <Text as="div" variant="strong">{displayString('page.championships.championshipSettingsWhatEachPlace')}</Text>
           <PointsPreview places={previewPlaces} />
         </div>
       </FormSection>
 
       <FormSection
-        help={`Which contests count toward the championship${currentYear === null ? '' : ` in ${String(currentYear)}`}. Medals, records and the Hall of Lame count every contest either way.`}
+        help={currentYear === null
+          ? displayString('page.championships.settingsCountedHelp')
+          : displayString('page.championships.settingsCountedHelpYear', { year: currentYear })}
         testId="edit-championships-counting-section"
-        title="Contests counted"
+        title={displayString('page.championships.championshipSettingsContestsCounted')}
       >
-        <div aria-label="Contests counted" className="grid gap-2" role="radiogroup">
+        <div aria-label={displayString('page.championships.championshipSettingsContestsCounted')} className="grid gap-2" role="radiogroup">
           {profiles.championshipProfiles.map((profile) => {
             const words = championshipProfileWords(profile);
             return (
@@ -261,7 +268,7 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
                 testId={`edit-championships-counting-${profile.code}`}
               >
                 <ChoiceCardText
-                  description={`${words.description ?? ''} ${String(profile.countedContestCount)} of ${String(profiles.finalContestCount)} final contests so far.`.trim()}
+                  description={`${words.description ?? ''} ${displayString('page.championships.settingsCountedSoFar', { counted: profile.countedContestCount, final: profiles.finalContestCount })}`.trim()}
                   label={words.name}
                 />
               </ChoiceCard>
@@ -270,21 +277,20 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
         </div>
         {chosenCounting !== null && chosenCounting.countedContestCount === 0 && profiles.finalContestCount > 0 ? (
           <Notice data-testid="championship-counting-none-note" tone="warning">
-            This choice counts none of this year&apos;s final contests, so every team would be on 0 points.
+            {displayString('page.championships.championshipSettingsThisChoiceCounts')}
           </Notice>
         ) : null}
       </FormSection>
 
       <Notice data-testid="championship-points-change-note">
-        A change rescores open cups and this year&apos;s championship at once, every contest in them
-        included. Crowned cups and years already over keep the points and contests they were decided on.
+        {displayString('page.championships.championshipSettingsAChangeRescores')}
       </Notice>
 
       {hasPlanFeature(league, PlanFeature.RECORD_BOOK) ? (
         <FormSection
-          help="The record book's lighter side: most 2nd places, most 4th places, most last places and the longest run without a win. Turn it off to hide it for everyone in the league."
+          help={displayString('page.championships.championshipSettingsTheRecordBook')}
           testId="edit-championships-record-book-section"
-          title="Record book"
+          title={displayString('page.championships.championshipSettingsRecordBook')}
         >
           <label className="flex items-center gap-3">
             <Checkbox
@@ -293,7 +299,7 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
               disabled={saveMutation.isPending}
               onChange={(event) => form.setValue('hallOfLameVisible', event.target.checked, { shouldDirty: true })}
             />
-            <Text variant="strong">Show the Hall of Lame</Text>
+            <Text variant="strong">{displayString('page.championships.championshipSettingsShowTheHall')}</Text>
           </label>
         </FormSection>
       ) : null}

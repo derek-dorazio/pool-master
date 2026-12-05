@@ -2,7 +2,7 @@ import { useCallback } from 'react';
 import { useSearchParams } from 'react-router';
 import { Trophy } from 'lucide-react';
 import { PlanFeature } from '@poolmaster/shared/domain';
-import { enumLabel } from '@poolmaster/shared/display-strings';
+import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
 import { Button, ErrorState, Eyebrow, Icon, LoadingState, MetricGrid, MetricTile, SectionCard, SectionNote, useDisplayPreferences } from '@/features/shared/ui';
@@ -47,10 +47,10 @@ export function ChampionshipPage() {
     return <PlanLockedNotice feature={PlanFeature.CHAMPIONSHIP} isCommissioner={viewer.isCommissioner} leagueCode={leagueCode} />;
   }
   if (championshipQuery.isLoading) {
-    return <LoadingState body="Loading the championship..." />;
+    return <LoadingState body={displayString('page.championships.championshipLoadingTheChampionship')} />;
   }
   if (championshipQuery.isError || !championshipQuery.data) {
-    return <ErrorState body="We couldn't load this year's championship." onRetry={() => void championshipQuery.refetch()} testId="championship-error" />;
+    return <ErrorState body={displayString('page.championships.championshipWeCouldnT')} onRetry={() => void championshipQuery.refetch()} testId="championship-error" />;
   }
   const championship = championshipQuery.data;
   const filteredSquadName = championship.standings.find((row) => row.squadId === filter?.squadId)?.squadName ?? '';
@@ -69,7 +69,7 @@ export function ChampionshipPage() {
           {championship.isOver ? <Icon icon={Trophy} size={56} tone="primary" /> : null}
           {championship.isOver && podium.length ? (
             <Eyebrow tone="muted">
-              {(podium[0]?.squads.length ?? 0) > 1 ? 'Champions' : 'Champion'}
+              {(podium[0]?.squads.length ?? 0) > 1 ? displayString('page.championships.championshipChampions') : displayString('page.championships.championshipChampion')}
             </Eyebrow>
           ) : null}
           <SectionNote testId="championship-standing" tone="default">{describeChampionshipStanding(championship, locale)}</SectionNote>
@@ -86,7 +86,7 @@ export function ChampionshipPage() {
         {championship.tiles.map((tile) => (
           <div data-testid={`championship-tile-${tile.tile}`} key={tile.tile}>
             <MetricTile
-              helperText={tile.squads.length ? joinNames(tile.squads.map((squad) => squad.squadName)) : 'Nobody yet'}
+              helperText={tile.squads.length ? joinNames(tile.squads.map((squad) => squad.squadName)) : displayString('page.championships.allYearsNobodyYet')}
               label={enumLabel('ChampionshipTile', tile.tile)}
               value={tile.count}
             />
@@ -98,16 +98,16 @@ export function ChampionshipPage() {
         help={league ? (
           <>
             {championship.isOver
-              ? 'This year is over, so it keeps the points and contests it was decided on.'
-              : `Points: ${profileNames.points ?? '…'}. Contests counted: ${profileNames.championship ?? '…'}.`}
-            {' '}Every contest counts the same.
+              ? displayString('page.championships.championshipThisYearIs')
+              : displayString('page.championships.championshipProfiles', { points: profileNames.points ?? '…', counted: profileNames.championship ?? '…' })}
+            {' '}{displayString('page.championships.championshipEveryCountsSame')}
           </>
         ) : undefined}
         padded
-        title={`Finishes in ${year}`}
+        title={displayString('page.championships.championshipFinishesIn', { year })}
         trailing={(
           <span data-testid="championship-progress">
-            {championship.contestsCounted} {championship.contestsCounted === 1 ? 'contest' : 'contests'} final
+            {displayString('page.championships.championshipFinal', { count: championship.contestsCounted })}
           </span>
         )}
       >
@@ -115,23 +115,23 @@ export function ChampionshipPage() {
       </SectionCard>
 
       <SectionCard
-        help={filter ? undefined : 'Tap a count in the table to see its contests.'}
+        help={filter ? undefined : displayString('page.championships.championshipTapACount')}
         title={describeContestResultFilter(filter, filteredSquadName, year)}
         titleTestId="championship-contests-heading"
         trailing={filter ? (
           <Button data-testid="championship-contests-clear" onClick={() => chooseFilter(null)} size="sm" type="button" variant="subtle">
-            Show every contest
+            {displayString('page.championships.yearShowEveryContest')}
           </Button>
         ) : null}
       >
         {contestsQuery.isError ? (
-          <ErrorState body="We couldn't load this year's contests." onRetry={() => void contestsQuery.refetch()} size="inline" testId="championship-contests-error" />
+          <ErrorState body={displayString('page.championships.championshipWeCouldnT2')} onRetry={() => void contestsQuery.refetch()} size="inline" testId="championship-contests-error" />
         ) : !contestsQuery.data ? (
-          <LoadingState rows={3} body="Loading the year's contests..." size="inline" />
+          <LoadingState rows={3} body={displayString('page.championships.championshipLoadingTheYear')} size="inline" />
         ) : (
           <ChampionshipContestList
             contests={contestsQuery.data}
-            emptyBody={`No contest went final in ${year}.`}
+            emptyBody={displayString('page.championships.championshipNoneFinal', { year })}
             leagueCode={leagueCode}
           />
         )}

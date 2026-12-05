@@ -1,3 +1,4 @@
+import { displayString } from '@poolmaster/shared/display-strings';
 import { cn, formatCupPoints, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { joinNames } from './cup-view';
 import type { PodiumStep } from './championship-view';
@@ -20,7 +21,7 @@ export function Podium({ focusSquadId, steps, testId }: { focusSquadId: string |
   const { locale } = useDisplayPreferences();
   const byPlace = new Map(steps.map((step) => [step.place, step]));
   return (
-    <ol aria-label="Podium" className="grid grid-cols-3 items-end gap-2" data-testid={testId}>
+    <ol aria-label={displayString('page.championships.podiumPodium')} className="grid grid-cols-3 items-end gap-2" data-testid={testId}>
       {STANDING_ORDER.map((place) => {
         const step = byPlace.get(place);
         if (!step) {
@@ -32,7 +33,7 @@ export function Podium({ focusSquadId, steps, testId }: { focusSquadId: string |
             <Text variant="strong" weight={isFocus ? 'bold' : 'semibold'}>
               {joinNames(step.squads.map((squad) => squad.squadName))}
             </Text>
-            <Text variant="caption">{formatCupPoints(step.squads[0]?.points ?? 0, locale)} pts</Text>
+            <Text variant="caption">{displayString('page.championships.cupPoints', { points: formatCupPoints(step.squads[0]?.points ?? 0, locale) })}</Text>
             <span className={cn('flex w-full items-center justify-center rounded-t-lg', STEP_CLASS[place])} data-testid={`${testId}-${place}-step`}>
               <Text variant="numeral">{place}</Text>
             </span>
