@@ -110,7 +110,7 @@ describe('TeamOwnerActionMenu by viewer role', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Remove as commissioner' }));
 
     expect(await dialog.findByText(
-      'Appoint another commissioner before the last commissioner leaves or steps down.',
+      'Make someone else a commissioner first: a league always needs at least one.',
     )).toBeInTheDocument();
     expect(dialog.getByRole('button', { name: 'Remove as commissioner' })).toBeEnabled();
   });
@@ -124,13 +124,13 @@ describe('TeamOwnerActionMenu by viewer role', () => {
     await chooseAction('Remove as commissioner');
     const dialog = within(screen.getByRole('dialog', { name: 'Remove as commissioner' }));
     fireEvent.click(dialog.getByRole('button', { name: 'Remove as commissioner' }));
-    await dialog.findByText('Appoint another commissioner before the last commissioner leaves or steps down.');
+    await dialog.findByText('Make someone else a commissioner first: a league always needs at least one.');
     fireEvent.click(dialog.getByRole('button', { name: 'Close Remove as commissioner' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
 
     await chooseAction('Remove as commissioner');
     const reopened = within(screen.getByRole('dialog', { name: 'Remove as commissioner' }));
-    expect(reopened.queryByText('Appoint another commissioner before the last commissioner leaves or steps down.')).not.toBeInTheDocument();
+    expect(reopened.queryByText('Make someone else a commissioner first: a league always needs at least one.')).not.toBeInTheDocument();
   });
 
   it('removes an owner from a squad that has another owner, warning it also removes them from the league', async () => {

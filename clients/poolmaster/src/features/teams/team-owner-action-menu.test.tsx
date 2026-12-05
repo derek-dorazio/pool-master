@@ -132,7 +132,7 @@ describe('TeamOwnerActionMenu', () => {
     await openAction('demote');
     fireEvent.click(await screen.findByTestId('team-home-owner-actions-confirm-demote-team-1-user-2'));
 
-    expect(await screen.findByText('Appoint another commissioner before the last commissioner leaves or steps down.')).toBeInTheDocument();
+    expect(await screen.findByText('Make someone else a commissioner first: a league always needs at least one.')).toBeInTheDocument();
     expect(changeMemberRoleMock).toHaveBeenCalledWith({
       path: { id: 'league-1', uid: 'user-2' },
       body: { role: 'MEMBER' },
