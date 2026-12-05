@@ -264,6 +264,19 @@ describe('RootAdminProfilesPage', () => {
     expect(await screen.findByTestId(`root-admin-championship-profile-${CUP_CONTESTS_ID}`)).toBeInTheDocument();
   });
 
+  it('shows a points profile with no seeded words by its code with its line not written yet, in the grid and its view', async () => {
+    seed();
+    mocks.listPlatformPointsProfiles.mockResolvedValue({ data: { platformPointsProfiles: [{ ...STANDARD_POINTS, code: 'UNNAMED_TABLE' }] } });
+    renderPage();
+
+    const row = await screen.findByTestId(`root-admin-points-profile-${STANDARD_POINTS_ID}`);
+    expect(within(row).getAllByText('UNNAMED_TABLE')).toHaveLength(2);
+    expect(within(row).getByText('Not written yet.')).toBeInTheDocument();
+
+    await userEvent.click(row);
+    expect(within(await screen.findByTestId('root-admin-points-profile-dialog')).getByText('Not written yet.')).toBeInTheDocument();
+  });
+
   it('shows a championship profile with no seeded words by its code with its line not written yet', async () => {
     seed();
     mocks.listPlatformChampionshipProfiles.mockResolvedValue({ data: { platformChampionshipProfiles: [{ id: CUP_CONTESTS_ID, code: 'UNNAMED_COUNTING', counting: 'ALL_FINISHES' }] } });
