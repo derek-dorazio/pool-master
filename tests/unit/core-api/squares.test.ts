@@ -9,7 +9,9 @@
  */
 import { expect, jest } from '@jest/globals';
 import {
+  BackgroundJobStatus,
   BackgroundJobType,
+  JobErrorType,
   ContestEntryStatus,
   ContestStatus,
   LeagueRole,
@@ -31,11 +33,13 @@ import {
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
 import type { DrawnSquares } from '../../../packages/core-api/src/modules/notifications';
-import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
-import { inMemoryBackgroundJobs, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
+import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+import { fakeLogger } from '../../support/fake-logger';
 import type { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
 import { SquaresService, type SquaresActor } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { SquaresAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/squares-auto-draw-scheduler';
+import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
 import { homeAwayOf, withHomeAway, type HomeAwayFields, squaresGameOf } from '../../support/match-sides';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
@@ -501,6 +505,24 @@ describe('SquaresService drawing the numbers', () => {
   });
 });
 
+/**
+ * The automatic draw as the app runs it (#1773): the sweep queues a DRAW_SQUARES_BOARD job per due
+ * board, and a runner draws each through the service. The sweep reads the board's time from `now`;
+ * the jobs are due at once by the real clock.
+ */
+function autoDraws(context: ReturnType<typeof setup>, now: () => Date, service: Pick<SquaresService, 'drawWhenDue'> = context.service) {
+  const jobRows = inMemoryBackgroundJobs();
+  const scheduler = new SquaresAutoDrawScheduler({
+    squares: context.repos.squares,
+    jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
+    jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
+    now,
+  });
+  const runner = new BackgroundJobRunner({ jobs: jobRows, handlers: jobHandlers({ DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(service) }), logger: fakeLogger() });
+  const drawJobs = () => jobRows.rows.filter((row) => row.type === BackgroundJobType.DRAW_SQUARES_BOARD);
+  return { scheduler, jobRows, drawJobs, runJobs: () => runner.drain() };
+}
+
 describe('SquaresService drawing the numbers automatically', () => {
   /** Fills every box but the last one (row 9, column 9) for Alice. */
   const fillAllButLast = (context: ReturnType<typeof setup>) => {
@@ -539,13 +561,9 @@ describe('SquaresService drawing the numbers automatically', () => {
     expect(context.receipts).toEqual([]);
 
     failing.mockImplementation(recordDraw);
-    const scheduler = new SquaresAutoDrawScheduler({
-      squares: context.repos.squares,
-      service: context.service,
-      jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
-      now: () => later(KICKOFF, -24),
-    });
-    await scheduler.runSweep();
+    const draws = autoDraws(context, () => later(KICKOFF, -24));
+    await draws.scheduler.runSweep();
+    await draws.runJobs();
 
     expect(context.squares.draws.get(context.contest.id)).toMatchObject({ drawnByUserId: null });
     expect(context.receipts).toHaveLength(1);
@@ -685,7 +703,7 @@ describe('SquaresAutoDrawScheduler', () => {
     return contest;
   };
 
-  it('draws every board due within five minutes of kickoff, leaves later boards undrawn, and goes on past a board that fails', async () => {
+  it('queues one draw job per board due within five minutes of kickoff, and a board whose draw throws holds up none of the others', async () => {
     const context = setup();
     const failing = addSquaresContest(context, KICKOFF, 2);
     const notDue = addSquaresContest(context, later(KICKOFF, 3), 3);
@@ -696,33 +714,82 @@ describe('SquaresAutoDrawScheduler', () => {
       if (write.contestId === failing.id) throw new Error('database went away');
       return recordDraw(write);
     });
-    const scheduler = new SquaresAutoDrawScheduler({
-      squares: context.repos.squares,
-      service: context.service,
-      jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
-      now: () => now,
-    });
+    const draws = autoDraws(context, () => now);
 
-    await scheduler.runSweep();
+    await draws.scheduler.runSweep();
+    expect(new Set(draws.drawJobs().map((job) => (job.payload as { contestId: string }).contestId))).toEqual(new Set([context.contest.id, failing.id]));
+    expect(draws.drawJobs()).toHaveLength(2);
+    expect(context.squares.draws.size).toBe(0);
+    await draws.runJobs();
 
     expect(context.squares.draws.has(context.contest.id)).toBe(true);
     expect(context.squares.draws.has(failing.id)).toBe(false);
     expect(context.squares.draws.has(notDue.id)).toBe(false);
     expect(context.receipts.map((drawn) => drawn.board.contest.id)).toEqual([context.contest.id]);
+    const byContest = new Map(draws.drawJobs().map((job) => [(job.payload as { contestId: string }).contestId, job]));
+    expect(byContest.get(context.contest.id)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, changedCount: 1 });
+    // The sweep is the retry: the throwing board's job fails for good, with no runner retry.
+    expect(byContest.get(failing.id)).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, lastError: 'The squares draw failed: database went away' });
   });
 
-  it('draws nothing when no board is due', async () => {
+  it('queues no second job for a board whose job has not run yet, and a fresh one for a board still due after its job failed', async () => {
     const context = setup();
-    const scheduler = new SquaresAutoDrawScheduler({
-      squares: context.repos.squares,
-      service: context.service,
-      jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
-      now: () => later(KICKOFF, -1),
+    context.setNow(KICKOFF);
+    let fails = true;
+    const draws = autoDraws(context, () => KICKOFF, {
+      drawWhenDue: (contestId) => (fails ? Promise.reject(new Error('database went away')) : context.service.drawWhenDue(contestId)),
     });
 
-    await scheduler.runSweep();
+    await draws.scheduler.runSweep();
+    await draws.scheduler.runSweep();
+    expect(draws.drawJobs()).toHaveLength(1);
 
-    expect(context.squares.draws.has(context.contest.id)).toBe(false);
+    await draws.runJobs();
+    await draws.scheduler.runSweep();
+    expect(draws.drawJobs().map((job) => job.status)).toEqual([BackgroundJobStatus.FAILED, BackgroundJobStatus.QUEUED]);
+    fails = false;
+    await draws.runJobs();
+    expect(context.squares.draws.has(context.contest.id)).toBe(true);
+    expect(context.receipts).toHaveLength(1);
+  });
+
+  it('leaves no job row for a board drawn by hand between the sweep and its job, and sends no second receipt', async () => {
+    const context = setup();
+    context.setNow(KICKOFF);
+    const draws = autoDraws(context, () => KICKOFF);
+
+    await draws.scheduler.runSweep();
+    await context.service.draw(context.contest.id, context.actor('Carol'));
+    await draws.runJobs();
+
+    expect(draws.drawJobs()).toEqual([]);
+    expect(context.receipts).toHaveLength(1);
+  });
+
+  it('queues nothing when no board is due, and none for a board whose first quarter is scored with no numbers drawn', async () => {
+    const context = setup();
+    const draws = autoDraws(context, () => later(KICKOFF, -1));
+    await draws.scheduler.runSweep();
+    expect(draws.drawJobs()).toEqual([]);
+
+    const scored = setup({ status: ContestStatus.ACTIVE });
+    scored.setNow(later(KICKOFF, 0.5));
+    scored.updateGame({ status: MatchStatus.IN_PROGRESS, periodScores: [period(1, 7, 0)] });
+    const scoredDraws = autoDraws(scored, () => later(KICKOFF, 0.5));
+    await scoredDraws.scheduler.runSweep();
+    expect(scoredDraws.drawJobs()).toEqual([]);
+  });
+
+  it('keeps a held-back row for a board whose draw closed between the sweep and its job', async () => {
+    const context = setup({ status: ContestStatus.ACTIVE });
+    context.setNow(KICKOFF);
+    const draws = autoDraws(context, () => KICKOFF);
+
+    await draws.scheduler.runSweep();
+    context.updateGame({ status: MatchStatus.IN_PROGRESS, periodScores: [period(1, 7, 0)] });
+    await draws.runJobs();
+
+    expect(draws.drawJobs()).toEqual([expect.objectContaining({ status: BackgroundJobStatus.SUCCEEDED, changedCount: 0, errorType: JobErrorType.CHECK_FAILED, result: { outcome: 'closed' } })]);
   });
 
   it('sweeps on its timer once started, by the clock\'s time, and stops sweeping once stopped', async () => {
@@ -731,16 +798,17 @@ describe('SquaresAutoDrawScheduler', () => {
       const context = setup();
       context.setNow(KICKOFF);
       const reads = jest.spyOn(context.repos.squares, 'findDueForAutoDraw');
+      const jobRows = inMemoryBackgroundJobs();
       const scheduler = new SquaresAutoDrawScheduler({
         squares: context.repos.squares,
-        service: context.service,
+        jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
         jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
       });
 
       scheduler.start();
       await jest.advanceTimersByTimeAsync(60 * 1000);
       expect(reads).toHaveBeenCalledWith(new Date(KICKOFF.getTime() + 5 * 60 * 1000 + 37 * 1000));
-      expect(context.squares.draws.has(context.contest.id)).toBe(true);
+      expect(jobRows.rows.map((row) => row.payload)).toEqual([{ contestId: context.contest.id }]);
 
       scheduler.stop();
       const sweeps = reads.mock.calls.length;
@@ -754,16 +822,17 @@ describe('SquaresAutoDrawScheduler', () => {
   it('runs nothing on a task that does not hold the sweep\'s lock', async () => {
     const context = setup();
     context.setNow(KICKOFF);
+    const jobRows = inMemoryBackgroundJobs();
     const scheduler = new SquaresAutoDrawScheduler({
       squares: context.repos.squares,
-      service: context.service,
+      jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
       jobLock: { runExclusive: async () => false },
       now: () => KICKOFF,
     });
 
     await scheduler.runSweep();
 
-    expect(context.squares.draws.has(context.contest.id)).toBe(false);
+    expect(jobRows.rows).toEqual([]);
   });
 
   it('asks only for released boards not yet drawn whose game kicks off by the given time or is under way', async () => {

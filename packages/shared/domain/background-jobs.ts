@@ -145,6 +145,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.CROWN_DUE_CUPS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: BackgroundJobKind.OTHER,
   [BackgroundJobType.REMAP_PROVIDER]: BackgroundJobKind.SYNC,
+  [BackgroundJobType.DRAW_SQUARES_BOARD]: BackgroundJobKind.OTHER,
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
 
 /**
