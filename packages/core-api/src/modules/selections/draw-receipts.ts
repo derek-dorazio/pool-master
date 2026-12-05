@@ -19,7 +19,7 @@ import type { SelectionService } from './service';
 import { errorMessage } from '../../core/error-message';
 
 /** The most receipts sweeps a draw is given: twelve five-minute sweeps, an hour (#1361). */
-export const DRAW_RECEIPTS_MAX_ATTEMPTS = 12;
+const DRAW_RECEIPTS_MAX_ATTEMPTS = 12;
 
 export interface DrawReceiptsDeps {
   contests: Pick<ContestRepository, 'findDrawReceiptsPending' | 'clearDrawReceiptsPending' | 'recordDrawReceiptsFailed'>;

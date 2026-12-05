@@ -5,9 +5,12 @@
  * is given (#1361): then its mark is cleared with a warning.
  */
 import type { DrawOwingReceipts, PendingDrawReceipts } from '@poolmaster/shared/db';
-import { DRAW_RECEIPTS_MAX_ATTEMPTS, DrawReceipts } from '../../../packages/core-api/src/modules/selections/draw-receipts';
+import { DrawReceipts } from '../../../packages/core-api/src/modules/selections/draw-receipts';
 import { fakeLogger } from '../../support/fake-logger';
 import { fakeContestRepo } from '../../support/repo-fakes';
+
+/** The sweeps a draw is given: twelve five-minute sweeps, an hour. */
+const DRAW_RECEIPTS_MAX_ATTEMPTS = 12;
 
 function setup(contestIds: string[], failing: readonly string[] = [], owing: Partial<Record<string, Partial<DrawOwingReceipts>>> = {}) {
   const pending: DrawOwingReceipts[] = contestIds.map((contestId) => ({
