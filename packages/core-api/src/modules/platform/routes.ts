@@ -24,7 +24,7 @@ import {
   toSettingsGroupDto,
   toSettingsGroupListDto,
 } from '../../mappers/platform-settings.mapper';
-import { requireRootAdmin } from '../../core/root-admin-guard';
+import { restrictToRootAdmin } from '../../core/root-admin-guard';
 import { requireAuthUser } from '../../plugins/auth-guard';
 import type { CdnInvalidator } from '../../core/cdn-invalidator';
 
@@ -41,7 +41,7 @@ export interface PlatformModuleOptions {
 
 export function platformModule(fastify: FastifyInstance, opts: PlatformModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
-  fastify.addHook('onRequest', requireRootAdmin);
+  restrictToRootAdmin(fastify);
 
   const ingestionConfig = opts.ingestionConfigService;
   const platformSettings = opts.platformSettingsService;

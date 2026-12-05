@@ -189,6 +189,38 @@ export interface PerpetualTrophyView extends Omit<PerpetualTrophy, 'plates'> {
   plates: PerpetualPlateView[];
 }
 
+/** A squad's finish in one contest of a recurring contest (#1996). */
+export interface RecurringContestFinishView {
+  contestId: string;
+  place: number;
+  tied: boolean;
+  rankedEntryCount: number;
+}
+
+/** One Season the league ran a recurring contest: the squad's finishes in it, none when it did not play. */
+export interface RecurringContestSeasonView {
+  seasonId: string;
+  seasonName: string;
+  year: number;
+  finishes: RecurringContestFinishView[];
+}
+
+/** A recurring contest (a perpetual trophy's identity) and the squad's place in it each Season. */
+export interface RecurringContestHistoryView {
+  templateId: string;
+  slotDefinitionIds: string[];
+  name: string;
+  contestType: ContestType;
+  seasons: RecurringContestSeasonView[];
+}
+
+/** A sport league's recurring contests, the first of a team's two history pickers. */
+export interface RecurringSportLeagueView {
+  sportLeagueId: string;
+  sportLeagueName: string;
+  recurringContests: RecurringContestHistoryView[];
+}
+
 export interface HistoryServiceDeps {
   finishes: Pick<ChampionshipRepository, 'findByLeague' | 'findByLeagueYear' | 'findFinalContests' | 'findSquadPlaces' | 'countContestEntries' | 'findEnteredContestIds' | 'findTrophyContests'>;
   squads: Pick<SquadRepository, 'findById' | 'findByLeague'>;
@@ -310,6 +342,47 @@ export class HistoryService {
     }));
     this.deps.logger?.debug({ action: 'history.perpetualTrophies', data: { leagueId, trophyCount: trophies.length } }, 'Read the league\'s perpetual trophies');
     return trophies;
+  }
+
+  /**
+   * A squad's history in each recurring contest (#1996), for its team page: the contests the league
+   * runs Season after Season, by sport league, each with a row per Season the league ran it and
+   * the squad's place there, or none when it did not play. A recurring contest is a perpetual
+   * trophy's key (`trophyKeyOf`, Derek 11-24): its template and, for a ONE_SLOT contest, the slots
+   * it covers. Only those with finishes are listed. Read from the same two reads as the trophies.
+   */
+  async getSquadRecurringContests(leagueId: string, squadId: string): Promise<RecurringSportLeagueView[]> {
+    await this.requireLeagueSquad(leagueId, squadId, 'history.squadRecurringContests.squadNotFound');
+    const [contests, finishes] = await Promise.all([
+      this.deps.finishes.findTrophyContests(leagueId),
+      this.deps.finishes.findByLeague(leagueId),
+    ]);
+    const finishedContestIds = new Set(finishes.map((finish) => finish.contestId));
+    const squadFinishes = new Map(finishes.filter((finish) => finish.squadId === squadId).map((finish) => [finish.contestId, finish]));
+    const sportLeagues = new Map<string, RecurringSportLeagueView>();
+    for (const trophy of buildPerpetualTrophies(contests, finishes)) {
+      if (!trophy.plates.some((plate) => plate.contestIds.some((contestId) => finishedContestIds.has(contestId)))) continue;
+      const sportLeague = sportLeagues.get(trophy.sportLeagueId) ?? { sportLeagueId: trophy.sportLeagueId, sportLeagueName: trophy.sportLeagueName, recurringContests: [] };
+      sportLeague.recurringContests.push({
+        templateId: trophy.templateId,
+        slotDefinitionIds: trophy.slotDefinitionIds,
+        name: trophy.name,
+        contestType: trophy.contestType,
+        seasons: trophy.plates.map((plate) => ({
+          seasonId: plate.seasonId,
+          seasonName: plate.seasonName,
+          year: plate.year,
+          finishes: plate.contestIds.flatMap((contestId) => {
+            const finish = squadFinishes.get(contestId);
+            return finish === undefined ? [] : [{ contestId, place: finish.place, tied: finish.tiedCount > 1, rankedEntryCount: finish.rankedEntryCount }];
+          }),
+        })),
+      });
+      sportLeagues.set(trophy.sportLeagueId, sportLeague);
+    }
+    const view = [...sportLeagues.values()];
+    this.deps.logger?.debug({ action: 'history.squadRecurringContests', data: { leagueId, squadId, recurringContestCount: view.reduce((sum, league) => sum + league.recurringContests.length, 0) } }, 'Read a squad\'s recurring contests');
+    return view;
   }
 
   /**

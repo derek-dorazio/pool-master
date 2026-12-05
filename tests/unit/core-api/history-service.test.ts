@@ -12,6 +12,7 @@ import {
   CupTrophy,
   SummaryTile,
   ContestType,
+  TemplateCoverageMode,
   TeamIconKey,
   TrophyKind,
   type SettledContestSquadFinish,
@@ -128,6 +129,48 @@ describe('HistoryService (#837)', () => {
     expect(trophies.map((trophy) => [trophy.name, trophy.plates.map((plate) => [plate.seasonName, plate.contestIds, plate.winners.map((squad) => squad.name)])])).toEqual([
       ['Masters Tiered', [['2025', ['masters-2025'], ['Birdies']], ['2024', ['masters-2024'], ['Bogeys', 'Eagles']]]],
     ]);
+  });
+
+  it('gives a team its place in a recurring contest each Season the league ran it, shared places marked tied and a Season it sat out with no finish', async () => {
+    const { finish, finishes, service } = build();
+    for (const year of [2024, 2025, 2026]) finishes.trophyContests.push({ leagueId: LEAGUE, contest: buildTrophyContest(`masters-${year}`, year) });
+    finish('masters-2024', 2024, [['eagles', 2, 2], ['bogeys', 2, 2], ['birdies', 1, 1]]);
+    finish('masters-2025', 2025, [['birdies', 1, 1]]);
+    finish('masters-2026', 2026, [['eagles', 1, 1], ['birdies', 3, 1]]);
+
+    const history = await service.getSquadRecurringContests(LEAGUE, 'eagles');
+
+    expect(history.map((league) => [league.sportLeagueName, league.recurringContests.map((recurring) => [recurring.name, recurring.seasons.map((season) => [season.seasonName, season.finishes.map((row) => [row.contestId, row.place, row.tied, row.rankedEntryCount])])])])).toEqual([
+      ['PGA Tour', [['Masters Tiered', [
+        ['2026', [['masters-2026', 1, false, 6]]],
+        ['2025', []],
+        ['2024', [['masters-2024', 2, true, 6]]],
+      ]]]],
+    ]);
+  });
+
+  it('lists a recurring contest under its own sport league, keyed by its template and slots, and leaves out one nobody has finished', async () => {
+    const { finish, finishes, service } = build();
+    finishes.trophyContests.push(
+      { leagueId: LEAGUE, contest: buildTrophyContest('masters-2025', 2025) },
+      { leagueId: LEAGUE, contest: buildTrophyContest('memorial-2025', 2025, { slotDefinitions: [{ id: 'memorial', name: 'Memorial', awardsTrophy: true }] }) },
+      { leagueId: LEAGUE, contest: buildTrophyContest('super-bowl-2025', 2025, { templateId: 'nfl-bracket', templateName: 'Bracket', coverageMode: TemplateCoverageMode.ALL_LISTED, slotDefinitions: [], event: null, sportLeagueId: 'nfl', sportLeagueName: 'NFL' }) },
+    );
+    finish('masters-2025', 2025, [['eagles', 1, 1]]);
+    finish('super-bowl-2025', 2025, [['birdies', 1, 1]]);
+
+    const history = await service.getSquadRecurringContests(LEAGUE, 'eagles');
+
+    expect(history.map((league) => [league.sportLeagueId, league.recurringContests.map((recurring) => [recurring.templateId, recurring.slotDefinitionIds, recurring.seasons.map((season) => season.finishes.length)])])).toEqual([
+      ['nfl', [['nfl-bracket', [], [0]]]],
+      ['pga', [['masters-tiered', ['masters'], [1]]]],
+    ]);
+  });
+
+  it('refuses a recurring-contest history for a squad of another league', async () => {
+    const { service } = build();
+
+    await expect(service.getSquadRecurringContests(LEAGUE, 'elsewhere')).rejects.toBeInstanceOf(HistorySquadNotFoundError);
   });
 
   it('ranks the repeat winner from the perpetual trophies, naming the last year\'s contest of the run', async () => {

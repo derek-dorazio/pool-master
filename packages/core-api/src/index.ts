@@ -139,6 +139,7 @@ import { EventBoxScoreSync } from './modules/ingestion/stats/event-box-score-syn
 import { GameBoxScoreSync } from './modules/ingestion/stats/game-box-score-sync';
 import { PrismaSportLeagueRosterRepository } from './adapters/prisma-sport-league-roster-repository';
 import { activityModule } from './modules/activity/routes';
+import { rootAdminRateLimitPlugin } from './plugins/root-admin-rate-limit';
 import { ActivityService } from './modules/activity/activity-service';
 import { customersModule } from './modules/customers/routes';
 import { CustomerService } from './modules/customers/customer-service';
@@ -410,6 +411,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion' });
   app.register(etagPlugin);
   app.register(authGuard);
+  // Before every module, so it sees every root admin route (#1834).
+  app.register(rootAdminRateLimitPlugin);
   app.register(requestLoggingContext);
   app.setErrorHandler(globalErrorHandler);
 

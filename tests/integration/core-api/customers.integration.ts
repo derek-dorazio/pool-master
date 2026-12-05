@@ -10,7 +10,6 @@ import {
   ErrorEnvelopeSchema,
 } from '@poolmaster/shared/dto';
 import { ContestStatus } from '@poolmaster/shared/domain';
-import { CUSTOMERS_READS_PER_MINUTE } from '../../../packages/core-api/src/modules/customers/routes';
 import {
   cleanupTestData,
   createTestUser,
@@ -175,19 +174,4 @@ describe('Customers access', () => {
     }
   });
 
-  it('answers reads up to the minute\'s limit, then 429 CUSTOMERS_RATE_LIMITED for that address only', async () => {
-    const rootAdmin = await createTestUser({ isRootAdmin: true });
-    for (let index = 0; index < CUSTOMERS_READS_PER_MINUTE; index += 1) {
-      // A request at a time, as a grid makes them.
-      const response = await read('/api/v1/customers/users', rootAdmin.headers, '10.1.0.9');
-      expect(response.statusCode).toBe(200);
-    }
-
-    const over = await read('/api/v1/customers/users', rootAdmin.headers, '10.1.0.9');
-    expect(over.statusCode).toBe(429);
-    expect(ErrorEnvelopeSchema.parse(over.json())).toMatchObject({ error: { code: 'CUSTOMERS_RATE_LIMITED' } });
-
-    const otherAddress = await read('/api/v1/customers/users', rootAdmin.headers, '10.1.0.10');
-    expect(otherAddress.statusCode).toBe(200);
-  });
 });

@@ -190,6 +190,17 @@ export function readModuleRoutes(moduleText, exportName, fileName = 'module.ts')
     if (isInstanceCall(node, new Set(['addHook'])) && GATE_HOOKS.has(stringValue(node.arguments[0]))) {
       moduleGated = true;
     }
+    // `restrictToRootAdmin(fastify)` adds the root admin guard to every route of the module (#1834).
+    if (
+      ts.isCallExpression(node)
+      && ts.isIdentifier(node.expression)
+      && node.expression.text === 'restrictToRootAdmin'
+      && node.arguments[0] !== undefined
+      && ts.isIdentifier(node.arguments[0])
+      && node.arguments[0].text === instanceName
+    ) {
+      moduleGated = true;
+    }
     if (isInstanceCall(node, new Set(['route']))) {
       unreadable.push({ line: lineOf(sourceFile, node), reason: `${instanceName}.route() is not read; use the method form` });
     }
