@@ -81,6 +81,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
         status: BackgroundJobStatus.SUCCEEDED,
         completedAt,
         leaseUntil: undefined,
+        lastError: undefined,
         changedCount,
         errorType: heldBack,
         ...(result !== undefined && { result }),
@@ -94,6 +95,13 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       Promise.resolve(markClaimed(claim, { status: BackgroundJobStatus.QUEUED, runAt, attempts: claim.attempts - 1, lastError: undefined, errorType: undefined, leaseUntil: undefined })),
     markFailed: (claim, { error, errorType, completedAt }) =>
       Promise.resolve(markClaimed(claim, { status: BackgroundJobStatus.FAILED, lastError: error, errorType, completedAt, leaseUntil: undefined })),
+    requeueFailed: (jobId, now) => {
+      const row = rows.find((candidate) => candidate.id === jobId);
+      if (!row) return Promise.resolve({ outcome: 'NOT_FOUND' as const });
+      if (row.status !== BackgroundJobStatus.FAILED) return Promise.resolve({ outcome: 'NOT_FAILED' as const });
+      Object.assign(row, { status: BackgroundJobStatus.QUEUED, runAt: now, attempts: 0, leaseUntil: undefined, completedAt: undefined });
+      return Promise.resolve({ outcome: 'REQUEUED' as const, job: { ...row } });
+    },
     deleteClaimed: (claim) => {
       const row = rows.find((candidate) => candidate.id === claim.id);
       if (!row) throw new Error(`No background job ${claim.id}`);

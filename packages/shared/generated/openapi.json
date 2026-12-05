@@ -91512,6 +91512,10 @@
               "format": "uuid"
             },
             "description": "The provider sync runs the job ran, oldest first; read each with getProviderSyncRun. Empty for a job that is not a sync, or before a sync starts."
+          },
+          "canRetry": {
+            "type": "boolean",
+            "description": "Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again."
           }
         },
         "required": [
@@ -91535,7 +91539,8 @@
           "changedCount",
           "errorType",
           "result",
-          "syncRunIds"
+          "syncRunIds",
+          "canRetry"
         ],
         "additionalProperties": false,
         "description": "One background job on the Activity grid."
@@ -91872,6 +91877,10 @@
                     "format": "uuid"
                   },
                   "description": "The provider sync runs the job ran, oldest first; read each with getProviderSyncRun. Empty for a job that is not a sync, or before a sync starts."
+                },
+                "canRetry": {
+                  "type": "boolean",
+                  "description": "Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again."
                 }
               },
               "required": [
@@ -91895,7 +91904,8 @@
                 "changedCount",
                 "errorType",
                 "result",
-                "syncRunIds"
+                "syncRunIds",
+                "canRetry"
               ],
               "additionalProperties": false,
               "description": "One background job on the Activity grid."
@@ -92191,6 +92201,10 @@
                   "format": "uuid"
                 },
                 "description": "The provider sync runs the job ran, oldest first; read each with getProviderSyncRun. Empty for a job that is not a sync, or before a sync starts."
+              },
+              "canRetry": {
+                "type": "boolean",
+                "description": "Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again."
               }
             },
             "required": [
@@ -92214,7 +92228,8 @@
               "changedCount",
               "errorType",
               "result",
-              "syncRunIds"
+              "syncRunIds",
+              "canRetry"
             ],
             "additionalProperties": false,
             "description": "One background job on the Activity grid."
@@ -92225,6 +92240,20 @@
         ],
         "additionalProperties": false,
         "description": "One background job, as Activity shows it."
+      },
+      "ActivityJobParams": {
+        "type": "object",
+        "properties": {
+          "jobId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "jobId"
+        ],
+        "additionalProperties": false,
+        "description": "One background job, by its id."
       },
       "CustomerLeagueDto": {
         "type": "object",
@@ -110457,6 +110486,89 @@
             }
           },
           "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/activity/jobs/{jobId}/retry": {
+      "post": {
+        "operationId": "retryActivityJob",
+        "summary": "Run a failed background job again",
+        "tags": [
+          "Activity"
+        ],
+        "description": "Queues a FAILED job again (#2432): due now, its tries reset so it gets the runner's automatic retries once more, with its own payload, trigger and starter unchanged. Its last error stays until its next try. Every job type may be run again, as the runner already re-runs a failed try with the same payload. The job answers as its Activity row; canRetry on a row says whether this route takes it. A job that is not FAILED answers 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist 404 ACTIVITY_JOB_NOT_FOUND; more than 20 retries a minute from one address answer 429 ACTIVITY_RATE_LIMITED.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "path",
+            "name": "jobId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One background job, as Activity shows it.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ActivityJobResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {

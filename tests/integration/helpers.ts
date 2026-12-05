@@ -606,6 +606,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   const activity = new ActivityService({
     jobs: new PrismaBackgroundJobRepository(prisma),
+    retries: backgroundJobs.queue,
     syncRuns: providerSyncRuns,
     sportEvents: new PrismaSportEventRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),

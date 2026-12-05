@@ -23,26 +23,34 @@ function finished(job: ActivityJobDto) {
 }
 
 /**
- * One job's dialog on Activity (#1887), opened by ⤢ on its row; view only. Its facts, then for
- * a failure its error and message, and for a sync each run it ran, which opens that run's detail
- * in its place, so no dialog stacks on another.
+ * One job's dialog on Activity (#1887), opened by ⤢ on its row. Its facts, then for a failure its
+ * error and message, and for a sync each run it ran, which opens that run's detail in its place,
+ * so no dialog stacks on another. A job the API says can be retried offers Run again, which opens
+ * its confirm in the same way (#2432).
  */
 export function ActivityJobDialog({
   job,
   onClose,
   onOpenSyncRun,
+  onRetry,
 }: {
   job: ActivityJobDto;
   onClose: () => void;
   onOpenSyncRun: (syncRunId: string) => void;
+  onRetry: () => void;
 }) {
   const testId = 'activity-job-dialog';
   const scope = [job.sportLeague?.name, job.sportEvent === null ? undefined : eventNameLabel(job.sportEvent)].filter(Boolean).join(' · ');
   return (
     <ReadOnlyDetailModal
       copyText={formatJsonPayload(job)}
-      detailContent={job.syncRunIds.length > 0 ? (
-        <div className="flex flex-wrap gap-2" data-testid={`${testId}-sync-runs`}>
+      detailContent={job.syncRunIds.length > 0 || job.canRetry ? (
+        <div className="flex flex-wrap gap-2" data-testid={`${testId}-actions`}>
+          {job.canRetry ? (
+            <Button data-testid={`${testId}-retry`} onClick={onRetry} size="sm" type="button" variant="primary">
+              Run again
+            </Button>
+          ) : null}
           {job.syncRunIds.map((syncRunId, index) => (
             <Button
               data-testid={`${testId}-sync-run-${syncRunId}`}

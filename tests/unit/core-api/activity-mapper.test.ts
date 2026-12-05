@@ -30,7 +30,7 @@ function buildJob(overrides: Partial<BackgroundJob> = {}): BackgroundJob {
 
 /** A job as Activity presents it: about no league or event unless the test says so. */
 function presented(job: BackgroundJob, syncRunIds: string[] = [], scope: Partial<Pick<ActivityJob, 'sportLeague' | 'sportEvent'>> = {}): ActivityJob {
-  return { job, syncRunIds, sportLeague: null, sportEvent: null, ...scope };
+  return { job, syncRunIds, sportLeague: null, sportEvent: null, canRetry: job.status === BackgroundJobStatus.FAILED, ...scope };
 }
 
 describe('toActivityJobDto', () => {
@@ -68,6 +68,7 @@ describe('toActivityJobDto', () => {
       errorType: null,
       result: { created: 2 },
       syncRunIds: [RUN_1, RUN_2],
+      canRetry: false,
     });
     expect(() => ActivityJobDtoSchema.parse(dto)).not.toThrow();
   });
@@ -95,6 +96,7 @@ describe('toActivityJobDto', () => {
       lastError: null,
       result: null,
       syncRunIds: [],
+      canRetry: false,
     });
   });
 

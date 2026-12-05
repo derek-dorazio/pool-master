@@ -3,7 +3,7 @@
  */
 
 import type { BackgroundJob as BackgroundJobRow, Prisma, PrismaClient, User } from '@prisma/client';
-import type { BackgroundJobClaim, BackgroundJobRepository, BackgroundJobScopeCount } from '@poolmaster/shared/db';
+import type { BackgroundJobClaim, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from '@poolmaster/shared/db';
 import {
   BackgroundJobStatus,
   type BackgroundJob,
@@ -162,6 +162,8 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
       status: BackgroundJobStatus.SUCCEEDED,
       completedAt,
       leaseUntil: null,
+      // A success leaves no error from an earlier failed try, retried by the runner or by a root admin (#2432).
+      lastError: null,
       changedCount: outcome.changedCount,
       errorType: outcome.heldBack ?? null,
       ...(outcome.result !== undefined && { result: outcome.result as Prisma.InputJsonObject }),
@@ -219,6 +221,16 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
       lastError: truncateError(failed.error),
       errorType: failed.errorType,
     });
+  }
+
+  async requeueFailed(jobId: string, now: Date): Promise<BackgroundJobRequeue> {
+    const { count } = await this.prisma.backgroundJob.updateMany({
+      where: { id: jobId, status: BackgroundJobStatus.FAILED },
+      data: { status: BackgroundJobStatus.QUEUED, runAt: now, attempts: 0, leaseUntil: null, completedAt: null },
+    });
+    const row = await this.prisma.backgroundJob.findUnique({ where: { id: jobId }, include: { startedBy: { select: STARTED_BY_SELECT } } });
+    if (row === null) return { outcome: 'NOT_FOUND' };
+    return count === 1 ? { outcome: 'REQUEUED', job: toBackgroundJob(row, row.startedBy) } : { outcome: 'NOT_FAILED' };
   }
 
   /** Writes `data` only while the job is still RUNNING on the claim's attempt. */

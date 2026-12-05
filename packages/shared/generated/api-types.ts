@@ -4141,6 +4141,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/activity/jobs/{jobId}/retry": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run a failed background job again
+         * @description Queues a FAILED job again (#2432): due now, its tries reset so it gets the runner's automatic retries once more, with its own payload, trigger and starter unchanged. Its last error stays until its next try. Every job type may be run again, as the runner already re-runs a failed try with the same payload. The job answers as its Activity row; canRetry on a row says whether this route takes it. A job that is not FAILED answers 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist 404 ACTIVITY_JOB_NOT_FOUND; more than 20 retries a minute from one address answer 429 ACTIVITY_RATE_LIMITED.
+         */
+        post: operations["retryActivityJob"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customers/leagues": {
         parameters: {
             query?: never;
@@ -33284,6 +33304,8 @@ export interface components {
             } | null;
             /** @description The provider sync runs the job ran, oldest first; read each with getProviderSyncRun. Empty for a job that is not a sync, or before a sync starts. */
             syncRunIds: string[];
+            /** @description Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again. */
+            canRetry: boolean;
         };
         /** @description Filters over Activity. A queue-time window bounds it; nothing pages it. */
         ActivityListQuery: {
@@ -33416,6 +33438,8 @@ export interface components {
                 } | null;
                 /** @description The provider sync runs the job ran, oldest first; read each with getProviderSyncRun. Empty for a job that is not a sync, or before a sync starts. */
                 syncRunIds: string[];
+                /** @description Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again. */
+                canRetry: boolean;
             }[];
         };
         /** @description One background job, as Activity shows it. */
@@ -33520,7 +33544,14 @@ export interface components {
                 } | null;
                 /** @description The provider sync runs the job ran, oldest first; read each with getProviderSyncRun. Empty for a job that is not a sync, or before a sync starts. */
                 syncRunIds: string[];
+                /** @description Whether a root admin may run it again with retryActivityJob: true for a FAILED job, which the runner will not try again. */
+                canRetry: boolean;
             };
+        };
+        /** @description One background job, by its id. */
+        ActivityJobParams: {
+            /** Format: uuid */
+            jobId: string;
         };
         /** @description One league on the root admin's Customers › Leagues grid. */
         CustomerLeagueDto: {
@@ -46916,6 +46947,73 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    retryActivityJob: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                jobId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One background job, as Activity shows it. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActivityJobResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
