@@ -122,6 +122,11 @@ export const DomainEventType = {
   CONTEST_RESULTS_CORRECTED: 'CONTEST_RESULTS_CORRECTED',
   /** A cup was crowned (#2036), by the crowning job's guarded write: its league's year may close now. */
   CUP_CROWNED: 'CUP_CROWNED',
+  /**
+   * A root admin's save or reset of the email settings changed the entry reminder hours (#1366):
+   * each open and live contest's next reminder was worked out from the old hours.
+   */
+  ENTRY_REMINDER_HOURS_CHANGED: 'ENTRY_REMINDER_HOURS_CHANGED',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];
 
@@ -378,7 +383,11 @@ export interface CupCrowned {
   championshipYear: number;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonPhaseStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | CupCrowned;
+export interface EntryReminderHoursChanged {
+  type: typeof DomainEventType.ENTRY_REMINDER_HOURS_CHANGED;
+}
+
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonPhaseStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | CupCrowned | EntryReminderHoursChanged;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

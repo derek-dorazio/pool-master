@@ -360,14 +360,13 @@ export class PrismaContestRepository implements ContestRepository {
       })));
   }
 
-  async recheckReminders(scope: { contestIds: readonly string[] } | { sportEventId: string }, at: Date): Promise<void> {
+  async recheckReminders(scope: { contestIds: readonly string[] } | { sportEventId: string } | { everyOpenContest: true }, at: Date): Promise<void> {
     if ('contestIds' in scope && scope.contestIds.length === 0) return;
     await this.prisma.contest.updateMany({
       where: {
         status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] },
-        ...('contestIds' in scope
-          ? { id: { in: [...scope.contestIds] } }
-          : coversEventWhere(scope.sportEventId)),
+        ...('contestIds' in scope && { id: { in: [...scope.contestIds] } }),
+        ...('sportEventId' in scope && coversEventWhere(scope.sportEventId)),
       },
       data: { nextReminderAt: at },
     });

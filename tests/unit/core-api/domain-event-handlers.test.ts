@@ -154,6 +154,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       PLAYER_RATINGS_WRITTEN: ['score-unscored-rating-games', 'backfill-rating-box-scores', 'build-player-tier-sets-on-ratings'],
       CONTEST_RESULTS_CORRECTED: ['rebuild-corrected-contest-leaderboards', 'tell-commissioners-results-corrected', 'flag-crowned-cup-correction'],
       CUP_CROWNED: ['close-crowned-cup-year'],
+      ENTRY_REMINDER_HOURS_CHANGED: ['recheck-all-reminders'],
     });
   });
 
@@ -1015,6 +1016,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `flag-crowned-cup-correction` | `FLAG_CROWNED_CUP_CORRECTION` |',
       '| `CUP_CROWNED` | `close-crowned-cup-year` | `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR` |',
+      '| `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_ALL_REMINDERS` |',
       DOMAIN_EVENT_TABLE_END,
     ].join('\n'));
   });

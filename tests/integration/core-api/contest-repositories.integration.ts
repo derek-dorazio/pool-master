@@ -325,6 +325,21 @@ describe('ContestRepository', () => {
       await expect(nextReminderAtOf(elsewhere.id)).resolves.toEqual(at);
       await expect(nextReminderAtOf(draft.id)).resolves.toBeNull();
     });
+
+    it('rechecks every open and live contest on any event when asked for all of them, leaving drafts and finished contests alone', async () => {
+      const { league, event, suffix } = await createLeagueAndEvent();
+      const other = await createLaterEvent(suffix);
+      const open = await createContest(league.id, event.id, 'Open', ContestStatus.OPEN);
+      const live = await createContest(league.id, other.event.id, 'Live', ContestStatus.ACTIVE);
+      const draft = await createContest(league.id, event.id, 'Draft', ContestStatus.DRAFT);
+      const done = await createContest(league.id, other.event.id, 'Done', ContestStatus.COMPLETED);
+      const at = new Date('2026-06-01T12:00:00.000Z');
+
+      await repos().contests.recheckReminders({ everyOpenContest: true }, at);
+
+      await expect(Promise.all([open, live, draft, done].map((contest) => nextReminderAtOf(contest.id))))
+        .resolves.toEqual([at, at, null, null]);
+    });
   });
 
   it('finds only the drafts past their first hours whose first event starts by the time asked and has not started or finished, never other drafts (#1170)', async () => {

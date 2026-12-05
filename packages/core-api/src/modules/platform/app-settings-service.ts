@@ -13,6 +13,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { PlatformRuntimeConfigRepository } from '@poolmaster/shared/db';
 import type { PlatformRuntimeConfig } from '@poolmaster/shared/domain';
 import type { SettingsEnvironment, SettingsGroup } from './settings-group';
+import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
 export const SETTINGS_REFRESH_INTERVAL_MS = 30_000;
@@ -36,6 +37,11 @@ export interface SaveSettingsOptions {
    * check.
    */
   expectedUpdatedAt?: Date | null;
+  /**
+   * The jobs of the group's `followUps` events (#1366), collected by the caller: written in the
+   * save's transaction when the group's `changed` finds the value differs from the one replaced.
+   */
+  followUps?: JobsForWrite;
 }
 
 export class SettingsConflictError extends Error {
@@ -184,11 +190,20 @@ export class AppSettingsService {
       action: 'appSettings.save.start',
       data: { key: group.key },
     }, 'Saving settings group');
+    const changed = group.followUps?.changed;
+    const followUps = options.followUps;
     const result = await this.repository.save({
       configKey: group.key,
       configJson: parsed.data,
       changedById: options.changedById,
       expectedUpdatedAt: options.expectedUpdatedAt,
+      ...(changed !== undefined && followUps !== undefined && followUps.jobs.length > 0 && {
+        followUps: {
+          jobs: followUps.jobs,
+          // The stored value replaced, read as the group reads one: an invalid or missing one is the defaults.
+          when: (previousJson: unknown) => changed(parsed.data, this.readStored(group, previousJson) ?? entry.state.defaults as T),
+        },
+      }),
     });
     if (result.status === 'conflict') {
       // The conflict carries the stored row that won, so this task is current again at once.
@@ -201,6 +216,7 @@ export class AppSettingsService {
     }
 
     this.applyRow(entry, result.config);
+    followUps?.queued();
     this.logger?.info({
       action: 'appSettings.save.success',
       data: { key: group.key },

@@ -41,7 +41,7 @@ import {
 import { syncGamesThenTierFieldHandler } from '../events/synced-field-follow-up-job';
 import { resolveMappedParticipantFindingsHandler } from '../ingestion/findings/mapped-participant-findings-job';
 import { refreshDecidedGameSlotTiebreakersHandler, refreshSlotTiebreakersHandler } from '../events/slot-tiebreaker-job';
-import { recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler } from '../notifications/recheck-reminders-job';
+import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, recheckRemindersOnGamesChangedHandler } from '../notifications/recheck-reminders-job';
 import { voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
 import { refreshFinalChampionHandler, refreshSeasonCompetitionStatusHandler, refreshSeasonPhaseStatusHandler, refreshUnplayedSlotCompetitionHandler } from '../events/season-competition-status-job-requests';
 import { catchUpEventStatusHandler, refreshEventStatusHandler, refreshSlotStatusHandler, releasedEventStatusHandler } from '../events/status-refresh-job-requests';
@@ -114,4 +114,6 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.CONTEST_RESULTS_CORRECTED]: [rebuildCorrectedContestLeaderboardsHandler, tellCommissionersResultsCorrectedHandler, flagCrownedCupCorrectionHandler],
   // A crowned cup can be the last thing its league's year waits on (#2036).
   [DomainEventType.CUP_CROWNED]: [closeCrownedCupYearHandler],
+  // New reminder hours have every open and live contest's next reminder worked out again (#1366).
+  [DomainEventType.ENTRY_REMINDER_HOURS_CHANGED]: [recheckAllRemindersHandler],
 } as const satisfies DomainEventHandlerMap;

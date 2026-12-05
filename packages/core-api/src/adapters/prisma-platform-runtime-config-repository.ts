@@ -15,6 +15,7 @@ import type {
   PlatformRuntimeConfigSaveResult,
 } from '@poolmaster/shared/db';
 import type { PlatformRuntimeConfig, PlatformRuntimeConfigChange } from '@poolmaster/shared/domain';
+import { insertBackgroundJobs } from './prisma-background-job-repository';
 
 export class PrismaPlatformRuntimeConfigRepository implements PlatformRuntimeConfigRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -56,6 +57,10 @@ export class PrismaPlatformRuntimeConfigRepository implements PlatformRuntimeCon
             changedById: input.changedById,
           },
         });
+        // Judged against the locked row the save replaced, so a racing save is compared too (#1366).
+        if (input.followUps?.when(current?.configJson ?? null)) {
+          await insertBackgroundJobs(tx, input.followUps.jobs);
+        }
         return { status: 'saved', config: toPlatformRuntimeConfig(saved) };
       });
     } catch (error) {

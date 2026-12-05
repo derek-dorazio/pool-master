@@ -170,7 +170,7 @@ import { registerConfiguredProviders, type SportDataProviderFactory } from './mo
 import { createContestService, createContestSettlementService } from './modules/contests/wiring';
 import { leaderboardChangesOf } from './modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from './modules/contests/settle-slot-job-requests';
-import { recheckEventRemindersJobHandler } from './modules/notifications/recheck-reminders-job';
+import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from './modules/notifications/recheck-reminders-job';
 import { scoringFamilyForEvent } from './modules/scoring-families';
 import {
   EMAIL_SETTINGS,
@@ -393,6 +393,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     settings: appSettings,
     runtimeConfigs: runtimeConfigRepository,
     users: new PrismaUserRepository(prisma),
+    domainEvents,
     logger: app.log,
   });
 
@@ -625,6 +626,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(syncFindings),
       REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh(payload.sportEventId),
       RECHECK_EVENT_REMINDERS: recheckEventRemindersJobHandler(new PrismaContestRepository(prisma)),
+      RECHECK_ALL_REMINDERS: recheckAllRemindersJobHandler(new PrismaContestRepository(prisma)),
       VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
       SYNC_LEAGUE_ROSTER: (payload, context) => leagueRosterSync.run(payload, context),
       SYNC_EVENT_BOX_SCORES: (payload, context) => eventBoxScoreSync.run(payload, context),
