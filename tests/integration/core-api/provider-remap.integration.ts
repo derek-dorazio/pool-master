@@ -34,7 +34,7 @@ import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { deleteTestSportLeagues, testSlotId } from '../../support/test-slots';
-import { cleanupTestData, createTestUser, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, getApp, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { recordStatements } from '../statement-log';
 
 const NOW = new Date('2026-12-04T12:00:00.000Z');
@@ -225,6 +225,46 @@ describe('Provider switch (#2032)', () => {
     await getPrisma().contest.update({ where: { id: ranked.id }, data: { status: ContestStatus.COMPLETED } });
     await expect(settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId })).rejects.toThrow(/Bowl Week Top 10/);
     await getPrisma().$transaction((tx) => replaceContestRules(tx, setUp.id, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }));
+    const switched = await settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
+    expect(switched.selectedProviderMapping?.providerLeagueId).toBe(league.nextProviderLeagueId);
+  });
+
+  it('raises an ERROR for a Season the new provider league has no id for and refuses the switch with 409, and allows it once a root admin sets that id (#2596)', async () => {
+    const league = await footballLeague();
+    const prisma = getPrisma();
+    // The next Season as a root admin adds it (#1995): an id at the selected provider league only.
+    const next = await prisma.sportLeagueSeason.create({
+      data: { sportLeagueId: league.id, championshipYear: 2027, name: '2027', startsAt: new Date('2027-01-01T00:00:00.000Z'), endsAt: new Date('2027-12-31T23:59:59.000Z') },
+      select: { id: true },
+    });
+    await prisma.sportLeagueSeasonProviderMapping.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: next.id, sportLeagueProviderMappingId: league.currentMappingId, providerSeasonId: '2027' } });
+
+    await runRemapJob(league);
+
+    expect(await openFindings(league.id)).toEqual([expect.objectContaining({
+      kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING,
+      severity: ProviderSyncFindingSeverity.ERROR,
+      providerValue: '2027',
+      providerValueName: 'Season 2027: none at BALLDONTLIE ncaaf',
+    })]);
+    const settings = buildSportLeagueService(prisma, undefined, await providerLookup());
+    await expect(settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId }))
+      .rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
+
+    const admin = await createTestUser({ isRootAdmin: true });
+    const setId = () => getApp().inject({
+      method: 'POST',
+      url: `/api/v1/sport-leagues/${league.id}/seasons/${next.id}/provider-ids`,
+      headers: admin.headers,
+      payload: { providerLeagueId: league.nextProviderLeagueId, providerSeasonId: '2027' },
+    });
+    expect((await setId()).statusCode).toBe(201);
+    const again = await setId();
+    expect(again.statusCode).toBe(409);
+    expect(again.json<{ error: { code: string } }>().error.code).toBe('PROVIDER_SEASON_ID_SET');
+    await runRemapJob(league, () => new Date(NOW.getTime() + 60_000));
+
+    expect(await openFindings(league.id)).toEqual([]);
     const switched = await settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
     expect(switched.selectedProviderMapping?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });

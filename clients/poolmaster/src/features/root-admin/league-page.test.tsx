@@ -132,7 +132,7 @@ function season(id: string, year: number, overrides: Partial<SportLeagueSeasonDt
 const SEASONS = [
   season('s2027', 2027, {
     isCurrent: true,
-    providerMappings: [{ id: 'm1', providerId: 'balldontlie', providerName: 'BALLDONTLIE', providerLeagueCode: 'nba', providerSeasonId: '2026' }],
+    providerMappings: [{ id: 'm1', providerId: 'balldontlie', providerName: 'BALLDONTLIE', providerLeagueId: 'pl-nba', providerLeagueCode: 'nba', providerSeasonId: '2026' }],
     phases: [{
       id: 'p-reg', phase: 'REGULAR', isSynced: true, status: 'IN_PROGRESS', competitions: [{
         id: 'sc-reg', sportLeagueCompetitionId: 'c-reg', code: 'REGULAR', orderIndex: 1, status: 'IN_PROGRESS', championParticipantId: null, championName: null, slotsNeedingDates: 0,

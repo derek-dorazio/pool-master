@@ -35,7 +35,7 @@ function slot(id: string, overrides: Partial<Slot> = {}): Slot {
 
 const CURRENT = season('s2026', 2026, {
   isCurrent: true,
-  providerMappings: [{ id: 'm1', providerId: 'balldontlie', providerName: 'BALLDONTLIE', providerLeagueCode: 'nfl', providerSeasonId: '2026' }],
+  providerMappings: [{ id: 'm1', providerId: 'balldontlie', providerName: 'BALLDONTLIE', providerLeagueId: 'pl-nfl', providerLeagueCode: 'nfl', providerSeasonId: '2026' }],
   phases: [{ id: 'p-reg', phase: 'REGULAR', isSynced: true, status: 'IN_PROGRESS', competitions: [competition('REGULAR', [slot('synced'), slot('test', { isTestData: true, label: 'QA A' })], { status: 'IN_PROGRESS' })] }],
 });
 const EARLIER = season('s2025', 2025);
@@ -50,7 +50,7 @@ function renderIn(node: React.ReactNode) {
 
 describe('LeagueStructureSeasonsSection', () => {
   it('lists each Season with whether it is current and its provider ids, and opens a current Season to read with its competitions, their status and its slot count', async () => {
-    renderIn(<LeagueStructureSeasonsSection seasons={[CURRENT, EARLIER]} timeZone="America/New_York" />);
+    renderIn(<LeagueStructureSeasonsSection sportLeagueId="league-1" seasons={[CURRENT, EARLIER]} timeZone="America/New_York" />);
 
     expect(screen.getByText('America/New_York')).toBeInTheDocument();
     const current = screen.getByTestId('root-admin-league-structure-season-2026');
@@ -68,7 +68,7 @@ describe('LeagueStructureSeasonsSection', () => {
   });
 
   it('opens a Season with no provider id to read as not current, with no provider ids, no competitions, no slots and none needing dates', async () => {
-    renderIn(<LeagueStructureSeasonsSection seasons={[EARLIER]} timeZone="UTC" />);
+    renderIn(<LeagueStructureSeasonsSection sportLeagueId="league-1" seasons={[EARLIER]} timeZone="UTC" />);
 
     await userEvent.click(within(screen.getByTestId('root-admin-league-structure-season-2025')).getByRole('button', { name: /open/i }));
 
@@ -86,7 +86,7 @@ describe('LeagueStructureSeasonsSection', () => {
         competition('BOWLS', [slot('bowl')], { status: 'IN_PROGRESS' }),
       ] }],
     });
-    renderIn(<LeagueStructureSeasonsSection seasons={[decided]} timeZone="UTC" />);
+    renderIn(<LeagueStructureSeasonsSection sportLeagueId="league-1" seasons={[decided]} timeZone="UTC" />);
 
     await userEvent.click(within(screen.getByTestId('root-admin-league-structure-season-2024')).getByRole('button', { name: /open/i }));
 
@@ -96,7 +96,7 @@ describe('LeagueStructureSeasonsSection', () => {
   });
 
   it('says the league has no Seasons when it has none', () => {
-    renderIn(<LeagueStructureSeasonsSection seasons={[]} timeZone="UTC" />);
+    renderIn(<LeagueStructureSeasonsSection sportLeagueId="league-1" seasons={[]} timeZone="UTC" />);
 
     expect(screen.getByText('No Seasons for this league.')).toBeInTheDocument();
   });
@@ -117,7 +117,7 @@ const WINDOWED = season('s2027', 2027, {
 
 describe('Slots that need dates', () => {
   it('badges a Season with how many of its slots need dates, a dash for one with none, and names them by competition in its dialog', async () => {
-    renderIn(<LeagueStructureSeasonsSection seasons={[WINDOWED, EARLIER]} timeZone="UTC" />);
+    renderIn(<LeagueStructureSeasonsSection sportLeagueId="league-1" seasons={[WINDOWED, EARLIER]} timeZone="UTC" />);
 
     const windowed = screen.getByTestId('root-admin-league-structure-season-2027');
     expect(within(windowed).getByText('Needs dates 2')).toBeInTheDocument();

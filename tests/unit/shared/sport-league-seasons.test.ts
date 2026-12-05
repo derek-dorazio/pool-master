@@ -110,7 +110,7 @@ function season(id: string, year: number, overrides: Partial<SportLeagueSeasonDe
 describe('orderSportLeagueSeasons', () => {
   it('lists Seasons latest first, with each Season\'s provider ids by provider name and its phases in play order', () => {
     const mapping = (providerName: string) => ({
-      id: `m-${providerName}`, sportLeagueProviderMappingId: 'lm', providerId: `p-${providerName}`, providerName, providerLeagueCode: 'nfl', providerSeasonId: '2026',
+      id: `m-${providerName}`, sportLeagueProviderMappingId: 'lm', providerId: `p-${providerName}`, providerName, providerLeagueId: 'pl-nfl', providerLeagueCode: 'nfl', providerSeasonId: '2026',
     });
     const ordered = orderSportLeagueSeasons([
       season('s2025', 2025),
@@ -216,7 +216,7 @@ describe('mapSportLeagueSeasonToDto', () => {
     const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const dto = mapSportLeagueSeasonToDto(season(id(1), 2026, {
       isCurrent: true,
-      providerMappings: [{ id: id(2), sportLeagueProviderMappingId: id(3), providerId: id(4), providerName: 'BALLDONTLIE', providerLeagueCode: 'nfl', providerSeasonId: '2026' }],
+      providerMappings: [{ id: id(2), sportLeagueProviderMappingId: id(3), providerId: id(4), providerName: 'BALLDONTLIE', providerLeagueId: id(20), providerLeagueCode: 'nfl', providerSeasonId: '2026' }],
       phases: [phaseOf(id(5), LeaguePhase.REGULAR, [], [competition(LeaguePhase.REGULAR, [
           { ...slot('week-1', { weekNumber: 1, startsAt: at('2026-09-10T00:00:00Z'), endsAt: at('2026-09-15T00:00:00Z') }), id: id(6), slotDefinitionId: id(7) },
           { ...slot('week-2', { id: 'week-2', weekNumber: 2 }), id: id(8), slotDefinitionId: id(9) },
@@ -226,7 +226,7 @@ describe('mapSportLeagueSeasonToDto', () => {
     expect(SportLeagueSeasonListResponseSchema.parse({ seasons: [dto] })).toEqual({ seasons: [dto] });
     expect(dto).toMatchObject({
       name: '2026', championshipYear: 2026, startsAt: '2026-01-01T00:00:00.000Z', isCurrent: true,
-      providerMappings: [{ providerSeasonId: '2026', providerLeagueCode: 'nfl' }],
+      providerMappings: [{ providerSeasonId: '2026', providerLeagueId: id(20), providerLeagueCode: 'nfl' }],
       phases: [{ status: SeasonCompetitionStatus.SCHEDULED, competitions: [{ code: LeaguePhase.REGULAR, status: SeasonCompetitionStatus.SCHEDULED, championParticipantId: null, championName: null, slots: [{ startsAt: '2026-09-10T00:00:00.000Z', endsAt: '2026-09-15T00:00:00.000Z' }, { startsAt: null, endsAt: null }] }] }],
     });
   });

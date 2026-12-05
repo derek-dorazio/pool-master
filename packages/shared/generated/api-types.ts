@@ -3244,6 +3244,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/sport-leagues/{sportLeagueId}/seasons/{sportLeagueSeasonId}/provider-ids": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Enter a Season's id at another provider league of the sport league
+         * @description Writes a Season's id at one of the league's provider leagues that has none for it (#2596), as the admin enters it from that provider's feed: a Season added with createSportLeagueSeason has an id at the selected provider league only, and re-mapping onto another provider league raises a REMAP_MAPPING_MISSING ERROR for it, which holds the switch, until its id there is entered. Written once. 404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND for a Season not of the league, PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; 409 PROVIDER_SEASON_ID_SET when the Season has an id there already, PROVIDER_SEASON_ID_TAKEN when another Season of the league has that id there. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         */
+        post: operations["addSportLeagueSeasonProviderId"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/sport-leagues/{sportLeagueId}/events/overview": {
         parameters: {
             query?: never;
@@ -12090,6 +12110,11 @@ export interface components {
             /** Format: uuid */
             providerId: string;
             providerName: string;
+            /**
+             * Format: uuid
+             * @description The provider league the id is for (ProviderLeagueDto), as addSportLeagueSeasonProviderId takes it.
+             */
+            providerLeagueId: string;
             /** @description The provider's own code for the league, such as nfl. */
             providerLeagueCode: string;
             /** @description The provider's own id for the Season, as the sync asks the feed for it. */
@@ -12342,6 +12367,24 @@ export interface components {
             endsAt: string;
             /** @description The selected provider's id for the Season, as its feed names it: 409 PROVIDER_SEASON_ID_TAKEN when another Season has it. */
             providerSeasonId: string;
+        };
+        /** @description A root admin enters a Season's id at one of the league's provider leagues that has none for it (#2596), so a later switch to that provider league can sync it. */
+        AddSportLeagueSeasonProviderIdRequest: {
+            /**
+             * Format: uuid
+             * @description A provider league the sport league is mapped to (ProviderLeagueDto): 404 PROVIDER_LEAGUE_NOT_FOUND for one it is not mapped to.
+             */
+            providerLeagueId: string;
+            /** @description That provider's id for the Season, as its feed names it: 409 PROVIDER_SEASON_ID_TAKEN when another Season of the league has it there. */
+            providerSeasonId: string;
+        };
+        /** @description The Season's id a root admin entered for a provider league (#2596). */
+        AddedSportLeagueSeasonProviderIdResponse: {
+            /**
+             * Format: uuid
+             * @description The new id's row; listSportLeagueSeasons lists it under the Season's providerMappings.
+             */
+            sportLeagueSeasonProviderMappingId: string;
         };
         /** @description What the next Season's form starts from (#1995): a prefill the admin checks against the league's published schedule and confirms, never a value written unconfirmed. */
         NextSportLeagueSeasonProposalResponse: {
@@ -12706,6 +12749,11 @@ export interface components {
                 /** Format: uuid */
                 providerId: string;
                 providerName: string;
+                /**
+                 * Format: uuid
+                 * @description The provider league the id is for (ProviderLeagueDto), as addSportLeagueSeasonProviderId takes it.
+                 */
+                providerLeagueId: string;
                 /** @description The provider's own code for the league, such as nfl. */
                 providerLeagueCode: string;
                 /** @description The provider's own id for the Season, as the sync asks the feed for it. */
@@ -12866,6 +12914,11 @@ export interface components {
                     /** Format: uuid */
                     providerId: string;
                     providerName: string;
+                    /**
+                     * Format: uuid
+                     * @description The provider league the id is for (ProviderLeagueDto), as addSportLeagueSeasonProviderId takes it.
+                     */
+                    providerLeagueId: string;
                     /** @description The provider's own code for the league, such as nfl. */
                     providerLeagueCode: string;
                     /** @description The provider's own id for the Season, as the sync asks the feed for it. */
@@ -45115,6 +45168,87 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    addSportLeagueSeasonProviderId: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                sportLeagueId: string;
+                sportLeagueSeasonId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AddSportLeagueSeasonProviderIdRequest"];
+            };
+        };
+        responses: {
+            /** @description The Season's id a root admin entered for a provider league (#2596). */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AddedSportLeagueSeasonProviderIdResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

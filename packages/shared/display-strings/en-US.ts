@@ -1308,6 +1308,7 @@ export const enUS = {
     PROVIDER_LEAGUE_REFUSED: 'The provider refused this league.',
     PROVIDER_LEAGUE_UNKNOWN: 'The provider does not read this league.',
     PROVIDER_NOT_FOUND: 'Provider not found.',
+    PROVIDER_SEASON_ID_SET: 'The Season already has an id at that provider league.',
     PROVIDER_SEASON_ID_TAKEN: 'Another Season already has that provider season id.',
     PROVIDER_PLAYOFF_SEEDS_NOT_SENT: 'This league’s provider sends no playoff seeds. Pick each seat’s team instead.',
     PROVIDER_SPORT_MISMATCH: 'This provider does not cover this sport.',

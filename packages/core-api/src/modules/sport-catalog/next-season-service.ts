@@ -16,7 +16,7 @@ import { DomainEventType } from '../domain-events/domain-event';
 import { SportCatalogError } from './errors';
 
 export interface NextSeasonServiceDeps {
-  seasons: Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFacts' | 'createNextSeason'>;
+  seasons: Pick<SportLeagueSeasonRepository, 'findNextSeasonFacts' | 'findCurrentSeasonFacts' | 'createNextSeason' | 'findSeasonProviderIdFacts' | 'addSeasonProviderId'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
   now?: () => Date;
   logger?: FastifyBaseLogger;
@@ -118,6 +118,47 @@ export class NextSeasonService {
       'A root admin added a sport league\'s next Season',
     );
     return sportLeagueSeasonId;
+  }
+
+  /**
+   * A root admin enters a Season's id at one of the league's provider leagues that has none for it
+   * (#2596): a Season added by #1995 gets an id at the selected provider league only, and a re-map
+   * onto another provider league refuses the switch (REMAP_MAPPING_MISSING) until the id is there.
+   * The id is entered, never derived, and written once. 404 SPORT_LEAGUE_NOT_FOUND,
+   * SPORT_LEAGUE_SEASON_NOT_FOUND for a Season not of the league, PROVIDER_LEAGUE_NOT_FOUND for a
+   * provider league the league is not mapped to; 409 PROVIDER_SEASON_ID_SET when the Season has an
+   * id there already, PROVIDER_SEASON_ID_TAKEN when another Season has that id there.
+   */
+  async addProviderSeasonId(
+    sportLeagueId: string,
+    sportLeagueSeasonId: string,
+    input: { providerLeagueId: string; providerSeasonId: string },
+    userId: string,
+  ): Promise<string> {
+    const facts = await this.deps.seasons.findSeasonProviderIdFacts({ sportLeagueId, sportLeagueSeasonId, ...input });
+    if (facts === null) throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+    if (facts.seasonName === null) {
+      throw new SportCatalogError(`${facts.sportLeagueName} has no Season ${sportLeagueSeasonId}.`, 'SPORT_LEAGUE_SEASON_NOT_FOUND', 404);
+    }
+    const mappingId = facts.sportLeagueProviderMappingId;
+    if (mappingId === null) {
+      throw new SportCatalogError(`${facts.sportLeagueName} is not mapped to provider league ${input.providerLeagueId}.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
+    }
+    if (facts.providerSeasonIdThere !== null) {
+      throw new SportCatalogError(`${facts.seasonName} already has id ${facts.providerSeasonIdThere} at that provider league.`, 'PROVIDER_SEASON_ID_SET', 409);
+    }
+    if (facts.holderName !== null) {
+      throw new SportCatalogError(`${facts.holderName} already has provider season id ${input.providerSeasonId} there.`, 'PROVIDER_SEASON_ID_TAKEN', 409);
+    }
+    const added = await this.deps.seasons.addSeasonProviderId({ sportLeagueId, sportLeagueSeasonId, sportLeagueProviderMappingId: mappingId, providerSeasonId: input.providerSeasonId });
+    if (added.outcome === 'CONFLICT') {
+      throw new SportCatalogError(`An id for ${facts.seasonName}, or id ${input.providerSeasonId} for another Season, was added there meanwhile.`, 'PROVIDER_SEASON_ID_SET', 409);
+    }
+    this.deps.logger?.info(
+      { action: 'sportLeagues.season.providerIdAdded', sportLeagueId, sportLeagueSeasonId, sportLeagueProviderMappingId: mappingId, userId, providerSeasonId: input.providerSeasonId },
+      'A root admin entered a Season\'s id at a provider league',
+    );
+    return added.sportLeagueSeasonProviderMappingId;
   }
 
   private async requireFacts(sportLeagueId: string): Promise<NextSeasonFacts> {

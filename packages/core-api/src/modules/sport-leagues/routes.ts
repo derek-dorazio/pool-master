@@ -43,6 +43,12 @@ const SPORT_LEAGUE_PARAMS = {
   properties: { sportLeagueId: { type: 'string', format: 'uuid' } },
 };
 
+const SPORT_LEAGUE_SEASON_PARAMS = {
+  type: 'object',
+  required: ['sportLeagueId', 'sportLeagueSeasonId'],
+  properties: { sportLeagueId: { type: 'string', format: 'uuid' }, sportLeagueSeasonId: { type: 'string', format: 'uuid' } },
+};
+
 export interface SportLeaguesModuleOptions {
   cdn: CdnInvalidator;
   /** The provider leagues a sport league's event sync may name (ADR 0011, #1997). */
@@ -312,6 +318,24 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       response: { 201: schemaRef('CreatedSportLeagueSeasonResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.createSeason,
+  });
+
+  fastify.post('/:sportLeagueId/seasons/:sportLeagueSeasonId/provider-ids', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Enter a Season\'s id at another provider league of the sport league',
+      description: 'Writes a Season\'s id at one of the league\'s provider leagues that has none for it (#2596), as the admin enters it from that provider\'s feed: '
+        + 'a Season added with createSportLeagueSeason has an id at the selected provider league only, and re-mapping onto another provider league raises a '
+        + 'REMAP_MAPPING_MISSING ERROR for it, which holds the switch, until its id there is entered. Written once. '
+        + '404 SPORT_LEAGUE_NOT_FOUND, SPORT_LEAGUE_SEASON_NOT_FOUND for a Season not of the league, PROVIDER_LEAGUE_NOT_FOUND for a provider league the league is not mapped to; '
+        + '409 PROVIDER_SEASON_ID_SET when the Season has an id there already, PROVIDER_SEASON_ID_TAKEN when another Season of the league has that id there. Root admin only.',
+      operationId: 'addSportLeagueSeasonProviderId',
+      params: SPORT_LEAGUE_SEASON_PARAMS,
+      body: schemaRef('AddSportLeagueSeasonProviderIdRequest'),
+      response: { 201: schemaRef('AddedSportLeagueSeasonProviderIdResponse'), ...errors(400, 401, 403, 404, 409) },
+    },
+    handler: handler.addSeasonProviderId,
   });
 
   fastify.get('/:sportLeagueId/events/overview', {

@@ -321,6 +321,7 @@ describe('sport league handlers', () => {
       startsAt: new Date('2028-11-01T04:00:00.000Z'), endsAt: new Date('2029-05-01T03:59:59.999Z'),
     })),
     create: jest.fn((..._args: unknown[]) => Promise.resolve('season-new')),
+    addProviderSeasonId: jest.fn((..._args: unknown[]) => Promise.resolve('season-mapping-new')),
   };
   const handlers = buildSportLeagueHandlers(service as unknown as SportLeagueService, new ReadCache<SportLeagueListResponse>(60_000), overviews, page, nextSeasons as unknown as NextSeasonService);
   const params = { sportLeagueId: 'sl1' };
@@ -449,5 +450,13 @@ describe('sport league handlers', () => {
 
     expect(created).toMatchObject({ statusCode: 201, body: { sportLeagueSeasonId: 'season-new' } });
     expect(nextSeasons.create).toHaveBeenCalledWith('sl1', { ...body, startsAt: new Date(body.startsAt), endsAt: new Date(body.endsAt) }, 'admin-1');
+  });
+
+  it('enters a Season\'s id at another provider league as the signed-in admin, answering 201 with the new row\'s id (#2596)', async () => {
+    const body = { providerLeagueId: 'pl-2', providerSeasonId: '2028' };
+    const added = await callHandler(handlers.addSeasonProviderId, stubRequest({ params: { sportLeagueId: 'sl1', sportLeagueSeasonId: 's1' }, body, authUser: authUser('admin-1', { isRootAdmin: true }) }));
+
+    expect(added).toMatchObject({ statusCode: 201, body: { sportLeagueSeasonProviderMappingId: 'season-mapping-new' } });
+    expect(nextSeasons.addProviderSeasonId).toHaveBeenCalledWith('sl1', 's1', body, 'admin-1');
   });
 });

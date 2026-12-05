@@ -5279,7 +5279,8 @@ model SportLeagueSeason {
 
 /// A provider's own id for a Season (#2003, plan §6), keyed by the league's provider mapping: how
 /// the sync asks a feed for that Season. Set with the Season: by its migration, or by the root admin
-/// who adds the next Season, for the league's selected provider mapping only (#1995).
+/// who adds the next Season, for the league's selected provider mapping only (#1995); a root admin
+/// enters its id at the league's other provider mappings (#2596), which a switch to one waits on.
 /// Definitive for: none, a provider mapping of SportLeagueSeason.
 model SportLeagueSeasonProviderMapping {
   id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -5290,7 +5291,7 @@ model SportLeagueSeasonProviderMapping {
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
   /// The provider's season id as it sends it (BALLDONTLIE's `season`).
-  /// Source: MIGRATION | ADMIN (typed with the next Season, #1995). Write: ONCE.
+  /// Source: MIGRATION | ADMIN (typed with the next Season, #1995, or for another mapping, #2596). Write: ONCE.
   providerSeasonId             String   @map("provider_season_id") @db.VarChar(64)
   createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz

@@ -1,5 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
+  AddSportLeagueSeasonProviderIdRequest,
+  AddedSportLeagueSeasonProviderIdResponse,
   CreateSportLeagueSeasonRequest,
   CreatedSportLeagueSeasonResponse,
   CreateTestSlotRequest,
@@ -126,6 +128,19 @@ export function buildSportLeagueHandlers(
         requireAuthUser(request).userId,
       );
       return reply.status(201).send({ sportLeagueSeasonId } satisfies CreatedSportLeagueSeasonResponse);
+    },
+
+    addSeasonProviderId: async (
+      request: FastifyRequest<{ Params: { sportLeagueId: string; sportLeagueSeasonId: string }; Body: AddSportLeagueSeasonProviderIdRequest }>,
+      reply: FastifyReply,
+    ) => {
+      const sportLeagueSeasonProviderMappingId = await nextSeasons.addProviderSeasonId(
+        request.params.sportLeagueId,
+        request.params.sportLeagueSeasonId,
+        request.body,
+        requireAuthUser(request).userId,
+      );
+      return reply.status(201).send({ sportLeagueSeasonProviderMappingId } satisfies AddedSportLeagueSeasonProviderIdResponse);
     },
 
     listSportLeagueOverviews: async (): Promise<SportLeagueOverviewListResponse> => {

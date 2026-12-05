@@ -1058,6 +1058,15 @@ export interface SportLeagueSeasonRepository {
    * Season when it moved, and `jobs`. A fixed number of statements however many definitions.
    */
   createNextSeason(input: NextSeasonCreate, jobs: readonly BackgroundJobRequest[]): Promise<NextSeasonCreateOutcome>;
+  /**
+   * What a root admin's id for a Season at one of the league's provider leagues (#2596) is checked
+   * against: the Season, the league's mapping to that provider league, the Season's id there
+   * already, and the Season that holds `providerSeasonId` there. Null for an unknown league. A fixed
+   * number of reads.
+   */
+  findSeasonProviderIdFacts(input: SeasonProviderIdLookup): Promise<SeasonProviderIdFacts | null>;
+  /** Writes a Season's id at one of the league's provider mappings (#2596), once. */
+  addSeasonProviderId(input: SeasonProviderIdAdd): Promise<SeasonProviderIdAddOutcome>;
   /** Points each league named at its new current Season, in one transaction. */
   setCurrentSeasons(changes: ReadonlyArray<{ sportLeagueId: string; currentSeasonId: string | null }>): Promise<void>;
   /** One Season slot with its Season and the event on it, or null for an unknown id (#2004). */
@@ -1290,6 +1299,35 @@ export interface NextSeasonCreate {
 
 /** CONFLICT: a Season written meanwhile took its championship year or provider id. */
 export type NextSeasonCreateOutcome = 'CREATED' | 'CONFLICT';
+
+export interface SeasonProviderIdLookup {
+  sportLeagueId: string;
+  sportLeagueSeasonId: string;
+  providerLeagueId: string;
+  providerSeasonId: string;
+}
+
+export interface SeasonProviderIdFacts {
+  sportLeagueName: string;
+  /** Null for a Season not of the league. */
+  seasonName: string | null;
+  /** The league's mapping to the provider league; null when it is not mapped to it. */
+  sportLeagueProviderMappingId: string | null;
+  /** The Season's id at that mapping already; null when it has none. */
+  providerSeasonIdThere: string | null;
+  /** The name of the Season of the league that has `providerSeasonId` at that mapping; null for none. */
+  holderName: string | null;
+}
+
+export interface SeasonProviderIdAdd {
+  sportLeagueId: string;
+  sportLeagueSeasonId: string;
+  sportLeagueProviderMappingId: string;
+  providerSeasonId: string;
+}
+
+/** CONFLICT: an id written meanwhile for the Season there, or another Season's with the same value. */
+export type SeasonProviderIdAddOutcome = { outcome: 'ADDED'; sportLeagueSeasonProviderMappingId: string } | { outcome: 'CONFLICT' };
 
 /** A Season slot as an event create reads it: where it is, and the event already on it. */
 export interface SeasonSlotWithEvent {
