@@ -4,14 +4,13 @@ import { ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventPartic
 import type {
   Contest,
   ContestConfiguration,
-  ContestEntry,
   LeagueMembership,
   Participant,
   SportEvent,
   SportEventParticipant,
   SquadMembership,
 } from '@poolmaster/shared/domain';
-import type { ContestEntryPickWithParticipant } from '@poolmaster/shared/db';
+import type { ContestEntryPickWithParticipant, ContestEntryWithSquad } from '@poolmaster/shared/db';
 import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
 import type { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import type { ContestEntryPickService, EntryEventSettleInput, EntryPickChangeInput } from '../../../packages/core-api/src/modules/contest-entry-picks';
@@ -106,11 +105,12 @@ function leagueMembership(userId: string, role: 'COMMISSIONER' | 'MEMBER'): Leag
   };
 }
 
-function entry(id: string, squadId: string, tiebreakerValue: number | null = null): ContestEntry {
+function entry(id: string, squadId: string, tiebreakerValue: number | null = null): ContestEntryWithSquad {
   return {
     id,
     contestId: CONTEST_ID,
     squadId,
+    squadName: `Squad ${squadId}`,
     entryNumber: 1,
     name: `Entry ${id}`,
     slots: [{ contestSeasonSlotId: ENTRY_SLOT_ID, status: 'DRAFT', ...(tiebreakerValue !== null && { tiebreakerValue }) }],

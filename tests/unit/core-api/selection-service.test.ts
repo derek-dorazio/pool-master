@@ -996,7 +996,7 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
     first.deps.entryReceipts = { sendEntrySubmittedEmails };
 
     await first.service.submitEntry(submitEntryInput());
-    expect(sendEntrySubmittedEmails).toHaveBeenCalledWith(expect.objectContaining({ entryIds: [ENTRY_ID] }));
+    expect(sendEntrySubmittedEmails).toHaveBeenCalledWith(expect.objectContaining({ entries: [expect.objectContaining({ id: ENTRY_ID })] }));
 
     const repeat = setup({ configuration: ONE_PER_TIER, picks: COMPLETE, entries: [entry(ENTRY_ID, SQUAD_ID, 'Entry', 'SUBMITTED')] });
     repeat.deps.entryReceipts = { sendEntrySubmittedEmails };
@@ -1017,7 +1017,8 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
     expect(receipt.configuration?.rules).toEqual(ONE_PER_TIER.rules);
     expect(receipt.valuations).toEqual(VALUATIONS);
     expect(receipt.squadMemberships).toEqual([squadMembership(SQUAD_ID, OWNER_USER_ID)]);
-    expect(receipt.entryIds).toEqual([ENTRY_ID]);
+    expect(receipt.entries.map((row) => row.id)).toEqual([ENTRY_ID]);
+    expect(receipt.contestSeasonSlotId).toBe(ENTRY_SLOT_ID);
   });
 
   it('reads the event\'s picks once on a submit, and hands the same picks to the lineup check, the confirmation and the room (#1254)', async () => {
@@ -1507,7 +1508,7 @@ describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a draw
     expect(receipt.contest).toMatchObject({ id: CONTEST_ID, drawnAt: RECORDED_DRAW_AT });
     expect(receipt.sportEvent.id).toBe(EVENT_ID);
     expect(receipt.configuration?.rules).toEqual(DRAWN.configuration.rules);
-    expect(receipt.entryIds).toEqual([ENTRY_ID, OTHER_ENTRY_ID]);
+    expect(receipt.entries.map((row) => row.id)).toEqual([ENTRY_ID, OTHER_ENTRY_ID]);
     expect(receipt.squadMemberships).toEqual(DRAWN.squadMemberships);
     expect(receipt.picks.map((row) => row.id)).toEqual(['pick-1', 'pick-2']);
     expect(deps.picks.findByEntriesWithParticipant).toHaveBeenCalledTimes(1);

@@ -808,7 +808,11 @@ export type ContestEntryDeleteResult = { status: 'deleted' } | { status: 'contes
 
 export interface ContestEntryRepository {
   findByIdWithSquad(id: string): Promise<ContestEntryWithSquad | null>;
-  findByContest(contestId: string): Promise<ContestEntry[]>;
+  /**
+   * In creation order, then id, each with its squad's name in the same read, so a caller that
+   * shows whose entry it is reads no entry again (#2600).
+   */
+  findByContest(contestId: string): Promise<ContestEntryWithSquad[]>;
   /**
    * In entry-number order, then creation order. `submittedFor` keeps the entries that submitted
    * that covered slot (`contestSeasonSlotId`) alone (#481, per event since #713, per slot since #2016).

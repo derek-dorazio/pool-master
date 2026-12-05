@@ -64,6 +64,7 @@ import {
   ContestType,
   ContestEntryStatus,
   contestEntrySlotStatus,
+  contestEntrySlotSubmittedAt,
   contestEntrySlotTiebreaker,
   entryOnlySlotOf,
   entrySlotIdsOf,
@@ -210,8 +211,13 @@ export interface EntrySubmittedReceiptInput {
   valuations: readonly ParticipantValuationView[];
   /** The active memberships of the entries' squads, in join order: who gets each receipt. */
   squadMemberships: readonly SquadMembership[];
-  /** The submitted entries, each one sent its own receipt. */
-  entryIds: readonly string[];
+  /**
+   * The submitted entries as the caller holds them, its own submit included, each sent its own
+   * receipt: the receipt reads none of them again (#2600).
+   */
+  entries: readonly ContestEntryWithSquad[];
+  /** The covered slot submitted (`entrySlotId`): its row's `submittedAt` is the submission's time. */
+  contestSeasonSlotId: string;
   /** The entries' picks in the event, as the submission already read them (#1254). */
   picks: readonly ContestEntryPickWithParticipant[];
 }
@@ -1867,8 +1873,9 @@ export class ContestService {
    * queued in one batch (#1171). A batch that cannot be queued is thrown.
    */
   async sendEntrySubmittedEmails(input: EntrySubmittedReceiptInput): Promise<void> {
-    const { contest, sportEvent, entryIds } = input;
+    const { contest, sportEvent, entries } = input;
     const contestId = contest.id;
+    const entryIds = entries.map((entry) => entry.id);
     if (!this.deps.email) {
       this.logger.debug({
         action: 'contestEntry.emailDelivery.skipped',
@@ -1879,16 +1886,11 @@ export class ContestService {
     if (entryIds.length === 0) return;
     const email = this.deps.email;
 
-    // One entry is read by id; a draw's entries are the contest's, read in one go.
-    const [entryRows, league, sportLeague] = await Promise.all([
-      entryIds.length === 1
-        ? this.deps.entries.findByIdWithSquad(entryIds[0]).then((row) => (row ? [row] : []))
-        : this.deps.entries.findByContestWithSquad(contestId),
+    const [league, sportLeague] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
     ]);
     const tiebreaker = input.configuration?.tiebreaker ?? null;
-    const entryById = new Map(entryRows.filter((row) => row.contestId === contestId).map((row) => [row.id, row]));
     if (!league) {
       this.logger.warn({
         action: 'contestEntry.emailDelivery.entryMissing',
@@ -1897,7 +1899,7 @@ export class ContestService {
       return;
     }
 
-    const ownedSquadIds = new Set([...entryById.values()].map((entry) => entry.squadId));
+    const ownedSquadIds = new Set(entries.map((entry) => entry.squadId));
     const ownerIds = [...new Set(input.squadMemberships
       .filter((membership) => ownedSquadIds.has(membership.squadId))
       .map((membership) => membership.userId))];
@@ -1926,13 +1928,18 @@ export class ContestService {
     const templateKey = 'CONTEST_ENTRY_COMPLETED';
     const sends: Array<{ userId: string; input: EmailSendInput<typeof templateKey> }> = [];
 
-    for (const entryId of entryIds) {
-      const entry = entryById.get(entryId);
-      if (!entry) {
+    for (const entry of entries) {
+      const entryId = entry.id;
+      // A drawn entry's one submission is the contest's one draw (#1362); any other is its slot's
+      // submit, as the caller's own write left it (#2600).
+      const receiptTime = quickPick && contest.drawnAt !== undefined
+        ? contest.drawnAt
+        : contestEntrySlotSubmittedAt(entry, input.contestSeasonSlotId);
+      if (receiptTime === null) {
         this.logger.warn({
           action: 'contestEntry.emailDelivery.entryMissing',
           data: { contestId, entryId },
-        }, 'Skipped contest entry confirmation email because entry data was unavailable');
+        }, 'Skipped contest entry confirmation email because the entry has not submitted the slot');
         continue;
       }
       const entryPicks = picksByEntryId.get(entryId) ?? [];
@@ -1941,9 +1948,6 @@ export class ContestService {
         spent: entryPicks.reduce((total, pick) => total + (priceBySportEventParticipantId.get(pick.sportEventParticipantId) ?? 0), 0),
       };
       const tiebreakerValue = contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest));
-      // One receipt per submission of the entry in the event. A drawn entry's one submission is
-      // the contest's one draw (#1362): its time, not the entry's, which any later write moves.
-      const receiptTime = quickPick && contest.drawnAt !== undefined ? contest.drawnAt : entry.updatedAt;
       const data = {
         leagueName: league.name,
         event: buildEmailEventHeader(this.appBaseUrl, sportEvent, sportLeague?.name ?? ''),
@@ -1951,7 +1955,7 @@ export class ContestService {
         teamName: entry.squadName,
         entryName: entry.name,
         entryUrl: buildEntryUrl(this.appBaseUrl, league.leagueCode, contestId, entryId),
-        ...(!quickPick && { submittedAt: entry.updatedAt }),
+        ...(!quickPick && { submittedAt: receiptTime }),
         // A contest with a tiebreaker shows the guess (#2018). Submit does not require one, so a
         // lineup submitted without it says so; a sweepstakes shows one only when its entry gave it.
         ...(tiebreaker !== null && (!quickPick || tiebreakerValue !== null) && {

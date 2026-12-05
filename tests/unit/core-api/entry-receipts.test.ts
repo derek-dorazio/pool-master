@@ -186,7 +186,7 @@ describe('EntryReceipts', () => {
     };
   }
 
-  /** The submitted week as PredictionService hands it over: the contest, entry and event it already loaded. */
+  /** The submitted week as PredictionService hands it over: the contest, entry, event and squad memberships it already loaded. */
   async function submitted(picks: GamePicksView, sent: EntryReceipts = receipts()): Promise<void> {
     const [entry, sportEvent] = await Promise.all([
       world.entryRepo().findByIdWithSquad(picks.entryId),
@@ -194,7 +194,8 @@ describe('EntryReceipts', () => {
     ]);
     const contest = world.contests.get(picks.contestId);
     if (!contest || !entry || !sportEvent) throw new Error('week missing');
-    return sent.gamePicksSubmitted(picks, { contest, entry, sportEvent });
+    const squadMemberships = await world.squadMembershipRepo().findBySquads([entry.squadId]);
+    return sent.gamePicksSubmitted(picks, { contest, entry, sportEvent, squadMemberships });
   }
 
   /** The drawn board with its contest's entries and event, as SquaresService hands them over. */
@@ -379,7 +380,7 @@ describe('EntryReceipts', () => {
     );
   });
 
-  it('reads the squad\'s owners in one membership read and one user read, the contest, entry and event coming from the submit', async () => {
+  it('reads the squad\'s owners in one user read and no membership read, the contest, entry, event and memberships coming from the submit', async () => {
     const { contest, event, entry, owners } = await entryIn(ContestType.PICK_EM, { name: 'Week 1', sport: Sport.FOOTBALL, startDate: KICKOFF });
     const reads = { squadMemberships: world.squadMembershipRepo(), users: world.userRepo() };
     const membershipReads = jest.spyOn(reads.squadMemberships, 'findBySquads');
@@ -390,7 +391,7 @@ describe('EntryReceipts', () => {
     }), receipts(reads));
 
     expect(outbox.rows).toHaveLength(owners.length);
-    expect(membershipReads.mock.calls).toEqual([[[entry.squadId]]]);
+    expect(membershipReads).not.toHaveBeenCalled();
     expect(userReads).toHaveBeenCalledTimes(1);
   });
 

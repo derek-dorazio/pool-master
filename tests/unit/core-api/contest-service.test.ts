@@ -42,6 +42,7 @@ import {
   type ContestConfiguration,
   type SportEvent,
   TierSetKind,
+  EmailSubjectKind,
 } from '@poolmaster/shared/domain';
 import { buildContest, buildCoveredSlot, buildMembership, buildUser } from '../../factories';
 import {
@@ -300,12 +301,11 @@ const UNSUBMITTED_ENTRY = {
 };
 
 /** The same entry once the tiebreaker is saved, as the receipt reads it. */
-function submittedEntry(tiebreakerValue: number) {
+function submittedEntry(tiebreakerValue?: number) {
   return {
     ...DEFAULT_ENTRY_WITH_SQUAD,
-    // A roster entry's tiebreaker sits on its one slot row (#2016).
-    slots: [{ ...DEFAULT_ENTRY_WITH_SQUAD.slots[0], tiebreakerValue }],
-    updatedAt: new Date('2026-01-02T12:00:00.000Z'),
+    // A roster entry's tiebreaker and submit time sit on its one slot row (#2016, #2600).
+    slots: [{ ...DEFAULT_ENTRY_WITH_SQUAD.slots[0], submittedAt: new Date('2026-01-02T12:00:00.000Z'), tiebreakerValue }],
   };
 }
 
@@ -360,8 +360,8 @@ function receiptConfiguration(rules: NonNullable<ContestConfiguration['rules']>)
 }
 
 /**
- * What the selection room hands the receipt for entry-1 in event-1: the contest, the event, no
- * configuration, no valuations and the squad's one owner, unless given.
+ * What the selection room hands the receipt for entry-1 in event-1, as its submit left it: the
+ * contest, the event, no configuration, no valuations and the squad's one owner, unless given.
  */
 function receiptInput(contest: Contest, overrides: Partial<EntrySubmittedReceiptInput> = {}): EntrySubmittedReceiptInput {
   return {
@@ -371,7 +371,8 @@ function receiptInput(contest: Contest, overrides: Partial<EntrySubmittedReceipt
     salaryCap: null,
     valuations: [],
     squadMemberships: [ACTIVE_SQUAD_MEMBERSHIP],
-    entryIds: ['entry-1'],
+    contestSeasonSlotId: 'slot-of-event-1',
+    entries: [submittedEntry()],
     picks: [],
     ...overrides,
   };
@@ -1754,7 +1755,6 @@ describe('ContestService', () => {
         }),
         entries: createMockEntryRepo({
           findByContestAndSquad: jest.fn().mockResolvedValue([UNSUBMITTED_ENTRY]),
-          findByIdWithSquad: jest.fn().mockResolvedValue(submittedEntry(-12)),
         }),
         picks,
         email: emailServiceOver(mailDelivery),
@@ -1763,6 +1763,7 @@ describe('ContestService', () => {
 
       // The event's effective tiers and the entry's picks, as the selection room already holds them.
       await service.sendEntrySubmittedEmails(receiptInput(contest, {
+        entries: [submittedEntry(-12)],
         configuration: GOLF_TIEBREAKER_CONFIGURATION,
         valuations: [
           receiptValuation('sport-event-participant-1', { tierNumber: 1 }),
@@ -1819,12 +1820,12 @@ describe('ContestService', () => {
         squadMemberships: createMockSquadMembershipRepo({
           findBySquad: jest.fn().mockResolvedValue([ACTIVE_SQUAD_MEMBERSHIP]),
         }),
-        entries: createMockEntryRepo({ findByIdWithSquad: jest.fn().mockResolvedValue(submittedEntry(150)) }),
         email: emailServiceOver(mailDelivery),
         appBaseUrl: 'https://app.primetimecommissioner.com',
       });
 
       await service.sendEntrySubmittedEmails(receiptInput(contest, {
+        entries: [submittedEntry(150)],
         sportEvent: { ...STARTED_EVENT, sport: Sport.AUTO_RACING, ...sportPlay(Sport.AUTO_RACING) },
         configuration: receiptConfiguration({
           contestType: SharedDomainEnums.ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2,
@@ -1868,7 +1869,6 @@ describe('ContestService', () => {
         squadMemberships: createMockSquadMembershipRepo({
           findBySquad: jest.fn().mockResolvedValue([ACTIVE_SQUAD_MEMBERSHIP]),
         }),
-        entries: createMockEntryRepo({ findByIdWithSquad: jest.fn().mockResolvedValue({ ...DEFAULT_ENTRY_WITH_SQUAD, tiebreakerValue: null }) }),
         email: emailServiceOver(mailDelivery),
         appBaseUrl: 'https://app.primetimecommissioner.com',
       });
@@ -1892,7 +1892,7 @@ describe('ContestService', () => {
       expect(sentMessage.text).not.toContain('Tiebreaker');
     });
 
-    it('sends a draw\'s every entry its own receipt to its own owners, reading the entries, the league and the owners once for all of them and no picks', async () => {
+    it('sends a draw\'s every entry its own receipt to its own owners, reading the league and the owners once for all of them and no entries or picks', async () => {
       const contest = buildContest({
         id: 'contest-1',
         leagueId: 'league-1',
@@ -1906,12 +1906,7 @@ describe('ContestService', () => {
       };
       const otherOwner = buildUser({ id: 'user-2', email: 'olive@example.com', firstName: 'Olive', lastName: 'Owner', username: 'olive' });
       const users = fakeUserRepo({ findByIds: jest.fn().mockResolvedValue([RECEIPT_USER, otherOwner]) });
-      const entries = createMockEntryRepo({
-        findByContestWithSquad: jest.fn().mockResolvedValue([
-          DEFAULT_ENTRY_WITH_SQUAD,
-          { ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-2', squadId: 'squad-2', name: "Olive's Entry", squadName: "Olive's Squad" },
-        ]),
-      });
+      const entries = createMockEntryRepo();
       const leagues = fakeLeagueRepo({
         findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
       });
@@ -1930,14 +1925,17 @@ describe('ContestService', () => {
           contestType: SharedDomainEnums.ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1,
         }),
         squadMemberships: [ACTIVE_SQUAD_MEMBERSHIP, { ...ACTIVE_SQUAD_MEMBERSHIP, id: 'squad-membership-2', squadId: 'squad-2', userId: 'user-2' }],
-        entryIds: ['entry-1', 'entry-2'],
+        entries: [
+          submittedEntry(),
+          { ...submittedEntry(), id: 'entry-2', squadId: 'squad-2', name: "Olive's Entry", squadName: "Olive's Squad" },
+        ],
         picks: [
           buildReceiptPick('pick-1', 'sport-event-participant-1', 'participant-1', 'Rory McIlroy', '2026-01-01T12:00:00.000Z'),
           { ...buildReceiptPick('pick-2', 'sport-event-participant-2', 'participant-2', 'Tommy Fleetwood', '2026-01-01T12:00:00.000Z'), entryId: 'entry-2' },
         ],
       }));
 
-      expect(entries.findByContestWithSquad).toHaveBeenCalledTimes(1);
+      expect(entries.findByContestWithSquad).not.toHaveBeenCalled();
       expect(entries.findByIdWithSquad).not.toHaveBeenCalled();
       expect(leagues.findById).toHaveBeenCalledTimes(1);
       expect(users.findByIds).toHaveBeenCalledTimes(1);
@@ -2569,10 +2567,6 @@ describe('ContestService.sendEntrySubmittedEmails — what it skips', () => {
         findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
       }),
       users: fakeUserRepo({ findByIds: jest.fn().mockResolvedValue([RECEIPT_USER]) }),
-      entries: createMockEntryRepo({
-        findByContestWithSquad: jest.fn().mockResolvedValue([submittedEntry(271)]),
-        findByIdWithSquad: jest.fn().mockResolvedValue(submittedEntry(271)),
-      }),
       email,
       logger,
       appBaseUrl: 'https://app.primetimecommissioner.com',
@@ -2594,7 +2588,7 @@ describe('ContestService.sendEntrySubmittedEmails — what it skips', () => {
     const entries = createMockEntryRepo();
     const { service, delivery } = receiptService({ entries });
 
-    await service.sendEntrySubmittedEmails(receiptInput(contest, { entryIds: [] }));
+    await service.sendEntrySubmittedEmails(receiptInput(contest, { entries: [] }));
     await deliverQueuedEmail();
 
     expect(entries.findByIdWithSquad).not.toHaveBeenCalled();
@@ -2611,19 +2605,41 @@ describe('ContestService.sendEntrySubmittedEmails — what it skips', () => {
     expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'contestEntry.emailDelivery.entryMissing' }), expect.any(String));
   });
 
-  it('reads a draw\'s entries in one read of the contest and sends a receipt for each one found, skipping one it cannot find', async () => {
-    const entries = createMockEntryRepo({ findByContestWithSquad: jest.fn().mockResolvedValue([submittedEntry(271)]) });
-    const { service, logger, delivery } = receiptService({ entries });
+  it('reads no entry again: the receipt is built from the submitted entry its caller holds', async () => {
+    const entries = createMockEntryRepo();
+    const { service, delivery } = receiptService({ entries });
 
-    await service.sendEntrySubmittedEmails(receiptInput(contest, { entryIds: ['entry-1', 'entry-gone'] }));
+    await service.sendEntrySubmittedEmails(receiptInput(contest));
     await deliverQueuedEmail();
 
-    expect(entries.findByContestWithSquad).toHaveBeenCalledWith('contest-1');
     expect(entries.findByIdWithSquad).not.toHaveBeenCalled();
+    expect(entries.findByContestWithSquad).not.toHaveBeenCalled();
+    expect(delivery.send).toHaveBeenCalledTimes(1);
+  });
+
+  it('keys a lineup\'s receipt on its slot\'s submit time, not on the entry\'s last change', async () => {
+    const { service, email } = receiptService();
+    const sendMany = jest.spyOn(expectDefined(email), 'sendMany');
+    const entry = { ...submittedEntry(271), updatedAt: new Date('2026-01-05T08:00:00.000Z') };
+
+    await service.sendEntrySubmittedEmails(receiptInput(contest, { entries: [entry] }));
+
+    expect(sendMany.mock.calls[0][1].map((send) => send.about)).toEqual([
+      { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId: 'entry-1', sportEventId: STARTED_EVENT.id, submittedAt: new Date('2026-01-02T12:00:00.000Z') },
+    ]);
+  });
+
+  it('skips, and warns about, an entry that has not submitted the slot, and sends the others their receipts', async () => {
+    const { service, logger, delivery } = receiptService();
+    const draft = { ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-draft', slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'DRAFT' as const }] };
+
+    await service.sendEntrySubmittedEmails(receiptInput(contest, { entries: [submittedEntry(271), draft] }));
+    await deliverQueuedEmail();
+
     expect(delivery.send).toHaveBeenCalledTimes(1);
     expect(logger.warn).toHaveBeenCalledWith(
-      { action: 'contestEntry.emailDelivery.entryMissing', data: { contestId: 'contest-1', entryId: 'entry-gone' } },
-      'Skipped contest entry confirmation email because entry data was unavailable',
+      { action: 'contestEntry.emailDelivery.entryMissing', data: { contestId: 'contest-1', entryId: 'entry-draft' } },
+      'Skipped contest entry confirmation email because the entry has not submitted the slot',
     );
   });
 

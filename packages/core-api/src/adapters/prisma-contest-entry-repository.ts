@@ -83,15 +83,15 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     return counts;
   }
 
-  async findByContest(contestId: string): Promise<ContestEntry[]> {
+  async findByContest(contestId: string): Promise<ContestEntryWithSquad[]> {
     // Creation order, then id — the order a selection room lists entries in (#324). Previously
     // unordered, so no caller could have depended on anything else.
     const rows = await this.prisma.contestEntry.findMany({
       where: { contestId },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      include: ENTRY_SLOTS,
+      include: { squad: { select: { name: true } }, ...ENTRY_SLOTS },
     });
-    return rows.map(mapToEntry);
+    return rows.map((row) => ({ ...mapToEntry(row), squadName: row.squad.name }));
   }
 
   async findByContestAndSquad(contestId: string, squadId: string): Promise<ContestEntry[]> {
