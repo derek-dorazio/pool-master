@@ -43,9 +43,9 @@ writes nothing. The workflow's summary shows the list with the file's scope and 
   league joins at the file's ranking; one already on it keeps the ranking it has.
 - A draft test event's field, odds, tiers, prices and stored scores are filled in; a run that
   stopped part-way is finished by the next.
-- An event that has started, finished, or was cancelled or postponed is never changed, beyond
-  the results of games played since (*Results go in as the games are played* below); a
-  difference there is listed as a conflict for an admin to look at.
+- A stored event is found by its name alone. A released event is never loaded again, beyond
+  the results of games played since (*Results go in as the games are played* below); a draft's
+  dates are its test slots', so a run never moves them (#1863).
 - A file only changes what its envelope's `contents` names.
 
 Running the same file again lists everything as a skip.

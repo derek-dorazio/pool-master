@@ -100,9 +100,8 @@ const LEAGUES: readonly PlayoffLeague[] = [
 ];
 
 /**
- * Each copy of an event loads into a year of its own: the loader takes a stored event of the same
- * league and year that starts within a few days for the file's event renamed, so the played copy
- * and the two contests' copies must never share a year, nor share one with another suite.
+ * Each copy of an event loads into a year of its own, so the played copy and the two contests'
+ * copies, which share the file's event name, never find each other's event, nor another suite's.
  */
 const SEASON = { played: 2095, [ContestType.BRACKET]: 2096, [ContestType.SURVIVOR]: 2097, [ContestType.PICK_EM]: 2098 } as const;
 
