@@ -9,6 +9,8 @@ import type { EmailMessageRecord } from '@poolmaster/shared/db';
 import { EmailSubjectKind, NO_EMAIL_SUBJECT, type EmailSubject } from '@poolmaster/shared/domain';
 import { PrismaEmailMessageRepository } from '../../../packages/core-api/src/adapters';
 import { recordStatements, statementShape } from '../statement-log';
+import { contestOnEvents } from '../../support/contest-rows';
+import { freshEventEdition } from '../../support/event-edition';
 import {
   cleanupTestData,
   createTestUser,
@@ -149,6 +151,64 @@ describe('email subjects: the same email once', () => {
     expect(second.message.id).not.toBe(first.message.id);
     await expect(getPrisma().emailMessage.findMany({ where: { adminCopyOfEmailMessageId: source.id }, select: { subjectKind: true } }))
       .resolves.toEqual([{ subjectKind: 'NONE' }, { subjectKind: 'NONE' }]);
+  });
+});
+
+/** One row of each table a subject points at, for an email about each kind. */
+async function subjectRows() {
+  const prisma = getPrisma();
+  const suffix = randomUUID().slice(0, 8);
+  const { id: leagueId } = await league();
+  const member = await createTestUser({ displayName: `Kinds ${RUN}` });
+  const userId = member.user.id;
+  const invite = await invitation(leagueId);
+  const squad = await prisma.squad.create({ data: { leagueId, createdBy: userId, name: `Kinds Squad ${suffix}` } });
+  const ownerInvite = await prisma.squadOwnerInvitation.create({ data: { leagueId, squadId: squad.id, email: `owner-${suffix}@integration.test`, inviteCode: `SUBJ-OWNER-${randomUUID()}` } });
+  const later = new Date(Date.now() + DAY);
+  const resetToken = await prisma.passwordResetToken.create({ data: { userId, tokenHash: randomUUID().replace(/-/g, '').padEnd(64, '0'), expiresAt: later } });
+  const undoToken = await prisma.emailChangeUndoToken.create({ data: { userId, tokenHash: randomUUID().replace(/-/g, '').padEnd(64, '1'), oldEmail: `old-${suffix}@integration.test`, expiresAt: later } });
+  const event = await prisma.sportEvent.create({
+    data: { ...(await freshEventEdition(prisma)), name: `Kinds Open ${suffix}`, startDate: new Date('2026-06-04T12:00:00.000Z'), status: 'SCHEDULED' },
+  });
+  const contest = await prisma.contest.create({
+    data: { leagueId, ...(await contestOnEvents(prisma, [event.id])), name: `Kinds Contest ${suffix}`, status: 'OPEN', contestType: 'TIERED' },
+  });
+  const entry = await prisma.contestEntry.create({ data: { contestId: contest.id, squadId: squad.id, name: `Kinds Entry ${suffix}` } });
+  const job = await prisma.backgroundJob.create({ data: { type: 'CONTEST_STARTED_EMAILS', payload: {}, trigger: 'SCHEDULE' } });
+  return { leagueId, invitationId: invite.id, ownerInvitationId: ownerInvite.id, resetTokenId: resetToken.id, undoTokenId: undoToken.id, sportEventId: event.id, contestId: contest.id, entryId: entry.id, jobId: job.id };
+}
+
+describe('email subjects: every kind recorded once', () => {
+  it('records an email about each kind of subject, answers the same email again with the first, and records the same subject to another recipient as its own', async () => {
+    const rows = await subjectRows();
+    const { leagueId, contestId, sportEventId, entryId } = rows;
+    const emails: Array<[EmailMessageRecord['templateKey'], EmailSubject, Partial<EmailMessageRecord>]> = [
+      ['LEAGUE_MEMBER_INVITE', { kind: EmailSubjectKind.LEAGUE_INVITATION_CODE, leagueInvitationId: rows.invitationId, inviteCode: 'KINDS' }, { leagueId, invitationId: rows.invitationId }],
+      ['LEAGUE_JOIN_SUCCESS', { kind: EmailSubjectKind.LEAGUE_INVITATION, leagueInvitationId: rows.invitationId }, { leagueId, invitationId: rows.invitationId }],
+      ['SQUAD_OWNER_INVITE', { kind: EmailSubjectKind.OWNER_INVITATION_CODE, squadOwnerInvitationId: rows.ownerInvitationId, inviteCode: 'KINDS' }, { leagueId }],
+      ['SQUAD_OWNER_ADDED', { kind: EmailSubjectKind.OWNER_INVITATION, squadOwnerInvitationId: rows.ownerInvitationId }, { leagueId }],
+      ['PASSWORD_RESET', { kind: EmailSubjectKind.PASSWORD_RESET_TOKEN, passwordResetTokenId: rows.resetTokenId }, {}],
+      ['EMAIL_CHANGED', { kind: EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN, emailChangeUndoTokenId: rows.undoTokenId }, {}],
+      ['YEAR_IN_REVIEW', yearOf(leagueId), { leagueId }],
+      ['CONTEST_OPENED', { kind: EmailSubjectKind.CONTEST, contestId }, { leagueId, contestId }],
+      ['CONTEST_STARTED_SUMMARY', { kind: EmailSubjectKind.CONTEST_EVENT, contestId, sportEventId }, { leagueId, contestId }],
+      ['CONTEST_EXPANDED', { kind: EmailSubjectKind.CONTEST_ENTRIES_LIMIT, contestId, entriesPerContest: 3 }, { leagueId, contestId }],
+      ['CONTEST_RESULTS_CORRECTED', { kind: EmailSubjectKind.CONTEST_RESETTLE, contestId, backgroundJobId: rows.jobId }, { leagueId, contestId }],
+      ['CONTEST_ENTRY_COMPLETED', { kind: EmailSubjectKind.ENTRY, entryId }, { leagueId, contestId, entryId }],
+      ['CONTEST_ENTRY_COMPLETED', { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId, sportEventId, submittedAt: new Date('2026-06-01T12:00:00.000Z') }, { leagueId, contestId, entryId }],
+    ];
+    const to = (who: string) => `${who}-kinds-${RUN}@integration.test`;
+    const all = (who: string) => emails.map(([templateKey, about, links]) => email(templateKey, about, to(who), links));
+
+    const first = await repository().recordMany(all('first'));
+    const again = await repository().recordMany(all('first'));
+    const other = await repository().recordMany(all('other'));
+
+    // Every kind but NONE, which is never a repeat.
+    expect(new Set(emails.map(([, about]) => about.kind)).size).toBe(Object.values(EmailSubjectKind).length - 1);
+    expect(first.every((state) => state.created)).toBe(true);
+    expect(again.map((state) => [state.created, state.id])).toEqual(first.map((state) => [false, state.id]));
+    expect(other.every((state) => state.created)).toBe(true);
   });
 });
 

@@ -19,18 +19,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
   async findSquares(contestId: string): Promise<ContestEntrySquare[]> {
-    const rows = await this.prisma.contestEntrySquare.findMany({
-      where: { contestId },
-      orderBy: [{ rowIndex: 'asc' }, { columnIndex: 'asc' }],
-    });
-    return rows.map((row) => ({
-      contestId: row.contestId,
-      contestEntryId: row.contestEntryId,
-      rowIndex: row.rowIndex,
-      columnIndex: row.columnIndex,
-      claimedByUserId: row.claimedByUserId,
-      claimedAt: row.claimedAt,
-    }));
+    return squaresOf(this.prisma, contestId);
   }
 
   async claim(claim: ContestEntrySquareClaim): Promise<ContestEntrySquareClaimResult> {
@@ -80,7 +69,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
     };
   }
 
-  async recordDraw(draw: ContestSquaresDrawWrite): Promise<'drawn' | 'alreadyDrawn'> {
+  async recordDraw(draw: ContestSquaresDrawWrite): Promise<ContestEntrySquare[] | 'alreadyDrawn'> {
     try {
       // The contest's read carries its draw time, so the request's remembered contests are forgotten.
       return await forgettingReads(ReadMemoKey.contest, () => this.prisma.$transaction(async (tx) => {
@@ -96,17 +85,13 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
           },
         });
         // Read under the lock, so no box is claimed or cleared between this and the draw.
-        const holders = await tx.contestEntrySquare.findMany({
-          where: { contestId: draw.contestId },
-          select: { contestEntryId: true },
-          distinct: ['contestEntryId'],
-        });
+        const boxes = await squaresOf(tx, draw.contestId);
         // Squares keeps one row per entry (#2016): the draw submits it.
         await tx.contestEntrySlot.updateMany({
-          where: { contestEntryId: { in: holders.map((holder) => holder.contestEntryId) } },
+          where: { contestEntryId: { in: [...new Set(boxes.map((box) => box.contestEntryId))] } },
           data: { status: ContestEntryStatus.SUBMITTED, submittedAt: draw.drawnAt },
         });
-        return 'drawn' as const;
+        return boxes;
       }));
     } catch (error) {
       if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return 'alreadyDrawn';
@@ -185,4 +170,20 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
       }),
     ]);
   }
+}
+
+/** A contest's claimed boxes, row by row, through `db` (the client, or a transaction holding the contest lock). */
+async function squaresOf(db: Pick<PrismaClient, 'contestEntrySquare'>, contestId: string): Promise<ContestEntrySquare[]> {
+  const rows = await db.contestEntrySquare.findMany({
+    where: { contestId },
+    orderBy: [{ rowIndex: 'asc' }, { columnIndex: 'asc' }],
+  });
+  return rows.map((row) => ({
+    contestId: row.contestId,
+    contestEntryId: row.contestEntryId,
+    rowIndex: row.rowIndex,
+    columnIndex: row.columnIndex,
+    claimedByUserId: row.claimedByUserId,
+    claimedAt: row.claimedAt,
+  }));
 }
