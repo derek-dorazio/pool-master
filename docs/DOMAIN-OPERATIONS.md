@@ -1175,7 +1175,9 @@ line under League settings › Payments (`GET /api/v1/leagues/:id/billing/paymen
 first, with its contest and payer; a user sees the payments they made in any league on My
 profile (`GET /api/v1/users/:userId/payments`, the user themselves or a root admin). Lines keep
 their description when the contest or payer is later deleted. A root admin's grant names no payer
-to the league (it reads "given free by Poolmaster") and is not on the admin's own list.
+to the league and is not on the admin's own list. Its reason is kept on its own (`grant_reason`),
+and the page words the line "given free by" the product's current name when it shows it (#1080),
+so the stored description never names the product.
 
 **An entry counts only once submitted** (#481). It is created `DRAFT`, and its owner submits it
 when the lineup is complete. The leaderboard, settlement, the contest-started email and a

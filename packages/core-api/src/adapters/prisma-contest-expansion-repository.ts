@@ -50,6 +50,7 @@ export class PrismaContestExpansionRepository implements ContestExpansionReposit
           kind: write.kind,
           amountCents: write.amountCents,
           description: write.describe(expandedTo),
+          grantReason: write.grantReason,
         },
       });
       await tx.contestExpansion.create({

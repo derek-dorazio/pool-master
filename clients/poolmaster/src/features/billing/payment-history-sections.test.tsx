@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { PRODUCT_NAME } from '@poolmaster/shared/domain';
 import { bindApiMocks } from '@/test/msw-api';
 import { LeaguePaymentsSection, MyPaymentsSection } from './payment-history-sections';
 
@@ -54,6 +55,7 @@ describe('LeaguePaymentsSection', () => {
           amountCents: 0,
           contest: null,
           description: 'Masters Pool: up to 50 entries',
+          grantReason: null,
           paidAt: '2026-04-01T12:00:00.000Z',
           payer: { id: 'user-1', name: 'Casey Commissioner' },
         }],
@@ -62,6 +64,21 @@ describe('LeaguePaymentsSection', () => {
     fireEvent.click(within(error).getByRole('button', { name: 'Retry' }));
 
     expect(await screen.findByTestId('league-payment-payment-1')).toHaveTextContent('Casey Commissioner');
+  });
+
+  it('words a grant as given free by the product, with its reason, and leaves any other line as it was written', async () => {
+    listLeaguePaymentsMock.mockResolvedValue({
+      data: {
+        payments: [
+          { id: 'grant', amountCents: 0, contest: null, description: 'Masters Pool: 50 to 300 entries', grantReason: 'Charity pool', paidAt: '2026-04-02T12:00:00.000Z', payer: null },
+          { id: 'paid', amountCents: 0, contest: null, description: 'Masters Pool: up to 50 entries, free while payments are off', grantReason: null, paidAt: '2026-04-01T12:00:00.000Z', payer: null },
+        ],
+      },
+    });
+    renderWithClient(<LeaguePaymentsSection leagueCode="BIGDAWGS" leagueId="league-1" />);
+
+    expect(await screen.findByTestId('league-payment-grant')).toHaveTextContent(`Masters Pool: 50 to 300 entries, given free by ${PRODUCT_NAME}: Charity pool`);
+    expect(screen.getByTestId('league-payment-paid')).toHaveTextContent('Masters Pool: up to 50 entries, free while payments are off');
   });
 
   it('says there are no payments yet, in the italic empty line, when the league has none', async () => {

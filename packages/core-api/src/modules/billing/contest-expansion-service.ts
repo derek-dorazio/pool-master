@@ -8,7 +8,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestExpansionRepository, ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
-import { ContestStatus, LeaguePaymentKind, PRODUCT_NAME, type Contest } from '@poolmaster/shared/domain';
+import { ContestStatus, LeaguePaymentKind, type Contest } from '@poolmaster/shared/domain';
 import type { ApiErrorCode, BillingConfig, ContestExpansionResponse } from '@poolmaster/shared/dto';
 import { ContestNotFoundError, type ContestService } from '../contests/service';
 import { contestEntriesCap, type PlanEntitlementsService } from '../plans/plan-entitlements-service';
@@ -83,7 +83,7 @@ export class ContestExpansionService {
         409,
       );
     }
-    await this.write(contest, entriesPerContest, userId, LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF, 'free while payments are off');
+    await this.write(contest, entriesPerContest, userId, LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF, { note: 'free while payments are off', grantReason: null });
     logger.info({ action: 'contestExpansion.expand.success', data: { leagueId, contestId, entriesPerContest, userId } }, 'Expanded contest free while payments are off');
     return this.describe(contest);
   }
@@ -103,12 +103,20 @@ export class ContestExpansionService {
     if (state.entriesPerContest === null || entriesPerContest <= state.entriesPerContest) {
       this.refuseNotAbove(contestId, entriesPerContest, state.entriesPerContest);
     }
-    await this.write(contest, entriesPerContest, userId, LeaguePaymentKind.CONTEST_EXPANSION_GRANT, `given free by ${PRODUCT_NAME}: ${reason.trim()}`);
+    // The reason only: the web words it "given free by" the product when it shows the line (#1080).
+    await this.write(contest, entriesPerContest, userId, LeaguePaymentKind.CONTEST_EXPANSION_GRANT, { note: null, grantReason: reason.trim() });
     logger.info({ action: 'contestExpansion.grant.success', data: { leagueId, contestId, entriesPerContest, userId } }, 'Granted contest expansion');
     return this.describe(contest);
   }
 
-  private async write(contest: Contest, entriesPerContest: number, payerId: string, kind: LeaguePaymentKind, note: string): Promise<void> {
+  private async write(
+    contest: Contest,
+    entriesPerContest: number,
+    payerId: string,
+    kind: LeaguePaymentKind,
+    line: { note: string | null; grantReason: string | null },
+  ): Promise<void> {
+    const note = line.note === null ? '' : `, ${line.note}`;
     const result = await this.deps.expansions.expand({
       contestId: contest.id,
       leagueId: contest.leagueId,
@@ -117,8 +125,9 @@ export class ContestExpansionService {
       kind,
       amountCents: 0,
       describe: (expandedTo) => expandedTo === null
-        ? `${contest.name}: up to ${entriesPerContest} entries, ${note}`
-        : `${contest.name}: ${expandedTo} to ${entriesPerContest} entries, ${note}`,
+        ? `${contest.name}: up to ${entriesPerContest} entries${note}`
+        : `${contest.name}: ${expandedTo} to ${entriesPerContest} entries${note}`,
+      grantReason: line.grantReason,
     });
     if (result.status === 'notAbove') {
       this.refuseNotAbove(contest.id, entriesPerContest, result.expandedTo);

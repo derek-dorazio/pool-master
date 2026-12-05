@@ -79,14 +79,27 @@ describe('contest_expansions and league_payments', () => {
     const prisma = getPrisma();
 
     await expect(prisma.leaguePayment.create({
-      data: { leagueId: league.id, kind: LeaguePaymentKind.CONTEST_EXPANSION_GRANT, amountCents: -100, description: 'Below zero' },
+      data: { leagueId: league.id, kind: LeaguePaymentKind.CONTEST_EXPANSION_GRANT, amountCents: -100, description: 'Below zero', grantReason: 'Charity' },
     })).rejects.toThrow(/league_payments_amount_cents_not_negative/);
     const payment = await prisma.leaguePayment.create({
-      data: { leagueId: league.id, contestId: contest.id, kind: LeaguePaymentKind.CONTEST_EXPANSION_GRANT, amountCents: 0, description: 'Given free' },
+      data: { leagueId: league.id, contestId: contest.id, kind: LeaguePaymentKind.CONTEST_EXPANSION_GRANT, amountCents: 0, description: 'Given free', grantReason: 'Charity' },
     });
     await expect(prisma.contestExpansion.create({
       data: { contestId: contest.id, entriesPerContest: 0, paymentId: payment.id },
     })).rejects.toThrow(/contest_expansions_entries_per_contest_positive/);
+  });
+
+  it('refuses a grant without its reason, and a reason on a line that is not a grant', async () => {
+    const { league } = await createLeagueAndContest();
+    const prisma = getPrisma();
+    const line = { leagueId: league.id, amountCents: 0, description: 'Masters Pool: up to 300 entries' };
+
+    await expect(prisma.leaguePayment.create({ data: { ...line, kind: LeaguePaymentKind.CONTEST_EXPANSION_GRANT } }))
+      .rejects.toThrow(/league_payments_grant_reason_check/);
+    await expect(prisma.leaguePayment.create({ data: { ...line, kind: LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF, grantReason: 'Charity' } }))
+      .rejects.toThrow(/league_payments_grant_reason_check/);
+    await expect(prisma.leaguePayment.create({ data: { ...line, kind: LeaguePaymentKind.CONTEST_EXPANSION_GRANT, grantReason: 'Charity' } }))
+      .resolves.toMatchObject({ grantReason: 'Charity' });
   });
 
   it('drops a deleted contest\'s expansions and keeps its payment history line, naming no contest', async () => {

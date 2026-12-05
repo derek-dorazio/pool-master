@@ -13,6 +13,7 @@ export function toLeaguePaymentListResponse(payments: readonly LeaguePaymentReco
       paidAt: payment.paidAt.toISOString(),
       amountCents: payment.amountCents,
       description: payment.description,
+      grantReason: payment.grantReason,
       contest: payment.contest,
       payer: payment.payer ? { id: payment.payer.id, name: formatPersonName(payment.payer) } : null,
     })),

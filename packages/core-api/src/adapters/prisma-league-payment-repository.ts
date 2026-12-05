@@ -16,6 +16,7 @@ export class PrismaLeaguePaymentRepository implements LeaguePaymentRepository {
         contest: { select: { id: true, status: true } },
         amountCents: true,
         description: true,
+        grantReason: true,
         paidAt: true,
         payer: { select: { id: true, firstName: true, lastName: true, username: true, email: true } },
       },
