@@ -1,4 +1,4 @@
-import type { ChampionshipCalendarResponse, ChampionshipDto, ChampionshipProfilesResponse, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupProjectionDto, CupStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadHistoryDto, SquadYearDto } from '@/lib/api';
+import type { ChampionshipCalendarResponse, RecurringSportLeagueDto, ChampionshipDto, ChampionshipProfilesResponse, ChampionshipStandingRowDto, ContestResultSummaryDto, CupContestRowDto, CupDto, CupProjectionDto, CupStandingRowDto, SquadChampionshipDto, SquadCupDto, SquadHistoryDto, SquadYearDto } from '@/lib/api';
 
 /** A cup standings row; points in tenths. */
 export function buildCupStanding(overrides: Partial<CupStandingRowDto> = {}): CupStandingRowDto {
@@ -264,6 +264,56 @@ export function buildSquadHistory(overrides: Partial<SquadHistoryDto> = {}): Squ
     ],
     ...overrides,
   };
+}
+
+/**
+ * A team's recurring contests (#1996): the PGA Tour's Masters, where it won 2026 tied, came 3rd
+ * of one in 2025 and did not play 2024, and its US Open; and the NFL's playoff bracket.
+ */
+export function buildRecurringSportLeagues(): RecurringSportLeagueDto[] {
+  return [
+    {
+      sportLeagueId: '00000000-0000-4000-8000-000000000101',
+      sportLeagueName: 'PGA Tour',
+      recurringContests: [
+        {
+          templateId: '00000000-0000-4000-8000-000000000201',
+          slotDefinitionIds: ['00000000-0000-4000-8000-000000000301'],
+          name: 'Masters Tiered: 1 golfer per tier',
+          contestType: 'TIERED',
+          seasons: [
+            { seasonId: '00000000-0000-4000-8000-000000000401', seasonName: '2026', year: 2026, finishes: [{ contestId: 'contest-masters-26', place: 1, tied: true, rankedEntryCount: 12 }] },
+            { seasonId: '00000000-0000-4000-8000-000000000402', seasonName: '2025', year: 2025, finishes: [{ contestId: 'contest-masters-25', place: 3, tied: false, rankedEntryCount: 1 }] },
+            { seasonId: '00000000-0000-4000-8000-000000000403', seasonName: '2024', year: 2024, finishes: [] },
+          ],
+        },
+        {
+          templateId: '00000000-0000-4000-8000-000000000201',
+          slotDefinitionIds: ['00000000-0000-4000-8000-000000000302'],
+          name: 'US Open Tiered: 1 golfer per tier',
+          contestType: 'TIERED',
+          seasons: [
+            { seasonId: '00000000-0000-4000-8000-000000000401', seasonName: '2026', year: 2026, finishes: [{ contestId: 'contest-us-open-26', place: 7, tied: false, rankedEntryCount: 12 }] },
+          ],
+        },
+      ],
+    },
+    {
+      sportLeagueId: '00000000-0000-4000-8000-000000000102',
+      sportLeagueName: 'NFL',
+      recurringContests: [
+        {
+          templateId: '00000000-0000-4000-8000-000000000202',
+          slotDefinitionIds: [],
+          name: 'NFL Playoffs Bracket',
+          contestType: 'BRACKET',
+          seasons: [
+            { seasonId: '00000000-0000-4000-8000-000000000404', seasonName: '2025-26', year: 2026, finishes: [{ contestId: 'contest-bracket-26', place: 2, tied: false, rankedEntryCount: 9 }] },
+          ],
+        },
+      ],
+    },
+  ];
 }
 
 /**

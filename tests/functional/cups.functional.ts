@@ -18,6 +18,7 @@ import {
   getCupSquadPoints,
   getHistorySummary,
   getSquadHistory,
+  getSquadRecurringContests,
   getSquadYear,
   listChampionshipProfiles,
   listChampionshipYears,
@@ -51,6 +52,7 @@ import {
   PerpetualTrophyListResponseSchema,
   RecordListResponseSchema,
   SquadHistoryResponseSchema,
+  SquadRecurringContestsResponseSchema,
   SquadYearResponseSchema,
 } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, inCurrentSeason, setEventSlotsStatus } from './builders';
@@ -513,6 +515,21 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       [String(SEASON + 1), [harbourAgainContest], [false]],
       [String(SEASON), [harbourContest], [true]],
     ]]]);
+
+    // --- The member's history in it (#1996): one row per Season, newest first, the first Season won ---
+    const recurring = SquadRecurringContestsResponseSchema.parse(expectDefined((await getSquadRecurringContests({
+      client: member.client,
+      path: { id: league.id, squadId: memberSquadId },
+    })).data)).sportLeagues;
+    expect(recurring.map((row) => [row.sportLeagueId, row.recurringContests.map((contest) => contest.name)])).toEqual([
+      [majorsMen.id, [`Harbour Marathon ${RUN} ${tieredTemplate.name}`]],
+    ]);
+    const seasons = expectDefined(expectDefined(recurring[0]).recurringContests[0]).seasons;
+    expect(seasons.map((season) => [season.seasonName, season.finishes.map((finish) => finish.contestId)])).toEqual([
+      [String(SEASON + 1), [harbourAgainContest]],
+      [String(SEASON), [harbourContest]],
+    ]);
+    expect(expectDefined(expectDefined(seasons[1]).finishes[0]).place).toBe(1);
   });
 
   it('refuses championship settings from a member with 403, custom points without a place or past 50 places with 400, and another league\'s own points with 422', async () => {
