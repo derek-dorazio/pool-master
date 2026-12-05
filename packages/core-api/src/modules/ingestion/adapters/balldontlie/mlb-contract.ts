@@ -14,7 +14,7 @@
 
 import { z } from 'zod';
 import { balldontliePaginationSchema } from './balldontlie-client';
-import { competitionStatusStateSchema } from './competition-status';
+import { competitionStatusStateSchema, feedGameScoreSchema } from './competition-status';
 
 /** `MLBTeam`, from `/mlb/v1/teams` and on each side of a game. */
 export const mlbTeamSchema = z.object({
@@ -41,7 +41,7 @@ export const mlbTeamListSchema = z.object({
 
 /** One side's line on a game: its runs are its score. */
 const mlbTeamDataSchema = z.object({
-  runs: z.number().int().optional(),
+  runs: feedGameScoreSchema,
 });
 
 /** `MLBGame` from `/mlb/v1/games`. */
@@ -52,8 +52,8 @@ export const mlbGameSchema = z.object({
   date: z.iso.datetime({ offset: true }).optional(),
   home_team: mlbTeamSchema.optional(),
   away_team: mlbTeamSchema.optional(),
-  home_team_data: mlbTeamDataSchema.optional(),
-  away_team_data: mlbTeamDataSchema.optional(),
+  home_team_data: mlbTeamDataSchema.nullable().optional(),
+  away_team_data: mlbTeamDataSchema.nullable().optional(),
   status_state: competitionStatusStateSchema,
 });
 export type MlbGame = z.infer<typeof mlbGameSchema>;
