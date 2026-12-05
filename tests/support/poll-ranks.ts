@@ -11,7 +11,7 @@ export function pollRanksOf(polls: readonly SeasonSlotPoll[] = [], counts: Reado
     findPollRankCounts: async (ids) => new Map(Object.entries(counts).filter(([id]) => ids.includes(id))),
     findPollRankCountOfSeason: async () => null,
     findPollRankCountOfProviderLeague: async () => null,
-    findOpenRankedContests: async () => [],
+    findUnfinishedRankedContests: async () => [],
     findForEvents: async () => [...polls],
   };
 }

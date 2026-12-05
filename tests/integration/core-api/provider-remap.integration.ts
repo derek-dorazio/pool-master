@@ -7,6 +7,8 @@
 import { randomUUID } from 'node:crypto';
 import {
   ContestStatus,
+  ContestType,
+  PickEmMode,
   ParticipantType,
   ProviderCode,
   ProviderSyncFindingKind,
@@ -27,6 +29,7 @@ import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createPickEmContestRow } from '../../support/ranked-pick-em-contests';
+import { replaceContestRules } from '../../support/rules-configuration';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -205,20 +208,23 @@ describe('Provider switch (#2032)', () => {
     ]);
   });
 
-  it('refuses with 409, naming the contest, a switch to a feed that sends no poll while a ranked pick\'em of the league is open, and allows it once that contest is final', async () => {
+  it('refuses with 409, naming the contests, a switch to a feed that sends no poll while a ranked pick\'em of the league is open or set up, and allows it once the open one is final and the set up one counts every game', async () => {
     const league = await footballLeague({ from: 'ncaaf', to: 'nfl' });
     const ranked = await createPickEmContestRow(getPrisma(), { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId, name: 'Top 25 Saturdays', status: ContestStatus.OPEN, rankedTopN: 25 });
     await createPickEmContestRow(getPrisma(), { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId, name: 'Every Game Saturdays', status: ContestStatus.OPEN, rankedTopN: null });
+    const setUp = await createPickEmContestRow(getPrisma(), { sportLeagueId: league.id, sportLeagueSeasonId: league.seasonId, name: 'Bowl Week Top 10', status: ContestStatus.DRAFT, rankedTopN: 10 });
     await runRemapJob(league);
 
     const settings = buildSportLeagueService(getPrisma(), undefined, await providerLookup());
     const refusal = settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
     await expect(refusal).rejects.toMatchObject({ code: 'PROVIDER_SWITCH_NOT_READY', statusCode: 409 });
-    await expect(refusal).rejects.toThrow(/Top 25 Saturdays \(top 25\)/);
+    await expect(refusal).rejects.toThrow(/Bowl Week Top 10 \(top 10\), Top 25 Saturdays \(top 25\)/);
     await expect(refusal).rejects.not.toThrow(/Every Game Saturdays/);
     expect((await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: league.id }, select: { selectedProviderMappingId: true } })).selectedProviderMappingId).toBe(league.currentMappingId);
 
     await getPrisma().contest.update({ where: { id: ranked.id }, data: { status: ContestStatus.COMPLETED } });
+    await expect(settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId })).rejects.toThrow(/Bowl Week Top 10/);
+    await getPrisma().$transaction((tx) => replaceContestRules(tx, setUp.id, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }));
     const switched = await settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId });
     expect(switched.selectedProviderMapping?.providerLeagueId).toBe(league.nextProviderLeagueId);
   });

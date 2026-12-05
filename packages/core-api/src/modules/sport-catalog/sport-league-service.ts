@@ -134,7 +134,7 @@ export interface SportLeagueServiceDeps {
   /** The re-map onto the provider league a switch waits to have finished, and the provider leagues a re-map may target (#2032). */
   remapRuns: Pick<ProviderRemapRepository, 'findLatestRemapStatus' | 'findMappedProviderLeagueIds'>;
   /** The poll a switch's provider league sends, and the open ranked pick'em contests that wait on one (#2567). */
-  polls: Pick<PollRankReader, 'findPollRankCountOfProviderLeague' | 'findOpenRankedContests'>;
+  polls: Pick<PollRankReader, 'findPollRankCountOfProviderLeague' | 'findUnfinishedRankedContests'>;
   now?: () => Date;
   logger?: FastifyBaseLogger;
 }
@@ -292,8 +292,10 @@ export class SportLeagueService {
    * onto it has finished and no ERROR finding of the league is open: add the new mapping, run
    * re-mapping, clear what it raises, then select. Without the re-map, the new provider's first
    * roster sync would make a second Participant of every player. Turning the sync on for the first
-   * time, or off, is no switch. Nor may it leave an open or live ranked pick'em waiting for a poll
-   * that never comes (#2567): the new provider league's poll must rank at least each one's top N.
+   * time, or off, is no switch. Nor may it leave a ranked pick'em that is not yet final waiting for a
+   * poll that never comes (#2567): the new provider league's poll must rank at least each one's top
+   * N. After such a switch to a smaller poll or none, the league's ranked templates need their top N
+   * cleared by a root admin: contests made from them are refused until it is.
    * Returns the Provider row switched away from, or null for no switch.
    */
   private async assertSwitchReady(sportLeague: SportLeague, updates: Pick<SportLeagueUpdate, 'syncProviderLeagueId'>): Promise<string | null> {
@@ -321,18 +323,18 @@ export class SportLeagueService {
   }
 
   /**
-   * An open or live ranked pick'em locks its top N, and each of its weeks waits for that week's
-   * poll; a provider league whose poll is missing or ranks fewer teams would leave its later weeks
+   * A ranked pick'em not yet final keeps its top N (an open or live one's is locked, and opening a
+   * set up one does not check it again), and each of its weeks waits for that week's poll; a provider league whose poll is missing or ranks fewer teams would leave its later weeks
    * waiting for good (#2567).
    */
   private async assertRankedContestsKeepTheirPoll(sportLeague: SportLeague, providerLeagueId: string): Promise<void> {
-    const ranked = await this.deps.polls.findOpenRankedContests(sportLeague.id);
+    const ranked = await this.deps.polls.findUnfinishedRankedContests(sportLeague.id);
     if (ranked.length === 0) return;
     const pollRankCount = await this.deps.polls.findPollRankCountOfProviderLeague(providerLeagueId);
     const stranded = ranked.filter((contest) => rankedTopNBeyondPoll(contest.rankedTopN, pollRankCount));
     if (stranded.length === 0) return;
     throw new SportCatalogError(
-      `${sportLeague.name} has open ranked pick'em contests that provider league ${providerLeagueId}'s poll cannot cover: ${stranded.map((contest) => `${contest.name} (top ${contest.rankedTopN})`).join(', ')}; let them finish before switching its provider.`,
+      `${sportLeague.name} has ranked pick'em contests not yet final that provider league ${providerLeagueId}'s poll cannot cover: ${stranded.map((contest) => `${contest.name} (top ${contest.rankedTopN})`).join(', ')}; let them finish, or clear the top N of any still set up, before switching its provider.`,
       'PROVIDER_SWITCH_NOT_READY',
       409,
     );

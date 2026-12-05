@@ -126,7 +126,7 @@ describe('what a provider switch reads of the poll (#2567)', () => {
     expect(await reader.findPollRankCountOfProviderLeague(randomUUID())).toBeNull();
   });
 
-  it('lists a league\'s open and live ranked pick\'em contests with their top N, and leaves out a draft, a final one, one counting every game and another league\'s', async () => {
+  it('lists a league\'s set up, open and live ranked pick\'em contests with their top N, and leaves out a final one, one counting every game and another league\'s', async () => {
     const prisma = getPrisma();
     const polled = await week({ polled: true });
     const other = await week({ polled: true });
@@ -134,12 +134,13 @@ describe('what a provider switch reads of the poll (#2567)', () => {
       createPickEmContestRow(prisma, { sportLeagueId: of.sportLeague.id, sportLeagueSeasonId: of.sportLeagueSeasonId, name, status, rankedTopN });
     const open = await contest('Open Top 25', ContestStatus.OPEN, 25);
     const live = await contest('Live Top 10', ContestStatus.ACTIVE, 10);
-    await contest('Draft Top 25', ContestStatus.DRAFT, 25);
+    const draft = await contest('Draft Top 25', ContestStatus.DRAFT, 25);
     await contest('Final Top 25', ContestStatus.COMPLETED, 25);
     await contest('Open Every Game', ContestStatus.OPEN, null);
     await contest('Other League Top 25', ContestStatus.OPEN, 25, other);
 
-    expect(await new PrismaPollRankReader(getAppPrisma()).findOpenRankedContests(polled.sportLeague.id)).toEqual([
+    expect(await new PrismaPollRankReader(getAppPrisma()).findUnfinishedRankedContests(polled.sportLeague.id)).toEqual([
+      { id: draft.id, name: 'Draft Top 25', rankedTopN: 25 },
       { id: live.id, name: 'Live Top 10', rankedTopN: 10 },
       { id: open.id, name: 'Open Top 25', rankedTopN: 25 },
     ]);

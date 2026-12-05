@@ -3,7 +3,7 @@
  * by the slot's event's field rows, and each league's poll size from its selected provider league.
  */
 import type { PrismaClient } from '@prisma/client';
-import type { OpenRankedContest, PollRankReader } from '@poolmaster/shared/db';
+import type { UnfinishedRankedContest, PollRankReader } from '@poolmaster/shared/db';
 import { ContestStatus, type SeasonSlotPoll } from '@poolmaster/shared/domain';
 
 export class PrismaPollRankReader implements PollRankReader {
@@ -34,10 +34,10 @@ export class PrismaPollRankReader implements PollRankReader {
     return league?.pollRankCount ?? null;
   }
 
-  async findOpenRankedContests(sportLeagueId: string): Promise<OpenRankedContest[]> {
+  async findUnfinishedRankedContests(sportLeagueId: string): Promise<UnfinishedRankedContest[]> {
     const contests = await this.prisma.contest.findMany({
       where: {
-        status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] },
+        status: { in: [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE] },
         sportLeagueSeason: { sportLeagueId },
         configuration: { is: { rulesConfiguration: { pickEm: { is: { rankedTopN: { not: null } } } } } },
       },
