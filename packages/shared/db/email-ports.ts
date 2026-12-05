@@ -57,13 +57,13 @@ export type EmailMessageRecord =
 /** Where one recorded email stands (#1173): its id and status, without its content. */
 export interface EmailMessageRecordState extends EmailMessageState {
   id: string;
-  /** False when the same email was already recorded (its subject, or its idempotency key): nothing was written. */
+  /** False when the same email was already recorded (its template, recipient and subject): nothing was written. */
   created: boolean;
 }
 
 export interface EmailMessageRecordResult {
   message: EmailMessage;
-  /** False when the same email was already recorded (its subject, or its idempotency key): nothing was written. */
+  /** False when the same email was already recorded (its template, recipient and subject): nothing was written. */
   created: boolean;
 }
 

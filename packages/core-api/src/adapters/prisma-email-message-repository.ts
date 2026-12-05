@@ -65,9 +65,12 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
   }
 
   async record(input: EmailMessageRecord): Promise<EmailMessageRecordResult> {
-    const [state] = await recordEmailMessages(this.prisma, [input]);
-    const row = await this.prisma.emailMessage.findUniqueOrThrow({ where: { id: state.id } });
-    return { message: toEmailMessage(row), created: state.created };
+    // The write answers the whole row, so the email recorded is not read again (#2418).
+    const [recorded] = await this.prisma.$transaction((tx) => recordIn(tx, [input], {
+      write: (data) => tx.emailMessage.createManyAndReturn({ data }),
+      read: (ids) => tx.emailMessage.findMany({ where: { id: { in: ids } } }),
+    }));
+    return { message: toEmailMessage(recorded.row), created: recorded.created };
   }
 
   async recordMany(inputs: readonly EmailMessageRecord[]): Promise<EmailMessageRecordState[]> {
@@ -326,19 +329,34 @@ export async function recordEmailMessages(
   inputs: readonly EmailMessageRecord[],
 ): Promise<EmailMessageRecordState[]> {
   if (inputs.length === 0) return [];
-  return '$transaction' in db ? db.$transaction((tx) => recordIn(tx, inputs)) : recordIn(db, inputs);
+  const states = (tx: Prisma.TransactionClient) => recordIn(tx, inputs, {
+    write: (data) => tx.emailMessage.createManyAndReturn({ data, select: STATE }),
+    read: (ids) => tx.emailMessage.findMany({ where: { id: { in: ids } }, select: STATE }),
+  });
+  const recorded = await ('$transaction' in db ? db.$transaction(states) : states(db));
+  return recorded.map(({ id, status, skipReason, created }) => ({ id, status, skipReason, created }));
 }
 
 const STATE = { id: true, status: true, skipReason: true } as const;
 type StateRow = Prisma.EmailMessageGetPayload<{ select: typeof STATE }>;
 
-async function recordIn(db: Prisma.TransactionClient, inputs: readonly EmailMessageRecord[]): Promise<EmailMessageRecordState[]> {
+/**
+ * How a record answers its emails: a batch only their ids and status (`STATE`), one email its
+ * whole row. `write` writes the rows given, `read` reads the earlier emails repeats repeat.
+ */
+interface RecordRows<Row extends StateRow> {
+  write(data: Prisma.EmailMessageCreateManyInput[]): Promise<Row[]>;
+  read(ids: string[]): Promise<Row[]>;
+}
+
+async function recordIn<Row extends StateRow>(
+  db: Prisma.TransactionClient,
+  inputs: readonly EmailMessageRecord[],
+  rows: RecordRows<Row>,
+): Promise<(EmailMessageRecordState & { row: Row })[]> {
   const ids = inputs.map(() => randomUUID());
-  // One write answering the rows it wrote, ids and status only.
-  const written = await db.emailMessage.createManyAndReturn({
-    data: inputs.map((input, index) => toCreateData(input, ids[index])),
-    select: STATE,
-  });
+  // One write answering the rows it wrote.
+  const written = await rows.write(inputs.map((input, index) => toCreateData(input, ids[index])));
   const writtenIds = new Set(written.map((row) => row.id));
 
   // Each typed subject in its table, one statement a kind: a repeat writes no subject, so its row goes again.
@@ -370,20 +388,17 @@ async function recordIn(db: Prisma.TransactionClient, inputs: readonly EmailMess
     }
   }
   const earlierIds = [...new Set(repeatOf.values())].filter((id) => !writtenIds.has(id));
-  const stored: StateRow[] = earlierIds.length === 0 ? [] : await db.emailMessage.findMany({
-    where: { id: { in: earlierIds } },
-    select: STATE,
-  });
+  const stored = earlierIds.length === 0 ? [] : await rows.read(earlierIds);
   const byId = new Map([...stored, ...written].map((row) => [row.id, row]));
   return ids.map((id) => {
     if (writtenIds.has(id)) {
       const row = byId.get(id);
       if (!row) throw new Error(`Email ${id} was written but not answered`);
-      return { id, status: row.status, skipReason: row.skipReason ?? undefined, created: true };
+      return { id, status: row.status, skipReason: row.skipReason ?? undefined, created: true, row };
     }
     const earlier = byId.get(repeatOf.get(id) ?? '');
     if (!earlier) throw new Error(`Email ${id} was neither written nor found`);
-    return { id: earlier.id, status: earlier.status, skipReason: earlier.skipReason ?? undefined, created: false };
+    return { id: earlier.id, status: earlier.status, skipReason: earlier.skipReason ?? undefined, created: false, row: earlier };
   });
 }
 
