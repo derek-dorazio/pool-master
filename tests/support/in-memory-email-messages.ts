@@ -17,6 +17,7 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   ADMIN_COPY_KEY_MARKER,
+  ContestEventChangeKind,
   DELIVERY_OUTCOME_FROM,
   EmailMessageStatus,
   type EmailSuppression,
@@ -155,6 +156,16 @@ export function inMemoryEmailMessages(now: () => Date = () => new Date()): InMem
     existsForContest({ contestId, templateKey, noticeAbout }) {
       return Promise.resolve(rows.some((row) =>
         row.contestId === contestId && row.templateKey === templateKey && row.noticeAbout === noticeAbout));
+    },
+    findEventsToldOfChangeSince({ sportEventIds, eventChangeKind, since }) {
+      return Promise.resolve(new Set(rows.flatMap((row) =>
+        row.sportEventId !== undefined && sportEventIds.includes(row.sportEventId) && row.eventChangeKind === eventChangeKind && row.createdAt >= since ? [row.sportEventId] : [])));
+    },
+    findLastToldStarts(sportEventIds) {
+      // Newest last, so each event keeps its latest told move.
+      return Promise.resolve(new Map([...rows].sort((left, right) => left.createdAt.getTime() - right.createdAt.getTime()).flatMap((row) =>
+        row.sportEventId !== undefined && sportEventIds.includes(row.sportEventId) && row.eventChangeKind === ContestEventChangeKind.RESCHEDULED && row.eventStartsAt !== undefined
+          ? [[row.sportEventId, row.eventStartsAt] as const] : [])));
     },
     findLeagueIdsByNotice({ templateKey, noticeAbouts }) {
       return Promise.resolve(new Map(noticeAbouts.map((noticeAbout) => [noticeAbout, new Set(rows.flatMap((row) =>

@@ -13,9 +13,8 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestRepository, SportEventRepository, SportEventRoundMatchRepository } from '@poolmaster/shared/db';
-import { ContestStatus, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
+import { ContestEventChangeKind, ContestStatus, type BackgroundJobOutcome } from '@poolmaster/shared/domain';
 import { readFinalStandings, type FinalStandingsReadDeps } from '../contests/final-standings';
-import { ContestEventChangeKind } from '../email/system-email-templates';
 import type { ContestNotices } from './contest-notices';
 import { contestClosesAt } from './contest-summary';
 import { slotLabel } from '@poolmaster/shared/display-strings';

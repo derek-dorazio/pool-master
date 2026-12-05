@@ -27,6 +27,7 @@ export const EMAIL_SETTINGS = defineSettingsGroup<EmailConfig>({
     sendRatePerSecond: 10,
     entryReminderHours: [48, 24, 3],
     standingsBufferMinutes: 30,
+    rescheduleNoticeGapHours: 24,
     weeklyDigestHour: 3,
     templates: {
       LEAGUE_MEMBER_INVITE: true,

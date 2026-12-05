@@ -19,6 +19,7 @@ import {
   EmailTemplateKey,
   type DeliveryOutcomeStatus,
   type EmailMessage,
+  ContestEventChangeKind,
   type EmailSkipReason,
 } from '@poolmaster/shared/domain';
 
@@ -192,6 +193,34 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     return row !== null;
   }
 
+  async findEventsToldOfChangeSince(query: { sportEventIds: readonly string[]; eventChangeKind: ContestEventChangeKind; since: Date }): Promise<Set<string>> {
+    const rows = await this.prisma.emailMessage.findMany({
+      where: { sportEventId: { in: [...query.sportEventIds] }, eventChangeKind: query.eventChangeKind, createdAt: { gte: query.since } },
+      distinct: ['sportEventId'],
+      select: { sportEventId: true },
+    });
+    return new Set(rows.flatMap((row) => (row.sportEventId === null ? [] : [row.sportEventId])));
+  }
+
+  async findLastToldStarts(sportEventIds: readonly string[]): Promise<Map<string, Date>> {
+    if (sportEventIds.length === 0) return new Map();
+    // Grouped in the database by event and told start, so a move told to many members is one row,
+    // not one per member and contest; each event keeps the start of its latest group.
+    const groups = await this.prisma.emailMessage.groupBy({
+      by: ['sportEventId', 'eventStartsAt'],
+      where: { sportEventId: { in: [...sportEventIds] }, eventChangeKind: ContestEventChangeKind.RESCHEDULED, eventStartsAt: { not: null } },
+      _max: { createdAt: true },
+    });
+    const latest = new Map<string, { startsAt: Date; toldAt: Date }>();
+    for (const group of groups) {
+      const toldAt = group._max.createdAt;
+      if (group.sportEventId === null || group.eventStartsAt === null || toldAt === null) continue;
+      const kept = latest.get(group.sportEventId);
+      if (kept === undefined || toldAt > kept.toldAt) latest.set(group.sportEventId, { startsAt: group.eventStartsAt, toldAt });
+    }
+    return new Map([...latest].map(([sportEventId, { startsAt }]) => [sportEventId, startsAt]));
+  }
+
   async findLeagueIdsByNotice(query: { templateKey: EmailTemplateKey; noticeAbouts: readonly string[] }): Promise<Map<string, Set<string>>> {
     const recorded = new Map(query.noticeAbouts.map((about) => [about, new Set<string>()]));
     if (recorded.size === 0) return recorded;
@@ -320,6 +349,9 @@ function toEmailMessage(row: EmailMessageRow): EmailMessage {
     contestId: row.contestId ?? undefined,
     entryId: row.entryId ?? undefined,
     invitationId: row.invitationId ?? undefined,
+    sportEventId: row.sportEventId ?? undefined,
+    eventChangeKind: row.eventChangeKind ?? undefined,
+    eventStartsAt: row.eventStartsAt ?? undefined,
     idempotencyKey: row.idempotencyKey,
     noticeAbout: row.noticeAbout ?? undefined,
     fromName: row.fromName,
@@ -348,6 +380,9 @@ function toCreateData(input: EmailMessageRecord): Prisma.EmailMessageCreateManyI
     contestId: input.contestId,
     entryId: input.entryId,
     invitationId: input.invitationId,
+    sportEventId: input.sportEventId,
+    eventChangeKind: input.eventChangeKind,
+    eventStartsAt: input.eventStartsAt,
     idempotencyKey: input.idempotencyKey,
     noticeAbout: input.noticeAbout,
     fromName: input.fromName,

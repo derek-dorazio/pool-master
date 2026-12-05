@@ -650,6 +650,32 @@ describe('LeagueEventsSync', () => {
       expect(Math.max(...findings.raiseOfSource.mock.invocationCallOrder)).toBeLessThan(findings.resolveOfSource.mock.invocationCallOrder[resolveCall]);
     });
 
+    it('raises EVENT_START_FLAPPING for an event the feed moved again so soon after members were told that no email went, and a full run resolves those it did not raise again (#1735)', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const pga = syncedLeague(seasons);
+      const flappingId = randomUUID();
+      const keepProviderEventsCurrent = jest.fn()
+        .mockResolvedValueOnce([
+          { sportEventId: flappingId, externalId: 'flapping', changed: ['startDate'], membersToldRecently: true },
+          { sportEventId: randomUUID(), externalId: 'moved-once', changed: ['startDate'], membersToldRecently: false },
+        ])
+        .mockResolvedValue([]);
+      const { sync, findings } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
+
+      await sync.run({ sportLeagueId: pga.id }, { jobId: randomUUID(), attempt: 1, renewLease: stillHeld, trigger: JobTrigger.SCHEDULE });
+
+      const raised = findings.raiseOfSource.mock.calls.flatMap(([, raises]) => raises as Array<{ kind: string }>).filter((raise) => raise.kind === ProviderSyncFindingKind.EVENT_START_FLAPPING);
+      expect(raised).toEqual([{
+        kind: ProviderSyncFindingKind.EVENT_START_FLAPPING,
+        severity: ProviderSyncFindingSeverity.WARNING,
+        sportLeagueId: pga.id,
+        sportEventId: flappingId,
+        providerValue: 'flapping',
+        providerValueName: null,
+      }]);
+      expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: ProviderSyncFindingKind.EVENT_START_FLAPPING, sportLeagueId: pga.id, lastSeenBefore: NOW });
+    });
+
     it('resolves no SLOT_OUTSIDE_SEASON finding after a run of one named Season, which another Season may still hold', async () => {
       const seasons = new Map<string, SyncableSportLeagueSeason[]>();
       const own = seasonsOf();
@@ -971,7 +997,7 @@ describe('LeagueEventsSync', () => {
       const pga = syncedLeague(seasons, {}, own);
       const movedId = randomUUID();
       const keepProviderEventsCurrent = jest.fn()
-        .mockResolvedValueOnce([{ sportEventId: movedId, externalId: 'moved', changed: ['startDate'] }])
+        .mockResolvedValueOnce([{ sportEventId: movedId, externalId: 'moved', changed: ['startDate'], membersToldRecently: false }])
         .mockResolvedValue([]);
       const { sync, runner, jobs, syncRuns } = build({ leagues: [pga], seasons, keepProviderEventsCurrent });
 

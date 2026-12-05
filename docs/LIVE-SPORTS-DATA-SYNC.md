@@ -444,6 +444,20 @@ For each provider event:
   same update the admin's own edit makes, so a moved start shifts the rounds and notifies leagues
   on a released event. A value the provider stops sending is kept. It also takes any matched
   slot no event plays yet, so a playoff event gains each later round as its games arrive.
+  - **A held event's dates stay fed (#1735).** An admin's hold (`autoLifecycleEnabled` off) holds
+    its **status** only: its start, end, rounds and Game times still follow the feed through its
+    slots, the one computation of its dates (ADR 0013). Skipping the dates under a hold would make
+    the event disagree with its own slots.
+  - **A feed that keeps moving a start (#1735).** Every move is written, and reopens a contest a
+    later start moves back past its cutoff, as any move does. Only the members' change email waits:
+    once they were told of a move (an event-changed email of kind RESCHEDULED on the outbox row,
+    queued, sent or skipped), a feed's next move inside EMAIL_CONFIG's `rescheduleNoticeGapHours`
+    (24 by default) sends none and raises `EVENT_START_FLAPPING` (WARNING) on the league, Provider
+    and event for root admins. A full run that moves it no more resolves it. Once a run leaves the
+    start where it is, members are told the start the feed settled on, once, from the start their
+    latest reschedule email told (`eventStartsAt` on the outbox row), so a held move never leaves
+    them believing an older start. A root admin's own move always tells members. A two-sweep debounce was rejected: it needs stored pending dates and
+    moves a real reschedule's cutoff a sweep late.
 
 | Status | Provider may change |
 |---|---|

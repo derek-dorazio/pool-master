@@ -85,6 +85,7 @@ import type { BracketSeatService } from './bracket-seat-service';
 import type { SportEventBracketService } from './sport-event-bracket-service';
 import { dailyRoundSchedule, roundsInSlots, type SportEventRoundService } from './sport-event-round-service';
 import type { SportEventTierService } from './sport-event-tier-service';
+import type { RescheduleNoticeGap } from './reschedule-notice-gap';
 import { NO_JOBS_FOR_WRITE, combineJobsForWrite } from '../background-jobs';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 
@@ -283,6 +284,8 @@ export interface ProviderEventDetailsChange {
   sportEventId: string;
   externalId: string;
   changed: ReadonlyArray<keyof Pick<SportEventUpdate, 'name' | 'venue' | 'startDate' | 'endDate' | 'format'>>;
+  /** The start moved again within the gap after members were told of an earlier move: no email went (#1735). */
+  membersToldRecently: boolean;
 }
 
 /**
@@ -327,6 +330,8 @@ export interface SportEventServiceDeps {
   lifecycle: Pick<EventLifecycleService, 'applySportEventStatusTransition' | 'sportEventRescheduledJobs'>;
   /** A new start moves the event's contests' entry reminders (#1170). */
   contests: Pick<ContestRepository, 'recheckReminders'>;
+  /** Whether members were told of a synced event's move recently, so the feed's next one waits (#1735). */
+  rescheduleNotices: Pick<RescheduleNoticeGap, 'toldRecently' | 'lastToldStarts'>;
   /** What follows each results, field or game change it writes (#1946): the app's one map. */
   domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
@@ -787,8 +792,11 @@ export class SportEventService {
    * dates. The provider wins over an admin's edit (`rules/architecture-rules.md` §4). An event that
    * plays Season slots takes its dates from those slots (`eventDatesFromSlots`), read after the
    * import wrote them, never from the provider event (#2005). A venue or end the provider does not
-   * send is left as it is, not cleared. One read for the events, then one
-   * update per event that changed; an update that fails is logged and the rest still go.
+   * send is left as it is, not cleared. A start the feed moves again within the email settings'
+   * gap of members being told of an earlier move is written, and reopens contests, but sends no
+   * change email (#1735): such events come back with `membersToldRecently`, for the sync to raise
+   * EVENT_START_FLAPPING. One read for the events, one for whom members were told of recently,
+   * then one update per event that changed; an update that fails is logged and the rest still go.
    */
   async keepProviderEventsCurrent(input: {
     sportLeagueId: string;
@@ -809,18 +817,23 @@ export class SportEventService {
     const providerEventById = new Map(input.providerEvents.map((providerEvent) => [providerEvent.externalId, providerEvent]));
     // An event that plays Season slots takes its dates from them, the one computation (#2005).
     const slotsByEvent = linked.length === 0 ? new Map<string, SportLeagueSeasonSlot[]>() : await this.deps.sportEvents.findSlots(linked.map((event) => event.id));
-    const changes: ProviderEventDetailsChange[] = [];
-    for (const event of linked) {
+    const listed = linked.flatMap((event) => {
       const externalId = slateEvents.get(event.id) ?? externalIdsAt(event, input.providerId).at(0);
       const providerEvent = externalId === undefined ? undefined : providerEventById.get(externalId);
-      if (externalId === undefined || !providerEvent || event.sportLeagueId !== input.sportLeagueId) continue;
+      if (externalId === undefined || !providerEvent || event.sportLeagueId !== input.sportLeagueId) return [];
       const slotDates = eventDatesFromSlots(slotsByEvent.get(event.id) ?? []);
       const updates = providerDetailUpdates(event, slotDates === null ? providerEvent : { ...providerEvent, ...slotDates }, input.eventNames?.get(event.id));
       const changed = PROVIDER_DETAILS_BY_STATUS[event.status].filter((field) => updates[field] !== undefined);
-      if (changed.length === 0) continue;
+      return [{ event, externalId, changed, update: Object.fromEntries(changed.map((field) => [field, updates[field]])) }];
+    });
+    const pending = listed.filter(({ changed }) => changed.length > 0);
+    const toldRecently = await this.deps.rescheduleNotices.toldRecently(pending.filter(({ changed }) => changed.includes('startDate')).map(({ event }) => event.id));
+    const changes: ProviderEventDetailsChange[] = [];
+    for (const { event, externalId, changed, update } of pending) {
+      const membersToldRecently = changed.includes('startDate') && toldRecently.has(event.id);
       try {
-        await this.applyEventUpdate(event.id, Object.fromEntries(changed.map((field) => [field, updates[field]])), { tellMembers: true });
-        changes.push({ sportEventId: event.id, externalId, changed });
+        await this.applyEventUpdate(event.id, update, { tellMembers: true, membersToldRecently });
+        changes.push({ sportEventId: event.id, externalId, changed, membersToldRecently });
       } catch (error) {
         // One event's refused update must not hold back the rest; the next sweep tries it again.
         this.deps.logger?.error(
@@ -835,6 +848,10 @@ export class SportEventService {
         'Kept synced events current with their provider',
       );
     }
+    // A start the feed left where it was this run, whose start it governs, has settled (#1735).
+    await this.tellSettledStarts(listed
+      .filter(({ event, changed }) => !changed.includes('startDate') && PROVIDER_DETAILS_BY_STATUS[event.status].includes('startDate'))
+      .map(({ event }) => event));
     return changes;
   }
 
@@ -880,17 +897,44 @@ export class SportEventService {
       && ((await this.deps.sportEvents.findSlots([sportEventId])).get(sportEventId) ?? []).length > 0) {
       throw new SportEventError('This event\'s dates come from its Season slots.', 'EVENT_DATES_FROM_SLOTS', 422);
     }
-    return this.applyEventUpdate(sportEventId, updates, options);
+    // An admin who moves a start always tells members: the gap is the feed's only (#1735).
+    return this.applyEventUpdate(sportEventId, updates, { ...options, membersToldRecently: false });
+  }
+
+  /**
+   * A feed that moved an event's start again inside the email settings' gap told nobody of that
+   * move (#1735); once the feed leaves the start where it is, members are told the start it
+   * settled on, once: each event whose start differs from the one its latest reschedule email
+   * told queues that change, from the told start, on the moved start's one path (a contest the
+   * held move already reopened is open, so none reopens again). An event never told of a move, or
+   * told its current start, queues nothing;
+   * the same change told twice is one job and one email, by their keys. One read for the told
+   * starts, then one write per event to tell.
+   */
+  private async tellSettledStarts(events: readonly SportEvent[]): Promise<void> {
+    if (events.length === 0) return;
+    const toldStarts = await this.deps.rescheduleNotices.lastToldStarts(events.map((event) => event.id));
+    for (const event of events) {
+      const toldStart = toldStarts.get(event.id);
+      if (toldStart === undefined || toldStart.getTime() === event.startDate.getTime()) continue;
+      const told = await this.deps.lifecycle.sportEventRescheduledJobs(event, toldStart, { membersToldRecently: false });
+      if (told.jobs.length === 0) continue;
+      // poolmaster-allow-query-in-loop: only an event whose move the gap held back reaches here, rarely more than one a run, and each event's jobs are its own write, as a moved start's are
+      await this.deps.sportEvents.update(event.id, {}, { jobs: told.jobs });
+      told.queued();
+      this.deps.logger?.info({ sportEventId: event.id, toldStart: toldStart.toISOString(), startDate: event.startDate.toISOString() }, 'Told members the start a synced event settled on');
+    }
   }
 
   /**
    * An event edit, the admin's and the sync's one path. On an event that plays Season slots the
    * sync writes only the dates its slots give (#2005), so it may move them where an admin may not.
+   * `membersToldRecently` holds back only a moved start's change email (#1735).
    */
   private async applyEventUpdate(
     sportEventId: string,
     updates: SportEventUpdate,
-    options: { tellMembers: boolean },
+    options: { tellMembers: boolean; membersToldRecently: boolean },
   ): Promise<SportEventAdminSummary> {
     const { startDate: startedAt, status, autoLifecycleEnabled } = await this.requireEvent(sportEventId);
     const movesStart = updates.startDate !== undefined && updates.startDate.getTime() !== startedAt.getTime();
@@ -910,7 +954,7 @@ export class SportEventService {
     // A moved start's follow-ups are written with the new start (#1464, #1946), so an edit that
     // fails tells nobody and one that lands always tells those its handlers tell.
     const told = shiftMs !== 0 && options.tellMembers
-      ? await this.deps.lifecycle.sportEventRescheduledJobs({ id: sportEventId, startDate, status }, startedAt)
+      ? await this.deps.lifecycle.sportEventRescheduledJobs({ id: sportEventId, startDate, status }, startedAt, { membersToldRecently: options.membersToldRecently })
       : NO_JOBS_FOR_WRITE;
     // The edit can change what the event's contests' boards show, so its rebuild rides with it (#1466).
     const written = combineJobsForWrite(

@@ -32,6 +32,7 @@ import {
   type League,
   type SportEvent,
   type User,
+  ContestEventChangeKind,
 } from '@poolmaster/shared/domain';
 import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { areEventPicksOpen } from '../contests/entry-window';
@@ -39,7 +40,6 @@ import type { SlotTiebreakerGameChange } from '../domain-events/domain-event';
 import type { ContestFinalStandings } from '../contests/final-standings';
 import {
   emailRecipientOf,
-  ContestEventChangeKind,
   ContestResultsKind,
   buildContestUrl,
   buildEmailContestFormat,
@@ -344,7 +344,13 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       to: emailRecipientOf(user),
       about: `${contest.id}:${about}`,
       league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
-      refs: { contestId: contest.id },
+      // A move records the start the email tells, the event's as the job reads it (#1735).
+      refs: {
+        contestId: contest.id,
+        eventChange: change.kind === ContestEventChangeKind.RESCHEDULED
+          ? { sportEventId: sportEvent.id, kind: change.kind, startsAt: sportEvent.startDate }
+          : { sportEventId: sportEvent.id, kind: change.kind },
+      },
       data: { userName: formatPersonName(user), leagueName: league.name, contestName: contest.name, event, change: told.change, contestUrl },
     }));
   }

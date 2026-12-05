@@ -1,7 +1,7 @@
 import type { CupTrophy, EmailTemplateKey, Medals, SwitchableEmailTemplateKey } from '@poolmaster/shared/domain';
 import { EMAIL_CHANGE_UNDO_LINK_DAYS, PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
 import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
-import { DEFAULT_DISPLAY_LOCALE, DigestEventState, EmailCategory, BRAND_COLORS, PRODUCT_NAME, colorWithAlpha, PRODUCT_TAGLINE, PlanFeature, formatDollars } from '@poolmaster/shared/domain';
+import { ContestEventChangeKind, DEFAULT_DISPLAY_LOCALE, DigestEventState, EmailCategory, BRAND_COLORS, PRODUCT_NAME, colorWithAlpha, PRODUCT_TAGLINE, PlanFeature, formatDollars } from '@poolmaster/shared/domain';
 
 export type SystemEmailTemplateKey = EmailTemplateKey;
 
@@ -432,20 +432,6 @@ export interface ContestResultsEmailData {
   /** Every results email opens the final leaderboard: a final contest's landing page. */
   leaderboardUrl: string;
 }
-
-/** What happened to an event a contest is on (#845 C6, C7). */
-export const ContestEventChangeKind = {
-  /** A released event's start moved. */
-  RESCHEDULED: 'RESCHEDULED',
-  /** It goes `CANCELLED`: it counts for nothing. */
-  CANCELLED: 'CANCELLED',
-  /**
-   * One of its slots' tiebreaker game was replaced by another (#2016): told only to the entries
-   * that guessed it, whose guess stays and reopens until the new game starts.
-   */
-  TIEBREAKER_GAME_CHANGED: 'TIEBREAKER_GAME_CHANGED',
-} as const;
-export type ContestEventChangeKind = (typeof ContestEventChangeKind)[keyof typeof ContestEventChangeKind];
 
 export type ContestEventChange =
   | {
