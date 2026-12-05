@@ -46,26 +46,36 @@ export function shiftedEventDates(event: Pick<SportDataEvent, 'startDate' | 'end
   return { startDate: shift(start), endDate: shift(end) };
 }
 
+/** An event with every match and Game time moved by `offsetMs`: the one shift both a load and a catch-up use. */
+function shiftedEventMatches(event: SportDataEvent, offsetMs: number): SportDataEvent {
+  if (!event.matches || offsetMs === 0) return event;
+  const shift = (scheduledAt: string) => new Date(Date.parse(scheduledAt) + offsetMs).toISOString();
+  return {
+    ...event,
+    matches: event.matches.map((match) => ({
+      ...match,
+      ...(match.scheduledAt !== undefined && { scheduledAt: shift(match.scheduledAt) }),
+      ...(match.games !== undefined && { games: match.games.map((game) => ({ ...game, scheduledAt: shift(game.scheduledAt) })) }),
+    })),
+  };
+}
+
 /** The file with every match time moved by the offset (the file itself for real data). */
 export function shiftedMatchTimes(file: SportDataFile, offsetDays: number): SportDataFile {
   if (offsetDays === 0) return file;
-  const shift = (scheduledAt: string) => new Date(Date.parse(scheduledAt) + offsetDays * DAY_MS).toISOString();
   return {
     ...file,
-    sportLeagues: file.sportLeagues.map((league) => ({
-      ...league,
-      events: league.events.map((event) => (event.matches
-        ? {
-          ...event,
-          matches: event.matches.map((match) => ({
-            ...match,
-            ...(match.scheduledAt !== undefined && { scheduledAt: shift(match.scheduledAt) }),
-            ...(match.games !== undefined && { games: match.games.map((game) => ({ ...game, scheduledAt: shift(game.scheduledAt) })) }),
-          })),
-        }
-        : event)),
-    })),
+    sportLeagues: file.sportLeagues.map((league) => ({ ...league, events: league.events.map((event) => shiftedEventMatches(event, offsetDays * DAY_MS)) })),
   };
+}
+
+/**
+ * A file event's matches and Games dated as the site has the event (#1722): moved by however far
+ * the site's start is from the file's, so a later run's catch-up writes a series' Games where the
+ * first run's shift put them, and where a rolled event now plays them.
+ */
+export function fileEventOnSite(event: SportDataEvent, siteStart: Date): SportDataEvent {
+  return shiftedEventMatches(event, siteStart.getTime() - Date.parse(shiftedEventDates(event, 0).startDate));
 }
 
 /**

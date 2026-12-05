@@ -8,6 +8,7 @@ import {
   seedDateOffsetDays,
   shiftedEventDates,
   shiftedMatchTimes,
+  fileEventOnSite,
   testEventTransitions,
   reusableTestSlot,
   testSlotsToSet,
@@ -933,6 +934,21 @@ describe('test seed results as games are played', () => {
 
     expect(dueResultMatches([series], onSite, new Date('2026-11-26T12:00:00Z'), THROUGH)).toEqual([]);
     expect(dueResultMatches([series], onSite, new Date('2026-11-27T00:00:00Z'), THROUGH)).toEqual([at(1, 1)]);
+  });
+
+  it('dates a catch-up\'s series Games by the site\'s start of the event, as the first run shifted them, not at the file\'s dates', () => {
+    // The file's event starts 2025-06-04 (noon), Game 1 the next night; the site rolled it to start 2026-11-09.
+    const event = {
+      name: 'Finals', startDate: '2025-06-04', endDate: '2025-06-22',
+      matches: [{ ...withResult(1, 1), scheduledAt: '2025-06-05T00:30:00Z', games: [{ scheduledAt: '2025-06-05T00:30:00Z' }, { scheduledAt: '2025-06-22T00:00:00Z' }] }],
+    } as unknown as SportDataFile['sportLeagues'][number]['events'][number];
+    const offsetDays = 523;
+
+    const onSite = fileEventOnSite(event, new Date(shiftedEventDates(event, offsetDays).startDate));
+
+    const firstRun = shiftedMatchTimes({ sportLeagues: [{ events: [event] }] } as unknown as SportDataFile, offsetDays).sportLeagues[0].events[0];
+    expect(onSite.matches).toEqual(firstRun.matches);
+    expect(onSite.matches?.[0].games?.map((game) => game.scheduledAt)).toEqual(['2026-11-10T00:30:00.000Z', '2026-11-27T00:00:00.000Z']);
   });
 
   it('names the file event a stored test event came from, a numbered copy too', () => {

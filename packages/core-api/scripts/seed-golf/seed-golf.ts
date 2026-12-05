@@ -107,6 +107,7 @@ import {
   selectTestSeedEvents,
   shiftedEventDates,
   shiftedMatchTimes,
+  fileEventOnSite,
   type StoredTestEvent,
   testEventTransitions,
   reusableTestSlot,
@@ -1195,7 +1196,8 @@ export async function catchUpTestEvents(
         const decided = new MatchPlaceMap([...due, ...bracket.matches.filter((match) => match.status !== MatchStatus.SCHEDULED)].map((match) => [match, true] as const));
         everyResultIn = (fileEvent.matches ?? []).every((match) => match.result === undefined || decided.has(match));
         if (due.length > 0) {
-          if (apply) await enterBracketResultsFor(client, stored.id, { ...fileEvent, name: stored.name }, through, eventStart);
+          // The Games go where the site has the event, as the first run's shift put them (#1722).
+          if (apply) await enterBracketResultsFor(client, stored.id, { ...fileEventOnSite(fileEvent, eventStart), name: stored.name }, through, eventStart);
           details.push(`${due.length} ${due.length === 1 ? 'result' : 'results'} entered`);
           if (file.scope.contents.includes(SportDataContent.BOX_SCORES) && (fileEvent.boxScores ?? []).length > 0) {
             const written = apply ? await enterBoxScoresFor(client, stored.id, { ...fileEvent, name: stored.name }, league.rosterPlayers ?? [], await participantIdsOnSite(client, league, siteLeague.id)) : 0;
