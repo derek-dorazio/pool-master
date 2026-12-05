@@ -44,6 +44,7 @@ export class PrismaContestConfigurationRepository
       const row = await this.prisma.contestConfiguration.findUnique({
         where: { contestId },
         include: CONFIGURATION_INCLUDE,
+        relationLoadStrategy: 'join',
       });
       return row ? mapContestConfiguration(row) : null;
     });
@@ -54,6 +55,7 @@ export class PrismaContestConfigurationRepository
     const rows = await this.prisma.contestConfiguration.findMany({
       where: { contestId: { in: [...contestIds] } },
       include: CONFIGURATION_INCLUDE,
+      relationLoadStrategy: 'join',
     });
     return rows.map(mapContestConfiguration);
   }
@@ -71,6 +73,7 @@ export class PrismaContestConfigurationRepository
         scoringConfiguration: { create: scoringConfigurationCreate(configuration.scoring, tiebreaker) },
       },
       include: CONFIGURATION_INCLUDE,
+      relationLoadStrategy: 'join',
     }));
     return mapContestConfiguration(row);
   }
@@ -106,6 +109,7 @@ export class PrismaContestConfigurationRepository
           }),
         },
         include: CONFIGURATION_INCLUDE,
+        relationLoadStrategy: 'join',
       });
     }));
     return mapContestConfiguration(row);
@@ -121,6 +125,7 @@ export class PrismaContestConfigTemplateRepository
     const row = await this.prisma.contestConfigTemplate.findUnique({
       where: { id },
       include: TEMPLATE_INCLUDE,
+      relationLoadStrategy: 'join',
     });
     return row ? mapContestConfigTemplate(row) : null;
   }
@@ -155,6 +160,7 @@ export class PrismaContestConfigTemplateRepository
         ...(input.active !== undefined && { active: input.active }),
       },
       include: TEMPLATE_INCLUDE,
+      relationLoadStrategy: 'join',
       orderBy: [
         { sportLeague: { sport: { displayOrder: 'asc' } } },
         { sportLeague: { name: 'asc' } },
@@ -205,6 +211,7 @@ export class PrismaContestConfigTemplateRepository
           ...(updates.coverageMode !== undefined && { coverageMode: updates.coverageMode }),
         },
         include: TEMPLATE_INCLUDE,
+        relationLoadStrategy: 'join',
       });
       return mapContestConfigTemplate(row);
     });
