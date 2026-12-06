@@ -1022,6 +1022,9 @@ export interface CoverableSeasonSlotRow {
   seasonCompetitionId: string;
   sportEventId: string | null;
   isTestData: boolean;
+  /** Its status and first game's start, which a new contest's window on it runs on (#2639). */
+  status: SeasonSlotStatus;
+  startsAt: Date | null;
 }
 
 export interface SportLeagueSeasonRepository {

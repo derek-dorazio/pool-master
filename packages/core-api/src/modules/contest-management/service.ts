@@ -3,6 +3,7 @@ import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
   ContestRepository,
+  CoverableSeasonSlotRow,
   ContestYearLimits,
   LeagueChampionshipYearRepository,
   SportLeagueSeasonRepository,
@@ -115,7 +116,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { toEffectiveTierDtoList } from '../../mappers/contest-management.mapper';
 import { eventOpening, type EventOpeningReason } from './contest-opening';
-import { ContestCutoffKind, contestCutoff, slotWaitsForFeedingGames, type ContestCutoff, type EventTiming } from '../contests/entry-window';
+import { ContestCutoffKind, contestCutoff, slotWaitsForFeedingGames, type ContestCutoff, type CoveredSlotTiming, type EventTiming } from '../contests/entry-window';
 import { errorMessage } from '../../core/error-message';
 import { contestRulesProblemRefusal } from './contest-rules-problem';
 
@@ -330,6 +331,17 @@ function templateOffersSpread(template: Pick<ContestConfigTemplate, 'scoring'>):
  * Owns a contest's configuration and setup checks (templates, coverage, year limits); every setup
  * path goes through it.
  */
+/** A Season slot a contest could cover, with the status and start its window runs on (#2639). */
+type TimedCoverableSlot = CoverableSeasonSlot & Pick<CoverableSeasonSlotRow, 'status' | 'startsAt'>;
+
+/** The covered slots' timing, from the Season's coverable slots, as a contest's cutoff reads them (#2639). */
+function coveredSlotTimings(coverable: readonly TimedCoverableSlot[], seasonSlotIds: readonly string[]): CoveredSlotTiming[] {
+  const covered = new Set(seasonSlotIds);
+  return coverable.flatMap((slot) => (slot.sportEventId === null || !covered.has(slot.id)
+    ? []
+    : [{ seasonSlotId: slot.id, sportEventId: slot.sportEventId, status: slot.status, startsAt: slot.startsAt, isTestData: slot.isTestData }]));
+}
+
 export class ContestManagementService {
   private readonly contestRepo: ContestRepository;
   private readonly contestConfigTemplateRepo: ContestConfigTemplateRepository;
@@ -402,14 +414,13 @@ export class ContestManagementService {
       input,
       this.contestConfigTemplateRepo,
     );
-    const sportEvents = await this.assertSportEventsContestEligible(
-      input.sportEventIds,
-      input.contestType,
-      contestCutoff(
-        resolvedConfiguration.configuration,
-        input.sportEventRoundMatchGameId === undefined ? {} : { squaresGame: { sportEventRoundMatchGameId: input.sportEventRoundMatchGameId } },
-      ),
-    );
+    const sportEvents = await this.findSportEventsToBuildOn(input.sportEventIds, input.contestType);
+    // A squares contest's window is its Game's kickoff, known before coverage: a Game kicked off is refused as started (#711).
+    if (input.sportEventRoundMatchGameId !== undefined) {
+      await this.assertBeforeCutoff(sportEvents, input.contestType, contestCutoff(resolvedConfiguration.configuration, {
+        squaresGame: { sportEventRoundMatchGameId: input.sportEventRoundMatchGameId },
+      }));
+    }
     const squaresGameSlotId = await this.assertSquaresGame(input, sportEvents);
     const sportEvent = this.assertOneSportLeague(sportEvents);
     // Every template is one sport league's (#1825), offered only on that league's events.
@@ -484,7 +495,15 @@ export class ContestManagementService {
     // A squares contest covers its game's slot (#2014): its game chooses the slot, over any starting slot sent.
     // A squares contest starts at its Game's slot, which coverage refuses unless the template lists it
     // (#2050): so the Game is always in a covered slot.
-    const seasonSlotIds = await this.resolveCoverage(template, sportLeagueSeasonId, sportEvents.map((event) => event.id), squaresGameSlotId ?? input.startingSlotId);
+    const coverable = await this.coverableSlots(template, sportLeagueSeasonId);
+    const seasonSlotIds = this.coveredSlotsOrRefuse(template, coverable, sportEvents.map((event) => event.id), squaresGameSlotId ?? input.startingSlotId);
+    // Its window is its covered slots' (#2639): past it, nothing is made. A squares contest's, its
+    // Game's kickoff, was asked before its Game was checked.
+    if (input.sportEventRoundMatchGameId === undefined) {
+      await this.assertBeforeCutoff(sportEvents, contestType, contestCutoff(resolvedConfiguration.configuration, {
+        coveredSlots: coveredSlotTimings(coverable, seasonSlotIds),
+      }));
+    }
     const limits = await this.yearLimits(context.leagueId, sportEvent.sportLeagueId);
     const created = await this.contestRepo.create({
       leagueId: context.leagueId,
@@ -770,11 +789,7 @@ export class ContestManagementService {
     const template = await this.templateOf(contestId, configuration);
 
     const requestedIds = [...new Set(input.sportEventIds)];
-    const sportEvents = await this.assertSportEventsContestEligible(
-      requestedIds,
-      contest.contestType,
-      contestCutoff(configuration.rules, contest),
-    );
+    const sportEvents = await this.findSportEventsToBuildOn(requestedIds, contest.contestType);
     // Every template is one sport league's (#1825), so the contest's league is its template's:
     // the new events keep to it.
     const sportEvent = this.assertOneSportLeague(sportEvents);
@@ -792,12 +807,12 @@ export class ContestManagementService {
         CONTEST_EVENTS_SEASON_MISMATCH,
       );
     }
-    const seasonSlotIds = this.coveredSlotsOrRefuse(
-      template,
-      await this.coverableSlots(template, contest.sportLeagueSeasonId),
-      requestedIds,
-      input.startingSlotId,
-    );
+    const coverable = await this.coverableSlots(template, contest.sportLeagueSeasonId);
+    const seasonSlotIds = this.coveredSlotsOrRefuse(template, coverable, requestedIds, input.startingSlotId);
+    // The new coverage's window must still be ahead on every event (#2639), as at create.
+    await this.assertBeforeCutoff(sportEvents, contest.contestType, contestCutoff(configuration.rules, {
+      coveredSlots: coveredSlotTimings(coverable, seasonSlotIds),
+    }));
     // The rules are checked against the new events as at create: a budget contest's roster must
     // fit under the new event's cap, which it reads from that event's slot and never stores (#2050).
     await this.resolveContestRules(sportEvents, configuration.rules, () => Promise.resolve(template), {
@@ -820,21 +835,8 @@ export class ContestManagementService {
     return this.getContest(leagueId, contestId);
   }
 
-  /**
-   * The Season slots a new contest covers (#2014), resolved once by `resolveCoveredSeasonSlots`
-   * from its template and the chosen events; a problem is refused with 422.
-   */
-  private async resolveCoverage(
-    template: ContestConfigTemplate,
-    sportLeagueSeasonId: string,
-    sportEventIds: readonly string[],
-    startingSlotId: string | undefined,
-  ): Promise<string[]> {
-    return this.coveredSlotsOrRefuse(template, await this.coverableSlots(template, sportLeagueSeasonId), sportEventIds, startingSlotId);
-  }
-
   /** The Season's slots playing the template's listed definitions, placed by the template's slot. */
-  private async coverableSlots(template: ContestConfigTemplate, sportLeagueSeasonId: string): Promise<CoverableSeasonSlot[]> {
+  private async coverableSlots(template: ContestConfigTemplate, sportLeagueSeasonId: string): Promise<TimedCoverableSlot[]> {
     const places = new Map(template.slots.map((slot) => [slot.id, slot]));
     const rows = await this.seasons.findCoverableSlots(sportLeagueSeasonId, template.slots.map((slot) => slot.id));
     return rows.flatMap((row) => {
@@ -1076,65 +1078,61 @@ export class ContestManagementService {
     throw new ContestManagementError(refusal.message, refusal.code);
   }
 
-  private async assertSportEventsContestEligible(
-    sportEventIds: readonly string[],
-    contestType: ContestType,
-    cutoff: ContestCutoff,
-  ): Promise<ContestCreateSportEventState[]> {
-    const eligible: ContestCreateSportEventState[] = [];
+  /**
+   * The chosen events, each still existing and, by the one opening rule (`eventOpening`, #1932),
+   * released with its field loaded: a wait is refused with its reason's code (`NOT_OPEN_REFUSALS`).
+   * Whether the contest's window on each has started is asked once its covered slots are known
+   * (`assertBeforeCutoff`, #2639), since that window is theirs, not the event's.
+   */
+  private async findSportEventsToBuildOn(sportEventIds: readonly string[], contestType: ContestType): Promise<ContestCreateSportEventState[]> {
+    const found: ContestCreateSportEventState[] = [];
     for (const sportEventId of new Set(sportEventIds)) {
-      eligible.push(await this.assertSportEventContestEligible(sportEventId, contestType, cutoff));
+      const sportEvent = await this.sportEventReader.findById(sportEventId);
+      if (!sportEvent) {
+        this.logger.warn({ sportEventId }, 'contest management create contest missing sport event');
+        throw new ContestManagementError(
+          'Selected sporting event was not found.',
+          'SPORT_EVENT_NOT_FOUND',
+          404,
+        );
+      }
+      const { reason } = eventOpening(sportEvent, contestType, this.now());
+      if (reason !== null && reason !== ContestOpeningReason.EVENT_STARTED) {
+        this.logger.warn({ sportEventId, status: sportEvent.status, participantCount: sportEvent.participantCount, contestType, reason }, 'contest management create contest rejected: the event does not open to it yet');
+        throw new ContestManagementError(NOT_OPEN_REFUSALS[reason].message, NOT_OPEN_REFUSALS[reason].code);
+      }
+      found.push(sportEvent);
     }
-    return eligible;
+    return found;
   }
 
   /**
-   * Whether a contest of this contest type can be built on the event, by the one opening rule
-   * (`eventOpening`, #1932) that the event list and event pages read: a reason it does not open is
-   * refused with that reason's code (`NOT_OPEN_REFUSALS`). Then its own cutoff must still be ahead:
-   * the event's start, or a squares contest's game's kickoff, which closes later than the event's.
+   * Refuses a contest whose window on one of its events has started (#2639): the window of the
+   * slots it covers there (a play-in under way leaves a contest on the Round of 64 open), or a
+   * squares contest's game's kickoff, which closes later than the event's start. The opening rule
+   * (`eventOpening`) is asked over that window, so Create and the offers answer alike.
    */
-  private async assertSportEventContestEligible(
-    sportEventId: string,
+  private async assertBeforeCutoff(
+    sportEvents: readonly ContestCreateSportEventState[],
     contestType: ContestType,
     cutoff: ContestCutoff,
-  ): Promise<ContestCreateSportEventState> {
-    const sportEvent = await this.sportEventReader.findById(sportEventId);
-    if (!sportEvent) {
-      this.logger.warn({ sportEventId }, 'contest management create contest missing sport event');
-      throw new ContestManagementError(
-        'Selected sporting event was not found.',
-        'SPORT_EVENT_NOT_FOUND',
-        404,
-      );
-    }
-
-    const { reason } = eventOpening(sportEvent, contestType, this.now());
-    if (reason !== null) {
+  ): Promise<void> {
+    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff)));
+    sportEvents.forEach((sportEvent, index) => {
+      const timing = timings[index];
+      const { reason } = eventOpening(sportEvent, contestType, this.now(), timing);
+      if (reason === null && !hasSportEventStarted(timing, this.now())) return;
       this.logger.warn({
-        sportEventId,
+        sportEventId: sportEvent.id,
         status: sportEvent.status,
-        participantCount: sportEvent.participantCount,
         contestType,
-        reason,
-      }, 'contest management create contest rejected: the event does not open to it');
-      // The event under way is past every cutoff but squares', which a knockout under way still opens to.
-      const refusal = reason === ContestOpeningReason.EVENT_STARTED ? CUTOFF_PASSED[cutoff.kind] : NOT_OPEN_REFUSALS[reason];
-      throw new ContestManagementError(refusal.message, refusal.code);
-    }
-
-    const timing = await this.sportEventReader.findCutoffTiming(sportEvent, cutoff);
-    if (hasSportEventStarted(timing, this.now())) {
-      this.logger.warn({
-        sportEventId,
-        status: sportEvent.status,
         cutoff: cutoff.kind,
         cutoffAt: timing.startDate?.toISOString() ?? null,
+        reason,
       }, 'contest management create contest rejected for a sport event past the contest cutoff');
-      throw new ContestManagementError(CUTOFF_PASSED[cutoff.kind].message, CUTOFF_PASSED[cutoff.kind].code);
-    }
-
-    return sportEvent;
+      const refusal = reason === null || reason === ContestOpeningReason.EVENT_STARTED ? CUTOFF_PASSED[cutoff.kind] : NOT_OPEN_REFUSALS[reason];
+      throw new ContestManagementError(refusal.message, refusal.code);
+    });
   }
 
   /**
