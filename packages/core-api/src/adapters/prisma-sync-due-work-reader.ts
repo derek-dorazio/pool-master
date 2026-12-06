@@ -8,16 +8,11 @@ import type { Prisma, PrismaClient } from '@prisma/client';
 import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotWithoutGamesView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from '@poolmaster/shared/db';
 import { ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, overdueStartCutoff, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
+import { NOT_TEST_EVENT, eventOfSyncedLeagues } from './prisma-synced-event';
 
-/** An event on no test slot: a test event is made by hand, and no provider syncs it (#2074). */
-const NOT_TEST_EVENT: Prisma.SportEventWhereInput = { slots: { none: { seasonSlot: { isTestData: true } } } };
-
-/**
- * An event of one of the leagues that their provider syncs (#2338): any but a test event, whether
- * the provider names it by an id of its own or it is found by its Season slots.
- */
+/** An event of one of the leagues that their provider syncs (#2338). */
 function syncedEventOf(leagues: readonly SyncedLeagueRef[]): Prisma.SportEventWhereInput {
-  return { sportLeagueId: { in: leagues.map((league) => league.sportLeagueId) }, ...NOT_TEST_EVENT };
+  return eventOfSyncedLeagues(leagues.map((league) => league.sportLeagueId));
 }
 
 /** An active template of a contest type that picks players. */
