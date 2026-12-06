@@ -165,6 +165,7 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     submittedAt: null,
     ownEntry: true,
     canSubmit: false,
+    missedWeek: false,
     canEdit: overrides.ownEntry ?? true,
     pickedCount: games.filter((game) => game.pick !== null).length,
     gameCount: games.length,

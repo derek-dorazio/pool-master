@@ -23052,6 +23052,10 @@ export type GamePicksResponse = {
      */
     canSubmit: boolean;
     /**
+     * Whether the caller's own entry missed the week (#2633): still in draft when the week's first game kicked off, so it takes no picks for the week. False for another team's entry. A client shows the missed-week notice only when this is true.
+     */
+    missedWeek: boolean;
+    /**
      * Whether the caller can still change their entry's picks for the week (#2633): their own entry, in an open or live contest, with a game not yet kicked off; a week left in draft at its first kickoff, a survivor week whose pick has kicked off, and a survivor entry that is out take no changes. A client offers to change picks only when this is true.
      */
     canEdit: boolean;

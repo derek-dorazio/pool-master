@@ -40,7 +40,6 @@ import {
   firstKickoff,
   isPlayoffSurvivor,
   isSurvivorWeek,
-  missedWeek,
   seasonWeeks,
   survivorPickTeam,
   teamPick,
@@ -186,7 +185,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
     ? entryStatusLine({ closes, isOpen: false, status: gamePicks.status })
     : eliminatedInWeek !== null
     ? displayString('page.contests.pickEmOutIn', { slot: eliminatedIn })
-    : missedWeek(gamePicks)
+    : gamePicks.missedWeek
     ? isSurvivor ? displayString('page.contests.pickEmMissedOut', { eventStart }) : displayString('page.contests.pickEmMissedNothing', { eventStart })
     : entryStatusLine({ closes, isOpen: canChange, locks, status: gamePicks.status });
 

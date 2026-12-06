@@ -711,6 +711,21 @@ describe('PredictionService — whether the week can still change (#2633)', () =
     expect((await context.service.getGamePicks(context.input)).canEdit).toBe(true);
   });
 
+  it('calls the own draft week missed once its first game kicks off, and never a submitted week or another team\'s', async () => {
+    const draft = setup();
+    expect((await draft.service.getGamePicks(draft.input)).missedWeek).toBe(false);
+    draft.setNow(at(2));
+    draft.setContestStatus(ContestStatus.ACTIVE);
+    expect((await draft.service.getGamePicks(draft.input)).missedWeek).toBe(true);
+    expect((await draft.service.getGamePicks({ ...draft.input, actorUserId: draft.bob.id })).missedWeek).toBe(false);
+
+    const submitted = setup();
+    await submitFullWeek(submitted);
+    submitted.setNow(at(2));
+    submitted.setContestStatus(ContestStatus.ACTIVE);
+    expect((await submitted.service.getGamePicks(submitted.input)).missedWeek).toBe(false);
+  });
+
   it('answers canEdit exactly when the write would take a change on a game still to start, in every state of the week', async () => {
     type Context = ReturnType<typeof setup>;
     const saveWeek = (context: Context) => context.service.saveGamePicks({

@@ -126,6 +126,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     maxPossiblePoints: games.length,
     games,
     ...overrides,
+    missedWeek: overrides.missedWeek ?? ((overrides.ownEntry ?? true) && (overrides.status ?? 'DRAFT') === ContestEntryStatus.DRAFT && games.some((each) => each.locked)),
     canEdit: overrides.canEdit ?? fixtureCanEdit({
       games,
       ownEntry: overrides.ownEntry ?? true,

@@ -238,6 +238,8 @@ export interface GamePicksView {
   ownEntry: boolean;
   canSubmit: boolean;
   /** Whether the caller can still change the entry's picks for the week (#2633). */
+  /** The caller's own entry was still in draft at the week's first kickoff (#2633). */
+  missedWeek: boolean;
   canEdit: boolean;
   pickedCount: number;
   gameCount: number;
@@ -1217,6 +1219,7 @@ export class PredictionService {
       && !hasSportEventStarted(window, now)
       && this.findWeekIssues(context, context.predictions, contestEntrySlotTiebreaker(entry, context.entrySlotId)).length === 0;
     const canEdit = this.canEditWeek(context, viewGames);
+    const missedWeek = ownEntry && status !== ContestEntryStatus.SUBMITTED && hasSportEventStarted(window, now);
 
     return {
       contestId: contest.id,
@@ -1240,6 +1243,7 @@ export class PredictionService {
       picksCloseAt: window.startDate,
       ownEntry,
       canSubmit,
+      missedWeek,
       canEdit,
       pickedCount: viewGames.filter((game) => game.pick !== null).length,
       gameCount: games.length,

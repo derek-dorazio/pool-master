@@ -6,7 +6,6 @@ import {
   firstKickoff,
   isPlayoffSurvivor,
   teamUsedInWeek,
-  missedWeek,
   seasonWeeks,
   shownSeasonWeek,
   survivorPickTeam,
@@ -55,12 +54,6 @@ describe('pick\'em week helpers', () => {
   it('finds the tiebreaker game the server names, and none when it names none', () => {
     expect(tiebreakerGame(pickEmWeekFixture())?.sportEventRoundMatchId).toBe('match-1');
     expect(tiebreakerGame(pickEmWeekFixture({ tiebreakerMatchId: null }))).toBeNull();
-  });
-
-  it('calls a draft week missed once its first game kicks off, and a submitted one never', () => {
-    const firstGameStarted = week1Games({ 2: { locked: true } });
-    expect(missedWeek(pickEmWeekFixture({ games: firstGameStarted }))).toBe(true);
-    expect(missedWeek(pickEmWeekFixture({ games: firstGameStarted, status: 'SUBMITTED' }))).toBe(false);
   });
 
   it('swaps a confidence value with the open game holding it, giving that game the old value or none', () => {

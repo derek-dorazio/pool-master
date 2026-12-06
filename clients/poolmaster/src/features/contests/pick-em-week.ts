@@ -1,4 +1,4 @@
-import { ContestEntryStatus, PickEmMode, ContestType, formatSpread } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, formatSpread } from '@poolmaster/shared/domain';
 import type { GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { billedPickSides } from '@/lib/match-sides';
@@ -119,13 +119,6 @@ export function survivorPickTeam(gamePicks: Pick<GamePicksResponse, 'games'>): P
     }
   }
   return null;
-}
-
-/** The entry's own week, still in draft after its first kickoff: it scores nothing. */
-export function missedWeek(gamePicks: Pick<GamePicksResponse, 'games' | 'ownEntry' | 'status'>): boolean {
-  return gamePicks.ownEntry
-    && gamePicks.status === ContestEntryStatus.DRAFT
-    && gamePicks.games.some((game) => game.locked);
 }
 
 /** A pick of the team, keeping the game's confidence value in a confidence pool. */
