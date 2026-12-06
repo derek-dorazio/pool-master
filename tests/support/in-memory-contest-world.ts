@@ -542,7 +542,9 @@ export class InMemoryContestWorld {
       },
       recheckReminders: async (scope, at) => {
         for (const contest of this.contests.values()) {
-          const named = 'contestIds' in scope ? scope.contestIds.includes(contest.id) : contest.sportEventIds.includes(scope.sportEventId);
+          const named = 'contestIds' in scope
+            ? scope.contestIds.includes(contest.id)
+            : 'sportEventId' in scope ? contest.sportEventIds.includes(scope.sportEventId) : true;
           if (named && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)) {
             this.reminderChecks.set(contest.id, at);
           }

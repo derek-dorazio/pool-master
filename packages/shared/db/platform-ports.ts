@@ -98,6 +98,11 @@ export interface PlatformRuntimeConfigSave {
   configJson: unknown;
   changedById: string | null;
   expectedUpdatedAt?: Date | null;
+  /**
+   * The save's follow-up jobs (#1366), written in its transaction when `when` finds the stored
+   * value the save replaces (null when none was stored) differs in a way they follow.
+   */
+  followUps?: { jobs: readonly BackgroundJobRequest[]; when(previousJson: unknown): boolean };
 }
 
 export type PlatformRuntimeConfigSaveResult =

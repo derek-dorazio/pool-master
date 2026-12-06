@@ -14,6 +14,7 @@ import {
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryRuntimeConfigs } from '../../support/in-memory-runtime-configs';
 import { fakeUserRepo } from '../../support/repo-fakes';
+import { testDomainEvents } from '../../support/domain-events';
 
 const ADMIN: User = {
   id: '6f7c1c55-58a4-4bd4-8a2a-0b8e3f1f4a01',
@@ -38,7 +39,7 @@ async function buildService() {
   await settings.load();
   const findByIds = jest.fn(async (ids: readonly string[]) => (ids.includes(ADMIN.id) ? [ADMIN] : []));
   const users = fakeUserRepo({ findByIds });
-  return { logger, runtimeConfigs, findByIds, service: new PlatformSettingsService({ settings, runtimeConfigs, users, logger }) };
+  return { logger, runtimeConfigs, findByIds, service: new PlatformSettingsService({ settings, runtimeConfigs, users, logger, domainEvents: testDomainEvents() }) };
 }
 
 describe('PlatformSettingsService', () => {

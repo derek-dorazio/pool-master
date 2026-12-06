@@ -14,6 +14,7 @@ import { defineSettingsGroup } from '../platform/settings-group';
 import type { EmailService } from './email-service';
 import type { MailDeliveryProviderName } from './mail-delivery';
 import { hasSettingsSwitch, type SystemEmailTemplateKey } from './system-email-templates';
+import { DomainEventType } from '../domain-events/domain-event';
 
 export const EMAIL_SETTINGS = defineSettingsGroup<EmailConfig>({
   key: 'EMAIL_CONFIG',
@@ -54,7 +55,18 @@ export const EMAIL_SETTINGS = defineSettingsGroup<EmailConfig>({
       YEAR_IN_REVIEW: true,
     },
   }),
+  // Each open and live contest's next reminder was worked out from the old hours (#1366), so new
+  // hours have them all worked out again. Only the set of hours matters, not the order typed.
+  followUps: {
+    events: [{ type: DomainEventType.ENTRY_REMINDER_HOURS_CHANGED }],
+    changed: (next, previous) => !sameHours(next.entryReminderHours, previous.entryReminderHours),
+  },
 });
+
+function sameHours(left: readonly number[], right: readonly number[]): boolean {
+  const rightHours = new Set(right);
+  return new Set(left).size === rightHours.size && left.every((hour) => rightHours.has(hour));
+}
 
 /**
  * Why EMAIL_CONFIG stops an email of `templateKey` now: all email switched off, or this email's

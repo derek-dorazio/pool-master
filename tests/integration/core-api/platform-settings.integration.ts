@@ -248,6 +248,56 @@ describe('settings routes (contract verification)', () => {
       .toEqual([['first@example.test']]);
   });
 
+  it('queues one recheck of every open and live contest\'s reminders, in the save, when a save changes the entry reminder hours', async () => {
+    const rootAdmin = await createTestUser({ displayName: 'Reminder Hours Admin', isRootAdmin: true });
+    const before = (await getApp().inject({
+      method: 'GET', url: '/api/v1/platform/settings/EMAIL_CONFIG', headers: rootAdmin.headers,
+    })).json<SettingsGroup>();
+    const value = before.value as { entryReminderHours: number[] };
+
+    const saved = await getApp().inject({
+      method: 'PUT',
+      url: '/api/v1/platform/settings/EMAIL_CONFIG',
+      headers: rootAdmin.headers,
+      payload: { key: 'EMAIL_CONFIG', value: { ...value, entryReminderHours: [72, ...value.entryReminderHours] }, expectedUpdatedAt: before.updatedAt },
+    });
+
+    expect(saved.statusCode).toBe(200);
+    await expect(getPrisma().backgroundJob.count({ where: { type: 'RECHECK_ALL_REMINDERS' } })).resolves.toBe(1);
+  });
+
+  it('queues no reminder recheck when a save of the email settings leaves the entry reminder hours as they were', async () => {
+    const rootAdmin = await createTestUser({ displayName: 'Reminder Hours Unchanged Admin', isRootAdmin: true });
+    const before = (await getApp().inject({
+      method: 'GET', url: '/api/v1/platform/settings/EMAIL_CONFIG', headers: rootAdmin.headers,
+    })).json<SettingsGroup>();
+
+    const saved = await getApp().inject({
+      method: 'PUT',
+      url: '/api/v1/platform/settings/EMAIL_CONFIG',
+      headers: rootAdmin.headers,
+      payload: { key: 'EMAIL_CONFIG', value: { ...before.value, allowedRecipients: ['unchanged@example.test'] }, expectedUpdatedAt: before.updatedAt },
+    });
+
+    expect(saved.statusCode).toBe(200);
+    await expect(getPrisma().backgroundJob.count({ where: { type: 'RECHECK_ALL_REMINDERS' } })).resolves.toBe(0);
+  });
+
+  it('queues a reminder recheck when a reset puts changed entry reminder hours back to their defaults', async () => {
+    const rootAdmin = await createTestUser({ displayName: 'Reminder Hours Reset Admin', isRootAdmin: true });
+    await getPrisma().platformRuntimeConfig.create({
+      data: { configKey: 'EMAIL_CONFIG', configJson: { entryReminderHours: [72] } },
+    });
+    await getApp().inject({ method: 'GET', url: '/api/v1/platform/settings', headers: rootAdmin.headers });
+
+    const reset = await getApp().inject({
+      method: 'POST', url: '/api/v1/platform/settings/EMAIL_CONFIG/reset', headers: withoutJsonBodyHeaders(rootAdmin.headers),
+    });
+
+    expect(reset.statusCode).toBe(200);
+    await expect(getPrisma().backgroundJob.count({ where: { type: 'RECHECK_ALL_REMINDERS' } })).resolves.toBe(1);
+  });
+
   it('refuses an invalid value with 400 and an unknown key with 404, storing nothing', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Settings Invalid Admin', isRootAdmin: true });
 

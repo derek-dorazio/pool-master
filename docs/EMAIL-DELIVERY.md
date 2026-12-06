@@ -549,7 +549,14 @@ than the first offset from closing; after that its countdown tells of it. The co
 gets none, as the "New contest open" email told of it. The sweep looks again as each week closes,
 and a write to an event's games (`SPORT_EVENT_GAMES_CHANGED`) or a decided game (`GAME_DECIDED`)
 queues a `RECHECK_EVENT_REMINDERS` job that marks the event's open and live contests due at once,
-so a week whose matchups a result or a pairing just made known is told on the next pass.
+so a week whose matchups a result or a pairing just made known is told on the next pass. A root
+admin's save or reset of `EMAIL_CONFIG` that changes `entryReminderHours`
+(`ENTRY_REMINDER_HOURS_CHANGED`) queues one `RECHECK_ALL_REMINDERS` job in the save's transaction
+(#1366), which marks every open and live contest due, so an offset added earlier than the ones a
+contest is waiting on is still sent. A save that leaves the hours as they were queues none. An
+added offset helps only the contests that have not yet reached it: the sweep sends only the latest
+reminder due (`dueReminderHours`), so a 72-hour offset added two days before a contest closes is
+never sent, its 48-hour reminder being the latest and already gone.
 
 A sweep reads only the contests whose `next_reminder_at` has come (#1170), never every open and
 live contest. A contest is looked at as it opens, when its events change, when an event's start
@@ -557,8 +564,6 @@ or a game's time moves, and when its quiet hours after opening end; each look se
 and sets the contest's next reminder time, or clears it when none is left. A contest no longer
 open or live is cleared the next time it comes up. A look that fails keeps its time, so the next
 sweep tries again; a recheck made while a sweep runs is kept over the time that sweep worked out.
-A saved change to `entryReminderHours` reaches each contest at its next look (#1366 closes this):
-a contest already waiting for a later reminder misses an earlier one the change adds.
 
 Who is told depends on the format:
 
