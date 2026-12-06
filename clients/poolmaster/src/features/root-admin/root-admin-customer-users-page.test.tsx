@@ -184,7 +184,7 @@ describe('RootAdminCustomerUsersPage', () => {
 
     await openUser();
     fireEvent.click(screen.getByTestId(`${DIALOG}-open-reset-password`));
-    expect(await screen.findByTestId(`${DIALOG}-reset-password`)).toBeInTheDocument();
+    expect(await screen.findByTestId(`${DIALOG}-reset-password`)).toHaveTextContent('To lock them out now, set the account Inactive or Suspended');
     expect(mocks.resetUserPassword).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId(`${DIALOG}-submit-reset-password`));
 

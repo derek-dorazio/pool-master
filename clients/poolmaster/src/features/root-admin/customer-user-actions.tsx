@@ -207,7 +207,7 @@ export function useCustomerUserActions({
       <ConfirmDialog
         confirmLabel="Send reset link"
         confirmTestId={`${TEST_ID}-submit-reset-password`}
-        description={`This emails ${user.email} a link to set a new password, the same link the sign-in page sends. Their sessions end when they use it.`}
+        description={`This emails ${user.email} a link to set a new password, the same link the sign-in page sends. Their sessions end when they use it. To lock them out now, set the account Inactive or Suspended, which signs them out everywhere.`}
         error={resetPasswordMutation.isError
           ? adminError(resetPasswordMutation.error, 'We could not send a reset link.')
           : linkNotSent === null ? null : `No link was sent: ${enumLabel('PasswordResetLinkOutcome', linkNotSent)}.`}
