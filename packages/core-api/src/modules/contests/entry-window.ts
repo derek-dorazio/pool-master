@@ -108,7 +108,7 @@ export function cutoffTiming(
       // so the weeks after the first still take picks. A caller with no matches to hand keeps the event's
       // timing. Test and synced events never share a slot.
       if (covered.some((slot) => slot.isTestData)) {
-        if (!isSportEventStatusStarted(sportEvent.status) || matches.length === 0) return sportEvent;
+        if (!testSlotsRunOnGames(covered, sportEvent) || matches.length === 0) return sportEvent;
         const coveredIds = new Set(covered.map((slot) => slot.seasonSlotId));
         const games = matches.filter((match) => coveredIds.has(match.slot.seasonSlotId)).flatMap((match) => match.games);
         const kickoffs = games.flatMap((game) => (game.scheduledDate ? [game.scheduledDate.getTime()] : []));
@@ -138,6 +138,38 @@ export function cutoffTiming(
       return { status, startDate: game.scheduledDate ?? sportEvent.startDate };
     }
   }
+}
+
+/** Whether covered test slots on the event run on its games: once the event is under way (`cutoffTiming`). */
+function testSlotsRunOnGames(coveredSlots: readonly Pick<CoveredSlotTiming, 'sportEventId' | 'isTestData'>[], sportEvent: EventTiming & { id: string }): boolean {
+  return isSportEventStatusStarted(sportEvent.status) && coveredSlots.some((slot) => slot.sportEventId === sportEvent.id && slot.isTestData);
+}
+
+/**
+ * Whether a contest's window on the event (`cutoffTiming`) runs on the event's games, so a caller
+ * reads them only then: a squares contest's on its Game, and a test slot's once its event is under
+ * way. A synced slot's window is the slot's own status and start.
+ */
+export function contestWindowReadsGames(
+  contest: { contestType: ContestType; coveredSlots: readonly Pick<CoveredSlotTiming, 'sportEventId' | 'isTestData'>[] },
+  sportEvent: EventTiming & { id: string },
+): boolean {
+  return contest.contestType === ContestType.SQUARES || testSlotsRunOnGames(contest.coveredSlots, sportEvent);
+}
+
+/**
+ * A contest's window on one of its events (#2615): the timing every pick, entry and reveal check
+ * of the contest reads for that event. It runs on the slots the contest covers there (a play-in
+ * under way does not close a contest on the round after it), or for squares on its Game. `matches`
+ * may hold other events' matches; only this event's are read.
+ */
+export function contestEventWindow(
+  contest: Parameters<typeof contestCutoff>[1],
+  rules: ContestRules | undefined,
+  sportEvent: EventTiming & { id: string },
+  matches: readonly (Parameters<typeof cutoffTiming>[2][number] & { sportEventId: string })[],
+): EventTiming {
+  return cutoffTiming(contestCutoff(rules, contest), sportEvent, matches.filter((match) => match.sportEventId === sportEvent.id));
 }
 
 /** The status of a window still to start on an event: scheduled while the event is under way with its other games, else the event's own (postponed, say). */

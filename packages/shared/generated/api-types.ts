@@ -356,7 +356,7 @@ export interface paths {
         put?: never;
         /**
          * Reset another user's password
-         * @description Generates a temporary password for the target user, revokes their live sessions, and returns the credential for the root admin to relay. Root admin only (A6). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description Emails the target user a password reset link, the same one they could ask for on sign in and under the same per-account hourly limit (#849); they set the new password themselves, and their sessions end when they do. To lock someone out at once, set the account Inactive or Suspended (`setUserStatus`), which signs them out everywhere. Answers what came of it: SENT, EMAIL_SKIPPED (the email settings or allow list held it back), NO_PASSWORD (the account signs in without one) or ACCOUNT_RATE_LIMITED. Root admin only (A6). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["resetUserPassword"];
         delete?: never;
@@ -4805,10 +4805,13 @@ export interface components {
             /** @description Repeat of the new password to guard against confirmation mistakes. */
             confirmNewPassword: string;
         };
-        /** @description Password-reset response. */
+        /** @description What came of sending a person a password reset link (#849). */
         UserResetPasswordResponse: {
-            /** @description Temporary password to relay to the user. Existing sessions are revoked and the user should change this after signing in. */
-            temporaryPassword: string;
+            /**
+             * @description Whether the reset link was sent to the account's email address, and if not, why: the email settings held it back, the account signs in without a password, or it was sent as many links this hour as it may be.
+             * @enum {string}
+             */
+            outcome: "SENT" | "EMAIL_SKIPPED" | "NO_PASSWORD" | "ACCOUNT_RATE_LIMITED";
         };
         /** @description Permanent-delete confirmation payload. */
         UserDeleteRequest: {
@@ -35142,7 +35145,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Password-reset response. */
+            /** @description What came of sending a person a password reset link (#849). */
             200: {
                 headers: {
                     [name: string]: unknown;

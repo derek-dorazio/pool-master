@@ -115,7 +115,7 @@ export class ProviderNotificationService {
         notificationType: notification.notificationType,
         phase: notification.phase,
         subject: notification.subject,
-        events: events.map((event) => event.externalId),
+        events: events.map((event) => event.sportEventId),
         queued,
       },
     }, events.length === 0

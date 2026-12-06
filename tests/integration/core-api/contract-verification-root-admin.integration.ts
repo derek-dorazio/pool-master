@@ -608,7 +608,7 @@ describe('Contract verification (root admin)', () => {
     });
     expect(resetPasswordRes.statusCode).toBe(200);
     expect(UserResetPasswordResponseSchema.safeParse(resetPasswordRes.json()).success).toBe(true);
-    expect(typeof resetPasswordRes.json<UserResetPasswordResponse>().temporaryPassword).toBe('string');
+    expect(resetPasswordRes.json<UserResetPasswordResponse>().outcome).toBe('SENT');
 
     const setStatusRes = await getApp().inject({
       method: 'PUT',
@@ -922,7 +922,8 @@ describe('Contract verification (root admin)', () => {
       expect(providersRes.json<ProviderListResponse>().providers.find((summary) => summary.providerId === 'balldontlie')).toMatchObject({
         providerId: 'balldontlie',
         status: 'HEALTHY',
-        activeEventCount: 1,
+        // Its events are those of the leagues it syncs (#2614), and no league here selects it.
+        activeEventCount: 0,
         // requestsPerMinute and webhooksEnabled are the BALLDONTLIE Provider row's (#1997), checked where it is.
         syncedSportLeagueCount: 0,
         rateLimitedJobsLast24h: 0,

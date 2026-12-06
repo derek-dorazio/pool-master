@@ -213,7 +213,8 @@ export interface ProviderNotifiedEvent {
   sportEventId: string;
   sport: Sport;
   providerId: string;
-  externalId: string;
+  /** The provider's own id for the event; null for an event it finds by its Season slots, which has none (#2338). */
+  externalId: string | null;
 }
 
 /** The counts a release's ready checks read of one event besides its admin counts (#1823). */
@@ -1019,6 +1020,9 @@ export interface CoverableSeasonSlotRow {
   seasonCompetitionId: string;
   sportEventId: string | null;
   isTestData: boolean;
+  /** Its status and first game's start, which a new contest's window on it runs on (#2639). */
+  status: SeasonSlotStatus;
+  startsAt: Date | null;
 }
 
 export interface SportLeagueSeasonRepository {

@@ -33,13 +33,14 @@ export function createContestManagementHandlers(
   }
 
   async function getContest(
-    request: FastifyRequest<{ Params: { contestId: string } }>,
+    request: FastifyRequest<{ Params: { id: string; contestId: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
     const logger = createRequestContextLogger(request);
     logger.debug({ contestId: request.params.contestId }, 'contest management get route start');
     try {
       const contest = await contestManagementService.getContest(
+        request.params.id,
         request.params.contestId,
       );
       logger.info({ contestId: request.params.contestId }, 'contest management get route completed');
@@ -56,7 +57,7 @@ export function createContestManagementHandlers(
 
   async function updateContestConfiguration(
     request: FastifyRequest<{
-      Params: { contestId: string };
+      Params: { id: string; contestId: string };
       Body: ContestConfigurationRequest;
     }>,
     reply: FastifyReply,
@@ -65,6 +66,7 @@ export function createContestManagementHandlers(
     logger.debug({ contestId: request.params.contestId }, 'contest management update route start');
     try {
       const contest = await contestManagementService.updateContestConfiguration(
+        request.params.id,
         request.params.contestId,
         request.body,
       );

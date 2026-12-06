@@ -82,6 +82,12 @@ describe("pool-master-3lo.4: shared form field primitives", () => {
     expect(checkbox).not.toHaveClass("px-4");
   });
 
+  it("draws a checkbox larger on a phone and at its desktop size elsewhere", () => {
+    render(<Checkbox aria-label="Enabled" />);
+
+    expect(screen.getByLabelText("Enabled")).toHaveClass("max-sm:size-6", "h-4", "w-4");
+  });
+
   it("starts a password input hidden, and its Show password button reveals and re-hides only its own field", () => {
     render(
       <>

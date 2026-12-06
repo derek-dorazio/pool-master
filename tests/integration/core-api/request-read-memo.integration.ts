@@ -14,6 +14,7 @@ import {
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
+import { PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
 import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import { emailServiceInto } from '../../support/email-service';
 import { runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
@@ -63,6 +64,7 @@ function userService(users: PrismaUserRepository): UserService {
     getAppPrisma(),
     new PasswordChangedNotifier(users, email, appBaseUrl),
     new EmailChangeUndoService({ users, prisma: getAppPrisma(), email, appBaseUrl }),
+    new PasswordResetService({ users, prisma: getAppPrisma(), email, appBaseUrl }),
   );
 }
 

@@ -18,7 +18,7 @@ import bcrypt from 'bcryptjs';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { fakeUserRepo } from '../../support/repo-fakes';
 import { asPrismaClient } from '../../support/prisma-double';
-import { ColorScheme, TimeFormat, type User } from '../../../packages/shared/domain';
+import { ColorScheme, PasswordResetLinkOutcome, TimeFormat, type User } from '../../../packages/shared/domain';
 import { stubInstance } from '../../support/stub-instance';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import type { EmailChange } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
@@ -32,6 +32,11 @@ function quietNotifier(): PasswordChangedNotifier {
 /** Tells nobody of an email change: the email and its undo link are tested on their own. */
 function quietEmailChanged() {
   return { tellOldAddress: jest.fn((_change: EmailChange) => Promise.resolve()) };
+}
+
+/** Sends no reset link: the link and its email are the password reset service's, tested on their own. */
+function recordingResetLinks() {
+  return { sendResetLink: jest.fn((_user: User) => Promise.resolve(PasswordResetLinkOutcome.SENT as PasswordResetLinkOutcome)) };
 }
 
 function buildUser(overrides: Partial<User> = {}): User {
@@ -90,7 +95,8 @@ function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0]
   });
   const { prisma, tx } = createPrismaMock(null, activeRootAdminIds);
   const emailChanged = quietEmailChanged();
-  return { users, prisma, tx, emailChanged, service: new UserService(users, asPrismaClient(prisma), quietNotifier(), emailChanged) };
+  const resetLinks = recordingResetLinks();
+  return { users, prisma, tx, emailChanged, service: new UserService(users, asPrismaClient(prisma), quietNotifier(), emailChanged, resetLinks), resetLinks };
 }
 
 beforeEach(() => {
@@ -286,7 +292,7 @@ describe('passwords', () => {
     // A6 separates the two by SUBJECT: changing your own requires the current password,
     // resetting another's does not. They are two operations, and this is the self one.
     const users = fakeUserRepo({ findById: jest.fn().mockResolvedValue(buildUser()) });
-    const service = new UserService(users, asPrismaClient(createPrismaMock('hash').prisma), quietNotifier(), quietEmailChanged());
+    const service = new UserService(users, asPrismaClient(createPrismaMock('hash').prisma), quietNotifier(), quietEmailChanged(), recordingResetLinks());
 
     await expect(service.changeOwnPassword(rootAdmin, 'user-1', {
       currentPassword: 'CurrentPass123!',
@@ -299,26 +305,38 @@ describe('passwords', () => {
     const users = fakeUserRepo({ findById: jest.fn().mockResolvedValue(buildUser()) });
     const hashed = await bcrypt.hash('CurrentPass123!', 10);
 
-    await expect(new UserService(users, asPrismaClient(createPrismaMock(hashed).prisma), quietNotifier(), quietEmailChanged())
+    await expect(new UserService(users, asPrismaClient(createPrismaMock(hashed).prisma), quietNotifier(), quietEmailChanged(), recordingResetLinks())
       .changeOwnPassword(self, 'user-1', {
         currentPassword: 'WrongPass123!',
         newPassword: 'NewPass456!',
         confirmNewPassword: 'NewPass456!',
       })).rejects.toMatchObject({ code: 'INVALID_CURRENT_PASSWORD', statusCode: 400 });
 
-    await expect(new UserService(users, asPrismaClient(createPrismaMock(hashed).prisma), quietNotifier(), quietEmailChanged())
+    await expect(new UserService(users, asPrismaClient(createPrismaMock(hashed).prisma), quietNotifier(), quietEmailChanged(), recordingResetLinks())
       .changeOwnPassword(self, 'user-1', {
         currentPassword: 'CurrentPass123!',
         newPassword: 'NewPass456!',
         confirmNewPassword: 'Different789!',
       })).rejects.toMatchObject({ code: 'PASSWORD_CONFIRMATION_MISMATCH', statusCode: 400 });
 
-    await expect(new UserService(users, asPrismaClient(createPrismaMock(null).prisma), quietNotifier(), quietEmailChanged())
+    await expect(new UserService(users, asPrismaClient(createPrismaMock(null).prisma), quietNotifier(), quietEmailChanged(), recordingResetLinks())
       .changeOwnPassword(self, 'user-1', {
         currentPassword: 'AnyPass123!',
         newPassword: 'NewPass456!',
         confirmNewPassword: 'NewPass456!',
       })).rejects.toMatchObject({ code: 'ACCOUNT_PASSWORD_UNAVAILABLE', statusCode: 409 });
+  });
+
+  it('has a root admin\'s reset email the person the reset link and answer what came of it, writing no password and ending no session', async () => {
+    const user = buildUser();
+    const { prisma, tx, service, resetLinks } = serviceFor(user);
+    resetLinks.sendResetLink.mockResolvedValue(PasswordResetLinkOutcome.ACCOUNT_RATE_LIMITED);
+
+    await expect(service.resetPassword(rootAdmin, 'user-1')).resolves.toEqual({ outcome: PasswordResetLinkOutcome.ACCOUNT_RATE_LIMITED });
+
+    expect(resetLinks.sendResetLink).toHaveBeenCalledWith(user);
+    expect(prisma.$transaction).not.toHaveBeenCalled();
+    expect(tx.user.update).not.toHaveBeenCalled();
   });
 
   it('reserves the reset for a root admin', async () => {
@@ -337,7 +355,6 @@ describe('writes that must land together go through one transaction', () => {
   it.each([
     ['leave', (service: UserService) => service.disableUser(self, 'user-1'), buildUser()],
     ['suspension', (service: UserService) => service.setStatus(rootAdmin, 'user-1', 'SUSPENDED'), buildUser()],
-    ['password reset', (service: UserService) => service.resetPassword(rootAdmin, 'user-1'), buildUser()],
     ['root-admin demotion', (service: UserService) => service.setRootAdmin(rootAdmin, 'user-1', false), buildUser({ isRootAdmin: true })],
   ] as const)('writes the %s change and the session revoke in the same transaction', async (_name, operation, user) => {
     const { prisma, tx, service } = serviceFor(user, {}, [user.id, 'admin-2']);

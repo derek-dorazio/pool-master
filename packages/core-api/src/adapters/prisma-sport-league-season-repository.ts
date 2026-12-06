@@ -268,7 +268,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     if (slotDefinitionIds.length === 0) return [];
     const rows = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
       where: { sportLeagueSeasonId, sportLeagueCompetitionSlotId: { in: [...slotDefinitionIds] } },
-      select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, eventSlot: { select: { sportEventId: true } } },
+      select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, status: true, startsAt: true, eventSlot: { select: { sportEventId: true } } },
     });
     return rows.map((row) => ({
       id: row.id,
@@ -276,6 +276,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       seasonCompetitionId: row.sportLeagueSeasonCompetitionId,
       sportEventId: row.eventSlot?.sportEventId ?? null,
       isTestData: row.isTestData,
+      status: row.status,
+      startsAt: row.startsAt,
     }));
   }
 

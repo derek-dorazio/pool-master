@@ -87,6 +87,7 @@ import { SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, syncProviderIdOf, syncProv
 import { catalogProviderLeague } from './provider-catalog';
 import { SPORT_EVENT_SPORT_SELECT, SPORT_LEAGUE_SPORT_SELECT, sportEventSportWhere, sportOfEvent, sportUrlSegmentOfEvent } from './sport-of';
 import { readFieldMatchIds } from './field-match-read';
+import { eventSyncedByProvider } from './prisma-synced-event';
 import { COVERS_TEST_SLOT, ROUND_EVENT_SLOT_SELECT, SEASON_SLOT_SELECT, toRoundSlot, toSeasonSlot } from './season-slot-select';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
@@ -909,37 +910,25 @@ export class PrismaSportEventRepository implements SportEventRepository {
   }
 
   async summarizeByProviders(providerIds: readonly string[]): Promise<Map<string, SportEventProviderSummary>> {
-    // An adapter id no Provider carries has no events.
+    // An adapter id no Provider carries has no events. A provider's events are those it syncs
+    // (#2338): a game league's events are found by their Season slots and carry no event mapping.
     const codes = providerIds.flatMap((providerId) => {
       const code = providerCodeOfSourceId(providerId);
       return code === undefined ? [] : [[providerId, code] as const];
     });
-    const codeOf = new Map(codes);
-    const [active, latest] = await Promise.all([
-      // An event has one mapping per provider, so its mappings count its events.
-      this.prisma.sportEventProviderMapping.groupBy({
-        by: ['providerId'],
-        where: {
-          provider: { code: { in: codes.map(([, code]) => code) } },
-          sportEvent: { status: { in: [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS] } },
-        },
-        _count: { _all: true },
-      }),
-      // One read per provider, and there are a handful (one today): the latest change of its events.
-      // poolmaster-allow-query-in-loop: one read per registered provider, a small fixed bound (one today)
-      Promise.all(codes.map(async ([providerId, code]) => [providerId, (await this.prisma.sportEvent.aggregate({
-        where: { providerMappings: { some: { provider: { code } } } },
-        _max: { updatedAt: true },
-      }))._max.updatedAt] as const)),
-    ]);
-    const providerRows = await this.prisma.provider.findMany({ where: { code: { in: codes.map(([, code]) => code) } }, select: { id: true, code: true } });
-    const codeOfRow = new Map(providerRows.map((row) => [row.id, row.code]));
-    const activeByCode = new Map(active.map((group) => [codeOfRow.get(group.providerId), group._count._all]));
-    const lastChanged = new Map(latest);
-    return new Map(providerIds.map((providerId) => [providerId, {
-      activeEventCount: activeByCode.get(codeOf.get(providerId)) ?? 0,
-      lastChangedAt: lastChanged.get(providerId) ?? null,
-    }]));
+    // Two reads per registered provider, a small fixed bound (one today).
+    const summaries = await Promise.all(codes.map(async ([providerId, code]) => {
+      const synced = eventSyncedByProvider(code);
+      const [activeEventCount, latest] = await Promise.all([
+        // poolmaster-allow-query-in-loop: one read per registered provider, a small fixed bound (one today)
+        this.prisma.sportEvent.count({ where: { ...synced, status: { in: [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS] } } }),
+        // poolmaster-allow-query-in-loop: one read per registered provider, a small fixed bound (one today)
+        this.prisma.sportEvent.aggregate({ where: synced, _max: { updatedAt: true } }),
+      ]);
+      return [providerId, { activeEventCount, lastChangedAt: latest._max.updatedAt }] as const;
+    }));
+    const summaryOf = new Map<string, SportEventProviderSummary>(summaries);
+    return new Map(providerIds.map((providerId) => [providerId, summaryOf.get(providerId) ?? { activeEventCount: 0, lastChangedAt: null }]));
   }
 
   async findLiveNotifiedEvents(query: ProviderNotifiedEventQuery): Promise<ProviderNotifiedEvent[]> {
@@ -949,10 +938,12 @@ export class PrismaSportEventRepository implements SportEventRepository {
     const rows = await this.prisma.sportEvent.findMany({
       where: {
         ...sportEventSportWhere(query.sport),
-        ...('sportEventIds' in query && { id: { in: [...query.sportEventIds] } }),
-        providerMappings: {
-          some: { provider: { code: providerCode }, ...('externalId' in query && { externalId: query.externalId }) },
-        },
+        // An event's own notification names it by the provider's id for it. A game's notification
+        // names the events of its Games, which the provider syncs whether or not it has an id of
+        // its own for the event: a game league's slate events have none (#2338).
+        ...('externalId' in query
+          ? { providerMappings: { some: { provider: { code: providerCode }, externalId: query.externalId } } }
+          : { id: { in: [...query.sportEventIds] }, ...eventSyncedByProvider(providerCode) }),
         ...(startedBy === undefined
           ? { status: SportEventStatus.IN_PROGRESS }
           : {
@@ -969,13 +960,13 @@ export class PrismaSportEventRepository implements SportEventRepository {
         status: true,
       },
     });
-    // The where clause keeps only events with a mapping of this provider, and an event has one.
-    return rows.flatMap((row) => row.providerMappings.map((mapping) => ({
+    return rows.map((row) => ({
       sportEventId: row.id,
       sport: sportOfEvent(row),
       providerId: query.providerId,
-      externalId: mapping.externalId,
-    })));
+      // An event has at most one mapping per provider.
+      externalId: row.providerMappings.at(0)?.externalId ?? null,
+    }));
   }
 
   async findAutoLifecycleCandidates(): Promise<AutoLifecycleCandidate[]> {

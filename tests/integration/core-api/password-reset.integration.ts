@@ -19,6 +19,7 @@ import {
 import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceOver, TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
 import { PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
+import { PasswordResetLinkOutcome } from '@poolmaster/shared/domain';
 import {
   PasswordResetService,
   hashResetToken,
@@ -73,6 +74,7 @@ function buildUserService(mail: MailDeliveryProvider): UserService {
     getAppPrisma(),
     new PasswordChangedNotifier(users, email, APP_BASE_URL),
     new EmailChangeUndoService({ users, prisma: getAppPrisma(), email, appBaseUrl: APP_BASE_URL }),
+    new PasswordResetService({ users, prisma: getAppPrisma(), email, appBaseUrl: APP_BASE_URL }),
   );
 }
 
@@ -372,7 +374,7 @@ describe('password changes cancel open reset links (#847)', () => {
       .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID' });
   });
 
-  it('kills an open reset link when a root admin resets the password', async () => {
+  it('replaces an open reset link with a new one when a root admin resets the password', async () => {
     const { service, mail } = buildService();
     const { user } = await createTestUser();
     const { user: admin } = await createTestUser({ isRootAdmin: true });
@@ -414,14 +416,33 @@ describe('password changed email (#848)', () => {
     expect(mail.withSubject(user.email, CHANGED_SUBJECT)).toHaveLength(1);
   });
 
-  it('sends nothing when a root admin resets the password, because a person is already involved', async () => {
+  it('emails the person a reset link when a root admin resets the password, and their own new password only through it (#849)', async () => {
+    const { service, mail } = buildService();
+    const { user } = await createTestUser({ password: 'OldPass-1234' });
+    const { user: admin } = await createTestUser({ isRootAdmin: true });
+
+    await expect(buildUserService(mail).resetPassword({ userId: admin.id, isRootAdmin: true }, user.id))
+      .resolves.toEqual({ outcome: PasswordResetLinkOutcome.SENT });
+    await deliverQueuedEmail();
+
+    // The old password still signs in until the person uses the link: the admin never sets one.
+    const stored = await getAppPrisma().user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true } });
+    expect(await bcrypt.compare('OldPass-1234', expectDefined(stored.passwordHash))).toBe(true);
+    expect(mail.withSubject(user.email, CHANGED_SUBJECT)).toHaveLength(0);
+    await service.confirmReset(tokenFrom(expectDefined(mail.to(user.email)[0])), 'NewPass-1234', 'NewPass-1234');
+    await deliverQueuedEmail();
+    expect(mail.withSubject(user.email, CHANGED_SUBJECT)).toHaveLength(1);
+  });
+
+  it('tells a root admin no link went to an account that signs in without a password', async () => {
     const mail = new RecordingMailDelivery();
     const { user } = await createTestUser();
     const { user: admin } = await createTestUser({ isRootAdmin: true });
+    await getAppPrisma().user.update({ where: { id: user.id }, data: { passwordHash: null } });
 
-    await buildUserService(mail).resetPassword({ userId: admin.id, isRootAdmin: true }, user.id);
+    await expect(buildUserService(mail).resetPassword({ userId: admin.id, isRootAdmin: true }, user.id))
+      .resolves.toEqual({ outcome: PasswordResetLinkOutcome.NO_PASSWORD });
     await deliverQueuedEmail();
-
     expect(mail.to(user.email)).toHaveLength(0);
   });
 
