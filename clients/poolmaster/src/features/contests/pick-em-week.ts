@@ -104,11 +104,6 @@ export function isSurvivorWeek(gamePicks: Pick<GamePicksResponse, 'contestType'>
   return gamePicks.contestType === ContestType.SURVIVOR;
 }
 
-/** A survivor entry that is out: it picks no later week. */
-export function isEliminated(gamePicks: Pick<GamePicksResponse, 'survivor'>): boolean {
-  return (gamePicks.survivor?.eliminatedInWeek ?? null) !== null;
-}
-
 /** The week number the survivor entry picked the team in, in another week it submitted (#1757); null for a team it has not used. */
 export function teamUsedInWeek(gamePicks: Pick<GamePicksResponse, 'survivor'>, team: PickEmTeam): number | null {
   return gamePicks.survivor?.usedTeams?.find((used) => used.participantId === team.participantId)?.weekNumber ?? null;
