@@ -28,14 +28,7 @@ export class InMemoryChampionship implements ChampionshipRepository {
   /** Every entry in the final contests, by its squad: who entered each one. */
   readonly entrySquads: Array<{ contestId: string; squadId: string }> = [];
 
-  async insertContestFinishes(finishes: readonly ContestSquadFinish[]): Promise<number> {
-    const fresh = finishes.filter((finish) => !this.finishes.some((kept) =>
-      kept.contestId === finish.contestId && kept.squadId === finish.squadId));
-    this.finishes.push(...fresh.map((finish) => ({ ...finish, settledAt: this.settledAtOf(finish.contestId) })));
-    return fresh.length;
-  }
-
-  /** A re-settled contest's finishes replace its old ones; it keeps when it first settled. */
+  /** A contest's finishes replace any it has; it keeps when it first settled. */
   async replaceContestFinishes(contestId: string, finishes: readonly ContestSquadFinish[]): Promise<number> {
     const kept = this.finishes.filter((finish) => finish.contestId !== contestId);
     this.finishes.splice(0, this.finishes.length, ...kept, ...finishes.map((finish) => ({ ...finish, settledAt: this.settledAtOf(contestId) })));

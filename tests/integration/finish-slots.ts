@@ -46,10 +46,44 @@ export async function finishSlotsAndSettle(
   sportEventId: string,
   options: { settleAt: Date; toStatus?: typeof SeasonSlotStatus.COMPLETED | typeof SeasonSlotStatus.CANCELLED },
 ): Promise<ContestSettlementSummary[]> {
+  const contestIds = await finishSlotsOf(service, sportEventId, options);
+  return Promise.all(contestIds.map((contestId) => service.settleContest(contestId, { settleAt: options.settleAt })));
+}
+
+/** Marks the event's Season slots finished and answers the contests they settle, once each. */
+async function finishSlotsOf(
+  service: Pick<ContestSettlementService, 'contestIdsToSettleOnSlot'>,
+  sportEventId: string,
+  options: { toStatus?: typeof SeasonSlotStatus.COMPLETED | typeof SeasonSlotStatus.CANCELLED },
+): Promise<string[]> {
   const prisma = getPrisma();
   const seasonSlotIds = (await prisma.sportEventSlot.findMany({ where: { sportEventId }, select: { sportLeagueSeasonCompetitionSlotId: true } }))
     .map((slot) => slot.sportLeagueSeasonCompetitionSlotId);
   await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: seasonSlotIds } }, data: { status: options.toStatus ?? SeasonSlotStatus.COMPLETED } });
   const contestIds = [...new Set((await Promise.all(seasonSlotIds.map((id) => service.contestIdsToSettleOnSlot(id)))).flat())];
-  return Promise.all(contestIds.map((contestId) => service.settleContest(contestId, { settleAt: options.settleAt })));
+  return contestIds;
+}
+
+/** Each contest's outcome when its own settle job runs: settled, or failed for good (#2631). */
+export interface ContestSettleOutcomes {
+  settled: ContestSettlementSummary[];
+  /** The contests whose settlement threw, each with what it threw. */
+  failed: { contestId: string; error: unknown }[];
+}
+
+/**
+ * As `finishSlotsAndSettle`, but each contest settles as its own job does: a contest that cannot
+ * be settled fails alone (#2631), and the others still settle.
+ */
+export async function finishSlotsAndSettleEach(
+  service: Pick<ContestSettlementService, 'contestIdsToSettleOnSlot' | 'settleContest'>,
+  sportEventId: string,
+  options: { settleAt: Date; toStatus?: typeof SeasonSlotStatus.COMPLETED | typeof SeasonSlotStatus.CANCELLED },
+): Promise<ContestSettleOutcomes> {
+  const contestIds = await finishSlotsOf(service, sportEventId, options);
+  const results = await Promise.allSettled(contestIds.map((contestId) => service.settleContest(contestId, { settleAt: options.settleAt })));
+  return {
+    settled: results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : [])),
+    failed: results.flatMap((result, index) => (result.status === 'rejected' ? [{ contestId: contestIds[index] ?? '', error: result.reason as unknown }] : [])),
+  };
 }

@@ -13,7 +13,8 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { writeGolfRounds } from '../golf-rounds';
-import { finishSlotsAndSettle } from '../finish-slots';
+import { finishSlotsAndSettle, finishSlotsAndSettleEach, type ContestSettleOutcomes } from '../finish-slots';
+import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { expectDefined } from '../../support/expect-defined';
 import { recordStatements, statementCounts } from '../statement-log';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
@@ -34,6 +35,11 @@ const EVENT_END = new Date('2026-05-31T22:00:00.000Z');
 
 /** The event's slots completed and its contests settled, at its end (18.A). */
 const settleEvent = (service: ContestSettlementService, sportEventId: string) => finishSlotsAndSettle(service, sportEventId, { settleAt: EVENT_END });
+/** As `settleEvent`, each contest as its own job: one that cannot be settled fails alone (#2631). */
+const settleEventEach = (service: ContestSettlementService, sportEventId: string) => finishSlotsAndSettleEach(service, sportEventId, { settleAt: EVENT_END });
+/** The contests whose settle job failed for good, sorted, each with whether it failed permanently. */
+const failedForGood = (outcome: ContestSettleOutcomes) =>
+  outcome.failed.map((failure) => [failure.contestId, failure.error instanceof PermanentBackgroundJobError] as const).sort(([a], [b]) => a.localeCompare(b));
 
 /** Each settled contest's outcome, by contest: [completed, standings written]. */
 const outcomes = (summaries: readonly ContestSettlementSummary[]) =>
@@ -169,13 +175,13 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
       participants: participants.map((participant) => participant.id),
     });
 
-    const first = await settleEvent(service, event.id);
+    const firstRun = await settleEventEach(service, event.id);
+    const first = firstRun.settled;
 
-    expect(outcomes(first)).toEqual({
-      [directContest.id]: [true, 2],
-      [invalidContest.id]: [false, 0],
-      [noRuleContest.id]: [false, 0],
-    });
+    // The two it cannot score fail their own jobs for good, so Activity shows them (#2631).
+    expect(outcomes(first)).toEqual({ [directContest.id]: [true, 2] });
+    const cannotScore = [[invalidContest.id, true] as const, [noRuleContest.id, true] as const].sort(([a], [b]) => a.localeCompare(b));
+    expect(failedForGood(firstRun)).toEqual(cannotScore);
     const statuses = await prisma.contest.findMany({
       where: { id: { in: [directContest.id, invalidContest.id, noRuleContest.id] } },
       select: { id: true, status: true, endsAt: true },
@@ -246,13 +252,11 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
       where: { sportEventParticipantId: participants[0].id },
       data: { scoreToPar: 10 },
     });
-    const second = await settleEvent(service, event.id);
+    const second = await settleEventEach(service, event.id);
 
-    // The COMPLETED contest is not settled again; the two it could not score are tried again.
-    expect(outcomes(second)).toEqual({
-      [invalidContest.id]: [false, 0],
-      [noRuleContest.id]: [false, 0],
-    });
+    // The COMPLETED contest is not settled again; the two it could not score are tried again, and fail again.
+    expect(outcomes(second.settled)).toEqual({});
+    expect(failedForGood(second)).toEqual(cannotScore);
     await expect(readStandings()).resolves.toEqual(frozen);
     // #261 — this asserted one `contest.completed` event across both runs. The outcome it
     // stood for, asserted directly: the contest was not completed a second time.
@@ -272,7 +276,7 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
     // settled. No route does that today (the unused reopen endpoint was deleted), so the test
     // moves it directly.
     await prisma.contest.update({ where: { id: directContest.id }, data: { status: 'ACTIVE' } });
-    const third = await settleEvent(service, event.id);
+    const third = (await settleEventEach(service, event.id)).settled;
 
     expect(outcomes(third)[directContest.id]).toEqual([true, 2]);
     // Its slot's standings were frozen at the first settlement, so only the totals are written.
