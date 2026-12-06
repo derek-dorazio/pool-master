@@ -29553,14 +29553,16 @@ export interface components {
             championshipYear: number;
             /**
              * Format: date-time
-             * @description When the event starts. For a NOT_YET offer, when it is expected.
+             * @description When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
              */
-            startDate: string;
+            startDate: string | null;
             /**
              * Format: date-time
-             * @description When the event ends, when known.
+             * @description When the slot ends: its last game, else its published window; null when not known.
              */
             endDate: string | null;
+            /** @description Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate. */
+            hasStarted: boolean;
         };
         /** @description The composite an offer's contests score players by: the page's sport league's scoring profile, which a contest made now copies (#2507). */
         EventPageOfferScoringProfileDto: {
@@ -29908,14 +29910,16 @@ export interface components {
                 championshipYear: number;
                 /**
                  * Format: date-time
-                 * @description When the event starts. For a NOT_YET offer, when it is expected.
+                 * @description When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
                  */
-                startDate: string;
+                startDate: string | null;
                 /**
                  * Format: date-time
-                 * @description When the event ends, when known.
+                 * @description When the slot ends: its last game, else its published window; null when not known.
                  */
                 endDate: string | null;
+                /** @description Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate. */
+                hasStarted: boolean;
             };
             /**
              * Format: date-time
@@ -30322,14 +30326,16 @@ export interface components {
                     championshipYear: number;
                     /**
                      * Format: date-time
-                     * @description When the event starts. For a NOT_YET offer, when it is expected.
+                     * @description When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
                      */
-                    startDate: string;
+                    startDate: string | null;
                     /**
                      * Format: date-time
-                     * @description When the event ends, when known.
+                     * @description When the slot ends: its last game, else its published window; null when not known.
                      */
                     endDate: string | null;
+                    /** @description Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate. */
+                    hasStarted: boolean;
                 };
                 /**
                  * Format: date-time
@@ -30739,14 +30745,16 @@ export interface components {
                         championshipYear: number;
                         /**
                          * Format: date-time
-                         * @description When the event starts. For a NOT_YET offer, when it is expected.
+                         * @description When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
                          */
-                        startDate: string;
+                        startDate: string | null;
                         /**
                          * Format: date-time
-                         * @description When the event ends, when known.
+                         * @description When the slot ends: its last game, else its published window; null when not known.
                          */
                         endDate: string | null;
+                        /** @description Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate. */
+                        hasStarted: boolean;
                     };
                     /**
                      * Format: date-time
@@ -31172,14 +31180,16 @@ export interface components {
                         championshipYear: number;
                         /**
                          * Format: date-time
-                         * @description When the event starts. For a NOT_YET offer, when it is expected.
+                         * @description When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
                          */
-                        startDate: string;
+                        startDate: string | null;
                         /**
                          * Format: date-time
-                         * @description When the event ends, when known.
+                         * @description When the slot ends: its last game, else its published window; null when not known.
                          */
                         endDate: string | null;
+                        /** @description Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate. */
+                        hasStarted: boolean;
                     };
                     /**
                      * Format: date-time
