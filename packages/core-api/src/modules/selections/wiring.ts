@@ -53,6 +53,7 @@ export function createSelectionService(
     pickWrites: new ContestEntryPickService(prisma, logger),
     tiers: createSportEventTierService(prisma, logger),
     sportEvents: new PrismaSportEventRepository(prisma),
+    matches: new PrismaSportEventRoundMatchRepository(prisma),
     entryReceipts: createContestService(prisma, logger, options),
     domainEvents: options.domainEvents,
     logger,

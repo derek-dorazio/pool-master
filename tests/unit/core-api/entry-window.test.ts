@@ -14,6 +14,7 @@ import {
   areMatchPicksOpen,
   areMatchPicksRevealed,
   contestCutoff,
+  contestWindowReadsGames,
   cutoffTiming,
   hasMatchStarted,
   hasRoundMatchStarted,
@@ -333,6 +334,18 @@ describe('cutoffTiming — a contest\'s window opens and closes at its first cov
   it('keeps a finished event finished, whatever its slots say', () => {
     const finished = event('playoffs', -48, SportEventStatus.COMPLETED);
     expect(cutoffTiming(covering(slot('playoffs', SeasonSlotStatus.SCHEDULED, 30)), finished, [])).toBe(finished);
+  });
+});
+
+describe('contestWindowReadsGames — when a contest\'s window needs its event\'s games', () => {
+  const event = (status: SportEventStatus) => ({ id: 'event-1', status, startDate: new Date('2027-03-19T16:00:00.000Z') });
+  const slot = (isTestData: boolean) => ({ sportEventId: 'event-1', isTestData });
+
+  it('reads them for a squares contest, and for a test slot once its event is under way; never for a synced slot or a test event not started', () => {
+    expect(contestWindowReadsGames({ contestType: ContestType.SQUARES, coveredSlots: [slot(false)] }, event(SportEventStatus.SCHEDULED))).toBe(true);
+    expect(contestWindowReadsGames({ contestType: ContestType.TIERED, coveredSlots: [slot(true)] }, event(SportEventStatus.IN_PROGRESS))).toBe(true);
+    expect(contestWindowReadsGames({ contestType: ContestType.TIERED, coveredSlots: [slot(true)] }, event(SportEventStatus.SCHEDULED))).toBe(false);
+    expect(contestWindowReadsGames({ contestType: ContestType.BRACKET, coveredSlots: [slot(false)] }, event(SportEventStatus.IN_PROGRESS))).toBe(false);
   });
 });
 

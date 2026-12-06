@@ -18,7 +18,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UserRepository } from '@poolmaster/shared/db';
 import { PASSWORD_RESET_LINK_MINUTES, type ApiErrorCode } from '@poolmaster/shared/dto';
-import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, PasswordResetLinkOutcome, type User } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailService } from '../email';
 import { cancelOpenPasswordResetTokens, revokeUserSessions } from '../users/user-lifecycle';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
@@ -120,77 +120,7 @@ export class PasswordResetService {
         }, 'Password reset requested for no matching account');
         return;
       }
-      const credentials = await this.deps.prisma.user.findUnique({
-        where: { id: user.id },
-        select: { passwordHash: true },
-      });
-      if (!credentials?.passwordHash) {
-        logger?.warn({
-          action: 'authService.passwordReset.passwordless',
-          data: { userId: user.id },
-        }, 'Password reset requested for an account that signs in without a password');
-        return;
-      }
-
-      const now = this.now();
-      const issuedThisHour = await this.deps.prisma.passwordResetToken.count({
-        where: { userId: user.id, createdAt: { gt: new Date(now.getTime() - HOUR_MS) } },
-      });
-      if (issuedThisHour >= RESET_EMAILS_PER_ACCOUNT_PER_HOUR) {
-        logger?.warn({
-          action: 'authService.passwordReset.accountRateLimited',
-          data: { userId: user.id, issuedThisHour },
-        }, 'Password reset not sent: account is over its hourly limit');
-        return;
-      }
-
-      const token = randomBytes(32).toString('base64url');
-      const issued = await this.deps.prisma.$transaction(async (tx) => {
-        await tx.passwordResetToken.deleteMany({
-          where: {
-            userId: user.id,
-            createdAt: { lt: new Date(now.getTime() - RESET_ROW_RETENTION_DAYS * DAY_MS) },
-          },
-        });
-        // One live link per account: a new request cancels the earlier ones.
-        await cancelOpenPasswordResetTokens(tx, user.id, now);
-        return tx.passwordResetToken.create({
-          select: { id: true },
-          data: {
-            userId: user.id,
-            tokenHash: hashResetToken(token),
-            expiresAt: new Date(now.getTime() + PASSWORD_RESET_LINK_MINUTES * MINUTE_MS),
-            createdAt: now,
-          },
-        });
-      });
-      logger?.info({
-        action: 'authService.passwordReset.requested',
-        data: { userId: user.id },
-      }, 'Issued password reset link');
-
-      // Queuing wakes the sender, so the email goes out at once; the link is dead in 10 minutes.
-      const email = await this.deps.email.send(EmailTemplateKey.PASSWORD_RESET, {
-        to: emailRecipientOf(user),
-        about: { kind: EmailSubjectKind.PASSWORD_RESET_TOKEN, passwordResetTokenId: issued.id },
-        data: {
-          firstName: user.firstName,
-          username: user.username,
-          resetUrl: buildResetUrl(this.deps.appBaseUrl, token),
-          expiresInMinutes: PASSWORD_RESET_LINK_MINUTES,
-        },
-      });
-      if (email.status === EmailMessageStatus.SKIPPED) {
-        logger?.warn({
-          action: 'authService.passwordReset.emailSkipped',
-          data: { userId: user.id, reason: email.skipReason },
-        }, 'Password reset email skipped by email settings or the allow list');
-        return;
-      }
-      logger?.info({
-        action: 'authService.passwordReset.emailQueued',
-        data: { userId: user.id },
-      }, 'Queued password reset email');
+      await this.sendResetLink(user);
     } catch (err) {
       // The caller has already been answered; a failure here only ever reaches the log.
       logger?.error({
@@ -198,6 +128,87 @@ export class PasswordResetService {
         err,
       }, 'Password reset request failed after the reply');
     }
+  }
+
+  /**
+   * Issues a link to `user` and emails it, unless the account signs in without a password or is
+   * over its hourly limit (#849: also how a root admin resets a password). Says which happened,
+   * and logs it; a person asking on sign in is never told.
+   */
+  async sendResetLink(user: User): Promise<PasswordResetLinkOutcome> {
+    const logger = this.deps.logger;
+    const credentials = await this.deps.prisma.user.findUnique({
+      where: { id: user.id },
+      select: { passwordHash: true },
+    });
+    if (!credentials?.passwordHash) {
+      logger?.warn({
+        action: 'authService.passwordReset.passwordless',
+        data: { userId: user.id },
+      }, 'Password reset requested for an account that signs in without a password');
+      return PasswordResetLinkOutcome.NO_PASSWORD;
+    }
+
+    const now = this.now();
+    const issuedThisHour = await this.deps.prisma.passwordResetToken.count({
+      where: { userId: user.id, createdAt: { gt: new Date(now.getTime() - HOUR_MS) } },
+    });
+    if (issuedThisHour >= RESET_EMAILS_PER_ACCOUNT_PER_HOUR) {
+      logger?.warn({
+        action: 'authService.passwordReset.accountRateLimited',
+        data: { userId: user.id, issuedThisHour },
+      }, 'Password reset not sent: account is over its hourly limit');
+      return PasswordResetLinkOutcome.ACCOUNT_RATE_LIMITED;
+    }
+
+    const token = randomBytes(32).toString('base64url');
+    const issued = await this.deps.prisma.$transaction(async (tx) => {
+      await tx.passwordResetToken.deleteMany({
+        where: {
+          userId: user.id,
+          createdAt: { lt: new Date(now.getTime() - RESET_ROW_RETENTION_DAYS * DAY_MS) },
+        },
+      });
+      // One live link per account: a new request cancels the earlier ones.
+      await cancelOpenPasswordResetTokens(tx, user.id, now);
+      return tx.passwordResetToken.create({
+        select: { id: true },
+        data: {
+          userId: user.id,
+          tokenHash: hashResetToken(token),
+          expiresAt: new Date(now.getTime() + PASSWORD_RESET_LINK_MINUTES * MINUTE_MS),
+          createdAt: now,
+        },
+      });
+    });
+    logger?.info({
+      action: 'authService.passwordReset.requested',
+      data: { userId: user.id },
+    }, 'Issued password reset link');
+
+    // Queuing wakes the sender, so the email goes out at once; the link is dead in 10 minutes.
+    const email = await this.deps.email.send(EmailTemplateKey.PASSWORD_RESET, {
+      to: emailRecipientOf(user),
+      about: { kind: EmailSubjectKind.PASSWORD_RESET_TOKEN, passwordResetTokenId: issued.id },
+      data: {
+        firstName: user.firstName,
+        username: user.username,
+        resetUrl: buildResetUrl(this.deps.appBaseUrl, token),
+        expiresInMinutes: PASSWORD_RESET_LINK_MINUTES,
+      },
+    });
+    if (email.status === EmailMessageStatus.SKIPPED) {
+      logger?.warn({
+        action: 'authService.passwordReset.emailSkipped',
+        data: { userId: user.id, reason: email.skipReason },
+      }, 'Password reset email skipped by email settings or the allow list');
+      return PasswordResetLinkOutcome.EMAIL_SKIPPED;
+    }
+    logger?.info({
+      action: 'authService.passwordReset.emailQueued',
+      data: { userId: user.id },
+    }, 'Queued password reset email');
+    return PasswordResetLinkOutcome.SENT;
   }
 
   /**

@@ -23,6 +23,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
 import { createMatchRow } from '../../support/match-rows';
 import { oneEventSlotId } from '../../support/test-slots';
+import { expectDefined } from '../../support/expect-defined';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { copiedRulesConfigurationId } from '../../support/rules-configuration';
 
@@ -120,7 +121,7 @@ describe('PrismaEventPageRepository page reads', () => {
     const pages = new PrismaEventPageRepository(getAppPrisma());
 
     await expect(pages.findOffers([])).resolves.toEqual([]);
-    await expect(pages.findSlotsNotOver([])).resolves.toEqual([]);
+    await expect(pages.findSlotsNotOver([], NOW)).resolves.toEqual([]);
   });
 });
 
@@ -213,7 +214,9 @@ describe('PrismaEventPageRepository.findSlotsNotOver', () => {
       const event = await prisma.sportEvent.create({
         data: { ...(await freshEventEdition(prisma, { championshipYear })), status, startDate: new Date(startDate), name },
       });
-      await putEventInSlot(prisma, event.id, definitionId);
+      // A test slot's dates are its event's, as a root admin sets them.
+      const seasonSlotId = await putEventInSlot(prisma, event.id, definitionId);
+      await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAt: new Date(startDate) } });
     };
     await make(asked, `${key} 2025`, 2025, SportEventStatus.COMPLETED, '2025-04-10T12:00:00.000Z');
     await make(asked, `${key} 2028`, 2028, SportEventStatus.DRAFT, '2028-04-10T12:00:00.000Z');
@@ -223,13 +226,67 @@ describe('PrismaEventPageRepository.findSlotsNotOver', () => {
     await make(other, `${key} other 2027`, 2027, SportEventStatus.SCHEDULED, '2027-01-10T12:00:00.000Z');
     const unasked = await keyedSlotDefinitionId(prisma, sportLeagueId, `${key}_EMPTY`);
 
-    const slots = await new PrismaEventPageRepository(getAppPrisma()).findSlotsNotOver([other, asked, unasked]);
+    const slots = await new PrismaEventPageRepository(getAppPrisma()).findSlotsNotOver([other, asked, unasked], NOW);
 
     expect(slots.map((each) => each.map((slot) => [slot.name, slot.championshipYear]))).toEqual([
       [[`${key} other 2027`, 2027]],
       [[`${key} 2026`, 2026], [`${key} 2027`, 2027], [`${key} 2028`, 2028]],
       [],
     ]);
+  });
+});
+
+describe('PrismaEventPageRepository.findSlotsNotOver dates a slot by its own dates and status, never its event\'s (#2623)', () => {
+  /** A one-event postseason: the event starts with Wild Card weekend and is under way. */
+  async function postseasonEvent(prisma: ReturnType<typeof getPrisma>, championshipYear: number) {
+    return prisma.sportEvent.create({
+      data: { ...(await freshEventEdition(prisma, { championshipYear })), status: SportEventStatus.IN_PROGRESS, startDate: new Date(`${championshipYear}-01-09T18:00:00.000Z`), name: `Playoffs ${championshipYear} ${randomUUID()}` },
+    });
+  }
+
+  it('gives the Championship Weekend slot its own dates and leaves it not started while the event plays Wild Card weekend', async () => {
+    const prisma = getPrisma();
+    const { sportLeagueId } = await freshEventEdition(prisma);
+    const definitionId = await keyedSlotDefinitionId(prisma, sportLeagueId, `CONF_${randomUUID().replace(/-/g, '_').toUpperCase()}`);
+    const event = await postseasonEvent(prisma, 2031);
+    const seasonSlotId = await putEventInSlot(prisma, event.id, definitionId, { isTestData: false });
+    await prisma.sportLeagueSeasonCompetitionSlot.update({
+      where: { id: seasonSlotId },
+      data: { startsAt: new Date('2031-01-25T20:00:00.000Z'), endsAt: new Date('2031-01-26T03:00:00.000Z') },
+    });
+
+    const [slots] = await new PrismaEventPageRepository(getAppPrisma()).findSlotsNotOver([definitionId], new Date('2031-01-11T12:00:00.000Z'));
+
+    expect(slots).toEqual([expect.objectContaining({
+      seasonSlotId,
+      startDate: new Date('2031-01-25T20:00:00.000Z'),
+      endDate: new Date('2031-01-26T03:00:00.000Z'),
+      hasStarted: false,
+    })]);
+  });
+
+  it('dates a slot with no game placed yet by its published window, else leaves it undated, and puts a started slot first and an undated one last', async () => {
+    const prisma = getPrisma();
+    const { sportLeagueId } = await freshEventEdition(prisma);
+    const definitionId = await keyedSlotDefinitionId(prisma, sportLeagueId, `ROUND_${randomUUID().replace(/-/g, '_').toUpperCase()}`);
+    const slotOf = async (championshipYear: number, data: Parameters<typeof prisma.sportLeagueSeasonCompetitionSlot.update>[0]['data']) => {
+      const seasonSlotId = await putEventInSlot(prisma, (await postseasonEvent(prisma, championshipYear)).id, definitionId, { isTestData: false });
+      await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data });
+      return seasonSlotId;
+    };
+    const undated = await slotOf(2034, {});
+    const windowed = await slotOf(2033, { windowStartsAt: new Date('2033-01-22T00:00:00.000Z'), windowEndsAt: new Date('2033-01-24T00:00:00.000Z'), windowStatus: 'TENTATIVE' });
+    const started = await slotOf(2032, { status: 'IN_PROGRESS', startsAt: new Date('2032-01-24T20:00:00.000Z'), endsAt: new Date('2032-01-25T03:00:00.000Z') });
+    const finished = await slotOf(2031, { status: 'COMPLETED', startsAt: new Date('2031-01-25T20:00:00.000Z'), endsAt: new Date('2031-01-26T03:00:00.000Z') });
+
+    const [slots] = await new PrismaEventPageRepository(getAppPrisma()).findSlotsNotOver([definitionId], new Date('2032-01-24T21:00:00.000Z'));
+
+    expect(expectDefined(slots).map((slot) => [slot.seasonSlotId, slot.startDate, slot.endDate, slot.hasStarted])).toEqual([
+      [started, new Date('2032-01-24T20:00:00.000Z'), new Date('2032-01-25T03:00:00.000Z'), true],
+      [windowed, new Date('2033-01-22T00:00:00.000Z'), new Date('2033-01-24T00:00:00.000Z'), false],
+      [undated, null, null, false],
+    ]);
+    expect(expectDefined(slots).map((slot) => slot.seasonSlotId)).not.toContain(finished);
   });
 });
 

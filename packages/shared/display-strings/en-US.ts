@@ -557,6 +557,12 @@ export const enUS = {
       INACTIVE: 'Inactive',
       SUSPENDED: 'Suspended',
     },
+    PasswordResetLinkOutcome: {
+      SENT: 'Reset link sent',
+      EMAIL_SKIPPED: 'Held back by the email settings',
+      NO_PASSWORD: 'Signs in without a password',
+      ACCOUNT_RATE_LIMITED: 'Too many links this hour',
+    },
     TimeFormat: {
       '12H': '12-hour',
       '24H': '24-hour',
@@ -2880,6 +2886,8 @@ export const enUS = {
       fallbackLeagueName: 'any sports league',
       fallbackOpensWhen: 'soon',
       startsUnderWay: 'Under way',
+      dateToBeSet: 'Date to be set',
+      startsSoon: 'Soon',
       startsTomorrow: 'Tomorrow',
       startsInDays_one: 'In {{count}} day',
       startsInDays_other: 'In {{count}} days',

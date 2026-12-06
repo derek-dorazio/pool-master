@@ -154,10 +154,19 @@ export function eventPageOfferCopy(copy: EventPageCopy, offer: EventPageOfferDto
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-/** When an offer's next slot starts, from now, as a Coming up card says it: "In 3 weeks", "Tomorrow". */
-export function formatStartsIn(startDate: string, now: Date): string {
-  const days = Math.ceil((new Date(startDate).getTime() - now.getTime()) / MS_PER_DAY);
-  if (days <= 0) return displayString('page.eventPages.startsUnderWay');
+/** What an offer's next slot is shown dated by when it has no date yet: never its event's start. */
+export const SLOT_DATE_TO_BE_SET = displayString('page.eventPages.dateToBeSet');
+
+/**
+ * When an offer's next slot starts, from now, as a Coming up card says it: "In 3 weeks",
+ * "Tomorrow"; "Under way" once the API says it has started, and "Date to be set" while it has no date.
+ */
+export function formatStartsIn(slot: Pick<EventPageOfferDto['nextSlot'], 'startDate' | 'hasStarted'>, now: Date): string {
+  if (slot.hasStarted) return displayString('page.eventPages.startsUnderWay');
+  if (slot.startDate === null) return SLOT_DATE_TO_BE_SET;
+  const days = Math.ceil((new Date(slot.startDate).getTime() - now.getTime()) / MS_PER_DAY);
+  // Its date has come and no game has started yet: a window's first day, or a late feed.
+  if (days <= 0) return displayString('page.eventPages.startsSoon');
   if (days === 1) return displayString('page.eventPages.startsTomorrow');
   if (days < 14) return displayString('page.eventPages.startsInDays', { count: days });
   return displayString('page.eventPages.startsInWeeks', { count: Math.round(days / 7) });

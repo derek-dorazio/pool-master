@@ -82,8 +82,8 @@ const NFL_PROFILE: SportLeagueScoringProfile = {
   weights: [{ stat: SportStat.PASSING_TOUCHDOWNS, points: 4, perUnits: 1 }, { stat: SportStat.PASSING_YARDS, points: 1, perUnits: 25 }],
 };
 
-function nextSlot(sportEventId: string, startDate: string): EventPageNextSlot {
-  return { seasonSlotId: `slot-${sportEventId}`, sportEventId, name: sportEventId, weekName: null, championshipYear: 2027, startDate: new Date(startDate), endDate: null };
+function nextSlot(sportEventId: string, startDate: string | null): EventPageNextSlot {
+  return { seasonSlotId: `slot-${sportEventId}`, sportEventId, name: sportEventId, weekName: null, championshipYear: 2027, startDate: startDate === null ? null : new Date(startDate), endDate: null, hasStarted: false };
 }
 
 function build(options: {
@@ -347,6 +347,25 @@ describe('EventPageService', () => {
     expect(upcoming.map((view) => view.page.urlSegment)).toEqual(['championship-weekend', 'super-bowl']);
     expect(every.map((view) => view.page.urlSegment)).toEqual(['super-bowl', 'championship-weekend', 'pro-bowl', 'between-seasons']);
   });
+  it('lists a page whose slot has no date yet after every dated one when asked for the upcoming ones, never dating it by its event (#2623)', async () => {
+    const superBowl: EventPage = { ...PAGE, id: 'page-sb', urlSegment: 'super-bowl', displayOrder: 10, sportLeagueCompetitionSlotId: 'super-bowl' };
+    const { service } = build({
+      pages: [superBowl, PAGE],
+      offers: [{ ...TIERED, id: 'sb-card', eventPageId: superBowl.id }, TIERED],
+      slots: {
+        'super-bowl': [nextSlot('sb-2027', null)],
+        'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')],
+      },
+    });
+
+    const upcoming = await service.listPages(Sport.FOOTBALL, true);
+
+    expect(upcoming.map((view) => [view.page.urlSegment, view.offers[0]?.nextSlot.startDate ?? null])).toEqual([
+      ['championship-weekend', new Date('2027-01-24T20:00:00.000Z')],
+      ['super-bowl', null],
+    ]);
+  });
+
   it('finds the page offering each event, the first page in display order winning, and leaves out a retired page and a slot no offer shows', async () => {
     const LATER: EventPage = { ...PAGE, id: 'page-later', urlSegment: 'playoffs', displayOrder: 40 };
     const { service } = build({
