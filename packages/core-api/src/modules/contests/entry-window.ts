@@ -140,6 +140,21 @@ export function cutoffTiming(
   }
 }
 
+/**
+ * A contest's window on one of its events (#2615): the timing every pick, entry and reveal check
+ * of the contest reads for that event. It runs on the slots the contest covers there (a play-in
+ * under way does not close a contest on the round after it), or for squares on its Game. `matches`
+ * may hold other events' matches; only this event's are read.
+ */
+export function contestEventWindow(
+  contest: Parameters<typeof contestCutoff>[1],
+  rules: ContestRules | undefined,
+  sportEvent: EventTiming & { id: string },
+  matches: readonly (Parameters<typeof cutoffTiming>[2][number] & { sportEventId: string })[],
+): EventTiming {
+  return cutoffTiming(contestCutoff(rules, contest), sportEvent, matches.filter((match) => match.sportEventId === sportEvent.id));
+}
+
 /** The status of a window still to start on an event: scheduled while the event is under way with its other games, else the event's own (postponed, say). */
 function stillToStart(status: SportEventStatus): SportEventStatus {
   return status === SportEventStatus.IN_PROGRESS ? SportEventStatus.SCHEDULED : status;
