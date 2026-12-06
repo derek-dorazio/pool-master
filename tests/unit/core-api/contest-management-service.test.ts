@@ -222,9 +222,10 @@ const PICK_EM_ATS_TEMPLATE_ID = 'template-pick_em-against-the-spread';
 
 /**
  * The Season slots a test contest's coverage resolves from: one per definition asked for, on the
- * test event (every event the reader answers is that one).
+ * test event (every event the reader answers is that one). Test slots by default, which stand on
+ * their event's timing, so a contest's window is its event's; `slot` sets a synced slot's own.
  */
-function coverableSeasons(): Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'> {
+function coverableSeasons(slot: { status: SeasonSlotStatus; startsAt: Date | null } | null = null): Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'> {
   return {
     findCurrentSeasonSlots: jest.fn(async () => []),
     findEventSlotTeams: jest.fn(async () => new Map()),
@@ -233,7 +234,9 @@ function coverableSeasons(): Pick<SportLeagueSeasonRepository, 'findCoverableSlo
       slotDefinitionId,
       seasonCompetitionId: 'season-competition-regular',
       sportEventId: '11111111-1111-1111-1111-111111111111',
-      isTestData: false,
+      isTestData: slot === null,
+      status: slot?.status ?? SeasonSlotStatus.SCHEDULED,
+      startsAt: slot?.startsAt ?? null,
     }))),
   };
 }
@@ -1672,6 +1675,49 @@ describe('ContestManagementService', () => {
 
       expect(refusal).toBe(window.opening === ContestOpening.OPEN ? null : CODE_FOR_REASON[window.reason ?? 'none']);
     });
+
+    it.each([
+      ['creates it while only an earlier slot is under way, its own slot still ahead', SeasonSlotStatus.SCHEDULED, AHEAD, null],
+      ['refuses it with CONTEST_FIRST_GAME_STARTED once its own slot has started', SeasonSlotStatus.IN_PROGRESS, PAST, 'CONTEST_FIRST_GAME_STARTED'],
+    ] as const)('on an event under way, judges by the slot the contest covers, not the event, and agrees with contestOpening: %s (#2639)', async (_name, slotStatus, slotStart, expected) => {
+      const EVENT_ID = '11111111-1111-1111-1111-111111111111';
+      const coveredSlot = { id: `season-slot-${EVENT_SLOT_DEFINITION_ID}`, status: slotStatus, startsAt: slotStart, isTestData: false };
+      const reader = createSportEventReader({ status: SportEventStatus.IN_PROGRESS, startDate: PAST, participantCount: 72 });
+      reader.findSlots.mockResolvedValue(new Map([[EVENT_ID, [coveredSlot]]]));
+      const seasons = coverableSeasons({ status: slotStatus, startsAt: slotStart });
+      const window = await contestOpening(
+        { ...reader, nextSquaresKickoff: jest.fn().mockResolvedValue(null) },
+        EVENT_ID,
+        { contestType: ContestType.TIERED, startSlot: { seasonSlotId: coveredSlot.id, slotDefinitionId: EVENT_SLOT_DEFINITION_ID } },
+        CONTEST_MANAGEMENT_TEST_NOW,
+      );
+      const contestCoreRepo = createContestRepo();
+      const service = new ContestManagementService({
+        domainEvents: testDomainEvents(),
+        clutchCardOffering: offeringLeagues(),
+        polls: pollRankCounts(),
+        contests: contestCoreRepo,
+        configTemplates: createContestConfigTemplateRepo(),
+        configurations: createContestConfigurationRepo(),
+        tiers: createSportEventTierServiceStub(),
+        seasons,
+        sportEventReader: reader,
+        cups: createCupKeeper(),
+        planEntitlements: platinumEntitlements(),
+        championshipYears: noClosedYears,
+        now: () => CONTEST_MANAGEMENT_TEST_NOW,
+      });
+
+      const refusal = await service.createContest({ leagueId: 'league-1' }, {
+        templateId: templateIdFor('TIERED'),
+        name: 'Later Round Contest',
+        sportEventIds: [EVENT_ID],
+        contestType: 'TIERED',
+        configuration: { maxEntriesPerSquad: 3, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+      }).then(() => null, (error: unknown) => (error as { code?: string }).code ?? 'no code');
+
+      expect([refusal, window.opening]).toEqual([expected, expected === null ? ContestOpening.OPEN : ContestOpening.CLOSED]);
+    });
   });
 
   describe('refusals and legacy rows', () => {
@@ -2372,7 +2418,8 @@ describe('ContestManagementService — a contest of several events', () => {
     findEventSlotTeams: jest.fn(async () => new Map()),
     findCoverableSlots: jest.fn(async (_seasonId: string, slotDefinitionIds: readonly string[]) => [MASTERS, PGA, US_OPEN, LPGA_MAJOR, NEXT_MASTERS]
       .flatMap((sportEventId) => slotDefinitionIds.map((slotDefinitionId) => ({
-        id: slotOf(sportEventId), slotDefinitionId, seasonCompetitionId: 'season-competition-regular', sportEventId, isTestData: false,
+        // Test slots, standing on their events' timing.
+        id: slotOf(sportEventId), slotDefinitionId, seasonCompetitionId: 'season-competition-regular', sportEventId, isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null,
       })))),
   });
   /** The fixture templates, covering all their listed slots: every slot of the chosen events. */
@@ -3073,7 +3120,10 @@ describe('ContestManagementService — a bracket on a knockout already under way
   function underWay(options: { roundOnePlayed?: boolean; eventStatus?: SportEventStatus; eventStartHours?: number } = {}) {
     const store = new InMemorySportEvents();
     const sport = store.addSport(Sport.BASKETBALL);
+    // The test event coverage resolves on, in the template's league.
     const event = store.addEvent({
+      id: '11111111-1111-1111-1111-111111111111',
+      sportLeagueId: PGA_TOUR_LEAGUE_ID,
       sport: Sport.BASKETBALL,
       status: options.eventStatus ?? SportEventStatus.IN_PROGRESS,
       startDate: at(options.eventStartHours ?? -48),
@@ -3137,7 +3187,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
     return promise.then(() => undefined, (caught: unknown) => caught);
   }
 
-  it('refuses a bracket on the event under way with 422 CONTEST_FIRST_GAME_STARTED, creating nothing', async () => {
+  it('refuses a bracket on the event under way, whose covered slot is no later one still to start, with 422 CONTEST_FIRST_GAME_STARTED, creating nothing', async () => {
     const context = underWay();
 
     expect(await refusal(context.create())).toMatchObject({ code: 'CONTEST_FIRST_GAME_STARTED', statusCode: 422 });
@@ -3435,16 +3485,16 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
     expect(cupsAsked).toEqual([]);
   });
 
-  it('refuses with 409 CHAMPIONSHIP_YEAR_CLOSED a contest in a championship year the league has closed, writing no contest, rules or cup', async () => {
-    const closedYear = { isClosed: jest.fn().mockResolvedValue(true) , findClosedYears: jest.fn().mockResolvedValue([]) };
-    const { service, contests, configurations, cupsAsked } = serviceForFullFreeLeague(closedYear);
+  it('creates a contest in a championship year the league has closed, filed in that year, never refusing it for its year (#2657)', async () => {
+    const closedYear = { isClosed: jest.fn().mockResolvedValue(true), findClosedYears: jest.fn().mockResolvedValue([2026]) };
+    const { service, contests, configurations } = serviceForFullFreeLeague(closedYear);
+    contests.create = createContestRepo().create;
+    const create = jest.spyOn(contests, 'create');
 
-    await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST))
-      .rejects.toMatchObject({ code: 'CHAMPIONSHIP_YEAR_CLOSED', statusCode: 409 });
-    expect(closedYear.isClosed).toHaveBeenCalledWith({ leagueId: 'league-1', championshipYear: 2026 });
-    expect(contests.create).not.toHaveBeenCalled();
-    expect(configurations.create).not.toHaveBeenCalled();
-    expect(cupsAsked).toEqual([]);
+    await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST)).resolves.toEqual(expect.any(String));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ leagueId: 'league-1', championshipYear: 2026 }), expect.anything());
+    expect(configurations.create).toHaveBeenCalledTimes(1);
+    expect(closedYear.isClosed).not.toHaveBeenCalled();
   });
 
   it('names a plan of one sports league a year in the singular when it refuses', async () => {

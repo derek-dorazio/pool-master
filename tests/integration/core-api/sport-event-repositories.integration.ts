@@ -232,7 +232,7 @@ describe('SportEventRepository — writes', () => {
     expect(await events.findEmptyTierNumbers([slot.id, bareSlot.id])).toEqual(new Map([[slot.id, [2, 3]], [bareSlot.id, []]]));
   });
 
-  it('finds the lifecycle scheduler\'s candidates: auto lifecycle on and scheduled or in progress, linked to a provider or not', async () => {
+  it('finds the lifecycle scheduler\'s candidates: scheduled or in progress, linked to a provider or not, and held ones too, since a hold stops only the event\'s status', async () => {
     const { events } = repos();
     const scheduled = await createEvent('Scheduled');
     const inProgress = await createEvent('In Progress');
@@ -247,7 +247,7 @@ describe('SportEventRepository — writes', () => {
     const created = new Set([scheduled.id, inProgress.id, completed.id, manualOverride.id, linked.id]);
     const candidates = (await events.findAutoLifecycleCandidates()).filter((event) => created.has(event.id));
 
-    expect(candidates.map((event) => String(event.name)).sort((a, b) => a.localeCompare(b))).toEqual(['In Progress', 'Linked', 'Scheduled']);
+    expect(candidates.map((event) => String(event.name)).sort((a, b) => a.localeCompare(b))).toEqual(['In Progress', 'Linked', 'Manual Override', 'Scheduled']);
   });
 });
 

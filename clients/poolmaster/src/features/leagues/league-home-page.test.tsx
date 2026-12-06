@@ -34,6 +34,8 @@ const listContestResultsMock = vi.fn();
 const getEventBracketMock = vi.fn();
 const getLeagueSquadMock = vi.fn();
 const refreshTokenMock = vi.fn();
+const getPickEmLeaderboardMock = vi.fn();
+const getSurvivorLeaderboardMock = vi.fn();
 
 bindApiMocks({
   getUser: getCurrentUserMock,
@@ -48,6 +50,8 @@ bindApiMocks({
   getEventBracket: getEventBracketMock,
   getLeagueSquad: getLeagueSquadMock,
   refreshToken: refreshTokenMock,
+  getPickEmLeaderboard: getPickEmLeaderboardMock,
+  getSurvivorLeaderboard: getSurvivorLeaderboardMock,
 });
 
 const NOW = new Date('2026-04-10T12:00:00.000Z');
@@ -451,6 +455,52 @@ describe('League Home', () => {
     expect(screen.queryByTestId('league-home-hero-live-1-place')).not.toBeInTheDocument();
     expect(hero.queryByText(/\(you\)/)).not.toBeInTheDocument();
     expect(hero.getByRole('link', { name: 'Watch' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/live-1');
+  });
+
+  it('draws a live pick\'em contest\'s top three from its own season board, never asking the lineup leaderboard, which refuses it', async () => {
+    primeMocks({ contests: [{ ...contest('live-pe', 'NFL Pick\'em', 'ACTIVE'), contestFormat: 'PREDICTION', contestType: 'PICK_EM' }] });
+    getPickEmLeaderboardMock.mockResolvedValue(apiSuccess({
+      contestId: 'live-pe',
+      entries: [
+        { entryId: 'pe-1', entryName: 'Gridiron Gurus', entryNumber: 1, squadId: 'team-a', squadName: 'team-a', position: 1, tied: false, displayPosition: '1', totalPoints: 42, weeks: [] },
+        { entryId: 'pe-2', entryName: 'Blitz', entryNumber: 1, squadId: 'team-b', squadName: 'team-b', position: 2, tied: false, displayPosition: '2', totalPoints: 39, weeks: [] },
+      ],
+    }));
+
+    renderLeagueHome();
+
+    const hero = within(await screen.findByTestId('league-home-hero-live-pe'));
+    expect(await hero.findByText('1 · Gridiron Gurus')).toBeInTheDocument();
+    expect(hero.getByText('42')).toBeInTheDocument();
+    expect(getContestLeaderboardMock).not.toHaveBeenCalled();
+    expect(hero.queryByText('We couldn\'t load the standings.')).not.toBeInTheDocument();
+  });
+
+  it('draws a live survivor contest\'s top three from its own board, by weeks survived', async () => {
+    primeMocks({ contests: [{ ...contest('live-sv', 'NFL Survivor', 'ACTIVE'), contestFormat: 'PREDICTION', contestType: 'SURVIVOR' }] });
+    getSurvivorLeaderboardMock.mockResolvedValue(apiSuccess({
+      contestId: 'live-sv',
+      weeks: [],
+      entries: [
+        { entryId: 'sv-1', entryName: 'Last One Standing', entryNumber: 1, squadId: 'team-a', squadName: 'team-a', alive: true, eliminatedInWeek: null, weeksSurvived: 6, livesLeft: 1, livesLost: 0, position: 1, tied: false, displayPosition: '1', weeks: [] },
+      ],
+    }));
+
+    renderLeagueHome();
+
+    const hero = within(await screen.findByTestId('league-home-hero-live-sv'));
+    expect(await hero.findByText('1 · Last One Standing')).toBeInTheDocument();
+    expect(getContestLeaderboardMock).not.toHaveBeenCalled();
+  });
+
+  it('draws a live squares contest with no standings block, since its grid ranks no entries, and reads no leaderboard for it', async () => {
+    primeMocks({ contests: [{ ...contest('live-sq', 'Super Bowl Squares', 'ACTIVE'), contestFormat: 'SQUARES', contestType: 'SQUARES' }] });
+
+    renderLeagueHome();
+
+    await screen.findByTestId('league-home-hero-live-sq');
+    expect(screen.queryByTestId('league-home-hero-live-sq-standings')).not.toBeInTheDocument();
+    expect(getContestLeaderboardMock).not.toHaveBeenCalled();
   });
 
   it('makes one request each for the league, its contests and the team\'s entries, one leaderboard per live hero, and one results read per recently final year', async () => {
