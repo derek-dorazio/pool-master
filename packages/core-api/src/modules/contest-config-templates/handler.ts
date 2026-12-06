@@ -10,6 +10,7 @@ import {
   ContestConfigTemplateNotFoundError,
   ContestConfigTemplateCoverageError,
   ContestConfigTemplateRankedTopNError,
+  ContestConfigTemplateRulesProblemError,
   ContestConfigTemplateRulesMismatchError,
   ContestConfigTemplateScoringMismatchError,
   type ContestConfigTemplateService,
@@ -63,6 +64,9 @@ export function createContestConfigTemplateHandlers(
         return sendError(reply, 422, 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH', error.message);
       }
       if (error instanceof ContestConfigTemplateRankedTopNError) {
+        return sendError(reply, 422, error.code, error.message);
+      }
+      if (error instanceof ContestConfigTemplateRulesProblemError) {
         return sendError(reply, 422, error.code, error.message);
       }
       if (error instanceof ContestConfigTemplateCoverageError) {

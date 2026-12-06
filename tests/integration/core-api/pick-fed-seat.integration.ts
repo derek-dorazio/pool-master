@@ -34,8 +34,8 @@ async function seatPickBracket() {
     leagueId: league.id, sportEventIds: [fixture.event.id], name: `Bracket ${suffix}`, status: ContestStatus.OPEN, contestType: ContestType.BRACKET,
   });
   const created = await new PrismaContestEntryRepository(getAppPrisma()).create(
-    { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Seat Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) },
-    { entriesPerContest: () => null },
+    { contestId: contest.id, squadId: squad.id, nameOf: () => 'Seat Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) },
+    { entriesPerContest: () => null, entriesPerSquad: null },
   );
   if (created.status !== 'created') throw new Error(`seed: entry refused (${created.status})`);
   // Semifinal 1's side 2 is the 4 seat, fed by play-in 1.

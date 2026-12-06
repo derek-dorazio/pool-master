@@ -15015,9 +15015,9 @@ export type ContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a Squad may create. Null means unlimited.
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
      */
-    maxEntriesPerSquad?: number | null;
+    maxEntriesPerSquad: number | null;
     /**
      * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
@@ -15110,9 +15110,9 @@ export type ContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a Squad may create. Null means unlimited.
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
      */
-    maxEntriesPerSquad?: number | null;
+    maxEntriesPerSquad: number | null;
     /**
      * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
@@ -15205,9 +15205,9 @@ export type ContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a Squad may create. Null means unlimited.
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
      */
-    maxEntriesPerSquad?: number | null;
+    maxEntriesPerSquad: number | null;
     /**
      * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
@@ -15300,9 +15300,9 @@ export type ContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a Squad may create. Null means unlimited.
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
      */
-    maxEntriesPerSquad?: number | null;
+    maxEntriesPerSquad: number | null;
     /**
      * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
@@ -15395,9 +15395,9 @@ export type ContestConfigurationRequest = {
      */
     rankedTopN?: number | null;
     /**
-     * Maximum entries a Squad may create. Null means unlimited.
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
      */
-    maxEntriesPerSquad?: number | null;
+    maxEntriesPerSquad: number | null;
     /**
      * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
@@ -15486,9 +15486,9 @@ export type ContestConfigurationRequest = {
      */
     maxSquaresPerEntry: number;
     /**
-     * Maximum entries a Squad may create. Null means unlimited.
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
      */
-    maxEntriesPerSquad?: number | null;
+    maxEntriesPerSquad: number | null;
     /**
      * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
@@ -15581,9 +15581,9 @@ export type ContestConfigurationRequest = {
      */
     reuseTeamsOnceAllUsed?: boolean;
     /**
-     * Maximum entries a Squad may create. Null means unlimited.
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
      */
-    maxEntriesPerSquad?: number | null;
+    maxEntriesPerSquad: number | null;
     /**
      * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
@@ -15668,9 +15668,9 @@ export type ContestConfigurationRequest = {
 } | {
     contestType: 'BRACKET';
     /**
-     * Maximum entries a Squad may create. Null means unlimited.
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
      */
-    maxEntriesPerSquad?: number | null;
+    maxEntriesPerSquad: number | null;
     /**
      * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
      */
@@ -15752,6 +15752,791 @@ export type ContestConfigurationRequest = {
             pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
         };
     };
+};
+
+/**
+ * Contest rules, entries-per-team limit and, optionally, a new contest name, one shape per contest type. `contestType` must match the contest's.
+ */
+export type UpdateContestConfigurationRequest = {
+    contestType: 'TIERED';
+    /**
+     * How many golfers an entry picks from each of the event's tiers. The entry's total picks is the event's tier count times this.
+     */
+    picksPerTier: number;
+    /**
+     * How many golfer scores count toward the entry total, best first. At most the roster size.
+     */
+    countedScores: number;
+    /**
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     */
+    maxEntriesPerSquad: number | null;
+    /**
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
+     */
+    scoring?: {
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+        /**
+         * To-par total settings: what an unplayed round scores against par.
+         */
+        settings: {
+            /**
+             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+             */
+            unplayedRoundToPar: number;
+        };
+    } | {
+        scoringDefinition: 'FINISH_POSITION_POINTS';
+        /**
+         * Finish-position points settings: what each place scores and the "did not finish" value.
+         */
+        settings: {
+            /**
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+             */
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
+            /**
+             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+             */
+            didNotFinishPoints: number;
+        };
+    } | {
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+        /**
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+         */
+        settings: {
+            /**
+             * What a win in the contest's first covered round scores.
+             */
+            pointsPerWin: number;
+            /**
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+             */
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'COMPOSITE_TOTAL';
+        /**
+         * Composite total settings: none. The contest's scoring profile weighs each stat.
+         */
+        settings: {
+            [key: string]: never;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        };
+    };
+    /**
+     * The contest's new name; omitted, the contest keeps its name.
+     */
+    name?: string;
+} | {
+    contestType: 'BUDGET_PICK';
+    /**
+     * How many golfers an entry picks, from anywhere in the field.
+     */
+    rosterSize: number;
+    /**
+     * How many golfer scores count toward the entry total, best first. At most the roster size.
+     */
+    countedScores: number;
+    /**
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     */
+    maxEntriesPerSquad: number | null;
+    /**
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
+     */
+    scoring?: {
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+        /**
+         * To-par total settings: what an unplayed round scores against par.
+         */
+        settings: {
+            /**
+             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+             */
+            unplayedRoundToPar: number;
+        };
+    } | {
+        scoringDefinition: 'FINISH_POSITION_POINTS';
+        /**
+         * Finish-position points settings: what each place scores and the "did not finish" value.
+         */
+        settings: {
+            /**
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+             */
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
+            /**
+             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+             */
+            didNotFinishPoints: number;
+        };
+    } | {
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+        /**
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+         */
+        settings: {
+            /**
+             * What a win in the contest's first covered round scores.
+             */
+            pointsPerWin: number;
+            /**
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+             */
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'COMPOSITE_TOTAL';
+        /**
+         * Composite total settings: none. The contest's scoring profile weighs each stat.
+         */
+        settings: {
+            [key: string]: never;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        };
+    };
+    /**
+     * The contest's new name; omitted, the contest keeps its name.
+     */
+    name?: string;
+} | {
+    contestType: 'RANDOM_DRAW';
+    /**
+     * How many members of the field the draw deals each entry.
+     */
+    picksPerEntry: number;
+    /**
+     * How many golfer scores count toward the entry total, best first. At most the roster size.
+     */
+    countedScores: number;
+    /**
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     */
+    maxEntriesPerSquad: number | null;
+    /**
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
+     */
+    scoring?: {
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+        /**
+         * To-par total settings: what an unplayed round scores against par.
+         */
+        settings: {
+            /**
+             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+             */
+            unplayedRoundToPar: number;
+        };
+    } | {
+        scoringDefinition: 'FINISH_POSITION_POINTS';
+        /**
+         * Finish-position points settings: what each place scores and the "did not finish" value.
+         */
+        settings: {
+            /**
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+             */
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
+            /**
+             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+             */
+            didNotFinishPoints: number;
+        };
+    } | {
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+        /**
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+         */
+        settings: {
+            /**
+             * What a win in the contest's first covered round scores.
+             */
+            pointsPerWin: number;
+            /**
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+             */
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'COMPOSITE_TOTAL';
+        /**
+         * Composite total settings: none. The contest's scoring profile weighs each stat.
+         */
+        settings: {
+            [key: string]: never;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        };
+    };
+    /**
+     * The contest's new name; omitted, the contest keeps its name.
+     */
+    name?: string;
+} | {
+    contestType: 'CLUTCH_CARD';
+    /**
+     * How many players an entry picks from each tier of the player tier set. The entry's total picks is the set's tier count times this.
+     */
+    picksPerTier: number;
+    /**
+     * How many player scores count toward the entry total, best first. At most the entry's total picks.
+     */
+    countedScores: number;
+    /**
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     */
+    maxEntriesPerSquad: number | null;
+    /**
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
+     */
+    scoring?: {
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+        /**
+         * To-par total settings: what an unplayed round scores against par.
+         */
+        settings: {
+            /**
+             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+             */
+            unplayedRoundToPar: number;
+        };
+    } | {
+        scoringDefinition: 'FINISH_POSITION_POINTS';
+        /**
+         * Finish-position points settings: what each place scores and the "did not finish" value.
+         */
+        settings: {
+            /**
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+             */
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
+            /**
+             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+             */
+            didNotFinishPoints: number;
+        };
+    } | {
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+        /**
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+         */
+        settings: {
+            /**
+             * What a win in the contest's first covered round scores.
+             */
+            pointsPerWin: number;
+            /**
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+             */
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'COMPOSITE_TOTAL';
+        /**
+         * Composite total settings: none. The contest's scoring profile weighs each stat.
+         */
+        settings: {
+            [key: string]: never;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        };
+    };
+    /**
+     * The contest's new name; omitted, the contest keeps its name.
+     */
+    name?: string;
+} | {
+    contestType: 'PICK_EM';
+    /**
+     * STRAIGHT_UP: pick the winner of every game. CONFIDENCE: also give each game of a week a value from 1 to its number of games, each used once.
+     */
+    mode: 'STRAIGHT_UP' | 'CONFIDENCE';
+    /**
+     * A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week.
+     */
+    rankedTopN?: number | null;
+    /**
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     */
+    maxEntriesPerSquad: number | null;
+    /**
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
+     */
+    scoring?: {
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+        /**
+         * To-par total settings: what an unplayed round scores against par.
+         */
+        settings: {
+            /**
+             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+             */
+            unplayedRoundToPar: number;
+        };
+    } | {
+        scoringDefinition: 'FINISH_POSITION_POINTS';
+        /**
+         * Finish-position points settings: what each place scores and the "did not finish" value.
+         */
+        settings: {
+            /**
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+             */
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
+            /**
+             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+             */
+            didNotFinishPoints: number;
+        };
+    } | {
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+        /**
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+         */
+        settings: {
+            /**
+             * What a win in the contest's first covered round scores.
+             */
+            pointsPerWin: number;
+            /**
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+             */
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'COMPOSITE_TOTAL';
+        /**
+         * Composite total settings: none. The contest's scoring profile weighs each stat.
+         */
+        settings: {
+            [key: string]: never;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        };
+    };
+    /**
+     * The contest's new name; omitted, the contest keeps its name.
+     */
+    name?: string;
+} | {
+    contestType: 'SQUARES';
+    /**
+     * How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.
+     */
+    maxSquaresPerEntry: number;
+    /**
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     */
+    maxEntriesPerSquad: number | null;
+    /**
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
+     */
+    scoring?: {
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+        /**
+         * To-par total settings: what an unplayed round scores against par.
+         */
+        settings: {
+            /**
+             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+             */
+            unplayedRoundToPar: number;
+        };
+    } | {
+        scoringDefinition: 'FINISH_POSITION_POINTS';
+        /**
+         * Finish-position points settings: what each place scores and the "did not finish" value.
+         */
+        settings: {
+            /**
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+             */
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
+            /**
+             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+             */
+            didNotFinishPoints: number;
+        };
+    } | {
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+        /**
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+         */
+        settings: {
+            /**
+             * What a win in the contest's first covered round scores.
+             */
+            pointsPerWin: number;
+            /**
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+             */
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'COMPOSITE_TOTAL';
+        /**
+         * Composite total settings: none. The contest's scoring profile weighs each stat.
+         */
+        settings: {
+            [key: string]: never;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        };
+    };
+    /**
+     * The contest's new name; omitted, the contest keeps its name.
+     */
+    name?: string;
+} | {
+    contestType: 'SURVIVOR';
+    /**
+     * How many weeks an entry can lose before it is out (#1754): 1 or 2. A loss, a tie or a week left unsubmitted each cost a life; with 2 the entry stays in after the first and is out at the second. Left out, 1.
+     */
+    lives?: number;
+    /**
+     * Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes.
+     */
+    reuseTeamsOnceAllUsed?: boolean;
+    /**
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     */
+    maxEntriesPerSquad: number | null;
+    /**
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
+     */
+    scoring?: {
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+        /**
+         * To-par total settings: what an unplayed round scores against par.
+         */
+        settings: {
+            /**
+             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+             */
+            unplayedRoundToPar: number;
+        };
+    } | {
+        scoringDefinition: 'FINISH_POSITION_POINTS';
+        /**
+         * Finish-position points settings: what each place scores and the "did not finish" value.
+         */
+        settings: {
+            /**
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+             */
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
+            /**
+             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+             */
+            didNotFinishPoints: number;
+        };
+    } | {
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+        /**
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+         */
+        settings: {
+            /**
+             * What a win in the contest's first covered round scores.
+             */
+            pointsPerWin: number;
+            /**
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+             */
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'COMPOSITE_TOTAL';
+        /**
+         * Composite total settings: none. The contest's scoring profile weighs each stat.
+         */
+        settings: {
+            [key: string]: never;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        };
+    };
+    /**
+     * The contest's new name; omitted, the contest keeps its name.
+     */
+    name?: string;
+} | {
+    contestType: 'BRACKET';
+    /**
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     */
+    maxEntriesPerSquad: number | null;
+    /**
+     * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
+     */
+    scoring?: {
+        scoringDefinition: 'STROKES_TO_PAR_TOTAL';
+        /**
+         * To-par total settings: what an unplayed round scores against par.
+         */
+        settings: {
+            /**
+             * What each round a golfer did not play (missed cut, withdrawal, or no score once the field moved past it) adds to their contest score, in strokes over par, 0 to 20. 8 is the usual rule.
+             */
+            unplayedRoundToPar: number;
+        };
+    } | {
+        scoringDefinition: 'FINISH_POSITION_POINTS';
+        /**
+         * Finish-position points settings: what each place scores and the "did not finish" value.
+         */
+        settings: {
+            /**
+             * What each finishing place scores, place 1 first and each place once, at most 50 places. Never increasing. A place beyond them scores 0. Win / Place / Show is 5, 3, 1.
+             */
+            places: Array<{
+                /**
+                 * The finishing place, 1 the winner.
+                 */
+                place: number;
+                /**
+                 * What that place scores.
+                 */
+                points: number;
+            }>;
+            /**
+             * What a runner scores when it did not finish, was disqualified or did not start (including one scratched after picks closed). Usually 0.
+             */
+            didNotFinishPoints: number;
+        };
+    } | {
+        scoringDefinition: 'KNOCKOUT_ROUND_POINTS';
+        /**
+         * Knockout round-points settings: what a win scores, how it grows each round, and the upset bonus.
+         */
+        settings: {
+            /**
+             * What a win in the contest's first covered round scores.
+             */
+            pointsPerWin: number;
+            /**
+             * What each later round multiplies a win by: 2 doubles it each round (1, 2, 4, 8), 1 scores every round the same.
+             */
+            roundMultiplier: number;
+            /**
+             * What each seed of difference adds when a worse seed (a higher number) beats a better one; 0 is no bonus. An unseeded team counts as the field's worst seed.
+             */
+            upsetBonusPerSeed: number;
+        };
+    } | {
+        scoringDefinition: 'COMPOSITE_TOTAL';
+        /**
+         * Composite total settings: none. The contest's scoring profile weighs each stat.
+         */
+        settings: {
+            [key: string]: never;
+        };
+    } | {
+        scoringDefinition: 'CORRECT_PICK';
+        /**
+         * Pick'em settings: what a correct pick scores and what it names.
+         */
+        settings: {
+            /**
+             * What a correct pick scores; in a confidence pool, times the pick's confidence.
+             */
+            pointsPerWin: number;
+            /**
+             * STRAIGHT_UP: a pick names the game's winner. AGAINST_THE_SPREAD: it names the team that covers the spread, and a game that lands exactly on the spread (a push) scores nothing. Only a setup scored against the spread offers it (422 CONTEST_SPREAD_NOT_OFFERED).
+             */
+            pickBasis: 'STRAIGHT_UP' | 'AGAINST_THE_SPREAD';
+        };
+    };
+    /**
+     * The contest's new name; omitted, the contest keeps its name.
+     */
+    name?: string;
 };
 
 /**
@@ -16317,9 +17102,9 @@ export type ContestManagementDetailDto = {
          */
         contestId: string;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited.
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     } | {
         contestType: 'BUDGET_PICK';
         /**
@@ -16339,9 +17124,9 @@ export type ContestManagementDetailDto = {
          */
         contestId: string;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited.
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     } | {
         contestType: 'RANDOM_DRAW';
         /**
@@ -16361,9 +17146,9 @@ export type ContestManagementDetailDto = {
          */
         contestId: string;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited.
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     } | {
         contestType: 'CLUTCH_CARD';
         /**
@@ -16383,9 +17168,9 @@ export type ContestManagementDetailDto = {
          */
         contestId: string;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited.
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     } | {
         contestType: 'PICK_EM';
         /**
@@ -16405,9 +17190,9 @@ export type ContestManagementDetailDto = {
          */
         contestId: string;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited.
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     } | {
         contestType: 'SQUARES';
         /**
@@ -16423,9 +17208,9 @@ export type ContestManagementDetailDto = {
          */
         contestId: string;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited.
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     } | {
         contestType: 'SURVIVOR';
         /**
@@ -16445,9 +17230,9 @@ export type ContestManagementDetailDto = {
          */
         contestId: string;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited.
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     } | {
         contestType: 'BRACKET';
         /**
@@ -16459,9 +17244,9 @@ export type ContestManagementDetailDto = {
          */
         contestId: string;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited.
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     };
     /**
      * The bounds and defaults of the rules the commissioner may set on the contest (#2107).
@@ -16863,9 +17648,9 @@ export type ContestConfigTemplateDto = {
          */
         countedScores: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     } | {
         contestType: 'BUDGET_PICK';
         /**
@@ -16877,9 +17662,9 @@ export type ContestConfigTemplateDto = {
          */
         countedScores: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     } | {
         contestType: 'RANDOM_DRAW';
         /**
@@ -16891,9 +17676,9 @@ export type ContestConfigTemplateDto = {
          */
         countedScores: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     } | {
         contestType: 'CLUTCH_CARD';
         /**
@@ -16905,9 +17690,9 @@ export type ContestConfigTemplateDto = {
          */
         countedScores: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     } | {
         contestType: 'PICK_EM';
         /**
@@ -16919,9 +17704,9 @@ export type ContestConfigTemplateDto = {
          */
         rankedTopN?: number | null;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     } | {
         contestType: 'SQUARES';
         /**
@@ -16929,9 +17714,9 @@ export type ContestConfigTemplateDto = {
          */
         maxSquaresPerEntry: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     } | {
         contestType: 'SURVIVOR';
         /**
@@ -16943,15 +17728,15 @@ export type ContestConfigTemplateDto = {
          */
         reuseTeamsOnceAllUsed?: boolean;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     } | {
         contestType: 'BRACKET';
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
     };
     /**
      * The bounds and defaults of the rules a contest from the template may set (#2107).
@@ -17287,9 +18072,9 @@ export type ContestManagementResponse = {
              */
             contestId: string;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited.
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'BUDGET_PICK';
             /**
@@ -17309,9 +18094,9 @@ export type ContestManagementResponse = {
              */
             contestId: string;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited.
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'RANDOM_DRAW';
             /**
@@ -17331,9 +18116,9 @@ export type ContestManagementResponse = {
              */
             contestId: string;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited.
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'CLUTCH_CARD';
             /**
@@ -17353,9 +18138,9 @@ export type ContestManagementResponse = {
              */
             contestId: string;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited.
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'PICK_EM';
             /**
@@ -17375,9 +18160,9 @@ export type ContestManagementResponse = {
              */
             contestId: string;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited.
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'SQUARES';
             /**
@@ -17393,9 +18178,9 @@ export type ContestManagementResponse = {
              */
             contestId: string;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited.
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'SURVIVOR';
             /**
@@ -17415,9 +18200,9 @@ export type ContestManagementResponse = {
              */
             contestId: string;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited.
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'BRACKET';
             /**
@@ -17429,9 +18214,9 @@ export type ContestManagementResponse = {
              */
             contestId: string;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited.
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         };
         /**
          * The bounds and defaults of the rules the commissioner may set on the contest (#2107).
@@ -17807,9 +18592,9 @@ export type ContestConfigTemplateListResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'BUDGET_PICK';
             /**
@@ -17821,9 +18606,9 @@ export type ContestConfigTemplateListResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'RANDOM_DRAW';
             /**
@@ -17835,9 +18620,9 @@ export type ContestConfigTemplateListResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'CLUTCH_CARD';
             /**
@@ -17849,9 +18634,9 @@ export type ContestConfigTemplateListResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'PICK_EM';
             /**
@@ -17863,9 +18648,9 @@ export type ContestConfigTemplateListResponse = {
              */
             rankedTopN?: number | null;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'SQUARES';
             /**
@@ -17873,9 +18658,9 @@ export type ContestConfigTemplateListResponse = {
              */
             maxSquaresPerEntry: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'SURVIVOR';
             /**
@@ -17887,15 +18672,15 @@ export type ContestConfigTemplateListResponse = {
              */
             reuseTeamsOnceAllUsed?: boolean;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'BRACKET';
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         };
         /**
          * The bounds and defaults of the rules a contest from the template may set (#2107).
@@ -18163,9 +18948,9 @@ export type UpdateContestConfigTemplateRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -18258,9 +19043,9 @@ export type UpdateContestConfigTemplateRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -18353,9 +19138,9 @@ export type UpdateContestConfigTemplateRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -18448,9 +19233,9 @@ export type UpdateContestConfigTemplateRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -18543,9 +19328,9 @@ export type UpdateContestConfigTemplateRequest = {
          */
         rankedTopN?: number | null;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -18634,9 +19419,9 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxSquaresPerEntry: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -18729,9 +19514,9 @@ export type UpdateContestConfigTemplateRequest = {
          */
         reuseTeamsOnceAllUsed?: boolean;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -18816,9 +19601,9 @@ export type UpdateContestConfigTemplateRequest = {
     } | {
         contestType: 'BRACKET';
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -19022,9 +19807,9 @@ export type ContestConfigTemplateResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'BUDGET_PICK';
             /**
@@ -19036,9 +19821,9 @@ export type ContestConfigTemplateResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'RANDOM_DRAW';
             /**
@@ -19050,9 +19835,9 @@ export type ContestConfigTemplateResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'CLUTCH_CARD';
             /**
@@ -19064,9 +19849,9 @@ export type ContestConfigTemplateResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'PICK_EM';
             /**
@@ -19078,9 +19863,9 @@ export type ContestConfigTemplateResponse = {
              */
             rankedTopN?: number | null;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'SQUARES';
             /**
@@ -19088,9 +19873,9 @@ export type ContestConfigTemplateResponse = {
              */
             maxSquaresPerEntry: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'SURVIVOR';
             /**
@@ -19102,15 +19887,15 @@ export type ContestConfigTemplateResponse = {
              */
             reuseTeamsOnceAllUsed?: boolean;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'BRACKET';
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         };
         /**
          * The bounds and defaults of the rules a contest from the template may set (#2107).
@@ -19374,9 +20159,9 @@ export type CreateContestRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -19469,9 +20254,9 @@ export type CreateContestRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -19564,9 +20349,9 @@ export type CreateContestRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -19659,9 +20444,9 @@ export type CreateContestRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -19754,9 +20539,9 @@ export type CreateContestRequest = {
          */
         rankedTopN?: number | null;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -19845,9 +20630,9 @@ export type CreateContestRequest = {
          */
         maxSquaresPerEntry: number;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -19940,9 +20725,9 @@ export type CreateContestRequest = {
          */
         reuseTeamsOnceAllUsed?: boolean;
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -20027,9 +20812,9 @@ export type CreateContestRequest = {
     } | {
         contestType: 'BRACKET';
         /**
-         * Maximum entries a Squad may create. Null means unlimited.
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
          */
-        maxEntriesPerSquad?: number | null;
+        maxEntriesPerSquad: number | null;
         /**
          * The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none.
          */
@@ -34520,9 +35305,9 @@ export type EventPageOfferDto = {
              */
             countedScores: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'BUDGET_PICK';
             /**
@@ -34534,9 +35319,9 @@ export type EventPageOfferDto = {
              */
             countedScores: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'RANDOM_DRAW';
             /**
@@ -34548,9 +35333,9 @@ export type EventPageOfferDto = {
              */
             countedScores: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'CLUTCH_CARD';
             /**
@@ -34562,9 +35347,9 @@ export type EventPageOfferDto = {
              */
             countedScores: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'PICK_EM';
             /**
@@ -34576,9 +35361,9 @@ export type EventPageOfferDto = {
              */
             rankedTopN?: number | null;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'SQUARES';
             /**
@@ -34586,9 +35371,9 @@ export type EventPageOfferDto = {
              */
             maxSquaresPerEntry: number;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'SURVIVOR';
             /**
@@ -34600,15 +35385,15 @@ export type EventPageOfferDto = {
              */
             reuseTeamsOnceAllUsed?: boolean;
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         } | {
             contestType: 'BRACKET';
             /**
-             * Maximum entries a Squad may create. Null means unlimited.
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
              */
-            maxEntriesPerSquad?: number | null;
+            maxEntriesPerSquad: number | null;
         };
         /**
          * The bounds and defaults of the rules a contest from the template may set (#2107).
@@ -35116,9 +35901,9 @@ export type EventPageDto = {
                  */
                 countedScores: number;
                 /**
-                 * Maximum entries a Squad may create. Null means unlimited.
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                  */
-                maxEntriesPerSquad?: number | null;
+                maxEntriesPerSquad: number | null;
             } | {
                 contestType: 'BUDGET_PICK';
                 /**
@@ -35130,9 +35915,9 @@ export type EventPageDto = {
                  */
                 countedScores: number;
                 /**
-                 * Maximum entries a Squad may create. Null means unlimited.
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                  */
-                maxEntriesPerSquad?: number | null;
+                maxEntriesPerSquad: number | null;
             } | {
                 contestType: 'RANDOM_DRAW';
                 /**
@@ -35144,9 +35929,9 @@ export type EventPageDto = {
                  */
                 countedScores: number;
                 /**
-                 * Maximum entries a Squad may create. Null means unlimited.
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                  */
-                maxEntriesPerSquad?: number | null;
+                maxEntriesPerSquad: number | null;
             } | {
                 contestType: 'CLUTCH_CARD';
                 /**
@@ -35158,9 +35943,9 @@ export type EventPageDto = {
                  */
                 countedScores: number;
                 /**
-                 * Maximum entries a Squad may create. Null means unlimited.
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                  */
-                maxEntriesPerSquad?: number | null;
+                maxEntriesPerSquad: number | null;
             } | {
                 contestType: 'PICK_EM';
                 /**
@@ -35172,9 +35957,9 @@ export type EventPageDto = {
                  */
                 rankedTopN?: number | null;
                 /**
-                 * Maximum entries a Squad may create. Null means unlimited.
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                  */
-                maxEntriesPerSquad?: number | null;
+                maxEntriesPerSquad: number | null;
             } | {
                 contestType: 'SQUARES';
                 /**
@@ -35182,9 +35967,9 @@ export type EventPageDto = {
                  */
                 maxSquaresPerEntry: number;
                 /**
-                 * Maximum entries a Squad may create. Null means unlimited.
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                  */
-                maxEntriesPerSquad?: number | null;
+                maxEntriesPerSquad: number | null;
             } | {
                 contestType: 'SURVIVOR';
                 /**
@@ -35196,15 +35981,15 @@ export type EventPageDto = {
                  */
                 reuseTeamsOnceAllUsed?: boolean;
                 /**
-                 * Maximum entries a Squad may create. Null means unlimited.
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                  */
-                maxEntriesPerSquad?: number | null;
+                maxEntriesPerSquad: number | null;
             } | {
                 contestType: 'BRACKET';
                 /**
-                 * Maximum entries a Squad may create. Null means unlimited.
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                  */
-                maxEntriesPerSquad?: number | null;
+                maxEntriesPerSquad: number | null;
             };
             /**
              * The bounds and defaults of the rules a contest from the template may set (#2107).
@@ -35717,9 +36502,9 @@ export type EventPageResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'BUDGET_PICK';
                     /**
@@ -35731,9 +36516,9 @@ export type EventPageResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'RANDOM_DRAW';
                     /**
@@ -35745,9 +36530,9 @@ export type EventPageResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'CLUTCH_CARD';
                     /**
@@ -35759,9 +36544,9 @@ export type EventPageResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'PICK_EM';
                     /**
@@ -35773,9 +36558,9 @@ export type EventPageResponse = {
                      */
                     rankedTopN?: number | null;
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'SQUARES';
                     /**
@@ -35783,9 +36568,9 @@ export type EventPageResponse = {
                      */
                     maxSquaresPerEntry: number;
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'SURVIVOR';
                     /**
@@ -35797,15 +36582,15 @@ export type EventPageResponse = {
                      */
                     reuseTeamsOnceAllUsed?: boolean;
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'BRACKET';
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 };
                 /**
                  * The bounds and defaults of the rules a contest from the template may set (#2107).
@@ -36337,9 +37122,9 @@ export type EventPageListResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'BUDGET_PICK';
                     /**
@@ -36351,9 +37136,9 @@ export type EventPageListResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'RANDOM_DRAW';
                     /**
@@ -36365,9 +37150,9 @@ export type EventPageListResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'CLUTCH_CARD';
                     /**
@@ -36379,9 +37164,9 @@ export type EventPageListResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'PICK_EM';
                     /**
@@ -36393,9 +37178,9 @@ export type EventPageListResponse = {
                      */
                     rankedTopN?: number | null;
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'SQUARES';
                     /**
@@ -36403,9 +37188,9 @@ export type EventPageListResponse = {
                      */
                     maxSquaresPerEntry: number;
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'SURVIVOR';
                     /**
@@ -36417,15 +37202,15 @@ export type EventPageListResponse = {
                      */
                     reuseTeamsOnceAllUsed?: boolean;
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'BRACKET';
                     /**
-                     * Maximum entries a Squad may create. Null means unlimited.
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
                      */
-                    maxEntriesPerSquad?: number | null;
+                    maxEntriesPerSquad: number | null;
                 };
                 /**
                  * The bounds and defaults of the rules a contest from the template may set (#2107).
@@ -43751,7 +44536,7 @@ export type GetContestConfigurationResponses = {
 export type GetContestConfigurationResponse = GetContestConfigurationResponses[keyof GetContestConfigurationResponses];
 
 export type UpdateContestConfigurationData = {
-    body: ContestConfigurationRequest;
+    body: UpdateContestConfigurationRequest;
     path: {
         id: string;
         contestId: string;

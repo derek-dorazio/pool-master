@@ -165,7 +165,7 @@ describe('EntryReminders.queueDue', () => {
   }
 
   async function enter(contestId: string, squadId: string, submittedFor?: string) {
-    const created = await world.entryRepo().create({ contestId, squadId, entryNumber: 1, name: 'Entry 1', contestSeasonSlotIds: world.entrySlotIdsOfContest(contestId) }, { entriesPerContest: () => null });
+    const created = await world.entryRepo().create({ contestId, squadId, nameOf: () => 'Entry 1', contestSeasonSlotIds: world.entrySlotIdsOfContest(contestId) }, { entriesPerContest: () => null, entriesPerSquad: null });
     if (created.status !== 'created') throw new Error('entry not created');
     if (submittedFor) {
       world.setEntryEventStatus(created.entry.id, submittedFor, ContestEntryStatus.SUBMITTED, new Date());

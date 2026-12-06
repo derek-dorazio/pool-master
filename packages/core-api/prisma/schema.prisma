@@ -4349,7 +4349,7 @@ model ContestEntryPick {
   isAutoPicked            Boolean  @default(false) @map("is_auto_picked")
   /// Source: COMPUTED (the contest type's selection engine) | SYSTEM (the random draw). Write: ONCE.
   lineupSlot              Int?     @map("lineup_slot")
-  /// Source: SYSTEM (the contest's pick count, or the draw's order). Write: ONCE.
+  /// Source: SYSTEM (a random draw's deal order; null for a member's pick, which is ordered by `pickedAt`, #2630). Write: ONCE.
   pickSequence            Int?     @map("pick_sequence")
   /// Source: SYSTEM. Write: ONCE.
   pickedAt                DateTime @default(now()) @map("picked_at") @db.Timestamptz

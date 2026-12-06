@@ -139,16 +139,6 @@ describe('ContestService entries — entering a contest', () => {
     expect(world.entriesOf(contest.id, squad.id)).toHaveLength(5);
   });
 
-  it('caps a squad at one entry when the contest has no configuration', async () => {
-    const { world, owner, contest, service } = setup();
-    world.configurations.clear();
-
-    await service.createEntry(contest.id, owner.id);
-    await expect(service.createEntry(contest.id, owner.id)).rejects.toMatchObject({
-      code: 'CONTEST_ENTRY_LIMIT_REACHED',
-    });
-  });
-
   it('lets a squad enter again after leaving, without colliding with the entry number it still holds', async () => {
     const { world, owner, squad, contest, service } = setup();
     await service.createEntry(contest.id, owner.id);

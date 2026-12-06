@@ -1,5 +1,5 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { ContestConfigurationRequest, ListContestOfferingsQuery, SetContestCoverageRequest } from '@poolmaster/shared/dto';
+import type { UpdateContestConfigurationRequest, ListContestOfferingsQuery, SetContestCoverageRequest } from '@poolmaster/shared/dto';
 import { toContestOfferingDto } from '../../mappers/contest-management.mapper';
 import { createRequestContextLogger } from '../../core/logger';
 import { sendError } from '../../core/error-handler';
@@ -57,7 +57,7 @@ export function createContestManagementHandlers(
   async function updateContestConfiguration(
     request: FastifyRequest<{
       Params: { contestId: string };
-      Body: ContestConfigurationRequest;
+      Body: UpdateContestConfigurationRequest;
     }>,
     reply: FastifyReply,
   ): Promise<void> {

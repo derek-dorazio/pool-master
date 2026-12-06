@@ -21,14 +21,13 @@ import type {
   ContestManagementDetailDto,
   ContestManagementSportEventDto,
   ContestConfigurationRequest,
+  UpdateContestConfigurationRequest,
   CreateContestRequest,
   SetContestCoverageRequest,
   ApiErrorCode,
 } from '@poolmaster/shared/dto';
 import {
-  CONTEST_BUDGET_FIELD_OUT_OF_RANGE,
   CONTEST_BUDGET_SALARY_CAP_MISMATCH,
-  CONTEST_DRAW_FIELD_OUT_OF_RANGE,
   CONTEST_BRACKET_SINGLE_EVENT,
   CONTEST_CLUTCH_CARD_SINGLE_EVENT,
   CONTEST_CLUTCH_CARD_NOT_OFFERED,
@@ -55,7 +54,6 @@ import {
   CONTEST_SPREAD_NOT_OFFERED,
   PICK_EM_RANKED_TOP_N_UNAVAILABLE,
   CONTEST_SQUARES_GAME_INVALID,
-  CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD,
   CONTEST_SQUARES_GAME_REQUIRED,
   CONTEST_SQUARES_SINGLE_EVENT,
 } from '@poolmaster/shared/dto';
@@ -106,6 +104,7 @@ import {
   isOverSportLeagueCap,
   PlanCap,
   storedContestRules,
+  contestRulesProblem,
   hasSportEventStarted,
   tiebreakerKindIsRead,
   contestSetChoice,
@@ -118,6 +117,7 @@ import { toEffectiveTierDtoList } from '../../mappers/contest-management.mapper'
 import { eventOpening, type EventOpeningReason } from './contest-opening';
 import { ContestCutoffKind, contestCutoff, slotWaitsForFeedingGames, type ContestCutoff, type EventTiming } from '../contests/entry-window';
 import { errorMessage } from '../../core/error-message';
+import { contestRulesProblemRefusal } from './contest-rules-problem';
 
 interface CreateContestManagementContext {
   leagueId: string;
@@ -458,7 +458,7 @@ export class ContestManagementService {
     }
     const { contestType } = input;
     assertRulesMatchContestType(resolvedConfiguration.configuration, contestType);
-    this.assertOneEntryPerSquadForSquares(contestType, resolvedConfiguration.configuration.maxEntriesPerSquad);
+    this.assertNoRulesProblem(resolvedConfiguration.configuration, resolvedConfiguration.configuration.maxEntriesPerSquad);
     this.assertEventCountFitsContestType(contestType, sportEvents.length);
     const { rules, scoring } = await this.resolveContestRules(
       sportEvents,
@@ -497,22 +497,21 @@ export class ContestManagementService {
       status: ContestStatus.DRAFT,
       contestType,
       squaresGameId: input.sportEventRoundMatchGameId,
+      // The contest gets its own scoring configuration, a copy of its template's, made with it
+      // and never shared (#2018).
+      configuration: {
+        templateId: template.id,
+        rules,
+        maxEntriesPerSquad: resolvedConfiguration.configuration.maxEntriesPerSquad,
+        scoring,
+        tiebreaker: template.tiebreaker,
+      },
     }, limits);
     if (created.status === 'sportsLeagueLimitReached') {
       this.logger.warn({ leagueId: context.leagueId, championshipYear, sportLeagueId: sportEvent.sportLeagueId, used: created.sportLeagueCount, cap: limits.sportLeaguesPerYear }, 'contest management create contest refused past the plan\'s sports leagues a year');
       throw sportsLeagueLimitError(created.sportLeaguesPerYear, championshipYear, created.sportLeagueCount, 'New contests can only be in those.');
     }
     const { contest } = created;
-
-    // The contest gets its own scoring configuration, a copy of its template's, made by this create
-    // and never shared (#2018): the service is the guard, as no key across the two tables can be.
-    await this.contestConfigurationRepo.create({
-      contestId: contest.id,
-      templateId: template.id,
-      rules,
-      maxEntriesPerSquad: resolvedConfiguration.configuration.maxEntriesPerSquad,
-      scoring,
-    }, template.tiebreaker);
     // The cups its Season has that count it are made with it (#2036): a contest no cup counts makes none.
     await this.cups.ensureCups(contest.id);
 
@@ -564,6 +563,19 @@ export class ContestManagementService {
     return contest.contestType === ContestType.PICK_EM ? this.polls.findPollRankCountOfSeason(contest.sportLeagueSeasonId) : null;
   }
 
+  /**
+   * The contest's configuration. A contest is created with its configuration in one transaction
+   * (#2626), so a contest without one is a broken invariant, answered as an internal error.
+   */
+  private async configurationOf(contestId: string): Promise<ContestConfiguration> {
+    const configuration = await this.contestConfigurationRepo.findByContest(contestId);
+    if (!configuration) {
+      this.logger.error({ contestId }, 'contest management found a contest with no configuration');
+      throw new Error(`Contest ${contestId} has no configuration: a contest is created with its configuration`);
+    }
+    return configuration;
+  }
+
   async getContest(contestId: string): Promise<ContestManagementDetailDto> {
     this.logger.debug({ contestId }, 'contest management get contest start');
     const contest = await this.contestRepo.findById(contestId);
@@ -572,13 +584,7 @@ export class ContestManagementService {
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
 
-    const configuration = await this.contestConfigurationRepo.findByContest(
-      contestId,
-    );
-    if (!configuration) {
-      this.logger.warn({ contestId }, 'contest management get contest missing configuration');
-      throw new ContestManagementError('Contest configuration not found', 'CONTEST_NOT_FOUND', 404);
-    }
+    const configuration = await this.configurationOf(contestId);
 
     this.logger.info({
       contestId,
@@ -597,16 +603,10 @@ export class ContestManagementService {
 
   async updateContestConfiguration(
     contestId: string,
-    input: ContestConfigurationRequest,
+    input: UpdateContestConfigurationRequest,
   ): Promise<ContestManagementDetailDto> {
     this.logger.debug({ contestId }, 'contest management update configuration start');
-    const configuration = await this.contestConfigurationRepo.findByContest(
-      contestId,
-    );
-    if (!configuration) {
-      this.logger.warn({ contestId }, 'contest management update configuration missing configuration');
-      throw new ContestManagementError('Contest configuration not found', 'CONTEST_NOT_FOUND', 404);
-    }
+    const configuration = await this.configurationOf(contestId);
 
     const contest = await this.contestRepo.findById(contestId);
     if (!contest) {
@@ -620,7 +620,7 @@ export class ContestManagementService {
     const squaresBoxLimitOnly = contest.contestType === ContestType.SQUARES
       && contest.status === ContestStatus.OPEN
       && contest.drawnAt === undefined;
-    if (squaresBoxLimitOnly && (input.maxEntriesPerSquad ?? null) !== (configuration.maxEntriesPerSquad ?? null)) {
+    if (squaresBoxLimitOnly && (input.maxEntriesPerSquad !== (configuration.maxEntriesPerSquad ?? null) || (input.name !== undefined && input.name !== contest.name))) {
       this.logger.warn({ contestId }, 'contest management update configuration refused an entry limit change on an open squares contest');
       throw new ContestManagementError(
         'This contest is open to the league, so only its box limit can change, until the numbers are drawn.',
@@ -637,32 +637,28 @@ export class ContestManagementService {
       );
     }
     assertRulesMatchContestType(input, contest.contestType);
-    this.assertOneEntryPerSquadForSquares(contest.contestType, input.maxEntriesPerSquad);
+    this.assertNoRulesProblem(input, input.maxEntriesPerSquad);
     // A rules change that does not send scoring keeps the contest's (its place points, say).
     const { rules, scoring } = await this.resolveContestRules(await this.findContestSportEvents(contest), input, () => this.templateOf(contestId, configuration), {
       requested: input.scoring,
       base: configuration.scoring,
     }, contestRoundCoverage(contest));
 
-    await this.contestConfigurationRepo.update(configuration.id, {
+    // One write (#2626): the rules, the entry limit as sent (null is unlimited) and the name.
+    const refreshedConfiguration = await this.contestConfigurationRepo.update(configuration.id, {
       rules,
       maxEntriesPerSquad: input.maxEntriesPerSquad,
       ...(input.scoring !== undefined && { scoring }),
+      ...(input.name !== undefined && { contestName: input.name }),
     });
-
-    const refreshedConfiguration =
-      await this.contestConfigurationRepo.findByContest(contestId);
-    if (!refreshedConfiguration) {
-      this.logger.error({ contestId }, 'contest management update configuration refresh missing configuration');
-      throw new ContestManagementError('Contest configuration not found', 'CONTEST_NOT_FOUND', 404);
-    }
+    const renamed = input.name === undefined ? contest : { ...contest, name: input.name };
 
     this.logger.info({
       contestId,
       contestType: contest.contestType,
     }, 'contest management update configuration completed');
     return buildContestManagementDetail(
-      contest,
+      renamed,
       refreshedConfiguration,
       await this.resolveContestSportEvents(contest),
       await this.contestSalaryCap(contest),
@@ -690,11 +686,7 @@ export class ContestManagementService {
       this.logger.warn({ contestId, status: contest.status }, 'contest management open contest refused for a contest that is not a draft');
       throw contestNotDraftError();
     }
-    const configuration = await this.contestConfigurationRepo.findByContest(contestId);
-    if (!configuration) {
-      this.logger.warn({ contestId }, 'contest management open contest missing configuration');
-      throw new ContestManagementError('Contest configuration not found', 'CONTEST_NOT_FOUND', 404);
-    }
+    const configuration = await this.configurationOf(contestId);
 
     const sportEvents = await this.findContestSportEvents(contest);
     const refusal = await this.openingRefusal(contest, sportEvents, contestCutoff(configuration.rules, contest));
@@ -769,11 +761,7 @@ export class ContestManagementService {
         409,
       );
     }
-    const configuration = await this.contestConfigurationRepo.findByContest(contestId);
-    if (!configuration) {
-      this.logger.warn({ contestId }, 'contest management set coverage missing configuration');
-      throw new ContestManagementError('Contest configuration not found', 'CONTEST_NOT_FOUND', 404);
-    }
+    const configuration = await this.configurationOf(contestId);
     const template = await this.templateOf(contestId, configuration);
 
     const requestedIds = [...new Set(input.sportEventIds)];
@@ -1059,14 +1047,15 @@ export class ContestManagementService {
    * A squares contest takes one entry per squad (#711, design Q3.3): the box limit is per entry, so
    * a second entry would double a squad's boxes. Any other entry limit, or none, is refused.
    */
-  private assertOneEntryPerSquadForSquares(contestType: ContestType, maxEntriesPerSquad: number | null | undefined): void {
-    if (contestType !== ContestType.SQUARES || maxEntriesPerSquad === 1) return;
-    this.logger.warn({ contestType, maxEntriesPerSquad }, 'contest management refused a squares contest that allows more than one entry per squad');
-    throw new ContestManagementError(
-      'A squares contest takes one entry per squad.',
-      CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD,
-    );
+  /** Refuses rules no event can make valid (#2626), as a template edit refuses them. */
+  private assertNoRulesProblem(rules: ContestRules, maxEntriesPerSquad: number | null): void {
+    const problem = contestRulesProblem(rules, maxEntriesPerSquad);
+    if (problem === null) return;
+    this.logger.warn({ contestType: rules.contestType, problem: problem.kind }, 'contest management refused rules no event can make valid');
+    const { code, message } = contestRulesProblemRefusal(problem);
+    throw new ContestManagementError(message, code);
   }
+
 
   /**
    * A random draw deals one event's field (#601), so its contest covers exactly one (#713); so does
@@ -1276,13 +1265,8 @@ export class ContestManagementService {
         };
       case ContestType.RANDOM_DRAW:
         // The field is checked against the entries when the draw runs (#601): until then nobody
-        // knows how many entries it must deal to.
-        if (rules.countedScores > rules.picksPerEntry) {
-          throw new ContestManagementError(
-            `countedScores (${rules.countedScores}) cannot exceed the ${rules.picksPerEntry} the draw deals each entry.`,
-            CONTEST_DRAW_FIELD_OUT_OF_RANGE,
-          );
-        }
+        // knows how many entries it must deal to. Counted scores against picks dealt is
+        // `contestRulesProblem`'s, checked before the events are (#2626).
         return {
           rules: {
             contestType: rules.contestType,
@@ -1492,12 +1476,6 @@ export class ContestManagementService {
     salaryCap: number | null,
   ): Promise<number> {
     const sportEventId = sportEvent.id;
-    if (rules.countedScores > rules.rosterSize) {
-      throw new ContestManagementError(
-        `countedScores (${rules.countedScores}) cannot exceed the roster of ${rules.rosterSize}.`,
-        CONTEST_BUDGET_FIELD_OUT_OF_RANGE,
-      );
-    }
     if (salaryCap === null) {
       this.logger.warn({ sportEventId }, 'contest management budget rules refused for an unpriced event');
       throw new ContestManagementError(

@@ -94,19 +94,19 @@ describe('previewRulesFor', () => {
   });
 
   it('sends a budget setup as a roster preview and pick\'em, bracket and survivor as game previews, with a pick\'em\'s stored pick basis', () => {
-    expect(previewRulesFor({ contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 }, null)?.kind).toBe('roster');
-    expect(previewRulesFor({ contestType: 'PICK_EM', mode: 'CONFIDENCE' }, ATS_PICK_EM)).toEqual({
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 }, null)?.kind).toBe('roster');
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'CONFIDENCE' }, ATS_PICK_EM)).toEqual({
       kind: 'games',
       rules: { contestType: 'PICK_EM', mode: 'CONFIDENCE' },
       pickBasis: 'AGAINST_THE_SPREAD',
     });
-    expect(previewRulesFor({ contestType: 'PICK_EM', mode: 'STRAIGHT_UP' }, STRAIGHT_UP_PICK_EM)).toMatchObject({ pickBasis: 'STRAIGHT_UP' });
-    expect(previewRulesFor({ contestType: 'BRACKET' }, { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } })).toEqual({
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP' }, STRAIGHT_UP_PICK_EM)).toMatchObject({ pickBasis: 'STRAIGHT_UP' });
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'BRACKET' }, { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } })).toEqual({
       kind: 'games',
       rules: { contestType: 'BRACKET' },
       pickBasis: undefined,
     });
-    expect(previewRulesFor({ contestType: 'SURVIVOR', reuseTeamsOnceAllUsed: false }, { scoringDefinition: 'CORRECT_PICK', settings: null })).toEqual({
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'SURVIVOR', reuseTeamsOnceAllUsed: false }, { scoringDefinition: 'CORRECT_PICK', settings: null })).toEqual({
       kind: 'games',
       rules: { contestType: 'SURVIVOR', reuseTeamsOnceAllUsed: false },
       pickBasis: undefined,
@@ -114,7 +114,7 @@ describe('previewRulesFor', () => {
   });
 
   it('sends no pick basis while the setup has no scoring yet, leaving it to the server', () => {
-    expect(previewRulesFor({ contestType: 'PICK_EM', mode: 'STRAIGHT_UP' }, null)).toEqual({
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP' }, null)).toEqual({
       kind: 'games',
       rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
       pickBasis: undefined,
@@ -122,8 +122,8 @@ describe('previewRulesFor', () => {
   });
 
   it('has no preview for a random draw or squares, which have no picks page', () => {
-    expect(previewRulesFor({ contestType: 'RANDOM_DRAW', picksPerEntry: 4, countedScores: 4 }, null)).toBeNull();
-    expect(previewRulesFor({ contestType: 'SQUARES', maxSquaresPerEntry: 10 }, null)).toBeNull();
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'RANDOM_DRAW', picksPerEntry: 4, countedScores: 4 }, null)).toBeNull();
+    expect(previewRulesFor({ maxEntriesPerSquad: 1, contestType: 'SQUARES', maxSquaresPerEntry: 10 }, null)).toBeNull();
   });
 });
 

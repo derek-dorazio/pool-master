@@ -1665,39 +1665,27 @@ export class ContestService {
       context.contest.leagueId,
       context.squadMembership,
     );
-    const existingEntries = await this.findEntriesBySquad(contestId, squad.id);
     const maxEntriesPerSquad = await this.getMaxEntriesPerSquad(contestId);
-
-    if (maxEntriesPerSquad !== null && existingEntries.length >= maxEntriesPerSquad) {
-      this.logger.warn({
-        contestId,
-        userId,
-        squadId: squad.id,
-        existingEntryCount: existingEntries.length,
-        maxEntriesPerSquad,
-      }, 'contest entry create entry limit reached');
-      throw new ContestEntryOperationError(
-        'You already have the most entries this contest allows',
-        'CONTEST_ENTRY_LIMIT_REACHED',
-      );
-    }
-
-    // Past the highest number the squad holds in this contest, not its entry count: leaving
-    // deletes the first entry and keeps the later ones, so a count would reuse a number still
-    // taken, and (contest, squad, entry number) is unique.
-    const nextEntryNumber = existingEntries.reduce((highest, entry) => Math.max(highest, entry.entryNumber), 0) + 1;
     // Checked live against the plan the league is on now (#947): a contest keeps no plan of its
     // own, only its expansion (#980), which the repository reads under the contest's lock.
     const entitlements = await this.deps.planEntitlements.forLeague(context.contest.leagueId);
     const result = await this.deps.entries.create({
       contestId,
       squadId: squad.id,
-      entryNumber: nextEntryNumber,
-      name: buildDefaultEntryName(squad.name, nextEntryNumber),
+      // Numbered, and the team's limit checked, under the contest's lock, so a double press or
+      // two co-owners at once never take one number twice.
+      nameOf: (entryNumber) => buildDefaultEntryName(squad.name, entryNumber),
       // Born a draft on each slot row it has (#2016); the owner submits each once its lineup is
       // complete (#481, #713).
       contestSeasonSlotIds: entrySlotIdsOf(context.contest),
-    }, { entriesPerContest: (expandedTo) => contestEntriesCap(entitlements, expandedTo) });
+    }, { entriesPerContest: (expandedTo) => contestEntriesCap(entitlements, expandedTo), entriesPerSquad: maxEntriesPerSquad });
+    if (result.status === 'squadLimitReached') {
+      this.logger.warn({ contestId, userId, squadId: squad.id, maxEntriesPerSquad: result.entriesPerSquad }, 'contest entry create entry limit reached');
+      throw new ContestEntryOperationError(
+        'You already have the most entries this contest allows',
+        'CONTEST_ENTRY_LIMIT_REACHED',
+      );
+    }
     if (result.status === 'contestFull') {
       this.logger.warn({
         contestId,
@@ -1717,7 +1705,7 @@ export class ContestService {
       userId,
       squadId: squad.id,
       entryId: dto.id,
-      entryNumber: nextEntryNumber,
+      entryNumber: dto.entryNumber,
     }, 'contest entry create completed');
     return dto;
   }
@@ -2235,9 +2223,8 @@ export class ContestService {
 
   private async getMaxEntriesPerSquad(contestId: string): Promise<number | null> {
     const configuration = await this.deps.configurations.findByContest(contestId);
-    if (!configuration) {
-      return 1;
-    }
+    // A contest is written with its configuration, all or none: one without is a broken row.
+    if (!configuration) throw new Error(`Contest ${contestId} has no configuration.`);
 
     // Every configuration has its rules (#2120): a missing limit is unlimited.
     return configuration.maxEntriesPerSquad ?? null;

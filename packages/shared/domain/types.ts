@@ -506,6 +506,7 @@ export interface ContestEntryPick extends DomainEntity {
   sportEventParticipantId: string;
   isAutoPicked: boolean;
   lineupSlot?: number;
+  /** A random draw's deal order; none for a member's pick, ordered by `pickedAt` (#2630). */
   pickSequence?: number;
   pickedAt: Date;
 }

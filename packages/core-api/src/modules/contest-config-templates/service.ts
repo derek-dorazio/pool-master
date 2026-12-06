@@ -9,9 +9,11 @@ import type {
   UpdateContestConfigTemplateRequest,
   ContestConfigTemplateDto,
   ListContestConfigTemplatesQuery,
+  ApiErrorCode,
 } from '@poolmaster/shared/dto';
-import { contestRulesLimits, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules } from '@poolmaster/shared/domain';
+import { contestRulesLimits, contestRulesProblem, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplateDto } from '../../mappers/contest-management.mapper';
+import { contestRulesProblemRefusal } from '../contest-management/contest-rules-problem';
 
 function createNoopLogger(): Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'> {
   const noop = () => undefined;
@@ -58,6 +60,17 @@ export class ContestConfigTemplateRankedTopNError extends Error {
       ? 'This league\'s feed sends no weekly poll, so its pick\'em can\'t be narrowed to ranked games.'
       : `A ranked pick'em's top N is at most ${rankedTopNMax}, the teams the league's weekly poll ranks.`);
     this.name = 'ContestConfigTemplateRankedTopNError';
+  }
+}
+
+/**
+ * A template's rules no contest could be made from (#2626): the same `contestRulesProblem` a
+ * contest is held to, so every Create contest from a saved template can pass it.
+ */
+export class ContestConfigTemplateRulesProblemError extends Error {
+  constructor(readonly code: ApiErrorCode, message: string) {
+    super(message);
+    this.name = 'ContestConfigTemplateRulesProblemError';
   }
 }
 
@@ -161,6 +174,12 @@ export class ContestConfigTemplateService {
       this.logger.warn({ templateId, pollRankCount }, 'contest template admin update refused for a ranked top N its league cannot take');
       throw new ContestConfigTemplateRankedTopNError(pollRankCount);
     }
+    const rulesProblem = input.configuration === undefined ? null : contestRulesProblem(input.configuration, input.configuration.maxEntriesPerSquad);
+    if (rulesProblem !== null) {
+      this.logger.warn({ templateId, problem: rulesProblem.kind }, 'contest template admin update refused for rules no contest could be made from');
+      const { code, message } = contestRulesProblemRefusal(rulesProblem);
+      throw new ContestConfigTemplateRulesProblemError(code, message);
+    }
     const scoring = input.configuration?.scoring;
     if (scoring !== undefined && scoring.scoringDefinition !== existing.scoring.scoringDefinition) {
       this.logger.warn({
@@ -233,5 +252,5 @@ export class ContestConfigTemplateService {
  * written in, and its entries-per-team limit, which is its own column (absent means no limit).
  */
 function rulesAndEntryLimit({ scoring: _scoring, maxEntriesPerSquad, ...rules }: ContestRulesRequest): Pick<ContestConfigTemplateUpdate, 'rules' | 'maxEntriesPerSquad'> {
-  return { rules: storedContestRules(rules), maxEntriesPerSquad: maxEntriesPerSquad ?? null };
+  return { rules: storedContestRules(rules), maxEntriesPerSquad };
 }

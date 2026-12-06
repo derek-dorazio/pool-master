@@ -5,6 +5,7 @@ import {
   cleanupTestData,
   createTestUser,
   getApp,
+  getAppPrisma,
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
@@ -26,6 +27,8 @@ import type {
 import { ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { expectDefined } from '../../support/expect-defined';
+import { TEST_SCORING } from '../../support/scoring-fixtures';
+import { PrismaContestRepository } from '../../../packages/core-api/src/adapters/prisma-contest-repository';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -435,7 +438,7 @@ describe('Contest management integration', () => {
         sportEventIds: [sportEventId],
         contestType: 'LAST_MAN_STANDING',
         templateId: templateIds.TIERED,
-        configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+        configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null },
       },
     });
 
@@ -453,7 +456,7 @@ describe('Contest management integration', () => {
         sportEventIds: [sportEventId],
         contestType: 'PICK_EM',
         templateId: templateIds.TIERED,
-        configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
+        configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', maxEntriesPerSquad: null },
       },
     });
 
@@ -472,7 +475,7 @@ describe('Contest management integration', () => {
         sportEventIds: [sportEventId],
         contestType: 'BUDGET_PICK',
         templateId: templateIds.BUDGET_PICK,
-        configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+        configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null },
       },
     });
 
@@ -539,7 +542,7 @@ describe('Contest management integration', () => {
         sportEventIds: [sportEventId],
         contestType: 'BUDGET_PICK',
         templateId: templateIds.BUDGET_PICK,
-        configuration: { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 },
+        configuration: { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4, maxEntriesPerSquad: null },
       },
     });
 
@@ -573,6 +576,7 @@ describe('Contest management integration', () => {
           contestType: ContestType.TIERED,
           picksPerTier: 1,
           countedScores: 3,
+          maxEntriesPerSquad: null,
         },
       },
     });
@@ -602,7 +606,7 @@ describe('Contest management integration', () => {
           sportEventIds: [sportEventId],
           contestType: 'TIERED',
           templateId: templateIds.TIERED,
-          configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+          configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null },
         },
       });
       expect(createRes.statusCode).toBe(201);
@@ -685,6 +689,34 @@ describe('Contest management integration', () => {
       });
       expect(memberDetail.statusCode).toBe(200);
       expect(memberDetail.json<ContestResponse>().contest.status).toBe(ContestStatus.OPEN);
+    });
+
+    it('writes a new contest and its configuration all or none: a configuration that cannot be written leaves no contest behind', async () => {
+      const draftId = await createDraft('Shape To Copy');
+      const prisma = getPrisma();
+      const draft = await prisma.contest.findUniqueOrThrow({ where: { id: draftId }, include: { seasonSlots: true } });
+      const contestCount = await prisma.contest.count({ where: { leagueId } });
+      const repo = new PrismaContestRepository(getAppPrisma());
+
+      await expect(repo.create({
+        leagueId,
+        name: 'Half Written',
+        status: ContestStatus.DRAFT,
+        contestType: ContestType.TIERED,
+        sportLeagueSeasonId: draft.sportLeagueSeasonId,
+        championshipYear: draft.championshipYear,
+        seasonSlotIds: draft.seasonSlots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId),
+        // A template that does not exist: the configuration's write fails.
+        configuration: {
+          templateId: randomUUID(),
+          rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+          maxEntriesPerSquad: 1,
+          scoring: TEST_SCORING,
+          tiebreaker: null,
+        },
+      }, { sportLeaguesPerYear: null })).rejects.toThrow();
+
+      await expect(prisma.contest.count({ where: { leagueId } })).resolves.toBe(contestCount);
     });
 
     it('refuses opening a draft whose event start time has passed with 409 CONTEST_EVENT_ALREADY_STARTED, and it stays a draft', async () => {

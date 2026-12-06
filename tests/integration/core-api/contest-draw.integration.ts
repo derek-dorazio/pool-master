@@ -276,10 +276,9 @@ describe('a draw racing an entry write', () => {
     const created = new PrismaContestEntryRepository(getAppPrisma()).create({
       contestId: fixture.contestId,
       squadId: firstEntry.squadId,
-      entryNumber: 2,
-      name: 'Late Entry',
+      nameOf: () => 'Late Entry',
       contestSeasonSlotIds: [fixture.contestSeasonSlotId],
-    }, { entriesPerContest: () => null });
+    }, { entriesPerContest: () => null, entriesPerSquad: null });
     await waitUntilBlockedBy(prisma, holderPid).finally(() => holder.release());
 
     expect(await created).toEqual({ status: 'contestDrawn' });
