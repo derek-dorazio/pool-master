@@ -5,12 +5,15 @@
  * - **Round standings (E2):** a stroke-play round is finished (see `lastFinishedRound`). Not
  *   after an event's last round: the event's result, or the contest's final results, cover it.
  * - **Event results (E6):** one event of a season contest settles, and more events remain. Not
- *   after the last one: the contest's final results cover it.
+ *   after the last one: the contest's final results cover it. One email covers every event settled
+ *   since the contest's last standings email ("After the Masters and the PGA Championship"), so two
+ *   that settle within the hour are both told, with the board as it stands after the later (#882).
  * - **Week results (E3):** one week of a pick'em or survivor contest settles, and more weeks
  *   remain: the week's winners and leaders in pick'em, how many are still in for survivor, and
  *   next week's first kickoff. A survivor reader whose entry went out that week is told so in the
- *   same email (E5). A playoff event a survivor contest plays a week per round settles, and is
- *   reported, once, as the event.
+ *   same email (E5). A week is a covered slot (`contestWeeksOf`), so a playoff event a survivor
+ *   contest plays a week per round, and a season played as one event, are told week by week (#885).
+ *   Weeks settled in one sitting share one email that carries each week's news (#882).
  * - **Bracket round results (E4):** every game of a bracket round is decided (see
  *   `lastFinishedMatchRound`), and more rounds remain: the leaders by points, each reader's
  *   champion pick and what their entries can still reach, and the next round's start. Not after
@@ -18,6 +21,9 @@
  *
  * Each goes once its moment is a buffer old (EMAIL_CONFIG.standingsBufferMinutes, Q3.11), so a
  * late correction lands first, and only within the hour after that: past it the moment is gone.
+ * Events and weeks settled in one sitting wait for the last of them, so one email tells them all
+ * and its board is the standings after the last; an email tells only those settled since the
+ * last one told, whose places were its baseline.
  * Its sweep (`DueNotificationsScheduler`) calls `queueDue` every five minutes. The first
  * sweep in that hour queues the email and records the board's places; later sweeps find the email
  * already in the outbox and leave both alone, so the next email's movement is measured from the
@@ -62,9 +68,11 @@ import {
   ParticipantStandingStatus,
   eventOfCoveredSlot,
   EmailSubjectKind,
+  isSlotStatusSettled,
 } from '@poolmaster/shared/domain';
 import type { ContestLeaderboardEntryRow } from '../../mappers/contests.mapper';
 import type { ContestService } from '../contests/service';
+import { contestWeeksOf, type ContestWeek } from '../contests/contest-weeks';
 import {
   emailRecipientOf,
   StandingsMomentKind,
@@ -101,7 +109,7 @@ export interface LiveStandingsDeps extends LeagueMemberDeps {
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
   /** An event's field, with each golfer's rounds, for when a round finished. */
   eventParticipants: Pick<SportEventParticipantService, 'listEventParticipants'>;
-  /** When each event of a season contest settled. */
+  /** When each covered slot of a contest settled: a season contest's events, a pick'em or survivor contest's weeks. */
   slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest'>;
   leaderboards: Pick<ContestService, 'leaderboardOf' | 'pickEmLeaderboardOf' | 'survivorLeaderboardOf' | 'bracketStandingsOf'>;
   /** A bracket's games, for when a round finished and when the next one starts. */
@@ -149,10 +157,16 @@ interface StandingsBoard {
   ) => Pick<ContestStandingsEmailData, 'cut' | 'out' | 'champions' | 'picksUrl'>;
 }
 
-/** The event of a season contest that settled last, if it is due, and the next one still to play. */
-interface LatestSettled {
-  latest: SportEvent;
+/** The settled events of a season contest, each with when it settled, oldest first, and the next one still to play. */
+interface SettledEvents {
+  events: Array<{ sportEvent: SportEvent; at: Date }>;
   next: SportEvent;
+}
+
+/** When a settled moment's email goes: due once a buffer old, and open (still to tell) until its hour has passed. */
+interface StandingsWindow {
+  isDue: (at: Date) => boolean;
+  isOpen: (at: Date) => boolean;
 }
 
 export class LiveStandings implements DueNotifications {
@@ -179,10 +193,10 @@ export class LiveStandings implements DueNotifications {
       }
       return field;
     };
-    const isDue = (at: Date): boolean => {
-      const lateBy = now.getTime() - (at.getTime() + bufferMs);
-      return lateBy >= 0 && lateBy <= STANDINGS_GRACE_MS;
-    };
+    const lateBy = (at: Date): number => now.getTime() - (at.getTime() + bufferMs);
+    const isDue = (at: Date): boolean => lateBy(at) >= 0 && lateBy(at) <= STANDINGS_GRACE_MS;
+    // Still to tell: due now, or not yet due, rather than past its hour.
+    const window: StandingsWindow = { isDue, isOpen: (at) => lateBy(at) <= STANDINGS_GRACE_MS };
 
     for (const contest of contests) {
       try {
@@ -192,11 +206,11 @@ export class LiveStandings implements DueNotifications {
         const due = isRosterContestType(contest.contestType)
           ? [
             ...await this.dueRoundStandings(contest, contestEvents, fieldOf, isDue),
-            ...await this.dueEventResults(contest, contestEvents, isDue),
+            ...await this.dueEventResults(contest, contestEvents, window),
           ]
           : contest.contestType === ContestType.BRACKET
             ? await this.dueBracketRound(contest, contestEvents, isDue)
-            : await this.dueWeekResults(contest, contestEvents, isDue);
+            : await this.dueWeekResults(contest, contestEvents, window);
         for (const standings of due) {
           await this.queueStandings(standings);
         }
@@ -240,18 +254,39 @@ export class LiveStandings implements DueNotifications {
     return due;
   }
 
-  /** E6: the event of a season contest that settled last, while other events remain to play. */
+  /**
+   * E6: one email for the events of a season contest settled since its last standings email, while
+   * other events remain to play. It goes once the latest of them is due, and is about that one.
+   */
   private async dueEventResults(
     contest: Contest,
     contestEvents: SportEvent[],
-    isDue: (at: Date) => boolean,
+    window: StandingsWindow,
   ): Promise<DueStandings[]> {
-    const settled = await this.latestSettled(contest, contestEvents, isDue);
+    const settled = this.settledEvents(contest, contestEvents, await this.slotsSettledAt(contest));
     if (!settled) return [];
-    const { latest, next } = settled;
+    const aboutOf = (sportEvent: SportEvent): EmailSubjectByTemplate['CONTEST_STANDINGS'] =>
+      ({ kind: EmailSubjectKind.CONTEST_EVENT, contestId: contest.id, sportEventId: sportEvent.id });
+    const covered = await this.untoldSince(settled.events.filter(({ at }) => window.isOpen(at)), ({ sportEvent }) => aboutOf(sportEvent));
+    const latest = covered.at(-1);
+    if (!latest || !window.isDue(latest.at)) return [];
+    return [this.eventResults(contest, covered.map(({ sportEvent }) => sportEvent), latest.sportEvent, settled.next, aboutOf(latest.sportEvent))];
+  }
+
+  /**
+   * The result email of a season contest's events `covered`, oldest first, after the last of which,
+   * `latest`, the board stands; `next` is the event still to play.
+   */
+  private eventResults(
+    contest: Contest,
+    covered: readonly SportEvent[],
+    latest: SportEvent,
+    next: SportEvent,
+    about: EmailSubjectByTemplate['CONTEST_STANDINGS'],
+  ): DueStandings {
     const moment: StandingsMoment = {
       kind: StandingsMomentKind.EVENT,
-      eventName: eventNameLabel(latest),
+      eventNames: covered.map((sportEvent) => eventNameLabel(sportEvent)),
       // A roster contest's picks for an event close at its start.
       nextEvent: {
         name: eventNameLabel(next),
@@ -259,36 +294,66 @@ export class LiveStandings implements DueNotifications {
         ...(next.status === SportEventStatus.SCHEDULED && { picksCloseAt: next.startDate }),
       },
     };
-    return [{
+    return {
       contest,
       sportEvent: latest,
-      about: { kind: EmailSubjectKind.CONTEST_EVENT, contestId: contest.id, sportEventId: latest.id },
+      about,
       board: (lastPositions) => this.rosterBoard(contest, latest, moment, lastPositions),
-    }];
+    };
   }
 
-  /** E3 (with E5): the week of a pick'em or survivor contest that settled last, while other weeks remain to play. */
+  /**
+   * E3 (with E5): one email for the weeks of a pick'em or survivor contest settled since its last
+   * standings email, in play order, while another week remains to play. It goes once the latest of
+   * them is due, and is about that one. A week is a covered slot, settled when its standings froze.
+   */
   private async dueWeekResults(
     contest: Contest,
     contestEvents: SportEvent[],
-    isDue: (at: Date) => boolean,
+    window: StandingsWindow,
   ): Promise<DueStandings[]> {
-    const settled = await this.latestSettled(contest, contestEvents, isDue);
-    if (!settled) return [];
-    const { latest, next } = settled;
+    const weeks = contestWeeksOf(contest, new Map(contestEvents.map((sportEvent) => [sportEvent.id, sportEvent])));
+    const settledAt = await this.slotsSettledAt(contest);
+    const isWeekSettled = (week: ContestWeek): boolean => settledAt.has(week.slot.contestSeasonSlotId);
+    // A week whose play is over counts as played even with nothing settled, as one no entry submitted.
+    const next = weeks.find((week) => !isWeekSettled(week) && !isSlotStatusSettled(week.slot.status));
+    if (!next) return [];
+    const aboutOf = (week: ContestWeek): EmailSubjectByTemplate['CONTEST_STANDINGS'] =>
+      ({ kind: EmailSubjectKind.CONTEST_SLOT, contestId: contest.id, contestSeasonSlotId: week.slot.contestSeasonSlotId });
+    const openWeeks = weeks.filter((week) => {
+      const at = settledAt.get(week.slot.contestSeasonSlotId);
+      return at !== undefined && window.isOpen(at);
+    });
+    const covered = await this.untoldSince(openWeeks, aboutOf);
+    const latest = covered.at(-1);
+    const latestAt = latest && settledAt.get(latest.slot.contestSeasonSlotId);
+    // A week settled in the same sitting but not yet due holds the email back, so it can cover that week too.
+    if (!latest || !latestAt || !window.isDue(latestAt)) return [];
     // Each game's picks lock at its kickoff, so the week's first kickoff is when its first picks lock.
-    const nextWeek: StandingsNextWeek = { name: eventNameLabel(next), firstKickoffAt: next.startDate };
+    const nextWeek: StandingsNextWeek = { name: next.name, firstKickoffAt: next.startDate };
     return [{
       contest,
-      sportEvent: latest,
-      about: { kind: EmailSubjectKind.CONTEST_EVENT, contestId: contest.id, sportEventId: latest.id },
+      sportEvent: latest.event,
+      about: aboutOf(latest),
       board: (lastPositions, league) => {
         const picksUrl = buildContestUrl(this.deps.appBaseUrl, league.leagueCode, contest.id);
         return contest.contestType === ContestType.SURVIVOR
-          ? this.survivorBoard(contest, latest, nextWeek, picksUrl, lastPositions)
-          : this.pickEmBoard(contest, latest, nextWeek, picksUrl, lastPositions);
+          ? this.survivorBoard(contest, covered, nextWeek, picksUrl, lastPositions)
+          : this.pickEmBoard(contest, covered, nextWeek, picksUrl, lastPositions);
       },
     }];
+  }
+
+  /**
+   * The moments of `open`, in order, that come after the latest one a standings email of the contest
+   * already told: a later email covers every moment before it, so only those after it are news.
+   */
+  private async untoldSince<Moment>(
+    open: readonly Moment[],
+    aboutOf: (moment: Moment) => EmailSubjectByTemplate['CONTEST_STANDINGS'],
+  ): Promise<Moment[]> {
+    const told = await this.deps.email.toldAbout('CONTEST_STANDINGS', open.map(aboutOf));
+    return open.slice(told.lastIndexOf(true) + 1);
   }
 
   /** E4: the last finished round of a bracket under way, unless it is the final. */
@@ -336,38 +401,47 @@ export class LiveStandings implements DueNotifications {
     return round.id;
   }
 
-  /**
-   * The event of a season contest that settled last, by when its standings froze, when that is
-   * due and another event remains to play. Not after the last one: the final results cover it.
-   */
-  private async latestSettled(
-    contest: Contest,
-    contestEvents: SportEvent[],
-    isDue: (at: Date) => boolean,
-  ): Promise<LatestSettled | null> {
-    if (contestEvents.length < 2) return null;
+  /** When each of the contest's covered slots settled: when the first of its standings froze. */
+  private async slotsSettledAt(contest: Contest): Promise<Map<string, Date>> {
     const settledAt = new Map<string, Date>();
     for (const standing of await this.deps.slotStandings.findByContest(contest.id)) {
+      const earlier = settledAt.get(standing.contestSeasonSlotId);
+      if (!earlier || standing.settledAt < earlier) settledAt.set(standing.contestSeasonSlotId, standing.settledAt);
+    }
+    return settledAt;
+  }
+
+  /**
+   * The settled events of a season contest, oldest settled first, with the next event still to play.
+   * An event settles when the first of its covered slots' standings froze. None once no event
+   * remains to play: the final results cover the last ones.
+   */
+  private settledEvents(
+    contest: Contest,
+    contestEvents: SportEvent[],
+    slotSettledAt: ReadonlyMap<string, Date>,
+  ): SettledEvents | null {
+    if (contestEvents.length < 2) return null;
+    const settledAt = new Map<string, Date>();
+    for (const [contestSeasonSlotId, at] of slotSettledAt) {
       // Each event's standings are kept on a covered slot of it (#2016).
-      const sportEventId = eventOfCoveredSlot(contest, standing.contestSeasonSlotId);
+      const sportEventId = eventOfCoveredSlot(contest, contestSeasonSlotId);
       if (sportEventId === null) continue;
       const earlier = settledAt.get(sportEventId);
-      if (!earlier || standing.settledAt < earlier) settledAt.set(sportEventId, standing.settledAt);
+      if (!earlier || at < earlier) settledAt.set(sportEventId, at);
     }
-    const settled = contestEvents
+    const next = contestEvents
+      .filter((sportEvent) => !settledAt.has(sportEvent.id) && !isSportEventStatusFinished(sportEvent.status))
+      .sort((left, right) => left.startDate.getTime() - right.startDate.getTime())
+      .at(0);
+    if (!next) return null;
+    const events = contestEvents
       .flatMap((sportEvent) => {
         const at = settledAt.get(sportEvent.id);
         return at ? [{ sportEvent, at }] : [];
       })
       .sort((left, right) => left.at.getTime() - right.at.getTime());
-    const last = settled.at(-1);
-    if (!last || !isDue(last.at)) return null;
-    const latest = last.sportEvent;
-    const next = contestEvents
-      .filter((sportEvent) => !settledAt.has(sportEvent.id) && !isSportEventStatusFinished(sportEvent.status))
-      .sort((left, right) => left.startDate.getTime() - right.startDate.getTime())
-      .at(0);
-    return next ? { latest, next } : null;
+    return { events, next };
   }
 
   /** A roster contest's board: its leaderboard as of the event, with cut news for a round. */
@@ -399,42 +473,44 @@ export class LiveStandings implements DueNotifications {
     };
   }
 
-  /** A pick'em contest's board: the season's points, with the week's winners and leaders. */
+  /** A pick'em contest's board: the season's points, with each shown week's winners and leaders. */
   private async pickEmBoard(
     contest: Contest,
-    sportEvent: SportEvent,
+    shownWeeks: readonly ContestWeek[],
     nextWeek: StandingsNextWeek,
     picksUrl: string,
     lastPositions: ReadonlyMap<string, number>,
   ): Promise<StandingsBoard> {
     const leaderboard = await this.deps.leaderboards.pickEmLeaderboardOf(contest);
-    // The event's latest started week, in play order: a weekly league's event plays one; a season
-    // played as one event covers weeks still to come, and is told of its weeks as each settles from 18.A.
-    const shownWeekId = leaderboard.weeks.filter((week) => week.sportEventId === sportEvent.id && week.started).at(-1)?.contestSeasonSlotId;
-    const winnerIds = new Set(leaderboard.weeks.find((week) => week.contestSeasonSlotId === shownWeekId)?.winnerEntryIds);
-    const weekRows = leaderboard.entries
-      .flatMap((entry) => {
-        const week = entry.weeks.find((candidate) => candidate.contestSeasonSlotId === shownWeekId);
-        return week?.position == null ? [] : [{ entry, week, position: week.position }];
-      })
-      .sort((left, right) => left.position - right.position);
-    const weekLeaders = weekRows.slice(0, leaderCount(weekRows));
+    const weekNews = shownWeeks.map((shownWeek) => {
+      const shownWeekId = shownWeek.slot.contestSeasonSlotId;
+      const winnerIds = new Set(leaderboard.weeks.find((week) => week.contestSeasonSlotId === shownWeekId)?.winnerEntryIds);
+      const weekRows = leaderboard.entries
+        .flatMap((entry) => {
+          const week = entry.weeks.find((candidate) => candidate.contestSeasonSlotId === shownWeekId);
+          return week?.position == null ? [] : [{ entry, week, position: week.position }];
+        })
+        .sort((left, right) => left.position - right.position);
+      return { name: shownWeek.name, winnerIds, weekRows, weekLeaders: weekRows.slice(0, leaderCount(weekRows)) };
+    });
     return {
       momentFor: (ownsSquad, entryUrlOf) => ({
         kind: StandingsMomentKind.PICK_EM_WEEK,
-        eventName: eventNameLabel(sportEvent),
-        winners: leaderboard.entries
-          .filter((entry) => winnerIds.has(entry.entryId))
-          .map((entry) => ({ entryName: entry.entryName, squadName: entry.squadName })),
-        weekLeaders: weekLeaders.map(({ entry, week }) => ({
-          place: week.displayPosition,
-          entryName: entry.entryName,
-          score: week.points === null ? null : String(week.points),
-          movement: null,
-          isYours: ownsSquad(entry.squadId),
-          ...(ownsSquad(entry.squadId) && { entryUrl: entryUrlOf(entry.entryId) }),
+        weeks: weekNews.map(({ name, winnerIds, weekRows, weekLeaders }) => ({
+          name,
+          winners: leaderboard.entries
+            .filter((entry) => winnerIds.has(entry.entryId))
+            .map((entry) => ({ entryName: entry.entryName, squadName: entry.squadName })),
+          weekLeaders: weekLeaders.map(({ entry, week }) => ({
+            place: week.displayPosition,
+            entryName: entry.entryName,
+            score: week.points === null ? null : String(week.points),
+            movement: null,
+            isYours: ownsSquad(entry.squadId),
+            ...(ownsSquad(entry.squadId) && { entryUrl: entryUrlOf(entry.entryId) }),
+          })),
+          weekEntryCount: weekRows.length,
         })),
-        weekEntryCount: weekRows.length,
         nextWeek,
       }),
       rows: leaderboard.entries.map((entry) => ({
@@ -498,32 +574,37 @@ export class LiveStandings implements DueNotifications {
     };
   }
 
-  /** A survivor contest's board: entries still in first, then weeks survived, and the reader's entries out this week. */
+  /**
+   * A survivor contest's board: entries still in first, then weeks survived, and the reader's entries
+   * out in a shown week. The count still in is after the last shown week.
+   */
   private async survivorBoard(
     contest: Contest,
-    sportEvent: SportEvent,
+    shownWeeks: readonly ContestWeek[],
     nextWeek: StandingsNextWeek,
     picksUrl: string,
     lastPositions: ReadonlyMap<string, number>,
   ): Promise<StandingsBoard> {
     const leaderboard = await this.deps.leaderboards.survivorLeaderboardOf(contest);
-    // The event's latest started week, in play order: a season played as one event covers weeks still to come.
-    const lastWeek = leaderboard.weeks.filter((week) => week.sportEventId === sportEvent.id && week.started).at(-1);
-    const outThisWeek = new Map<string, Omit<StandingsElimination, 'entryUrl'>>();
+    const shownWeekNames = new Map(shownWeeks.map((week) => [week.slot.contestSeasonSlotId, week.name]));
+    const lastShownWeekId = shownWeeks.at(-1)?.slot.contestSeasonSlotId;
+    const boardWeek = leaderboard.weeks.find((week) => week.contestSeasonSlotId === lastShownWeekId);
+    const outInShownWeek = new Map<string, Omit<StandingsElimination, 'entryUrl'>>();
     for (const entry of leaderboard.entries) {
-      const week = entry.eliminatedInWeek === null ? undefined : leaderboard.weeks.at(entry.eliminatedInWeek - 1);
-      if (week?.sportEventId !== sportEvent.id) continue;
-      outThisWeek.set(entry.entryId, {
+      const outWeekId = entry.eliminatedInWeek === null ? undefined : leaderboard.weeks.at(entry.eliminatedInWeek - 1)?.contestSeasonSlotId;
+      const weekName = outWeekId === undefined ? undefined : shownWeekNames.get(outWeekId);
+      if (weekName === undefined) continue;
+      outInShownWeek.set(entry.entryId, {
         entryName: entry.entryName,
-        team: entry.weeks.find((candidate) => candidate.contestSeasonSlotId === week.contestSeasonSlotId)?.team ?? null,
-        roundName: week.roundOfEvent ? week.name : null,
+        team: entry.weeks.find((candidate) => candidate.contestSeasonSlotId === outWeekId)?.team ?? null,
+        weekName,
       });
     }
     return {
       momentFor: () => ({
         kind: StandingsMomentKind.SURVIVOR_WEEK,
-        eventName: eventNameLabel(sportEvent),
-        stillIn: lastWeek?.aliveCount ?? leaderboard.entries.filter((entry) => entry.alive).length,
+        weekNames: shownWeeks.map((week) => week.name),
+        stillIn: boardWeek?.aliveCount ?? leaderboard.entries.filter((entry) => entry.alive).length,
         nextWeek,
       }),
       rows: leaderboard.entries.map((entry) => ({
@@ -545,7 +626,7 @@ export class LiveStandings implements DueNotifications {
           cut: [],
           champions: [],
           out: yours.flatMap((entry) => {
-            const out = outThisWeek.get(entry.entryId);
+            const out = outInShownWeek.get(entry.entryId);
             return out ? [{ ...out, entryUrl: entryUrlOf(entry.entryId) }] : [];
           }),
           // Only an entry still in picks next week.

@@ -32,10 +32,10 @@ export interface EmailSubjectByTemplate {
   CONTEST_EXPANDED: Of<'CONTEST_ENTRIES_LIMIT'>;
   CONTEST_RESULTS_CORRECTED: Of<'CONTEST_RESETTLE'>;
   CONTEST_NOT_OPEN: Of<'CONTEST'>;
-  /** A golf or bracket round's standings, or the standings after an event or week settled. */
-  CONTEST_STANDINGS: Of<'CONTEST_ROUND'> | Of<'CONTEST_EVENT'>;
-  /** Each reminder offset before a slot's or an event's picks close, or a slot opening for picks. */
-  CONTEST_ENTRY_REMINDER: Of<'CONTEST_SLOT_COUNTDOWN'> | Of<'CONTEST_EVENT_COUNTDOWN'> | Of<'CONTEST_SLOT_OPENED'>;
+  /** A golf or bracket round's standings, a season contest's after an event settled, or a pick'em or survivor week's after its slot settled. */
+  CONTEST_STANDINGS: Of<'CONTEST_ROUND'> | Of<'CONTEST_EVENT'> | Of<'CONTEST_SLOT'>;
+  /** Each reminder offset before a slot's or an event's picks close, or a slot opening for picks (CONTEST_SLOT). */
+  CONTEST_ENTRY_REMINDER: Of<'CONTEST_SLOT_COUNTDOWN'> | Of<'CONTEST_EVENT_COUNTDOWN'> | Of<'CONTEST_SLOT'>;
   /** A move (from and to), a cancellation (at its start), or a slot's tiebreaker game replaced. */
   CONTEST_EVENT_CHANGED: Of<'CONTEST_EVENT_RESCHEDULED'> | Of<'CONTEST_EVENT_START'> | Of<'CONTEST_TIEBREAKER_GAME'>;
   /** Picks open again until the start the postponement left. */
