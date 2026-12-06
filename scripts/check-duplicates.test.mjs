@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { checkCeiling, checkEntries, compareWithBaseline, countByPair, describeRemoved, pairKey } from './check-duplicates.mjs';
+import { checkCeiling, checkEntries, clonesFromReport, compareWithBaseline, countByPair, describeRemoved, detectorArgs, pairKey } from './check-duplicates.mjs';
 
 const leaderboards = { fileA: 'src/pick-em-leaderboard.tsx', fileB: 'src/survivor-leaderboard.tsx' };
 
@@ -84,5 +84,22 @@ describe('check-duplicates (#1287)', () => {
   it('names the ticket on a removed copy that a ticket owns', () => {
     const line = describeRemoved({ key: 'a <> b', count: 1, allowed: 2, ticket: '#1277' });
     assert.match(line, /\(baseline 2, #1277\)/);
+  });
+
+  it('reads each copy in a jscpd 5 report with its files named from the repository root, so they match the baseline', () => {
+    const report = {
+      duplicates: [{ firstFile: { name: 'features/a.tsx', start: 3 }, secondFile: { name: 'features/b.tsx', start: 9 } }],
+    };
+    assert.deepEqual(clonesFromReport(report, 'clients/poolmaster/src'), [
+      { fileA: 'clients/poolmaster/src/features/a.tsx', fileB: 'clients/poolmaster/src/features/b.tsx', lineA: 3, lineB: 9 },
+    ]);
+  });
+
+  it('runs jscpd 5 with the same thresholds and test files left out, writing only a JSON report', () => {
+    const args = detectorArgs('/repo/clients/poolmaster/src', '/tmp/out');
+    const flag = (name) => args[args.indexOf(name) + 1];
+    assert.deepEqual([flag('--min-tokens'), flag('--min-lines'), flag('--format'), flag('--reporters'), flag('--output')], ['50', '8', 'typescript,tsx', 'json', '/tmp/out']);
+    assert.equal(flag('--ignore'), '**/*.test.ts,**/*.test.tsx,**/test/**');
+    assert.equal(args.at(-1), '/repo/clients/poolmaster/src');
   });
 });

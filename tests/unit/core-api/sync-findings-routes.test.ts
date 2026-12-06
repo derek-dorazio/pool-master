@@ -9,6 +9,7 @@ import {
   type ProviderSyncFinding,
 } from '@poolmaster/shared/domain';
 import { FASTIFY_AJV_OPTIONS } from '../../../packages/core-api/src/plugins/string-transforms';
+import { FASTIFY_SCHEMA_CONTROLLER } from '../../../packages/core-api/src/plugins/serializer-cache';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { syncFindingsModule } from '../../../packages/core-api/src/modules/ingestion/findings/routes';
@@ -56,7 +57,7 @@ const headers = {
 beforeEach(async () => {
   get.mockReset();
   changeStatus.mockReset();
-  app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
+  app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS, schemaController: FASTIFY_SCHEMA_CONTROLLER });
   app.decorate('prisma', {} as unknown as PrismaClient);
   app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard);

@@ -27,6 +27,8 @@ import { DataGridSortButton } from "./data-grid-sort-button";
 import {
   columnTypeClassName,
   getBlanksLastSortedRowModel,
+  filtersResolvedAt,
+  hasClockSpan,
   initialFilters,
   withGridFilters,
   type DataGridColumnType,
@@ -261,6 +263,9 @@ function detailCells<TData>(columns: Column<TData>[], detail: DataGridDetailRow)
 }
 
 /** Something in a row that takes its own click, so a click on it never opens the row. */
+/** How often a date span that moves with the clock is resolved again while the grid is open (#1852). */
+const SPAN_REFRESH_MS = 60_000;
+
 const OWN_CLICK_SELECTOR = "a, button, input, select, textarea, label, [role='menuitem']";
 
 /**
@@ -409,6 +414,17 @@ function DataGridBody<TData>({
   } else if (url && url.value !== shownUrlValue) {
     restore(url.value, startState);
   }
+
+  // A date span that moves with the clock ("Past 2 hours", "Today") is resolved again each minute
+  // while the grid is open (#1852); the link keeps the span, so it is left alone.
+  const clockSpan = columnFilters !== null && hasClockSpan(columnFilters);
+  useEffect(() => {
+    if (!clockSpan) return;
+    const tick = setInterval(() => {
+      setColumnFilters((current) => (current === null ? current : filtersResolvedAt(current, Date.now(), preferences)));
+    }, SPAN_REFRESH_MS);
+    return () => clearInterval(tick);
+  }, [clockSpan, preferences]);
 
   // The latest listener, so a caller passing a new function each render hears each change once.
   const onFiltersChangeRef = useRef(onFiltersChange);

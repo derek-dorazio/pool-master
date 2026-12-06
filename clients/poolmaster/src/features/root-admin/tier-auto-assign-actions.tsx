@@ -8,7 +8,7 @@ import {
 import { extractErrorMessage, throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { QueryKeys } from '@/lib/query-keys';
+import { valuationWriteKeys } from './use-sport-event';
 import type { EventFieldEntry } from './event-field-patch';
 import { describeFieldOrder } from './field-order-copy';
 
@@ -49,12 +49,7 @@ export function TierAutoAssignActions({
       return response.data;
     },
     // The assignments land on the field's valuations (#236).
-    invalidates: [
-      QueryKeys.rootAdmin.manageSport.tierSets(eventId),
-      QueryKeys.rootAdmin.manageSport.field(eventId),
-      QueryKeys.rootAdmin.manageSport.event(eventId),
-      QueryKeys.rootAdmin.manageSport.eventOverview(eventId),
-    ],
+    invalidates: valuationWriteKeys(eventId),
     onSuccess: () => setConfirming(false),
     onError: (error) => {
       logger.warn(

@@ -6,6 +6,10 @@
  * sweep then sends that slot's window-opened notice on its next pass. Its handler only marks the
  * contests due (`ContestRepository.recheckReminders`, one statement). The dedupe key holds one such
  * job waiting per event, so a burst of game writes queues one.
+ *
+ * Its sibling, RECHECK_ALL_REMINDERS (#1366), marks every open and live contest due when a root
+ * admin changes the entry reminder hours: each contest's next reminder time was worked out from
+ * the old hours, so one added earlier than those stored would otherwise never be sent.
  */
 
 import { z } from 'zod';
@@ -49,6 +53,28 @@ export const recheckRemindersOnGameDecidedHandler: DomainEventHandler<typeof Dom
 export function recheckEventRemindersJobHandler(contests: Pick<ContestRepository, 'recheckReminders'>, now: () => Date = () => new Date()) {
   return async (payload: RecheckEventRemindersJobPayload): Promise<BackgroundJobOutcome> => {
     await contests.recheckReminders({ sportEventId: payload.sportEventId }, now());
+    return { changedCount: 0 };
+  };
+}
+
+export const RecheckAllRemindersJobPayloadSchema = z.object({});
+
+/** New reminder hours: every open and live contest's next reminder is worked out again, one job waiting at most. */
+export const recheckAllRemindersHandler: DomainEventHandler<typeof DomainEventType.ENTRY_REMINDER_HOURS_CHANGED> = {
+  key: 'recheck-all-reminders',
+  queues: [BackgroundJobType.RECHECK_ALL_REMINDERS],
+  jobs: (_event, { queue }) => [queue.request(BackgroundJobType.RECHECK_ALL_REMINDERS, {}, {
+    dedupeKey: BackgroundJobType.RECHECK_ALL_REMINDERS,
+  })],
+};
+
+/**
+ * The RECHECK_ALL_REMINDERS job's handler: marks every open and live contest due for the reminder
+ * sweep now, in one statement. The sweep works each one's next reminder out from the new hours.
+ */
+export function recheckAllRemindersJobHandler(contests: Pick<ContestRepository, 'recheckReminders'>, now: () => Date = () => new Date()) {
+  return async (): Promise<BackgroundJobOutcome> => {
+    await contests.recheckReminders({ everyOpenContest: true }, now());
     return { changedCount: 0 };
   };
 }

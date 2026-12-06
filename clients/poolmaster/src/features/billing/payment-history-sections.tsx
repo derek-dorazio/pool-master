@@ -1,6 +1,7 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import type { ReactNode } from 'react';
 import { Link } from 'react-router';
+import { PRODUCT_NAME } from '@poolmaster/shared/domain';
 import type { LeaguePayment, UserPayment } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { buildLeagueContestPath, buildLeaguePath } from '@/features/leagues/league-routing';
@@ -63,6 +64,16 @@ function PaymentsCard<T>({ errorFallback, help, query, renderRow, testId }: {
 }
 
 /**
+ * What a league payment was for: a grant also says who gave it free and why (#1080), worded here
+ * so the product's name is always today's.
+ */
+function leaguePaymentLine(payment: LeaguePayment): string {
+  return payment.grantReason === null
+    ? payment.description
+    : displayString('page.billing.paymentGrantedFree', { description: payment.description, product: PRODUCT_NAME, reason: payment.grantReason });
+}
+
+/**
  * League settings › Payments (#987): the league's payment history for its commissioners and
  * root admins, newest first.
  */
@@ -79,8 +90,8 @@ export function LeaguePaymentsSection({ leagueId, leagueCode }: { leagueId: stri
           paidAt={payment.paidAt}
           testId={`league-payment-${payment.id}`}
           what={payment.contest
-            ? <Link className="hover:underline" to={buildLeagueContestPath(leagueCode, payment.contest.id)}>{payment.description}</Link>
-            : payment.description}
+            ? <Link className="hover:underline" to={buildLeagueContestPath(leagueCode, payment.contest.id)}>{leaguePaymentLine(payment)}</Link>
+            : leaguePaymentLine(payment)}
           who={payment.payer?.name ?? null}
         />
       )}

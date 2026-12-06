@@ -3850,6 +3850,13 @@
             "type": "string",
             "description": "What it was for, as written when it was paid: \"Masters Pool: up to 200 entries, free while payments are off\"."
           },
+          "grantReason": {
+            "description": "Why a root admin gave it free, for a grant: shown after the description as \"given free by\" the product. Null for anything else, and for a grant whose description already says so.",
+            "type": [
+              "string",
+              "null"
+            ]
+          },
           "contest": {
             "description": "The contest it was for; null when that contest was deleted.",
             "type": [
@@ -3906,6 +3913,7 @@
           "paidAt",
           "amountCents",
           "description",
+          "grantReason",
           "contest",
           "payer"
         ],
@@ -3938,6 +3946,13 @@
                 "description": {
                   "type": "string",
                   "description": "What it was for, as written when it was paid: \"Masters Pool: up to 200 entries, free while payments are off\"."
+                },
+                "grantReason": {
+                  "description": "Why a root admin gave it free, for a grant: shown after the description as \"given free by\" the product. Null for anything else, and for a grant whose description already says so.",
+                  "type": [
+                    "string",
+                    "null"
+                  ]
                 },
                 "contest": {
                   "description": "The contest it was for; null when that contest was deleted.",
@@ -3995,6 +4010,7 @@
                 "paidAt",
                 "amountCents",
                 "description",
+                "grantReason",
                 "contest",
                 "payer"
               ],
@@ -92495,7 +92511,8 @@
               "CROWN_DUE_CUPS",
               "FLAG_CROWNED_CUP_CORRECTION",
               "REMAP_PROVIDER",
-              "DRAW_SQUARES_BOARD"
+              "DRAW_SQUARES_BOARD",
+              "RECHECK_ALL_REMINDERS"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -92861,7 +92878,8 @@
                     "CROWN_DUE_CUPS",
                     "FLAG_CROWNED_CUP_CORRECTION",
                     "REMAP_PROVIDER",
-                    "DRAW_SQUARES_BOARD"
+                    "DRAW_SQUARES_BOARD",
+                    "RECHECK_ALL_REMINDERS"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -93186,7 +93204,8 @@
                   "CROWN_DUE_CUPS",
                   "FLAG_CROWNED_CUP_CORRECTION",
                   "REMAP_PROVIDER",
-                  "DRAW_SQUARES_BOARD"
+                  "DRAW_SQUARES_BOARD",
+                  "RECHECK_ALL_REMINDERS"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },

@@ -13,6 +13,8 @@ import { SETTINGS_HISTORY_LIMIT } from '@poolmaster/shared/dto/settings.dto';
 import { formatPersonName } from '@poolmaster/shared/domain';
 import type { AppSettingsService, SettingsState } from './app-settings-service';
 import type { SettingsGroup } from './settings-group';
+import type { DomainEvents } from '../domain-events/domain-events';
+import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
 export interface SettingsActorView {
@@ -55,6 +57,8 @@ export interface PlatformSettingsServiceDeps {
   settings: AppSettingsService;
   runtimeConfigs: PlatformRuntimeConfigRepository;
   users: UserRepository;
+  /** Collects the jobs a save that changes a group sets off (#1366), from the group's `followUps`. */
+  domainEvents: Pick<DomainEvents, 'collectAll'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -94,6 +98,7 @@ export class PlatformSettingsService {
     const state = await this.deps.settings.save(group, request.value, {
       changedById: rootAdminUserId,
       expectedUpdatedAt: request.expectedUpdatedAt,
+      followUps: await this.followUpsOf(group),
     });
     this.deps.logger?.info({
       action: 'adminSettings.save.success',
@@ -108,12 +113,20 @@ export class PlatformSettingsService {
       action: 'adminSettings.reset.start',
       data: { key },
     }, 'Resetting settings group');
-    const state = await this.deps.settings.reset(group, { changedById: rootAdminUserId });
+    const state = await this.deps.settings.reset(group, { changedById: rootAdminUserId, followUps: await this.followUpsOf(group) });
     this.deps.logger?.info({
       action: 'adminSettings.reset.success',
       data: { key },
     }, 'Reset settings group');
     return this.view(group, state);
+  }
+
+  /**
+   * The jobs of the group's follow-up events (#1366), collected before the save, which writes them
+   * only when it changes what they follow. None for a group with no follow-ups.
+   */
+  private async followUpsOf(group: SettingsGroup<unknown>): Promise<JobsForWrite | undefined> {
+    return group.followUps === undefined ? undefined : this.deps.domainEvents.collectAll(group.followUps.events);
   }
 
   /**

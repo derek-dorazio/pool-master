@@ -28,7 +28,7 @@ import { NOBODY_TOLD } from '../../support/domain-events';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { expectDefined } from '../../support/expect-defined';
 import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
-import { recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
+import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { reg } from '../../support/provider-places';
 
 const START = new Date('2026-05-02T20:00:00.000Z');
@@ -155,6 +155,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       CONTEST_RESULTS_CORRECTED: ['rebuild-corrected-contest-leaderboards', 'tell-commissioners-results-corrected', 'flag-crowned-cup-correction'],
       CUP_CROWNED: ['close-crowned-cup-year'],
       SPORT_LEAGUE_SEASON_CREATED: ['sync-created-season'],
+      ENTRY_REMINDER_HOURS_CHANGED: ['recheck-all-reminders'],
     });
   });
 
@@ -1033,12 +1034,13 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_RESULTS_CORRECTED` | `flag-crowned-cup-correction` | `FLAG_CROWNED_CUP_CORRECTION` |',
       '| `CUP_CROWNED` | `close-crowned-cup-year` | `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR` |',
       '| `SPORT_LEAGUE_SEASON_CREATED` | `sync-created-season` | `SYNC_LEAGUE_EVENTS` |',
+      '| `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_ALL_REMINDERS` |',
       DOMAIN_EVENT_TABLE_END,
     ].join('\n'));
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SEASON_PHASE_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], CUP_CROWNED: [], SPORT_LEAGUE_SEASON_CREATED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SEASON_PHASE_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], CUP_CROWNED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });
@@ -1077,6 +1079,38 @@ describe('recheckEventRemindersJobHandler', () => {
     const before = Date.now();
 
     await recheckEventRemindersJobHandler({ recheckReminders })({ sportEventId: 'sport-event-1' });
+
+    const [[, at]] = recheckReminders.mock.calls as [[unknown, Date]];
+    expect(at.getTime()).toBeGreaterThanOrEqual(before);
+  });
+});
+
+describe('recheck-all-reminders', () => {
+  it('queues one RECHECK_ALL_REMINDERS job when the reminder hours change, keyed so a second change waits on the same job', async () => {
+    const recheckAll = expectDefined(DOMAIN_EVENT_HANDLERS.ENTRY_REMINDER_HOURS_CHANGED.find((candidate) => candidate.key === 'recheck-all-reminders'));
+
+    const jobs = await recheckAll.jobs({ type: DomainEventType.ENTRY_REMINDER_HOURS_CHANGED }, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
+
+    expect(jobs).toEqual([expect.objectContaining({
+      type: BackgroundJobType.RECHECK_ALL_REMINDERS,
+      payload: {},
+      dedupeKey: BackgroundJobType.RECHECK_ALL_REMINDERS,
+    })]);
+  });
+
+  it('marks every open and live contest due for the reminder sweep at the job\'s run time and reports no count of its own', async () => {
+    const recheckReminders = jest.fn().mockResolvedValue(undefined);
+    const now = new Date('2026-12-05T10:00:00.000Z');
+
+    await expect(recheckAllRemindersJobHandler({ recheckReminders }, () => now)()).resolves.toEqual({ changedCount: 0 });
+    expect(recheckReminders).toHaveBeenCalledWith({ everyOpenContest: true }, now);
+  });
+
+  it('marks them due at the clock\'s time when given no clock of its own', async () => {
+    const recheckReminders = jest.fn().mockResolvedValue(undefined);
+    const before = Date.now();
+
+    await recheckAllRemindersJobHandler({ recheckReminders })();
 
     const [[, at]] = recheckReminders.mock.calls as [[unknown, Date]];
     expect(at.getTime()).toBeGreaterThanOrEqual(before);

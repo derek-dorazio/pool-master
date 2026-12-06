@@ -46,8 +46,8 @@ function paymentLines(leagueId: string) {
   return getFunctionalPrisma().leaguePayment.findMany({
     where: { leagueId },
     orderBy: { paidAt: 'asc' },
-    select: { kind: true, amountCents: true, description: true, payerId: true },
-  });
+    select: { kind: true, amountCents: true, description: true, grant: { select: { reason: true } }, payerId: true },
+  }).then((lines) => lines.map(({ grant, ...line }) => ({ ...line, grantReason: grant?.reason ?? null })));
 }
 
 describe('SDK Functional: contest expansions (#987)', () => {
@@ -95,8 +95,8 @@ describe('SDK Functional: contest expansions (#987)', () => {
 
     await expandContest({ client: commissioner.client, path, body: { entriesPerContest: 100 } });
     expect(await paymentLines(league.id)).toEqual([
-      { kind: LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF, amountCents: 0, description: 'Expand House Picks: up to 50 entries, free while payments are off', payerId: commissioner.userId },
-      { kind: LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF, amountCents: 0, description: 'Expand House Picks: 50 to 100 entries, free while payments are off', payerId: commissioner.userId },
+      { kind: LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF, amountCents: 0, description: 'Expand House Picks: up to 50 entries, free while payments are off', grantReason: null, payerId: commissioner.userId },
+      { kind: LeaguePaymentKind.CONTEST_EXPANSION_PAYMENTS_OFF, amountCents: 0, description: 'Expand House Picks: 50 to 100 entries, free while payments are off', grantReason: null, payerId: commissioner.userId },
     ]);
   });
 
@@ -170,7 +170,7 @@ describe('SDK Functional: contest expansions (#987)', () => {
     expect([tooSmall.response?.status, tooSmall.error?.error.code]).toEqual([409, 'CONTEST_EXPANSION_NOT_ABOVE_CAP']);
     expect(granted.data).toMatchObject({ entriesPerContest: 300, expandedTo: 300 });
     expect(await paymentLines(league.id)).toEqual([
-      { kind: LeaguePaymentKind.CONTEST_EXPANSION_GRANT, amountCents: 0, description: 'Favour House Picks: up to 300 entries, given free by Primetime Commissioner: Charity pool', payerId: admin.userId },
+      { kind: LeaguePaymentKind.CONTEST_EXPANSION_GRANT, amountCents: 0, description: 'Favour House Picks: up to 300 entries', grantReason: 'Charity pool', payerId: admin.userId },
     ]);
   });
 
@@ -220,9 +220,9 @@ describe('SDK Functional: contest expansions (#987)', () => {
 
     // Each line names its contest and where that contest stands, so the page links it where it opens.
     const contest = { id: contestId, status: 'OPEN' };
-    expect(byCommissioner.payments.map(({ amountCents, description, contest: lineContest, payer }) => ({ amountCents, description, contest: lineContest, payer }))).toEqual([
-      { amountCents: 0, description: 'Ledger House Picks: 50 to 300 entries, given free by Primetime Commissioner: Office party', contest, payer: null },
-      { amountCents: 0, description: 'Ledger House Picks: up to 50 entries, free while payments are off', contest, payer: { id: commissioner.userId, name: commissioner.displayName } },
+    expect(byCommissioner.payments.map(({ amountCents, description, grantReason, contest: lineContest, payer }) => ({ amountCents, description, grantReason, contest: lineContest, payer }))).toEqual([
+      { amountCents: 0, description: 'Ledger House Picks: 50 to 300 entries', grantReason: 'Office party', contest, payer: null },
+      { amountCents: 0, description: 'Ledger House Picks: up to 50 entries, free while payments are off', grantReason: null, contest, payer: { id: commissioner.userId, name: commissioner.displayName } },
     ]);
     expect(byAdmin.data?.payments).toHaveLength(2);
     expect(byOutsider.response?.status).toBe(403);

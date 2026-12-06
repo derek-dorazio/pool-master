@@ -50,6 +50,8 @@ export class PrismaContestExpansionRepository implements ContestExpansionReposit
           kind: write.kind,
           amountCents: write.amountCents,
           description: write.describe(expandedTo),
+          // A grant's reason in its own row, written with the line (#1080).
+          ...(write.grantReason === null ? {} : { grant: { create: { reason: write.grantReason } } }),
         },
       });
       await tx.contestExpansion.create({
