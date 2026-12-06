@@ -2638,7 +2638,7 @@ describe('ContestService.sendEntrySubmittedEmails — what it skips', () => {
 
     expect(delivery.send).toHaveBeenCalledTimes(1);
     expect(logger.warn).toHaveBeenCalledWith(
-      { action: 'contestEntry.emailDelivery.entryMissing', data: { contestId: 'contest-1', entryId: 'entry-draft' } },
+      { action: 'contestEntry.emailDelivery.slotNotSubmitted', data: { contestId: 'contest-1', entryId: 'entry-draft' } },
       'Skipped contest entry confirmation email because the entry has not submitted the slot',
     );
   });

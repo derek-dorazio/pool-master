@@ -1937,7 +1937,7 @@ export class ContestService {
         : contestEntrySlotSubmittedAt(entry, input.contestSeasonSlotId);
       if (receiptTime === null) {
         this.logger.warn({
-          action: 'contestEntry.emailDelivery.entryMissing',
+          action: 'contestEntry.emailDelivery.slotNotSubmitted',
           data: { contestId, entryId },
         }, 'Skipped contest entry confirmation email because the entry has not submitted the slot');
         continue;
