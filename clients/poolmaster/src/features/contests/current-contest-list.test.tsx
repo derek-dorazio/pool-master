@@ -12,10 +12,10 @@ const NOW = new Date('2026-04-01T12:00:00.000Z');
 const CLOSES = '2026-04-10T12:00:00.000Z';
 const onEvent = { sportEvents: [buildContestSportEvent({ startDate: CLOSES })] };
 
-const notEntered = buildContest({ id: 'not-entered', name: 'NBA Finals Stars', status: ContestStatus.OPEN, entryCount: 11, ...onEvent });
-const entered = buildContest({ id: 'entered', name: 'CFP Championship Stars', status: ContestStatus.OPEN, entryCount: 2, ...onEvent });
-const enteredTwice = buildContest({ id: 'entered-twice', name: 'Rose Bowl Pick\'em', status: ContestStatus.OPEN, entryCount: 4, ...onEvent });
-const draftEntry = buildContest({ id: 'draft-entry', name: 'PGA Budget', status: ContestStatus.OPEN, ...onEvent });
+const notEntered = buildContest({ id: 'not-entered', name: 'NBA Finals Stars', status: ContestStatus.OPEN, entryCount: 11, canEnter: true, ...onEvent });
+const entered = buildContest({ id: 'entered', name: 'CFP Championship Stars', status: ContestStatus.OPEN, entryCount: 2, canEnter: true, ...onEvent });
+const enteredTwice = buildContest({ id: 'entered-twice', name: 'Rose Bowl Pick\'em', status: ContestStatus.OPEN, entryCount: 4, canEnter: true, ...onEvent });
+const draftEntry = buildContest({ id: 'draft-entry', name: 'PGA Budget', status: ContestStatus.OPEN, canEnter: true, ...onEvent });
 const full = buildContest({ id: 'full', name: 'Masters Tiered', status: ContestStatus.OPEN, entriesPerContest: 100, entryCount: 100, ...onEvent });
 const fullAndIn = buildContest({ id: 'full-in', name: 'Daytona Budget', status: ContestStatus.OPEN, entriesPerContest: 2, entryCount: 2, ...onEvent });
 const live = buildContest({ id: 'live', name: 'Week 12 Pick\'em', status: ContestStatus.ACTIVE, entryCount: 14 });

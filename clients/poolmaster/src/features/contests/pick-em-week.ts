@@ -99,22 +99,6 @@ export function tiebreakerGame(gamePicks: Pick<PickEmWeek, 'games' | 'tiebreaker
   return gamePicks.games.find((game) => game.sportEventRoundMatchId === gamePicks.tiebreakerMatchId) ?? null;
 }
 
-/**
- * Whether the entry's own week can still change. A submitted week takes changes on every game
- * that hasn't kicked off; a week still in draft at its first kickoff missed it, and is locked. A
- * survivor entry that is out changes nothing.
- */
-export function canChangeWeek(gamePicks: Pick<GamePicksResponse, 'games' | 'ownEntry' | 'contestType' | 'status' | 'survivor'>): boolean {
-  if (!gamePicks.ownEntry || isEliminated(gamePicks) || !gamePicks.games.some((game) => !game.locked)) {
-    return false;
-  }
-  // A survivor week's one pick, once its game kicks off, is the week's: no other pick replaces it.
-  if (isSurvivorWeek(gamePicks) && gamePicks.games.some((game) => game.locked && game.pick !== null)) {
-    return false;
-  }
-  return gamePicks.status === ContestEntryStatus.SUBMITTED || !gamePicks.games.some((game) => game.locked);
-}
-
 /** Whether the week is a survivor week (#719): one pick, of a team not used before. */
 export function isSurvivorWeek(gamePicks: Pick<GamePicksResponse, 'contestType'>): boolean {
   return gamePicks.contestType === ContestType.SURVIVOR;

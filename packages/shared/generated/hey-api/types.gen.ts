@@ -23044,6 +23044,10 @@ export type GamePicksResponse = {
      */
     canSubmit: boolean;
     /**
+     * Whether the caller can still change their entry's picks for the week (#2633): their own entry, in an open or live contest, with a game not yet kicked off; a week left in draft at its first kickoff, a survivor week whose pick has kicked off, and a survivor entry that is out take no changes. A client offers to change picks only when this is true.
+     */
+    canEdit: boolean;
+    /**
      * How many of the games have a pick. Counted on the caller's own entry; on another team's, only revealed games are counted.
      */
     pickedCount: number;

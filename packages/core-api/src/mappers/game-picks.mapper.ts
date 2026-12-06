@@ -83,6 +83,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     submittedAt: view.submittedAt?.toISOString() ?? null,
     ownEntry: view.ownEntry,
     canSubmit: view.canSubmit,
+    canEdit: view.canEdit,
     pickedCount: view.pickedCount,
     gameCount: view.gameCount,
     tiebreakerMatchId: view.tiebreakerMatchId,

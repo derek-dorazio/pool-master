@@ -237,6 +237,8 @@ export interface GamePicksView {
   picksCloseAt: Date | null;
   ownEntry: boolean;
   canSubmit: boolean;
+  /** Whether the caller can still change the entry's picks for the week (#2633). */
+  canEdit: boolean;
   pickedCount: number;
   gameCount: number;
   /** The game the tiebreaker guesses the total points of: a bracket's final, a week's last game; null while there is none. */
@@ -1150,6 +1152,21 @@ export class PredictionService {
     });
   }
 
+  /**
+   * Whether the caller's own entry can still change its picks for the week (#2633): a submitted
+   * week takes changes on every game that hasn't kicked off, a week still in draft at its first
+   * kickoff missed it and is locked, a survivor week's pick is the week's once its game kicks
+   * off, and a survivor entry that is out changes nothing. The web reads this, never works it out.
+   */
+  private canEditWeek(context: WeekContext, status: ContestEntryStatus, games: readonly GamePickGame[]): boolean {
+    const { contest, ownEntry } = context;
+    if (!ownEntry || (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE)) return false;
+    if (context.season !== null && this.eliminatedInWeekShown(context.season) !== null) return false;
+    if (!games.some((game) => !game.locked)) return false;
+    if (context.season !== null && games.some((game) => game.locked && game.pick !== null)) return false;
+    return status === ContestEntryStatus.SUBMITTED || !games.some((game) => game.locked);
+  }
+
   private async buildView(context: WeekContext): Promise<GamePicksView> {
     const { contest, engine, sportEvent, window, openingRound, entry, games, weekGames, now, ownEntry, field } = context;
     const teams = await this.teamLookup(field);
@@ -1181,6 +1198,7 @@ export class PredictionService {
       && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)
       && !hasSportEventStarted(window, now)
       && this.findWeekIssues(context, context.predictions, contestEntrySlotTiebreaker(entry, context.entrySlotId)).length === 0;
+    const canEdit = this.canEditWeek(context, status, viewGames);
 
     return {
       contestId: contest.id,
@@ -1204,6 +1222,7 @@ export class PredictionService {
       picksCloseAt: window.startDate,
       ownEntry,
       canSubmit,
+      canEdit,
       pickedCount: viewGames.filter((game) => game.pick !== null).length,
       gameCount: games.length,
       tiebreaker: context.configuration?.tiebreaker ?? null,

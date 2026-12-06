@@ -690,6 +690,28 @@ describe('PredictionService — what follows a week that moves status, from the 
   });
 });
 
+describe('PredictionService — whether the week can still change (#2633)', () => {
+  it('lets the own entry change a draft week before its first kickoff and never another team, and locks a draft week once its first game kicks off', async () => {
+    const context = setup();
+    expect((await context.service.getGamePicks(context.input)).canEdit).toBe(true);
+    expect((await context.service.getGamePicks({ ...context.input, actorUserId: context.bob.id })).canEdit).toBe(false);
+
+    context.setNow(at(2));
+    context.setContestStatus(ContestStatus.ACTIVE);
+
+    expect((await context.service.getGamePicks(context.input)).canEdit).toBe(false);
+  });
+
+  it('lets a submitted week change after its first kickoff while a game is still to start', async () => {
+    const context = setup();
+    await submitFullWeek(context);
+    context.setNow(at(2));
+    context.setContestStatus(ContestStatus.ACTIVE);
+
+    expect((await context.service.getGamePicks(context.input)).canEdit).toBe(true);
+  });
+});
+
 describe('PredictionService — after the week\'s first kickoff', () => {
   async function kickedOff(eventStatus?: SportEventStatus) {
     const context = setup();
