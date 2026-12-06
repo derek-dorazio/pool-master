@@ -4,7 +4,7 @@
  */
 import { ContestStatus } from '@poolmaster/shared/domain';
 import { displayString } from '@poolmaster/shared/display-strings';
-import type { BracketLeaderboardResponse, ContestDto, ContestLeaderboardResponse, ContestProgressDto } from '@/lib/api';
+import type { BracketLeaderboardResponse, ContestDto, ContestLeaderboardResponse, ContestProgressDto, PickEmLeaderboardResponse, SurvivorLeaderboardResponse } from '@/lib/api';
 import { buildLeaderboardView } from '@/features/contests/contest-leaderboard';
 import { areContestEntriesOpen } from '@/features/contests/contest-status';
 import { bySoonestStart, orderCurrentContests } from '@/features/contests/current-contests';
@@ -120,6 +120,38 @@ export function buildBracketTopStandings(
     position: entry.displayPosition,
     squadId: entry.squadId,
     total: String(entry.points),
+  })), limit);
+}
+
+/** The top `limit` entries of a pick'em contest's season board (#2616), by points. */
+export function buildPickEmTopStandings(
+  response: PickEmLeaderboardResponse,
+  mySquadId: string | null,
+  limit = HERO_STANDINGS,
+): TopStandings {
+  return topOf(response.entries.map((entry): StandingRow => ({
+    entryId: entry.entryId,
+    isMine: mySquadId !== null && entry.squadId === mySquadId,
+    name: entry.entryName,
+    position: entry.displayPosition,
+    squadId: entry.squadId,
+    total: String(entry.totalPoints),
+  })), limit);
+}
+
+/** The top `limit` entries of a survivor contest's board (#2616), by weeks survived. */
+export function buildSurvivorTopStandings(
+  response: SurvivorLeaderboardResponse,
+  mySquadId: string | null,
+  limit = HERO_STANDINGS,
+): TopStandings {
+  return topOf(response.entries.map((entry): StandingRow => ({
+    entryId: entry.entryId,
+    isMine: mySquadId !== null && entry.squadId === mySquadId,
+    name: entry.entryName,
+    position: entry.displayPosition,
+    squadId: entry.squadId,
+    total: String(entry.weeksSurvived),
   })), limit);
 }
 

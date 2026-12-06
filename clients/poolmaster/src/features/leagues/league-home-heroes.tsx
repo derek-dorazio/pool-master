@@ -1,10 +1,15 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { ContestStatus, ContestType, formatContestTypeName } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, formatContestTypeName, isRosterContestType } from '@poolmaster/shared/domain';
 import type { ContestDto } from '@/lib/api';
 import { describeContestNextStep } from '@/features/contests/my-contest-entry';
 import { StartEntryButton } from '@/features/contests/start-entry-button';
 import type { MyContestEntries } from '@/features/contests/use-contest-entries';
-import { useBracketLeaderboardQuery, useContestLeaderboardQuery } from '@/features/contests/use-contest-leaderboard';
+import {
+  useBracketLeaderboardQuery,
+  useContestLeaderboardQuery,
+  usePickEmLeaderboardQuery,
+  useSurvivorLeaderboardQuery,
+} from '@/features/contests/use-contest-leaderboard';
 import { listedContestStartsAt } from '@/features/contests/use-contest-schedule';
 import {
   Countdown,
@@ -23,9 +28,12 @@ import {
 } from '@/features/shared/ui';
 import {
   buildBracketTopStandings,
+  buildPickEmTopStandings,
+  buildSurvivorTopStandings,
   buildTopStandings,
   describeLiveProgress,
   type StandingRow,
+  type TopStandings,
 } from './league-home';
 import { buildLeagueContestPath } from './league-routing';
 
@@ -87,6 +95,33 @@ const HERO_COLUMNS: Record<number, string> = {
 };
 
 /**
+ * A live contest's top standings, read from its own board as the contest page reads it (#2616): a
+ * lineup contest's leaderboard, or a bracket's, a pick'em's or a survivor's own. Only the board the
+ * contest has is asked, and a squares grid, which ranks no entries, has none.
+ */
+function useHeroStandings(contest: ContestDto, mySquadId: string | null): { standings: TopStandings | null; isError: boolean; refetch: () => unknown } | null {
+  const { contestType } = contest;
+  const isRoster = isRosterContestType(contestType);
+  const rosterQuery = useContestLeaderboardQuery(contest.id, contest.status, { enabled: isRoster });
+  const bracketQuery = useBracketLeaderboardQuery(contest.id, contest.status, { enabled: contestType === ContestType.BRACKET });
+  const pickEmQuery = usePickEmLeaderboardQuery(contest.id, contest.status, { enabled: contestType === ContestType.PICK_EM });
+  const survivorQuery = useSurvivorLeaderboardQuery(contest.id, contest.status, { enabled: contestType === ContestType.SURVIVOR });
+  if (isRoster) {
+    return { standings: rosterQuery.data ? buildTopStandings(rosterQuery.data, mySquadId) : null, isError: rosterQuery.isError, refetch: rosterQuery.refetch };
+  }
+  switch (contestType) {
+    case ContestType.BRACKET:
+      return { standings: bracketQuery.data ? buildBracketTopStandings(bracketQuery.data, mySquadId) : null, isError: bracketQuery.isError, refetch: bracketQuery.refetch };
+    case ContestType.PICK_EM:
+      return { standings: pickEmQuery.data ? buildPickEmTopStandings(pickEmQuery.data, mySquadId) : null, isError: pickEmQuery.isError, refetch: pickEmQuery.refetch };
+    case ContestType.SURVIVOR:
+      return { standings: survivorQuery.data ? buildSurvivorTopStandings(survivorQuery.data, mySquadId) : null, isError: survivorQuery.isError, refetch: survivorQuery.refetch };
+    case ContestType.SQUARES:
+      return null;
+  }
+}
+
+/**
  * A live contest's hero: LIVE and its progress, its name, the viewer's best place in big type
  * with how many entered and its total, then the top three plus each of the viewer's own rows, and
  * the Leaderboard button. A viewer not in it sees the top three alone. Each live hero reads its
@@ -107,15 +142,10 @@ function LiveHero({
 }) {
   const { locale } = useDisplayPreferences();
   const testId = `league-home-hero-${contest.id}`;
-  // A bracket contest's standings are their own read (#721).
-  const isBracket = contest.contestType === ContestType.BRACKET;
-  const rosterQuery = useContestLeaderboardQuery(contest.id, contest.status, { enabled: !isBracket });
-  const bracketQuery = useBracketLeaderboardQuery(contest.id, contest.status, { enabled: isBracket });
-  const standings = isBracket
-    ? bracketQuery.data ? buildBracketTopStandings(bracketQuery.data, mySquadId) : null
-    : rosterQuery.data ? buildTopStandings(rosterQuery.data, mySquadId) : null;
-  const leaderboardQuery = isBracket ? bracketQuery : rosterQuery;
-  const isError = leaderboardQuery.isError;
+  // Each contest's standings come from its own board (#2616), the choice the contest page makes:
+  // a squares grid has no ranked standings, so its hero shows none.
+  const heroStandings = useHeroStandings(contest, mySquadId);
+  const standings = heroStandings?.standings ?? null;
   const bestPlace = myEntries.bestPlaceByContestId.get(contest.id);
   const myBestRow = standings && bestPlace
     ? [...standings.rows, ...standings.myRowsBelow].find((row) => row.entryId === bestPlace.entryId)
@@ -154,22 +184,24 @@ function LiveHero({
         </div>
       ) : null}
       {/* The standings sit on the deeper navy, so the shared states read on it as on a card. */}
-      <Tile as="div" className="relative" data-testid={`${testId}-standings`} padding="none" variant="inverseDeep">
-        <QueryState
-          empty={displayString('page.leagues.homeHeroesNoSubmittedEntries')}
-          error={displayString('page.leagues.homeHeroesWeCouldnT')}
-          isEmpty={(top) => !top.rows.length}
-          loading={displayString('page.leagues.homeHeroesLoadingStandings')}
-          query={{ data: standings ?? undefined, isError, refetch: leaderboardQuery.refetch }}
-          rows={3}
-        >
-          {(top) => (
-            <ol className="divide-y divide-inverse-border">
-              {[...top.rows, ...top.myRowsBelow].map((row) => <HeroStandingRow key={row.entryId} row={row} testId={testId} />)}
-            </ol>
-          )}
-        </QueryState>
-      </Tile>
+      {heroStandings ? (
+        <Tile as="div" className="relative" data-testid={`${testId}-standings`} padding="none" variant="inverseDeep">
+          <QueryState
+            empty={displayString('page.leagues.homeHeroesNoSubmittedEntries')}
+            error={displayString('page.leagues.homeHeroesWeCouldnT')}
+            isEmpty={(top) => !top.rows.length}
+            loading={displayString('page.leagues.homeHeroesLoadingStandings')}
+            query={{ data: standings ?? undefined, isError: heroStandings.isError, refetch: heroStandings.refetch }}
+            rows={3}
+          >
+            {(top) => (
+              <ol className="divide-y divide-inverse-border">
+                {[...top.rows, ...top.myRowsBelow].map((row) => <HeroStandingRow key={row.entryId} row={row} testId={testId} />)}
+              </ol>
+            )}
+          </QueryState>
+        </Tile>
+      ) : null}
     </HeroTile>
   );
 }
