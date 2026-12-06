@@ -418,7 +418,7 @@ export function ContestLeaderboardPage() {
     games: gamesQuery.data,
     roundName,
     formatStart: (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences),
-  } : undefined, { isLive: contestQuery.data.status === ContestStatus.ACTIVE, roundName });
+  } : undefined, { roundName });
   const participantNoun = sportVocabulary(leaderboardQuery.data).participant;
   const gridTemplateColumns = leaderboardGridColumns(view);
   const hasStatLines = view.entries.some((entry) => entry.picks.some((pick) => pick.statLine));

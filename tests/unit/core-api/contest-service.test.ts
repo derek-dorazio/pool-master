@@ -1221,6 +1221,36 @@ describe('ContestService', () => {
       expect(result.entries[0]).toMatchObject({ id: 'entry-1', squadId: 'squad-1', squadName: "Derek's Squad" });
     });
 
+    it('places every entry of a live board with no score yet level, sharing 1st as "T1" with the level score, the one place every screen reads (#1768, #2632)', async () => {
+      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEventIds: ['event-1'], coveredSlots: [coveredSlotOfEvent('event-1')], status: ContestStatus.ACTIVE });
+      const service = buildService({
+        contests: createMockContestRepo({ findById: jest.fn().mockResolvedValue(contest) }),
+        configurations: createMockContestConfigurationRepo({
+          findByContest: jest.fn().mockResolvedValue({ id: 'config-1', contestId: 'contest-1', rules: { countedScores: 2 }, scoring: TEST_SCORING }),
+        }),
+        memberships: createMockMembershipRepo({ findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' })) }),
+        squads: createMockSquadRepo(),
+        squadMemberships: createMockSquadMembershipRepo(),
+        entries: createMockEntryRepo({
+          findByContestWithSquad: jest.fn().mockResolvedValue([
+            { ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-1', entryNumber: 1, name: 'First', squadId: 'squad-1', squadName: 'One' },
+            { ...DEFAULT_ENTRY_WITH_SQUAD, id: 'entry-2', entryNumber: 2, name: 'Second', squadId: 'squad-2', squadName: 'Two' },
+          ]),
+        }),
+        picks: fakeContestEntryPickRepo({
+          findByEntriesAndEvents: jest.fn().mockResolvedValue([buildGolfLeaderboardPick('pick-1', 'entry-1', 'sep-1'), buildGolfLeaderboardPick('pick-2', 'entry-2', 'sep-2')]),
+        }),
+        // No golfer has a score yet.
+        eventParticipants: fieldReads(jest.fn().mockResolvedValue([]), jest.fn()),
+      });
+
+      const { board } = await service.getLeaderboard('contest-1', 'user-1');
+
+      expect(board.standsLevel).toBe(true);
+      expect(board.entries.map((entry) => [entry.entryId, entry.totalScore, entry.position, entry.tied, entry.displayPosition, entry.totalScoreText]))
+        .toEqual([['entry-1', null, 1, true, 'T1', 'E'], ['entry-2', null, 1, true, 'T1', 'E']]);
+    });
+
     it('pool-master-eux.4: computes the Golf leaderboard from event standings instead of ContestEntry totals', async () => {
       const contest = buildContest({
         id: 'contest-1',

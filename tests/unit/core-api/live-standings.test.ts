@@ -269,6 +269,7 @@ describe('LiveStandings.queueDue', () => {
             currentRound: null,
             participants: fields.get(sportEventId ?? '') ?? [],
             entries: boards.get(contest.id) ?? [],
+            standsLevel: false,
             asOf: null,
           };
         },
