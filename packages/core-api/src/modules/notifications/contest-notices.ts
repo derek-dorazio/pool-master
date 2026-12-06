@@ -21,6 +21,7 @@ import {
   formatPersonName,
   ContestEntryStatus,
   ContestStatus,
+  ContestType,
   EmailMessageStatus,
   LeagueRole,
   PARTICIPANT_SCORING_DEFINITIONS,
@@ -37,7 +38,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
-import { areEventPicksOpen } from '../contests/entry-window';
+import { areEventPicksOpen, contestEventWindow } from '../contests/entry-window';
 import type { SlotTiebreakerGameChange } from '../domain-events/domain-event';
 import type { ContestFinalStandings } from '../contests/final-standings';
 import {
@@ -384,7 +385,11 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
         return {
           change: change.kind === ContestEventChangeKind.CANCELLED
             ? { kind: change.kind }
-            : { kind: change.kind, previousStart: new Date(change.previousStart), newStart: sportEvent.startDate, picksOpen: areEventPicksOpen(contest, sportEvent, now) },
+            // Picks stay open by the contest's own window on the event (#2615): its covered slots'.
+            // No games are read here, so a test slot under way stands on its event's timing. A
+            // squares board closes at its own Game's kickoff, which a new event start does not
+            // decide, so the email says nothing of its picks.
+            : { kind: change.kind, previousStart: new Date(change.previousStart), newStart: sportEvent.startDate, picksOpen: contest.contestType !== ContestType.SQUARES && areEventPicksOpen(contest, contestEventWindow(contest, undefined, sportEvent, []), now) },
           recipient: (userId, role) => isCommissionerOrEntrant(userId, role, entrants),
         };
       }

@@ -485,6 +485,13 @@ export class InMemorySportEvents {
       .find((mapping) => providerSourceIdOf(mapping.providerCode) === providerId)?.externalId;
   }
 
+  /** Whether the provider syncs the event (#2338): its league is active and synced by it, and it is no test event. */
+  private isSyncedBy(sportEventId: string, sportLeagueId: string, providerId: string): boolean {
+    const league = this.sportLeagues.find((row) => row.id === sportLeagueId);
+    return league !== undefined && league.isActive && league.selectedProviderMapping?.providerId === providerId
+      && !isTestEvent(this.slotsByEvent.get(sportEventId) ?? []);
+  }
+
   /** The adapter id of the provider the league's selected mapping names, if it has one. */
   private syncProviderIdOf(sportLeagueId: string): string | undefined {
     return this.sportLeagues.find((league) => league.id === sportLeagueId)?.selectedProviderMapping?.providerId;
@@ -823,26 +830,30 @@ export class InMemorySportEvents {
       findSlots: async (ids) => new Map(ids.map((id) => [id, [...(this.slotsByEvent.get(id) ?? [])]])),
       isTestEvent: async (id) => (this.events.some((event) => event.id === id) ? (this.slotsByEvent.get(id) ?? []).some((slot) => slot.isTestData) : null),
       countBySportLeagues: async (ids) => count(ids, (id) => this.events.filter((row) => row.sportLeagueId === id).length),
+      // A provider's events are those it syncs (#2338), as the adapter reads them: the events of an
+      // active league whose selected mapping names the provider, but a test event.
       summarizeByProviders: async (providerIds) => new Map(providerIds.map((providerId) => {
-        const events = this.events.filter((row) => this.externalIdAt(row.id, providerId) !== undefined);
+        const events = this.events.filter((row) => this.isSyncedBy(row.id, row.sportLeagueId, providerId));
         const changed = events.map((row) => row.updatedAt.getTime());
         return [providerId, {
           activeEventCount: events.filter((row) => row.status === 'SCHEDULED' || row.status === 'IN_PROGRESS').length,
           lastChangedAt: changed.length > 0 ? new Date(Math.max(...changed)) : null,
         }];
       })),
+      // An event's own notification finds it by the provider's id for it; a game's finds its Games'
+      // events the provider syncs, whether or not they have an id of their own (#2338).
       findLiveNotifiedEvents: async (query) => this.events
-        .filter((row) => this.externalIdAt(row.id, query.providerId) !== undefined && row.sport === query.sport
+        .filter((row) => row.sport === query.sport
           && (row.status === 'IN_PROGRESS' || (query.startedBy !== undefined && row.status === 'SCHEDULED'
             && row.autoLifecycleEnabled && row.startDate <= query.startedBy))
           && ('externalId' in query
             ? this.externalIdAt(row.id, query.providerId) === query.externalId
-            : query.sportEventIds.includes(row.id)))
+            : query.sportEventIds.includes(row.id) && this.isSyncedBy(row.id, row.sportLeagueId, query.providerId)))
         .map((row) => ({
           sportEventId: row.id,
           sport: row.sport,
           providerId: query.providerId,
-          externalId: this.externalIdAt(row.id, query.providerId) as string,
+          externalId: this.externalIdAt(row.id, query.providerId) ?? null,
           inProgress: row.status === 'IN_PROGRESS',
         })),
       findReleaseFacts: async (event) => ({
