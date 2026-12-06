@@ -575,22 +575,20 @@ export class ContestService {
    * For each live contest picked slot by slot (pick'em, survivor), the covered slot taking picks
    * now (#2641), by contest id, as `contestSeasonSlotId`: its first covered slot whose own pick
    * window (`slotPickWindow`, the rule the one-contest read's `isOpen` uses) is open. Other
-   * contests, and one with no slot open, are left out. One read of cutoffs and one of games for
-   * every such contest, however many are listed.
+   * contests, and one with no slot open, are left out. One read of games for every such contest,
+   * however many are listed.
    */
   async findOpenPickSlots(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, string>> {
     const weekly = contests.filter((contest) => contest.status === ContestStatus.ACTIVE && picksSlotBySlot(contest));
     if (weekly.length === 0) return new Map();
     const now = this.now();
     const eventIds = [...new Set(weekly.flatMap((contest) => contest.sportEventIds))];
-    const [cutoffs, matches] = await Promise.all([
-      this.findCutoffs(weekly),
-      eventIds.length === 0 ? Promise.resolve([]) : this.deps.matches.findBySportEvents(eventIds),
-    ]);
+    const matches = eventIds.length === 0 ? [] : await this.deps.matches.findBySportEvents(eventIds);
     const matchesByEvent = new Map<string, typeof matches>();
     for (const match of matches) matchesByEvent.set(match.sportEventId, [...(matchesByEvent.get(match.sportEventId) ?? []), match]);
     return new Map(weekly.flatMap((contest) => {
-      const cutoff = cutoffs.get(contest.id) ?? contestCutoff(undefined, contest);
+      // A contest picked slot by slot is never squares, so its cutoff needs no rules read (`findCutoffs`).
+      const cutoff = contestCutoff(undefined, contest);
       const windows = new Map(contest.coveredSlots.map((slot) => {
         const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
         const ofEvent = sportEvent === undefined ? [] : matchesByEvent.get(sportEvent.id) ?? [];

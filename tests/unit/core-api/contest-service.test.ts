@@ -630,6 +630,25 @@ describe('ContestService', () => {
       expect(service.openPickSlotOf(buildContest({ contestType: ContestType.PICK_EM, status: ContestStatus.ACTIVE, coveredSlots: weeks }), new Map())).toBeNull();
     });
 
+    it('leaves out a live weekly contest whose next week no event plays yet, or whose week has no games placed, and reads no games for one with no event at all', async () => {
+      const findBySportEvents = jest.fn().mockResolvedValue([]);
+      const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents }, now: () => new Date('2026-12-10T12:00:00.000Z') });
+      const unplayed = buildCoveredSlot({ seasonSlotId: 'week-16', sportEventId: null });
+      const noGames = buildCoveredSlot({ seasonSlotId: 'week-15', slotDefinitionId: 'def-15', sportEventId: 'event-15', startsAt: new Date('2026-12-13T18:00:00.000Z') });
+      const event15 = { id: 'event-15', status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: new Date('2026-12-13T18:00:00.000Z'), slotDefinitions: [{ id: 'def-15', matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }] };
+      const eventsById = new Map<string, unknown>([['event-15', event15]]) as Parameters<typeof service.findOpenPickSlots>[1];
+
+      const open = await service.findOpenPickSlots([
+        buildContest({ id: 'waiting', contestType: ContestType.SURVIVOR, status: ContestStatus.ACTIVE, sportEventIds: ['event-15'], coveredSlots: [noGames, unplayed] }),
+      ], eventsById);
+      const none = await service.findOpenPickSlots([
+        buildContest({ id: 'eventless', contestType: ContestType.PICK_EM, status: ContestStatus.ACTIVE, sportEventIds: [], coveredSlots: [unplayed] }),
+      ], new Map());
+
+      expect([open, none]).toEqual([new Map(), new Map()]);
+      expect(findBySportEvents.mock.calls).toEqual([[['event-15']]]);
+    });
+
     it('reads nothing when no listed contest is live and picked slot by slot', async () => {
       const findBySportEvents = jest.fn();
       const service = buildService({ matches: { findBySportEvent: jest.fn(), findBySportEvents } });
