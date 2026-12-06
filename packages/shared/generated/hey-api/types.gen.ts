@@ -13680,7 +13680,7 @@ export type CreateSportEventRequest = {
 };
 
 /**
- * Changes to an event; omitted fields are left alone.
+ * Changes to an event; omitted fields are left alone. Its dates are its Season slots', so none is here.
  */
 export type UpdateSportEventRequest = {
     name?: string;
@@ -13692,19 +13692,7 @@ export type UpdateSportEventRequest = {
      * null clears it.
      */
     location?: string | null;
-    /**
-     * 422 EVENT_DATES_FROM_SLOTS for an event with Season slots, whose dates are its slots'.
-     */
-    startDate?: string;
-    /**
-     * null clears it. 422 EVENT_DATES_FROM_SLOTS for an event with Season slots.
-     */
-    endDate?: string | null;
     autoLifecycleEnabled?: boolean;
-    /**
-     * false for a data correction, such as filling in the real start time of an event loaded with only its date: a released event's start moves without the "event moved" email to its leagues. Refused (400) when the start being moved is not the noon-UTC date-only placeholder. Defaults to true.
-     */
-    tellMembers?: boolean;
 };
 
 /**

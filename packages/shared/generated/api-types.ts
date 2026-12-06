@@ -2118,7 +2118,7 @@ export interface paths {
         head?: never;
         /**
          * Update a sport event
-         * @description Edits any event, linked to a provider or not; a provider never overwrites these fields. A new startDate moves every round by the same amount; a higher rounds count adds rounds, each a day after the one before. 400 SPORT_EVENT_START_NOT_PLACEHOLDER when tellMembers is false and the start being moved is not the noon-UTC date-only placeholder. 422 EVENT_DATES_FROM_SLOTS when startDate or endDate is sent for an event with Season slots, whose dates are its slots'. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description Edits an event's details and its automatic lifecycle hold, linked to a provider or not. Its dates are not editable: every event plays Season slots, and its dates are its slots', which the sync writes (#2004, #2625). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["updateEvent"];
         trace?: never;
@@ -14967,26 +14967,14 @@ export interface components {
             rounds?: number;
             autoLifecycleEnabled?: boolean;
         };
-        /** @description Changes to an event; omitted fields are left alone. */
+        /** @description Changes to an event; omitted fields are left alone. Its dates are its Season slots', so none is here. */
         UpdateSportEventRequest: {
             name?: string;
             /** @description null clears it. */
             venue?: string | null;
             /** @description null clears it. */
             location?: string | null;
-            /**
-             * Format: date-time
-             * @description 422 EVENT_DATES_FROM_SLOTS for an event with Season slots, whose dates are its slots'.
-             */
-            startDate?: string;
-            /**
-             * Format: date-time
-             * @description null clears it. 422 EVENT_DATES_FROM_SLOTS for an event with Season slots.
-             */
-            endDate?: string | null;
             autoLifecycleEnabled?: boolean;
-            /** @description false for a data correction, such as filling in the real start time of an event loaded with only its date: a released event's start moves without the "event moved" email to its leagues. Refused (400) when the start being moved is not the noon-UTC date-only placeholder. Defaults to true. */
-            tellMembers?: boolean;
         };
         /** @description A scheduled round of an event: its own date, and where its results stand. */
         SportEventRoundDto: {
