@@ -224,12 +224,8 @@ export const UpdateSportEventRequestSchema = z.object({
   name: z.string().min(1).optional(),
   venue: z.string().nullable().optional().describe('null clears it.'),
   location: z.string().nullable().optional().describe('null clears it.'),
-  startDate: DateTimeSchema.optional().describe('422 EVENT_DATES_FROM_SLOTS for an event with Season slots, whose dates are its slots\'.'),
-  endDate: z.iso.datetime().nullable().optional().describe('null clears it. 422 EVENT_DATES_FROM_SLOTS for an event with Season slots.'),
   autoLifecycleEnabled: z.boolean().optional(),
-  tellMembers: z.boolean().optional()
-    .describe('false for a data correction, such as filling in the real start time of an event loaded with only its date: a released event\'s start moves without the "event moved" email to its leagues. Refused (400) when the start being moved is not the noon-UTC date-only placeholder. Defaults to true.'),
-}).describe('Changes to an event; omitted fields are left alone.');
+}).describe('Changes to an event; omitted fields are left alone. Its dates are its Season slots\', so none is here.');
 export type UpdateSportEventRequest = z.infer<typeof UpdateSportEventRequestSchema>;
 
 // --- SportEventRound -------------------------------------------------------------
