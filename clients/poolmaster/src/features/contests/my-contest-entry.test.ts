@@ -9,6 +9,7 @@ const open = buildContest({
   id: 'contest-1',
   status: ContestStatus.OPEN,
   sportEvents: [buildContestSportEvent({ startDate: '2026-04-10T12:00:00.000Z' })],
+  canEnter: true,
 });
 
 function entry(id: string, status: ContestEntryStatus) {
@@ -55,10 +56,16 @@ describe('describeContestNextStep', () => {
   });
 
   it('says Full on a full contest the team is not in, and offers no Add entry to a team that is', () => {
-    const full: ContestDto = { ...open, entriesPerContest: 2, entryCount: 2 };
+    const full: ContestDto = { ...open, entriesPerContest: 2, entryCount: 2, canEnter: false };
 
     expect(nextStep({ contest: full })).toEqual({ kind: 'full' });
     expect(nextStep({ contest: full, myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED)] })).toMatchObject({ kind: 'entered', canAddEntry: false });
+  });
+
+  it('offers no Add entry to a team at its own entry limit in a contest with room, as the API says it cannot enter', () => {
+    const atTeamLimit: ContestDto = { ...open, entriesPerContest: 50, allEntryCount: 3, canEnter: false };
+
+    expect(nextStep({ contest: atTeamLimit, myEntries: [entry('entry-1', ContestEntryStatus.SUBMITTED)] })).toMatchObject({ kind: 'entered', canAddEntry: false });
   });
 
   it('gives a live contest the team\'s best place, or none when it is not in it', () => {
