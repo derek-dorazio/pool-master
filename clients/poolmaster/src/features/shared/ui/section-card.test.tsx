@@ -314,6 +314,12 @@ describe("SectionFooterLink", () => {
     expect(link).toHaveClass("uppercase", "text-label", "font-display");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
+
+  it("is at least 44px tall on a phone, so it is easy to tap", () => {
+    inRouter(<SectionFooterLink label="All contests" testId="footer" to="/contests" />);
+
+    expect(screen.getByTestId("footer")).toHaveClass("max-sm:min-h-11");
+  });
 });
 
 describe("SectionCard edit", () => {
@@ -374,6 +380,24 @@ describe("SectionRow setting layout", () => {
     );
 
     expect(within(screen.getByTestId("results")).getByRole("button", { name: "Turn off" })).toBeInTheDocument();
+  });
+});
+
+describe("SectionRow stacked layout", () => {
+  it("puts a long figure on its own wrapping line under the whole name, so neither squeezes the other on a phone", () => {
+    const holders = "6 entries · Avery Adams, Sony Open picks (2026), Blake Brooks, Grand Prix of St. Petersburg picks (2026) and Devon Diaz, Daytona 500 picks (2026)";
+    render(
+      <SectionRows>
+        <SectionRow facts="Next best: 5 entries" layout="stacked" name="Most entries in a contest won" testId="record" value={holders} valueTestId="record-value" />
+      </SectionRows>,
+    );
+
+    const row = screen.getByTestId("record");
+    expect(row).toHaveTextContent(`Most entries in a contest won${holders}Next best: 5 entries`);
+    expect(screen.getByText("Most entries in a contest won")).not.toHaveClass("truncate");
+    const value = screen.getByTestId("record-value");
+    expect(value).toHaveClass("block", "break-words", "font-semibold");
+    expect(screen.getByRole("listitem")).toContainElement(row);
   });
 });
 

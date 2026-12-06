@@ -25,7 +25,8 @@ import { participantLeagueId } from '../../support/participant-league';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { oneEventSlotId } from '../../support/test-slots';
+import { linkTestSlot, oneEventSlotId } from '../../support/test-slots';
+import { syncLeagueTo } from '../../support/league-sync';
 import { expectDefined } from '../../support/expect-defined';
 import { createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
 import { seasonTeamIdOf } from '../../support/season-team';
@@ -596,25 +597,72 @@ describe('SportEvent core repositories', () => {
     await expect(events.findByIds([])).resolves.toEqual([]);
   });
 
-  it('summarizes each provider\'s scheduled and in-progress events and its latest change, with zeros for a provider with none', async () => {
-    // Each event the provider has an id for is its event (#2004); one with none is no provider's.
-    const mapped = async (tag: string, status: string) => {
-      const event = await createEvent(tag, { status });
-      await mapEventToProvider(getPrisma(), event.id, { providerId: 'balldontlie', externalId: `catalog-${tag}-${event.id}` });
-      return event;
-    };
-    const live = await mapped('live', 'IN_PROGRESS');
-    await mapped('scheduled', 'SCHEDULED');
-    await mapped('done', 'COMPLETED');
-    await createEvent('elsewhere', { status: 'SCHEDULED' });
+  it('summarizes each provider\'s scheduled and in-progress events of the leagues it syncs and their latest change, counting slate events with no event mapping, with zeros for a provider with none', async () => {
+    // A provider's events are those it syncs (#2338): a game league's events are found by their
+    // Season slots and have no event mapping, a golf event may have one; neither a test event nor
+    // an event of a league synced by no provider counts.
+    const sport = await golfSport();
+    const synced = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Synced summary ${randomUUID()}`, championshipYear: 2026 });
+    await syncLeagueTo(getPrisma(), synced.id, 'pga');
+    const unsynced = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Unsynced summary ${randomUUID()}`, championshipYear: 2026 });
+    const live = await createEvent('live', { status: 'IN_PROGRESS', ...(await inSeason(synced.id, 2026)) });
+    const mapped = await createEvent('scheduled', { status: 'SCHEDULED', ...(await inSeason(synced.id, 2026)) });
+    await mapEventToProvider(getPrisma(), mapped.id, { providerId: 'balldontlie', externalId: `catalog-scheduled-${mapped.id}` });
+    await createEvent('done', { status: 'COMPLETED', ...(await inSeason(synced.id, 2026)) });
+    const testEvent = await createEvent('test', { status: 'SCHEDULED', ...(await inSeason(synced.id, 2026)) });
+    await linkTestSlot(getPrisma(), testEvent);
+    await createEvent('elsewhere', { status: 'SCHEDULED', ...(await inSeason(unsynced.id, 2026)) });
     const touched = await getPrisma().sportEvent.update({ where: { id: live.id }, data: { name: 'Catalog live, renamed' } });
 
     const summary = await new PrismaSportEventRepository(getAppPrisma()).summarizeByProviders(['balldontlie', 'contract-provider']);
 
-    expect(summary).toEqual(new Map([
-      ['balldontlie', { activeEventCount: 2, lastChangedAt: touched.updatedAt }],
-      ['contract-provider', { activeEventCount: 0, lastChangedAt: null }],
-    ]));
+    expect(summary.get('contract-provider')).toEqual({ activeEventCount: 0, lastChangedAt: null });
+    // Other suites' synced leagues may hold events too, so count this test's leagues' share.
+    const ownActive = await getPrisma().sportEvent.count({ where: { sportLeagueId: { in: [synced.id, unsynced.id] }, status: { in: ['SCHEDULED', 'IN_PROGRESS'] } } });
+    expect(ownActive).toBe(4);
+    const othersActive = await getPrisma().sportEvent.count({
+      where: {
+        sportLeagueId: { notIn: [synced.id, unsynced.id] },
+        status: { in: ['SCHEDULED', 'IN_PROGRESS'] },
+        sportLeague: { isActive: true, selectedProviderMapping: { is: { providerLeague: { provider: { code: ProviderCode.BALLDONTLIE } } } } },
+        slots: { none: { seasonSlot: { isTestData: true } } },
+      },
+    });
+    expect(summary.get('balldontlie')?.activeEventCount).toBe(othersActive + 2);
+    expect(summary.get('balldontlie')?.lastChangedAt?.getTime()).toBeGreaterThanOrEqual(touched.updatedAt.getTime());
+  });
+
+  it('finds a game notification\'s in-progress events that the provider syncs, a slate event with no event mapping included, but not a test event or an event of a league it does not sync', async () => {
+    // A game league's events are found by their Season slots and carry no event mapping (#2338),
+    // so a game's notification must reach them through the league the provider syncs.
+    const sport = await golfSport();
+    const synced = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Synced notified ${randomUUID()}`, championshipYear: 2026 });
+    await syncLeagueTo(getPrisma(), synced.id, 'pga');
+    const unsynced = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Unsynced notified ${randomUUID()}`, championshipYear: 2026 });
+    const slate = await createEvent('slate', { status: 'IN_PROGRESS', ...(await inSeason(synced.id, 2026)) });
+    const testEvent = await createEvent('test live', { status: 'IN_PROGRESS', ...(await inSeason(synced.id, 2026)) });
+    await linkTestSlot(getPrisma(), testEvent);
+    const elsewhere = await createEvent('unsynced live', { status: 'IN_PROGRESS', ...(await inSeason(unsynced.id, 2026)) });
+    const scheduled = await createEvent('not started', { status: 'SCHEDULED', ...(await inSeason(synced.id, 2026)) });
+    const events = new PrismaSportEventRepository(getAppPrisma());
+
+    await expect(events.findLiveNotifiedEvents({
+      providerId: 'balldontlie',
+      sport: sport.sport,
+      sportEventIds: [slate.id, testEvent.id, elsewhere.id, scheduled.id],
+    })).resolves.toEqual([{ sportEventId: slate.id, sport: sport.sport, providerId: 'balldontlie', externalId: null, inProgress: true }]);
+  });
+
+  it('finds an event\'s own notification by the provider\'s id for it', async () => {
+    const sport = await golfSport();
+    const synced = await insertTestSportLeague(getPrisma(), { sport: sport.sport, name: `Synced own id ${randomUUID()}`, championshipYear: 2026 });
+    await syncLeagueTo(getPrisma(), synced.id, 'pga');
+    const tournament = await createEvent('tournament', { status: 'IN_PROGRESS', ...(await inSeason(synced.id, 2026)) });
+    const externalId = `catalog-tournament-${tournament.id}`;
+    await mapEventToProvider(getPrisma(), tournament.id, { providerId: 'balldontlie', externalId });
+
+    await expect(new PrismaSportEventRepository(getAppPrisma()).findLiveNotifiedEvents({ providerId: 'balldontlie', sport: sport.sport, externalId }))
+      .resolves.toEqual([{ sportEventId: tournament.id, sport: sport.sport, providerId: 'balldontlie', externalId, inProgress: true }]);
   });
 
   it('reads rounds in order, and the event\'s field alone with each row\'s rounds by round number and its own standing', async () => {

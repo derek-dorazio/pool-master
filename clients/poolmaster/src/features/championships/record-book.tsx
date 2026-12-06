@@ -6,7 +6,8 @@ import { useRecordsQuery } from './use-championship-query';
 
 /**
  * The record book on All years (#873): each record somebody holds, with its holders (every one
- * on a tie) and the next best; then the Hall of Lame, unless the league hides it (the server
+ * on a tie) on their own line under the record's name, so a long tie never squeezes it, and the
+ * next best; then the Hall of Lame, unless the league hides it (the server
  * leaves its rows out). Nothing shows until a record is held.
  */
 export function RecordBook({ leagueId }: { leagueId: string }) {
@@ -35,6 +36,7 @@ function RecordList({ records, testId, title }: { records: RecordDto[]; testId: 
           <SectionRow
             facts={record.nextBest ? displayString('page.championships.recordNextBest', { stand: describeRecordStand(record.type, record.nextBest) }) : undefined}
             key={record.type}
+            layout="stacked"
             name={enumLabel('RecordType', record.type)}
             testId={`record-${record.type}`}
             value={describeRecordStand(record.type, record.best)}

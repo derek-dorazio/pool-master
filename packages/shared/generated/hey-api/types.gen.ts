@@ -314,13 +314,13 @@ export type UserPasswordChangeRequest = {
 };
 
 /**
- * Password-reset response.
+ * What came of sending a person a password reset link (#849).
  */
 export type UserResetPasswordResponse = {
     /**
-     * Temporary password to relay to the user. Existing sessions are revoked and the user should change this after signing in.
+     * Whether the reset link was sent to the account's email address, and if not, why: the email settings held it back, the account signs in without a password, or it was sent as many links this hour as it may be.
      */
-    temporaryPassword: string;
+    outcome: 'SENT' | 'EMAIL_SKIPPED' | 'NO_PASSWORD' | 'ACCOUNT_RATE_LIMITED';
 };
 
 /**
@@ -42355,7 +42355,7 @@ export type ResetUserPasswordError = ResetUserPasswordErrors[keyof ResetUserPass
 
 export type ResetUserPasswordResponses = {
     /**
-     * Password-reset response.
+     * What came of sending a person a password reset link (#849).
      */
     200: UserResetPasswordResponse;
 };

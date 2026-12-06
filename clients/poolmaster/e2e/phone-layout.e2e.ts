@@ -117,6 +117,15 @@ test('a commissioner signs up, creates a league and starts a contest on a phone 
     await expectFitsNarrowestPhone(page);
   });
 
+  await test.step('the Championships page fits the phone: its 1st-to-10th finishes grid scrolls sideways inside its box, not the page', async () => {
+    await page.goto(`/league/${leagueCode}/championships`);
+    await expect(page.getByTestId('championship-standings')).toBeVisible();
+    await expectFitsPhone(page);
+    await expectFitsNarrowestPhone(page);
+    await page.goto(`/league/${leagueCode}`);
+    await expect(page.getByTestId('league-home')).toBeVisible();
+  });
+
   await test.step('the Commissioner tools button stays on screen and opens the create-contest page, which fits the phone', async () => {
     await expect(page.getByTestId('league-menu-commissioner-tools')).toBeInViewport();
     await page.getByTestId('league-menu-commissioner-tools').click();

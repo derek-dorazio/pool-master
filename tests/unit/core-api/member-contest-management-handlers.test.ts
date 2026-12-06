@@ -112,8 +112,8 @@ describe('contest management handlers', () => {
     };
   };
   const requests = {
-    getContest: () => stubRequest({ params: { contestId: 'c1' } }),
-    updateContestConfiguration: () => stubRequest({ params: { contestId: 'c1' }, body: { rosterSize: 4 } }),
+    getContest: () => stubRequest({ params: { id: 'league-1', contestId: 'c1' } }),
+    updateContestConfiguration: () => stubRequest({ params: { id: 'league-1', contestId: 'c1' }, body: { rosterSize: 4 } }),
     openContest: () => stubRequest({ params: { id: 'league-1', contestId: 'c1' } }),
     setContestCoverage: () => stubRequest({ params: { id: 'league-1', contestId: 'c1' }, body: { sportEventIds: ['e1'], startingSlotId: 's1' } }),
   };
@@ -126,7 +126,8 @@ describe('contest management handlers', () => {
     for (const name of names) {
       expect((await callHandler(handlers[name], requests[name]())).body).toEqual({ contest });
     }
-    expect(fake.updateContestConfiguration).toHaveBeenCalledWith('c1', { rosterSize: 4 });
+    expect(fake.getContest).toHaveBeenCalledWith('league-1', 'c1');
+    expect(fake.updateContestConfiguration).toHaveBeenCalledWith('league-1', 'c1', { rosterSize: 4 });
     expect(fake.openContest).toHaveBeenCalledWith('league-1', 'c1');
     expect(fake.setContestCoverage).toHaveBeenCalledWith('league-1', 'c1', { sportEventIds: ['e1'], startingSlotId: 's1' });
   });

@@ -557,6 +557,12 @@ export const enUS = {
       INACTIVE: 'Inactive',
       SUSPENDED: 'Suspended',
     },
+    PasswordResetLinkOutcome: {
+      SENT: 'Reset link sent',
+      EMAIL_SKIPPED: 'Held back by the email settings',
+      NO_PASSWORD: 'Signs in without a password',
+      ACCOUNT_RATE_LIMITED: 'Too many links this hour',
+    },
     TimeFormat: {
       '12H': '12-hour',
       '24H': '24-hour',

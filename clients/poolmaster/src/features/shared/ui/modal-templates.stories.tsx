@@ -155,7 +155,7 @@ export const DetailEditWithActions: StoryObj = {
   render: () => (
     <DetailEditModal
       actions={[
-        { id: "reset", name: "Reset password", description: "Makes a temporary password to give them.", control: <Button size="sm" variant="secondary">Reset password</Button> },
+        { id: "reset", name: "Reset password", description: "Emails them a link to set a new password.", control: <Button size="sm" variant="secondary">Reset password</Button> },
         { id: "deactivate", name: "Deactivate", description: "Signs them out and blocks sign-in. Reversible.", control: <Button size="sm" variant="danger">Deactivate</Button> },
       ]}
       facts={[

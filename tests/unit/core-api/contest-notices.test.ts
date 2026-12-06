@@ -919,5 +919,17 @@ describe('ContestNotices', () => {
       expect(outbox.rows).toHaveLength(2);
       expect(outbox.rows[1]?.textBody).toContain('to Thu, Apr 23, 2026');
     });
+
+    it('says nothing of a squares board\'s picks when its event moves, since the board closes at its own game\'s kickoff', async () => {
+      const league = world.addLeague();
+      const masters = world.addSportEvent({ name: 'The Masters', startDate: new Date('2026-04-16T11:40:00.000Z') });
+      world.addContest(league.id, { name: 'Masters Squares', contestType: ContestType.SQUARES, sportEventIds: [masters.id] });
+      const commissioner = member(league.id, 'Casey', { role: LeagueRole.COMMISSIONER });
+
+      await tellChanged(masters, { kind: ContestEventChangeKind.RESCHEDULED, previousStart: STARTS_AT });
+
+      expect(textTo(commissioner.user.id)).toContain('The Masters has moved from Thu, Apr 9, 2026');
+      expect(textTo(commissioner.user.id)).not.toContain('stay open');
+    });
   });
 });

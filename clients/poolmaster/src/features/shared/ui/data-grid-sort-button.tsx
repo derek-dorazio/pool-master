@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/shared/display-strings';
 import type { SortDirection } from "@tanstack/react-table";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import type { ReactNode } from "react";
-import { cn } from "./class-names";
+import { cn, PHONE_TAP_TARGET } from "./class-names";
 
 function sortedWords(direction: SortDirection): string {
   return direction === "asc" ? displayString('page.shared.sortedAscending') : displayString('page.shared.sortedDescending');
@@ -33,6 +33,7 @@ export function DataGridSortButton({
   const Icon = direction === "asc" ? ArrowUp : direction === "desc" ? ArrowDown : ArrowUpDown;
   const look = cn(
     "inline-flex items-center gap-1.5 text-left text-inherit [text-transform:inherit] transition",
+    PHONE_TAP_TARGET,
     tone === "scoreboard" ? "hover:text-on-inverse" : "hover:text-foreground",
   );
   const arrow = (

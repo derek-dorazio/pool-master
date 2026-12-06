@@ -719,6 +719,40 @@ describe('Contest management integration', () => {
       await expect(prisma.contest.count({ where: { leagueId } })).resolves.toBe(contestCount);
     });
 
+    it('answers 404 CONTEST_NOT_FOUND when a commissioner of another league reads or changes this league\'s contest through their own league\'s path, and the contest stays unchanged', async () => {
+      const draftId = await createDraft('Other League Cannot Touch');
+      const before = await getPrisma().contestConfiguration.findFirstOrThrow({ where: { contestId: draftId } });
+      const outsider = await createTestUser({ displayName: 'Other League Commissioner' });
+      const otherLeagueRes = await getApp().inject({
+        method: 'POST',
+        url: API_ROUTES.leagues.create,
+        headers: outsider.headers,
+        payload: buildCreateLeaguePayload('Other Contest Management League'),
+      });
+      expect(otherLeagueRes.statusCode).toBe(201);
+      const otherLeagueId = otherLeagueRes.json<LeagueContextResponse>().league.id;
+
+      const readRes = await getApp().inject({
+        method: 'GET',
+        url: API_ROUTES.contestManagement.detail(otherLeagueId, draftId),
+        headers: outsider.headers,
+      });
+      expect(readRes.statusCode).toBe(404);
+      expect(readRes.json<ErrorEnvelope>().error.code).toBe('CONTEST_NOT_FOUND');
+
+      const updateRes = await getApp().inject({
+        method: 'PUT',
+        url: API_ROUTES.contestManagement.configuration(otherLeagueId, draftId),
+        headers: outsider.headers,
+        payload: { maxEntriesPerSquad: 7, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 },
+      });
+      expect(updateRes.statusCode).toBe(404);
+      expect(updateRes.json<ErrorEnvelope>().error.code).toBe('CONTEST_NOT_FOUND');
+      const after = await getPrisma().contestConfiguration.findFirstOrThrow({ where: { contestId: draftId } });
+      expect(after.maxEntriesPerSquad).toBe(before.maxEntriesPerSquad);
+      expect(after.updatedAt).toEqual(before.updatedAt);
+    });
+
     it('refuses opening a draft whose event start time has passed with 409 CONTEST_EVENT_ALREADY_STARTED, and it stays a draft', async () => {
       const draftId = await createDraft('Too Late Draft');
       const prisma = getPrisma();
