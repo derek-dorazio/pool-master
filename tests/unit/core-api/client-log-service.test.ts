@@ -84,6 +84,50 @@ describe('client log service', () => {
     );
   });
 
+  it('keeps the token\'s user, session and client source when an entry\'s free-form data names its own', () => {
+    const logger = fakeLogger();
+    const service = new ClientLogService({ logger: logger });
+
+    service.ingestBatch({
+      ip: '127.0.0.1',
+      requestLogger: logger,
+      sessionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+      userId: null,
+      batch: {
+        schemaVersion: 1,
+        clientTraceId: 'trace-forged-data',
+        webappVersion: '1.2.3',
+        userAgent: 'vitest',
+        entries: [
+          {
+            level: 'warn',
+            action: 'forged.data',
+            ts: '2026-04-22T16:00:00.000Z',
+            data: {
+              page: 'my-leagues',
+              clientUserId: 'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
+              clientSessionId: 'ffffffff-ffff-4fff-8fff-ffffffffffff',
+              source: 'server',
+            },
+          },
+        ],
+      },
+    });
+
+    expect(logger.warn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        action: 'forged.data',
+        data: expect.objectContaining({
+          page: 'my-leagues',
+          source: 'client',
+          clientSessionId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+          clientUserId: null,
+        }),
+      }),
+      'Client log entry',
+    );
+  });
+
   it('rejects oversized batches', () => {
     const logger = fakeLogger();
     const service = new ClientLogService({
