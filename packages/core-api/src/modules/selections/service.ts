@@ -38,7 +38,6 @@ import {
   contestEntrySlotTiebreaker,
   entryOnlySlotOf,
   eventOfCoveredSlot,
-  isSportEventStatusStarted,
   contestRoundCoverage,
   isPredictionContestType,
   type BudgetContestRules,
@@ -76,7 +75,7 @@ import {
   type LockedEntryPick,
 } from '../contest-entry-picks';
 import type { ContestService, EntrySubmittedReceiptInput } from '../contests/service';
-import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow } from '../contests/entry-window';
+import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow, contestWindowReadsGames } from '../contests/entry-window';
 import type { SportEventTierGroup, SportEventTierService, TierSetChoice } from '../events/sport-event-tier-service';
 import { selectionErrors, type SelectionError } from './selection-errors';
 import {
@@ -795,10 +794,8 @@ export class SelectionService {
     }
 
     const sportEventId = sportEvent.id;
-    // The window reads the event's games only where it runs on them: a squares contest's Game, or a
-    // test slot once its event is under way (`cutoffTiming`). A synced slot's window is the slot's own.
-    const windowReadsGames = contest.contestType === ContestType.SQUARES || (isSportEventStatusStarted(sportEvent.status)
-      && contest.coveredSlots.some((slot) => slot.sportEventId === sportEventId && slot.isTestData));
+    // The window reads the event's games only where it runs on them (`contestWindowReadsGames`).
+    const windowReadsGames = contestWindowReadsGames(contest, sportEvent);
     const [configuration, entries, field, matches] = await Promise.all([
       this.deps.configurations.findByContest(contestId),
       this.deps.entries.findByContest(contestId),

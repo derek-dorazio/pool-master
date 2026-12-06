@@ -1,5 +1,6 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { ContestStatus, ContestType, formatContestTypeName } from '@poolmaster/shared/domain';
+import { contestBoardOf } from '@/features/contests/contest-board';
+import { ContestStatus, formatContestTypeName } from '@poolmaster/shared/domain';
 import type { ContestDto } from '@/lib/api';
 import { describeContestNextStep } from '@/features/contests/my-contest-entry';
 import { StartEntryButton } from '@/features/contests/start-entry-button';
@@ -100,26 +101,21 @@ const HERO_COLUMNS: Record<number, string> = {
  * contest has is asked, and a squares grid, which ranks no entries, has none.
  */
 function useHeroStandings(contest: ContestDto, mySquadId: string | null): { standings: TopStandings | null; isError: boolean; refetch: () => unknown } | null {
-  const { contestType } = contest;
-  /** The contest types ranking lineups on the contest leaderboard; the rest have a board of their own. */
-  const lineupBoard = [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.CLUTCH_CARD] as ContestType[];
-  const rosterQuery = useContestLeaderboardQuery(contest.id, contest.status, { enabled: lineupBoard.includes(contestType) });
-  const bracketQuery = useBracketLeaderboardQuery(contest.id, contest.status, { enabled: contestType === ContestType.BRACKET });
-  const pickEmQuery = usePickEmLeaderboardQuery(contest.id, contest.status, { enabled: contestType === ContestType.PICK_EM });
-  const survivorQuery = useSurvivorLeaderboardQuery(contest.id, contest.status, { enabled: contestType === ContestType.SURVIVOR });
-  switch (contestType) {
-    case ContestType.BRACKET:
+  const board = contestBoardOf(contest.contestType);
+  const rosterQuery = useContestLeaderboardQuery(contest.id, contest.status, { enabled: board === 'lineup' });
+  const bracketQuery = useBracketLeaderboardQuery(contest.id, contest.status, { enabled: board === 'bracket' });
+  const pickEmQuery = usePickEmLeaderboardQuery(contest.id, contest.status, { enabled: board === 'pickEm' });
+  const survivorQuery = useSurvivorLeaderboardQuery(contest.id, contest.status, { enabled: board === 'survivor' });
+  switch (board) {
+    case 'bracket':
       return { standings: bracketQuery.data ? buildBracketTopStandings(bracketQuery.data, mySquadId) : null, isError: bracketQuery.isError, refetch: bracketQuery.refetch };
-    case ContestType.PICK_EM:
+    case 'pickEm':
       return { standings: pickEmQuery.data ? buildPickEmTopStandings(pickEmQuery.data, mySquadId) : null, isError: pickEmQuery.isError, refetch: pickEmQuery.refetch };
-    case ContestType.SURVIVOR:
+    case 'survivor':
       return { standings: survivorQuery.data ? buildSurvivorTopStandings(survivorQuery.data, mySquadId) : null, isError: survivorQuery.isError, refetch: survivorQuery.refetch };
-    case ContestType.SQUARES:
+    case 'squares':
       return null;
-    case ContestType.TIERED:
-    case ContestType.BUDGET_PICK:
-    case ContestType.RANDOM_DRAW:
-    case ContestType.CLUTCH_CARD:
+    case 'lineup':
       return { standings: rosterQuery.data ? buildTopStandings(rosterQuery.data, mySquadId) : null, isError: rosterQuery.isError, refetch: rosterQuery.refetch };
   }
 }
