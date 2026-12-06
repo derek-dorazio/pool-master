@@ -52,6 +52,7 @@ import {
   type PickEmContestRules,
   type PredictionContestType,
   type SportEvent,
+  type SquadMembership,
   type SportEventRoundMatch,
   type SportEventParticipant,
   survivorLivesOf,
@@ -433,6 +434,8 @@ interface WeekContext extends WeekSetup {
   entrySlotId: string;
   configuration: ContestConfiguration | null;
   entry: ContestEntry & { squadName: string };
+  /** The active memberships of the entry's squad: whose entry it is, and who gets its receipt (#2600). */
+  squadMemberships: SquadMembership[];
   /** The games of the week's own slots, cancelled and moved ones included (18.A0): only picks on them are the week's. */
   weekMatchIds: ReadonlySet<string>;
   /** The entry's picks on the week's games that stand. */
@@ -688,7 +691,7 @@ export class PredictionService {
     );
     followUps.queued();
     // The receipt is sent from the week already loaded, not read again (#1201).
-    await this.deps.receipts?.gamePicksSubmitted(view, { contest: submitted.contest, entry: submitted.entry, sportEvent: submitted.sportEvent });
+    await this.deps.receipts?.gamePicksSubmitted(view, { contest: submitted.contest, entry: submitted.entry, sportEvent: submitted.sportEvent, squadMemberships: submitted.squadMemberships });
     return view;
   }
 
@@ -1040,6 +1043,7 @@ export class PredictionService {
       ...standingAndVoided(predictions.filter((prediction) => weekMatchIds.has(prediction.sportEventRoundMatchId))),
       season: loaded?.season ?? null,
       seasonFrame: loaded?.frame ?? null,
+      squadMemberships: memberships,
       ownEntry: actorUserId !== undefined && memberships.some((membership) => membership.userId === actorUserId),
       now,
     };

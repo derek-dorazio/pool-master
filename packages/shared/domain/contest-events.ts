@@ -117,6 +117,14 @@ export function contestEntrySlotTiebreaker(
   return entry.slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.tiebreakerValue ?? null;
 }
 
+/** When the entry submitted one covered slot of its contest (#2600); null while it is not submitted. */
+export function contestEntrySlotSubmittedAt(
+  entry: Pick<ContestEntry, 'slots'>,
+  contestSeasonSlotId: string | null,
+): Date | null {
+  return entry.slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.submittedAt ?? null;
+}
+
 /** Whether the entry has submitted at least one slot: what makes it count as an entry (#481). */
 export function hasSubmittedAnySlot(entry: Pick<ContestEntry, 'slots'>): boolean {
   return entry.slots.some((slot) => slot.status === ContestEntryStatus.SUBMITTED);

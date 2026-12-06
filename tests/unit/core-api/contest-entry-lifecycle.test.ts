@@ -26,6 +26,7 @@ import type { MailDeliveryProvider } from '../../../packages/core-api/src/module
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { expectDefined } from '../../support/expect-defined';
+import { entrySlotOfEventInFixture } from '../../support/contest-rows';
 
 function setup(options: { mailDelivery?: MailDeliveryProvider } = {}) {
   const world = new InMemoryContestWorld();
@@ -363,14 +364,18 @@ describe('ContestService entries — confirmation email', () => {
   /** What the selection room hands the receipt once the entry is submitted in the contest's event (#1196). */
   async function receiptFor(world: InMemoryContestWorld, contest: Contest, entryId: string): Promise<EntrySubmittedReceiptInput> {
     const squadId = expectDefined(world.entries.get(entryId), 'entry').squadId;
+    const sportEventId = contest.sportEventIds[0] ?? '';
+    const contestSeasonSlotId = expectDefined(entrySlotOfEventInFixture(contest, sportEventId), 'entry slot');
+    world.setEntrySlotStatus(entryId, contestSeasonSlotId, ContestEntryStatus.SUBMITTED, new Date());
     return {
       contest,
-      sportEvent: expectDefined(world.sportEvents.get(contest.sportEventIds[0] ?? ''), 'sport event'),
+      sportEvent: expectDefined(world.sportEvents.get(sportEventId), 'sport event'),
+      contestSeasonSlotId,
       configuration: [...world.configurations.values()].find((configuration) => configuration.contestId === contest.id) ?? null,
       salaryCap: null,
       valuations: [],
       squadMemberships: await world.squadMembershipRepo().findBySquads([squadId]),
-      entryIds: [entryId],
+      entries: [expectDefined(await world.entryRepo().findByIdWithSquad(entryId), 'entry')],
       picks: await world.pickRepo().findByEntriesWithParticipant([entryId], { sportEventId: contest.sportEventIds[0] ?? '' }),
     };
   }

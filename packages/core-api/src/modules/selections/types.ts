@@ -9,13 +9,13 @@ import type {
   RosterContestType,
   ContestConfiguration,
   ContestTiebreaker,
-  ContestEntry,
   ContestEntryStatus,
   SelectionStatus,
   ContestType,
   SportEvent,
   SquadMembership,
 } from '@poolmaster/shared/domain';
+import type { ContestEntryWithSquad } from '@poolmaster/shared/db';
 import type { ParticipantValuationView } from '../events/sport-event-tier-service';
 
 /**
@@ -75,7 +75,8 @@ export interface SelectionContext {
    * contest reads it.
    */
   salaryCap: number | null;
-  entries: ContestEntry[];
+  /** The contest's entries, each with its squad's name, as a receipt names it (#2600). */
+  entries: ContestEntryWithSquad[];
   squadMemberships: SquadMembership[];
   /** The event's effective tiers and prices per field row, as the entry receipt lists them. */
   valuations: ParticipantValuationView[];

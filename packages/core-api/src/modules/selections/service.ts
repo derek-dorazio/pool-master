@@ -180,7 +180,7 @@ export interface PickChangeInput {
 interface PickChange {
   context: SelectionContext;
   engine: SelectionEngine;
-  entry: ContestEntry;
+  entry: SelectionContext['entries'][number];
   rosterSize: number;
   selectionParticipant: SelectionParticipant;
 }
@@ -1154,15 +1154,18 @@ function receiptInput(
   entryIds: readonly string[],
   picks: readonly ContestEntryPickWithParticipant[],
 ): EntrySubmittedReceiptInput {
+  const sent = new Set(entryIds);
   return {
     picks,
     contest: context.contest,
     sportEvent: context.sportEvent,
+    contestSeasonSlotId: context.entrySlotId,
     configuration: context.configuration,
     salaryCap: context.salaryCap,
     valuations: context.valuations,
     squadMemberships: context.squadMemberships,
-    entryIds,
+    // The entries as the room holds them, the submit's own slot write included (#2600).
+    entries: context.entries.filter((entry) => sent.has(entry.id)),
   };
 }
 
@@ -1186,7 +1189,7 @@ function withDraw(context: SelectionContext, drawnAt: Date, now: Date): Selectio
 }
 
 /** The entry with its status on one slot row as a locked change left it. */
-function withSlotStatus(entry: ContestEntry, contestSeasonSlotId: string, result: EntryChangeResult): ContestEntry {
+function withSlotStatus<Entry extends ContestEntry>(entry: Entry, contestSeasonSlotId: string, result: EntryChangeResult): Entry {
   const current = entry.slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId);
   const changed = { ...current, contestSeasonSlotId, status: result.status, submittedAt: result.submittedAt ?? undefined };
   return {
@@ -1198,7 +1201,7 @@ function withSlotStatus(entry: ContestEntry, contestSeasonSlotId: string, result
 }
 
 /** The context with one entry replaced by its freshly written row. */
-function withEntry(context: SelectionContext, updated: ContestEntry): SelectionContext {
+function withEntry(context: SelectionContext, updated: SelectionContext['entries'][number]): SelectionContext {
   return {
     ...context,
     entries: context.entries.map((entry) => (entry.id === updated.id ? updated : entry)),

@@ -472,7 +472,9 @@ invitation, whose link the squad's owners panel still shows.
 Contest entry confirmation emails ("Entry submitted") are receipts, queued when a member
 submits an entry (#481), not when its picks or tiebreaker are saved. They go to every active
 owner of the entry's squad, and say until when the picks can still change (#845). A repeat
-submit of an already submitted entry sends nothing. Each entry type has its own receipt (#867):
+submit of an already submitted entry sends nothing. A receipt is one submission's: its time is
+the submitted slot's own submit time (a sweepstakes entry's, its draw's), taken from the entry
+the submit already holds, so the receipt reads no entry again (#2600). Each entry type has its own receipt (#867):
 a roster lists its picks by tier, with the salary spent against the cap in a budget contest and
 the to-par tiebreaker in golf; a pick'em week lists each game's pick, with its spread against
 the spread and its value in a confidence pool, and the tiebreaker as the total score of its

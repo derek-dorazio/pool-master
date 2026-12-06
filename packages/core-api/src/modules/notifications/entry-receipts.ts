@@ -33,6 +33,7 @@ import {
   type SportEventRoundMatch,
   type SportLeague,
   sportVocabulary,
+  type SquadMembership,
   type User,
   matchSpread,
   sideOfParticipant,
@@ -73,11 +74,13 @@ export interface EntryReceiptDeps {
   logger?: FastifyBaseLogger;
 }
 
-/** The submitted week as PredictionService already holds it: the contest, the entry and the event. */
+/** The submitted week as PredictionService already holds it: the contest, the entry, the event and the entry's owners. */
 export interface SubmittedWeek {
   contest: Contest;
   entry: ContestEntryWithSquad;
   sportEvent: SportEvent;
+  /** The active memberships of the entry's squad, as the submit read them: not read again (#2600). */
+  squadMemberships: readonly SquadMembership[];
 }
 
 /** The seam PredictionService calls once an entry's picks for an event are submitted. */
@@ -127,8 +130,8 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
     }
   }
 
-  private async sendGamePicksReceipt(view: GamePicksView, { contest, entry, sportEvent }: SubmittedWeek): Promise<void> {
-    const setting = await this.loadSetting(contest, sportEvent, [entry]);
+  private async sendGamePicksReceipt(view: GamePicksView, { contest, entry, sportEvent, squadMemberships }: SubmittedWeek): Promise<void> {
+    const setting = await this.loadSetting(contest, sportEvent, squadMemberships);
     if (!setting || view.submittedAt === null) {
       this.deps.logger?.warn({
         action: 'email.entryReceipt.skipped',
@@ -158,7 +161,9 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
     try {
       const holding = new Set(board.boxes.map((box) => box.contestEntryId));
       const holders = entries.filter((entry) => holding.has(entry.id));
-      const setting = await this.loadSetting(contest, sportEvent, holders);
+      const squadIds = [...new Set(holders.map((entry) => entry.squadId))];
+      const memberships = squadIds.length === 0 ? [] : await this.deps.squadMemberships.findBySquads(squadIds);
+      const setting = await this.loadSetting(contest, sportEvent, memberships);
       if (!setting || digits === null) {
         this.deps.logger?.warn({ action: 'email.entryReceipt.skipped', data: { contestId: contest.id } }, 'Skipped squares receipts because the league or the draw is gone');
         return;
@@ -193,15 +198,14 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
   }
 
   /**
-   * The league, the sport league and every given entry's squad's active owners, each read once
-   * however many entries there are (#1201). Null when the league is gone.
+   * The league, the sport league and the active owners of the given memberships' squads, each
+   * read once however many entries there are (#1201). The memberships come from the caller, which
+   * read them already or reads them alongside (#2600). Null when the league is gone.
    */
-  private async loadSetting(contest: Contest, sportEvent: SportEvent, entries: readonly ContestEntryWithSquad[]): Promise<ReceiptSetting | null> {
-    const squadIds = [...new Set(entries.map((entry) => entry.squadId))];
-    const [league, sportLeague, memberships] = await Promise.all([
+  private async loadSetting(contest: Contest, sportEvent: SportEvent, memberships: readonly SquadMembership[]): Promise<ReceiptSetting | null> {
+    const [league, sportLeague] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
-      squadIds.length === 0 ? Promise.resolve([]) : this.deps.squadMemberships.findBySquads(squadIds),
     ]);
     if (!league) return null;
     const userIds = [...new Set(memberships.map((membership) => membership.userId))];

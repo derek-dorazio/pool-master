@@ -664,7 +664,7 @@ export class InMemoryContestWorld {
         return entry ? this.withSquad(entry) : null;
       },
       findByContest: async (contestId) =>
-        [...this.entries.values()].filter((entry) => entry.contestId === contestId),
+        [...this.entries.values()].filter((entry) => entry.contestId === contestId).map((entry) => this.withSquad(entry)),
       findByContestWithSquad: async (contestId, options) =>
         [...this.entries.values()]
           .filter((entry) =>

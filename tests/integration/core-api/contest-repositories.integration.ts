@@ -1362,6 +1362,20 @@ describe('ContestEntryRepository', () => {
     expect(updated.slots).toEqual([expect.objectContaining({ tiebreakerValue: 270 })]);
   });
 
+  it('reads a contest\'s entries in creation order, each with its squad\'s name', async () => {
+    const { league, squads, event } = await createLeagueAndEvent();
+    const contest = await createContest(league.id, event.id, 'Entry Squad Names');
+    const first = await createEntry(contest.id, squads[1].id, 1, 'First');
+    const second = await createEntry(contest.id, squads[0].id, 1, 'Second');
+
+    const entries = await repos().entries.findByContest(contest.id);
+
+    expect(entries.map((entry) => [entry.id, entry.squadName])).toEqual([
+      [first.id, squads[1].name],
+      [second.id, squads[0].name],
+    ]);
+  });
+
   it('deletes one entry of an undrawn contest and leaves the contest\'s other entries', async () => {
     const { league, squads, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Entry Delete');
