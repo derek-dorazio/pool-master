@@ -10,8 +10,23 @@ describe('feedPeriodScores', () => {
     expect(feedPeriodScores({ state: ProviderGameState.FINAL, regular: [{ home: null, away: null }], overtime: [] })).toEqual({});
   });
 
-  it('takes a period only once both teams\' points in it are sent', () => {
-    expect(feedPeriodScores({ state: ProviderGameState.FINAL, regular: [{ home: 30, away: 28 }, { home: 12, away: undefined }], overtime: [] }).periodScores)
+  it('reads a final game\'s period of play with a side the feed sends no points for as 0 for that side, every period of play being played', () => {
+    expect(feedPeriodScores({ state: ProviderGameState.FINAL, regular: [{ home: 30, away: null }, { home: null, away: null }, { home: 12, away: undefined }], overtime: [] }).periodScores)
+      .toEqual([
+        { kind: 'REGULAR', periodNumber: 1, home: 30, away: 0 },
+        { kind: 'REGULAR', periodNumber: 2, home: 0, away: 0 },
+        { kind: 'REGULAR', periodNumber: 3, home: 12, away: 0 },
+      ]);
+  });
+
+  it('takes a final game\'s overtime only where the feed sends a side\'s points in it, reading the other side as 0, and never makes up an overtime the feed says nothing of', () => {
+    expect(feedPeriodScores({ state: ProviderGameState.FINAL, regular: halves, overtime: [{ home: 3, away: null }] }).periodScores?.at(-1))
+      .toEqual({ kind: 'OVERTIME', periodNumber: 1, home: 3, away: 0 });
+    expect(feedPeriodScores({ state: ProviderGameState.FINAL, regular: halves, overtime: [{ home: null, away: undefined }] }).periodScores).toHaveLength(2);
+  });
+
+  it('takes no period of a game in play that has a side with no points sent, since only a final game says a missing side scored nothing', () => {
+    expect(feedPeriodScores({ state: ProviderGameState.IN_PROGRESS, currentPeriod: 3, regular: [{ home: 30, away: 28 }, { home: 12, away: null }], overtime: [] }).periodScores)
       .toEqual([{ kind: 'REGULAR', periodNumber: 1, home: 30, away: 28 }]);
   });
 
