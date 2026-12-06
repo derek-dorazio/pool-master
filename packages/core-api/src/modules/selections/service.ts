@@ -63,6 +63,7 @@ import type {
   SportEventParticipantRepository,
   ParticipantRepository,
   SportEventRepository,
+  SportEventRoundMatchRepository,
   SquadMembershipRepository,
 } from '@poolmaster/shared/db';
 import {
@@ -74,7 +75,7 @@ import {
   type LockedEntryPick,
 } from '../contest-entry-picks';
 import type { ContestService, EntrySubmittedReceiptInput } from '../contests/service';
-import { areEventPicksOpen, areEventPicksRevealed } from '../contests/entry-window';
+import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow, contestWindowReadsGames } from '../contests/entry-window';
 import type { SportEventTierGroup, SportEventTierService, TierSetChoice } from '../events/sport-event-tier-service';
 import { selectionErrors, type SelectionError } from './selection-errors';
 import {
@@ -138,6 +139,8 @@ export interface SelectionServiceDeps {
   entryReceipts?: Pick<ContestService, 'sendEntrySubmittedEmails'>;
   /** Read for the contest's events' start times, the cutoff for each event's pick changes. */
   sportEvents: Pick<SportEventRepository, 'findByIds'>;
+  /** An event's games: a test slot's pick window runs on them once its event is under way (#2615). */
+  matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   now?: () => Date;
   /** The seed a random draw shuffles by (#601); a fresh random one per draw unless given. */
   drawSeed?: () => string;
@@ -791,12 +794,18 @@ export class SelectionService {
     }
 
     const sportEventId = sportEvent.id;
-    const [configuration, entries, field] = await Promise.all([
+    // The window reads the event's games only where it runs on them (`contestWindowReadsGames`).
+    const windowReadsGames = contestWindowReadsGames(contest, sportEvent);
+    const [configuration, entries, field, matches] = await Promise.all([
       this.deps.configurations.findByContest(contestId),
       this.deps.entries.findByContest(contestId),
       // A contest picking players picks from the event's player rows, which the field leaves out (#2030).
       tierSetKindOf(contest.contestType) === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEventId) : this.deps.field.findBySportEvent(sportEventId),
+      windowReadsGames ? this.deps.matches.findBySportEvent(sportEventId) : Promise.resolve([]),
     ]);
+    // The contest's own window on the event (#2615): its covered slots', not the event's start, so
+    // a play-in under way does not lock a contest on the rounds after it.
+    const pickWindow = contestEventWindow(contest, configuration?.rules, sportEvent, matches);
 
     const squadIds = Array.from(new Set(entries.map((entry) => entry.squadId)));
     const [squadMemberships, { selectionParticipants, tierGroups, valuations, salaryCap }] = await Promise.all([
@@ -816,9 +825,10 @@ export class SelectionService {
       squadMemberships,
       valuations,
       tiers: selectionTiersOf(configuration, tierGroups),
+      pickWindow,
       // One rule for every pick change: see contests/entry-window.
-      acceptsPicks: areEventPicksOpen(contest, sportEvent, now),
-      picksRevealed: areEventPicksRevealed(contest, sportEvent, now),
+      acceptsPicks: areEventPicksOpen(contest, pickWindow, now),
+      picksRevealed: areEventPicksRevealed(contest, pickWindow, now),
       selectionParticipants,
     };
   }
@@ -1183,8 +1193,8 @@ function withDraw(context: SelectionContext, drawnAt: Date, now: Date): Selectio
       ...entry,
       slots: entry.slots.map((slot) => ({ ...slot, status: ContestEntryStatus.SUBMITTED, submittedAt: drawnAt })),
     })),
-    acceptsPicks: areEventPicksOpen(contest, context.sportEvent, now),
-    picksRevealed: areEventPicksRevealed(contest, context.sportEvent, now),
+    acceptsPicks: areEventPicksOpen(contest, context.pickWindow, now),
+    picksRevealed: areEventPicksRevealed(contest, context.pickWindow, now),
   };
 }
 

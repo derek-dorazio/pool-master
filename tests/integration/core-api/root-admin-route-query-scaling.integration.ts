@@ -919,7 +919,7 @@ describe('fixed-length root admin lists cost the same statements every time', ()
     });
   });
 
-  it('GET the providers: one row per registered provider, with their events counted and dated in one grouped query each, their synced sport leagues read in one more with the provider each syncs from (its selected mapping one read, the provider league and provider from the rows the task holds, #1997, #2063), and their rate-limited jobs counted in one grouped query, with their events read once for all of them, and their sync runs of the last hour counted in one grouped query for their health (#1999, no live provider call), without the rest of each row', async () => {
+  it('GET the providers: one row per registered provider, with the events of the leagues each syncs counted in one query and dated in one more (#2614), their synced sport leagues read in one more with the provider each syncs from (its selected mapping one read, the provider league and provider from the rows the task holds, #1997, #2063), and their rate-limited jobs counted in one grouped query, with their events read once for all of them, and their sync runs of the last hour counted in one grouped query for their health (#1999, no live provider call), without the rest of each row', async () => {
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     await seedRateLimitedJobs();
     await expectFixedQueries({
@@ -933,8 +933,8 @@ describe('fixed-length root admin lists cost the same statements every time', ()
       },
       // The events' links read each event's provider ids, Season, league and its sync provider's
       // mapping: one read each for all of them (#2004); the provider league and provider come from
-      // the rows the task holds (#2063).
-      statements: 12,
+      // the rows the task holds (#2063). Its events are counted through the leagues it syncs, with no read of its row (#2614).
+      statements: 11,
     });
   });
 });

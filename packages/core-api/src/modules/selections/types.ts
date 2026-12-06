@@ -17,6 +17,7 @@ import type {
 } from '@poolmaster/shared/domain';
 import type { ContestEntryWithSquad } from '@poolmaster/shared/db';
 import type { ParticipantValuationView } from '../events/sport-event-tier-service';
+import type { EventTiming } from '../contests/entry-window';
 
 /**
  * A tier as the selection room uses it: the event owns tiers now (plans/124 §4.6/§4.6b), and
@@ -83,10 +84,15 @@ export interface SelectionContext {
   selectionParticipants: SelectionParticipant[];
   tiers: SelectionTierConfig[];
   /**
+   * The contest's window on the event (`contestEventWindow`, #2615): the timing of the slots it
+   * covers there, which every pick check below reads instead of the event's own start.
+   */
+  pickWindow: EventTiming;
+  /**
    * Whether the event takes pick changes now: the contest is OPEN (or ACTIVE, with this event
-   * still to start) and the event has not reached its start time. The start time counts even
-   * while the contest still says OPEN, because the status follows the event's own move to
-   * IN_PROGRESS, which can lag the start or, with auto-lifecycle off, not come at all.
+   * still to start) and its window on the event has not reached its start time. The start time
+   * counts even while the contest still says OPEN, because the status follows the slot's own move
+   * to IN_PROGRESS, which can lag the start or, with auto-lifecycle off, not come at all.
    */
   acceptsPicks: boolean;
   /** Whether the event's picks are visible to the whole league (contests/entry-window). */
