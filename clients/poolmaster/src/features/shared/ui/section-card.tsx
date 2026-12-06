@@ -217,8 +217,11 @@ export function SectionRow({
    * left, the current value and any action at the right, on one line even on a phone.
    * `action` is one action of a danger zone: its name and what it does, never truncated, with
    * its button beside them, or under them on a phone. Not clickable itself, so it has no hover.
+   * `stacked` is a row whose figure can run long, such as a record and every holder of it: the
+   * whole name, then the figure on its own wrapping line, then the facts, so a long figure never
+   * squeezes the name. Not clickable itself.
    */
-  layout?: "action" | "row" | "setting";
+  layout?: "action" | "row" | "setting" | "stacked";
   name: ReactNode;
   /** A marker beside the name, such as You or Inactive. */
   nameAddon?: ReactNode;
@@ -255,6 +258,17 @@ export function SectionRow({
             {facts ? <Text as="div" className="mt-0.5" variant="meta">{facts}</Text> : null}
           </div>
           {aside ? <div className="flex-none self-start sm:self-center">{aside}</div> : null}
+        </div>
+      </li>
+    );
+  }
+  if (layout === "stacked") {
+    return (
+      <li className="even:bg-row-alt">
+        <div className="min-w-0 px-4 py-3" data-testid={testId}>
+          <Text as="div" size="base" variant="strong" weight="semibold">{name}</Text>
+          {value !== undefined && value !== null ? <Text as="div" className="block break-words tabular-nums" data-testid={valueTestId} variant="strong" weight="semibold">{value}</Text> : null}
+          {facts ? <Text as="div" className="mt-0.5" variant="meta">{facts}</Text> : null}
         </div>
       </li>
     );

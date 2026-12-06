@@ -541,7 +541,9 @@ function DataGridBody<TData>({
           </div>
         ) : null}
         {views?.status ? views.status : (
-        <div className="overflow-x-auto">
+        // `relative` makes the scroller the containing block of the sort buttons' screen-reader
+        // text (absolutely placed): without it that text escapes the scroller and widens the page.
+        <div className="relative overflow-x-auto">
           <table
             className="min-w-full border-collapse text-left text-sm"
             data-testid={tableTestId}
