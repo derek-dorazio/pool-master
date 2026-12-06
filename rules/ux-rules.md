@@ -143,7 +143,10 @@ Use those conventions as the starting point, but bias toward a consumer app:
   scrolls inside its own box rather than widening the page. Shared pieces carry
   the phone sizing, so a feature rarely needs its own: form fields are 16px on
   phones (iOS Safari zooms in on anything smaller), cards and the page shell
-  use less padding below `sm`, and dialogs size to `dvh`, not `vh`.
+  use less padding below `sm`, and dialogs size to `dvh`, not `vh`. Text
+  links (the `link` button, breadcrumbs, section footer links, the footer,
+  sortable column headers) are 44px tall below `sm` and checkboxes 24px; a text
+  link a feature draws itself takes `PHONE_TAP_TARGET` (#930).
   `phone-layout.e2e.ts` checks the main commissioner path at 390px, and the
   league home and Create contest at 320px.
 

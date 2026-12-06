@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/shared/display-strings';
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { Button } from "./button";
-import { cn } from "./class-names";
+import { cn, PHONE_TAP_TARGET } from "./class-names";
 import { Heading } from "./heading";
 import { HelpTip } from "./help-tip";
 import { Text } from "./text";
@@ -369,7 +369,7 @@ export function SectionFooterLink({ label, testId, to }: { label: string; testId
   return (
     <div className="flex justify-end border-t border-border px-4 py-2.5">
       <Link
-        className="inline-flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-button text-label hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className={cn("inline-flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-button text-label hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", PHONE_TAP_TARGET)}
         data-testid={testId}
         to={to}
       >

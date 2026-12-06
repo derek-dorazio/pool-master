@@ -44,6 +44,14 @@ describe("pool-master-3lo.1: shared Button primitives", () => {
     expect(button).not.toHaveClass("border");
   });
 
+  it("makes a link-variant action at least 44px tall on a phone only, so a thumb can hit Forgot password", () => {
+    render(<Button size="sm" variant="link">Forgot password?</Button>);
+
+    const button = screen.getByRole("button", { name: "Forgot password?" });
+    expect(button).toHaveClass("max-sm:min-h-11", "h-9");
+    expect(button).not.toHaveClass("min-h-11");
+  });
+
   it("keeps the colour of the chosen variant on a row button, so a picked row can still look pressed", () => {
     render(<Button layout="row" variant="subtle">Ravens</Button>);
 

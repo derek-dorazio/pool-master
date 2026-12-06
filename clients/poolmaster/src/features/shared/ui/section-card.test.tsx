@@ -314,6 +314,12 @@ describe("SectionFooterLink", () => {
     expect(link).toHaveClass("uppercase", "text-label", "font-display");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
+
+  it("is at least 44px tall on a phone, so it is easy to tap", () => {
+    inRouter(<SectionFooterLink label="All contests" testId="footer" to="/contests" />);
+
+    expect(screen.getByTestId("footer")).toHaveClass("max-sm:min-h-11");
+  });
 });
 
 describe("SectionCard edit", () => {

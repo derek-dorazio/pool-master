@@ -18,7 +18,7 @@ export { YearPicker } from "./year-picker";
 export { ChoiceCard, ChoiceCardText } from "./choice-card";
 export { ChoiceChips, type ChoiceChip, type ClearableChoiceChip } from "./choice-chips";
 export { ChoiceList, type ChoiceListItem } from "./choice-list";
-export { cn } from "./class-names";
+export { cn, PHONE_TAP_TARGET } from "./class-names";
 export { ConfirmDialog, type ConfirmationInput, type ConfirmDialogProps } from "./confirm-dialog";
 export { DataGrid, type DataGridDetailRow, type DataGridViews } from "./data-grid";
 export {
