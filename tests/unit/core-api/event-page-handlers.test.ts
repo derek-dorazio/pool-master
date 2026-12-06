@@ -4,7 +4,7 @@
  * in it has closed, so no page shows a closed contest as open.
  */
 import { TEST_SCORING } from '../../support/scoring-fixtures';
-import Fastify, { type FastifyInstance } from 'fastify';
+import { type FastifyInstance } from 'fastify';
 import type { EventPageRepository } from '@poolmaster/shared/db';
 import type { EventPageResponse } from '@poolmaster/shared/dto';
 import { ContestOpening, ContestType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
@@ -14,6 +14,7 @@ import { EventPageService, type EventPageView } from '../../../packages/core-api
 import { PUBLIC_CACHE_CONTROL } from '../../../packages/core-api/src/core/public-cache';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { etagPlugin } from '../../../packages/core-api/src/plugins/etag-support';
+import { buildTestFastify } from '../../support/test-fastify';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
 const PAGE: EventPage = { id: 'page-cw', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', displayOrder: 20, isActive: true, redirectTo: null, sportLeagueId: 'cw', sportLeagueName: 'Championship Weekend', sportLeagueCompetitionSlotId: 'conference-championships' };
@@ -68,7 +69,7 @@ async function appClosingAt(cutoffs: Array<() => Date>): Promise<{ app: FastifyI
     lists: new ReadCache<EventPageView[]>(60_000),
     pages: new ReadCache<EventPageView>(60_000),
   });
-  const app = Fastify({ logger: false });
+  const app = buildTestFastify();
   await app.register(etagPlugin);
   await app.register((scope) => {
     scope.get('/', handlers.listEventPages);

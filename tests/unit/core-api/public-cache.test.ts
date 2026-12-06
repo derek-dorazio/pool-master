@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import Fastify, { type FastifyInstance } from 'fastify';
+import { type FastifyInstance } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { etagPlugin } from '../../../packages/core-api/src/plugins/etag-support';
@@ -12,6 +12,7 @@ import {
   keepPublicUntil,
   readPublicReadCacheTtlMs,
 } from '../../../packages/core-api/src/core/public-cache';
+import { buildTestFastify } from '../../support/test-fastify';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 process.env.JWT_SECRET = JWT_SECRET;
@@ -26,7 +27,7 @@ function accessToken(): string {
 }
 
 async function buildApp(): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false });
+  const app = buildTestFastify();
   await app.register(etagPlugin);
   await app.register(authGuard);
   const prefixRoot = (prefix: string) => (scope: FastifyInstance) => {

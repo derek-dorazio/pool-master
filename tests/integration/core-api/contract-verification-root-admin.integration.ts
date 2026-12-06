@@ -8,8 +8,6 @@ import { createRoundRows } from '../../support/sport-event-rows';
 import { testDomainEvents } from '../../support/domain-events';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import Fastify from 'fastify';
-import { FASTIFY_AJV_OPTIONS } from '../../../packages/core-api/src/plugins/string-transforms';
 import type { FastifyInstance } from 'fastify';
 import {
   UserResetPasswordResponseSchema,
@@ -132,6 +130,7 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { buildTestFastify } from '../../support/test-fastify';
 
 // The shared package exports the participant response schema but not its inferred type.
 type ParticipantResponse = z.infer<typeof ParticipantResponseSchema>;
@@ -322,7 +321,7 @@ async function syncedEvent(externalId: string, status: SportEventStatus = SportE
 }
 
 async function buildIngestionApp(provider: SportDataProvider | null): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
+  const app = buildTestFastify();
   const registry = new ProviderRegistry();
   if (provider) registry.register(provider);
   const eventSyncJobs = integrationEventSyncJobs(registry, {

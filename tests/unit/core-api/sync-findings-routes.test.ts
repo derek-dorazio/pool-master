@@ -1,4 +1,4 @@
-import Fastify, { type FastifyInstance } from 'fastify';
+import { type FastifyInstance } from 'fastify';
 import jwt from 'jsonwebtoken';
 import type { PrismaClient } from '@prisma/client';
 import {
@@ -8,11 +8,11 @@ import {
   Sport,
   type ProviderSyncFinding,
 } from '@poolmaster/shared/domain';
-import { FASTIFY_AJV_OPTIONS } from '../../../packages/core-api/src/plugins/string-transforms';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { syncFindingsModule } from '../../../packages/core-api/src/modules/ingestion/findings/routes';
 import type { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
+import { buildTestFastify } from '../../support/test-fastify';
 
 // The sync findings routes (#1999) over a scripted finding service: what reaches the service,
 // and that a failure the routes do not own goes to the app's error handler. The real service and
@@ -56,7 +56,7 @@ const headers = {
 beforeEach(async () => {
   get.mockReset();
   changeStatus.mockReset();
-  app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
+  app = buildTestFastify();
   app.decorate('prisma', {} as unknown as PrismaClient);
   app.setErrorHandler(globalErrorHandler);
   await app.register(authGuard);

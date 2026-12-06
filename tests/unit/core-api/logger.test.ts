@@ -1,5 +1,5 @@
 import { expect } from '@jest/globals';
-import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify';
+import { type FastifyReply, type FastifyRequest } from 'fastify';
 import { Writable } from 'node:stream';
 import {
   buildRequestLogBindings,
@@ -7,6 +7,7 @@ import {
 } from '../../../packages/core-api/src/core/logger';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
+import { buildTestFastify } from '../../support/test-fastify';
 
 describe('core-api logging foundation', () => {
   describe('createFastifyLoggerOptions', () => {
@@ -40,7 +41,7 @@ describe('core-api logging foundation', () => {
       const stream = new Writable({
         write(chunk: Buffer, _encoding, done) { lines.push(chunk.toString()); done(); },
       });
-      const app = Fastify({ logger: { ...createFastifyLoggerOptions('core-api'), level: 'info', stream } });
+      const app = buildTestFastify({ logger: { ...createFastifyLoggerOptions('core-api'), level: 'info', stream } });
       app.get('/api/v1/email/unsubscribe', () => ({ ok: true }));
 
       await app.inject({ method: 'GET', url: '/api/v1/email/unsubscribe?token=secret-token-value&keep=1' });

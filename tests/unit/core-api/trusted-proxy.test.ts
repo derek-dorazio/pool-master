@@ -5,8 +5,8 @@
  * (infrastructure/terraform/main.tf).
  */
 import { expect } from '@jest/globals';
-import Fastify from 'fastify';
 import { readTrustProxy } from '../../../packages/core-api/src/core/config';
+import { buildTestFastify } from '../../support/test-fastify';
 
 const DEPLOYED = { TRUSTED_PROXY_HOPS: '2', TRUSTED_PROXY_NETWORK: '10.0.0.0/16' };
 const ALB_ADDRESS = '10.0.1.20';
@@ -19,7 +19,7 @@ async function ipSeen(
   remoteAddress: string,
   forwardedFor: string,
 ): Promise<string> {
-  const app = Fastify({ trustProxy: readTrustProxy(env) });
+  const app = buildTestFastify({ trustProxy: readTrustProxy(env) });
   app.get('/ip', (request) => ({ ip: request.ip }));
   try {
     const response = await app.inject({
