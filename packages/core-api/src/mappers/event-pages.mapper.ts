@@ -17,8 +17,9 @@ export function toEventPageOfferDto(view: EventPageOfferView): EventPageOfferDto
       name: view.nextSlot.name,
       weekName: view.nextSlot.weekName,
       championshipYear: view.nextSlot.championshipYear,
-      startDate: view.nextSlot.startDate.toISOString(),
+      startDate: view.nextSlot.startDate?.toISOString() ?? null,
       endDate: view.nextSlot.endDate?.toISOString() ?? null,
+      hasStarted: view.nextSlot.hasStarted,
     },
     closesAt: view.closesAt.toISOString(),
     scoringProfile: view.scoringProfile === null

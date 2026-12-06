@@ -58,6 +58,17 @@ afterEach(() => {
 });
 
 describe('Event page', () => {
+  it('dates the page by its offered slot, and says the date is to be set while that slot has none', async () => {
+    const fixture = championshipWeekendFixture();
+    const undated = { ...fixture, offers: fixture.offers.map((offer) => ({ ...offer, nextSlot: { ...offer.nextSlot, startDate: null } })) };
+    getEventPageMock.mockResolvedValue({ data: { eventPage: undated } });
+    listEventPagesMock.mockResolvedValue({ data: { eventPages: [undated] } });
+    listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: 'PREMIUM', paymentsEnabled: false, expansionPrices: {} } });
+    renderPage();
+
+    expect(await screen.findByTestId('event-page-when')).toHaveTextContent('Date to be set');
+  });
+
   it('shows Championship Weekend\'s hook, its date, and a card per way to play, the bracket saying when it opens', async () => {
     getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture() } });
     listEventPagesMock.mockResolvedValue({ data: { eventPages: [championshipWeekendFixture()] } });
