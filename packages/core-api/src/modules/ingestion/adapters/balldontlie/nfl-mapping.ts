@@ -14,7 +14,7 @@ import { ProviderEventIdKind, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderRosterPlayer, ProviderScheduledGame, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
-import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
+import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import { NFL_GAMES_ENDPOINT, type NflGame, type NflPlayer, type NflStanding, type NflTeam } from './nfl-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { teamConference } from './team-conference';
@@ -206,9 +206,9 @@ function toNflPostseasonGames(games: readonly NflGame[], fieldTeamIds: ReadonlyS
 /** Each game's teams, state and score, for the GAME live-score category. */
 export function toGameScoreUpdates(games: readonly NflGame[]): GameScoreUpdate[] {
   return games.flatMap((game) => {
-    if (game.status_state === CompetitionStatusState.UNKNOWN) return [];
-    const home = required(required(game.home_team, game.id, 'home_team').id, game.id, 'home_team.id');
-    const visitor = required(required(game.visitor_team, game.id, 'visitor_team').id, game.id, 'visitor_team.id');
+    const teams = bothTeamsStated(game.home_team?.id, game.visitor_team?.id);
+    if (game.status_state === CompetitionStatusState.UNKNOWN || teams === null) return [];
+    const { home, away: visitor } = teams;
     const state = GAME_STATE_BY_STATUS[game.status_state];
     // A final with no score is passed on as one, and skipped there.
     const started = hasStarted(state);

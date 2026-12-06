@@ -482,6 +482,32 @@ describe('IngestionPersistence', () => {
     expect(domainEvents.handedOutSportEventIds).toEqual([]);
   });
 
+  it('keeps the stored odds to win, a root admin\'s included, when the feed states none, so the row is unchanged and no rebuild is written (#2619)', async () => {
+    const detail: SportEventDetail = {
+      ...buildInProgressEvent(),
+      externalId: 'golf-open-2026',
+      participants: [{
+        externalId: 'golfer-01', providerId: 'balldontlie', sport: Sport.GOLF, name: 'Scottie Scheffler', status: SportEventParticipantStatus.ACTIVE, ranking: 7,
+        seed: 1, metadata: {},
+      }],
+    };
+    const prisma = fieldSyncPrisma({
+      externalId: 'golfer-01',
+      eventRow: { id: 'sport-event-1', externalId: 'golf-open-2026', sport: Sport.GOLF, name: 'Manual Test Golf Tournament', venue: null, location: null, startDate: detail.startDate, endDate: null, status: 'SCHEDULED', rounds: null },
+      linkedEvent: { id: 'sport-event-1', status: 'SCHEDULED', sportLeagueSeason: { sportLeague: { id: 'league-event', participantType: 'INDIVIDUAL', scoringFamily: 'STROKE_PLAY', sport: { sport: Sport.GOLF } } } },
+      fieldRow: {
+        id: 'sport-event-participant-1', status: 'ACTIVE', ranking: 7, oddsToWin: 8.5, seedNumber: 1,
+      },
+    });
+    const domainEvents = new RecordingDomainEvents();
+    const persistence = new IngestionPersistence(asPrismaClient(prisma), domainEvents, fakeLogger());
+
+    const result = await persistence.persistEventDetailWithDiagnostics(detail, JOB_SCOPE);
+
+    expect(result.writeDiagnostics.rows.filter((row) => row.entityType === 'SportEventParticipant').map((row) => row.disposition)).toEqual(['UNCHANGED']);
+    expect(domainEvents.handedOutSportEventIds).toEqual([]);
+  });
+
 });
 
 /**
@@ -678,12 +704,12 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
     return { ...double, $transaction };
   }
 
-  const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfSource: jest.fn(), raiseOfSource: jest.fn(async (_source: string, _rows: readonly unknown[]) => undefined) }) =>
+  const persistence = (prisma: ReturnType<typeof seasonPrisma>, findings = { checkEventParticipantsOfSource: jest.fn(), raiseOfSource: jest.fn(async (_source: string, _rows: readonly unknown[]) => undefined), resolveOfSource: jest.fn(async (_source: string, _input: unknown) => 0) }) =>
     new IngestionPersistence(asPrismaClient(prisma), testDomainEvents(), undefined, undefined, undefined, findings);
 
-  it('writes each team as the league\'s participant and gives it its Season row in its conference, and raises a code the league has no row for', async () => {
+  it('writes each team as the league\'s participant and gives it its Season row in its conference, raises a code the league has no row for, and settles the unmapped finding of a code it placed', async () => {
     const prisma = seasonPrisma('TEAM');
-    const findings = { checkEventParticipantsOfSource: jest.fn(), raiseOfSource: jest.fn(async (_source: string, _rows: readonly unknown[]) => undefined) };
+    const findings = { checkEventParticipantsOfSource: jest.fn(), raiseOfSource: jest.fn(async (_source: string, _rows: readonly unknown[]) => undefined), resolveOfSource: jest.fn(async (_source: string, _input: unknown) => 0) };
 
     await expect(persistence(prisma, findings).persistSeasonTeams([team('1', 'AFC'), team('2', 'UFL')], { sportLeagueSeasonId: 'season-1', providerId: 'balldontlie' }))
       .resolves.toEqual({ created: 1 });
@@ -693,6 +719,8 @@ describe('IngestionPersistence: a Season\'s team list from the league\'s teams',
     const rows = prisma.sportLeagueSeasonTeam.createMany.mock.calls.flatMap(([{ data }]) => data as Array<{ sportLeagueSeasonId: string; conferenceId: string }>);
     expect(rows.map((row) => [row.sportLeagueSeasonId, row.conferenceId])).toEqual([['season-1', 'conf-afc']]);
     expect(findings.raiseOfSource).toHaveBeenCalledWith('balldontlie', [expect.objectContaining({ providerValue: 'UFL' })]);
+    expect(findings.resolveOfSource).toHaveBeenCalledWith('balldontlie', { kind: 'CONFERENCE_UNMAPPED', sportLeagueId: 'league-1', sportEventId: null, providerValues: ['AFC'] });
+    expect(findings.resolveOfSource).toHaveBeenCalledTimes(1);
   });
 
   it('reads and writes nothing for no teams, and writes nothing for a league whose participants are not teams or a Season that is gone', async () => {

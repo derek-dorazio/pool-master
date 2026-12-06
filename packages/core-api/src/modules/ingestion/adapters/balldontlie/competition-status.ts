@@ -48,3 +48,12 @@ export const GAME_STATE_BY_STATUS: Readonly<Record<Exclude<CompetitionStatusStat
 export function hasStarted(state: ProviderGameState): boolean {
   return state === ProviderGameState.IN_PROGRESS || state === ProviderGameState.FINAL;
 }
+
+/**
+ * A game's two teams when the vendor states both, or null for one it lists before both are
+ * decided, such as next round's game (#2620). Every score mapper leaves such a row out, as the
+ * schedule does: one undecided game never fails the batch of scores beside it.
+ */
+export function bothTeamsStated<T>(home: T | null | undefined, away: T | null | undefined): { home: T; away: T } | null {
+  return home === null || home === undefined || away === null || away === undefined ? null : { home, away };
+}
