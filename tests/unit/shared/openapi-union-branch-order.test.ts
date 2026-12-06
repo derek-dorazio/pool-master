@@ -13,10 +13,9 @@
  * anyone adding it to a list.
  */
 import { expect } from '@jest/globals';
-import Fastify from 'fastify';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { FASTIFY_AJV_OPTIONS } from '../../../packages/core-api/src/plugins/string-transforms';
+import { buildTestFastify } from '../../support/test-fastify';
 
 const ROOT = join(__dirname, '../../..');
 
@@ -145,7 +144,7 @@ describe('anyOf branch order in the published contract', () => {
 
 describe('Fastify validation of the contest configuration union', () => {
   async function echo(body: JsonSchema, payload: JsonSchema) {
-    const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
+    const app = buildTestFastify();
     app.post('/echo', { schema: { body }, handler: (request) => request.body });
     const response = await app.inject({ method: 'POST', url: '/echo', payload });
     await app.close();

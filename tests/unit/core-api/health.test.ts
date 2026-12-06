@@ -1,9 +1,8 @@
-import Fastify from 'fastify';
-import { FASTIFY_AJV_OPTIONS } from '../../../packages/core-api/src/plugins/string-transforms';
 import { healthPlugin } from '../../../packages/core-api/src/plugins/health';
+import { buildTestFastify } from '../../support/test-fastify';
 
 describe('GET /health', () => {
-  const app = Fastify({ ajv: FASTIFY_AJV_OPTIONS });
+  const app = buildTestFastify();
   app.register(healthPlugin);
 
   it('returns ok status', async () => {

@@ -1,4 +1,4 @@
-import Fastify from 'fastify';
+import { buildTestFastify } from '../../support/test-fastify';
 import type { PrismaClient } from '@prisma/client';
 import {
   forgetAllReads,
@@ -264,7 +264,7 @@ describe('request read memo, grouped by a parent', () => {
 describe('request read memo plugin', () => {
   it('shares a read between a request\'s gate and its handler, and gives the next request its own', async () => {
     const load = counter();
-    const app = Fastify();
+    const app = buildTestFastify();
     await app.register(requestReadMemo);
     app.get('/league', {
       preHandler: async () => {
@@ -284,7 +284,7 @@ describe('request read memo plugin', () => {
 
   it('keeps the request\'s memo after its JSON body is parsed', async () => {
     const load = counter();
-    const app = Fastify();
+    const app = buildTestFastify();
     await app.register(requestReadMemo);
     app.post('/league', {
       preHandler: async () => {

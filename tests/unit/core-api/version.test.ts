@@ -1,12 +1,11 @@
 import { expect } from '@jest/globals';
-import Fastify from 'fastify';
-import { FASTIFY_AJV_OPTIONS } from '../../../packages/core-api/src/plugins/string-transforms';
 import { ServiceVersionResponseSchema, type ServiceVersionResponse } from '../../../packages/shared/dto';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { AppEnvironment } from '../../../packages/core-api/src/core/config';
 import type { VersionInfo } from '../../../packages/core-api/src/core/version-info';
 import { versionModule } from '../../../packages/core-api/src/modules/version/routes';
 import { VersionService } from '../../../packages/core-api/src/modules/version/service';
+import { buildTestFastify } from '../../support/test-fastify';
 
 /** What the build wrote into version-info.json for this image. */
 const BUILD: VersionInfo = {
@@ -38,7 +37,7 @@ describe('service version metadata', () => {
   });
 
   it('serves the build identity from version-info.json and the runtime environment from /api/v1/version', async () => {
-    const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
+    const app = buildTestFastify();
 
     app.register(versionModule, { prefix: '/api/v1/version', versionService: serviceFor(BUILD) });
     await app.ready();
@@ -61,7 +60,7 @@ describe('service version metadata', () => {
   });
 
   it('keeps /version public when the auth guard is registered before the route', async () => {
-    const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
+    const app = buildTestFastify();
 
     app.register(authGuard);
     app.register(versionModule, {

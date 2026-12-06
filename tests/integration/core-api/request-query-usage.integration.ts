@@ -1,5 +1,5 @@
 import { Writable } from 'node:stream';
-import Fastify, { type FastifyInstance } from 'fastify';
+import { type FastifyInstance } from 'fastify';
 import { PrismaClient } from '@prisma/client';
 import { createFastifyLoggerOptions } from '../../../packages/core-api/src/core/logger';
 import { countingQueries, outsideQueryUsage, REQUEST_QUERY_BUDGET, type RequestQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
@@ -11,6 +11,7 @@ import { requestReadMemo } from '../../../packages/core-api/src/plugins/request-
 import { PrismaEmailMessageRepository } from '../../../packages/core-api/src/adapters';
 import { EMAIL_SETTINGS, EmailSender } from '../../../packages/core-api/src/modules/email';
 import { queryBudgetViolation } from '../../support/query-budget';
+import { buildTestFastify } from '../../support/test-fastify';
 
 // The per-request query budget against Postgres (#1244): each request counts the Prisma queries
 // it makes, its log line carries the count and the database time, and a request over the budget
@@ -48,7 +49,7 @@ beforeAll(async () => {
       done();
     },
   });
-  app = Fastify({ logger: { ...createFastifyLoggerOptions('core-api'), level: 'info', stream } });
+  app = buildTestFastify({ logger: { ...createFastifyLoggerOptions('core-api'), level: 'info', stream } });
   await app.register(requestReadMemo);
   await app.register(requestQueryUsage);
   await app.register(requestLoggingContext);

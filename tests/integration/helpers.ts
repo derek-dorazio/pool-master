@@ -13,7 +13,6 @@
 
 import { COVERING_TEMPLATE_KEY } from '../support/sync-slots';
 import { SYNCED_SLOT_KEY_PREFIX } from '../support/test-slots';
-import Fastify from 'fastify';
 import type { FastifyInstance } from 'fastify';
 import { PrismaClient, type Prisma } from '@prisma/client';
 import { separateRelationLoads } from '../../packages/core-api/src/core/relation-load-strategy';
@@ -32,8 +31,6 @@ import { rootAdminRateLimitPlugin } from '../../packages/core-api/src/plugins/ro
 import { etagPlugin } from '../../packages/core-api/src/plugins/etag-support';
 import { requestReadMemo } from '../../packages/core-api/src/plugins/request-read-memo';
 import { requestJobStart } from '../../packages/core-api/src/plugins/request-job-start';
-import { FASTIFY_AJV_OPTIONS } from '../../packages/core-api/src/plugins/string-transforms';
-import { FASTIFY_SCHEMA_CONTROLLER } from '../../packages/core-api/src/plugins/serializer-cache';
 import { globalErrorHandler } from '../../packages/core-api/src/core/error-handler';
 import { authModule } from '../../packages/core-api/src/modules/auth/routes';
 import { SignInRateLimit } from '../../packages/core-api/src/modules/auth/sign-in-rate-limit';
@@ -163,6 +160,7 @@ import { customersModule } from '../../packages/core-api/src/modules/customers/r
 import { CustomerService } from '../../packages/core-api/src/modules/customers/customer-service';
 import { PrismaCustomerReader } from '../../packages/core-api/src/adapters/prisma-customer-reader';
 import { NO_SETTLE_JOBS } from '../support/event-settlement';
+import { buildTestFastify } from '../support/test-fastify';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
@@ -415,7 +413,7 @@ export function getAppPrisma(): PrismaClient {
 
 /** Build the Fastify app with real plugins and modules (no background jobs), on `prisma`. */
 async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
-  const testApp = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS, schemaController: FASTIFY_SCHEMA_CONTROLLER });
+  const testApp = buildTestFastify();
 
   testApp.decorate('prisma', prisma);
 

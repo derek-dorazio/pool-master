@@ -6,11 +6,11 @@
  * both halves, `" derek@x.com "` fails `format: email` and never reaches the service.
  */
 import { expect } from '@jest/globals';
-import Fastify from 'fastify';
 import { z } from 'zod';
 import { STRING_TRANSFORM_KEYWORD, zodToJsonSchema } from '../../../packages/shared/dto/json-schema';
 import Ajv from 'ajv';
-import { FASTIFY_AJV_OPTIONS, stringTransformsAjvPlugin } from '../../../packages/core-api/src/plugins/string-transforms';
+import { stringTransformsAjvPlugin } from '../../../packages/core-api/src/plugins/string-transforms';
+import { buildTestFastify } from '../../support/test-fastify';
 
 describe('zodToJsonSchema string transforms', () => {
   it('records trim and lowercase on a string, in the order Zod applies them', () => {
@@ -30,7 +30,7 @@ describe('zodToJsonSchema string transforms', () => {
 
 describe('Fastify validation with the string-transform plugin', () => {
   async function echo(payload: Record<string, unknown>, query = '') {
-    const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
+    const app = buildTestFastify();
     app.post('/echo', {
       schema: {
         body: zodToJsonSchema(z.object({
@@ -70,7 +70,7 @@ describe('Fastify validation with the string-transform plugin', () => {
   });
 
   it('refuses at start-up a route schema naming a transform step it does not know', async () => {
-    const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
+    const app = buildTestFastify();
     app.post('/echo', {
       schema: { body: { type: 'object', properties: { name: { type: 'string', [STRING_TRANSFORM_KEYWORD]: ['reverse'] } } } },
       handler: (request) => request.body,

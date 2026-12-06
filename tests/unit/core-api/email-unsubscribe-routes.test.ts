@@ -1,12 +1,11 @@
-import Fastify, { type FastifyInstance } from 'fastify';
-import { FASTIFY_AJV_OPTIONS } from '../../../packages/core-api/src/plugins/string-transforms';
-import { FASTIFY_SCHEMA_CONTROLLER } from '../../../packages/core-api/src/plugins/serializer-cache';
+import { type FastifyInstance } from 'fastify';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { emailUnsubscribeModule } from '../../../packages/core-api/src/modules/email/email-unsubscribe-routes';
 import {
   EmailUnsubscribeLinkInvalidError,
   type EmailPreferencesService,
 } from '../../../packages/core-api/src/modules/email/email-preferences-service';
+import { buildTestFastify } from '../../support/test-fastify';
 
 // One-click unsubscribe (#844) on its own, without the request logging context the app adds:
 // the request's own logger is handed to the service, a bad link is a 400 and any other failure
@@ -17,7 +16,7 @@ let app: FastifyInstance;
 
 beforeEach(async () => {
   unsubscribe.mockReset();
-  app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS, schemaController: FASTIFY_SCHEMA_CONTROLLER });
+  app = buildTestFastify();
   app.setErrorHandler(globalErrorHandler);
   await app.register(emailUnsubscribeModule, { preferences: { unsubscribe } as unknown as EmailPreferencesService });
   await app.ready();

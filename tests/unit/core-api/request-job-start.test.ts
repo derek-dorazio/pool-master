@@ -1,7 +1,6 @@
-import Fastify, { type FastifyRequest } from 'fastify';
+import { type FastifyRequest } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { BackgroundJobType, JobTrigger, LeagueRole } from '@poolmaster/shared/domain';
-import { FASTIFY_AJV_OPTIONS } from '../../../packages/core-api/src/plugins/string-transforms';
 import { requireRootAdmin } from '../../../packages/core-api/src/core/root-admin-guard';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { currentJobStart, JobStartMissingError } from '../../../packages/core-api/src/core/job-start';
@@ -12,6 +11,7 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import { buildMembership } from '../../factories';
 import { fakeLeagueMembershipRepo } from '../../support/repo-fakes';
 import { inMemoryBackgroundJobs } from '../../support/in-memory-background-jobs';
+import { buildTestFastify } from '../../support/test-fastify';
 
 const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
 process.env.JWT_SECRET = JWT_SECRET;
@@ -38,7 +38,7 @@ async function buildApp(role: LeagueRole = LeagueRole.COMMISSIONER) {
     await queue.enqueue(BackgroundJobType.SYNC_EVENT_FIELD, { sportEventId: '00000000-0000-4000-8000-000000000001' });
     return { queued: true };
   };
-  const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
+  const app = buildTestFastify();
   app.setErrorHandler(globalErrorHandler);
   // What a request's handler threw, so a test can tell which failure answered it.
   const errors: Error[] = [];

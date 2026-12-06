@@ -1,0 +1,15 @@
+import Fastify, { type FastifyInstance, type FastifyServerOptions } from 'fastify';
+import { FASTIFY_AJV_OPTIONS } from '../../packages/core-api/src/plugins/string-transforms';
+import { FASTIFY_SCHEMA_CONTROLLER } from '../../packages/core-api/src/plugins/serializer-cache';
+
+/**
+ * A Fastify instance built as core-api's `index.ts` builds the app: the app's Ajv options and its
+ * schema controller, which compiles each response serializer once and reuses it (#808, #2555).
+ * Without the controller, every build compiles every serializer against every shared schema, and
+ * a test app that registers real route modules can take most of a test's timeout to start (the
+ * root admin contract suite's did, after #1185). Logging is off unless a test passes its own
+ * `logger`; a test adds what else it needs, such as `trustProxy`.
+ */
+export function buildTestFastify(options: FastifyServerOptions = {}): FastifyInstance {
+  return Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS, schemaController: FASTIFY_SCHEMA_CONTROLLER, ...options });
+}
