@@ -69,7 +69,6 @@ function contestService(overrides: Record<string, unknown> = {}) {
     createEntry: jest.fn((..._args: unknown[]) => Promise.resolve(entry)),
     deleteMyEntry: jest.fn((..._args: unknown[]) => Promise.resolve()),
     updateEntry: jest.fn((..._args: unknown[]) => Promise.resolve(entry)),
-    updateContest: jest.fn((..._args: unknown[]) => Promise.resolve(contest)),
     deleteContest: jest.fn((..._args: unknown[]) => Promise.resolve()),
     listOpenContestUsage: jest.fn((..._args: unknown[]) => Promise.resolve([{ contestId: 'contest-1', entryCount: 3 }])),
     ...overrides,
@@ -275,29 +274,7 @@ describe('contest entry handlers', () => {
   });
 });
 
-describe('contest update and delete handlers', () => {
-  it('updates a contest\'s name and end, reading the end as a date, and answers with the contest at its computed start', async () => {
-    const fake = contestService();
-    const handlers = handlersOver(fake);
-
-    const reply = await callHandler(handlers.updateContest, stubRequest({
-      params: contestParams, body: { name: 'Majors', endsAt: '2026-04-12T23:00:00.000Z' },
-    }));
-    await callHandler(handlers.updateContest, stubRequest({ params: contestParams, body: { name: 'Majors' } }));
-
-    expect(fake.updateContest.mock.calls).toEqual([
-      ['contest-1', { name: 'Majors', endsAt: new Date('2026-04-12T23:00:00.000Z') }],
-      ['contest-1', { name: 'Majors', endsAt: undefined }],
-    ]);
-    expect(reply.body).toMatchObject({ contest: { id: 'contest-1', entriesPerContest: 50, startsAt: CONTEST_START.toISOString() } });
-  });
-
-  it('answers an updated contest with no entry cap with none', async () => {
-    const reply = await callHandler(handlersOver(contestService({ findEntryCaps: () => Promise.resolve(new Map()) })).updateContest, stubRequest({ params: contestParams, body: {} }));
-
-    expect(reply.body).toMatchObject({ contest: { entriesPerContest: null } });
-  });
-
+describe('contest delete handler', () => {
   it('deletes a contest with 204 and no body', async () => {
     const reply = await callHandler(handlersOver().deleteContest, stubRequest({ params: contestParams }));
 
@@ -305,12 +282,9 @@ describe('contest update and delete handlers', () => {
     expect(reply.body).toBeUndefined();
   });
 
-  it.each([
-    ['updateContest', 'updateContest'],
-    ['deleteContest', 'deleteContest'],
-  ] as const)('%s answers a missing contest with 404, a refused change with 400 and its code, and passes anything else on', async (handler, method) => {
-    const request = () => stubRequest({ params: contestParams, body: { name: 'Majors' } });
-    const over = (error: Error) => handlersOver(contestService({ [method]: () => Promise.reject(error) }))[handler];
+  it('answers a missing contest with 404, a refused delete with 400 and its code, and passes anything else on', async () => {
+    const request = () => stubRequest({ params: contestParams });
+    const over = (error: Error) => handlersOver(contestService({ deleteContest: () => Promise.reject(error) })).deleteContest;
 
     expect(await callHandler(over(notFound), request())).toMatchObject({ statusCode: 404, body: { error: { code: 'CONTEST_NOT_FOUND' } } });
     expect(await callHandler(over(new ContestOperationError('Started', 'CONTEST_DELETE_STATUS_INVALID')), request()))

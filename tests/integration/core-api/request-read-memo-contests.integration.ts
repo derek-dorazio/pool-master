@@ -24,7 +24,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
-import { contestTemplateId, createContestRow } from '../../support/contest-rows';
+import { contestTemplateId, createContestRow, writeFixtureConfiguration } from '../../support/contest-rows';
 import { freshEventEdition } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
@@ -149,36 +149,26 @@ describe('request read memo over contests, teams and events (#1200)', () => {
     expect(after.sportLeague?.isActive).toBe(false);
   });
 
-  it('finds a configuration and a team membership created after a read in the same request found none', async () => {
-    const { user, league, squad, contest } = await seed();
-    const { configurations, squadMemberships } = repos();
-    const templateId = await contestTemplateId(getPrisma(), contest.id);
+  it('finds a team membership created after a read in the same request found none', async () => {
+    const { user, league, squad } = await seed();
+    const { squadMemberships } = repos();
 
     const after = await runWithReadMemo(async () => {
-      const before = {
-        configuration: await configurations.findByContest(contest.id),
-        team: await squadMemberships.findByLeagueAndUser(league.id, user.id),
-      };
-      await configurations.create({ contestId: contest.id, templateId, rules: testRules('TIERED'), scoring: TEST_SCORING }, null);
+      const before = await squadMemberships.findByLeagueAndUser(league.id, user.id);
       await squadMemberships.create({
         squadId: squad.id, leagueId: league.id, userId: user.id, status: SquadMembershipStatus.ACTIVE, joinedAt: new Date(),
       });
-      return {
-        before,
-        configuration: await configurations.findByContest(contest.id),
-        team: await squadMemberships.findByLeagueAndUser(league.id, user.id),
-      };
+      return { before, team: await squadMemberships.findByLeagueAndUser(league.id, user.id) };
     });
 
-    expect(after.before).toEqual({ configuration: null, team: null });
-    expect(after.configuration?.contestId).toBe(contest.id);
+    expect(after.before).toBeNull();
     expect(after.team?.squadId).toBe(squad.id);
   });
 
   it('reads no contest and no configuration after the request deletes the contest', async () => {
     const { contest } = await seed();
     const { contests, configurations } = repos();
-    await configurations.create({ contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), rules: testRules('TIERED'), scoring: TEST_SCORING }, null);
+    await writeFixtureConfiguration(getAppPrisma(), { contestId: contest.id, templateId: await contestTemplateId(getPrisma(), contest.id), rules: testRules('TIERED'), scoring: TEST_SCORING }, null);
 
     const after = await runWithReadMemo(async () => {
       await contests.findById(contest.id);

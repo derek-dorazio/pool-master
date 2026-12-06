@@ -8,6 +8,7 @@ import {
   BudgetContestRulesSchema,
   ContestOpening,
   ContestOpeningReason,
+  ContestRulesEditRequestSchema,
   ContestRulesRequestSchema,
   ContestRulesWithEntryLimitSchema,
   ContestStatus,
@@ -39,8 +40,7 @@ const nullablePositiveIntSchema = z
   .int()
   .min(1)
   .nullable()
-  .optional()
-  .describe('Maximum entries a Squad may create. Null means unlimited.');
+  .describe('Maximum entries a team may make. Null means unlimited.');
 
 export const GolfFixedCutRuleSchema = z.object({
   type: z.enum([GolfCutRuleType.FIXED_SCORE]),
@@ -79,6 +79,13 @@ export const ContestConfigurationRequestSchema = ContestRulesRequestSchema.descr
 export type ContestConfigurationRequest = z.infer<
   typeof ContestConfigurationRequestSchema
 >;
+
+/**
+ * A Set up contest's edit (#2626): its rules and, when sent, its new name, written in one request
+ * under the one status check, so a rename can never land without the rules or the other way round.
+ */
+const UpdateContestConfigurationRequestSchema = ContestRulesEditRequestSchema.describe('Contest rules, entries-per-team limit and, optionally, a new contest name, one shape per contest type. `contestType` must match the contest\'s.');
+export type UpdateContestConfigurationRequest = z.infer<typeof UpdateContestConfigurationRequestSchema>;
 
 /** Error code for budget rules on an event whose field was never priced (#93). */
 export const CONTEST_EVENT_NOT_PRICED = 'CONTEST_EVENT_NOT_PRICED';
@@ -431,6 +438,7 @@ export const ContestOfferingListResponseSchema = z.object({
 export type ContestOfferingListResponse = z.infer<typeof ContestOfferingListResponseSchema>;
 
 registerSchema('ContestConfigurationRequest', ContestConfigurationRequestSchema);
+registerSchema('UpdateContestConfigurationRequest', UpdateContestConfigurationRequestSchema);
 registerSchema('ContestOfferingTeamDto', ContestOfferingTeamDtoSchema);
 registerSchema('ContestOfferingEventDto', ContestOfferingEventDtoSchema);
 registerSchema('ContestOfferingDto', ContestOfferingDtoSchema);

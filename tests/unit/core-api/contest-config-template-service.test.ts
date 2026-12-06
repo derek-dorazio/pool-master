@@ -12,6 +12,7 @@ import {
   ContestConfigTemplateRulesMismatchError,
   ContestConfigTemplateScoringMismatchError,
   ContestConfigTemplateService,
+  ContestConfigTemplateRulesProblemError,
 } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 
@@ -248,7 +249,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
     const { store, service } = templateStore([template({ id: 't1' })]);
     const budgetRules = { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 } as unknown as ContestConfigTemplate['rules'];
 
-    const failure = service.updateTemplate('t1', { configuration: budgetRules });
+    const failure = service.updateTemplate('t1', { configuration: { ...budgetRules, maxEntriesPerSquad: null } });
 
     await expect(failure).rejects.toBeInstanceOf(ContestConfigTemplateRulesMismatchError);
     await expect(failure).rejects.toThrow('This template is TIERED, so its configuration must be TIERED rules, not BUDGET_PICK.');
@@ -349,7 +350,7 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
         const { store, service } = templateStore([draw()], { nfl });
         const scoring = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 3, roundMultiplier: 1, upsetBonusPerSeed: 2 } };
 
-        await service.updateTemplate('draw', { configuration: { ...rules, scoring } });
+        await service.updateTemplate('draw', { configuration: { ...rules, maxEntriesPerSquad: null, scoring } });
 
         expect(store.get('draw')).toMatchObject({ rules: rules, scoring });
       });
@@ -358,15 +359,25 @@ describe('ContestConfigTemplateService.updateTemplate', () => {
         const { store, service } = templateStore([draw()], { nfl });
         const finish = { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 5 }], didNotFinishPoints: 0 } };
 
-        await expect(service.updateTemplate('draw', { configuration: { ...rules, scoring: finish } }))
+        await expect(service.updateTemplate('draw', { configuration: { ...rules, maxEntriesPerSquad: null, scoring: finish } }))
           .rejects.toBeInstanceOf(ContestConfigTemplateScoringMismatchError);
         expect(store.get('draw')?.scoring).toEqual(draw().scoring);
+      });
+
+      it('refuses rules that count more scores than the draw deals each entry with 422 CONTEST_DRAW_FIELD_OUT_OF_RANGE, as a contest would be, and stores nothing', async () => {
+        const { store, service } = templateStore([draw()], { nfl });
+
+        const failure = service.updateTemplate('draw', { configuration: { ...rules, maxEntriesPerSquad: null, countedScores: 2 } });
+
+        await expect(failure).rejects.toBeInstanceOf(ContestConfigTemplateRulesProblemError);
+        await expect(failure).rejects.toMatchObject({ code: 'CONTEST_DRAW_FIELD_OUT_OF_RANGE' });
+        expect(store.get('draw')?.rules).toEqual(draw().rules);
       });
 
       it('keeps the template\'s scoring when a rules change sends none', async () => {
         const { store, service } = templateStore([draw()], { nfl });
 
-        await service.updateTemplate('draw', { configuration: { ...rules, countedScores: 1 } });
+        await service.updateTemplate('draw', { configuration: { ...rules, maxEntriesPerSquad: null, countedScores: 1 } });
 
         expect(store.get('draw')?.scoring).toEqual(draw().scoring);
       });

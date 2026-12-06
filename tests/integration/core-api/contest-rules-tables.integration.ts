@@ -106,14 +106,14 @@ describe('a survivor template\'s rules through the template API (#2120)', () => 
         method: 'PUT',
         url: `/api/v1/contest-config-templates/${survivor.id}`,
         headers: rootAdmin.headers,
-        payload: { configuration: { contestType: ContestType.SURVIVOR, lives: 2, reuseTeamsOnceAllUsed: false } },
+        payload: { configuration: { contestType: ContestType.SURVIVOR, lives: 2, reuseTeamsOnceAllUsed: false, maxEntriesPerSquad: null } },
       });
       expect(response.statusCode).toBe(200);
       const cleared = await getApp().inject({
         method: 'PUT',
         url: `/api/v1/contest-config-templates/${survivor.id}`,
         headers: rootAdmin.headers,
-        payload: { configuration: { contestType: ContestType.SURVIVOR } },
+        payload: { configuration: { contestType: ContestType.SURVIVOR, maxEntriesPerSquad: null } },
       });
 
       expect(cleared.statusCode).toBe(200);

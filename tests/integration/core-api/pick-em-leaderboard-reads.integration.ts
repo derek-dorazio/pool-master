@@ -16,7 +16,6 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 import {
-  PrismaContestConfigurationRepository,
   PrismaContestEntryRoundMatchPredictionRepository,
   PrismaContestEntryRepository,
   PrismaContestRepository,
@@ -43,7 +42,7 @@ import {
 import { recordStatements, statementsOn, StatementVerb } from '../statement-log';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { integrationPlanEntitlements } from '../plan-entitlements';
-import { contestTemplateId, createContestRow, entrySlotOfEventRow } from '../../support/contest-rows';
+import { contestTemplateId, createContestRow, writeFixtureConfiguration, entrySlotOfEventRow } from '../../support/contest-rows';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { fixtureSeasonId } from '../../support/event-edition';
@@ -161,13 +160,13 @@ async function createPickEmContest(sportEventIds: string[]) {
     status: ContestStatus.ACTIVE,
     contestType: ContestType.PICK_EM,
   });
-  await new PrismaContestConfigurationRepository(getAppPrisma()).create({
+  await writeFixtureConfiguration(getAppPrisma(), {
     contestId: contest.id,
     templateId: await contestTemplateId(getPrisma(), contest.id),
     rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP },
     scoring: PICK_EM_SCORING,
   }, { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 });
-  const result = await new PrismaContestEntryRepository(getAppPrisma()).create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null });
+  const result = await new PrismaContestEntryRepository(getAppPrisma()).create({ contestId: contest.id, squadId: squad.id, nameOf: () => 'Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null, entriesPerSquad: null });
   if (result.status !== 'created') throw new Error(`seed: entry refused (${result.status})`);
   return { contest, entry: result.entry, viewerId: owner.user.id };
 }
