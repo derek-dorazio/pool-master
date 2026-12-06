@@ -91,7 +91,7 @@ function EntryRows({
           facts = enumLabel('ContestEntryStatus', status);
         }
         // A live contest picked week by week still asks this entry for the week taking picks now (#2641).
-        const weekPicks = contest.status === ContestStatus.ACTIVE ? describeOpenSlotPicks(leagueCode, contest, [entry]) : null;
+        const weekPicks = contest.status === ContestStatus.ACTIVE ? describeOpenSlotPicks(leagueCode, contest, [entry], placeByEntryId) : null;
         return (
           <SectionRow
             actions={isOpen ? (

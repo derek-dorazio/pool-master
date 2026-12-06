@@ -79,16 +79,23 @@ function describeEditStep(leagueCode: string, contest: ContestDto, myEntries: re
  * The pick screen of the slot a live contest picked week by week takes picks on now, as the API
  * names it (`openPickSlotId`, #2641): Edit picks once one of the team's entries has submitted it,
  * else "Make week 5 picks" (Finish your picks for a slot with no week). Null while no slot takes
- * picks, or the team has no entry in it.
+ * picks, or the team has no entry still in it: an entry its leaderboard has out (`isOut`) picks
+ * no later week, so only the entries still in are asked.
  */
-export function describeOpenSlotPicks(leagueCode: string, contest: ContestDto, myEntries: readonly ContestEntryDto[] | undefined): EntryEditStep | null {
+export function describeOpenSlotPicks(
+  leagueCode: string,
+  contest: ContestDto,
+  myEntries: readonly ContestEntryDto[] | undefined,
+  placeByEntryId: ReadonlyMap<string, ContestEntryPlaceDto>,
+): EntryEditStep | null {
   const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === contest.openPickSlotId);
-  if (slot === undefined || !myEntries?.length) return null;
-  const isSubmitted = myEntries.some((entry) => entrySlotStatus(entry, slot) === ContestEntryStatus.SUBMITTED);
+  const stillIn = myEntries?.filter((entry) => placeByEntryId.get(entry.id)?.isOut !== true) ?? [];
+  if (slot === undefined || !stillIn.length) return null;
+  const isSubmitted = stillIn.some((entry) => entrySlotStatus(entry, slot) === ContestEntryStatus.SUBMITTED);
   const label = isSubmitted
     ? displayString('page.contests.myEntryEditPicks')
     : slot.weekNumber === null ? displayString('page.contests.myEntryFinishPicks') : displayString('page.contests.myEntryMakeWeekPicks', { week: slot.weekNumber });
-  return { label, to: picksPathOf(leagueCode, contest, myEntries) };
+  return { label, to: picksPathOf(leagueCode, contest, stillIn) };
 }
 
 /** What the viewer can do next in a current contest, from their team's entries in it. */
@@ -100,6 +107,7 @@ export function describeContestNextStep({
   leagueCode,
   myEntries,
   now = new Date(),
+  placeByEntryId,
 }: {
   bestPlace: ContestEntryPlaceDto | undefined;
   contest: ContestDto;
@@ -108,10 +116,12 @@ export function describeContestNextStep({
   leagueCode: string;
   myEntries: readonly ContestEntryDto[] | undefined;
   now?: Date;
+  /** Each of the team's live entries' place, which says whether a survivor entry is out. */
+  placeByEntryId: ReadonlyMap<string, ContestEntryPlaceDto>;
 }): ContestNextStep {
   if (contest.status === ContestStatus.ACTIVE) {
     // Until the entries are known, a pick prompt could point at the wrong entry.
-    const picks = hasTeam && entriesState === 'ready' ? describeOpenSlotPicks(leagueCode, contest, myEntries) : null;
+    const picks = hasTeam && entriesState === 'ready' ? describeOpenSlotPicks(leagueCode, contest, myEntries, placeByEntryId) : null;
     return { kind: 'standing', place: bestPlace ?? null, picks };
   }
   if (!areContestEntriesOpen(contest, listedContestStartsAt(contest), now)) {

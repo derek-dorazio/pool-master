@@ -678,6 +678,18 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     expect(board.weeks.map((week) => [week.weekNumber, week.started, week.aliveCount])).toEqual([[1, true, 3], [2, true, 1], [3, false, 0]]);
   });
 
+  it('tells each viewer in their entries\' places whether their entry is out, as the board has it, so a later week asks only entries still in for picks', async () => {
+    const context = setup();
+    context.playWeek1();
+    context.play(context.gamesByNumber.g3, MatchSide.HOME);
+    context.setNow(later(WEEK_2, 2));
+    const placeOf = async (name: string) => (await context.contestService.listMyLeagueEntries(context.contest.leagueId, context.userOf(name))).places;
+
+    expect(await placeOf('Alice')).toEqual([{ entryId: 'entry-alice', position: 1, tied: false, displayPosition: '1', isOut: false }]);
+    expect(await placeOf('Bob')).toEqual([{ entryId: 'entry-bob', position: 2, tied: true, displayPosition: 'T2', isOut: true }]);
+    expect(await placeOf('Cara')).toEqual([{ entryId: 'entry-cara', position: 4, tied: false, displayPosition: '4', isOut: true }]);
+  });
+
   it('shows a picked team from its game\'s kickoff and each week\'s outcome, nothing for a week after the entry went out', async () => {
     const context = setup();
     context.playWeek1();

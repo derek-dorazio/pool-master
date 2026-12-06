@@ -156,7 +156,7 @@ function LiveHero({
   const entered = formatNumber(contest.entryCount ?? 0, locale);
 
   // A contest picked week by week still asks for the week taking picks now (#2641).
-  const weekPicks = myEntries.state === 'ready' ? describeOpenSlotPicks(leagueCode, contest, myEntries.entriesByContestId.get(contest.id)) : null;
+  const weekPicks = myEntries.state === 'ready' ? describeOpenSlotPicks(leagueCode, contest, myEntries.entriesByContestId.get(contest.id), myEntries.placeByEntryId) : null;
 
   return (
     <HeroTile
@@ -257,6 +257,7 @@ function OpenHero({
     leagueCode,
     myEntries: entries,
     now,
+    placeByEntryId: myEntries.placeByEntryId,
   });
   const closesAt = listedContestStartsAt(contest);
   const note = step.kind === 'note'

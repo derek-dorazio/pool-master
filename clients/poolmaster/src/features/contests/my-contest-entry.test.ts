@@ -25,6 +25,7 @@ function nextStep(overrides: Partial<Parameters<typeof describeContestNextStep>[
     leagueCode: 'BIGDAWGS',
     myEntries: [],
     now: NOW,
+    placeByEntryId: new Map(),
     ...overrides,
   });
 }
@@ -64,7 +65,7 @@ describe('describeContestNextStep', () => {
 
   it('gives a live contest the team\'s best place, or none when it is not in it', () => {
     const live: ContestDto = { ...open, status: ContestStatus.ACTIVE };
-    const place = { entryId: 'entry-1', position: 3, tied: false, displayPosition: '3' };
+    const place = { entryId: 'entry-1', position: 3, tied: false, displayPosition: '3', isOut: false };
 
     expect(nextStep({ contest: live, bestPlace: place })).toEqual({ kind: 'standing', place, picks: null });
     expect(nextStep({ contest: live })).toEqual({ kind: 'standing', place: null, picks: null });

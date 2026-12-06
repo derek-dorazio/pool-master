@@ -22092,6 +22092,10 @@ export type ContestEntryPlaceDto = {
      * The place as the leaderboard shows it, "T3" when shared.
      */
     displayPosition: string;
+    /**
+     * Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format.
+     */
+    isOut: boolean;
 };
 
 /**
@@ -22180,6 +22184,10 @@ export type MyContestEntriesResponse = {
          * The place as the leaderboard shows it, "T3" when shared.
          */
         displayPosition: string;
+        /**
+         * Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format.
+         */
+        isOut: boolean;
     }>;
 };
 

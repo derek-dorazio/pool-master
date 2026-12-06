@@ -50351,13 +50351,18 @@
           "displayPosition": {
             "type": "string",
             "description": "The place as the leaderboard shows it, \"T3\" when shared."
+          },
+          "isOut": {
+            "type": "boolean",
+            "description": "Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format."
           }
         },
         "required": [
           "entryId",
           "position",
           "tied",
-          "displayPosition"
+          "displayPosition",
+          "isOut"
         ],
         "additionalProperties": false,
         "description": "One entry's place in a live contest, the same place its leaderboard shows (#1565)."
@@ -50538,13 +50543,18 @@
                 "displayPosition": {
                   "type": "string",
                   "description": "The place as the leaderboard shows it, \"T3\" when shared."
+                },
+                "isOut": {
+                  "type": "boolean",
+                  "description": "Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format."
                 }
               },
               "required": [
                 "entryId",
                 "position",
                 "tied",
-                "displayPosition"
+                "displayPosition",
+                "isOut"
               ],
               "additionalProperties": false,
               "description": "One entry's place in a live contest, the same place its leaderboard shows (#1565)."

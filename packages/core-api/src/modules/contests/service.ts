@@ -314,8 +314,11 @@ function eventNotInContest(): ContestOperationError {
 /** A stored leaderboard as the snapshot table holds it. */
 export type ContestLeaderboardSnapshotRead = ContestLeaderboardSnapshot<StoredLeaderboard>;
 
-/** One entry's row on any kind of board: whose it is and its place, null while it has none. */
-type LiveBoardRow = { entryId: string; squadId: string; position: number | null; tied: boolean; displayPosition: string | null };
+/**
+ * One entry's row on any kind of board: whose it is, its place (null while it has none), and
+ * whether it is out, which only a survivor board says (#2641).
+ */
+type LiveBoardRow = { entryId: string; squadId: string; position: number | null; tied: boolean; displayPosition: string | null; isOut: boolean };
 
 /** A contest's live board rows, and whether they were computed because its stored board is stale (#1788). */
 type LiveBoard = { contestId: string; rows: readonly LiveBoardRow[]; staleStored: boolean };
@@ -756,8 +759,8 @@ export class ContestService {
     const batched = new ContestService({ ...batchedLeaderboardDeps(this.deps), logger: this.logger, now: this.now });
     const boards = await Promise.all(contests.map((contest) => batched.boardOrNoneOf(contest)));
     await this.rebuildStaleStoredBoards(boards);
-    return boards.flatMap(({ rows }) => rows.flatMap(({ entryId, position, tied, displayPosition }) => (
-      position === null || displayPosition === null || !entryIds.has(entryId) ? [] : [{ entryId, position, tied, displayPosition }]
+    return boards.flatMap(({ rows }) => rows.flatMap(({ entryId, position, tied, displayPosition, isOut }) => (
+      position === null || displayPosition === null || !entryIds.has(entryId) ? [] : [{ entryId, position, tied, displayPosition, isOut }]
     )));
   }
 
@@ -792,9 +795,9 @@ export class ContestService {
     if (!kind) return { contestId: contest.id, rows: [], staleStored: false };
     const stored = await this.deps.leaderboardSnapshots.find({ contestId: contest.id, contestSeasonSlotId: DEFAULT_BOARD });
     const board = stored && isSnapshotCurrent(stored, contest, this.now(), this.snapshotMaxAgeMs) ? boardOfKind(stored.board, kind) : null;
-    if (board) return { contestId: contest.id, rows: board.entries, staleStored: false };
+    if (board) return { contestId: contest.id, rows: liveBoardRowsOf(board), staleStored: false };
     const { board: computed } = await this.computeStoredLeaderboard(contest, kind, DEFAULT_BOARD);
-    return { contestId: contest.id, rows: computed.board.entries, staleStored: stored !== null };
+    return { contestId: contest.id, rows: liveBoardRowsOf(computed.board), staleStored: stored !== null };
   }
 
   /**
@@ -2451,6 +2454,14 @@ function toSettledStanding(standing: {
 }
 
 /** The stored board when it is of `kind`, else null. */
+/**
+ * A board's rows as a live board reads them: a survivor board says which entries are out, the one
+ * `survivorRun` the board, the standings and the reminders share; on every other board none is.
+ */
+function liveBoardRowsOf(board: StoredBoards[LeaderboardKind]): LiveBoardRow[] {
+  return board.entries.map((row) => ({ ...row, isOut: 'alive' in row && !row.alive }));
+}
+
 function boardOfKind<K extends LeaderboardKind>(stored: StoredLeaderboard, kind: K): StoredBoardOf<K> | null {
   if (stored.kind !== kind) return null;
   // The tag names the board's kind, so a match is that kind's board.

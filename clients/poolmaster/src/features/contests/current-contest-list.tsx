@@ -47,7 +47,7 @@ export function CurrentContestList({
   focusContestId?: string | null;
   hasTeam: boolean;
   leagueCode: string;
-  myEntries: Pick<MyContestEntries, 'bestPlaceByContestId' | 'entriesByContestId' | 'state'>;
+  myEntries: Pick<MyContestEntries, 'bestPlaceByContestId' | 'entriesByContestId' | 'placeByEntryId' | 'state'>;
   now: Date;
   testIdPrefix: string;
 }) {
@@ -68,6 +68,7 @@ export function CurrentContestList({
           leagueCode,
           myEntries: entries,
           now,
+          placeByEntryId: myEntries.placeByEntryId,
         });
         return (
           <SectionRow

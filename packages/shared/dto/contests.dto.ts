@@ -354,6 +354,7 @@ export const ContestEntryPlaceDtoSchema = z.object({
   position: z.number().int().min(1).describe('The entry\'s place in its contest as its leaderboard stands, 1 best in every sport; entries level share it.'),
   tied: z.boolean().describe('Whether another entry shares this place.'),
   displayPosition: z.string().describe('The place as the leaderboard shows it, "T3" when shared.'),
+  isOut: z.boolean().describe('Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format.'),
 }).describe('One entry\'s place in a live contest, the same place its leaderboard shows (#1565).');
 export type ContestEntryPlaceDto = z.infer<typeof ContestEntryPlaceDtoSchema>;
 

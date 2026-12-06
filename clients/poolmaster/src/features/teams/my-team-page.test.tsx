@@ -330,6 +330,29 @@ describe('My team › Your entries', () => {
     expect(screen.getByTestId('my-team-entry-entry-live-status')).toHaveTextContent('Live · 3rd of 14');
   });
 
+  it('offers week 2 picks only to the survivor entry still in, never to the entry already out', async () => {
+    primeTeam();
+    const survivor = { ...live, contestType: ContestType.SURVIVOR, coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 2 })), openPickSlotId: 'contest-slot-event-1' };
+    listContestsMock.mockResolvedValue(apiSuccess({ contests: [survivor] }));
+    const draft = [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' as const, submittedAt: null }];
+    listMyContestEntriesMock.mockResolvedValue(apiSuccess({
+      entries: [
+        buildContestEntry({ id: 'entry-in', contestId: 'contest-live', name: 'Sharks 1', slots: draft }),
+        buildContestEntry({ id: 'entry-out', contestId: 'contest-live', name: 'Sharks 2', slots: draft }),
+      ],
+      places: [
+        { entryId: 'entry-in', position: 1, tied: false, displayPosition: '1', isOut: false },
+        { entryId: 'entry-out', position: 9, tied: false, displayPosition: '9', isOut: true },
+      ],
+    }));
+
+    renderTeamRoutes();
+
+    const inRow = within(await screen.findByTestId('my-team-entry-entry-in'));
+    expect(await inRow.findByRole('link', { name: 'Make week 2 picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-live/entries/entry-in');
+    expect(screen.queryByTestId('my-team-entry-entry-out-week-picks')).not.toBeInTheDocument();
+  });
+
   it('asks a draft entry on an open contest to finish its picks, and says only Live for a live entry with no place yet', async () => {
     primeTeam();
     listContestsMock.mockResolvedValue(apiSuccess({ contests: [live, open] }));

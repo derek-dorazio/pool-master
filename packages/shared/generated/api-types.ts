@@ -20935,6 +20935,8 @@ export interface components {
             tied: boolean;
             /** @description The place as the leaderboard shows it, "T3" when shared. */
             displayPosition: string;
+            /** @description Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format. */
+            isOut: boolean;
         };
         /** @description The requester's own entries across a league's current contests (#1197), with each live entry's place (#1565). */
         MyContestEntriesResponse: {
@@ -21004,6 +21006,8 @@ export interface components {
                 tied: boolean;
                 /** @description The place as the leaderboard shows it, "T3" when shared. */
                 displayPosition: string;
+                /** @description Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format. */
+                isOut: boolean;
             }[];
         };
         /** @description Contest-entry list response. */
