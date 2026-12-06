@@ -4,7 +4,7 @@
  * cutoff).
  */
 import { sportEventSlots, sportPlay } from '../../support/sport-play';
-import { ContestOpening, ContestOpeningReason, ContestType, SportEventStatus, Sport, TierSetKind, tierSetKindOf } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestOpeningReason, ContestType, SeasonSlotStatus, SportEventStatus, Sport, TierSetKind, tierSetKindOf } from '@poolmaster/shared/domain';
 import {
   contestOpening,
   eventContestOpenings,
@@ -12,6 +12,7 @@ import {
   type ContestOpeningReader,
   type EventContestOpening,
   type EventOpeningFacts,
+  type OpeningSlot,
 } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import type { ContestCreateSportEventState } from '../../../packages/core-api/src/modules/contest-management/service';
 
@@ -43,15 +44,27 @@ function reader(sportEvent: ContestCreateSportEventState | null, options: {
   slotFieldDecided?: boolean;
   /** Whether the asked slot holds its player tier set; true by default. */
   playerSetBuilt?: boolean;
+  /** The event's Season slots; none by default. */
+  slots?: readonly OpeningSlot[];
 } = {}): ContestOpeningReader {
   return {
     findById: jest.fn().mockResolvedValue(sportEvent),
+    findSlots: jest.fn().mockResolvedValue(new Map(sportEvent === null ? [] : [[sportEvent.id, options.slots ?? []]])),
     findBracketProblem: jest.fn().mockResolvedValue(options.bracketProblem ?? null),
     isSlotFieldDecided: jest.fn().mockResolvedValue(options.slotFieldDecided ?? true),
     isPlayerSetBuilt: jest.fn().mockResolvedValue(options.playerSetBuilt ?? true),
     nextSquaresKickoff: jest.fn().mockResolvedValue(options.squaresKickoff === undefined ? LATER : options.squaresKickoff),
   };
 }
+
+/** A Season slot of the event: a play-in under way, or a later round still to start. */
+function slot(id: string, status: SeasonSlotStatus, startsAt: Date | null): OpeningSlot {
+  return { id, status, startsAt, isTestData: false };
+}
+const PLAY_IN_UNDER_WAY = slot('play-in-2027', SeasonSlotStatus.IN_PROGRESS, EARLIER);
+const FIRST_ROUND_AHEAD = slot('round-of-64-2027', SeasonSlotStatus.SCHEDULED, LATER);
+const FIRST_ROUND_UNDER_WAY = slot('round-of-64-2027', SeasonSlotStatus.IN_PROGRESS, EARLIER);
+const AT_FIRST_ROUND = { startSlot: { seasonSlotId: 'round-of-64-2027', slotDefinitionId: 'round-of-64' } };
 
 const TIERED = { contestType: ContestType.TIERED };
 const BRACKET = { contestType: ContestType.BRACKET };
@@ -79,12 +92,21 @@ describe('contestOpening', () => {
     expect((await contestOpening(reader(null), 'event-1', TIERED, NOW)).opening).toBe(ContestOpening.CLOSED);
   });
 
-  it('is NOT_YET for a bracket whose teams are not set, and CLOSED for one on a knockout under way', async () => {
+  it('is NOT_YET for a bracket whose teams are not set, and CLOSED for one on a knockout under way with no start slot', async () => {
     expect((await contestOpening(reader(event(), { bracketProblem: 'round 1 has a game with a team to be decided' }), 'event-1', BRACKET, NOW)).opening)
       .toBe(ContestOpening.NOT_YET);
     expect((await contestOpening(reader(event()), 'event-1', BRACKET, NOW)).opening).toBe(ContestOpening.OPEN);
     expect((await contestOpening(reader(event({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER })), 'event-1', BRACKET, NOW)).opening)
       .toBe(ContestOpening.CLOSED);
+  });
+
+  it('opens a bracket on the Round of 64 while only the play-in is under way, closing at that round\'s start, and closes it once that round starts (#2639)', async () => {
+    const underWay = event({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER });
+    const setup = { ...BRACKET, ...AT_FIRST_ROUND };
+    expect(await contestOpening(reader(underWay, { slots: [PLAY_IN_UNDER_WAY, FIRST_ROUND_AHEAD] }), 'event-1', setup, NOW))
+      .toEqual({ opening: ContestOpening.OPEN, reason: null, closesAt: LATER });
+    expect(await contestOpening(reader(underWay, { slots: [PLAY_IN_UNDER_WAY, FIRST_ROUND_UNDER_WAY] }), 'event-1', setup, NOW))
+      .toEqual({ opening: ContestOpening.CLOSED, reason: ContestOpeningReason.EVENT_STARTED, closesAt: null });
   });
 
   it('is OPEN for squares on an event under way while one of its games is still ahead, and CLOSED once none is', async () => {
@@ -234,7 +256,7 @@ describe('contestOpening starts from the event-level rule (#1932)', () => {
 
 describe('eventContestOpenings, the event list\'s openings per contest type (#1929)', () => {
   function facts(overrides: Partial<EventOpeningFacts> = {}): EventOpeningFacts {
-    return { sport: Sport.BASKETBALL, status: SportEventStatus.SCHEDULED, startDate: LATER, participantCount: 64, ...sportPlay(overrides.sport ?? Sport.BASKETBALL), slotDefinitions: sportEventSlots(overrides.sport ?? Sport.BASKETBALL), ...overrides };
+    return { id: 'event-1', sport: Sport.BASKETBALL, status: SportEventStatus.SCHEDULED, startDate: LATER, participantCount: 64, slots: [], ...sportPlay(overrides.sport ?? Sport.BASKETBALL), slotDefinitions: sportEventSlots(overrides.sport ?? Sport.BASKETBALL), ...overrides };
   }
   /** Every format a league can offer, as a basketball league's templates do. */
   const OFFERED = [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR, ContestType.SQUARES];
@@ -256,7 +278,15 @@ describe('eventContestOpenings, the event list\'s openings per contest type (#19
     }
   });
 
-  it('keeps a knockout under way open to squares alone, closing every other format, a bracket included', () => {
+  it('opens every format on a knockout whose play-in alone is under way, the next slot still to start, and closes all but squares once that slot starts (#2639)', () => {
+    const playInOnly = byType(eventContestOpenings(facts({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER, slots: [PLAY_IN_UNDER_WAY, FIRST_ROUND_AHEAD] }), OFFERED, NOW));
+    expect(OFFERED.map((contestType) => [contestType, playInOnly[contestType].opening])).toEqual(OFFERED.map((contestType) => [contestType, ContestOpening.OPEN]));
+    const firstRoundStarted = byType(eventContestOpenings(facts({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER, slots: [PLAY_IN_UNDER_WAY, FIRST_ROUND_UNDER_WAY] }), OFFERED, NOW));
+    expect(firstRoundStarted.BRACKET).toEqual({ contestType: 'BRACKET', opening: 'CLOSED', tierSetKind: null, reason: 'EVENT_STARTED' });
+    expect(firstRoundStarted.SQUARES.opening).toBe(ContestOpening.OPEN);
+  });
+
+  it('keeps a knockout under way with no slot to hand open to squares alone, closing every other format, a bracket included', () => {
     const rows = byType(eventContestOpenings(facts({ status: SportEventStatus.IN_PROGRESS, startDate: EARLIER }), OFFERED, NOW));
     expect(rows.BRACKET).toEqual({ contestType: 'BRACKET', opening: 'CLOSED', tierSetKind: null, reason: 'EVENT_STARTED' });
     expect(rows.SQUARES.opening).toBe(ContestOpening.OPEN);
