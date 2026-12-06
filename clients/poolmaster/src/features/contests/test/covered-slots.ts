@@ -1,7 +1,29 @@
-import { currentCoveredSlot, ParticipantType, SlotKind } from '@poolmaster/shared/domain';
+import { currentCoveredSlot, ParticipantType, SlotKind, type CoveredSlotTiming } from '@poolmaster/shared/domain';
 import type { ContestDto } from '@/lib/api';
 
 type ContestEvents = { sportEvents: readonly ContestDto['sportEvents'][number][] };
+type CoveredSlot = ContestDto['coveredSlots'][number];
+
+/**
+ * What the shared "slot started" rule reads of a fixture's covered slot. The DTO carries no test
+ * flag, so a slot the fixture gave no start goes by its event, as a test slot does; one with a
+ * start goes by it, as a synced slot does.
+ */
+function timingOf(slot: CoveredSlot): CoveredSlotTiming & { seasonSlotId: string } {
+  return {
+    seasonSlotId: slot.seasonSlotId,
+    sportEventId: slot.sportEventId,
+    status: slot.status,
+    startsAt: slot.startsAt === null ? null : new Date(slot.startsAt),
+    isTestData: slot.startsAt === null,
+  };
+}
+
+/** The fixture's current slot by the shared rule (#2014), at `now`. */
+function currentSlotIdOf(coveredSlots: readonly CoveredSlot[], sportEvents: ContestEvents['sportEvents'], now: Date): string | null {
+  const eventsById = new Map(sportEvents.map((sportEvent) => [sportEvent.sportEventId, { status: sportEvent.status, startDate: new Date(sportEvent.startDate) }]));
+  return currentCoveredSlot(coveredSlots.map(timingOf), eventsById, now)?.seasonSlotId ?? null;
+}
 
 /** The covered slot a fixture gives an event (#2016), which its entries pick and submit on. */
 export function entrySlotIdOf(sportEventId: string): string {
@@ -34,8 +56,7 @@ export function coverageOfEvents(
     competitionCode: 'REGULAR',
     competitionName: null,
   }));
-  const eventsById = new Map(sportEvents.map((sportEvent) => [sportEvent.sportEventId, sportEvent]));
-  return { coveredSlots, currentSlotId: currentCoveredSlot(coveredSlots, eventsById, now)?.seasonSlotId ?? null };
+  return { coveredSlots, currentSlotId: currentSlotIdOf(coveredSlots, sportEvents, now) };
 }
 
 /** `contest` with the coverage its events give it, unless it names its own. */
@@ -45,8 +66,7 @@ export function withCoverage<Contest extends ContestEvents & Partial<Pick<Contes
 ): Contest & Pick<ContestDto, 'sportEvents' | 'coveredSlots' | 'currentSlotId' | 'championshipYear'> {
   const derived = coverageOfEvents(contest, now);
   // A fixture's own covered slots give its current slot by the same shared rule.
-  const eventsById = new Map(contest.sportEvents.map((sportEvent) => [sportEvent.sportEventId, sportEvent]));
-  const ownCurrent = contest.coveredSlots === undefined ? derived.currentSlotId : currentCoveredSlot(contest.coveredSlots, eventsById, now ?? new Date())?.seasonSlotId ?? null;
+  const ownCurrent = contest.coveredSlots === undefined ? derived.currentSlotId : currentSlotIdOf(contest.coveredSlots, contest.sportEvents, now ?? new Date());
   return {
     ...contest,
     sportEvents: [...contest.sportEvents],

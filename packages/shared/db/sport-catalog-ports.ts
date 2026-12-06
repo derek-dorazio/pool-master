@@ -403,16 +403,16 @@ export interface SportEventRepository {
    */
   findLiveNotifiedEvents(query: ProviderNotifiedEventQuery): Promise<ProviderNotifiedEvent[]>;
   /**
-   * The events the lifecycle scheduler may move on: auto lifecycle on, and `SCHEDULED` or
-   * `IN_PROGRESS`. Unordered.
+   * The events whose contests the lifecycle scheduler takes live at their cutoffs: `SCHEDULED` or
+   * `IN_PROGRESS`, held ones included, since a hold stops only the event's status (#2642). Unordered.
    */
   findAutoLifecycleCandidates(): Promise<AutoLifecycleCandidate[]>;
 }
 
-/** A status the lifecycle scheduler moves an event on from. */
+/** A status in which the lifecycle scheduler takes an event's contests live. */
 export type AutoLifecycleStatus = typeof SportEventStatus.SCHEDULED | typeof SportEventStatus.IN_PROGRESS;
 
-/** An event the lifecycle scheduler may move on, its status narrowed so the scheduler's switch is checked whole. */
+/** An event whose contests the lifecycle scheduler may take live, its status narrowed so the scheduler's switch is checked whole. */
 export type AutoLifecycleCandidate = SportEvent & { status: AutoLifecycleStatus };
 
 export interface SportEventRoundSchedule {

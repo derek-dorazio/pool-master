@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { SportEventStatus, currentCoveredSlot } from '@poolmaster/shared/domain';
+import { SeasonSlotStatus, SportEventStatus, currentCoveredSlot } from '@poolmaster/shared/domain';
 
 const NOW = new Date('2026-12-10T12:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -9,8 +9,14 @@ function event(startOffsetHours: number, status: SportEventStatus = SportEventSt
   return { status, startDate: at(startOffsetHours) };
 }
 
-function slot(seasonSlotId: string, sportEventId: string | null, startsAt: Date | null = null) {
-  return { seasonSlotId, sportEventId, startsAt };
+/** A synced covered slot: started by its status, or once its first game's start has passed. */
+function slot(seasonSlotId: string, sportEventId: string | null, startsAt: Date | null, status: SeasonSlotStatus = SeasonSlotStatus.SCHEDULED) {
+  return { seasonSlotId, sportEventId, startsAt, status, isTestData: false };
+}
+
+/** A test slot, which goes by its event's timing. */
+function testSlot(seasonSlotId: string, sportEventId: string) {
+  return { seasonSlotId, sportEventId, startsAt: null, status: SeasonSlotStatus.SCHEDULED, isTestData: true };
 }
 
 const events = new Map([
@@ -23,31 +29,38 @@ const events = new Map([
 
 describe('currentCoveredSlot — the slot a contest\'s pages open on', () => {
   it('opens on the first covered slot in play order that has not started', () => {
-    const weeks = [slot('s-14', 'week-14'), slot('s-15', 'week-15'), slot('s-16', 'week-16'), slot('s-17', 'week-17')];
+    const weeks = [
+      slot('s-14', 'week-14', at(-30 * 24), SeasonSlotStatus.COMPLETED),
+      slot('s-15', 'week-15', at(-1)),
+      slot('s-16', 'week-16', at(24)),
+      slot('s-17', 'week-17', at(24 * 7)),
+    ];
     expect(currentCoveredSlot(weeks, events, NOW)?.seasonSlotId).toBe('s-16');
   });
 
   it('opens a bracket on its next round once its first is played, though both share one event', () => {
-    const rounds = [slot('r64', 'bracket', at(-2)), slot('r32', 'bracket', at(48)), slot('s16', 'bracket', at(96))];
+    const rounds = [slot('r64', 'bracket', at(-2), SeasonSlotStatus.IN_PROGRESS), slot('r32', 'bracket', at(48)), slot('s16', 'bracket', at(96))];
     expect(currentCoveredSlot(rounds, events, NOW)?.seasonSlotId).toBe('r32');
   });
 
   it('opens on the last covered slot once every one has started', () => {
-    expect(currentCoveredSlot([slot('s-14', 'week-14'), slot('s-15', 'week-15')], events, NOW)?.seasonSlotId).toBe('s-15');
+    expect(currentCoveredSlot([slot('s-14', 'week-14', at(-30 * 24)), slot('s-15', 'week-15', at(-1))], events, NOW)?.seasonSlotId).toBe('s-15');
   });
 
-  it('counts a slot with no games of its own placed as started once its event starts, by start time or by status', () => {
-    expect(currentCoveredSlot([slot('s-15', 'week-15'), slot('s-16', 'week-16')], events, NOW)?.seasonSlotId).toBe('s-16');
+  it('counts a synced slot with no start placed yet as not started, though its event has started, as the one slot-started rule says', () => {
+    expect(currentCoveredSlot([slot('wild-card', 'bracket', at(-2), SeasonSlotStatus.IN_PROGRESS), slot('divisional', 'bracket', null)], events, NOW)?.seasonSlotId).toBe('divisional');
   });
 
-  it('never counts as started a slot no event plays yet, or one whose event has not started though its games\' dates have passed', () => {
-    expect(currentCoveredSlot([slot('s-none', null, at(-5)), slot('s-17', 'week-17')], events, NOW)?.seasonSlotId).toBe('s-none');
-    expect(currentCoveredSlot([slot('s-16', 'week-16', at(-5)), slot('s-17', 'week-17')], events, NOW)?.seasonSlotId).toBe('s-16');
+  it('counts a synced slot as started once the feed marks it under way, even before its placed start', () => {
+    expect(currentCoveredSlot([slot('s-16', 'week-16', at(24), SeasonSlotStatus.IN_PROGRESS), slot('s-17', 'week-17', at(24 * 7))], events, NOW)?.seasonSlotId).toBe('s-17');
   });
 
-  it('reads a slot start sent as an ISO string as the API gives it', () => {
-    const rounds = [{ seasonSlotId: 'r64', sportEventId: 'bracket', startsAt: at(-2).toISOString() }, { seasonSlotId: 'r32', sportEventId: 'bracket', startsAt: at(48).toISOString() }];
-    expect(currentCoveredSlot(rounds, events, NOW)?.seasonSlotId).toBe('r32');
+  it('never counts as started a slot no event plays yet', () => {
+    expect(currentCoveredSlot([slot('s-none', null, at(-5)), slot('s-17', 'week-17', at(24 * 7))], events, NOW)?.seasonSlotId).toBe('s-none');
+  });
+
+  it('goes by its event\'s timing for a test slot', () => {
+    expect(currentCoveredSlot([testSlot('t-15', 'week-15'), testSlot('t-16', 'week-16')], events, NOW)?.seasonSlotId).toBe('t-16');
   });
 
   it('answers no slot for a contest that covers none', () => {
