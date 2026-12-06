@@ -38,7 +38,7 @@ export interface GamePlayerStatWriterOptions {
   stats: GamePlayerStatRepository;
   /** Collects the jobs that follow a box score change (#2027: its players are scored again). */
   domainEvents: Pick<DomainEvents, 'collect'>;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
 }
 
 /** What one write did. */
@@ -189,6 +189,23 @@ export class GamePlayerStatWriter {
       }])),
     });
     await this.options.findings.raiseOfSource(input.providerSourceId, [...notInGame.values(), ...changedAfterSettlement]);
+    // A player whose line placed this time is in the Game now (a team mapped since, say): their
+    // open finding that they were not closes (#2621), one call per event.
+    const placedByEvent = new Map<string, Set<string>>();
+    for (const { game, source: line } of resolved) {
+      if (notInGame.has(`${game.sportEventId}|${line.playerExternalId}`)) continue;
+      const placed = placedByEvent.get(game.sportEventId) ?? new Set<string>();
+      placed.add(line.playerExternalId);
+      placedByEvent.set(game.sportEventId, placed);
+    }
+    for (const [sportEventId, placed] of placedByEvent) {
+      await this.options.findings.resolveOfEventValuesOfSource(input.providerSourceId, {
+        kind: ProviderSyncFindingKind.BOX_SCORE_PLAYER_NOT_IN_GAME,
+        sportLeagueId: input.sportLeagueId,
+        sportEventId,
+        providerValues: [...placed],
+      });
+    }
     return {
       gamesRead: new Set(lines.map((line) => line.providerGameId)).size,
       gamesChanged: written.changedGameIds.length,
