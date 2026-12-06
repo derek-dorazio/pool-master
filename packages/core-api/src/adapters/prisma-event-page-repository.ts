@@ -4,7 +4,7 @@
 import type { PrismaClient } from '@prisma/client';
 import type { EventPageRepository } from '@poolmaster/shared/db';
 import {
-  SportEventStatus,
+  hasSeasonSlotStarted,
   type EventPage,
   type EventPageAddress,
   type EventPageLookup,
@@ -12,6 +12,7 @@ import {
   type EventPageOffer,
   type Sport,
   NOT_OVER_SPORT_EVENT_STATUSES,
+  NOT_OVER_SEASON_SLOT_STATUSES,
 } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplate, TEMPLATE_INCLUDE } from './prisma-contest-management-repositories';
 import { eventNameIn, eventNamesOf } from './event-names';
@@ -58,6 +59,12 @@ function mapEventPage(row: AddressRow & {
   };
 }
 
+/** Soonest first, and a slot with no date yet after every dated one. */
+function byDateUndatedLast(left: Date | null, right: Date | null): number {
+  if (left === null || right === null) return Number(left === null) - Number(right === null);
+  return left.getTime() - right.getTime();
+}
+
 export class PrismaEventPageRepository implements EventPageRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -101,35 +108,53 @@ export class PrismaEventPageRepository implements EventPageRepository {
     }));
   }
 
-  async findSlotsNotOver(sportLeagueCompetitionSlotIds: readonly string[]): Promise<EventPageNextSlot[][]> {
+  async findSlotsNotOver(sportLeagueCompetitionSlotIds: readonly string[], now: Date): Promise<EventPageNextSlot[][]> {
     if (sportLeagueCompetitionSlotIds.length === 0) return [];
-    // A Season slot is shown through the event that owns it (#2010); one no event owns yet is left out.
+    // A Season slot is shown through the event that owns it (#2010); one no event owns yet is left
+    // out, and so is one whose own play is over (#2623).
     const rows = await this.prisma.sportEventSlot.findMany({
       where: {
-        seasonSlot: { sportLeagueCompetitionSlotId: { in: [...new Set(sportLeagueCompetitionSlotIds)] } },
+        seasonSlot: {
+          sportLeagueCompetitionSlotId: { in: [...new Set(sportLeagueCompetitionSlotIds)] },
+          status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] },
+        },
         sportEvent: { status: { in: [...NOT_OVER_SPORT_EVENT_STATUSES] } },
       },
       select: {
         sportLeagueSeasonCompetitionSlotId: true,
-        seasonSlot: { select: { sportLeagueCompetitionSlotId: true, season: { select: { championshipYear: true } } } },
-        sportEvent: { select: { id: true, name: true, startDate: true, endDate: true, status: true } },
+        seasonSlot: {
+          select: {
+            sportLeagueCompetitionSlotId: true, status: true, isTestData: true,
+            startsAt: true, endsAt: true, windowStartsAt: true, windowEndsAt: true,
+            season: { select: { championshipYear: true } },
+          },
+        },
+        sportEvent: { select: { id: true, name: true, startDate: true, status: true } },
       },
-      orderBy: [{ sportEvent: { startDate: 'asc' } }, { id: 'asc' }],
+      orderBy: { id: 'asc' },
     });
     const names = await eventNamesOf(this.prisma, rows.map((row) => row.sportEvent));
-    return sportLeagueCompetitionSlotIds.map((definitionId) => {
-      const slots = rows.filter((row) => row.seasonSlot.sportLeagueCompetitionSlotId === definitionId);
-      // The slot under way comes first, then the rest soonest first.
-      const underWay = slots.filter((row) => row.sportEvent.status === SportEventStatus.IN_PROGRESS);
-      const rest = slots.filter((row) => row.sportEvent.status !== SportEventStatus.IN_PROGRESS);
-      return [...underWay, ...rest].map((row) => ({
-        seasonSlotId: row.sportLeagueSeasonCompetitionSlotId,
-        sportEventId: row.sportEvent.id,
-        ...eventNameIn(names, row.sportEvent.id),
-        championshipYear: row.seasonSlot.season.championshipYear,
-        startDate: row.sportEvent.startDate,
-        endDate: row.sportEvent.endDate,
-      }));
+    const slots = rows.map((row) => {
+      const { seasonSlot } = row;
+      // The slot's own dates, never its event's (#2623): its games', else its published window.
+      const placed = seasonSlot.startsAt !== null;
+      return {
+        definitionId: seasonSlot.sportLeagueCompetitionSlotId,
+        slot: {
+          seasonSlotId: row.sportLeagueSeasonCompetitionSlotId,
+          sportEventId: row.sportEvent.id,
+          ...eventNameIn(names, row.sportEvent.id),
+          championshipYear: seasonSlot.season.championshipYear,
+          startDate: placed ? seasonSlot.startsAt : seasonSlot.windowStartsAt,
+          endDate: placed ? seasonSlot.endsAt : seasonSlot.windowEndsAt,
+          hasStarted: hasSeasonSlotStarted(seasonSlot, row.sportEvent, now),
+        },
+      };
     });
+    return sportLeagueCompetitionSlotIds.map((definitionId) => slots
+      .filter((each) => each.definitionId === definitionId)
+      .map(({ slot }) => slot)
+      // The slot under way comes first, then the rest soonest first, and an undated one last.
+      .sort((left, right) => Number(right.hasStarted) - Number(left.hasStarted) || byDateUndatedLast(left.startDate, right.startDate)));
   }
 }

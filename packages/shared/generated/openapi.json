@@ -76970,17 +76970,24 @@
             "description": "The year the slot's Season is named for (SportEventDto.championshipYear)."
           },
           "startDate": {
-            "type": "string",
-            "format": "date-time",
-            "description": "When the event starts. For a NOT_YET offer, when it is expected."
-          },
-          "endDate": {
-            "description": "When the event ends, when known.",
+            "description": "When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show \"Date to be set\".",
             "type": [
               "string",
               "null"
             ],
             "format": "date-time"
+          },
+          "endDate": {
+            "description": "When the slot ends: its last game, else its published window; null when not known.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "hasStarted": {
+            "type": "boolean",
+            "description": "Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate."
           }
         },
         "required": [
@@ -76990,7 +76997,8 @@
           "weekName",
           "championshipYear",
           "startDate",
-          "endDate"
+          "endDate",
+          "hasStarted"
         ],
         "additionalProperties": false,
         "description": "The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest."
@@ -78139,17 +78147,24 @@
                 "description": "The year the slot's Season is named for (SportEventDto.championshipYear)."
               },
               "startDate": {
-                "type": "string",
-                "format": "date-time",
-                "description": "When the event starts. For a NOT_YET offer, when it is expected."
-              },
-              "endDate": {
-                "description": "When the event ends, when known.",
+                "description": "When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show \"Date to be set\".",
                 "type": [
                   "string",
                   "null"
                 ],
                 "format": "date-time"
+              },
+              "endDate": {
+                "description": "When the slot ends: its last game, else its published window; null when not known.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "date-time"
+              },
+              "hasStarted": {
+                "type": "boolean",
+                "description": "Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate."
               }
             },
             "required": [
@@ -78159,7 +78174,8 @@
               "weekName",
               "championshipYear",
               "startDate",
-              "endDate"
+              "endDate",
+              "hasStarted"
             ],
             "additionalProperties": false,
             "description": "The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest."
@@ -79462,17 +79478,24 @@
                       "description": "The year the slot's Season is named for (SportEventDto.championshipYear)."
                     },
                     "startDate": {
-                      "type": "string",
-                      "format": "date-time",
-                      "description": "When the event starts. For a NOT_YET offer, when it is expected."
-                    },
-                    "endDate": {
-                      "description": "When the event ends, when known.",
+                      "description": "When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show \"Date to be set\".",
                       "type": [
                         "string",
                         "null"
                       ],
                       "format": "date-time"
+                    },
+                    "endDate": {
+                      "description": "When the slot ends: its last game, else its published window; null when not known.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "format": "date-time"
+                    },
+                    "hasStarted": {
+                      "type": "boolean",
+                      "description": "Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate."
                     }
                   },
                   "required": [
@@ -79482,7 +79505,8 @@
                     "weekName",
                     "championshipYear",
                     "startDate",
-                    "endDate"
+                    "endDate",
+                    "hasStarted"
                   ],
                   "additionalProperties": false,
                   "description": "The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest."
@@ -80810,17 +80834,24 @@
                           "description": "The year the slot's Season is named for (SportEventDto.championshipYear)."
                         },
                         "startDate": {
-                          "type": "string",
-                          "format": "date-time",
-                          "description": "When the event starts. For a NOT_YET offer, when it is expected."
-                        },
-                        "endDate": {
-                          "description": "When the event ends, when known.",
+                          "description": "When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show \"Date to be set\".",
                           "type": [
                             "string",
                             "null"
                           ],
                           "format": "date-time"
+                        },
+                        "endDate": {
+                          "description": "When the slot ends: its last game, else its published window; null when not known.",
+                          "type": [
+                            "string",
+                            "null"
+                          ],
+                          "format": "date-time"
+                        },
+                        "hasStarted": {
+                          "type": "boolean",
+                          "description": "Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate."
                         }
                       },
                       "required": [
@@ -80830,7 +80861,8 @@
                         "weekName",
                         "championshipYear",
                         "startDate",
-                        "endDate"
+                        "endDate",
+                        "hasStarted"
                       ],
                       "additionalProperties": false,
                       "description": "The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest."
@@ -82209,17 +82241,24 @@
                             "description": "The year the slot's Season is named for (SportEventDto.championshipYear)."
                           },
                           "startDate": {
-                            "type": "string",
-                            "format": "date-time",
-                            "description": "When the event starts. For a NOT_YET offer, when it is expected."
-                          },
-                          "endDate": {
-                            "description": "When the event ends, when known.",
+                            "description": "When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show \"Date to be set\".",
                             "type": [
                               "string",
                               "null"
                             ],
                             "format": "date-time"
+                          },
+                          "endDate": {
+                            "description": "When the slot ends: its last game, else its published window; null when not known.",
+                            "type": [
+                              "string",
+                              "null"
+                            ],
+                            "format": "date-time"
+                          },
+                          "hasStarted": {
+                            "type": "boolean",
+                            "description": "Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate."
                           }
                         },
                         "required": [
@@ -82229,7 +82268,8 @@
                           "weekName",
                           "championshipYear",
                           "startDate",
-                          "endDate"
+                          "endDate",
+                          "hasStarted"
                         ],
                         "additionalProperties": false,
                         "description": "The Season slot an offer is shown with (#2010): of its slot definition's Season slots, the one under way, or else the soonest upcoming that can still take the contest."

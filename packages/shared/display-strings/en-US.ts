@@ -2886,6 +2886,8 @@ export const enUS = {
       fallbackLeagueName: 'any sports league',
       fallbackOpensWhen: 'soon',
       startsUnderWay: 'Under way',
+      dateToBeSet: 'Date to be set',
+      startsSoon: 'Soon',
       startsTomorrow: 'Tomorrow',
       startsInDays_one: 'In {{count}} day',
       startsInDays_other: 'In {{count}} days',
