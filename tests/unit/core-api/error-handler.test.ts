@@ -40,10 +40,10 @@ describe('global error handler envelopes', () => {
   });
 
   it('keeps the authored message of a 5xx thrown with a listed code', () => {
-    const unavailable = Object.assign(new Error('League deletion is not configured correctly'), { code: 'LEAGUE_DELETE_UNAVAILABLE', statusCode: 500 });
+    const unavailable = Object.assign(new Error('The results feed is not configured'), { code: 'INTERNAL_ERROR', statusCode: 500 });
 
     expect(createErrorEnvelopeFromError(unavailable)).toEqual({
-      error: { code: 'LEAGUE_DELETE_UNAVAILABLE', message: 'League deletion is not configured correctly' },
+      error: { code: 'INTERNAL_ERROR', message: 'The results feed is not configured' },
     });
   });
 

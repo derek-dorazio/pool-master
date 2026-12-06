@@ -17,7 +17,7 @@ export const CustomerLeagueDtoSchema = z.object({
   commissioners: z.array(MemberUserDtoSchema).describe('The league\'s active commissioners, each by id and name, by last then first name. A league has no owner: every commissioner has the same powers. Empty when it has none.'),
   memberCount: z.number().int().describe('Active members.'),
   activeContestCount: z.number().int().describe('Open and live contests. Contests still being set up are not counted.'),
-  previewEndsAt: DateTimeSchema.nullable().describe('When the league\'s gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs. Extend it with extendLeaguePlanRenewal.'),
+  giftEndsAt: DateTimeSchema.nullable().describe('When the league\'s gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs. Extend it with extendLeaguePlanRenewal.'),
   createdAt: DateTimeSchema,
 }).describe('One league on the root admin\'s Customers › Leagues grid.');
 export type CustomerLeagueDto = z.infer<typeof CustomerLeagueDtoSchema>;
