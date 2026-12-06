@@ -972,10 +972,8 @@ export class PrismaSportEventRepository implements SportEventRepository {
 
   async findAutoLifecycleCandidates(): Promise<AutoLifecycleCandidate[]> {
     const rows = await this.prisma.sportEvent.findMany({
-      where: {
-        autoLifecycleEnabled: true,
-        status: { in: [...AUTO_LIFECYCLE_STATUSES] },
-      },
+      // Held events too (#2642): a hold stops only the event's own status, never its contests going live.
+      where: { status: { in: [...AUTO_LIFECYCLE_STATUSES] } },
       include: SPORT_EVENT_INCLUDE,
     });
     // The query keeps to these statuses; the filter tells the type so.

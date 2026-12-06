@@ -3485,16 +3485,16 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
     expect(cupsAsked).toEqual([]);
   });
 
-  it('refuses with 409 CHAMPIONSHIP_YEAR_CLOSED a contest in a championship year the league has closed, writing no contest, rules or cup', async () => {
-    const closedYear = { isClosed: jest.fn().mockResolvedValue(true) , findClosedYears: jest.fn().mockResolvedValue([]) };
-    const { service, contests, configurations, cupsAsked } = serviceForFullFreeLeague(closedYear);
+  it('creates a contest in a championship year the league has closed, filed in that year, never refusing it for its year (#2657)', async () => {
+    const closedYear = { isClosed: jest.fn().mockResolvedValue(true), findClosedYears: jest.fn().mockResolvedValue([2026]) };
+    const { service, contests, configurations } = serviceForFullFreeLeague(closedYear);
+    contests.create = createContestRepo().create;
+    const create = jest.spyOn(contests, 'create');
 
-    await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST))
-      .rejects.toMatchObject({ code: 'CHAMPIONSHIP_YEAR_CLOSED', statusCode: 409 });
-    expect(closedYear.isClosed).toHaveBeenCalledWith({ leagueId: 'league-1', championshipYear: 2026 });
-    expect(contests.create).not.toHaveBeenCalled();
-    expect(configurations.create).not.toHaveBeenCalled();
-    expect(cupsAsked).toEqual([]);
+    await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST)).resolves.toEqual(expect.any(String));
+    expect(create).toHaveBeenCalledWith(expect.objectContaining({ leagueId: 'league-1', championshipYear: 2026 }), expect.anything());
+    expect(configurations.create).toHaveBeenCalledTimes(1);
+    expect(closedYear.isClosed).not.toHaveBeenCalled();
   });
 
   it('names a plan of one sports league a year in the singular when it refuses', async () => {

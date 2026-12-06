@@ -69,7 +69,9 @@ async function page(sportLeagueId: string, options: { daysAhead: number; withTie
   const event = await prisma.sportEvent.create({
     data: { ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId, championshipYear: startDate.getUTCFullYear() })), name: `Clutch Weekend ${suffix}`, startDate, status: SportEventStatus.SCHEDULED },
   });
-  await putEventInSlot(prisma, event.id, definitionId);
+  // A test slot's dates are its event's, as a root admin sets them: the page is dated by the slot (#2623).
+  const seasonSlotId = await putEventInSlot(prisma, event.id, definitionId);
+  await prisma.sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { startsAt: startDate } });
   const row = await prisma.eventPage.create({
     data: { urlSegment: `${URL_SEGMENT_PREFIX}-${suffix}`, displayOrder: 1000, sportLeagueId, sportLeagueCompetitionSlotId: definitionId },
   });

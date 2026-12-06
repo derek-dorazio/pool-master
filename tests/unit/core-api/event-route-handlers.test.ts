@@ -248,17 +248,15 @@ describe('event writes', () => {
     expect(services.sportEvents.createEvent.mock.calls).toEqual([[{ seasonSlotIds: ['slot-1'], name: 'Open' }]]);
   });
 
-  it('updates an event, telling members unless the body says not to, and clears an end sent as null', async () => {
+  it('updates an event with the body as sent, clearing a venue sent as null', async () => {
     const { services, handlers } = fakes();
 
-    await callHandler(handlers.updateEvent, stubRequest({ params, body: { name: 'Masters', startDate: ISO, endDate: null } }));
-    await callHandler(handlers.updateEvent, stubRequest({ params, body: { endDate: ISO, tellMembers: false } }));
-    await callHandler(handlers.updateEvent, stubRequest({ params, body: { name: 'Masters' } }));
+    await callHandler(handlers.updateEvent, stubRequest({ params, body: { name: 'Masters', venue: null } }));
+    await callHandler(handlers.updateEvent, stubRequest({ params, body: { autoLifecycleEnabled: false } }));
 
     expect(services.sportEvents.updateEvent.mock.calls).toEqual([
-      [EVENT_ID, { name: 'Masters', startDate: AT, endDate: null }, { tellMembers: true }],
-      [EVENT_ID, { endDate: AT }, { tellMembers: false }],
-      [EVENT_ID, { name: 'Masters' }, { tellMembers: true }],
+      [EVENT_ID, { name: 'Masters', venue: null }],
+      [EVENT_ID, { autoLifecycleEnabled: false }],
     ]);
   });
 

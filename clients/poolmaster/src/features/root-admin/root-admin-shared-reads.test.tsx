@@ -6,18 +6,32 @@ import { bindApiMocks } from '@/test/msw-api';
 import { QueryKeys } from '@/lib/query-keys';
 import { useProvidersQuery } from './use-providers-query';
 import { useUpdateSportLeague } from './use-update-sport-league';
-import { fieldWriteKeys, useSportEventSlotTiebreakersQuery } from './use-sport-event';
+import {
+  eventWriteKeys,
+  fieldWriteKeys,
+  useSportEventQuery,
+  useSportEventSlotFieldQuery,
+  useSportEventSlotTiebreakersQuery,
+  useSportEventSlotTiersQuery,
+  valuationWriteKeys,
+} from './use-sport-event';
 
-const { listProvidersMock, updateSportLeagueMock, listEventSlotTiebreakersMock } = vi.hoisted(() => ({
+const { listProvidersMock, updateSportLeagueMock, listEventSlotTiebreakersMock, getEventMock, listEventSlotParticipantsMock, listEventSlotTiersMock } = vi.hoisted(() => ({
   listProvidersMock: vi.fn(),
   updateSportLeagueMock: vi.fn(),
   listEventSlotTiebreakersMock: vi.fn(),
+  getEventMock: vi.fn(),
+  listEventSlotParticipantsMock: vi.fn(),
+  listEventSlotTiersMock: vi.fn(),
 }));
 
 bindApiMocks({
   listProviders: listProvidersMock,
   updateSportLeague: updateSportLeagueMock,
   listEventSlotTiebreakers: listEventSlotTiebreakersMock,
+  getEvent: getEventMock,
+  listEventSlotParticipants: listEventSlotParticipantsMock,
+  listEventSlotTiers: listEventSlotTiersMock,
 });
 
 function wrapperFor(queryClient: QueryClient) {
@@ -98,13 +112,48 @@ describe('useUpdateSportLeague', () => {
   });
 });
 
-describe('fieldWriteKeys', () => {
-  it('names the field, the event, the event list and the tier set of every slot, all of which a change to the field reaches', () => {
-    expect(fieldWriteKeys('event-1')).toEqual([
-      QueryKeys.rootAdmin.manageSport.field('event-1'),
-      QueryKeys.rootAdmin.manageSport.event('event-1'),
-      QueryKeys.rootAdmin.manageSport.events,
-      QueryKeys.rootAdmin.manageSport.tierSets('event-1'),
-    ]);
+describe('a root admin\'s event writes reach the commissioner\'s and member\'s copies of the same reads', () => {
+  const EVENT = 'event-1';
+  const SLOT = 'slot-1';
+  /** The reads Commissioner tools and the contest page keep of the event, its slot field and its slot tiers. */
+  const sharedReads = [
+    QueryKeys.sportEvents.detail(EVENT),
+    QueryKeys.sportEvents.field(EVENT),
+    QueryKeys.sportEvents.slotField(EVENT, SLOT),
+    QueryKeys.sportEvents.slotTiers(EVENT, SLOT),
+  ];
+
+  async function staleAfter(keys: ReadonlyArray<readonly unknown[]>) {
+    const queryClient = newClient();
+    for (const key of sharedReads) queryClient.setQueryData(key, []);
+    await Promise.all(keys.map((queryKey) => queryClient.invalidateQueries({ queryKey, refetchType: 'none' })));
+    return sharedReads.map((key) => queryClient.getQueryState(key)?.isInvalidated);
+  }
+
+  it('marks the shared event, field, slot field and slot tier reads stale after a field save, so readiness shows the new field without a reload', async () => {
+    expect(await staleAfter(fieldWriteKeys(EVENT))).toEqual(sharedReads.map(() => true));
+  });
+
+  it('marks them stale after a tier or price auto-assign', async () => {
+    expect(await staleAfter(valuationWriteKeys(EVENT))).toEqual(sharedReads.map(() => true));
+  });
+
+  it('marks them stale after an edit of the event itself, such as its settings or rounds', async () => {
+    expect(await staleAfter(eventWriteKeys(EVENT))).toEqual(sharedReads.map(() => true));
+  });
+
+  it('keeps the root admin\'s event, slot field and slot tier reads under the same keys as the commissioner\'s, so there is one copy of each', async () => {
+    getEventMock.mockResolvedValue({ data: { event: { id: EVENT } } });
+    listEventSlotParticipantsMock.mockResolvedValue({ data: { participants: [] } });
+    listEventSlotTiersMock.mockResolvedValue({ data: { tiers: [] } });
+    const queryClient = newClient();
+    const wrapper = wrapperFor(queryClient);
+    renderHook(() => useSportEventQuery(EVENT), { wrapper });
+    renderHook(() => useSportEventSlotFieldQuery(EVENT, SLOT), { wrapper });
+    renderHook(() => useSportEventSlotTiersQuery(EVENT, SLOT), { wrapper });
+
+    await waitFor(() => expect(queryClient.getQueryData(QueryKeys.sportEvents.detail(EVENT))).toEqual({ id: EVENT }));
+    await waitFor(() => expect(queryClient.getQueryData(QueryKeys.sportEvents.slotField(EVENT, SLOT))).toEqual([]));
+    await waitFor(() => expect(queryClient.getQueryData(QueryKeys.sportEvents.slotTiers(EVENT, SLOT))).toEqual([]));
   });
 });
