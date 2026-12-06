@@ -987,7 +987,7 @@ describe('ContestLeaderboardPage', () => {
     expect(buildLeaderboardView).toHaveBeenCalledWith(
       expect.objectContaining({ contestId: 'contest-1', scoringDefinitionId: 'STROKES_TO_PAR_TOTAL' }),
       undefined,
-      expect.objectContaining({ roundName: expect.any(Function) }),
+      expect.objectContaining({ roundName: expect.any(Function) as unknown }),
     );
     buildLeaderboardView.mockRestore();
   });

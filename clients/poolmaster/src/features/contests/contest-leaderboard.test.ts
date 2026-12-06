@@ -314,7 +314,7 @@ describe('buildLeaderboardView', () => {
       .toEqual([['entry-a', 1, 'T1', 'E'], ['entry-b', 1, 'T1', 'E']]);
   });
 
-  it('places no entry itself: a board with nothing scored that the API does not call level keeps its entries unplaced (#2632)', () => {
+  it('places no entry itself: a board with nothing scored that the API does not call level keeps its entries unplaced', () => {
     const view = buildLeaderboardView(responseFixture({
       entries: [
         entryFixture({ entryId: 'entry-a', position: null, displayPosition: null, totalScore: null, totalScoreText: null }),
