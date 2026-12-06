@@ -25,8 +25,9 @@ export const EventPageNextSlotDtoSchema = z.object({
   sportEventId: z.uuid().describe('The sport event that owns the slot: the one Create contest starts on.'),
   ...EVENT_NAME_FIELDS,
   championshipYear: z.number().int().describe('The year the slot\'s Season is named for (SportEventDto.championshipYear).'),
-  startDate: DateTimeSchema.describe('When the event starts. For a NOT_YET offer, when it is expected.'),
-  endDate: DateTimeSchema.nullable().describe('When the event ends, when known.'),
+  startDate: DateTimeSchema.nullable().describe('When the slot starts (#2623): its first game, else its published window; never its event\'s start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".'),
+  endDate: DateTimeSchema.nullable().describe('When the slot ends: its last game, else its published window; null when not known.'),
+  hasStarted: z.boolean().describe('Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate.'),
 }).describe('The Season slot an offer is shown with (#2010): of its slot definition\'s Season slots, the one under way, or else the soonest upcoming that can still take the contest.');
 export type EventPageNextSlotDto = z.infer<typeof EventPageNextSlotDtoSchema>;
 

@@ -1,6 +1,6 @@
 import { Link } from 'react-router';
 import { EventPageOfferState } from '@poolmaster/shared/domain';
-import { eventPageCopy } from '@/features/event-pages/event-page-copy';
+import { eventPageCopy, SLOT_DATE_TO_BE_SET } from '@/features/event-pages/event-page-copy';
 import { LandingSection } from '@/features/event-pages/components/landing-section';
 import { Chip, formatDateDisplay, SectionCard, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { CLUTCH_CARD_COPY as COPY } from './clutch-card-copy';
@@ -14,7 +14,7 @@ function CalendarCard({ entry }: { entry: CalendarEntry }) {
   return (
     <Link className="block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" data-testid={testId} to={page.path}>
       <SectionCard className={isOpen ? 'h-full border-primary' : 'h-full border-dashed'} headingLevel={3} padded title={eventPageCopy(page).name}>
-        <Text as="p" variant="meta">{`${page.sportLeagueName} · ${formatDateDisplay(offer.nextSlot.startDate, displayPreferences)}`}</Text>
+        <Text as="p" variant="meta">{`${page.sportLeagueName} · ${formatDateDisplay(offer.nextSlot.startDate, displayPreferences, SLOT_DATE_TO_BE_SET)}`}</Text>
         <div className="mt-2 flex flex-wrap gap-2">
           <Chip data-testid={`${testId}-state`} tone={isOpen ? 'active' : undefined}>{isOpen ? COPY.calendar.open : COPY.calendar.notYet}</Chip>
           <Chip data-testid={`${testId}-closes`}>{`${COPY.calendar.picksClose} ${formatDateDisplay(offer.closesAt, displayPreferences)}`}</Chip>

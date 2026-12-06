@@ -35,7 +35,7 @@ export function ComingUpRow({ sport, testId = 'coming-up' }: { sport?: Sport; te
               to={page.path}
             >
               <Tile className={index === 0 ? 'h-full space-y-2 border-primary' : 'h-full space-y-2'} padding="md" variant="interactive">
-                <Eyebrow tone="muted">{formatStartsIn(primary.nextSlot.startDate, now)}</Eyebrow>
+                <Eyebrow tone="muted">{formatStartsIn(primary.nextSlot, now)}</Eyebrow>
                 <Heading level={3} variant="card" size="xl">{copy.name}</Heading>
                 <Text as="p" variant="meta">{page.offers.map((offer) => eventPageOfferCopy(copy, offer).contestTypeName).join(' · ')}</Text>
                 <Text as="p" variant="strong" weight="semibold">{displayString('page.eventPages.comingUpSeeWaysTo')}</Text>
