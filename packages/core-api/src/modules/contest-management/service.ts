@@ -223,8 +223,8 @@ export interface ContestManagementServiceDeps {
   clutchCardOffering: ClutchCardOfferingReader;
   /** How many teams a league's weekly poll ranks (#2165): a ranked pick'em is offered only where it has one, and bounded by it. */
   polls: Pick<PollRankReader, 'findPollRankCounts' | 'findPollRankCountOfSeason'>;
-  /** The league's closed championship years (#2021): no contest is created into one. */
-  championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
+  /** The league's closed championship years (#2021), which the Plan page's open-year count leaves out. */
+  championshipYears: Pick<LeagueChampionshipYearRepository, 'findClosedYears'>;
   logger?: LifecycleLogger;
   /** Tells the league a contest has opened (#845, the "New contest open" email). */
   contestOpened?: ContestOpenedNotice;
@@ -351,7 +351,7 @@ export class ContestManagementService {
   private readonly seasons: Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
   private readonly cups: Pick<CupService, 'ensureCups'>;
   private readonly planEntitlements: Pick<PlanEntitlementsService, 'forLeague'>;
-  private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'findClosedYears'>;
+  private readonly championshipYears: Pick<LeagueChampionshipYearRepository, 'findClosedYears'>;
   private readonly clutchCardOffering: ClutchCardOfferingReader;
   private readonly polls: ContestManagementServiceDeps['polls'];
   private readonly logger: LifecycleLogger;
@@ -483,15 +483,8 @@ export class ContestManagementService {
     // keep the season's year, because they are in the same Season.
     this.assertOneSeason(sportEvents, sportEvent.sportLeagueSeasonId);
     const { sportLeagueSeasonId, championshipYear } = sportEvent;
-    // A closed year never reopens (#2021): its championship, cups and history are final.
-    if (await this.championshipYears.isClosed({ leagueId: context.leagueId, championshipYear })) {
-      this.logger.warn({ leagueId: context.leagueId, championshipYear }, 'contest management create contest refused into a closed championship year');
-      throw new ContestManagementError(
-        `The league's ${String(championshipYear)} championship year is over, so no contest can be added to it.`,
-        'CHAMPIONSHIP_YEAR_CLOSED',
-        409,
-      );
-    }
+    // A contest is never refused for its championship year (#2657): Derek, 12-06, "we shouldn't block
+    // contests". One made into a year the league has closed is filed in that year like any other.
     // A squares contest covers its game's slot (#2014): its game chooses the slot, over any starting slot sent.
     // A squares contest starts at its Game's slot, which coverage refuses unless the template lists it
     // (#2050): so the Game is always in a covered slot.
