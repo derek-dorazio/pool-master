@@ -69,8 +69,7 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
     rosterSource: { listSeasonRoster: async () => roster() },
     rosters: new PrismaSportLeagueRosterRepository(prisma),
     findings,
-    syncRuns: inMemorySyncRuns(),
-    interruptedRuns: new ProviderSyncRunLedger(inMemorySyncRuns()),
+    runLedger: new ProviderSyncRunLedger(inMemorySyncRuns(), undefined, { checkRunOutcome: findings.checkRunOutcome, checkEvent: async () => undefined }),
     domainEvents: { collect: async () => ({ jobs: [], queued: () => undefined }) },
   });
   return { run: (sportLeagueId: string) => sync.run({ sportLeagueId }, { jobId: randomUUID(), attempt: 1, trigger: JobTrigger.SCHEDULE }), findings };

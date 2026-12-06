@@ -27,13 +27,12 @@
 
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderSyncRunRepository, RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
+import type { RosterRowWrite, SportLeagueRepository, SportLeagueRosterRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncKind,
   ProviderSyncRunOutcomeCode,
-  ProviderSyncRunStatus,
   type BackgroundJobOutcome,
   type ProviderCode,
   type ProviderSyncRun,
@@ -56,10 +55,9 @@ export interface LeagueRosterSyncOptions {
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync'>;
   rosterSource: Pick<ProviderSeasonScheduleReader, 'listSeasonRoster'>;
   rosters: SportLeagueRosterRepository;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'raiseUnmappedParticipants' | 'checkRunOutcome' | 'playersHeldForMapping'>;
-  syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update'>;
-  /** Fails the run an earlier try of the job left IN_PROGRESS (#1828), before a retry runs again. */
-  interruptedRuns: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfLeague' | 'raiseUnmappedParticipants' | 'playersHeldForMapping'>;
+  /** Writes the job's run (#2617), and fails the run an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
+  runLedger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'completeRun' | 'failRun'>;
   domainEvents: Pick<DomainEvents, 'collect'>;
   logger?: FastifyBaseLogger;
   now?: () => Date;
@@ -95,7 +93,7 @@ export class LeagueRosterSync {
 
   /** The SYNC_LEAGUE_ROSTER job. */
   async run(payload: SyncLeagueRosterJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>): Promise<BackgroundJobOutcome> {
-    if (context.attempt > 1) await this.options.interruptedRuns.failInterruptedRunsOfJob(context.jobId);
+    if (context.attempt > 1) await this.options.runLedger.failInterruptedRunsOfJob(context.jobId);
     const sportLeague = await this.options.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
     const selected = sportLeague.selectedProviderMapping;
@@ -103,24 +101,13 @@ export class LeagueRosterSync {
     const seasons = await this.options.seasons.findForSync(sportLeague.id, selected.id);
     const current = seasons.find((season) => season.id === sportLeague.currentSeasonId);
 
-    const startedAt = this.now();
-    const run = await this.options.syncRuns.create({
+    const { run, startedAt } = await this.options.runLedger.startRunOfJob({
       providerCode: selected.providerCode,
       kind: ProviderSyncKind.ROSTER,
       trigger: context.trigger,
       sportLeagueId: sportLeague.id,
       sportEventId: null,
-      backgroundJobId: context.jobId,
-      status: ProviderSyncRunStatus.IN_PROGRESS,
-      startedAt,
-      completedAt: null,
-      outcomeCode: null,
-      errorMessage: null,
-      stats: {},
-      changedCount: null,
-      errorCount: 0,
-      createdAt: startedAt,
-    });
+    }, { jobId: context.jobId, startedAt: this.now() });
 
     // Nothing works out a Season from the clock: with no current Season the provider has an id for, nothing is read.
     if (current === undefined || current.providerSeasonId === null) {
@@ -133,7 +120,7 @@ export class LeagueRosterSync {
       const roster = await this.options.rosterSource.listSeasonRoster(sportLeague.id, current.providerSeasonId);
       counts = await this.writeRoster({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: current.id, providerCode: selected.providerCode, providerSourceId: selected.providerId, sportLeagueProviderMappingId: selected.id }, roster);
     } catch (error) {
-      await this.failRun(run, startedAt, error);
+      await this.options.runLedger.failRun(run, startedAt, error, { stats: {}, ...(error instanceof ProviderSeasonScheduleError && { errorCode: error.code }) });
       this.options.logger?.error({
         action: 'ingestion.rosterSync.failed',
         data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, syncRunId: run.id, error: errorMessage(error) },
@@ -279,41 +266,13 @@ export class LeagueRosterSync {
   }
 
   private async complete(run: ProviderSyncRun, startedAt: Date, outcomeCode: ProviderSyncRunOutcomeCode | null, counts: RosterSyncCounts): Promise<void> {
-    await this.options.syncRuns.update(run.id, {
-      status: ProviderSyncRunStatus.COMPLETED,
-      startedAt,
-      completedAt: this.now(),
+    await this.options.runLedger.completeRun(run, startedAt, {
       outcomeCode,
       errorMessage: null,
       stats: { ...counts },
       changedCount: counts.rowsChanged + counts.playersCreated,
       errorCount: 0,
     });
-    await this.options.findings.checkRunOutcome(run, ProviderSyncRunStatus.COMPLETED);
-  }
-
-  private async failRun(run: ProviderSyncRun, startedAt: Date, error: unknown): Promise<void> {
-    const message = errorMessage(error);
-    await this.options.syncRuns.update(run.id, {
-      status: ProviderSyncRunStatus.FAILED,
-      startedAt,
-      completedAt: this.now(),
-      outcomeCode: null,
-      errorMessage: message,
-      stats: {},
-      changedCount: null,
-      errorCount: 1,
-      details: {
-        failurePayload: {
-          error: {
-            ...(error instanceof Error && { name: error.name }),
-            message,
-            ...(error instanceof ProviderSeasonScheduleError && { code: error.code }),
-          },
-        },
-      },
-    });
-    await this.options.findings.checkRunOutcome(run, ProviderSyncRunStatus.FAILED);
   }
 }
 

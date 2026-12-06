@@ -515,8 +515,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     sportEvents: createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), integrationEmailConfig, providers).sportEvents,
     findings: integrationSyncFindings(prisma, providerSettings),
     seasonTeams: integrationSeasonTeams(prisma, integrationSyncFindings(prisma, providerSettings)),
-    syncRuns: providerSyncRuns,
-    interruptedRuns: providerSyncRunLedger,
+    runLedger: providerSyncRunLedger,
     jobs: backgroundJobs.queue,
   });
   // The championship year close (#2021), as index.ts wires it.

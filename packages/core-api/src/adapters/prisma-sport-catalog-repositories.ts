@@ -966,7 +966,6 @@ export class PrismaSportEventRepository implements SportEventRepository {
       providerId: query.providerId,
       // An event has at most one mapping per provider.
       externalId: row.providerMappings.at(0)?.externalId ?? null,
-      inProgress: row.status === SportEventStatus.IN_PROGRESS,
     }));
   }
 

@@ -95,8 +95,7 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
     seasons: new PrismaSportLeagueSeasonRepository(prisma),
     findings: integrationSyncFindings(prisma),
     sportEvents: integrationSportEventServices(prisma).sportEvents,
-    syncRuns: new PrismaProviderSyncRunRepository(prisma),
-    interruptedRuns: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma)),
+    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(prisma), undefined, integrationSyncFindings(prisma)),
     jobs: integrationBackgroundJobs(prisma).queue,
     now: () => NOW,
   });
