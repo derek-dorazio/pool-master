@@ -708,6 +708,8 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
     renderCreateContestPage();
 
+    // The name and preset land after the reads; a click before then is the form's own refusal.
+    await waitForStartingChoices();
     await submitOnceReady();
 
     await screen.findByText('These contest settings are not valid.');
