@@ -128,7 +128,8 @@ export const ContestDtoSchema = z.object({
   championshipYear: z.number().int().describe('The championship year the contest counts toward (#2021): its Season\'s year, copied at creation and never changed, however late it goes final. "Counts toward the 2025 championship" for an NFL 2025 contest settled in February 2026.'),
   sportEvents: z.array(ContestSportEventDtoSchema).describe('The events that play the contest\'s covered slots, each once, in the order their slots are played (#713). One for a golf or race contest.'),
   coveredSlots: z.array(ContestCoveredSlotDtoSchema).describe('The Season slots the contest covers, in play order (#2014), fixed at creation.'),
-  currentSlotId: z.uuid().nullable().describe('The covered slot the contest\'s pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.'),
+  currentSlotId: z.uuid().nullable().describe('The covered slot the contest\'s pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game\'s start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.'),
+  openPickSlotId: z.uuid().nullable().optional().describe('For a live contest picked slot by slot (a pick\'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer "Make week N picks" or "Edit picks" for it beside the standing.'),
   sport: z.enum(Sport).nullable().optional(),
   sportUrlSegment: z.string().nullable().optional().describe('The URL segment of the contest\'s sport, read through its events\' sport league: what a link to its sport\'s How to Play names it by. Null or absent as `sport` is.'),
   entryCount: z.number().optional().describe('Number of entries that have submitted at least one event. Present on the list and single-contest reads; omitted on the contest writes.'),
@@ -353,6 +354,7 @@ export const ContestEntryPlaceDtoSchema = z.object({
   position: z.number().int().min(1).describe('The entry\'s place in its contest as its leaderboard stands, 1 best in every sport; entries level share it.'),
   tied: z.boolean().describe('Whether another entry shares this place.'),
   displayPosition: z.string().describe('The place as the leaderboard shows it, "T3" when shared.'),
+  isOut: z.boolean().describe('Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format.'),
 }).describe('One entry\'s place in a live contest, the same place its leaderboard shows (#1565).');
 export type ContestEntryPlaceDto = z.infer<typeof ContestEntryPlaceDtoSchema>;
 

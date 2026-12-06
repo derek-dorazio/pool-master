@@ -14,7 +14,7 @@ import { NextUpCard } from './components/next-up-card';
 import { PhotoHero } from './components/photo-hero';
 import { StartButton } from './components/start-button';
 import { withPrimaryOffer } from './event-page-offers';
-import { EVENT_PAGE_ACTIONS, eventPageCopy, eventPageOfferCopy, type EventPageCopy } from './event-page-copy';
+import { EVENT_PAGE_ACTIONS, eventPageCopy, eventPageOfferCopy, SLOT_DATE_TO_BE_SET, type EventPageCopy } from './event-page-copy';
 import { buildHowToPlaySportPath } from './event-page-paths';
 import type { StartRequest } from './start-path';
 import { useEventPageAtSportAddressQuery, useEventPageQuery, useEventPagesQuery } from './use-event-pages-query';
@@ -68,7 +68,8 @@ function EventPageContent({ page }: { page: EventPageDto }) {
   const sportPagesQuery = useEventPagesQuery(page.sport, { upcoming: true });
   // poolmaster-allow-list-lookup: the sport's few upcoming event pages, shown as what comes next
   const nextUp = withPrimaryOffer((sportPagesQuery.data ?? []).filter((other) => other.id !== page.id))
-    .find(({ primary: other }) => primary === undefined || other.nextSlot.startDate > primary.nextSlot.startDate);
+    .find(({ primary: other }) => primary === undefined || primary.nextSlot.startDate === null
+      || (other.nextSlot.startDate !== null && other.nextSlot.startDate > primary.nextSlot.startDate));
   const startRequest: StartRequest = { sportUrlSegment: page.sportUrlSegment, sportLeagueUrlSegment: page.sportLeagueUrlSegment, urlSegment: page.urlSegment, templateId: primary?.template.id ?? null };
   const hero = useRef<HTMLDivElement>(null);
 
@@ -81,7 +82,7 @@ function EventPageContent({ page }: { page: EventPageDto }) {
         <p className="max-w-2xl text-base text-muted-foreground" data-testid="event-page-hook">{copy.hook}</p>
         {primary ? (
           <div className="flex flex-wrap gap-2" data-testid="event-page-when">
-            <Chip>{formatDateDisplay(primary.nextSlot.startDate, displayPreferences)}</Chip>
+            <Chip>{formatDateDisplay(primary.nextSlot.startDate, displayPreferences, SLOT_DATE_TO_BE_SET)}</Chip>
             <Chip>{copy.picksClose}</Chip>
           </div>
         ) : (

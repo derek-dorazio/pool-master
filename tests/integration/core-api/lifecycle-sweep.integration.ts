@@ -269,43 +269,20 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     await expect(getPrisma().league.findUniqueOrThrow({ where: { id: digest.league.id } })).resolves.toMatchObject({ plan: 'FREE' });
   });
 
-  it('completes an in-progress event covering no slot once its end date has passed, and leaves one covering a slot, one not yet ended and one with no end date in progress', async () => {
-    const yesterday = new Date(Date.now() - DAY);
-    const covering = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 3 * DAY), status: SportEventStatus.IN_PROGRESS });
-    await getPrisma().sportEvent.update({ where: { id: covering.event.id }, data: { endDate: yesterday } });
-    const { sportLeagueId, sportLeagueSeasonId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: covering.event.id }, select: { sportLeagueId: true, sportLeagueSeasonId: true } });
-    const slotless = (name: string, endDate: Date | null) => getPrisma().sportEvent.create({
-      data: { sportLeagueId, sportLeagueSeasonId, name, startDate: new Date(Date.now() - 3 * DAY), endDate, status: SportEventStatus.IN_PROGRESS, autoLifecycleEnabled: true },
-    });
-    const ended = await slotless('Ended, no slot', yesterday);
-    const notYet = await slotless('Not yet ended, no slot', new Date(Date.now() + DAY));
-    const noEnd = await slotless('No end date, no slot', null);
+  it('takes a contest on an event whose automatic lifecycle is held live once its covered slot is under way, leaving the held event\'s status alone (#2642)', async () => {
+    const { league } = await seedLeagueWithTeams(1);
+    const week = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - 2 * HOUR), status: SportEventStatus.SCHEDULED });
+    await getPrisma().sportEvent.update({ where: { id: week.event.id }, data: { autoLifecycleEnabled: false } });
+    const { sportLeagueSeasonCompetitionSlotId: slotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: week.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: slotId }, data: { status: 'IN_PROGRESS' } });
+    const contest = await contestOn(league.id, [week.event.id], ContestStatus.OPEN);
 
     const { sweep, logger } = lifecycleSweep(new Date());
     await sweep();
 
     expect(logger.error).not.toHaveBeenCalled();
-    const statusOf = async (id: string) => (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
-    expect(await statusOf(ended.id)).toBe(SportEventStatus.COMPLETED);
-    for (const id of [covering.event.id, notYet.id, noEnd.id]) expect(await statusOf(id)).toBe(SportEventStatus.IN_PROGRESS);
-  });
-
-  it('starts a scheduled event covering no slot once its start has passed, and leaves one covering a slot, and one not yet due, scheduled (#2013)', async () => {
-    const covering = await seedFootballWeek({ games: 1, startDate: new Date(Date.now() - HOUR), status: SportEventStatus.SCHEDULED });
-    const { sportLeagueId, sportLeagueSeasonId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: covering.event.id }, select: { sportLeagueId: true, sportLeagueSeasonId: true } });
-    const slotless = (name: string, startDate: Date) => getPrisma().sportEvent.create({
-      data: { sportLeagueId, sportLeagueSeasonId, name, startDate, status: SportEventStatus.SCHEDULED, autoLifecycleEnabled: true },
-    });
-    const due = await slotless('Due, no slot', new Date(Date.now() - HOUR));
-    const ahead = await slotless('Ahead, no slot', new Date(Date.now() + DAY));
-
-    const { sweep, logger } = lifecycleSweep(new Date());
-    await sweep();
-
-    expect(logger.error).not.toHaveBeenCalled();
-    const statusOf = async (id: string) => (await getPrisma().sportEvent.findUniqueOrThrow({ where: { id }, select: { status: true } })).status;
-    expect(await statusOf(due.id)).toBe(SportEventStatus.IN_PROGRESS);
-    for (const id of [covering.event.id, ahead.id]) expect(await statusOf(id)).toBe(SportEventStatus.SCHEDULED);
+    await expect(getPrisma().contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.ACTIVE });
+    await expect(getPrisma().sportEvent.findUniqueOrThrow({ where: { id: week.event.id }, select: { status: true } })).resolves.toEqual({ status: SportEventStatus.SCHEDULED });
   });
 
   it('keeps a contest open on an event under way until the slot it covers starts, then takes it live at that slot\'s first game, or once the slot is under way (#2013)', async () => {
