@@ -1,4 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
+import { ensureChampionshipYears } from './championship-years';
 import { ProviderCode, providerSourceIdOf } from '@poolmaster/shared/domain';
 
 /**
@@ -35,11 +36,12 @@ export async function syncLeagueTo(
  * made current, as the daily recompute would. Returns the Season ids in the order asked.
  */
 export async function syncSeasonsTo(
-  prisma: Pick<PrismaClient, 'sportLeagueSeason' | 'sportLeagueSeasonProviderMapping' | 'sportLeague'>,
+  prisma: Pick<PrismaClient, 'sportLeagueSeason' | 'sportLeagueSeasonProviderMapping' | 'sportLeague' | 'championshipYear'>,
   sportLeagueId: string,
   sportLeagueProviderMappingId: string,
   championshipYears: readonly number[],
 ): Promise<string[]> {
+  await ensureChampionshipYears(prisma, championshipYears);
   const ids: string[] = [];
   for (const championshipYear of championshipYears) {
     const { id } = await prisma.sportLeagueSeason.create({
