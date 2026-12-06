@@ -1,4 +1,4 @@
-import { createEvent, createTestSlot, deleteEvent, getEvent, listEventRounds, updateEvent } from '@poolmaster/shared/generated/hey-api';
+import { createEvent, createTestSlot, deleteEvent, getEvent, listEventRounds } from '@poolmaster/shared/generated/hey-api';
 import { Sport } from '@poolmaster/shared/domain';
 import { enUS } from '@poolmaster/shared/display-strings';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
@@ -140,15 +140,6 @@ describe('createEvent on a season slot', () => {
     const pastSlotId = await testSlotIdIn(db, sportLeagueId, await fixtureSeasonId(db, sportLeagueId, 2018), new Date('2018-08-06T12:00:00.000Z'));
     expectFunctionalError(await createEvent({ client, body: { seasonSlotIds: [currentSlotId, pastSlotId], name: `Two Season Open ${RUN}` } }), { status: 422, code: 'SEASON_SLOTS_NOT_ONE_SEASON' });
     expect(enUS.error.SEASON_SLOTS_NOT_ONE_SEASON).toBeTruthy();
-  });
-
-  it('refuses a date edit of an event whose dates come from its slots with 422 EVENT_DATES_FROM_SLOTS', async () => {
-    const seasonSlotId = await newTestSlot('2026-08-13T12:00:00.000Z');
-    const event = expectDefined((await createEvent({ client, body: { seasonSlotIds: [seasonSlotId], name: `Dated Open ${RUN}` } })).data).event;
-    created.sportEventIds.add(event.id);
-    const edit = await updateEvent({ client, path: { eventId: event.id }, body: { startDate: '2026-09-01T12:00:00.000Z' } });
-    expectFunctionalError(edit, { status: 422, code: 'EVENT_DATES_FROM_SLOTS' });
-    expect(enUS.error.EVENT_DATES_FROM_SLOTS).toBeTruthy();
   });
 
   it('refuses a slot the sync keeps with 422 SEASON_SLOT_NOT_TEST, and the refusal has en-US copy', async () => {

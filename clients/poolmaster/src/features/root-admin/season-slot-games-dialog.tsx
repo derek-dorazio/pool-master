@@ -10,7 +10,7 @@ import { QueryKeys } from '@/lib/query-keys';
 import { confirmedGameIds, gameTeamsLabel, gamesChanged } from './season-slot-games-form';
 import { SYNC_FINDING_SEVERITY_TONES, syncFindingTitle } from './sync-finding-labels';
 import { buildLeagueOpenFindingsPath } from './sync-findings-links';
-import { useSeasonSlotGamesQuery } from './use-sport-event';
+import { eventWriteKeys, useSeasonSlotGamesQuery } from './use-sport-event';
 
 const logger = getLogger().child({ feature: 'root-admin-season-slot-games' });
 
@@ -25,7 +25,7 @@ export function SeasonSlotGamesDialog({ onClose, slot, sportLeagueId }: { onClos
     <QueryState error="We could not load the slot's games from the provider." query={games} testId="root-admin-season-slot-games">
       {(data) => (
         <SeasonSlotGamesForm
-          invalidates={slot.sportEventId === null ? [] : [QueryKeys.rootAdmin.manageSport.event(slot.sportEventId)]}
+          invalidates={slot.sportEventId === null ? [] : eventWriteKeys(slot.sportEventId)}
           onClose={onClose}
           slot={data}
           slotName={slotLabel(slot)}

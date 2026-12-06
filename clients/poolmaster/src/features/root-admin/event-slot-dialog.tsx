@@ -33,6 +33,7 @@ import { SeasonSlotSeatsDialog } from './season-slot-seats-dialog';
 import { seatsFilledText } from './season-slot-seats-form';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
 import {
+  eventWriteKeys,
   useSeasonSlotBracketSeatsQuery,
   useSportEventBracketQuery,
   useSportEventFieldQuery,
@@ -88,7 +89,7 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
       const response = await setEventSlotStatus({ path: { eventId, seasonSlotId: slot.id }, body: { toStatus } });
       if (!response.data?.event) throwApiError(response.error, 'The slot status response is missing data.');
     },
-    invalidates: [QueryKeys.rootAdmin.manageSport.event(eventId), QueryKeys.rootAdmin.manageSport.events],
+    invalidates: [...eventWriteKeys(eventId), QueryKeys.rootAdmin.manageSport.events],
     onSuccess: () => setStatusTarget(null),
     onError: (error) =>
       logger.warn({ action: 'event.slot.status.set.failed', data: { eventId, seasonSlotId: slot.id }, err: error }, 'Setting the slot\'s status was rejected'),
@@ -161,7 +162,7 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
       </FormField>
     </DetailEditModal>
     {seatsOpen && seats.data !== undefined ? (
-      <SeasonSlotSeatsDialog invalidates={[QueryKeys.rootAdmin.manageSport.event(eventId)]} onClose={() => setSeatsOpen(false)} seats={seats.data} slotName={slotLabel(slot)} />
+      <SeasonSlotSeatsDialog invalidates={eventWriteKeys(eventId)} onClose={() => setSeatsOpen(false)} seats={seats.data} slotName={slotLabel(slot)} />
     ) : null}
     <ConfirmDialog
       confirmLabel={statusTarget ? `Set to ${enumLabel('SeasonSlotStatus', statusTarget)}` : 'Confirm'}

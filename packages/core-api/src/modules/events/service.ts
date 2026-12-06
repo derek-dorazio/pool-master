@@ -77,6 +77,7 @@ import {
   type ProviderPlace,
   TierSetKind,
   isWeekEventSlot,
+  hasSportEventStarted,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from './errors';
 import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
@@ -346,10 +347,8 @@ const TEST_EVENT_SLOT_REFUSALS: Readonly<Record<TestEventSlotRefusal, (seasonSlo
   SEASON_SLOT_TAKEN: (seasonSlotId) => new SportEventError(`Season slot ${seasonSlotId} already has an event.`, 'SEASON_SLOT_TAKEN', 409),
 };
 
-/** An event loaded with only its date starts at noon UTC until its real start time is filled in. */
-function isDateOnlyPlaceholder(start: Date): boolean {
-  return start.getUTCHours() === 12 && start.getUTCMinutes() === 0 && start.getUTCSeconds() === 0 && start.getUTCMilliseconds() === 0;
-}
+/** What a root admin may change on an event: never its dates, which are its slots' (#2004). */
+export type SportEventAdminUpdate = Omit<SportEventUpdate, 'startDate' | 'endDate'>;
 
 /**
  * Owns sport events: creation, reads, updates, release and deletion; status moves go through
@@ -832,7 +831,7 @@ export class SportEventService {
     for (const { event, externalId, changed, update } of pending) {
       const membersToldRecently = changed.includes('startDate') && toldRecently.has(event.id);
       try {
-        await this.applyEventUpdate(event.id, update, { tellMembers: true, membersToldRecently });
+        await this.applyEventUpdate(event.id, update, { membersToldRecently });
         changes.push({ sportEventId: event.id, externalId, changed, membersToldRecently });
       } catch (error) {
         // One event's refused update must not hold back the rest; the next sweep tries it again.
@@ -874,31 +873,17 @@ export class SportEventService {
       .map((event) => ({
         sportEventId: event.sportEventId,
         externalId: event.externalId,
-        started: event.status === SportEventStatus.IN_PROGRESS || event.startDate.getTime() <= now.getTime(),
+        started: hasSportEventStarted(event, now),
       }));
   }
 
   /**
-   * Edits an event. Every event is admin-owned, linked to a provider or not. The round
-   * schedule follows the edit: a new start date moves every round by the same amount, and a
-   * higher round count schedules the added rounds, so automatic lifecycle and live scores
-   * read the schedule the admin now sees. A released event's moved start is told to its leagues
-   * unless the edit is a data correction (`tellMembers: false`, #1042): filling in the real
-   * start time of an event loaded with only its date. 400 SPORT_EVENT_START_NOT_PLACEHOLDER
-   * when such an edit moves a start that is not the date-only placeholder, so a real start
-   * never moves without telling the leagues.
+   * A root admin's edit of an event: its details and its automatic lifecycle hold. Its dates are
+   * not among them: every event plays Season slots, and its dates are its slots' (#2004), which
+   * only the sync writes (#2625).
    */
-  async updateEvent(
-    sportEventId: string,
-    updates: SportEventUpdate,
-    options: { tellMembers: boolean },
-  ): Promise<SportEventAdminSummary> {
-    if ((updates.startDate !== undefined || updates.endDate !== undefined)
-      && ((await this.deps.sportEvents.findSlots([sportEventId])).get(sportEventId) ?? []).length > 0) {
-      throw new SportEventError('This event\'s dates come from its Season slots.', 'EVENT_DATES_FROM_SLOTS', 422);
-    }
-    // An admin who moves a start always tells members: the gap is the feed's only (#1735).
-    return this.applyEventUpdate(sportEventId, updates, { ...options, membersToldRecently: false });
+  async updateEvent(sportEventId: string, updates: SportEventAdminUpdate): Promise<SportEventAdminSummary> {
+    return this.applyEventUpdate(sportEventId, updates, { membersToldRecently: false });
   }
 
   /**
@@ -927,33 +912,21 @@ export class SportEventService {
   }
 
   /**
-   * An event edit, the admin's and the sync's one path. On an event that plays Season slots the
-   * sync writes only the dates its slots give (#2005), so it may move them where an admin may not.
-   * `membersToldRecently` holds back only a moved start's change email (#1735).
+   * An event edit, the admin's and the sync's one path. Only the sync moves dates: on an event
+   * that plays Season slots it writes the dates its slots give (#2005). A moved start is told to
+   * the event's leagues; `membersToldRecently` holds back only its change email (#1735).
    */
   private async applyEventUpdate(
     sportEventId: string,
     updates: SportEventUpdate,
-    options: { tellMembers: boolean; membersToldRecently: boolean },
+    options: { membersToldRecently: boolean },
   ): Promise<SportEventAdminSummary> {
     const { startDate: startedAt, status, autoLifecycleEnabled } = await this.requireEvent(sportEventId);
-    const movesStart = updates.startDate !== undefined && updates.startDate.getTime() !== startedAt.getTime();
-    if (movesStart && !options.tellMembers && !isDateOnlyPlaceholder(startedAt)) {
-      this.deps.logger?.warn(
-        { sportEventId, startDate: startedAt.toISOString() },
-        'Refused to move a sport event start quietly: it is not the date-only placeholder',
-      );
-      throw new SportEventError(
-        `Sport event ${sportEventId} already has a real start time, so moving it must tell its leagues.`,
-        'SPORT_EVENT_START_NOT_PLACEHOLDER',
-        400,
-      );
-    }
     const startDate = updates.startDate ?? startedAt;
     const shiftMs = startDate.getTime() - startedAt.getTime();
     // A moved start's follow-ups are written with the new start (#1464, #1946), so an edit that
     // fails tells nobody and one that lands always tells those its handlers tell.
-    const told = shiftMs !== 0 && options.tellMembers
+    const told = shiftMs !== 0
       ? await this.deps.lifecycle.sportEventRescheduledJobs({ id: sportEventId, startDate, status }, startedAt, { membersToldRecently: options.membersToldRecently })
       : NO_JOBS_FOR_WRITE;
     // The edit can change what the event's contests' boards show, so its rebuild rides with it (#1466).

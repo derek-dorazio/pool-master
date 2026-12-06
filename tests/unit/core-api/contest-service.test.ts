@@ -575,8 +575,8 @@ describe('ContestService', () => {
       const played = { status: SharedDomainEnums.SportEventStatus.COMPLETED, startDate: new Date('2026-12-03T18:00:00.000Z') };
       const coming = { status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: new Date('2026-12-17T18:00:00.000Z') };
       const weeks = [
-        buildCoveredSlot({ seasonSlotId: 'week-14', sportEventId: 'event-14' }),
-        buildCoveredSlot({ seasonSlotId: 'week-15', sportEventId: 'event-15' }),
+        buildCoveredSlot({ seasonSlotId: 'week-14', sportEventId: 'event-14', status: SharedDomainEnums.SeasonSlotStatus.COMPLETED, startsAt: played.startDate }),
+        buildCoveredSlot({ seasonSlotId: 'week-15', sportEventId: 'event-15', startsAt: coming.startDate }),
       ];
       const eventsById = new Map<string, unknown>([['event-14', played], ['event-15', coming]]) as Parameters<typeof service.findCurrentSlotIds>[1];
 
