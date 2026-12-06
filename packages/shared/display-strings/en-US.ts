@@ -888,6 +888,7 @@ export const enUS = {
       RESOLVE_MAPPED_PARTICIPANT_FINDINGS: 'Mapped participant findings',
       REFRESH_SLOT_TIEBREAKERS: 'Tiebreaker games',
       RECHECK_EVENT_REMINDERS: 'Entry reminders',
+      RECHECK_ALL_REMINDERS: 'All entry reminders',
       SYNC_LEAGUE_ROSTER: 'Roster',
       REFRESH_SLOT_STATUS: 'Slot status',
       REFRESH_EVENT_STATUS: 'Event status',

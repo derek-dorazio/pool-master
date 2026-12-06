@@ -124,6 +124,11 @@ export const DomainEventType = {
   CUP_CROWNED: 'CUP_CROWNED',
   /** A root admin added a sport league's next Season (#1995): its slate is to be read. */
   SPORT_LEAGUE_SEASON_CREATED: 'SPORT_LEAGUE_SEASON_CREATED',
+  /**
+   * A root admin's save or reset of the email settings changed the entry reminder hours (#1366):
+   * each open and live contest's next reminder was worked out from the old hours.
+   */
+  ENTRY_REMINDER_HOURS_CHANGED: 'ENTRY_REMINDER_HOURS_CHANGED',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];
 
@@ -380,6 +385,10 @@ export interface CupCrowned {
   championshipYear: number;
 }
 
+export interface EntryReminderHoursChanged {
+  type: typeof DomainEventType.ENTRY_REMINDER_HOURS_CHANGED;
+}
+
 export interface SportLeagueSeasonCreated {
   type: typeof DomainEventType.SPORT_LEAGUE_SEASON_CREATED;
   sportLeagueId: string;
@@ -387,7 +396,7 @@ export interface SportLeagueSeasonCreated {
   sportLeagueSeasonId: string;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonPhaseStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | CupCrowned | SportLeagueSeasonCreated;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonPhaseStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | CupCrowned | SportLeagueSeasonCreated | EntryReminderHoursChanged;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

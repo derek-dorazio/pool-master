@@ -2926,6 +2926,8 @@ export const BackgroundJobType = {
   REMAP_PROVIDER: 'REMAP_PROVIDER',
   /** Draws one squares board's numbers once its game is about to kick off, unless they are drawn already (#1773): queued by the automatic draw sweep. */
   DRAW_SQUARES_BOARD: 'DRAW_SQUARES_BOARD',
+  /** Looks again at the entry reminders of every open and live contest, after a root admin changed the entry reminder hours (#1366). */
+  RECHECK_ALL_REMINDERS: 'RECHECK_ALL_REMINDERS',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

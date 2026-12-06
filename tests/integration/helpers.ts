@@ -488,6 +488,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     settings,
     runtimeConfigs: runtimeConfigRepository,
     users: new PrismaUserRepository(prisma),
+    domainEvents,
   });
   const ingestionService = new IngestionService({
     registry: providerRegistry,
