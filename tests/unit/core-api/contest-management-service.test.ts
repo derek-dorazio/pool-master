@@ -1672,6 +1672,48 @@ describe('ContestManagementService', () => {
 
       expect(refusal).toBe(window.opening === ContestOpening.OPEN ? null : CODE_FOR_REASON[window.reason ?? 'none']);
     });
+
+    it.each([
+      ['creates it while only an earlier slot is under way, its own slot still ahead', SeasonSlotStatus.SCHEDULED, AHEAD, null],
+      ['refuses it with CONTEST_FIRST_GAME_STARTED once its own slot has started', SeasonSlotStatus.IN_PROGRESS, PAST, 'CONTEST_FIRST_GAME_STARTED'],
+    ] as const)('on an event under way, judges by the slot the contest covers, not the event, and agrees with contestOpening: %s (#2639)', async (_name, slotStatus, slotStart, expected) => {
+      const EVENT_ID = '11111111-1111-1111-1111-111111111111';
+      const coveredSlot = { id: `season-slot-${EVENT_SLOT_DEFINITION_ID}`, status: slotStatus, startsAt: slotStart, isTestData: false };
+      const reader = createSportEventReader({ status: SportEventStatus.IN_PROGRESS, startDate: PAST, participantCount: 72 });
+      reader.findSlots.mockResolvedValue(new Map([[EVENT_ID, [coveredSlot]]]));
+      const window = await contestOpening(
+        { ...reader, nextSquaresKickoff: jest.fn().mockResolvedValue(null) },
+        EVENT_ID,
+        { contestType: ContestType.TIERED, startSlot: { seasonSlotId: coveredSlot.id, slotDefinitionId: EVENT_SLOT_DEFINITION_ID } },
+        CONTEST_MANAGEMENT_TEST_NOW,
+      );
+      const contestCoreRepo = createContestRepo();
+      const service = new ContestManagementService({
+        domainEvents: testDomainEvents(),
+        clutchCardOffering: offeringLeagues(),
+        polls: pollRankCounts(),
+        contests: contestCoreRepo,
+        configTemplates: createContestConfigTemplateRepo(),
+        configurations: createContestConfigurationRepo(),
+        tiers: createSportEventTierServiceStub(),
+        seasons: coverableSeasons(),
+        sportEventReader: reader,
+        cups: createCupKeeper(),
+        planEntitlements: platinumEntitlements(),
+        championshipYears: noClosedYears,
+        now: () => CONTEST_MANAGEMENT_TEST_NOW,
+      });
+
+      const refusal = await service.createContest({ leagueId: 'league-1' }, {
+        templateId: templateIdFor('TIERED'),
+        name: 'Later Round Contest',
+        sportEventIds: [EVENT_ID],
+        contestType: 'TIERED',
+        configuration: { maxEntriesPerSquad: 3, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+      }).then(() => null, (error: unknown) => (error as { code?: string }).code ?? 'no code');
+
+      expect([refusal, window.opening]).toEqual([expected, expected === null ? ContestOpening.OPEN : ContestOpening.CLOSED]);
+    });
   });
 
   describe('refusals and legacy rows', () => {
@@ -3073,7 +3115,10 @@ describe('ContestManagementService — a bracket on a knockout already under way
   function underWay(options: { roundOnePlayed?: boolean; eventStatus?: SportEventStatus; eventStartHours?: number } = {}) {
     const store = new InMemorySportEvents();
     const sport = store.addSport(Sport.BASKETBALL);
+    // The test event coverage resolves on, in the template's league.
     const event = store.addEvent({
+      id: '11111111-1111-1111-1111-111111111111',
+      sportLeagueId: PGA_TOUR_LEAGUE_ID,
       sport: Sport.BASKETBALL,
       status: options.eventStatus ?? SportEventStatus.IN_PROGRESS,
       startDate: at(options.eventStartHours ?? -48),
@@ -3137,7 +3182,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
     return promise.then(() => undefined, (caught: unknown) => caught);
   }
 
-  it('refuses a bracket on the event under way with 422 CONTEST_FIRST_GAME_STARTED, creating nothing', async () => {
+  it('refuses a bracket on the event under way, whose covered slot is no later one still to start, with 422 CONTEST_FIRST_GAME_STARTED, creating nothing', async () => {
     const context = underWay();
 
     expect(await refusal(context.create())).toMatchObject({ code: 'CONTEST_FIRST_GAME_STARTED', statusCode: 422 });
