@@ -74,7 +74,7 @@ export function useBracketLeaderboardQuery(
  * A pick'em contest's season leaderboard (#718): every week's points and places in one read, on
  * the same cadence, so a week under way moves as its games are played.
  */
-export function usePickEmLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined) {
+export function usePickEmLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: QueryKeys.contests.pickEmLeaderboard(contestId),
     queryFn: async (): Promise<PickEmLeaderboardResponse> => {
@@ -84,7 +84,7 @@ export function usePickEmLeaderboardQuery(contestId: string, status: ContestStat
       }
       return response.data;
     },
-    enabled: Boolean(contestId),
+    enabled: Boolean(contestId) && (options.enabled ?? true),
     retry: false,
     refetchInterval: shouldPollContestEntries(status) ? CONTEST_POLL_INTERVAL_MS : false,
   });
@@ -94,7 +94,7 @@ export function usePickEmLeaderboardQuery(contestId: string, status: ContestStat
  * A survivor contest's leaderboard (#719): who is still in and when each entry went out, on the
  * same cadence, so a week under way moves as its games are played.
  */
-export function useSurvivorLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined) {
+export function useSurvivorLeaderboardQuery(contestId: string, status: ContestStatus | null | undefined, options: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: QueryKeys.contests.survivorLeaderboard(contestId),
     queryFn: async (): Promise<SurvivorLeaderboardResponse> => {
@@ -104,7 +104,7 @@ export function useSurvivorLeaderboardQuery(contestId: string, status: ContestSt
       }
       return response.data;
     },
-    enabled: Boolean(contestId),
+    enabled: Boolean(contestId) && (options.enabled ?? true),
     retry: false,
     refetchInterval: shouldPollContestEntries(status) ? CONTEST_POLL_INTERVAL_MS : false,
   });

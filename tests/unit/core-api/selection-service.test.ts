@@ -1,6 +1,6 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, Sport, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEntryStatus, ContestStatus, ContestType, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -104,7 +104,9 @@ function contest(overrides: Partial<Contest> = {}): Contest {
     sportEventIds: [EVENT_ID],
     coveredSlotDefinitionIds: ['def-tournament'],
     coveredSeasonSlotIds: ['season-slot-tournament'],
-    coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-tournament', slotDefinitionId: 'def-tournament', sportEventId: EVENT_ID })],
+    // A test tournament slot, which stands on its event's own timing (#2615): a test that moves the
+    // event's start moves the contest's window with it.
+    coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-tournament', slotDefinitionId: 'def-tournament', sportEventId: EVENT_ID, isTestData: true })],
     name: 'Masters Pool',
     sportLeagueSeasonId: 'season-2026',
     championshipYear: 2026,
@@ -227,6 +229,8 @@ interface SetupOptions {
   field?: SportEventParticipant[];
   /** The event's player rows, which a contest picking players picks from (#2030); none unless a test seats them. */
   playerField?: SportEventParticipant[];
+  /** The contest's event as read; one starting long after every test's clock unless a test says otherwise. */
+  sportEvent?: SportEvent;
 }
 
 function setup(options: SetupOptions = {}) {
@@ -341,8 +345,9 @@ function setup(options: SetupOptions = {}) {
     } as unknown as SportEventTierService,
     // An event that starts long after every test's clock, so only contest status gates picks.
     sportEvents: {
-      findByIds: jest.fn().mockResolvedValue([eventStarting(new Date('2099-01-01T00:00:00.000Z'))]),
+      findByIds: jest.fn().mockResolvedValue([options.sportEvent ?? eventStarting(new Date('2099-01-01T00:00:00.000Z'))]),
     },
+    matches: { findBySportEvent: jest.fn().mockResolvedValue([]) },
     drawSeed: () => 'seed-1',
     domainEvents: testDomainEvents({ queue: jobQueue }),
   };
@@ -1752,5 +1757,52 @@ describe('SelectionService — what follows an entry that moves status, from the
 
     expect(writtenJobs).toEqual([contestRebuildJob(CONTEST_ID)]);
     expect(wakes).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('SelectionService pick window: the contest\'s covered slots, not its event\'s start (#2615)', () => {
+  // A knockout whose play-in is one slot of the event: the event went under way at the play-in,
+  // while the round the contest starts at is days away.
+  const PLAY_IN_UNDER_WAY = { ...eventStarting(new Date('2026-03-17T23:00:00.000Z')), status: SportEventStatus.IN_PROGRESS } as SportEvent;
+  const roundOf64 = (status: SeasonSlotStatus) => ({
+    coveredSlots: [buildCoveredSlot({
+      seasonSlotId: 'season-slot-round-64',
+      slotDefinitionId: 'def-round-64',
+      sportEventId: EVENT_ID,
+      status,
+      startsAt: new Date('2099-03-19T16:00:00.000Z'),
+    })],
+  });
+
+  it('takes a pick and a submit on a contest whose first covered round is still to start while the event is under way at its play-in', async () => {
+    const { service, addPick } = setup({ contest: roundOf64(SeasonSlotStatus.SCHEDULED), sportEvent: PLAY_IN_UNDER_WAY });
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+    await service.selectPick(pickChange());
+
+    expect(view.acceptsPicks).toBe(true);
+    expect(addPick).toHaveBeenCalledTimes(1);
+  });
+
+  it('locks picks once the contest\'s first covered round has started', async () => {
+    const { service } = setup({ contest: roundOf64(SeasonSlotStatus.IN_PROGRESS), sportEvent: PLAY_IN_UNDER_WAY });
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+
+    expect(view.acceptsPicks).toBe(false);
+    await expect(service.selectPick(pickChange())).rejects.toMatchObject({ statusCode: 409 });
+  });
+
+  it('runs a sweepstakes draw while the event is under way at its play-in and the covered round is still to start', async () => {
+    const { service, recordDraw } = setup({
+      contest: { ...roundOf64(SeasonSlotStatus.SCHEDULED), contestType: ContestType.RANDOM_DRAW },
+      configuration: { rules: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 } },
+      entries: [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2')],
+      sportEvent: PLAY_IN_UNDER_WAY,
+    });
+
+    await service.runDraw({ contestId: CONTEST_ID, actorUserId: 'user-commissioner' });
+
+    expect(recordDraw).toHaveBeenCalledTimes(1);
   });
 });
