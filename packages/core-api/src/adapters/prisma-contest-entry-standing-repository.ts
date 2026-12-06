@@ -118,11 +118,16 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
       where: { contestId, contestSeasonSlotId: { in: [...new Set(writes.map((write) => write.contestSeasonSlotId))] } },
     })).map((row) => [keyOf(row), row]));
     const { creates, updates } = planStandingWrites(writes, (write) => stored.get(keyOf(write)));
-    if (creates.length === 0 && updates.length === 0) {
+    // Each written slot's standings are replaced: an entry the write leaves out (a corrected
+    // result put it out before that week) has no row left in that slot.
+    const written = new Set(writes.map(keyOf));
+    const staleIds = [...stored.entries()].filter(([key]) => !written.has(key)).map(([, row]) => row.id);
+    if (creates.length === 0 && updates.length === 0 && staleIds.length === 0) {
       await insertBackgroundJobs(this.prisma, jobs);
       return;
     }
     await this.prisma.$transaction([
+      ...(staleIds.length > 0 ? [this.prisma.contestEntrySlotStanding.deleteMany({ where: { id: { in: staleIds } } })] : []),
       ...updates.map(({ id, write: { contestEntryId: _entry, contestSeasonSlotId: _slot, ...standing } }) =>
         // poolmaster-allow-query-in-loop: only the changed rows, sent together in one transaction (#1172); a batch of different values per row needs raw SQL, which Derek ruled out
         this.prisma.contestEntrySlotStanding.update({ where: { id }, data: standing })),

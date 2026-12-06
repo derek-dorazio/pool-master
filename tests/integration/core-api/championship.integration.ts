@@ -69,7 +69,7 @@ async function seedLeague() {
 }
 
 describe('PrismaChampionshipRepository (#863)', () => {
-  it('writes a contest\'s squad finishes once, keeping the first when settlement writes them again, and reads them back by league and year with the contest\'s settled time, or only those whose contest settled since a moment', async () => {
+  it('writes a contest\'s squad finishes and reads them back by league and year with the contest\'s settled time, or only those whose contest settled since a moment', async () => {
     const repo = new PrismaChampionshipRepository(getAppPrisma());
     const { league, squads, contest } = await seedLeague();
     const settledAt = new Date('2026-04-12T23:00:00.000Z');
@@ -84,9 +84,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
       rankedEntryCount: 2,
     });
 
-    await expect(repo.insertContestFinishes([finish(squads.eagles.id, 1), finish(squads.birdies.id, 2)])).resolves.toBe(2);
-    await expect(repo.insertContestFinishes([finish(squads.eagles.id, 2)])).resolves.toBe(0);
-    await expect(repo.insertContestFinishes([])).resolves.toBe(0);
+    await expect(repo.replaceContestFinishes(masters.id, [finish(squads.eagles.id, 1), finish(squads.birdies.id, 2)])).resolves.toBe(2);
 
     const rows = await repo.findByLeagueYear(league.id, 2026);
     expect(rows.map((row) => [row.squadId, row.place, row.settledAt]).sort((left, right) => Number(left[1]) - Number(right[1]))).toEqual([
@@ -108,7 +106,8 @@ describe('PrismaChampionshipRepository (#863)', () => {
     const finish = (contestId: string, squadId: string, place: number) => ({
       leagueId: league.id, championshipYear: 2026, squadId, contestId, place, tiedCount: 1, rankedEntryCount: 2,
     });
-    await repo.insertContestFinishes([finish(masters.id, squads.eagles.id, 1), finish(masters.id, squads.birdies.id, 2), finish(open.id, squads.eagles.id, 1)]);
+    await repo.replaceContestFinishes(masters.id, [finish(masters.id, squads.eagles.id, 1), finish(masters.id, squads.birdies.id, 2)]);
+    await repo.replaceContestFinishes(open.id, [finish(open.id, squads.eagles.id, 1)]);
 
     await expect(repo.replaceContestFinishes(masters.id, [finish(masters.id, squads.birdies.id, 1), finish(masters.id, squads.eagles.id, 2)])).resolves.toBe(2);
     const places = async () => (await repo.findByLeague(league.id)).map((row) => [row.contestId, row.squadId, row.place]);
@@ -131,9 +130,9 @@ describe('PrismaChampionshipRepository (#863)', () => {
     const unsettled = await contest('Unsettled');
     const row = { leagueId: league.id, championshipYear: 2026, squadId: squads.eagles.id, contestId: unsettled.id, place: 1, tiedCount: 1, rankedEntryCount: 2 };
 
-    await expect(repo.insertContestFinishes([{ ...row, championshipYear: 2025 }])).rejects.toThrow(/contest_squad_finishes_contest_fkey/);
-    await expect(repo.insertContestFinishes([{ ...row, squadId: other.squads.eagles.id }])).rejects.toThrow(/contest_squad_finishes_squad_fkey/);
-    await repo.insertContestFinishes([row]);
+    await expect(repo.replaceContestFinishes(unsettled.id, [{ ...row, championshipYear: 2025 }])).rejects.toThrow(/contest_squad_finishes_contest_fkey/);
+    await expect(repo.replaceContestFinishes(unsettled.id, [{ ...row, squadId: other.squads.eagles.id }])).rejects.toThrow(/contest_squad_finishes_squad_fkey/);
+    await repo.replaceContestFinishes(unsettled.id, [row]);
     await expect(repo.findByLeague(league.id)).rejects.toThrow(`Contest ${unsettled.id} has squad finishes but no settled time.`);
   });
 
@@ -145,11 +144,8 @@ describe('PrismaChampionshipRepository (#863)', () => {
     const finish = (contestId: string, squadId: string, place: number) => ({
       leagueId: league.id, championshipYear: 2026, squadId, contestId, place, tiedCount: 1, rankedEntryCount: 2,
     });
-    await repo.insertContestFinishes([
-      finish(masters.id, squads.eagles.id, 1),
-      finish(masters.id, squads.birdies.id, 2),
-      finish(pga.id, squads.eagles.id, 2),
-    ]);
+    await repo.replaceContestFinishes(masters.id, [finish(masters.id, squads.eagles.id, 1), finish(masters.id, squads.birdies.id, 2)]);
+    await repo.replaceContestFinishes(pga.id, [finish(pga.id, squads.eagles.id, 2)]);
 
     await expect(repo.findSquadPlaces(league.id, squads.eagles.id).then((places) => places.sort((left, right) => left - right))).resolves.toEqual([1, 2]);
     await expect(repo.findSquadPlaces(league.id, randomUUID())).resolves.toEqual([]);
@@ -180,7 +176,7 @@ describe('PrismaChampionshipRepository (#863)', () => {
     const { league, squads, contest } = await seedLeague();
     const other = await seedLeague();
     const counted = await contest('Counted', { championshipYear: 2025 });
-    await repo.insertContestFinishes([
+    await repo.replaceContestFinishes(counted.id, [
       { leagueId: league.id, championshipYear: 2025, squadId: squads.eagles.id, contestId: counted.id, place: 1, tiedCount: 1, rankedEntryCount: 2 },
     ]);
 

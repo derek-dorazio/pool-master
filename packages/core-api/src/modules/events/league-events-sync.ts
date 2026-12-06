@@ -22,7 +22,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderSyncRunRepository, RatingWeekSlot, SportLeagueRepository, SportLeagueSeasonRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
+import type { RatingWeekSlot, SportLeagueRepository, SportLeagueSeasonRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
@@ -30,11 +30,9 @@ import {
   seasonsToSync,
   playsOutsideSeason,
   ProviderSyncRunOutcomeCode,
-  ProviderSyncRunStatus,
   JobTrigger,
   type BackgroundJob,
   type BackgroundJobOutcome,
-  type ProviderSyncRun,
   type ProviderSyncRunOutcome,
   type SportLeague,
   type SportLeagueProviderMapping,
@@ -89,10 +87,9 @@ export interface LeagueEventsSyncOptions {
   /** Each read Season's team list, from the league's teams (#2182, 10h.2c.3). */
   seasonTeams: Pick<IngestionPersistence, 'persistSeasonTeams'>;
   sportEvents: Pick<SportEventService, 'importProviderSeason' | 'keepProviderEventsCurrent' | 'findCoveredEventsUnlisted'>;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'resolveOfSource' | 'escalateOfSource' | 'checkRunOutcome'>;
-  syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'update'>;
-  /** Fails the runs an earlier try of the job left IN_PROGRESS (#1828), before a retry runs again. */
-  interruptedRuns: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'resolveOfSource' | 'escalateOfSource'>;
+  /** Writes the job's run (#2617), and fails the runs an earlier try of the job left IN_PROGRESS (#1828) before a retry runs again. */
+  runLedger: Pick<ProviderSyncRunLedger, 'failInterruptedRunsOfJob' | 'startRunOfJob' | 'recordProgress' | 'completeRun' | 'failRun'>;
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll' | 'enqueueRequestReturning'>;
   logger?: FastifyBaseLogger;
   now?: () => Date;
@@ -159,7 +156,7 @@ export class LeagueEventsSync {
 
   /** The SYNC_LEAGUE_EVENTS job. */
   async run(payload: SyncLeagueEventsJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'renewLease' | 'trigger'>): Promise<BackgroundJobOutcome> {
-    if (context.attempt > 1) await this.options.interruptedRuns.failInterruptedRunsOfJob(context.jobId);
+    if (context.attempt > 1) await this.options.runLedger.failInterruptedRunsOfJob(context.jobId);
 
     const sportLeague = await this.options.sportLeagues.findById(payload.sportLeagueId);
     if (!sportLeague) throw new PermanentBackgroundJobError(`Sport league ${payload.sportLeagueId} no longer exists`);
@@ -171,21 +168,14 @@ export class LeagueEventsSync {
 
     // A try whose job another task has claimed stops before it records a run of its own.
     if (!await context.renewLease()) throw new Error(`Another try took over ${sportLeague.name}'s events sync`);
-    const startedAt = this.now();
     const providerId = selected.providerId;
-    const run = await this.options.syncRuns.create({
+    const { run, startedAt } = await this.options.runLedger.startRunOfJob({
       providerCode: selected.providerCode,
       kind: ProviderSyncKind.EVENTS,
       trigger: context.trigger,
       sportLeagueId: sportLeague.id,
       sportEventId: null,
-      backgroundJobId: context.jobId,
-      status: ProviderSyncRunStatus.IN_PROGRESS,
-      startedAt,
-      completedAt: null,
-      ...progressOutcome([], seasons.length),
-      createdAt: startedAt,
-    });
+    }, { jobId: context.jobId, startedAt: this.now() }, progressOutcome([], seasons.length));
 
     const synced: SeasonSync[] = [];
     try {
@@ -207,11 +197,7 @@ export class LeagueEventsSync {
         if (index > 0 && !await context.renewLease()) throw new Error(`Another try took over ${sportLeague.name}'s events sync`);
         const seasonRatingWeek = ratingWeek?.sportLeagueSeasonId === season.id ? ratingWeek : undefined;
         synced.push(await this.syncSeason(sportLeague.id, { providerId, sportLeagueProviderMappingId: selected.id }, season, season.id === sportLeague.currentSeasonId ? teams : [], seasonRatingWeek));
-        // poolmaster-allow-query-in-loop: the run's progress after each Season
-        await this.options.syncRuns.update(run.id, {
-          status: ProviderSyncRunStatus.IN_PROGRESS,
-          ...progressOutcome(synced, seasons.length),
-        });
+        await this.options.runLedger.recordProgress(run, progressOutcome(synced, seasons.length));
       }
       // A week of a Season the run reads no slate of (the previous one): that week's games alone.
       const ratingSeason = ratingWeek === undefined || seasons.some((season) => season.id === ratingWeek.sportLeagueSeasonId)
@@ -222,7 +208,11 @@ export class LeagueEventsSync {
       }
       await this.followRatingWeeks(ratingWeeks, selected.providerCode);
     } catch (error) {
-      await this.failRun(run, startedAt, synced, error);
+      await this.options.runLedger.failRun(run, startedAt, error, {
+        stats: countsOf(synced),
+        details: { seasons: synced.map(seasonDetails) },
+        ...(error instanceof ProviderSeasonScheduleError && { errorCode: error.code }),
+      });
       this.options.logger?.error({
         action: 'events.leagueSync.failed',
         data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerId, syncRunId: run.id, error: errorMessage(error) },
@@ -247,10 +237,7 @@ export class LeagueEventsSync {
       await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.EVENT_START_FLAPPING, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
     }
     const counts = countsOf(synced);
-    await this.options.syncRuns.update(run.id, {
-      status: ProviderSyncRunStatus.COMPLETED,
-      startedAt,
-      completedAt: this.now(),
+    await this.options.runLedger.completeRun(run, startedAt, {
       // No Season mapped to the provider from the current one on: it read nothing (#2095).
       outcomeCode: seasons.length === 0 ? ProviderSyncRunOutcomeCode.NOTHING_MAPPED : null,
       errorMessage: null,
@@ -259,7 +246,6 @@ export class LeagueEventsSync {
       errorCount: 0,
       details: { seasons: synced.map(seasonDetails) },
     });
-    await this.options.findings.checkRunOutcome(run, ProviderSyncRunStatus.COMPLETED);
     this.options.logger?.info({
       action: 'events.leagueSync.completed',
       data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerId, syncRunId: run.id, trigger: context.trigger, seasons: seasons.map((season) => season.id), ...counts },
@@ -730,35 +716,6 @@ export class LeagueEventsSync {
     }]);
   }
 
-  private async failRun(
-    run: ProviderSyncRun,
-    startedAt: Date,
-    seasons: readonly SeasonSync[],
-    error: unknown,
-  ): Promise<void> {
-    const message = errorMessage(error);
-    await this.options.syncRuns.update(run.id, {
-      status: ProviderSyncRunStatus.FAILED,
-      startedAt,
-      completedAt: this.now(),
-      outcomeCode: null,
-      errorMessage: message,
-      stats: countsOf(seasons),
-      changedCount: null,
-      errorCount: 1,
-      details: {
-        seasons: seasons.map(seasonDetails),
-        failurePayload: {
-          error: {
-            ...(error instanceof Error && { name: error.name }),
-            message,
-            ...(error instanceof ProviderSeasonScheduleError && { code: error.code }),
-          },
-        },
-      },
-    });
-    await this.options.findings.checkRunOutcome(run, ProviderSyncRunStatus.FAILED);
-  }
 }
 
 /** What a sync changed; `alreadyStarted` counts the skipped provider events whose start had passed (#1821). */
