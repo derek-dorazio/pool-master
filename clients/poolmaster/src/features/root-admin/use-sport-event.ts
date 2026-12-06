@@ -1,19 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
-import { getEvent, getEventBracket, getSeasonSlotBracketSeats, getSeasonSlotGames, listEventPlayerField, listEventSlotParticipants, listEventSlotTiebreakers, listEventSlotTiers } from '@/lib/api';
+import { getEventBracket, getSeasonSlotBracketSeats, getSeasonSlotGames, listEventPlayerField, listEventSlotTiebreakers } from '@/lib/api';
 import { sportEventRoundsQueryOptions } from '@/features/contests/use-bracket-round-label';
 import type {
-  SportEventDto,
-  SportEventParticipantDto,
   SportEventPlayerFieldRowDto,
   SportEventRoundMatchDto,
   SeasonSlotBracketSeatsDto,
   SeasonSlotGamesDto,
   SportEventSlotTiebreakerDto,
-  SportEventTierDto,
 } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { eventFieldQueryOptions } from '@/features/contests/use-event-games';
+import { sportEventQueryOptions } from '@/features/contests/use-contest-schedule';
+import { slotFieldQueryOptions, slotTiersQueryOptions } from '@/features/contests/use-lineup-pick-values';
 
 /**
  * #236 — the tournament screens' reads of one sport event: the event, its round schedule, its
@@ -23,16 +22,21 @@ import { eventFieldQueryOptions } from '@/features/contests/use-event-games';
  */
 
 /**
- * The reads a change to an event's field reaches: the field (every slot's), the event and its
- * counts, the event list's counts, and every slot's tiers its participants sit in (#2044).
+ * The reads any write to an event reaches (#2635): the root admin's own reads of it (its overview,
+ * contests, rounds, ...) and the event's shared reads, which Commissioner tools and the contest
+ * page keep under the same keys (the event, its field, every slot's field and tiers). So a root
+ * admin's save shows on those screens at once, not after their copies go stale.
  */
-export function fieldWriteKeys(eventId: string) {
+export function eventWriteKeys(eventId: string) {
   return [
-    QueryKeys.rootAdmin.manageSport.field(eventId),
     QueryKeys.rootAdmin.manageSport.event(eventId),
-    QueryKeys.rootAdmin.manageSport.events,
-    QueryKeys.rootAdmin.manageSport.tierSets(eventId),
+    QueryKeys.sportEvents.detail(eventId),
   ];
+}
+
+/** The reads a change to an event's field reaches: the event's (with every slot's tiers its participants sit in, #2044) and the event list's counts. */
+export function fieldWriteKeys(eventId: string) {
+  return [...eventWriteKeys(eventId), QueryKeys.rootAdmin.manageSport.events];
 }
 
 /**
@@ -40,32 +44,17 @@ export function fieldWriteKeys(eventId: string) {
  * the field's valuations, and the event and its overview carry its pricing and readiness.
  */
 export function valuationWriteKeys(eventId: string) {
-  return [
-    QueryKeys.rootAdmin.manageSport.tierSets(eventId),
-    QueryKeys.rootAdmin.manageSport.field(eventId),
-    QueryKeys.rootAdmin.manageSport.event(eventId),
-    QueryKeys.rootAdmin.manageSport.eventOverview(eventId),
-  ];
+  return eventWriteKeys(eventId);
 }
 
+/** The event (#2635): the shared read, kept fresh on the admin pages, where every visit reads it again. */
 export function useSportEventQuery(eventId: string) {
-  return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.event(eventId),
-    queryFn: async (): Promise<SportEventDto> => {
-      const response = await getEvent({ path: { eventId } });
-      if (!response.data?.event) {
-        throwApiError(response.error, 'Event response is missing data.');
-      }
-      return response.data.event;
-    },
-    enabled: eventId !== '',
-    retry: false,
-  });
+  return useQuery({ ...sportEventQueryOptions(eventId), staleTime: 0 });
 }
 
+/** The event's field: the shared read, which the admin pages' saves refresh. */
 export function useSportEventFieldQuery(eventId: string) {
-  // The admin pages keep the field under their own key, which their saves refresh.
-  return useQuery({ ...eventFieldQueryOptions(eventId), queryKey: QueryKeys.rootAdmin.manageSport.field(eventId) });
+  return useQuery(eventFieldQueryOptions(eventId));
 }
 
 /** The field's player rows (#2025): each player of a field team, with their team and position. */
@@ -85,36 +74,14 @@ export function useSportEventPlayerFieldQuery(eventId: string, seasonSlotId = ''
   });
 }
 
-/** One slot's field (#2044): its rows with that slot's tiers and prices. */
+/** One slot's field (#2044): its rows with that slot's tiers and prices; the shared read (#2635). */
 export function useSportEventSlotFieldQuery(eventId: string, seasonSlotId: string) {
-  return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.slotField(eventId, seasonSlotId),
-    queryFn: async (): Promise<SportEventParticipantDto[]> => {
-      const response = await listEventSlotParticipants({ path: { eventId, seasonSlotId } });
-      if (!response.data?.participants) {
-        throwApiError(response.error, 'Slot field response is missing data.');
-      }
-      return response.data.participants;
-    },
-    enabled: eventId !== '' && seasonSlotId !== '',
-    retry: false,
-  });
+  return useQuery({ ...slotFieldQueryOptions(eventId, seasonSlotId), staleTime: 0 });
 }
 
-/** One slot's tiers (#2044), in tier order. */
+/** One slot's tiers (#2044), in tier order; the shared read (#2635). */
 export function useSportEventSlotTiersQuery(eventId: string, seasonSlotId: string) {
-  return useQuery({
-    queryKey: QueryKeys.rootAdmin.manageSport.slotTiers(eventId, seasonSlotId),
-    queryFn: async (): Promise<SportEventTierDto[]> => {
-      const response = await listEventSlotTiers({ path: { eventId, seasonSlotId } });
-      if (!response.data?.tiers) {
-        throwApiError(response.error, 'Slot tiers response is missing data.');
-      }
-      return response.data.tiers;
-    },
-    enabled: eventId !== '' && seasonSlotId !== '',
-    retry: false,
-  });
+  return useQuery({ ...slotTiersQueryOptions(eventId, seasonSlotId), staleTime: 0 });
 }
 
 export function useSportEventRoundsQuery(eventId: string) {
