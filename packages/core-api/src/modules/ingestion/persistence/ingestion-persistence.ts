@@ -34,7 +34,7 @@ import { backgroundJobsInsert, insertBackgroundJobs } from '../../../adapters/pr
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 import { PublicReadPath } from '../../../core/public-cache';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
-import { writeSeasonTeams } from './season-teams';
+import { writeSeasonTeams, type SeasonTeamWrite } from './season-teams';
 import { writePlayerFieldRows } from './player-field-rows';
 import { FIELD_ROWS, forgettingFieldRows } from '../../../adapters/field-rows';
 
@@ -63,7 +63,7 @@ export class IngestionPersistence {
      * A released rest-of-phase event's teams with no game left in its slots are a finding (#2223),
      * and so is a team's conference or division code the league has no row for (#2052).
      */
-    private readonly findings?: Pick<ProviderSyncFindingService, 'checkEventParticipantsOfSource' | 'raiseOfSource'>,
+    private readonly findings?: Pick<ProviderSyncFindingService, 'checkEventParticipantsOfSource' | 'raiseOfSource' | 'resolveOfSource'>,
   ) {}
 
   /**
@@ -95,8 +95,23 @@ export class IngestionPersistence {
         return participantId === undefined ? [] : [{ participantId, participant }];
       }),
     });
-    if (written.findings.length > 0) await this.findings?.raiseOfSource(scope.providerId, written.findings);
+    await this.settleSeasonTeamFindings(scope.providerId, sportLeague.id, written);
     return { created: written.created };
+  }
+
+  /**
+   * Raises the codes a Season team write could not place, and settles the open CONFERENCE_UNMAPPED
+   * and DIVISION_UNMAPPED findings about codes it did place: a code placed now is mapped (#2621).
+   */
+  private async settleSeasonTeamFindings(providerId: string, sportLeagueId: string, written: SeasonTeamWrite): Promise<void> {
+    if (written.findings.length > 0) await this.findings?.raiseOfSource(providerId, written.findings);
+    const placed = [
+      { kind: ProviderSyncFindingKind.CONFERENCE_UNMAPPED, codes: written.placedCodes.conference },
+      { kind: ProviderSyncFindingKind.DIVISION_UNMAPPED, codes: written.placedCodes.division },
+    ];
+    for (const { kind, codes } of placed) {
+      if (codes.length > 0) await this.findings?.resolveOfSource(providerId, { kind, sportLeagueId, sportEventId: null, providerValues: codes });
+    }
   }
 
   /**
@@ -319,7 +334,7 @@ export class IngestionPersistence {
           return participantId === undefined ? [] : [{ participantId, participant }];
         }),
       });
-      if (seasonTeams.findings.length > 0) await this.findings?.raiseOfSource(detail.providerId, seasonTeams.findings);
+      await this.settleSeasonTeamFindings(detail.providerId, sportLeague.id, seasonTeams);
     }
     const seedsLocked = seedsLockedOn(persistedEvent);
     // What follows the field (#1952): the provider's games, then the tiers and prices, in a job
