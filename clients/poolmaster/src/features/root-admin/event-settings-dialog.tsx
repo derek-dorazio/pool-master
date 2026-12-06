@@ -29,7 +29,7 @@ import { describeBudgetPricing } from './budget-pricing-format';
 import { EventTiersDialog } from './event-tiers-dialog';
 import { formatSportEventStatus } from './sport-admin-utils';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
-import { useSportEventSlotFieldQuery, useSportEventSlotTiersQuery } from './use-sport-event';
+import { eventWriteKeys, useSportEventSlotFieldQuery, useSportEventSlotTiersQuery } from './use-sport-event';
 import { settingsRequestBody, settingsSchema, valuesOf, type SettingsValues } from './event-settings-form';
 import { usePlatformPricingProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
 
@@ -64,7 +64,7 @@ export function EventSettingsDialog({
 
   const form = useForm<SettingsValues>({ resolver: zodResolver(settingsSchema), defaultValues: current, mode: 'onChange' });
   const dialog = useDetailEditDialog(form, current, onClose);
-  const eventKeys = [QueryKeys.rootAdmin.manageSport.event(event.id), QueryKeys.rootAdmin.manageSport.events];
+  const eventKeys = [...eventWriteKeys(event.id), QueryKeys.rootAdmin.manageSport.events];
 
   const updateMutation = useInvalidatingMutation({
     mutationFn: async (values: SettingsValues) => {
@@ -89,7 +89,7 @@ export function EventSettingsDialog({
       if (!response.data?.event) throwApiError(response.error, 'The event update response is missing data.');
       return response.data.event;
     },
-    invalidates: [QueryKeys.rootAdmin.manageSport.event(event.id)],
+    invalidates: eventWriteKeys(event.id),
     onSuccess: () => setAutoToggleOpen(false),
     onError: (error) => logger.warn({ action: 'event.auto-lifecycle.failed', err: error }, 'Event auto-lifecycle toggle was rejected'),
   });
