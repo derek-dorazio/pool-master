@@ -26,7 +26,7 @@ function userService(overrides: Record<string, unknown> = {}) {
     updateUsername: jest.fn((_actor: unknown, userId: string, ..._rest: unknown[]) => answer(userId)),
     updatePreferences: jest.fn((_actor: unknown, userId: string, ..._rest: unknown[]) => answer(userId)),
     changeOwnPassword: jest.fn((..._args: unknown[]) => Promise.resolve()),
-    resetPassword: jest.fn((..._args: unknown[]) => Promise.resolve({ temporaryPassword: 'tmp' })),
+    resetPassword: jest.fn((..._args: unknown[]) => Promise.resolve({ outcome: 'SENT' })),
     disableUser: jest.fn((_actor: unknown, userId: string, ..._rest: unknown[]) => answer(userId)),
     enableUser: jest.fn((_actor: unknown, userId: string) => answer(userId)),
     setStatus: jest.fn((_actor: unknown, userId: string, ..._rest: unknown[]) => answer(userId)),
@@ -138,10 +138,10 @@ describe('user handlers: credentials and lifecycle', () => {
     expect(reply.body).toEqual({ success: true });
   });
 
-  it('resets a user\'s password, answering with what the service gave', async () => {
+  it('sends a user a password reset link, answering with the outcome the service gave', async () => {
     const reply = await callHandler(handlersOver(userService()).resetPassword, stubRequest({ params: { userId: 'user-2' }, authUser: admin }));
 
-    expect(reply.body).toEqual({ temporaryPassword: 'tmp' });
+    expect(reply.body).toEqual({ outcome: 'SENT' });
   });
 
   it('keeps the session the caller leaves from, passing its refresh cookie to the service', async () => {

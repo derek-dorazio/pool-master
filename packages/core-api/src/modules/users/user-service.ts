@@ -20,7 +20,6 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import bcrypt from 'bcryptjs';
-import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { UserRepository } from '@poolmaster/shared/db';
 import {
@@ -30,6 +29,7 @@ import {
   userStatusMoveAllowed,
   UserStatus,
   type ColorScheme,
+  type PasswordResetLinkOutcome,
   type TimeFormat,
   type User,
 } from '@poolmaster/shared/domain';
@@ -37,6 +37,7 @@ import { UserOperationError } from './user-errors';
 import { lockMemberRow } from '../../adapters';
 import type { PasswordChangedNotifier } from '../auth/password-changed-notifier';
 import type { EmailChangeUndoService } from '../auth/email-change-undo-service';
+import type { PasswordResetService } from '../auth/password-reset-service';
 import { EmailChangedBy } from '../email';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
 import {
@@ -84,6 +85,7 @@ export class UserService {
     private readonly prisma: PrismaClient,
     private readonly passwordChanged: PasswordChangedNotifier,
     private readonly emailChanged: Pick<EmailChangeUndoService, 'tellOldAddress'>,
+    private readonly resetLinks: Pick<PasswordResetService, 'sendResetLink'>,
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
@@ -243,31 +245,22 @@ export class UserService {
   }
 
   /**
-   * Resetting somebody else's password — `rootAdmin`. No current password, and the subject
-   * differs from the actor, which is what makes it a separate operation from the change above.
+   * Resetting somebody else's password — `rootAdmin` (#849): the person is emailed the same reset
+   * link they could ask for on sign in, under the same hourly limit, and sets the new password
+   * themselves. Their sessions end when they use it, as with any reset. Answers what came of it.
    */
   async resetPassword(
     actor: UserWriteActor,
     targetUserId: string,
-  ): Promise<{ temporaryPassword: string }> {
+  ): Promise<{ outcome: PasswordResetLinkOutcome }> {
     this.requireRootAdmin(actor, 'reset another user password');
     const user = await this.requireUser(targetUserId);
-
-    const temporaryPassword = buildTemporaryPassword();
-    const passwordHash = await bcrypt.hash(temporaryPassword, BCRYPT_ROUNDS);
-
-    await forgettingReads(ReadMemoKey.user, () => this.prisma.$transaction(async (tx) => {
-      await tx.user.update({ where: { id: user.id }, data: { passwordHash } });
-      await revokeUserSessions(tx, user.id);
-      await cancelOpenPasswordResetTokens(tx, user.id, new Date());
-    }));
-
+    const outcome = await this.resetLinks.sendResetLink(user);
     this.logger?.info({
-      action: 'userService.resetPassword.success',
-      data: { userId: user.id },
-    }, 'Reset user password');
-
-    return { temporaryPassword };
+      action: 'userService.resetPassword.linkSent',
+      data: { userId: user.id, outcome },
+    }, 'Root admin sent a password reset link');
+    return { outcome };
   }
 
   // --- Lifecycle --------------------------------------------------------------
@@ -651,8 +644,4 @@ function normalizeOptional(value: string | null): string | null {
   }
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
-}
-
-function buildTemporaryPassword(): string {
-  return `Pm-${randomBytes(12).toString('base64url')}!9a`;
 }

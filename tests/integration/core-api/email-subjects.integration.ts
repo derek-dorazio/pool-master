@@ -216,7 +216,7 @@ describe('email subjects: every kind recorded once', () => {
       ['CONTEST_EVENT_CHANGED', { kind: EmailSubjectKind.CONTEST_TIEBREAKER_GAME, contestId, seasonSlotId: rows.seasonSlotId, sportEventRoundMatchGameId: rows.gameId }, { leagueId, contestId }],
       ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_SLOT_COUNTDOWN, contestId, contestSeasonSlotId: rows.contestSeasonSlotId, hoursBefore: 24 }, { leagueId, contestId }],
       ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, contestId, sportEventId, hoursBefore: 24 }, { leagueId, contestId }],
-      ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_SLOT_OPENED, contestId, contestSeasonSlotId: rows.contestSeasonSlotId }, { leagueId, contestId }],
+      ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_SLOT, contestId, contestSeasonSlotId: rows.contestSeasonSlotId }, { leagueId, contestId }],
       ['EVENT_COMING_UP', { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, seasonSlotIds: emailSlotSet([rows.seasonSlotId]) }, { leagueId }],
       ['EVENT_WEEKLY_DIGEST', { kind: EmailSubjectKind.LEAGUE_DAY, leagueId, day: emailDay('2026-06-01') }, { leagueId }],
       ['LEAGUE_MEMBER_JOINED', { kind: EmailSubjectKind.LEAGUE_MEMBERSHIP, leagueMembershipId: rows.membershipId, joinedAt: rows.startDate }, { leagueId }],

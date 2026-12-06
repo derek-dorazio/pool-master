@@ -2183,6 +2183,30 @@ export const UserStatusOrder = explicitOrder<UserStatus>({
   [UserStatus.SUSPENDED]: 2,
 });
 
+/**
+ * What came of a root admin sending a person a password reset link (#849). The link is the same
+ * one a person asks for on sign in, under the same per-account limit; anything but SENT tells the
+ * admin why no link went.
+ */
+export const PasswordResetLinkOutcome = {
+  /** The link is queued to the account's email address. */
+  SENT: 'SENT',
+  /** The email settings or the allow list held the email back: no link went. */
+  EMAIL_SKIPPED: 'EMAIL_SKIPPED',
+  /** The account signs in without a password, so there is none to reset. */
+  NO_PASSWORD: 'NO_PASSWORD',
+  /** The account was sent as many links this hour as it may be. */
+  ACCOUNT_RATE_LIMITED: 'ACCOUNT_RATE_LIMITED',
+} as const;
+export type PasswordResetLinkOutcome = (typeof PasswordResetLinkOutcome)[keyof typeof PasswordResetLinkOutcome];
+/** The order the values are declared in. */
+export const PasswordResetLinkOutcomeOrder = explicitOrder<PasswordResetLinkOutcome>({
+  [PasswordResetLinkOutcome.SENT]: 0,
+  [PasswordResetLinkOutcome.EMAIL_SKIPPED]: 1,
+  [PasswordResetLinkOutcome.NO_PASSWORD]: 2,
+  [PasswordResetLinkOutcome.ACCOUNT_RATE_LIMITED]: 3,
+});
+
 export const TimeFormat = {
   TWELVE_HOUR: '12H',
   TWENTY_FOUR_HOUR: '24H',
@@ -3061,7 +3085,7 @@ export const EmailSubjectKind = {
   CONTEST_TIEBREAKER_GAME: 'CONTEST_TIEBREAKER_GAME',
   CONTEST_SLOT_COUNTDOWN: 'CONTEST_SLOT_COUNTDOWN',
   CONTEST_EVENT_COUNTDOWN: 'CONTEST_EVENT_COUNTDOWN',
-  CONTEST_SLOT_OPENED: 'CONTEST_SLOT_OPENED',
+  CONTEST_SLOT: 'CONTEST_SLOT',
   LEAGUE_SLOT_SET: 'LEAGUE_SLOT_SET',
   LEAGUE_DAY: 'LEAGUE_DAY',
   LEAGUE_MEMBERSHIP: 'LEAGUE_MEMBERSHIP',
@@ -3091,7 +3115,7 @@ export const EmailSubjectKindOrder = explicitOrder<EmailSubjectKind>({
   [EmailSubjectKind.CONTEST_TIEBREAKER_GAME]: 17,
   [EmailSubjectKind.CONTEST_SLOT_COUNTDOWN]: 18,
   [EmailSubjectKind.CONTEST_EVENT_COUNTDOWN]: 19,
-  [EmailSubjectKind.CONTEST_SLOT_OPENED]: 20,
+  [EmailSubjectKind.CONTEST_SLOT]: 20,
   [EmailSubjectKind.LEAGUE_SLOT_SET]: 21,
   [EmailSubjectKind.LEAGUE_DAY]: 22,
   [EmailSubjectKind.LEAGUE_MEMBERSHIP]: 23,

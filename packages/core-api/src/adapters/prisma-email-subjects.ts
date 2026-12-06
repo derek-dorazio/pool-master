@@ -239,10 +239,10 @@ export async function writeEmailSubjects(db: Db, kind: TypedEmailSubjectKind, ro
         skipDuplicates: true,
         select: WRITTEN,
       }));
-    case EmailSubjectKind.CONTEST_SLOT_OPENED:
-      return ids(await db.emailSubjectContestSlotOpened.createManyAndReturn({
+    case EmailSubjectKind.CONTEST_SLOT:
+      return ids(await db.emailSubjectContestSlot.createManyAndReturn({
         data: rows.map((row) => {
-          const s = subjectOf(EmailSubjectKind.CONTEST_SLOT_OPENED, row.about);
+          const s = subjectOf(EmailSubjectKind.CONTEST_SLOT, row.about);
           return { ...keyOf(row, kind), contestId: s.contestId, contestSeasonSlotId: s.contestSeasonSlotId };
         }),
         skipDuplicates: true,
@@ -455,10 +455,10 @@ export async function findEmailsBySubject(db: Db, kind: TypedEmailSubjectKind, k
         }) },
         select: { ...FOUND, contestId: true, sportEventId: true, hoursBefore: true },
       })).map((row) => ({ ...foundOf(row), about: { kind, contestId: row.contestId, sportEventId: row.sportEventId, hoursBefore: row.hoursBefore } }));
-    case EmailSubjectKind.CONTEST_SLOT_OPENED:
-      return (await db.emailSubjectContestSlotOpened.findMany({
+    case EmailSubjectKind.CONTEST_SLOT:
+      return (await db.emailSubjectContestSlot.findMany({
         where: { OR: keys.map((key) => {
-          const s = subjectOf(EmailSubjectKind.CONTEST_SLOT_OPENED, key.about);
+          const s = subjectOf(EmailSubjectKind.CONTEST_SLOT, key.about);
           return { templateKey: key.templateKey, recipientKey: key.recipientKey, contestId: s.contestId, contestSeasonSlotId: s.contestSeasonSlotId };
         }) },
         select: { ...FOUND, contestId: true, contestSeasonSlotId: true },
@@ -690,10 +690,10 @@ export async function findSubjectsTold(
         distinct: ['contestId', 'sportEventId', 'hoursBefore'],
         select: { contestId: true, sportEventId: true, hoursBefore: true },
       })).map((row) => ({ kind, contestId: row.contestId, sportEventId: row.sportEventId, hoursBefore: row.hoursBefore }));
-    case EmailSubjectKind.CONTEST_SLOT_OPENED:
-      return (await db.emailSubjectContestSlotOpened.findMany({
+    case EmailSubjectKind.CONTEST_SLOT:
+      return (await db.emailSubjectContestSlot.findMany({
         where: { templateKey, OR: abouts.map((about) => {
-          const s = matchOf(EmailSubjectKind.CONTEST_SLOT_OPENED, about);
+          const s = matchOf(EmailSubjectKind.CONTEST_SLOT, about);
           return { contestId: s.contestId, contestSeasonSlotId: s.contestSeasonSlotId };
         }) },
         distinct: ['contestId', 'contestSeasonSlotId'],

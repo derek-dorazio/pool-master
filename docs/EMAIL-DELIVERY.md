@@ -505,10 +505,14 @@ after it is issued. They have no switch in EMAIL_CONFIG (only the overall one), 
 email carries the link, the outbox clears its subject and bodies the moment it is sent or given
 up on instead of keeping them for 7 days. The request route has already answered 202 by then,
 the same answer it gives when no account matches, so a failure is only logged (user id, never
-the address, token or link) and the person asks again.
+the address, token or link) and the person asks again. A root admin's Reset password (#849) sends
+the same link through the same service and limits, rather than making a password; the admin sees
+whether it went (`PasswordResetLinkOutcome`: sent, held back by the email settings, an account that
+signs in without a password, or the hourly limit), and the account's sessions end only when the
+link is used.
 
 Password changed emails (#848) are queued after a reset by link and after a person changes their
-own password, not after a root admin's reset, once the password write commits. Like the reset,
+own password, once the password write commits. Like the reset,
 they have no switch in EMAIL_CONFIG. A failure to queue one is logged and never undoes the change.
 
 Email changed emails (`EMAIL_CHANGED`, #903 A5) go to the account's **old** address whenever its
@@ -591,19 +595,25 @@ roster, pick'em, survivor or bracket contest is `ACTIVE`, one goes after each mo
 - **After an event of a contest across several events**: the event's
   standings settled and another event of the contest remains to play. It shows each entry's
   result in that event and the next event, with when its picks close. Not after the last event:
-  the final results cover it.
-- **After a pick'em or survivor week** ("After Week 3: NFL Pick'em"): the week's standings
-  settled and another week remains to play, with next week's first kickoff. Pick'em names the
-  week's winners and lists the week's top 10 by its points above the season's; survivor says how
-  many entries are still in and marks the ones out, and tells a reader whose entry went out that
-  week which team it picked, or that it had no pick. It links to the contest to make next week's
+  the final results cover it. Events settled in one sitting (a commissioner settling a backlog)
+  share one email, "After The Masters and PGA Championship", which waits until the last of them
+  is due and shows the board after it (#882).
+- **After a pick'em or survivor week** ("After Week 3: NFL Pick'em", "After Wild Card Round:
+  Playoff Survivor"): the week's standings settled and another week remains to play. A week is
+  one covered slot (`contestWeeksOf`), so a playoff that a survivor contest plays a week per
+  round, or a season played as one event, is told round by round or week by week, the round by
+  its own name (#885). Weeks settled in one sitting share one email ("After Week 1, Week 2, and
+  Week 3"), sent once the last is due, with each week's news and the board after the last (#882);
+  an email covers only the weeks settled since the last one told. It gives next week's first
+  kickoff. Pick'em names each week's winners and lists each week's top 10 by its points above the
+  season's; survivor says how many entries are still in and marks the ones out, and tells a reader
+  whose entry went out which team it picked in which week, or that it had no pick. It links to the contest to make next week's
   picks for readers with an entry (in survivor, an entry still in).
 - **After a bracket round** ("After Sweet 16: March Madness"): every game of the round has its
   result or was cancelled, at the latest time any of them was written (a game records no result
   time of its own). Not after the final. It names the round in the sport league's words, lists the leaders by points,
   tells each reader whether their entries' champion picks are still alive and how many points
-  each entry can still reach, and gives the next round's first game time. A playoff
-  that a survivor contest plays a week per round settles, and is reported, once, as the event.
+  each entry can still reach, and gives the next round's first game time.
 
 It goes to the league's active commissioners and every active member who owns an entry on the
 board, once each. It lists the top 10, and anyone tied with the 10th, then the reader's entries
@@ -611,7 +621,7 @@ placed below them, each with its total as the leaderboard shows it and its movem
 contest's last standings email. Each standings email records every entry's place
 (`contest_entries.last_standings_email_position`) after it is queued, for the next one to measure
 from. After a round it also names the reader's golfers who missed the cut in it. The
-subject (the contest and its event or week, or the event's round or bracket round; per person) keeps a
+subject (the contest and its event, its covered slot for a week, or the event's round or bracket round; per person) keeps a
 second sweep or task from sending one twice.
 
 Final results emails (`CONTEST_RESULTS`, #845 slice 4) are queued for each contest settlement

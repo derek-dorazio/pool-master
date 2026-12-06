@@ -177,20 +177,33 @@ describe('RootAdminCustomerUsersPage', () => {
     expect(screen.getByTestId(`${DIALOG}-action-delete`)).toHaveTextContent('Set the account Inactive or Suspended first');
   });
 
-  it('resets a password only after its confirm, then shows the temporary password in the dialog', async () => {
+  it('sends a reset link only after its confirm, then closes the confirm without showing any password', async () => {
     seed();
-    mocks.resetUserPassword.mockResolvedValue({ data: { temporaryPassword: 'Temp-Pass-123' } });
+    mocks.resetUserPassword.mockResolvedValue({ data: { outcome: 'SENT' } });
     renderPage();
 
     await openUser();
     fireEvent.click(screen.getByTestId(`${DIALOG}-open-reset-password`));
-    expect(await screen.findByTestId(`${DIALOG}-reset-password`)).toBeInTheDocument();
+    expect(await screen.findByTestId(`${DIALOG}-reset-password`)).toHaveTextContent('To lock them out now, set the account Inactive or Suspended');
     expect(mocks.resetUserPassword).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId(`${DIALOG}-submit-reset-password`));
 
-    expect(await screen.findByTestId(`${DIALOG}-temp-password`)).toHaveTextContent('Temp-Pass-123');
-    expect(mocks.resetUserPassword).toHaveBeenCalledWith(expect.objectContaining({ path: { userId: 'user-2' } }));
     await waitFor(() => expect(screen.queryByTestId(`${DIALOG}-reset-password`)).not.toBeInTheDocument());
+    expect(mocks.resetUserPassword).toHaveBeenCalledWith(expect.objectContaining({ path: { userId: 'user-2' } }));
+    expect(screen.queryByTestId(`${DIALOG}-temp-password`)).not.toBeInTheDocument();
+  });
+
+  it('keeps the reset confirm open and says why when no link was sent', async () => {
+    seed();
+    mocks.resetUserPassword.mockResolvedValue({ data: { outcome: 'ACCOUNT_RATE_LIMITED' } });
+    renderPage();
+
+    await openUser();
+    fireEvent.click(screen.getByTestId(`${DIALOG}-open-reset-password`));
+    fireEvent.click(await screen.findByTestId(`${DIALOG}-submit-reset-password`));
+
+    expect(await screen.findByText('No link was sent: Too many links this hour.')).toBeInTheDocument();
+    expect(screen.getByTestId(`${DIALOG}-reset-password`)).toBeInTheDocument();
   });
 
   it('keeps the reset confirm open with the reason when the reset is refused', async () => {

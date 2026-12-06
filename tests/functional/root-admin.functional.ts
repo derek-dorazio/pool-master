@@ -210,7 +210,7 @@ describe('SDK Functional: Root Admin', () => {
     expect(refreshTokens.every((token) => token.revokedAt instanceof Date)).toBe(true);
   });
 
-  it('allows a root admin to reset another user password, suspend and restore the account, and delete it once inactive', async () => {
+  it('allows a root admin to send another user a password reset link that leaves their password standing, suspend and restore the account, and delete it once inactive', async () => {
     const rootAdmin = await buildRegisteredUser({
       displayName: 'Root Admin Password Reset',
     });
@@ -228,13 +228,14 @@ describe('SDK Functional: Root Admin', () => {
       },
     });
 
-    expect(typeof resetResponse.data?.temporaryPassword).toBe('string');
+    // #849: the reset emails the person a link; their password stands until they use it.
+    expect(resetResponse.data?.outcome).toBe('SENT');
 
     const reloginResponse = await loginUser({
       client: getSdkClient(),
       body: {
         identifier: targetUser.username,
-        password: resetResponse.data?.temporaryPassword ?? '',
+        password: 'OriginalPass123!',
       },
     });
     expect(reloginResponse.data?.user.id).toBe(targetUser.userId);
@@ -250,7 +251,7 @@ describe('SDK Functional: Root Admin', () => {
     expect(suspendResponse.data?.user.status).toBe('SUSPENDED');
     const suspendedLogin = await loginUser({
       client: getSdkClient(),
-      body: { identifier: targetUser.username, password: resetResponse.data?.temporaryPassword ?? '' },
+      body: { identifier: targetUser.username, password: 'OriginalPass123!' },
     });
     expect(suspendedLogin.response?.status).toBe(403);
 

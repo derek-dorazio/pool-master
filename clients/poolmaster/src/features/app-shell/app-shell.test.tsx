@@ -380,6 +380,15 @@ describe('AppShell', () => {
     expect(screen.getByTestId('app-shell-footer-plans')).toHaveAttribute('href', '/plans');
   });
 
+  it('makes the footer links at least 44px tall on a phone, so a thumb can hit How to Play', () => {
+    authState.isAuthenticated = false;
+
+    renderAppShell(['/']);
+
+    expect(screen.getByTestId('app-shell-footer-how-to-play')).toHaveClass('max-sm:min-h-11', 'max-sm:items-center');
+    expect(screen.getByTestId('app-shell-footer-plans')).toHaveClass('max-sm:min-h-11');
+  });
+
   it('keeps How to Play and Plans in a signed-in member\'s footer, with the header given to their account menu', async () => {
     listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [] } });
 
