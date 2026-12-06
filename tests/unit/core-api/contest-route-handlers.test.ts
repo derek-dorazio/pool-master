@@ -49,6 +49,8 @@ function contestService(overrides: Record<string, unknown> = {}) {
     findLiveProgress: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', { played: 2, total: 4, unit: 'WEEKS' }]]))),
     findCurrentSlotIds: jest.fn((..._args: unknown[]) => new Map([['contest-1', 'slot-1']])),
     findContestStarts: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', CONTEST_START]]))),
+    findOpenPickSlots: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', 'open-week']]))),
+    openPickSlotOf: jest.fn((..._args: unknown[]) => 'open-week'),
     findSlotPickWindows: jest.fn((..._args: unknown[]) => Promise.resolve({
       pickWindows: new Map([[expectDefined(contest.coveredSlots.at(0)).contestSeasonSlotId, { closesAt: CONTEST_START, isOpen: true, isRevealed: false, hasClosed: false }]]),
       isPickingOver: false,
@@ -89,7 +91,7 @@ const contestParams = { contestId: 'contest-1' };
 const entryParams = { contestId: 'contest-1', entryId: 'entry-1' };
 
 describe('contest read handlers', () => {
-  it('lists a league\'s contests for the reader, with entry counts drafts included, events, entry caps and live progress', async () => {
+  it('lists a league\'s contests for the reader, with entry counts drafts included, events, entry caps, live progress and the week taking picks now', async () => {
     const fake = contestService();
 
     const reply = await callHandler(handlersOver(fake).listContests, stubRequest({ params: { id: 'league-1' }, query: { finishedYear: 2025 }, authUser: me }));
@@ -97,8 +99,9 @@ describe('contest read handlers', () => {
     expect(fake.listByLeague).toHaveBeenCalledWith('league-1', { userId: 'user-1', isRootAdmin: false }, 2025);
     expect(reply.body).toMatchObject({ contests: [{
       id: 'contest-1', entryCount: 3, allEntryCount: 5, entriesPerContest: 50, progress: { played: 2, total: 4, unit: 'WEEKS' }, sportEvents: [{ name: 'The Masters' }], currentSlotId: 'slot-1',
-      startsAt: CONTEST_START.toISOString(),
+      startsAt: CONTEST_START.toISOString(), openPickSlotId: 'open-week',
     }] });
+    expect(fake.findOpenPickSlots).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
     expect(fake.findCurrentSlotIds).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
     expect(fake.findContestStarts).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
     expect(fake.findLiveProgress).toHaveBeenCalledWith([contest]);
@@ -126,8 +129,9 @@ describe('contest read handlers', () => {
     expect(fake.findSlotPickWindows).toHaveBeenCalledWith(contest, new Map([['event-1', masters]]));
     expect(reply).toMatchObject({ statusCode: 200, body: { contest: {
       id: 'contest-1', entriesPerContest: 50, sportEvents: [{ sportEventId: 'event-1', tierSetSeasonSlotId: 'season-slot-1' }],
-      isPickingOver: false, coveredSlots: [{ closesAt: CONTEST_START.toISOString(), isOpen: true, isRevealed: false }],
+      isPickingOver: false, coveredSlots: [{ closesAt: CONTEST_START.toISOString(), isOpen: true, isRevealed: false }], openPickSlotId: 'open-week',
     } } });
+    expect(fake.openPickSlotOf).toHaveBeenCalledWith(contest, expect.any(Map));
   });
 
   it('answers a contest with no entry cap with none', async () => {

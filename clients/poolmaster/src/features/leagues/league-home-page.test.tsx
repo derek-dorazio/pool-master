@@ -187,7 +187,7 @@ function primeMocks({
   description?: string | null;
   /** The championship year's finished contests, as the results read lists them. */
   finals?: ContestResultSummaryDto[];
-  places?: { entryId: string; position: number; displayPosition: string }[];
+  places?: { entryId: string; position: number; displayPosition: string; isOut?: boolean }[];
   features?: PlanFeature[];
   contests?: ReturnType<typeof contest>[];
   cups?: CupDto[];
@@ -442,6 +442,40 @@ describe('League Home', () => {
     expect(screen.getByTestId('league-home-hero-live-1-standing-entry-team-1')).toHaveAttribute('data-mine', 'true');
     expect(screen.getByTestId('league-home-hero-live-1-place')).toHaveTextContent('7thof 7 · -5');
     expect(hero.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/live-1');
+  });
+
+  it('offers Make week 3 picks on a live weekly contest\'s hero while week 3 takes picks and the team\'s entry has none on it', async () => {
+    const live = contest('live-1', 'NFL Survivor', 'ACTIVE', 'event-live-1', 7);
+    const survivor = { ...live, contestType: 'SURVIVOR', coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 3 })), openPickSlotId: 'contest-slot-event-live-1' };
+    primeMocks({
+      contests: [survivor],
+      entriesByContest: { 'live-1': [{ ...entry('live-1', 'team-1', 'DRAFT'), id: 'entry-team-1' }] },
+      places: [{ entryId: 'entry-team-1', position: 7, displayPosition: '7' }],
+    });
+    getContestLeaderboardMock.mockResolvedValue(apiSuccess(liveLeaderboard('live-1', [standing(7, 'team-1', 'Casey Crushers', -5)])));
+
+    renderLeagueHome();
+
+    const hero = within(await screen.findByTestId('league-home-hero-live-1'));
+    expect(await hero.findByRole('link', { name: 'Make week 3 picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/live-1/entries/entry-team-1');
+    expect(hero.getByRole('link', { name: 'Leaderboard' })).toBeInTheDocument();
+  });
+
+  it('asks a team whose only survivor entry is out for no week 3 picks, and shows just its Leaderboard', async () => {
+    const live = contest('live-1', 'NFL Survivor', 'ACTIVE', 'event-live-1', 7);
+    const survivor = { ...live, contestType: 'SURVIVOR', coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 3 })), openPickSlotId: 'contest-slot-event-live-1' };
+    primeMocks({
+      contests: [survivor],
+      entriesByContest: { 'live-1': [{ ...entry('live-1', 'team-1', 'DRAFT'), id: 'entry-team-1' }] },
+      places: [{ entryId: 'entry-team-1', position: 7, displayPosition: '7', isOut: true }],
+    });
+    getContestLeaderboardMock.mockResolvedValue(apiSuccess(liveLeaderboard('live-1', [standing(7, 'team-1', 'Casey Crushers', -5)])));
+
+    renderLeagueHome();
+
+    const hero = within(await screen.findByTestId('league-home-hero-live-1'));
+    expect(await hero.findByRole('link', { name: 'Leaderboard' })).toBeInTheDocument();
+    expect(hero.queryByRole('link', { name: 'Make week 3 picks' })).not.toBeInTheDocument();
   });
 
   it('draws a live contest the team is not in with the top three and Watch, no place and no row of its own', async () => {

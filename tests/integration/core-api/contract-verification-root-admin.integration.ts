@@ -349,8 +349,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
     slotStatuses: { cancelUnplayedWeek: async () => false },
     seasonTeams: integrationSeasonTeams(getAppPrisma(), integrationSyncFindings(getAppPrisma(), providerRows.store)),
     sportEvents: integrationSportEventServices(getAppPrisma(), providerRows.providers).sportEvents,
-    syncRuns: new PrismaProviderSyncRunRepository(getAppPrisma()),
-    interruptedRuns: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma())),
+    runLedger: new ProviderSyncRunLedger(new PrismaProviderSyncRunRepository(getAppPrisma()), undefined, integrationSyncFindings(getAppPrisma(), providerRows.store)),
     jobs: backgroundJobs.queue,
     seasons: new PrismaSportLeagueSeasonRepository(getAppPrisma()),
     findings: integrationSyncFindings(getAppPrisma(), providerRows.store),
@@ -1148,9 +1147,9 @@ describe('Contract verification (root admin)', () => {
       expect(ErrorEnvelopeSchema.parse(missingEventRes.json()).error.code).toBe('EVENT_NOT_FOUND');
       expect(ErrorEnvelopeSchema.parse(unlinkedEventRes.json()).error.code).toBe('EVENT_NOT_LINKED');
 
-      // A linked event asked for a kind it cannot run now (#2238): live scores before play starts.
-      const scheduledEvent = await syncedEvent('contract-scheduled-event', SportEventStatus.SCHEDULED);
-      const notYetRes = await syncOf(scheduledEvent.id);
+      // A linked event asked for a kind it cannot run now (#2238): live scores of a cancelled event.
+      const cancelledEvent = await syncedEvent('contract-cancelled-event', SportEventStatus.CANCELLED);
+      const notYetRes = await syncOf(cancelledEvent.id);
       expect(notYetRes.statusCode).toBe(422);
       expect(ErrorEnvelopeSchema.parse(notYetRes.json()).error.code).toBe('EVENT_SYNC_KIND_UNAVAILABLE');
 

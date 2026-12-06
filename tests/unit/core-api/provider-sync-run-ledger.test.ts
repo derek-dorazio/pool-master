@@ -7,6 +7,7 @@ import { SyncOrchestrator } from '../../../packages/core-api/src/modules/ingesti
 import type { IngestionJobRecord } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import type { ProviderSyncRunRepository } from '@poolmaster/shared/db';
 import { mockFn } from '../../support/mock-fn';
+import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { inMemorySyncRuns } from '../../support/in-memory-sync-runs';
 import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 
@@ -342,30 +343,54 @@ describe('ProviderSyncRunLedger', () => {
     }));
   });
 
-  it('marks a submitted run FAILED without running its feed', async () => {
+  it('marks a run FAILED with what it counted, its details and its error\'s code, keeping its start', async () => {
     const providerSyncRunUpdate = mockFn<ProviderSyncRunRepository['update']>(async () => undefined);
     const ledger = new ProviderSyncRunLedger({ create: jest.fn(), update: providerSyncRunUpdate, findAll: jest.fn(), findById: jest.fn(), findByBackgroundJobIds: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), clearDetailsBatchSubmittedBefore: jest.fn(), deleteBatchSubmittedBefore: jest.fn(), countFinishedByProvider: jest.fn(), failInterrupted: jest.fn() });
     const syncRun = createSyncRun();
 
-    await ledger.failSubmittedRun(syncRun, new Error('unsupported feed'));
+    const startedAt = new Date('2026-12-06T12:00:00.000Z');
+
+    await ledger.failRun(syncRun, startedAt, new Error('unsupported feed'), { stats: { created: 2 }, details: { seasons: [] }, errorCode: 'PROVIDER_LEAGUE_REFUSED' });
 
     expect(providerSyncRunUpdate).toHaveBeenCalledWith(syncRun.id, expect.objectContaining({
       status: 'FAILED',
-      startedAt: expect.any(Date),
+      startedAt,
       completedAt: expect.any(Date),
       outcomeCode: null,
       errorMessage: 'unsupported feed',
+      stats: { created: 2 },
       errorCount: 1,
       details: {
-        providerPayload: { rawCaptured: false, rawTruncated: false },
+        seasons: [],
         failurePayload: {
           error: {
             name: 'Error',
             message: 'unsupported feed',
+            code: 'PROVIDER_LEAGUE_REFUSED',
           },
         },
       },
     }));
+  });
+
+  it('puts a run the provider turned away back to SUBMITTED, as before its try began, and opens no failed-sync finding', async () => {
+    const providerSyncRunUpdate = mockFn<ProviderSyncRunRepository['update']>(async () => undefined);
+    const checkRunOutcome = jest.fn(async (_run: unknown, _outcome: unknown) => undefined);
+    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), update: providerSyncRunUpdate, findAll: jest.fn(), findById: jest.fn(), findByBackgroundJobIds: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), clearDetailsBatchSubmittedBefore: jest.fn(), deleteBatchSubmittedBefore: jest.fn(), countFinishedByProvider: jest.fn(), failInterrupted: jest.fn() }, undefined, { checkRunOutcome, checkEvent: jest.fn() });
+    const syncRun = createSyncRun();
+
+    await ledger.failRun(syncRun, new Date(), new Error('feed failed', { cause: new ProviderRateLimitedError('balldontlie', new Date(), 'its circuit is open') }));
+
+    expect(providerSyncRunUpdate).toHaveBeenCalledWith(syncRun.id, {
+      status: 'SUBMITTED', startedAt: null, completedAt: null, outcomeCode: null, errorMessage: null, stats: {}, changedCount: null, errorCount: 0,
+    });
+    expect(checkRunOutcome).not.toHaveBeenCalled();
+  });
+
+  it('says a failure it could not write is unrecorded, so the job fails and its retry marks the run (#1445)', async () => {
+    const ledger = new ProviderSyncRunLedger({ create: jest.fn(), update: jest.fn(async () => { throw new Error('database down'); }), findAll: jest.fn(), findById: jest.fn(), findByBackgroundJobIds: jest.fn(), createWithJob: jest.fn(), findManyByIds: jest.fn(), clearDetailsBatchSubmittedBefore: jest.fn(), deleteBatchSubmittedBefore: jest.fn(), countFinishedByProvider: jest.fn(), failInterrupted: jest.fn() });
+
+    await expect(ledger.failRun(createSyncRun(), new Date(), new Error('feed down'))).rejects.toMatchObject({ name: 'SyncRunOutcomeUnrecordedError' });
   });
 });
 
@@ -465,12 +490,12 @@ describe('ProviderSyncRunLedger checks each run\'s outcome for its failed-sync f
     expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'FAILED');
   });
 
-  it('checks a submitted run it fails without a feed as FAILED', async () => {
+  it('checks a run it fails as FAILED', async () => {
     const findings = checks();
     const ledger = new ProviderSyncRunLedger(syncRunsIgnoringWrites(), undefined, findings);
     const run = createSyncRun(linked);
 
-    await ledger.failSubmittedRun(run, new Error('Interrupted'));
+    await ledger.failRun(run, new Date(), new Error('Interrupted'));
 
     expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'FAILED');
   });

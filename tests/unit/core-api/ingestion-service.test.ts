@@ -90,8 +90,8 @@ describe('IngestionService manual sync submission', () => {
       expect([...testEvent.syncRuns.rows, ...missing.syncRuns.rows]).toEqual([]);
     });
 
-    it('refuses a sync kind the event cannot run now with 422 EVENT_SYNC_KIND_UNAVAILABLE: live scores before play starts, queuing nothing', async () => {
-      const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(event({ status: 'SCHEDULED' })));
+    it('refuses a sync kind the event cannot run now with 422 EVENT_SYNC_KIND_UNAVAILABLE: live scores of a cancelled event, queuing nothing', async () => {
+      const { service, syncRuns } = buildEventSyncService(jest.fn().mockResolvedValue(event({ status: 'CANCELLED' })));
 
       await expect(service.syncSportEvent(EVENT_ID, ['FIELD', 'SCORES'], 'admin-1', 'admin@example.com'))
         .rejects.toMatchObject({ code: 'EVENT_SYNC_KIND_UNAVAILABLE', statusCode: 422 });

@@ -215,8 +215,6 @@ export interface ProviderNotifiedEvent {
   providerId: string;
   /** The provider's own id for the event; null for an event it finds by its Season slots, which has none (#2338). */
   externalId: string | null;
-  /** Whether the event is `IN_PROGRESS`; false for one still `SCHEDULED` past its start. */
-  inProgress: boolean;
 }
 
 /** The counts a release's ready checks read of one event besides its admin counts (#1823). */

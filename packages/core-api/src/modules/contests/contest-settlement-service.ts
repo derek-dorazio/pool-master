@@ -57,6 +57,7 @@ import type { ChampionshipService } from '../championship/service';
 import { readFinalStandings } from './final-standings';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { ContestLifecycle } from './contest-lifecycle';
+import { PermanentBackgroundJobError } from '../background-jobs/background-job-runner';
 
 type LifecycleLogger = Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'>;
 
@@ -150,6 +151,13 @@ interface ContestSettlementRun {
    * so it has nothing to freeze.
    */
   toSettle: readonly PlayedSlot[];
+  /**
+   * On a Re-settle (18.B), the covered slot a root admin corrects; null on a settlement. A contest
+   * whose weeks depend on earlier ones (survivor) settles every frozen week after it again too.
+   */
+  resettled: PlayedSlot | null;
+  /** The covered slots (as their standings are kept) already holding frozen standings. */
+  frozen: ReadonlySet<string>;
   /** Every covered slot is finished, so the contest itself settles. */
   allFinished: boolean;
   /** Whether any covered slot counts: one whose every slot was cancelled completes with no standings. */
@@ -173,6 +181,15 @@ function isPlayedSlot(slot: ContestCoveredSlot): slot is PlayedSlot {
 }
 
 type SlotSettlement = { slotsSettled: number; standingsUpserted: number; completed: boolean };
+
+/**
+ * A contest whose stored configuration cannot be scored is never settled under a guessed rule: the
+ * settlement fails for good, so its job is FAILED, red on Activity, and offers Retry once the
+ * configuration is fixed. The contest stays live meanwhile, with nothing frozen.
+ */
+function cannotSettle(contest: Contest, reason: string, cause?: unknown): PermanentBackgroundJobError {
+  return new PermanentBackgroundJobError(`Contest ${contest.id} cannot be settled: ${reason}`, cause === undefined ? undefined : { cause });
+}
 
 const NOTHING_SETTLED: SlotSettlement = { slotsSettled: 0, standingsUpserted: 0, completed: false };
 
@@ -274,7 +291,9 @@ export class ContestSettlementService {
     const reads = this.sharedReads(events);
     // The settled slots' standings are what their events' boards show, so every standings write
     // carries those boards' rebuild (#1973). Its dedupe key keeps one waiting per event.
-    const settledEventIds = [...new Set(toSettle.map((slot) => slot.sportEventId))];
+    // A Re-settle may freeze later weeks again too (survivor), so it can rebuild any counted slot's board.
+    const rebuilt = input.resettleSeasonSlotId === null ? toSettle : counted.filter(isPlayedSlot);
+    const settledEventIds = [...new Set(rebuilt.map((slot) => slot.sportEventId))];
     const rebuild = await this.deps.domainEvents.collectEach(
       settledEventIds.map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId })),
       (event) => event.sportEventId,
@@ -284,6 +303,8 @@ export class ContestSettlementService {
       reads,
       eventsById: new Map(events.map((event) => [event.id, event])),
       toSettle,
+      resettled: toSettle.find((slot) => slot.seasonSlotId === input.resettleSeasonSlotId) ?? null,
+      frozen,
       allFinished: finished.length === contest.coveredSlots.length,
       anyCounted: counted.length > 0,
       scoredEvent: events.find((event) => event.id === counted.find(isPlayedSlot)?.sportEventId) ?? null,
@@ -308,7 +329,7 @@ export class ContestSettlementService {
   private async settleByType(run: ContestSettlementRun, contestType: Exclude<ContestType, typeof ContestType.SQUARES>): Promise<SlotSettlement> {
     switch (contestType) {
       case ContestType.PICK_EM:
-        return (await this.settlePickEmWeeks(run)) ?? NOTHING_SETTLED;
+        return this.settlePickEmWeeks(run);
       case ContestType.SURVIVOR:
         return this.settleSurvivorWeeks(run);
       case ContestType.BRACKET:
@@ -326,14 +347,14 @@ export class ContestSettlementService {
    * covered slot finishes: before then nothing; with every slot cancelled, it completes with no
    * standings and no finishes (#743).
    */
-  private async settleWhenAllFinished(run: ContestSettlementRun, settle: () => Promise<SlotSettlement | null>): Promise<SlotSettlement> {
+  private async settleWhenAllFinished(run: ContestSettlementRun, settle: () => Promise<SlotSettlement>): Promise<SlotSettlement> {
     if (!run.allFinished) return NOTHING_SETTLED;
     if (!run.anyCounted) {
       const completed = await this.complete(run.contest, run.settleAt);
       this.logger.info({ contestId: run.contest.id, completed }, 'Completed a contest whose every covered slot was cancelled, with no standings');
       return { ...NOTHING_SETTLED, completed };
     }
-    return (await settle()) ?? NOTHING_SETTLED;
+    return settle();
   }
 
   /**
@@ -434,10 +455,10 @@ export class ContestSettlementService {
   /**
    * Settles a bracket contest (#721), which covers its one knockout event, once its last covered
    * slot finishes: each submitted entry's points and place, frozen on its one entry slot and as its
-   * contest standing, then the contest is COMPLETED. Answers null when a bracket whose scoring rule
-   * is not knockout round points is skipped and logged, as a field contest without a usable rule is.
+   * contest standing, then the contest is COMPLETED. A bracket whose scoring rule is not knockout
+   * round points is refused, as a field contest without a usable rule is (`cannotSettle`).
    */
-  private async settleBracketContest(run: ContestSettlementRun): Promise<SlotSettlement | null> {
+  private async settleBracketContest(run: ContestSettlementRun): Promise<SlotSettlement> {
     const { contest, reads, settleAt, scoredEvent: sportEvent } = run;
     // Its counted slots were completed by hand before any was played in its event: nothing to score.
     if (sportEvent === null) return { ...NOTHING_SETTLED, completed: await this.complete(contest, settleAt) };
@@ -447,7 +468,7 @@ export class ContestSettlementService {
     } catch (error) {
       if (!(error instanceof BracketScoringUnavailableError)) throw error;
       this.logger.error({ contestId: contest.id, sportEventId: sportEvent.id, reason: error.reason }, 'Skipped bracket contest settlement because it cannot be scored');
-      return null;
+      throw cannotSettle(contest, `its bracket scoring cannot be used (${error.reason})`, error);
     }
     const frozen = standings.entries.map((standing) => ({
       contestId: contest.id,
@@ -471,30 +492,30 @@ export class ContestSettlementService {
    * Settles a field contest (tiered, budget, random draw, Clutch Card), which covers one event
    * since 2026-11-24, once its last covered slot finishes: each submitted entry ranked by the one
    * function the live leaderboard ranks an event with (#1435), from the final scores, frozen on its
-   * one entry slot, then summed into its contest standing and the contest COMPLETED. Answers null
-   * when the contest's scoring rule is missing or unusable, which is skipped and logged.
+   * one entry slot, then summed into its contest standing and the contest COMPLETED. A contest whose
+   * scoring rule is missing or unusable is refused (`cannotSettle`).
    */
-  private async settleFieldContest(run: ContestSettlementRun): Promise<SlotSettlement | null> {
+  private async settleFieldContest(run: ContestSettlementRun): Promise<SlotSettlement> {
     const { contest, reads, settleAt, scoredEvent: sportEvent } = run;
     const configuration = await loadContestScoringConfiguration(this.deps, contest);
     const countingRule = resolveContestCountingRule(configuration);
     if (!countingRule) {
       this.logger.error({ contestId: contest.id, sportEventId: sportEvent?.id ?? null }, 'Skipped contest settlement because contest has no counting rule');
-      return null;
+      throw cannotSettle(contest, 'its rules have no counting rule');
     }
     const scoring = resolveContestScoringDefinition(configuration);
     if (!scoring.ok) {
       // Skip rather than guess a direction or settings. Settling with the wrong direction or
       // under rules the commissioner did not set pays the wrong entries, and a payout is hard
-      // to undo; a skipped settlement is logged at error and can be run again once the
-      // configuration carries a rule naming a known definition with valid settings. The
+      // to undo; a refused settlement is logged at error, fails its job, and is run again from
+      // Activity once the configuration carries a rule naming a known definition with valid settings. The
       // leaderboard read refuses the same cases with 400, because nothing is paid.
       this.logger.error({
         contestId: contest.id,
         sportEventId: sportEvent?.id ?? null,
         reason: scoring.reason,
       }, 'Skipped contest settlement because its participant scoring rule is missing, names an unknown scoring definition, or carries invalid settings');
-      return null;
+      throw cannotSettle(contest, `its participant scoring cannot be used (${scoring.reason})`);
     }
     let slotsSettled = 0;
     // Its slot's standings are frozen once; a retry after a failure part way keeps them.
@@ -544,10 +565,10 @@ export class ContestSettlementService {
    * and each submitted entry's points and place for it are frozen on that slot when it COMPLETES,
    * where place 1 is the week's winner. A week settles once: a result corrected after it changes
    * nothing. A cancelled week counts for nothing (#743). Once every week is finished, the season
-   * totals are summed and ranked into contest standings and the contest is COMPLETED. Answers null
-   * when the contest's rules are not pick'em rules, which is skipped and logged.
+   * totals are summed and ranked into contest standings and the contest is COMPLETED. A contest
+   * whose rules are not pick'em rules is refused (`cannotSettle`).
    */
-  private async settlePickEmWeeks(run: ContestSettlementRun): Promise<SlotSettlement | null> {
+  private async settlePickEmWeeks(run: ContestSettlementRun): Promise<SlotSettlement> {
     const { contest, reads, settleAt } = run;
     let scoring: PickEmScoring;
     try {
@@ -555,7 +576,7 @@ export class ContestSettlementService {
     } catch (error) {
       if (!(error instanceof PickEmRulesMissingError)) throw error;
       this.logger.error({ contestId: contest.id }, 'Skipped pick\'em settlement because the contest carries no pick\'em rules');
-      return null;
+      throw cannotSettle(contest, 'it carries no pick\'em rules', error);
     }
     for (const slot of run.toSettle) {
       const week = await loadPickEmWeekStandings(reads, contest, slot, eventOf(run, slot), scoring);
@@ -598,6 +619,14 @@ export class ContestSettlementService {
     const toSettle = new Set(run.toSettle.map((slot) => slot.contestSeasonSlotId));
     if (toSettle.size === 0 && !run.allFinished) return NOTHING_SETTLED;
     const season = await loadSurvivorSeason(reads, contest, settleAt, lives);
+    // A week's outcome depends on the weeks before it: a corrected week can put an entry out (or
+    // back in) for every later week, so a Re-settle freezes each later frozen week again too.
+    const corrected = run.resettled === null ? -1 : season.weeks.findIndex((week) => week.contestSeasonSlotId === run.resettled?.contestSeasonSlotId);
+    if (corrected >= 0) {
+      for (const week of season.weeks.slice(corrected + 1)) {
+        if (run.frozen.has(week.contestSeasonSlotId)) toSettle.add(week.contestSeasonSlotId);
+      }
+    }
     let slotsSettled = 0;
     for (const [index, week] of season.weeks.entries()) {
       if (!toSettle.has(week.contestSeasonSlotId)) continue;

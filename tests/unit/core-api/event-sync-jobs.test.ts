@@ -78,7 +78,8 @@ function setup(options: {
     findById: jest.fn().mockResolvedValue(options.event === undefined ? linkedEvent() : options.event),
     findFeedScope: async () => options.feedScope ?? null,
   });
-  const ledger = new ProviderSyncRunLedger(runs);
+  const checkRunOutcome = jest.fn(async (_run: unknown, _status: ProviderSyncRunStatus) => undefined);
+  const ledger = new ProviderSyncRunLedger(runs, undefined, { checkRunOutcome, checkEvent: async () => undefined });
   const defaults = INGESTION_SCHEDULE_SETTINGS.defaults({});
   const eventSyncJobs = new EventSyncJobs({
     sportEvents,
@@ -111,7 +112,7 @@ function setup(options: {
     logger: fakeLogger(),
   });
   queue.wakes(runner);
-  return { runs, runEventSync, eventSyncJobs, ingestion, queue, runner };
+  return { runs, runEventSync, eventSyncJobs, ingestion, queue, runner, checkRunOutcome };
 }
 
 /** A run of the event a Sync now submitted and its job has not run yet, or an earlier try left. */
@@ -164,17 +165,18 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     expect(runs.jobs.rows.map((job) => job.status)).toEqual([BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.SUCCEEDED]);
   });
 
-  it('marks its run rate limited and queues the job again without counting the try, and the next try leaves the run as it is', async () => {
+  it('puts its run back to SUBMITTED with no failed-sync finding when the provider turns it away, queues the job again without counting the try, and the next try runs that run to completion', async () => {
     // Already due again, so the one drain runs the deferred try too.
     const refusal = new ProviderRateLimitedError('balldontlie', new Date(Date.now() - 1_000), 'its circuit is open');
     const runEventSync = jest.fn().mockRejectedValueOnce(refusal).mockResolvedValue([COMPLETED_FEED]);
-    const { runs, ingestion, runner } = setup({ runEventSync });
+    const { runs, ingestion, runner, checkRunOutcome } = setup({ runEventSync });
 
     await ingestion.syncSportEvent(EVENT_ID, [ProviderSyncKind.SCORES], 'admin-1', 'a@x.test');
     await runner.drain();
 
-    expect(runEventSync).toHaveBeenCalledTimes(1);
-    expect(runs.rows.map((run) => run.status)).toEqual([ProviderSyncRunStatus.FAILED]);
+    expect(runEventSync).toHaveBeenCalledTimes(2);
+    expect(runs.rows.map((run) => run.status)).toEqual([ProviderSyncRunStatus.COMPLETED]);
+    expect(checkRunOutcome.mock.calls.map(([, status]) => status)).toEqual([ProviderSyncRunStatus.COMPLETED]);
     expect(runs.jobs.rows).toEqual([expect.objectContaining({ status: BackgroundJobStatus.SUCCEEDED, attempts: 1 })]);
   });
 
@@ -305,6 +307,21 @@ describe('the tick\'s and a webhook\'s event sync jobs (#2009)', () => {
     await eventSyncJobs.run(ProviderSyncKind.FIELD, { sportEventId: EVENT_ID }, { ...firstTry, trigger: JobTrigger.SCHEDULE });
 
     expect(runEventSync).toHaveBeenCalledTimes(1);
+  });
+
+  it('runs on its next try the run a try the provider turned away left SUBMITTED, recording no second run and no failed-sync finding', async () => {
+    const refusal = new ProviderRateLimitedError('balldontlie', new Date(Date.now() + 60_000), 'still 429 after every retry');
+    const runEventSync = jest.fn().mockRejectedValueOnce(refusal).mockResolvedValue([COMPLETED_FEED]);
+    const { runs, eventSyncJobs, checkRunOutcome } = setup({ runEventSync });
+    const job = { jobId: 'job-10', attempt: 1, trigger: JobTrigger.SCHEDULE };
+
+    await expect(eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID }, job)).rejects.toBe(refusal);
+    expect(runs.rows).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.SUBMITTED, startedAt: null, backgroundJobId: 'job-10' })]);
+
+    await eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: EVENT_ID }, job);
+
+    expect(runs.rows).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.COMPLETED, backgroundJobId: 'job-10' })]);
+    expect(checkRunOutcome.mock.calls.map(([, status]) => status)).toEqual([ProviderSyncRunStatus.COMPLETED]);
   });
 
   it('on a retry, marks the run an earlier try of the job left IN_PROGRESS FAILED as interrupted, then records and runs a new one', async () => {

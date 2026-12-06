@@ -240,6 +240,7 @@ export class SportLeagueService {
     updates: Pick<SportLeagueUpdate, 'name' | 'isActive' | 'syncProviderLeagueId' | 'autoReleaseDaysBeforeStart' | 'platformTierProfileId' | 'platformPricingProfileId' | 'platformScoringProfileId' | 'platformRatingProfileId' | 'playerPlatformTierProfileId'>
   ): Promise<SportLeagueSummary> {
     const sportLeague = await this.requireSportLeague(sportLeagueId);
+    this.assertActiveLeagueSynced(sportLeague, updates);
     await this.assertEventSyncFits(sportLeague, updates);
     const switchedAwayFrom = await this.assertSwitchReady(sportLeague, updates);
     await this.assertProfilesFit(sportLeagueId, updates);
@@ -337,6 +338,28 @@ export class SportLeagueService {
       `${sportLeague.name} has ranked pick'em contests not yet final that provider league ${providerLeagueId}'s poll cannot cover: ${stranded.map((contest) => `${contest.name} (top ${contest.rankedTopN})`).join(', ')}; let them finish, or clear the top N of any still set up, before switching its provider.`,
       'PROVIDER_SWITCH_NOT_READY',
       409,
+    );
+  }
+
+  /**
+   * Every active league is provider-synced; a league with no feed stays off (#2624). A save that
+   * turns a league on needs its feed, chosen already or in the same save, and a save that turns
+   * an active league's sync off must turn the league off with it. A save that touches neither
+   * is left alone.
+   */
+  private assertActiveLeagueSynced(
+    sportLeague: SportLeague,
+    updates: Pick<SportLeagueUpdate, 'isActive' | 'syncProviderLeagueId'>,
+  ): void {
+    const active = updates.isActive ?? sportLeague.isActive;
+    const synced = updates.syncProviderLeagueId === undefined ? sportLeague.selectedProviderMapping !== null : updates.syncProviderLeagueId !== null;
+    const touched = updates.isActive === true || updates.syncProviderLeagueId === null;
+    if (!touched || !active || synced) return;
+    this.deps.logger?.warn({ sportLeagueId: sportLeague.id, updates: { isActive: updates.isActive, syncProviderLeagueId: updates.syncProviderLeagueId } }, 'Refused leaving an active sport league with no feed');
+    throw new SportCatalogError(
+      `${sportLeague.name} would be active with no feed. Choose its provider league to turn it on, or turn it off to stop its sync.`,
+      'SPORT_LEAGUE_NOT_SYNCED',
+      422,
     );
   }
 
