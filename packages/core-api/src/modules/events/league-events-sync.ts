@@ -175,7 +175,7 @@ export class LeagueEventsSync {
       trigger: context.trigger,
       sportLeagueId: sportLeague.id,
       sportEventId: null,
-    }, context, progressOutcome([], seasons.length));
+    }, { jobId: context.jobId, startedAt: this.now() }, progressOutcome([], seasons.length));
 
     const synced: SeasonSync[] = [];
     try {
@@ -197,7 +197,6 @@ export class LeagueEventsSync {
         if (index > 0 && !await context.renewLease()) throw new Error(`Another try took over ${sportLeague.name}'s events sync`);
         const seasonRatingWeek = ratingWeek?.sportLeagueSeasonId === season.id ? ratingWeek : undefined;
         synced.push(await this.syncSeason(sportLeague.id, { providerId, sportLeagueProviderMappingId: selected.id }, season, season.id === sportLeague.currentSeasonId ? teams : [], seasonRatingWeek));
-        // poolmaster-allow-query-in-loop: the run's progress after each Season
         await this.options.runLedger.recordProgress(run, progressOutcome(synced, seasons.length));
       }
       // A week of a Season the run reads no slate of (the previous one): that week's games alone.

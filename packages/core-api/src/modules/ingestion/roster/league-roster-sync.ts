@@ -107,7 +107,7 @@ export class LeagueRosterSync {
       trigger: context.trigger,
       sportLeagueId: sportLeague.id,
       sportEventId: null,
-    }, context);
+    }, { jobId: context.jobId, startedAt: this.now() });
 
     // Nothing works out a Season from the clock: with no current Season the provider has an id for, nothing is read.
     if (current === undefined || current.providerSeasonId === null) {

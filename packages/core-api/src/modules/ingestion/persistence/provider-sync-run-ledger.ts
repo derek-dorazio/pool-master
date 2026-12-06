@@ -75,10 +75,11 @@ export class ProviderSyncRunLedger {
   /**
    * Starts a job's run of one kind, IN_PROGRESS: the run an earlier try of the job left SUBMITTED
    * when the provider turned it away, or a new one. A deferred try does not count as an attempt,
-   * so the job's runs are read on every try.
+   * so the job's runs are read on every try. `startedAt` is the sync's own clock where it keeps one
+   * (a sync that resolves what it did not see again since it started, #2537).
    */
-  async startRunOfJob(start: JobRunStart, job: { jobId: string }, progress: ProviderSyncRunOutcome = NO_OUTCOME): Promise<StartedRun> {
-    const startedAt = this.now();
+  async startRunOfJob(start: JobRunStart, job: { jobId: string; startedAt?: Date }, progress: ProviderSyncRunOutcome = NO_OUTCOME): Promise<StartedRun> {
+    const startedAt = job.startedAt ?? this.now();
     const deferred = await this.submittedRunOfJob(job.jobId, start.kind);
     if (deferred !== undefined) {
       await this.syncRuns.update(deferred.id, { status: ProviderSyncRunStatus.IN_PROGRESS, startedAt, completedAt: null, ...progress });
