@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router';
-import { ContestEntryStatus, ContestStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
 import type { ContestEntryDto, ContestEntryPlaceDto } from '@/lib/api';
 import { buildContest, buildContestEntry, buildContestSportEvent } from './test/contest-admin-fixtures';
@@ -137,6 +137,14 @@ describe('CurrentContestList', () => {
 
     expect(screen.getByTestId('list-live-status')).toHaveTextContent('Live·you\'re 3rd of 14');
     expect(row('live').queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('offers Make week 2 picks beside the place on a live weekly contest whose week 2 takes picks, to the entry\'s pick screen', () => {
+    const survivor = { ...live, contestType: ContestType.SURVIVOR, coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 2 })), openPickSlotId: 'contest-slot-event-1' };
+    drawList({ contests: [survivor], myEntries: { bestPlaceByContestId, entriesByContestId: new Map([[live.id, [entry(live.id, 'live-1', ContestEntryStatus.DRAFT)]]]), state: 'ready' } });
+
+    expect(row('live').getByRole('link', { name: 'Make week 2 picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/live/entries/live-1');
+    expect(screen.getByTestId('list-live-status')).toHaveTextContent('Live·you\'re 3rd of 14');
   });
 
   it('shows how many entries a live contest has when the viewer is not in it', () => {

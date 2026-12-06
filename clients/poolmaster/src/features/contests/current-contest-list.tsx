@@ -112,9 +112,11 @@ function renderActions(step: ContestNextStep, contest: ContestDto, leagueCode: s
           ) : null}
         </>
       );
+    case 'standing':
+      // A live contest picked week by week still asks for the week taking picks now (#2641).
+      return step.picks ? <LinkButton data-testid={`${testId}-week-picks`} size="sm" to={step.picks.to}>{step.picks.label}</LinkButton> : undefined;
     case 'none':
     case 'note':
-    case 'standing':
       return undefined;
   }
 }

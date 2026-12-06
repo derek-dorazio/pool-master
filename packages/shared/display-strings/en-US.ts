@@ -4075,6 +4075,7 @@ export const enUS = {
       myEntryChecking: 'Checking your entry...',
       myEntryEditPicks: 'Edit picks',
       myEntryFinishPicks: 'Finish your picks',
+      myEntryMakeWeekPicks: 'Make week {{week}} picks',
       myEntryCreateTeam: 'Create your team to enter.',
       pickEmBoardRight: 'Right',
       pickEmBoardOf: '{{n}} of {{total}}',

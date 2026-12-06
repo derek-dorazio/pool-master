@@ -20481,6 +20481,10 @@ export type ContestDto = {
      * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.
      */
     currentSlotId: string | null;
+    /**
+     * For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer "Make week N picks" or "Edit picks" for it beside the standing.
+     */
+    openPickSlotId?: string | null;
     sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS' | null;
     /**
      * The URL segment of the contest's sport, read through its events' sport league: what a link to its sport's How to Play names it by. Null or absent as `sport` is.
@@ -21627,6 +21631,10 @@ export type ContestResponse = {
          * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.
          */
         currentSlotId: string | null;
+        /**
+         * For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer "Make week N picks" or "Edit picks" for it beside the standing.
+         */
+        openPickSlotId?: string | null;
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS' | null;
         /**
          * The URL segment of the contest's sport, read through its events' sport league: what a link to its sport's How to Play names it by. Null or absent as `sport` is.
@@ -21832,6 +21840,10 @@ export type ContestListResponse = {
          * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.
          */
         currentSlotId: string | null;
+        /**
+         * For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer "Make week N picks" or "Edit picks" for it beside the standing.
+         */
+        openPickSlotId?: string | null;
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS' | null;
         /**
          * The URL segment of the contest's sport, read through its events' sport league: what a link to its sport's How to Play names it by. Null or absent as `sport` is.

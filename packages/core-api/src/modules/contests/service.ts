@@ -572,6 +572,46 @@ export class ContestService {
   }
 
   /**
+   * For each live contest picked slot by slot (pick'em, survivor), the covered slot taking picks
+   * now (#2641), by contest id, as `contestSeasonSlotId`: its first covered slot whose own pick
+   * window (`slotPickWindow`, the rule the one-contest read's `isOpen` uses) is open. Other
+   * contests, and one with no slot open, are left out. One read of cutoffs and one of games for
+   * every such contest, however many are listed.
+   */
+  async findOpenPickSlots(contests: readonly Contest[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Map<string, string>> {
+    const weekly = contests.filter((contest) => contest.status === ContestStatus.ACTIVE && picksSlotBySlot(contest));
+    if (weekly.length === 0) return new Map();
+    const now = this.now();
+    const eventIds = [...new Set(weekly.flatMap((contest) => contest.sportEventIds))];
+    const [cutoffs, matches] = await Promise.all([
+      this.findCutoffs(weekly),
+      eventIds.length === 0 ? Promise.resolve([]) : this.deps.matches.findBySportEvents(eventIds),
+    ]);
+    const matchesByEvent = new Map<string, typeof matches>();
+    for (const match of matches) matchesByEvent.set(match.sportEventId, [...(matchesByEvent.get(match.sportEventId) ?? []), match]);
+    return new Map(weekly.flatMap((contest) => {
+      const cutoff = cutoffs.get(contest.id) ?? contestCutoff(undefined, contest);
+      const windows = new Map(contest.coveredSlots.map((slot) => {
+        const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
+        const ofEvent = sportEvent === undefined ? [] : matchesByEvent.get(sportEvent.id) ?? [];
+        return [slot.contestSeasonSlotId, slotPickWindow(contest, cutoff, slot, sportEvent, ofEvent, now, PickWindowScope.SLOT)] as const;
+      }));
+      const open = this.openPickSlotOf(contest, windows);
+      return open === null ? [] : [[contest.id, open] as const];
+    }));
+  }
+
+  /**
+   * The covered slot taking picks now in a live contest picked slot by slot (#2641), the one rule
+   * the list and the one-contest read share: its first covered slot whose window (`pickWindows`, by
+   * `contestSeasonSlotId`) is open. Null for any other contest, and while no slot is open.
+   */
+  openPickSlotOf(contest: Contest, pickWindows: ReadonlyMap<string, Pick<SlotPickWindow, 'isOpen'>>): string | null {
+    if (contest.status !== ContestStatus.ACTIVE || !picksSlotBySlot(contest)) return null;
+    return contest.coveredSlots.find((slot) => pickWindows.get(slot.contestSeasonSlotId)?.isOpen === true)?.contestSeasonSlotId ?? null;
+  }
+
+  /**
    * Each live contest's progress (#1782, #2515), by contest id, for a list: over each contest's
    * covered slots, with one read of games for the one-slot prediction contests among them,
    * however many there are.

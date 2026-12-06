@@ -46822,6 +46822,14 @@
             ],
             "format": "uuid"
           },
+          "openPickSlotId": {
+            "description": "For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer \"Make week N picks\" or \"Edit picks\" for it beside the standing.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
           "sport": {
             "type": [
               "string",
@@ -49324,6 +49332,14 @@
                 ],
                 "format": "uuid"
               },
+              "openPickSlotId": {
+                "description": "For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer \"Make week N picks\" or \"Edit picks\" for it beside the standing.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
               "sport": {
                 "type": [
                   "string",
@@ -49784,6 +49800,14 @@
                 },
                 "currentSlotId": {
                   "description": "The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "openPickSlotId": {
+                  "description": "For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer \"Make week N picks\" or \"Edit picks\" for it beside the standing.",
                   "type": [
                     "string",
                     "null"

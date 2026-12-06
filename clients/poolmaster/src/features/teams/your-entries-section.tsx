@@ -4,6 +4,7 @@ import { enumLabel, displayString } from '@poolmaster/shared/display-strings';
 import type { ContestDto, ContestEntryDto, ContestEntryPlaceDto } from '@/lib/api';
 import { entryCurrentSlotStatus } from '@/features/contests/contest-events';
 import { areContestEntriesOpen } from '@/features/contests/contest-status';
+import { describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
 import { orderCurrentContests } from '@/features/contests/current-contests';
 import { useMyContestEntries } from '@/features/contests/use-contest-entries';
 import { listedContestStartsAt } from '@/features/contests/use-contest-schedule';
@@ -89,12 +90,16 @@ function EntryRows({
         } else {
           facts = enumLabel('ContestEntryStatus', status);
         }
+        // A live contest picked week by week still asks this entry for the week taking picks now (#2641).
+        const weekPicks = contest.status === ContestStatus.ACTIVE ? describeOpenSlotPicks(leagueCode, contest, [entry]) : null;
         return (
           <SectionRow
             actions={isOpen ? (
               <LinkButton data-testid={`${testId}-edit-picks`} size="sm" to={buildLeagueContestEntryPath(leagueCode, contest.id, entry.id)}>
                 {status === ContestEntryStatus.SUBMITTED ? displayString('page.teams.yourEntriesEditPicks') : displayString('page.teams.yourEntriesFinishYourPicks')}
               </LinkButton>
+            ) : weekPicks ? (
+              <LinkButton data-testid={`${testId}-week-picks`} size="sm" to={weekPicks.to}>{weekPicks.label}</LinkButton>
             ) : undefined}
             facts={<span data-testid={`${testId}-status`}>{facts}</span>}
             key={entry.id}

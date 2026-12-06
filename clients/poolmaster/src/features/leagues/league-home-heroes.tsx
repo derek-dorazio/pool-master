@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { ContestStatus, ContestType, formatContestTypeName } from '@poolmaster/shared/domain';
 import type { ContestDto } from '@/lib/api';
-import { describeContestNextStep } from '@/features/contests/my-contest-entry';
+import { describeContestNextStep, describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
 import { StartEntryButton } from '@/features/contests/start-entry-button';
 import type { MyContestEntries } from '@/features/contests/use-contest-entries';
 import { useBracketLeaderboardQuery, useContestLeaderboardQuery } from '@/features/contests/use-contest-leaderboard';
@@ -126,12 +126,18 @@ function LiveHero({
   const isIn = Boolean(myEntries.entriesByContestId.get(contest.id)?.length) || bestPlace !== undefined;
   const entered = formatNumber(contest.entryCount ?? 0, locale);
 
+  // A contest picked week by week still asks for the week taking picks now (#2641).
+  const weekPicks = myEntries.state === 'ready' ? describeOpenSlotPicks(leagueCode, contest, myEntries.entriesByContestId.get(contest.id)) : null;
+
   return (
     <HeroTile
       actions={(
-        <LinkButton data-testid={`${testId}-leaderboard`} size="sm" to={buildLeagueContestPath(leagueCode, contest.id)}>
-          {isIn ? displayString('page.leagues.homeHeroesLeaderboard') : displayString('page.leagues.homeHeroesWatch')}
-        </LinkButton>
+        <>
+          {weekPicks ? <LinkButton data-testid={`${testId}-week-picks`} size="sm" to={weekPicks.to}>{weekPicks.label}</LinkButton> : null}
+          <LinkButton data-testid={`${testId}-leaderboard`} size="sm" to={buildLeagueContestPath(leagueCode, contest.id)} variant={weekPicks ? 'inverse' : undefined}>
+            {isIn ? displayString('page.leagues.homeHeroesLeaderboard') : displayString('page.leagues.homeHeroesWatch')}
+          </LinkButton>
+        </>
       )}
       edge="live"
       eyebrow={(

@@ -439,6 +439,23 @@ describe('League Home', () => {
     expect(hero.getByRole('link', { name: 'Leaderboard' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/live-1');
   });
 
+  it('offers Make week 3 picks on a live weekly contest\'s hero while week 3 takes picks and the team\'s entry has none on it', async () => {
+    const live = contest('live-1', 'NFL Survivor', 'ACTIVE', 'event-live-1', 7);
+    const survivor = { ...live, contestType: 'SURVIVOR', coveredSlots: live.coveredSlots.map((slot) => ({ ...slot, weekNumber: 3 })), openPickSlotId: 'contest-slot-event-live-1' };
+    primeMocks({
+      contests: [survivor],
+      entriesByContest: { 'live-1': [{ ...entry('live-1', 'team-1', 'DRAFT'), id: 'entry-team-1' }] },
+      places: [{ entryId: 'entry-team-1', position: 7, displayPosition: '7' }],
+    });
+    getContestLeaderboardMock.mockResolvedValue(apiSuccess(liveLeaderboard('live-1', [standing(7, 'team-1', 'Casey Crushers', -5)])));
+
+    renderLeagueHome();
+
+    const hero = within(await screen.findByTestId('league-home-hero-live-1'));
+    expect(await hero.findByRole('link', { name: 'Make week 3 picks' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/live-1/entries/entry-team-1');
+    expect(hero.getByRole('link', { name: 'Leaderboard' })).toBeInTheDocument();
+  });
+
   it('draws a live contest the team is not in with the top three and Watch, no place and no row of its own', async () => {
     primeMocks({ contests: [contest('live-1', 'Masters Pick 6', 'ACTIVE')] });
     getContestLeaderboardMock.mockResolvedValue(apiSuccess(liveLeaderboard('live-1', [standing(1, 'team-a', 'Bogey Men', -14)])));
