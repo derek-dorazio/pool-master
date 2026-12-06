@@ -314,7 +314,7 @@ describe('EntryReminders.queueDue', () => {
 
     expect(remindedUserIds()).toEqual([drafting.user.id]);
     expect(outbox.rows[0]?.subject).toContain('Week 7 picks are open');
-    expect(abouts()).toEqual([{ kind: EmailSubjectKind.CONTEST_SLOT_OPENED, contestId: contest.id, contestSeasonSlotId: expectDefined(world.entrySlotIdsOfContest(contest.id).at(1)) }]);
+    expect(abouts()).toEqual([{ kind: EmailSubjectKind.CONTEST_SLOT, contestId: contest.id, contestSeasonSlotId: expectDefined(world.entrySlotIdsOfContest(contest.id).at(1)) }]);
   });
 
   it('sends no opened notice for a week whose first reminder is already due, which tells of it instead', async () => {

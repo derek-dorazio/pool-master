@@ -180,4 +180,25 @@ describe('NFL game periods (#2476)', () => {
   it('gives no quarter of a game in play, since the document names no period in play to say which are over', () => {
     expect(toGameScoreUpdates([live])[0]).not.toHaveProperty('periodScores');
   });
+
+  describe('as the live feed sends them: a side that scored nothing in a period is null, not 0', () => {
+    const [superBowlLx, overtimeWithNull] = gamesIn('games-2025-recorded-null-periods.json');
+
+    it('reads a final game\'s null quarter as 0, so Super Bowl LX keeps New England\'s three scoreless quarters', () => {
+      expect(periodsOf(superBowlLx)).toEqual([
+        { kind: 'REGULAR', periodNumber: 1, home: 0, away: 3 },
+        { kind: 'REGULAR', periodNumber: 2, home: 0, away: 6 },
+        { kind: 'REGULAR', periodNumber: 3, home: 0, away: 3 },
+        { kind: 'REGULAR', periodNumber: 4, home: 13, away: 17 },
+      ]);
+    });
+
+    it('reads a final game\'s null overtime side as 0 where the other side scored in it, so the periods add up to the final score', () => {
+      const periods = periodsOf(overtimeWithNull) ?? [];
+      expect(periods.at(-1)).toEqual({ kind: 'OVERTIME', periodNumber: 1, home: 3, away: 0 });
+      const [update] = toGameScoreUpdates([overtimeWithNull]);
+      expect(periods.reduce((sum, period) => sum + period.home, 0)).toBe(update.homeScore);
+      expect(periods.reduce((sum, period) => sum + period.away, 0)).toBe(update.awayScore);
+    });
+  });
 });
