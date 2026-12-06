@@ -952,15 +952,37 @@ export class PredictionService {
 
   /** The owner may change picks while the contest takes them, and after the first kickoff only in a submitted week. */
   private assertCanChange(context: WeekContext, actorUserId: string | undefined): void {
-    this.assertOwner(context, actorUserId);
-    this.assertContestTakesPicks(context);
-    this.assertNotEliminated(context, null);
+    if (!actorUserId) throw selectionErrors.authSessionRequired();
+    const refusal = this.weekChangeRefusal(context);
+    if (refusal !== null) throw refusal;
+  }
+
+  /**
+   * Why the caller's entry cannot change this week's picks, or null when it can (#2633): the one
+   * rule the writes throw and the week view answers as `canEdit`. Only the entry's owner changes
+   * it, only while the contest takes picks, never once a survivor entry is out, and after the
+   * week's first kickoff only in a week submitted in time.
+   */
+  private weekChangeRefusal(context: WeekContext): SelectionError | null {
+    const { contest } = context;
+    if (!context.ownEntry) return selectionErrors.entryAccessDenied();
+    if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) {
+      return selectionErrors.weekLocked(contest.id, contest.status);
+    }
+    const eliminated = this.eliminationRefusal(context, null);
+    if (eliminated !== null) return eliminated;
     if (
       hasSportEventStarted(context.window, context.now)
       && contestEntrySlotStatus(context.entry, context.entrySlotId) !== ContestEntryStatus.SUBMITTED
     ) {
-      throw selectionErrors.weekNotSubmittedInTime(context.entry.id, context.sportEvent.id);
+      return selectionErrors.weekNotSubmittedInTime(context.entry.id, context.sportEvent.id);
     }
+    return null;
+  }
+
+  private assertNotEliminated(context: WeekContext, gameId: string | null): void {
+    const refusal = this.eliminationRefusal(context, gameId);
+    if (refusal !== null) throw refusal;
   }
 
   /**
@@ -968,12 +990,12 @@ export class PredictionService {
    * before the event, and in a playoff (#785) no covered slot after the one that put it out.
    * `gameId` is the game being picked, read in its slot's week; null checks the event's first.
    */
-  private assertNotEliminated(context: WeekContext, gameId: string | null): void {
+  private eliminationRefusal(context: WeekContext, gameId: string | null): SelectionError | null {
     const season = context.season;
-    if (season === null || season.eliminatedInWeek === null) return;
+    if (season === null || season.eliminatedInWeek === null) return null;
     const slotId = gameId === null ? undefined : season.slotOfGame.get(gameId);
     const weekNumber = slotId === undefined ? season.firstWeekNumber : season.weekNumberOfSlot.get(slotId) ?? season.firstWeekNumber;
-    if (season.eliminatedInWeek < weekNumber) throw selectionErrors.entryEliminated(context.entry.id, season.eliminatedInWeek);
+    return season.eliminatedInWeek < weekNumber ? selectionErrors.entryEliminated(context.entry.id, season.eliminatedInWeek) : null;
   }
 
   private assertGameOpen(context: WeekContext, game: SportEventRoundMatch): void {
@@ -1153,18 +1175,14 @@ export class PredictionService {
   }
 
   /**
-   * Whether the caller's own entry can still change its picks for the week (#2633): a submitted
-   * week takes changes on every game that hasn't kicked off, a week still in draft at its first
-   * kickoff missed it and is locked, a survivor week's pick is the week's once its game kicks
-   * off, and a survivor entry that is out changes nothing. The web reads this, never works it out.
+   * Whether the caller's own entry can still change its picks for the week (#2633): the writes'
+   * own rule (`weekChangeRefusal`) allows it, some game is still open, and a survivor week's
+   * pick is not already the week's because its game kicked off. The web reads this, never works it out.
    */
-  private canEditWeek(context: WeekContext, status: ContestEntryStatus, games: readonly GamePickGame[]): boolean {
-    const { contest, ownEntry } = context;
-    if (!ownEntry || (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE)) return false;
-    if (context.season !== null && this.eliminatedInWeekShown(context.season) !== null) return false;
+  private canEditWeek(context: WeekContext, games: readonly GamePickGame[]): boolean {
+    if (this.weekChangeRefusal(context) !== null) return false;
     if (!games.some((game) => !game.locked)) return false;
-    if (context.season !== null && games.some((game) => game.locked && game.pick !== null)) return false;
-    return status === ContestEntryStatus.SUBMITTED || !games.some((game) => game.locked);
+    return context.season === null || !games.some((game) => game.locked && game.pick !== null);
   }
 
   private async buildView(context: WeekContext): Promise<GamePicksView> {
@@ -1198,7 +1216,7 @@ export class PredictionService {
       && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)
       && !hasSportEventStarted(window, now)
       && this.findWeekIssues(context, context.predictions, contestEntrySlotTiebreaker(entry, context.entrySlotId)).length === 0;
-    const canEdit = this.canEditWeek(context, status, viewGames);
+    const canEdit = this.canEditWeek(context, viewGames);
 
     return {
       contestId: contest.id,

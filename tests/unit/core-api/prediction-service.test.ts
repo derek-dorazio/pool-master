@@ -710,6 +710,34 @@ describe('PredictionService — whether the week can still change (#2633)', () =
 
     expect((await context.service.getGamePicks(context.input)).canEdit).toBe(true);
   });
+
+  it('answers canEdit exactly when the write would take a change on a game still to start, in every state of the week', async () => {
+    type Context = ReturnType<typeof setup>;
+    const saveWeek = (context: Context) => context.service.saveGamePicks({
+      ...context.input,
+      picks: [context.pick(context.games.thursday, 3), context.pick(context.games.sunday, 2), context.pick(context.games.monday, 1)],
+    });
+    const kickOff = (context: Context) => { context.setNow(at(2)); context.setContestStatus(ContestStatus.ACTIVE); };
+    const states: [string, (context: Context) => Promise<unknown>, boolean, boolean][] = [
+      ['a draft week before its first kickoff', saveWeek, false, true],
+      ['another team\'s entry', saveWeek, true, false],
+      ['a draft week after its first kickoff', async (context) => { await saveWeek(context); kickOff(context); }, false, false],
+      ['a submitted week after its first kickoff', async (context) => { await submitFullWeek(context); kickOff(context); }, false, true],
+      ['a final contest', async (context) => { await saveWeek(context); context.setContestStatus(ContestStatus.COMPLETED); }, false, false],
+    ];
+    for (const [label, arrange, asOtherTeam, expected] of states) {
+      const context = setup();
+      await arrange(context);
+      const input = asOtherTeam ? { ...context.input, actorUserId: context.bob.id } : context.input;
+
+      const { canEdit } = await context.service.getGamePicks(input);
+      const write = context.service.saveGamePicks({ ...input, picks: [context.pick(context.games.sunday, 2, 'away')] });
+
+      expect([label, canEdit]).toEqual([label, expected]);
+      if (canEdit) await expect(write).resolves.not.toThrow();
+      else await expect(write).rejects.toBeDefined();
+    }
+  });
 });
 
 describe('PredictionService — after the week\'s first kickoff', () => {
