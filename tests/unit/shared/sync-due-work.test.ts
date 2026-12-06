@@ -1,5 +1,6 @@
 import {
   fieldWindowEventIds,
+  isQuietFor,
   isQuietWarningDue,
   isSyncDue,
   MatchStatus,
@@ -117,5 +118,26 @@ describe('isQuietWarningDue', () => {
   it('never warns about an event notified within its window, or with no quiet window', () => {
     expect(quiet(minutes(60), minutes(2))).toBe(false);
     expect(quiet(minutes(60), null, 0)).toBe(false);
+  });
+});
+
+describe('isQuietFor', () => {
+  const quietFor = (sinceMs: number, lastHeardMs: number | null, quietAfterMs = minutes(20)) => isQuietFor({
+    playUnderwaySince: at(-sinceMs),
+    lastHeardAt: lastHeardMs === null ? null : at(-lastHeardMs),
+    quietAfterMs,
+    now: NOW,
+  });
+
+  it('holds on every tick once the window has passed since the provider was last heard from, so a skipped tick never pushes a finding to the next window', () => {
+    expect(quietFor(minutes(60), minutes(20))).toBe(true);
+    expect(quietFor(minutes(60), minutes(21))).toBe(true);
+    expect(quietFor(minutes(60), minutes(39))).toBe(true);
+  });
+
+  it('does not hold within the window, from play starting or the last notification, or with no window', () => {
+    expect(quietFor(minutes(5), null)).toBe(false);
+    expect(quietFor(minutes(60), minutes(19))).toBe(false);
+    expect(quietFor(minutes(60), null, 0)).toBe(false);
   });
 });

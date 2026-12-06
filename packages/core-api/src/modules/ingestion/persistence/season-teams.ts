@@ -22,16 +22,20 @@ export interface SeasonTeamOfFeed {
   participant: ProviderParticipant;
 }
 
-/** What the write did, and the codes it could not place. */
+/**
+ * What the write did, the codes it could not place, and the codes it did place: a code placed now
+ * is mapped, so an open CONFERENCE_UNMAPPED or DIVISION_UNMAPPED finding about it is settled.
+ */
 export interface SeasonTeamWrite {
   created: number;
   findings: Array<Omit<ProviderSyncFindingRaise, 'providerId'>>;
+  placedCodes: { conference: string[]; division: string[] };
 }
 
 type Finding = SeasonTeamWrite['findings'][number];
 type Placement = { conferenceId: string | null; divisionId: string | null };
 
-const NOTHING: SeasonTeamWrite = { created: 0, findings: [] };
+const NOTHING: SeasonTeamWrite = { created: 0, findings: [], placedCodes: { conference: [], division: [] } };
 
 /**
  * Writes the Season rows of the teams that have none, in a fixed number of statements whatever the
@@ -70,10 +74,10 @@ export async function writeSeasonTeams(
     },
   });
 
-  const { wanted, findings } = conferences.length === 0
-    ? { wanted: new Map(teams.map(({ participantId }) => [participantId, { conferenceId: null, divisionId: null }] as const)), findings: [] }
+  const { wanted, findings, placedCodes } = conferences.length === 0
+    ? { wanted: new Map(teams.map(({ participantId }) => [participantId, { conferenceId: null, divisionId: null }] as const)), findings: [], placedCodes: NOTHING.placedCodes }
     : placeByCodes(sportLeagueId, conferences, teams);
-  if (wanted.size === 0) return { ...NOTHING, findings };
+  if (wanted.size === 0) return { ...NOTHING, findings, placedCodes };
 
   const existing = new Set((await prisma.sportLeagueSeasonTeam.findMany({
     where: { sportLeagueSeasonId, participantId: { in: [...wanted.keys()] } },
@@ -84,7 +88,7 @@ export async function writeSeasonTeams(
     .map(([participantId, row]) => ({ id: randomUUID(), sportLeagueId, sportLeagueSeasonId, participantId, ...row }));
   // A concurrent sync of the same Season may have written a row since the read: its first write stands too.
   if (created.length > 0) await prisma.sportLeagueSeasonTeam.createMany({ data: created, skipDuplicates: true });
-  return { created: created.length, findings };
+  return { created: created.length, findings, placedCodes };
 }
 
 /**
@@ -100,7 +104,7 @@ function placeByCodes(
     divisions: ReadonlyArray<{ id: string; providerCodes: ReadonlyArray<{ providerCode: string; sportLeagueProviderMappingId: string }> }>;
   }>,
   teams: readonly SeasonTeamOfFeed[],
-): { wanted: Map<string, Placement>; findings: Finding[] } {
+): Pick<SeasonTeamWrite, 'findings' | 'placedCodes'> & { wanted: Map<string, Placement> } {
   const conferenceByCode = new Map(conferences.flatMap((conference) => conference.providerCodes.map((code) => [code.providerCode, {
     id: conference.id,
     name: conference.name,
@@ -110,11 +114,13 @@ function placeByCodes(
       .map((divisionCode) => [divisionCode.providerCode, division.id] as const))),
   }] as const)));
   const wanted = new Map<string, Placement>();
-  if (conferenceByCode.size === 0) return { wanted, findings: [] };
+  if (conferenceByCode.size === 0) return { wanted, findings: [], placedCodes: NOTHING.placedCodes };
 
   // One finding per kind and code, however many teams sent it.
   const unmappedConferences = new Map<string, Finding>();
   const unmappedDivisions = new Map<string, Finding>();
+  const placedConferences = new Set<string>();
+  const placedDivisions = new Set<string>();
   for (const { participantId, participant } of teams) {
     if (participant.conference === undefined) continue;
     const { providerCode: code, divisionProviderCode } = participant.conference;
@@ -131,7 +137,9 @@ function placeByCodes(
       });
       continue;
     }
+    placedConferences.add(code);
     const divisionId = divisionProviderCode === undefined ? null : conference.divisionByCode.get(divisionProviderCode) ?? null;
+    if (divisionProviderCode !== undefined && divisionId !== null) placedDivisions.add(divisionProviderCode);
     if (divisionProviderCode !== undefined && divisionId === null && !unmappedDivisions.has(divisionProviderCode)) {
       unmappedDivisions.set(divisionProviderCode, {
         kind: ProviderSyncFindingKind.DIVISION_UNMAPPED,
@@ -144,5 +152,9 @@ function placeByCodes(
     }
     wanted.set(participantId, { conferenceId: conference.id, divisionId });
   }
-  return { wanted, findings: [...unmappedConferences.values(), ...unmappedDivisions.values()] };
+  return {
+    wanted,
+    findings: [...unmappedConferences.values(), ...unmappedDivisions.values()],
+    placedCodes: { conference: [...placedConferences], division: [...placedDivisions] },
+  };
 }

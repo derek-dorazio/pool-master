@@ -1147,9 +1147,9 @@ describe('Contract verification (root admin)', () => {
       expect(ErrorEnvelopeSchema.parse(missingEventRes.json()).error.code).toBe('EVENT_NOT_FOUND');
       expect(ErrorEnvelopeSchema.parse(unlinkedEventRes.json()).error.code).toBe('EVENT_NOT_LINKED');
 
-      // A linked event asked for a kind it cannot run now (#2238): live scores before play starts.
-      const scheduledEvent = await syncedEvent('contract-scheduled-event', SportEventStatus.SCHEDULED);
-      const notYetRes = await syncOf(scheduledEvent.id);
+      // A linked event asked for a kind it cannot run now (#2238): live scores of a cancelled event.
+      const cancelledEvent = await syncedEvent('contract-cancelled-event', SportEventStatus.CANCELLED);
+      const notYetRes = await syncOf(cancelledEvent.id);
       expect(notYetRes.statusCode).toBe(422);
       expect(ErrorEnvelopeSchema.parse(notYetRes.json()).error.code).toBe('EVENT_SYNC_KIND_UNAVAILABLE');
 

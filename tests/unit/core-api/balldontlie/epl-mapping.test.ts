@@ -118,8 +118,8 @@ describe('Premier League match scores', () => {
     expect(toEplGameScoreUpdates([{ ...cityFulham, home_score: null }])[0]).toMatchObject({ state: ProviderGameState.FINAL, homeScore: null, awayScore: 1 });
   });
 
-  it('refuses a match with no id or no team', () => {
+  it('refuses a match with no id, and leaves out one whose two teams are not both stated yet (#2620)', () => {
     expect(() => toEplGameScoreUpdates([{ ...cityFulham, id: undefined }])).toThrow('a match has no id');
-    expect(() => toEplGameScoreUpdates([{ ...cityFulham, away_team_id: null }])).toThrow('match 900111 has no away_team_id');
+    expect(toEplGameScoreUpdates([{ ...cityFulham, away_team_id: null }])).toEqual([]);
   });
 });
