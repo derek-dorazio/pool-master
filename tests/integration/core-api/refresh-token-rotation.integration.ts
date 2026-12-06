@@ -22,6 +22,7 @@ import { holdMemberLock } from '../member-lock';
 import { emailServiceInto } from '../../support/email-service';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
+import { PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
 import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 
 beforeAll(() => setupIntegrationTests());
@@ -40,6 +41,7 @@ function buildUserService(): UserService {
     getAppPrisma(),
     new PasswordChangedNotifier(users, email, appBaseUrl),
     new EmailChangeUndoService({ users, prisma: getAppPrisma(), email, appBaseUrl }),
+    new PasswordResetService({ users, prisma: getAppPrisma(), email, appBaseUrl }),
   );
 }
 
