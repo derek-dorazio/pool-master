@@ -397,7 +397,7 @@ describe('contest entry mappers', () => {
     expect(toContestEntryDetailResponse('contest-1', entry, true)).toEqual({ contestId: 'contest-1', picksRevealed: true, entry });
     expect(toContestEntryListResponse({ contestId: 'contest-1', entries: [entry, entry], picksRevealed: false }))
       .toEqual({ contestId: 'contest-1', total: 2, picksRevealed: false, entries: [entry, entry] });
-    const place = { entryId: entry.id, position: 2, tied: false, displayPosition: '2' };
+    const place = { entryId: entry.id, position: 2, tied: false, displayPosition: '2', isOut: false };
     expect(toMyContestEntriesResponse({ entries: [entry], places: [place] })).toEqual({ entries: [entry], places: [place] });
   });
 
