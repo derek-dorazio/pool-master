@@ -12,7 +12,7 @@ import type {
   PlayerTierSetRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import { tierSetSlotOf, TierSetKind, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread, coversMatchRound, type ContestRoundCoverage } from '@poolmaster/shared/domain';
+import { tierSetSlotOf, TierSetKind, type SportLeagueSeasonSlot, MatchStatus, SportEventParticipantStatus, eventPlaysMatches, squaresGameChoices, hasSportEventStarted, matchSpread, coversMatchRound, type ContestRoundCoverage } from '@poolmaster/shared/domain';
 import { findBracketProblem, findKnockoutProblem, knockoutGames } from '../scoring-families/head-to-head/bracket-picks';
 import { ContestCutoffKind, cutoffTiming, isSlotFieldDecided } from '../contests/entry-window';
 import { knockoutSeeds } from '../scoring-families/head-to-head/score-team';
@@ -133,6 +133,11 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
     const counts = await sportEvents.countParticipants([...new Set(sportEventIds)]);
     return sportEventIds.map((sportEventId) => counts.get(sportEventId) ?? 0);
   });
+  // Each event's Season slots, for the window of the slot a setup starts at (#2639): one read for every event asked about together.
+  const slotsOf = new BatchedRead<string, SportLeagueSeasonSlot[]>(async (sportEventIds) => {
+    const slots = await sportEvents.findSlots([...new Set(sportEventIds)]);
+    return sportEventIds.map((sportEventId) => slots.get(sportEventId) ?? []);
+  });
   const gamesOf = batchedByKey((sportEventIds) => eventMatches.findBySportEvents(sportEventIds), (game) => game.sportEventId);
   const fieldOf = batchedByKey((sportEventIds) => field.findBySportEvents(sportEventIds), (row) => row.sportEventId);
   const matches = withReads(eventMatches, { findBySportEvent: (sportEventId) => gamesOf.load(sportEventId) });
@@ -140,6 +145,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
     sportEvents: withReads(sportEvents, {
       findByIds: (ids) => eventsById.load(ids),
       countParticipants: async (sportEventIds) => new Map(await Promise.all(sportEventIds.map(async (sportEventId) => [sportEventId, await participantCounts.load(sportEventId)] as const))),
+      findSlots: async (sportEventIds) => new Map(await Promise.all(sportEventIds.map(async (sportEventId) => [sportEventId, await slotsOf.load(sportEventId)] as const))),
     }),
     field: withReads(field, { findBySportEvent: (sportEventId) => fieldOf.load(sportEventId) }),
     tiers,
