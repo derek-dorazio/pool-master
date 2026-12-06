@@ -49,6 +49,7 @@ function contestService(overrides: Record<string, unknown> = {}) {
     findLiveProgress: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', { played: 2, total: 4, unit: 'WEEKS' }]]))),
     findCurrentSlotIds: jest.fn((..._args: unknown[]) => new Map([['contest-1', 'slot-1']])),
     findContestStarts: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', CONTEST_START]]))),
+    findCanEnter: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', true]]))),
     findSlotPickWindows: jest.fn((..._args: unknown[]) => Promise.resolve({
       pickWindows: new Map([[expectDefined(contest.coveredSlots.at(0)).contestSeasonSlotId, { closesAt: CONTEST_START, isOpen: true, isRevealed: false, hasClosed: false }]]),
       isPickingOver: false,
@@ -97,7 +98,7 @@ describe('contest read handlers', () => {
     expect(fake.listByLeague).toHaveBeenCalledWith('league-1', { userId: 'user-1', isRootAdmin: false }, 2025);
     expect(reply.body).toMatchObject({ contests: [{
       id: 'contest-1', entryCount: 3, allEntryCount: 5, entriesPerContest: 50, progress: { played: 2, total: 4, unit: 'WEEKS' }, sportEvents: [{ name: 'The Masters' }], currentSlotId: 'slot-1',
-      startsAt: CONTEST_START.toISOString(),
+      startsAt: CONTEST_START.toISOString(), canEnter: true,
     }] });
     expect(fake.findCurrentSlotIds).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
     expect(fake.findContestStarts).toHaveBeenCalledWith([contest], new Map([['event-1', masters]]));
@@ -126,7 +127,7 @@ describe('contest read handlers', () => {
     expect(fake.findSlotPickWindows).toHaveBeenCalledWith(contest, new Map([['event-1', masters]]));
     expect(reply).toMatchObject({ statusCode: 200, body: { contest: {
       id: 'contest-1', entriesPerContest: 50, sportEvents: [{ sportEventId: 'event-1', tierSetSeasonSlotId: 'season-slot-1' }],
-      isPickingOver: false, coveredSlots: [{ closesAt: CONTEST_START.toISOString(), isOpen: true, isRevealed: false }],
+      isPickingOver: false, coveredSlots: [{ closesAt: CONTEST_START.toISOString(), isOpen: true, isRevealed: false }], canEnter: true,
     } } });
   });
 

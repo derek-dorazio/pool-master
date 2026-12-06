@@ -1,3 +1,4 @@
+import { ContestEntryStatus, ContestType } from '@poolmaster/shared/domain';
 import { withCoverage } from './covered-slots';
 import type {
   ContestDto,
@@ -94,8 +95,8 @@ export function week1Games(overrides: Partial<Record<1 | 2 | 3, Partial<Game>>> 
 function fixtureCanEdit(week: Pick<GamePicksResponse, 'games' | 'ownEntry' | 'status' | 'contestType' | 'survivor'>): boolean {
   const { games } = week;
   if (!week.ownEntry || (week.survivor?.eliminatedInWeek ?? null) !== null || !games.some((each) => !each.locked)) return false;
-  if (week.contestType === 'SURVIVOR' && games.some((each) => each.locked && each.pick !== null)) return false;
-  return week.status === 'SUBMITTED' || !games.some((each) => each.locked);
+  if (week.contestType === ContestType.SURVIVOR && games.some((each) => each.locked && each.pick !== null)) return false;
+  return week.status === ContestEntryStatus.SUBMITTED || !games.some((each) => each.locked);
 }
 
 export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): GamePicksResponse {
