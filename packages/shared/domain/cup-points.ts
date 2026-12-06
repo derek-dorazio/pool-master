@@ -8,6 +8,7 @@
  */
 import { CupTrophy, PointsProfileKind } from './enums';
 import { assertNever } from './assert-never';
+import { scoreRankOf } from './contest-scoring';
 
 /** Tenths in a point. */
 const TENTHS = 10;
@@ -179,12 +180,15 @@ export function markSharedPlaces<T extends { position: number | null }>(rows: re
 
 /**
  * Ranks tallies best first by `compare` (negative when the left is ahead); tallies it calls equal
- * share the place. The input order breaks no tie, but is kept among tallies sharing one.
+ * share the place, standard competition ranking (1, T2, T2, 4) labelled by `scoreRankOf`. The input
+ * order breaks no tie, but is kept among tallies sharing one. The one ranker for anything ranked by
+ * a comparison rather than a sorted score: cup and championship tallies, squares boxes won,
+ * survivor weeks and seasons (#2632).
  */
 export function rankTallies<T>(tallies: readonly T[], compare: (left: T, right: T) => number): Ranked<T>[] {
   const sorted = [...tallies].sort(compare);
   const placed = sorted.map((tally) => ({ ...tally, position: 1 + sorted.filter((other) => compare(other, tally) < 0).length }));
-  return markSharedPlaces(placed).map((tally) => ({ ...tally, displayPosition: tally.tied ? `T${tally.position}` : String(tally.position) }));
+  return markSharedPlaces(placed).map((tally) => ({ ...tally, displayPosition: scoreRankOf(tally.position, tally.tied).displayPosition }));
 }
 
 /** Ranks squads in a cup: more points, then more wins, then more podiums; squads equal on all three share the place. */

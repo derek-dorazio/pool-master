@@ -27,6 +27,7 @@ import {
   isMatchDecided,
   isSlotCounted,
   isSlotStatusSettled,
+  rankTallies,
 } from '@poolmaster/shared/domain';
 import { loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from './pick-em-standings';
 import type { PickEmScoring } from './pick-em-standings';
@@ -395,16 +396,15 @@ export class ContestSettlementService {
       await this.deps.squares.replaceWinners(contest.id, winners.map((winner) => ({ ...winner, contestId: contest.id, settledAt: completedAt })));
       const holders = [...new Set(boxes.map((box) => box.contestEntryId))];
       const won = (entryId: string) => winners.filter((winner) => winner.contestEntryId === entryId).length;
-      const frozen = holders.map((entryId) => {
-        const score = won(entryId);
-        const position = 1 + holders.filter((other) => won(other) > score).length;
-        const sharing = holders.filter((other) => won(other) === score).length;
+      // More boxes won ranks higher; equal counts share the place (the one ranker, #2632).
+      const ranked = rankTallies(holders.map((entryId) => ({ entryId, score: won(entryId) })), (left, right) => right.score - left.score);
+      const frozen = ranked.map(({ entryId, score, position, displayPosition }) => {
         const boxCount = boxes.filter((box) => box.contestEntryId === entryId).length;
         return {
           contestId: contest.id,
           contestEntryId: entryId,
           position,
-          displayPosition: sharing > 1 ? `T${position}` : String(position),
+          displayPosition,
           // No pick is scored: the closest meaning of a pick count is the boxes held.
           scoredPickCount: boxCount,
           asOf: completedAt,
@@ -605,17 +605,15 @@ export class ContestSettlementService {
         const outcome = entryRun.weeks[index]?.outcome ?? null;
         return isDecidedSurvivorWeek(outcome) ? [{ entry, survived: outcome === SurvivorWeekOutcome.SURVIVED ? 1 : 0 }] : [];
       });
-      const placeOf = (survived: number) => {
-        const position = 1 + decided.filter((other) => other.survived > survived).length;
-        const sharing = decided.filter((other) => other.survived === survived).length;
-        return { position, displayPosition: sharing > 1 ? `T${position}` : String(position) };
-      };
+      // Surviving the week ranks above losing it; entries alike share the place (#2632).
+      const ranked = rankTallies(decided, (left, right) => right.survived - left.survived);
       // poolmaster-allow-query-in-loop: each finished week's standings are their own all-or-none write
-      await this.deps.slotStandings.upsertMany(contest.id, decided.map(({ entry, survived }) => ({
+      await this.deps.slotStandings.upsertMany(contest.id, ranked.map(({ entry, survived, position, displayPosition }) => ({
         contestId: contest.id,
         contestEntryId: entry.id,
         contestSeasonSlotId: week.contestSeasonSlotId,
-        ...placeOf(survived),
+        position,
+        displayPosition,
         // One pick a week, decided once its game is played.
         scoredPickCount: 1,
         asOf: settleAt,
