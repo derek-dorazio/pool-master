@@ -18,6 +18,7 @@ import {
   ParticipantStandingStatus,
   ContestType,
   EmailSubjectKind,
+  SeasonSlotStatus,
   SlotKind,
   Sport,
   SportEventStatus,
@@ -614,7 +615,7 @@ describe('LiveStandings.queueDue', () => {
       againstTheSpread: false,
       rankedTopN: null,
       weeks: weekIds.map((sportEventId, index) => ({
-        contestSeasonSlotId: `slot-${sportEventId}`,
+        contestSeasonSlotId: slotOf(world, contestId, sportEventId),
         sportEventId,
         name: `Week ${String(index + 1)}`,
         roundOfEvent: false,
@@ -637,7 +638,7 @@ describe('LiveStandings.queueDue', () => {
         displayPosition: String(entry.position),
         totalPoints: entry.total,
         weeks: weekIds.map((sportEventId, index) => ({
-          contestSeasonSlotId: `slot-${sportEventId}`,
+          contestSeasonSlotId: slotOf(world, contestId, sportEventId),
           sportEventId,
           submitted: index === 0 && entry.week1 !== null,
           points: index === 0 ? entry.week1?.points ?? null : null,
@@ -674,7 +675,7 @@ describe('LiveStandings.queueDue', () => {
     expect(emailsTo(watcher.user.id)).toHaveLength(0);
     const [toBen] = emailsTo(ben.user.id);
     expect(toBen.subject).toBe('After Week 1: NFL Pick\'em');
-    expect(aboutOf(toBen)).toEqual({ kind: EmailSubjectKind.CONTEST_EVENT, contestId: contest.id, sportEventId: week1.id });
+    expect(aboutOf(toBen)).toEqual({ kind: EmailSubjectKind.CONTEST_SLOT, contestId: contest.id, contestSeasonSlotId: slotOf(world, contest.id, week1.id) });
     expect(toBen.textBody).toContain('Week 1 is done. Entry e1 won the week.');
     expect(toBen.textBody).toContain(`Week 1, everyone:\n1. Entry e1, 12\n2. Entry e2, yours, 9 <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e2>\n`);
     expect(toBen.textBody).toContain(`Season standings, by points:\n1. Entry e1, 12\n2. Entry e2, yours, 9 <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e2>\n3. Entry e3, yours, 0`);
@@ -686,36 +687,118 @@ describe('LiveStandings.queueDue', () => {
 
     outbox.rows.length = 0;
     const lastSettledAt = new Date('2026-09-29T04:00:00.000Z');
-    world.sportEvents.set(week2.id, { ...week2, status: SportEventStatus.COMPLETED });
-    world.sportEvents.set(week3.id, { ...week3, status: SportEventStatus.COMPLETED });
+    world.setEventStatus(week2.id, SportEventStatus.COMPLETED);
+    world.setEventStatus(week3.id, SportEventStatus.COMPLETED);
     await settle(contest.id, week2.id, 'e1', after(lastSettledAt, -60));
     await settle(contest.id, week3.id, 'e1', lastSettledAt);
     await standings().queueDue(after(lastSettledAt, 31));
     expect(outbox.rows).toHaveLength(0);
   });
 
-  it('shows the latest started week of a season played as one event, not a covered week still to come', async () => {
-    const settledAt = new Date('2026-09-15T04:00:00.000Z');
-    const { league, contest, week1, week2 } = await liveWeeks(ContestType.PICK_EM, settledAt);
+  /** The contest's covered slots, each named as its league names it (a playoff's rounds, a season's weeks). */
+  function nameSlots(contestId: string, names: readonly string[]): string[] {
+    const contest = expectDefined(world.contests.get(contestId), 'the contest');
+    const coveredSlots = contest.coveredSlots.map((slot, index) => ({ ...slot, name: names[index] ?? slot.name }));
+    world.contests.set(contestId, { ...contest, coveredSlots });
+    return coveredSlots.map((slot) => slot.contestSeasonSlotId);
+  }
+
+  /** A live contest on one event that plays three covered slots, as a playoff plays its rounds or a season played as one event its weeks. */
+  function oneEventOfThreeSlots(contestType: typeof ContestType.PICK_EM | typeof ContestType.SURVIVOR, names: readonly string[]) {
+    const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
+    const sportEvent = world.addSportEvent({ name: 'NFL Playoffs', startDate: new Date('2027-01-09T21:30:00.000Z'), status: SportEventStatus.IN_PROGRESS });
+    world.addSeasonSlot(sportEvent.id, { startsAt: new Date('2027-01-16T21:30:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
+    world.addSeasonSlot(sportEvent.id, { startsAt: new Date('2027-01-24T20:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
+    const contest = world.addContest(league.id, {
+      name: contestType === ContestType.PICK_EM ? 'Playoff Pick\'em' : 'Playoff Survivor',
+      status: ContestStatus.ACTIVE,
+      contestType,
+      sportEventIds: [sportEvent.id],
+    });
+    const slotIds = nameSlots(contest.id, names);
+    return { league, sportEvent, contest, slotIds };
+  }
+
+  async function settleSlot(contestId: string, contestSeasonSlotId: string, contestEntryId: string, settledAt: Date) {
+    await world.slotStandingRepo().upsertMany(contestId, [{
+      contestId,
+      contestEntryId,
+      contestSeasonSlotId,
+      position: 1,
+      displayPosition: '1',
+      scoredPickCount: 1,
+      totalScore: 1,
+      asOf: settledAt,
+      settledAt,
+    }], []);
+  }
+
+  /** `board` with its weeks moved onto the contest's own slots, in order, all played in `sportEventId`. */
+  function onSlots<Board extends { weeks: Array<{ contestSeasonSlotId: string; sportEventId: string | null }>; entries: Array<{ weeks: Array<{ contestSeasonSlotId: string; sportEventId: string | null }> }> }>(
+    board: Board,
+    slotIds: readonly string[],
+    sportEventId: string,
+  ): Board {
+    const move = <Week extends { contestSeasonSlotId: string; sportEventId: string | null }>(week: Week, index: number): Week => ({ ...week, contestSeasonSlotId: slotIds[index] ?? week.contestSeasonSlotId, sportEventId });
+    return { ...board, weeks: board.weeks.map(move), entries: board.entries.map((entry) => ({ ...entry, weeks: entry.weeks.map(move) })) };
+  }
+
+  it('tells a survivor entry knocked out in the first round of a playoff played as one event, though the playoff is the contest\'s last event, naming the round', async () => {
+    const { league, sportEvent, contest, slotIds } = oneEventOfThreeSlots(ContestType.SURVIVOR, ['Wild Card Round', 'Divisional Round', 'Conference Championships']);
     const ana = member(league.id, 'Ana');
     const ben = member(league.id, 'Ben');
-    // Both weeks are slots of the one event week1 plays; the second has not started.
-    const board = pickEmBoard(contest.id, [week1.id, week2.id], [
-      { entryId: 'e1', squad: ana.squad, position: 1, total: 12, week1: { position: 1, points: 12 } },
-      { entryId: 'e2', squad: ben.squad, position: 2, total: 9, week1: { position: 2, points: 9 } },
-    ]);
-    const oneEvent = <Week extends { sportEventId: string | null }>(week: Week) => ({ ...week, sportEventId: week1.id });
-    pickEmBoards.set(contest.id, {
-      ...board,
-      weeks: board.weeks.map(oneEvent),
-      entries: board.entries.map((entry) => ({ ...entry, weeks: entry.weeks.map(oneEvent) })),
-    });
+    survivorBoards.set(contest.id, onSlots(survivorBoard(contest.id, [sportEvent.id, sportEvent.id, sportEvent.id], [
+      { entryId: 'e1', squad: ana.squad, position: 1, weeksSurvived: 1 },
+      { entryId: 'e2', squad: ben.squad, position: 2, weeksSurvived: 0, outInWeek1: { team: 'Chicago Bears' } },
+    ]), slotIds, sportEvent.id));
+    const settledAt = new Date('2027-01-13T04:00:00.000Z');
+    await settleSlot(contest.id, slotIds[0], 'e1', settledAt);
 
     await standings().queueDue(after(settledAt, 31));
 
     const [toBen] = emailsTo(ben.user.id);
-    expect(toBen.textBody).toContain('Week 1 is done. Entry e1 won the week.');
-    expect(toBen.textBody).toContain('Week 1, everyone:\n1. Entry e1, 12\n');
+    expect(toBen.subject).toBe('After Wild Card Round: Playoff Survivor');
+    expect(toBen.textBody).toContain(`Entry e2 is out: Chicago Bears didn't win in Wild Card Round. <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e2>`);
+    expect(toBen.textBody).toContain('Next week: Divisional Round, first kickoff');
+    expect(aboutOf(toBen)).toEqual({ kind: EmailSubjectKind.CONTEST_SLOT, contestId: contest.id, contestSeasonSlotId: slotIds[0] });
+  });
+
+  it('tells each week of a pick\'em season played as one event as it settles, not only the first', async () => {
+    const { league, sportEvent, contest, slotIds } = oneEventOfThreeSlots(ContestType.PICK_EM, ['Week 1', 'Week 2', 'Week 3']);
+    const ana = member(league.id, 'Ana');
+    pickEmBoards.set(contest.id, onSlots(pickEmBoard(contest.id, [sportEvent.id, sportEvent.id, sportEvent.id], [
+      { entryId: 'e1', squad: ana.squad, position: 1, total: 12, week1: { position: 1, points: 12 } },
+    ]), slotIds, sportEvent.id));
+    const week1SettledAt = new Date('2027-01-13T04:00:00.000Z');
+    await settleSlot(contest.id, slotIds[0], 'e1', week1SettledAt);
+    await standings().queueDue(after(week1SettledAt, 31));
+    expect(emailsTo(ana.user.id).map((email) => email.subject)).toEqual(['After Week 1: Playoff Pick\'em']);
+
+    outbox.rows.length = 0;
+    const week2SettledAt = new Date('2027-01-20T04:00:00.000Z');
+    await settleSlot(contest.id, slotIds[1], 'e1', week2SettledAt);
+    await standings().queueDue(after(week2SettledAt, 31));
+
+    const [toAna] = emailsTo(ana.user.id);
+    expect(toAna.subject).toBe('After Week 2: Playoff Pick\'em');
+    expect(toAna.textBody).toContain('Next week: Week 3, first kickoff');
+    expect(aboutOf(toAna)).toEqual({ kind: EmailSubjectKind.CONTEST_SLOT, contestId: contest.id, contestSeasonSlotId: slotIds[1] });
+  });
+
+  it('sends each of two pick\'em weeks that settle within the hour its own results, oldest first', async () => {
+    const week1SettledAt = new Date('2026-09-22T04:00:00.000Z');
+    const { league, contest, week1, week2, week3 } = await liveWeeks(ContestType.PICK_EM, week1SettledAt);
+    const ana = member(league.id, 'Ana');
+    pickEmBoards.set(contest.id, pickEmBoard(contest.id, [week1.id, week2.id, week3.id], [
+      { entryId: 'e1', squad: ana.squad, position: 1, total: 12, week1: { position: 1, points: 12 } },
+    ]));
+    world.setEventStatus(week2.id, SportEventStatus.COMPLETED);
+    await settle(contest.id, week2.id, 'e1', after(week1SettledAt, 30));
+
+    await standings().queueDue(after(week1SettledAt, 31));
+    await standings().queueDue(after(week1SettledAt, 61));
+
+    expect(emailsTo(ana.user.id).map((email) => email.subject)).toEqual(['After Week 1: NFL Pick\'em', 'After Week 2: NFL Pick\'em']);
   });
 
   it('counts a week that finished with nothing to settle, as one no entry submitted, as played rather than still to come, so the last settled week sends nothing', async () => {
@@ -725,8 +808,8 @@ describe('LiveStandings.queueDue', () => {
     pickEmBoards.set(contest.id, pickEmBoard(contest.id, [week1.id, week2.id, week3.id], [
       { entryId: 'e1', squad: ana.squad, position: 1, total: 12, week1: { position: 1, points: 12 } },
     ]));
-    world.sportEvents.set(week2.id, { ...week2, status: SportEventStatus.COMPLETED });
-    world.sportEvents.set(week3.id, { ...week3, status: SportEventStatus.COMPLETED });
+    world.setEventStatus(week2.id, SportEventStatus.COMPLETED);
+    world.setEventStatus(week3.id, SportEventStatus.COMPLETED);
     const week3SettledAt = new Date('2026-09-29T04:00:00.000Z');
     await settle(contest.id, week3.id, 'e1', week3SettledAt);
 
@@ -739,7 +822,7 @@ describe('LiveStandings.queueDue', () => {
     return {
       contestId,
       weeks: weekIds.map((sportEventId, index) => ({
-        contestSeasonSlotId: `slot-${sportEventId}`,
+        contestSeasonSlotId: slotOf(world, contestId, sportEventId),
         sportEventId,
         weekNumber: index + 1,
         name: `Week ${String(index + 1)}`,
@@ -763,7 +846,7 @@ describe('LiveStandings.queueDue', () => {
         position: entry.position,
         displayPosition: entry.displayPosition ?? String(entry.position),
         weeks: weekIds.map((sportEventId, index) => ({
-          contestSeasonSlotId: `slot-${sportEventId}`,
+          contestSeasonSlotId: slotOf(world, contestId, sportEventId),
           sportEventId,
           roundNumber: 1,
           outcome: index === 0
@@ -841,6 +924,33 @@ describe('LiveStandings.queueDue', () => {
     const [toAna] = emailsTo(ana.user.id);
     expect(toAna.textBody).toContain('Next event: The Open');
     expect(toAna.textBody).not.toContain('PGA Championship');
+  });
+
+  it('sends a season contest\'s result for each of two events that settle within the hour, oldest first, both naming the earliest event still to play', async () => {
+    const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
+    const masters = world.addSportEvent({ name: 'The Masters', startDate: new Date('2026-04-09T11:40:00.000Z'), status: SportEventStatus.COMPLETED, roundCount: 4 });
+    const pga = world.addSportEvent({ name: 'PGA Championship', startDate: new Date('2026-05-14T11:00:00.000Z'), status: SportEventStatus.COMPLETED, roundCount: 4 });
+    const open = world.addSportEvent({ name: 'The Open', startDate: new Date('2026-07-16T06:00:00.000Z'), status: SportEventStatus.SCHEDULED, roundCount: 4 });
+    const usOpen = world.addSportEvent({ name: 'U.S. Open', startDate: new Date('2026-06-18T11:00:00.000Z'), status: SportEventStatus.SCHEDULED, roundCount: 4 });
+    const contest = world.addContest(league.id, {
+      name: 'Majors Pool',
+      status: ContestStatus.ACTIVE,
+      contestType: ContestType.TIERED,
+      sportEventIds: [masters.id, pga.id, open.id, usOpen.id],
+    });
+    const ana = member(league.id, 'Ana');
+    boards.set(contest.id, [row('e1', ana.squad, 1, -9)]);
+    // A commissioner settles a backlog: the PGA Championship 30 minutes after the Masters.
+    const mastersSettledAt = new Date('2026-05-20T00:00:00.000Z');
+    await settle(contest.id, masters.id, 'e1', mastersSettledAt);
+    await settle(contest.id, pga.id, 'e1', after(mastersSettledAt, 30));
+
+    for (const minutes of [31, 36, 61, 66]) await standings().queueDue(after(mastersSettledAt, minutes));
+
+    const toAna = emailsTo(ana.user.id);
+    expect(toAna.map((email) => email.subject)).toEqual(['After The Masters: Majors Pool', 'After PGA Championship: Majors Pool']);
+    // The next event is the earliest still to play, whatever order the contest lists them in.
+    for (const email of toAna) expect(email.textBody).toContain('Next event: U.S. Open');
   });
 
   /** A live bracket whose first round's last result went in at `done`, with round 2 set to start. */
@@ -1112,7 +1222,7 @@ describe('LiveStandings.queueDue', () => {
     expect(toAna.textBody).toContain('Season standings, by points:\n-. Entry e1, yours, no score yet');
   });
 
-  it('names the round a survivor entry went out in when its week has more than one, and counts entries still in when the board has no week for the event', async () => {
+  it('counts entries still in from the entries themselves when the board has no row for the week', async () => {
     const settledAt = new Date('2026-09-15T04:00:00.000Z');
     const { league, contest, week1, week2, week3 } = await liveWeeks(ContestType.SURVIVOR, settledAt);
     const ben = member(league.id, 'Ben');
@@ -1120,23 +1230,10 @@ describe('LiveStandings.queueDue', () => {
       { entryId: 'e1', squad: ben.squad, position: 1, weeksSurvived: 1 },
       { entryId: 'e2', squad: ben.squad, position: 2, weeksSurvived: 0, outInWeek1: { team: 'Chicago Bears' } },
     ]);
-    // Week 1's event plays a second covered slot (a playoff's next round), so the board names the
-    // week by its slot and flags it a round of its event: the email reads both as they are.
-    board.weeks[0] = { ...board.weeks[0], name: 'Divisional Round', roundOfEvent: true };
-    board.weeks[1] = { ...board.weeks[1], sportEventId: week1.id, roundOfEvent: true };
-    survivorBoards.set(contest.id, board);
+    survivorBoards.set(contest.id, { ...board, weeks: board.weeks.slice(1) });
 
     await standings().queueDue(after(settledAt, 31));
-    const [toBen] = emailsTo(ben.user.id);
-    expect(toBen.textBody).toContain('Entry e2 is out: Chicago Bears didn\'t win in the Divisional Round of Week 1.');
 
-    outbox.rows.length = 0;
-    positions.clear();
-    survivorBoards.set(contest.id, { ...board, weeks: board.weeks.slice(2) });
-    const again = new Date('2026-09-15T05:00:00.000Z');
-    world.slotStandings.clear();
-    await settle(contest.id, week1.id, 'e1', again);
-    await standings().queueDue(after(again, 31));
     expect(emailsTo(ben.user.id)[0].textBody).toContain('1 of 2 entries is still in Last One Standing.');
   });
 

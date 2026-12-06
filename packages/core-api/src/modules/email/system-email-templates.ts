@@ -361,8 +361,6 @@ export interface StandingsElimination {
   entryUrl: string;
   /** The team it picked; null when it had no pick. */
   team: string | null;
-  /** The playoff round (a covered slot of its event) it went out in, by name; null for an event of one week. */
-  roundName: string | null;
 }
 
 /** Which of an entry's picks went out in the round: golfers who missed the cut. */
@@ -1900,12 +1898,11 @@ function describeChampion(champion: StandingsChampion, language: string | undefi
   }, language);
 }
 
-/** "Lucky Picks is out: Chicago didn't win in Week 5." */
-function describeElimination(out: StandingsElimination, eventName: string, language: string | undefined): string {
-  const when = out.roundName === null ? eventName : displayString('email.contestStandings.roundOfEvent', { round: out.roundName, event: eventName }, language);
+/** "Lucky Picks is out: Chicago didn't win in Week 5." The week is the one the email is about, a playoff round by its own name. */
+function describeElimination(out: StandingsElimination, weekName: string, language: string | undefined): string {
   return out.team === null
-    ? displayString('email.contestStandings.outNoPick', { entry: out.entryName, when }, language)
-    : displayString('email.contestStandings.outLost', { entry: out.entryName, team: out.team, when }, language);
+    ? displayString('email.contestStandings.outNoPick', { entry: out.entryName, when: weekName }, language)
+    : displayString('email.contestStandings.outLost', { entry: out.entryName, team: out.team, when: weekName }, language);
 }
 
 /** "up 2", "down 1", "no change"; null with nothing to compare with. */

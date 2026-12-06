@@ -506,7 +506,7 @@ describe('pool-master-98i system email templates', () => {
         ...standings,
         cut: [],
         champions: [{ entryName: 'Blue Devils', entryUrl: url('entry-blue'), team: 'Duke', alive: true, maxPossiblePoints: 280 }],
-        out: [{ entryName: 'Bears Believer', entryUrl: url('entry-bears'), team: 'Chicago', roundName: null }],
+        out: [{ entryName: 'Bears Believer', entryUrl: url('entry-bears'), team: 'Chicago' }],
       }, UTC);
 
       expect(message.html).toContain(`<a href="${url('entry-blue')}"`);
@@ -613,8 +613,8 @@ describe('pool-master-98i system email templates', () => {
         entryCount: 3,
         cut: [],
         out: [
-          { entryName: 'Bears Believer', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=bears-believer', team: 'Chicago Bears', roundName: null },
-          { entryName: 'Sleepy', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=sleepy', team: null, roundName: null },
+          { entryName: 'Bears Believer', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=bears-believer', team: 'Chicago Bears' },
+          { entryName: 'Sleepy', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=sleepy', team: null },
         ],
       }, UTC);
 
@@ -651,15 +651,16 @@ describe('pool-master-98i system email templates', () => {
       expect(message.text).toContain('Next round: Elite Eight, Sat, Mar 28, 2026');
     });
 
-    it('names the round a survivor entry went out in when the event is a playoff of several rounds', () => {
+    it('names the playoff round a survivor entry went out in when the week the email is about is that round', () => {
       const message = renderSystemEmailTemplate('CONTEST_STANDINGS', {
         ...standings,
-        moment: { kind: StandingsMomentKind.SURVIVOR_WEEK, eventName: 'NFL Playoffs', stillIn: 4 },
+        moment: { kind: StandingsMomentKind.SURVIVOR_WEEK, eventName: 'Divisional Round', stillIn: 4 },
         cut: [],
-        out: [{ entryName: 'Bears Believer', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=bears-believer', team: 'Chicago Bears', roundName: 'Divisional Round' }],
+        out: [{ entryName: 'Bears Believer', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=bears-believer', team: 'Chicago Bears' }],
       }, UTC);
 
-      expect(message.text).toContain('Bears Believer is out: Chicago Bears didn\'t win in the Divisional Round of NFL Playoffs.');
+      expect(message.subject).toContain('After Divisional Round');
+      expect(message.text).toContain('Bears Believer is out: Chicago Bears didn\'t win in Divisional Round.');
     });
   });
 

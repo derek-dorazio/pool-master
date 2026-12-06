@@ -591,9 +591,14 @@ roster, pick'em, survivor or bracket contest is `ACTIVE`, one goes after each mo
 - **After an event of a contest across several events**: the event's
   standings settled and another event of the contest remains to play. It shows each entry's
   result in that event and the next event, with when its picks close. Not after the last event:
-  the final results cover it.
-- **After a pick'em or survivor week** ("After Week 3: NFL Pick'em"): the week's standings
-  settled and another week remains to play, with next week's first kickoff. Pick'em names the
+  the final results cover it. Each event is told on its own, so two that settle within the hour
+  (a commissioner settling a backlog) each get their email, oldest first (#882).
+- **After a pick'em or survivor week** ("After Week 3: NFL Pick'em", "After Wild Card Round:
+  Playoff Survivor"): the week's standings settled and another week remains to play. A week is
+  one covered slot (`contestWeeksOf`), so a playoff that a survivor contest plays a week per
+  round, or a season played as one event, is told round by round or week by week, the round by
+  its own name (#885). Each week due is told on its own, oldest first. It gives next week's
+  first kickoff. Pick'em names the
   week's winners and lists the week's top 10 by its points above the season's; survivor says how
   many entries are still in and marks the ones out, and tells a reader whose entry went out that
   week which team it picked, or that it had no pick. It links to the contest to make next week's
@@ -602,8 +607,7 @@ roster, pick'em, survivor or bracket contest is `ACTIVE`, one goes after each mo
   result or was cancelled, at the latest time any of them was written (a game records no result
   time of its own). Not after the final. It names the round in the sport league's words, lists the leaders by points,
   tells each reader whether their entries' champion picks are still alive and how many points
-  each entry can still reach, and gives the next round's first game time. A playoff
-  that a survivor contest plays a week per round settles, and is reported, once, as the event.
+  each entry can still reach, and gives the next round's first game time.
 
 It goes to the league's active commissioners and every active member who owns an entry on the
 board, once each. It lists the top 10, and anyone tied with the 10th, then the reader's entries
@@ -611,7 +615,7 @@ placed below them, each with its total as the leaderboard shows it and its movem
 contest's last standings email. Each standings email records every entry's place
 (`contest_entries.last_standings_email_position`) after it is queued, for the next one to measure
 from. After a round it also names the reader's golfers who missed the cut in it. The
-subject (the contest and its event or week, or the event's round or bracket round; per person) keeps a
+subject (the contest and its event, its covered slot for a week, or the event's round or bracket round; per person) keeps a
 second sweep or task from sending one twice.
 
 Final results emails (`CONTEST_RESULTS`, #845 slice 4) are queued for each contest settlement
