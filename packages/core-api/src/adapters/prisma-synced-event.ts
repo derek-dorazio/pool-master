@@ -1,0 +1,26 @@
+/**
+ * Which events a provider syncs (#2338), as Prisma filters. A provider syncs every event of a
+ * league whose selected provider mapping names it, except a test event, whether the provider has
+ * an id of its own for the event (golf) or the event is found by its Season slots (every game
+ * league). The sync tick, a game's notification and the Providers summary all read events
+ * through these, so none of them asks for the event's own provider mapping, which a slate event
+ * does not have.
+ */
+import type { Prisma } from '@prisma/client';
+import type { ProviderCode } from '@poolmaster/shared/domain';
+
+/** An event on no test slot: a test event is made by hand, and no provider syncs it (#2074). */
+export const NOT_TEST_EVENT: Prisma.SportEventWhereInput = { slots: { none: { seasonSlot: { isTestData: true } } } };
+
+/** An event of one of these leagues, which the tick already knows are synced: any but a test event. */
+export function eventOfSyncedLeagues(sportLeagueIds: readonly string[]): Prisma.SportEventWhereInput {
+  return { sportLeagueId: { in: [...sportLeagueIds] }, ...NOT_TEST_EVENT };
+}
+
+/** An event the provider syncs: its league is active and its selected mapping is to one of the provider's leagues, and it is no test event. */
+export function eventSyncedByProvider(providerCode: ProviderCode): Prisma.SportEventWhereInput {
+  return {
+    sportLeague: { isActive: true, selectedProviderMapping: { is: { providerLeague: { provider: { code: providerCode } } } } },
+    ...NOT_TEST_EVENT,
+  };
+}
