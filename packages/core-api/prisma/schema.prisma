@@ -302,7 +302,7 @@ enum PrismaEmailSubjectKind {
   CONTEST_TIEBREAKER_GAME
   CONTEST_SLOT_COUNTDOWN
   CONTEST_EVENT_COUNTDOWN
-  CONTEST_SLOT_OPENED
+  CONTEST_SLOT
   LEAGUE_SLOT_SET
   LEAGUE_DAY
   LEAGUE_MEMBERSHIP
@@ -1477,7 +1477,7 @@ model EmailMessage {
   subjectContestTiebreakerGames  EmailSubjectContestTiebreakerGame[]
   subjectContestSlotCountdowns   EmailSubjectContestSlotCountdown[]
   subjectContestEventCountdowns  EmailSubjectContestEventCountdown[]
-  subjectContestSlotOpenings     EmailSubjectContestSlotOpened[]
+  subjectContestSlots     EmailSubjectContestSlot[]
   subjectLeagueSlotSets          EmailSubjectLeagueSlotSet[]
   subjectLeagueDays              EmailSubjectLeagueDay[]
   subjectLeagueMemberships       EmailSubjectLeagueMembership[]
@@ -2059,12 +2059,14 @@ model EmailSubjectContestEventCountdown {
   @@map("email_subject_contest_event_countdowns")
 }
 
-/// An entry reminder that one of a contest's slots takes picks now (#2418): sent once per slot.
-/// Definitive for: which contest slot's opening an entry reminder to its recipient told; the unique key says once.
-model EmailSubjectContestSlotOpened {
+/// An email about one of a contest's covered slots (#2418): an entry reminder that the slot takes picks now, or the
+/// standings after the slot settled (a pick'em or survivor week, a playoff round played as a week, #885). Once per
+/// template, recipient and slot.
+/// Definitive for: which contest slot an email of its template to its recipient was about; the unique key says once.
+model EmailSubjectContestSlot {
   /// Source: FK (EmailMessage). Write: ONCE.
   emailMessageId      String                 @id @map("email_message_id") @db.Uuid
-  /// Always CONTEST_SLOT_OPENED (a check holds it): with the template and the recipient, the email's own scoped key, which the
+  /// Always CONTEST_SLOT (a check holds it): with the template and the recipient, the email's own scoped key, which the
   /// unique below hangs from, as SquadMembership.leagueId does.
   /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
   subjectKind         PrismaEmailSubjectKind @map("subject_kind")
@@ -2075,18 +2077,18 @@ model EmailSubjectContestSlotOpened {
   /// The contest, the same as its email's own contest.
   /// Source: FK (Contest). Write: ONCE.
   contestId           String                 @map("contest_id") @db.Uuid
-  /// The contest's slot that opened.
+  /// The contest's slot the email is about: the one that opened, or the one that settled.
   /// Source: FK (ContestSeasonSlot). Write: ONCE.
   contestSeasonSlotId String                 @map("contest_season_slot_id") @db.Uuid
 
-  emailMessage      EmailMessage      @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_contest_slot_openings_email_message_fkey")
+  emailMessage      EmailMessage      @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_contest_slots_email_message_fkey")
   contest           Contest           @relation(fields: [contestId], references: [id], onDelete: Cascade)
   contestSeasonSlot ContestSeasonSlot @relation(fields: [contestSeasonSlotId], references: [id], onDelete: Cascade)
 
   @@unique([templateKey, recipientKey, contestId, contestSeasonSlotId])
   @@index([contestId])
   @@index([contestSeasonSlotId])
-  @@map("email_subject_contest_slot_openings")
+  @@map("email_subject_contest_slots")
 }
 
 /// A league commissioner's email about a set of Season slots (#2418): an event coming up or ready for contests. One event can have more than one set (a Wild Card round and the whole playoffs), and no row stands for a set, so the set is its slots.
@@ -3110,7 +3112,7 @@ model Contest {
   emailSubjectTiebreakerGames  EmailSubjectContestTiebreakerGame[]
   emailSubjectSlotCountdowns   EmailSubjectContestSlotCountdown[]
   emailSubjectEventCountdowns  EmailSubjectContestEventCountdown[]
-  emailSubjectSlotOpenings     EmailSubjectContestSlotOpened[]
+  emailSubjectContestSlots     EmailSubjectContestSlot[]
 
   @@unique([id, sportLeagueSeasonId])
   /// The scoped target of a squad finish's key (#2022, #2335).
@@ -3400,7 +3402,7 @@ model ContestSeasonSlot {
   leaderboardSnapshots ContestLeaderboardSnapshot[]
 
   emailSubjectCountdowns EmailSubjectContestSlotCountdown[]
-  emailSubjectOpenings   EmailSubjectContestSlotOpened[]
+  emailSubjectContestSlots   EmailSubjectContestSlot[]
 
   @@unique([contestId, sportLeagueSeasonCompetitionSlotId])
   /// The key an entry slot's (slot, contest) foreign key names, so its slot is its contest's.
