@@ -1,6 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { SportEventRepository } from '@poolmaster/shared/db';
-import { enumLabel } from '@poolmaster/shared/display-strings';
 import type { SportEventTierService, SyncedFieldValuation } from './sport-event-tier-service';
 
 /** What a field sync's run reports of the tiering and pricing that followed it. */
@@ -70,7 +69,7 @@ export function fieldValuationReport(outcome: FieldValuationOutcome): FieldValua
   const stats: Record<string, number> = {};
   const warnings: FieldValuationReport['warnings'] = [];
   const { tiers, prices } = outcome;
-  if (tiers.result === 'MADE') stats[`tiersMadeFrom${enumLabel('FieldOrderBasis', tiers.basis)}`] = tiers.tierCount;
+  if (tiers.result === 'MADE') stats[`tiersMadeFrom${tiers.basis}`] = tiers.tierCount;
   if (tiers.result === 'UNCHANGED') stats['tiersUnchanged'] = tiers.tierCount;
   if (tiers.result === 'KEPT_AS_EDITED') {
     stats['tiersKeptAsEdited'] = 1;
@@ -81,7 +80,7 @@ export function fieldValuationReport(outcome: FieldValuationOutcome): FieldValua
   if (tiers.result === 'NO_TIERS') {
     warnings.push({ code: 'EVENT_HAS_NO_TIERS', message: 'The event has no tiers, so its field was not tiered.' });
   }
-  if (prices.result === 'MADE') stats[`pricesMadeFrom${enumLabel('FieldOrderBasis', prices.basis)}`] = prices.pricedCount;
+  if (prices.result === 'MADE') stats[`pricesMadeFrom${prices.basis}`] = prices.pricedCount;
   if (prices.result === 'UNCHANGED') stats['pricesUnchanged'] = prices.pricedCount;
   if (prices.result === 'KEPT_AS_EDITED') {
     stats['pricesKeptAsEdited'] = 1;

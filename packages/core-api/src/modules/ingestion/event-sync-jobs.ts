@@ -35,7 +35,7 @@ export interface EventSyncJobsDependencies {
   sportEvents: Pick<SportEventRepository, 'findById' | 'findFeedScope'>;
   feeds: Pick<EventFeedSync, 'runEventSync'>;
   syncRuns: Pick<ProviderSyncRunRepository, 'findManyByIds'>;
-  syncRunLedger: Pick<ProviderSyncRunLedger, 'createSubmissions' | 'executeFeedRun' | 'failInterruptedRuns' | 'failInterruptedRunsOfJob'>;
+  syncRunLedger: Pick<ProviderSyncRunLedger, 'createSubmissions' | 'submittedRunOfJob' | 'executeFeedRun' | 'failInterruptedRuns' | 'failInterruptedRunsOfJob'>;
   registry: Pick<ProviderRegistry, 'bySourceId'>;
   /** The ingestion schedule: a webhook's or the tick's scores job runs only while live scores are on. */
   schedule: { getConfig(): Promise<IngestionScheduleConfig> };
@@ -88,8 +88,10 @@ export class EventSyncJobs {
     }
     if (context.attempt > 1) await this.deps.syncRunLedger.failInterruptedRunsOfJob(context.jobId);
 
+    // The run a try the provider turned away left SUBMITTED for this one (#2617), or a new one.
+    const deferred = await this.deps.syncRunLedger.submittedRunOfJob(context.jobId, kind);
     const normalizedRequest = this.normalized(context.trigger, { ...scope, kind });
-    const syncRun = (await this.deps.syncRunLedger.createSubmissions({
+    const syncRun = deferred ?? (await this.deps.syncRunLedger.createSubmissions({
       normalizedRequest,
       providerId: feedRef.providerId,
       submittedAt: this.now(),
@@ -129,8 +131,8 @@ export class EventSyncJobs {
       const record = await this.deps.syncRunLedger.executeFeedRun(syncRun, feed, { backgroundJobId: context.jobId });
       return { changedCount: syncChangedRows(record.writeDiagnostics) };
     } catch (error) {
-      // The provider turned the feed away for now (league model 1c): the run is marked FAILED as
-      // rate limited, and the job is queued again for when the provider will answer.
+      // The provider turned the feed away for now (league model 1c): the ledger put the run back to
+      // SUBMITTED, and the job is queued again for when the provider will answer, to run it then (#2617).
       if (jobDeferredUntilOf(error) !== null) throw error;
       if (error instanceof SyncRunOutcomeUnrecordedError) throw error;
       this.deps.logger?.error({ ...scope, syncRunId, error }, 'A Sync now feed failed; its run is marked FAILED');
