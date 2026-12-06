@@ -93,6 +93,12 @@ describe("PageHeader", () => {
     expect(screen.getByText("Users", { selector: "span" })).toHaveAttribute("aria-current", "page");
   });
 
+  it("gives a breadcrumb link a phone-sized tap height without changing its desktop size", () => {
+    renderHeader(<PageHeader breadcrumbs={[{ href: "/league/OFFICE", label: "Office League" }, { label: "Teams" }]} title="Teams" />);
+
+    expect(screen.getByRole("link", { name: "Office League" })).toHaveClass("max-sm:min-h-11", "max-sm:inline-flex");
+  });
+
   it("ends each fact but the last with a dot, so a wrapped fact line never opens with one", () => {
     renderHeader(<PageHeader meta={<><span>Tiered</span><span>Entries: 6 of 100</span></>} testId="contest" title="Masters Pool" />);
 

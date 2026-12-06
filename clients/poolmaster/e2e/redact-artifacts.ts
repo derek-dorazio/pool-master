@@ -46,7 +46,7 @@ const MEDIA_SIGNATURES: Array<{ offset: number; bytes: number[] }> = [
 class UnredactableFileError extends Error {}
 
 const SENSITIVE_JSON_KEYS = [
-  'password', 'confirmPassword', 'temporaryPassword', 'identifier', 'username', 'email',
+  'password', 'confirmPassword', 'identifier', 'username', 'email',
   'accessToken', 'refreshToken', 'csrfToken',
 ].join('|');
 

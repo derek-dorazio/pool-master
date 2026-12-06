@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
-import { cn } from "./class-names";
+import { cn, PHONE_TAP_TARGET } from "./class-names";
 import { Heading } from "./heading";
 import { IconAvatar } from "./icon-avatar";
 
@@ -206,7 +206,7 @@ export function Breadcrumbs({
                   </span>
                 ) : (
                   <Link
-                    className="font-medium text-primary transition hover:opacity-80"
+                    className={cn("font-medium text-primary transition hover:opacity-80", PHONE_TAP_TARGET)}
                     to={breadcrumb.href}
                   >
                     {breadcrumb.label}

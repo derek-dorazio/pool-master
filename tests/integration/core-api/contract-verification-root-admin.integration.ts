@@ -608,7 +608,7 @@ describe('Contract verification (root admin)', () => {
     });
     expect(resetPasswordRes.statusCode).toBe(200);
     expect(UserResetPasswordResponseSchema.safeParse(resetPasswordRes.json()).success).toBe(true);
-    expect(typeof resetPasswordRes.json<UserResetPasswordResponse>().temporaryPassword).toBe('string');
+    expect(resetPasswordRes.json<UserResetPasswordResponse>().outcome).toBe('SENT');
 
     const setStatusRes = await getApp().inject({
       method: 'PUT',

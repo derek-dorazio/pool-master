@@ -20,7 +20,7 @@ import { LeagueMenuBar } from "@/features/leagues/league-menu-bar";
 import { useLeaguesQuery } from "@/features/leagues/use-leagues-query";
 import { LeagueSelector } from "./league-selector";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@poolmaster/shared/domain";
-import { StatusBadge, Text } from "@/features/shared/ui";
+import { PHONE_TAP_TARGET, StatusBadge, Text } from "@/features/shared/ui";
 
 /** The public How to Play page (#803): linked from the signed-out header and from every page's footer. */
 const HOW_TO_PLAY_PATH = "/how-to-play";
@@ -237,12 +237,12 @@ export function AppShell() {
       <footer className="border-t border-border">
         <Text as="div" className="mx-auto flex max-w-6xl flex-wrap gap-4 px-4 py-6 sm:px-6" variant="meta">
           <Text asChild hoverTone="default" size="inherit" tone="inherit">
-            <Link data-testid="app-shell-footer-how-to-play" to={HOW_TO_PLAY_PATH}>
+            <Link className={PHONE_TAP_TARGET} data-testid="app-shell-footer-how-to-play" to={HOW_TO_PLAY_PATH}>
               {displayString('page.appShell.appShellHowToPlay')}
             </Link>
           </Text>
           <Text asChild hoverTone="default" size="inherit" tone="inherit">
-            <Link data-testid="app-shell-footer-plans" to={PLANS_PATH}>
+            <Link className={PHONE_TAP_TARGET} data-testid="app-shell-footer-plans" to={PLANS_PATH}>
               {displayString('page.appShell.appShellPlans')}
             </Link>
           </Text>

@@ -10,6 +10,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { LightMyRequestResponse } from 'fastify';
+import { PasswordResetLinkOutcome } from '@poolmaster/shared/domain';
 import type { AuthResponse, UserResponse } from '@poolmaster/shared/dto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import {
@@ -549,9 +550,10 @@ describe('passwords', () => {
     expect((await login(session.identity.email)).statusCode).toBe(200);
   });
 
-  it('lets a root admin reset a password: the temporary one signs in and every old session is revoked', async () => {
+  it('lets a root admin send a person a password reset link, leaving their password and sessions as they are until they use it (#849)', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const session = await signedIn();
+    const sessionsBefore = await liveRefreshTokens(session.userId);
 
     const response = await getApp().inject({
       method: 'POST',
@@ -560,10 +562,10 @@ describe('passwords', () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(await liveRefreshTokens(session.userId)).toBe(0);
-    const { temporaryPassword } = response.json<{ temporaryPassword: string }>();
-    expect((await login(session.identity.email, temporaryPassword)).statusCode).toBe(200);
-    expect((await login(session.identity.email)).statusCode).toBe(401);
+    expect(response.json<{ outcome: string }>()).toEqual({ outcome: PasswordResetLinkOutcome.SENT });
+    expect(await getPrisma().passwordResetToken.count({ where: { userId: session.userId, usedAt: null, cancelledAt: null } })).toBe(1);
+    expect(await liveRefreshTokens(session.userId)).toBe(sessionsBefore);
+    expect((await login(session.identity.email)).statusCode).toBe(200);
   });
 
   it('refuses a password reset from a user who is not a root admin with 403', async () => {
