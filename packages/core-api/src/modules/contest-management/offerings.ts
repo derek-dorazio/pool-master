@@ -21,7 +21,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { SeasonSlotTeam } from '@poolmaster/shared/db';
 import { displayString, slotLabel } from '@poolmaster/shared/display-strings';
-import { eventOpening, type EventContestOpening, type EventOpeningState } from './contest-opening';
+import { eventOpening, slotsWindow, type EventContestOpening, type EventOpeningState } from './contest-opening';
 
 /** A Season slot of a league's current Season, as offerings read it. */
 export interface OfferableSeasonSlot {
@@ -166,12 +166,13 @@ export function offeringsOf(
         { sportEventIds: [sportEventId], seasonSlots: coverable, startingSlotId: start.id },
       );
       if ('problem' in resolved) return [];
-      const opening = eventOpening(event, template.contestType, now);
-      if (opening.opening === ContestOpening.CLOSED) return [];
       const covered = resolved.seasonSlotIds.flatMap((id) => {
         const row = slotsById.get(id);
         return row === undefined ? [] : [row];
       });
+      // Judged by the window of the slots it would cover (#2639): a play-in under way leaves the round after it open.
+      const opening = eventOpening(event, template.contestType, now, slotsWindow(event, covered.map((row) => row.slot)));
+      if (opening.opening === ContestOpening.CLOSED) return [];
       const startRow = slotsById.get(start.id);
       if (startRow === undefined) return [];
       const label = offeringLabel(covered.map((row) => row.slot));
