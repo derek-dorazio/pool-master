@@ -214,8 +214,6 @@ export interface ProviderNotifiedEvent {
   sport: Sport;
   providerId: string;
   externalId: string;
-  /** Whether the event is `IN_PROGRESS`; false for one still `SCHEDULED` past its start. */
-  inProgress: boolean;
 }
 
 /** The counts a release's ready checks read of one event besides its admin counts (#1823). */

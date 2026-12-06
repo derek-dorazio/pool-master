@@ -23,15 +23,13 @@ import {
   LiveScoreResultSchema,
   type LiveScoreResult,
 } from '@poolmaster/shared/dto';
-import { CompetitionFieldSource, JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportEventStatus } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, SCORES_EVENT_STATUSES } from '@poolmaster/shared/domain';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics } from './sync-write-diagnostics';
 import type { DomainEvents } from '../../domain-events';
 import type { LiveScoreTargetEvent, LiveScoreWriteDeps, LiveScoreWriter, ScoringFamilyEvent, ScoringFamilyModule } from '../../scoring-families';
 import { countLiveScoreUpdates } from './live-score-count';
 
-/** The event statuses a live score is written in: scheduled, since the feed's first score starts the event (#2013), and in progress. */
-const LIVE_SCORE_EVENT_STATUSES: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS];
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import type { EventFieldCache } from '../../events/event-field-cache';
 import type { EventLifecycleService } from '../../events/event-lifecycle-service';
@@ -153,7 +151,7 @@ export async function publishLiveScoreUpdate(
   // A live score is accepted while its event is scheduled or in progress (#2013): the feed's first
   // score is what starts a Match, its slot and then the event, so a scheduled event takes it. A
   // draft is not released, and a finished one is settled.
-  if (!LIVE_SCORE_EVENT_STATUSES.includes(sportEvent.status)) {
+  if (!SCORES_EVENT_STATUSES.includes(sportEvent.status)) {
     deps.logger?.warn(
       {
         action: 'liveScore.publish.eventNotInProgress',

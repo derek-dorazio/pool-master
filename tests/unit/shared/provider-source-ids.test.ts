@@ -81,11 +81,11 @@ describe('the sync kinds a root admin can run on an event now (#2234)', () => {
 
   it.each([
     [SportEventStatus.DRAFT, ['FIELD']],
-    [SportEventStatus.SCHEDULED, ['FIELD']],
+    [SportEventStatus.SCHEDULED, ['FIELD', 'SCORES']],
     [SportEventStatus.IN_PROGRESS, ['FIELD', 'SCORES']],
     [SportEventStatus.COMPLETED, ['FIELD']],
     [SportEventStatus.CANCELLED, []],
-  ])('a synced %s event an hour past its end runs %j: its field from draft to completed, its scores only while in play', (status, kinds) => {
+  ])('a synced %s event an hour past its end runs %j: its field from draft to completed, its scores once scheduled, since a first score is what starts it, and while in play (#2618)', (status, kinds) => {
     expect(eventSyncKindsOf({ ...synced, status }, now)).toEqual(kinds);
   });
 

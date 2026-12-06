@@ -461,7 +461,9 @@ export class IngestionPersistence {
       const values = {
         ...(status === undefined ? {} : { status }),
         ranking,
-        oddsToWin: readEventScopedOddsToWin(participant, detail.externalId),
+        // Odds are written only when the feed states them for this event (#2619); a feed that
+        // sends none leaves the row's, a root admin's field edit included, as ranking above.
+        oddsToWin: readEventScopedOddsToWin(participant, detail.externalId) ?? decimalToNumber(existing?.oddsToWin ?? null),
         seedNumber,
       };
       const before = existing ? normalizeSportEventParticipantRow(existing) : undefined;

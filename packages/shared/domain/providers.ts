@@ -156,13 +156,19 @@ export type EventSyncKind = (typeof EVENT_SYNC_KINDS)[number];
 const PRE_PLAY_FIELD_SYNC_STATUSES = [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED] as const;
 
 /**
+ * The statuses an event takes scores in (#2013, #2618): scheduled, since the feed's first score
+ * is what starts an event, and in progress. The one rule for the score publisher and Sync now.
+ */
+export const SCORES_EVENT_STATUSES: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS];
+
+/**
  * The statuses each event sync kind runs in on a root admin's ask: its field before play, and
  * again once play starts or ends (a completed event only within its correction window,
- * `eventSyncKindsOf`); its scores while play is on.
+ * `eventSyncKindsOf`); its scores in `SCORES_EVENT_STATUSES`.
  */
 const EVENT_SYNC_KIND_STATUSES: Readonly<Record<EventSyncKind, readonly SportEventStatus[]>> = {
   [ProviderSyncKind.FIELD]: [...PRE_PLAY_FIELD_SYNC_STATUSES, SportEventStatus.IN_PROGRESS, SportEventStatus.COMPLETED],
-  [ProviderSyncKind.SCORES]: [SportEventStatus.IN_PROGRESS],
+  [ProviderSyncKind.SCORES]: SCORES_EVENT_STATUSES,
 };
 
 /**
@@ -170,7 +176,8 @@ const EVENT_SYNC_KIND_STATUSES: Readonly<Record<EventSyncKind, readonly SportEve
  * syncs (a test event, or a league no provider syncs); its FIELD while it is a draft, scheduled
  * or in play, and once completed only within its correction window (#2357): until
  * `syncCorrectionHours` after its end, since a field sync writes Season facts from the feed's
- * current state and must not rewrite an old event's; and its SCORES while it is in play. A
+ * current state and must not rewrite an old event's; and its SCORES once it is scheduled or in
+ * play, since its first score is what starts it (#2618). A
  * completed event with no stored end has no window to be within.
  */
 export function eventSyncKindsOf(event: {

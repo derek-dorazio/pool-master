@@ -4,7 +4,6 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 import {
   PROVIDER_NOTIFICATION_COALESCE_MS,
   PROVIDER_NOTIFICATION_RECONCILE_DELAY_MS,
-  PROVIDER_NOTIFICATION_STARTING_SYNC_DELAY_MS,
   ProviderNotificationService,
   type ProviderNotification,
 } from '../../../packages/core-api/src/modules/ingestion/provider-notifications';
@@ -37,8 +36,8 @@ const nflGameEnded: ProviderNotification = { ...nflPeriodEnded, notificationType
 /** PoolMaster's id for every notified event here; the job carries it as its Activity scope. */
 const LIVE_EVENT_ID = '7f3c2a10-1b4e-4c55-9a77-3e2f8d0c1a01';
 
-function liveEvent(externalId: string, sport: Sport, inProgress = true): ProviderNotifiedEvent {
-  return { sportEventId: LIVE_EVENT_ID, sport, providerId: 'balldontlie', externalId, inProgress };
+function liveEvent(externalId: string, sport: Sport): ProviderNotifiedEvent {
+  return { sportEventId: LIVE_EVENT_ID, sport, providerId: 'balldontlie', externalId };
 }
 
 /** The Game the provider's game id `424095` is mapped to, in the live event. */
@@ -63,7 +62,7 @@ const SYNCED_LEAGUES = [
 
 function setup(
   live: ProviderNotifiedEvent[],
-  delays: { coalesceMs?: number; startingSyncDelayMs?: number; reconcileDelayMs?: number } = {},
+  delays: { coalesceMs?: number; reconcileDelayMs?: number } = {},
   mapped: readonly ProviderMappedGame[] = [MAPPED_GAME],
 ) {
   const jobs = inMemoryBackgroundJobs(() => NOW);
@@ -168,16 +167,16 @@ describe('provider notifications (#1498)', () => {
 });
 
 describe('provider notifications as play starts and ends (#1499)', () => {
-  it('also finds the events still SCHEDULED past their start when play starts, and waits for the lifecycle sweep before syncing one', async () => {
+  it('also finds the events still SCHEDULED past their start when play starts, and syncs one after the same short wait, since its first score is what starts it (#2618)', async () => {
     const { jobs, service, findLiveNotifiedEvents } = setup([
-      liveEvent('nfl-2026-week-11', Sport.FOOTBALL, false),
+      liveEvent('nfl-2026-week-11', Sport.FOOTBALL),
     ]);
 
     await expect(service.receive({ ...nflPeriodEnded, notificationType: 'nfl.game.started', phase: 'START' })).resolves.toEqual({ events: 1, queued: 1 });
 
     expect(findLiveNotifiedEvents).toHaveBeenCalledWith(expect.objectContaining({ startedBy: NOW, sportEventIds: [LIVE_EVENT_ID] }));
     expect(jobs.rows).toEqual([expect.objectContaining({
-      runAt: new Date(NOW.getTime() + PROVIDER_NOTIFICATION_STARTING_SYNC_DELAY_MS),
+      runAt: new Date(NOW.getTime() + PROVIDER_NOTIFICATION_COALESCE_MS),
       dedupeKey: `SYNC_EVENT_SCORES:SYNC:${LIVE_EVENT_ID}`,
     })]);
   });
@@ -223,7 +222,7 @@ describe('provider notifications as play starts and ends (#1499)', () => {
   });
 
   it('waits the configured delays for a starting event\'s sync and a reconciling sync', async () => {
-    const starting = setup([liveEvent('1133', Sport.GOLF, false)], { startingSyncDelayMs: 7_000 });
+    const starting = setup([liveEvent('1133', Sport.GOLF)], { coalesceMs: 7_000 });
     await starting.service.receive(golfRoundStarted);
     expect(starting.jobs.rows[0]?.runAt).toEqual(new Date(NOW.getTime() + 7_000));
 

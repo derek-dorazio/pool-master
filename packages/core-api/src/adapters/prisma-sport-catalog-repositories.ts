@@ -975,7 +975,6 @@ export class PrismaSportEventRepository implements SportEventRepository {
       sport: sportOfEvent(row),
       providerId: query.providerId,
       externalId: mapping.externalId,
-      inProgress: row.status === SportEventStatus.IN_PROGRESS,
     })));
   }
 

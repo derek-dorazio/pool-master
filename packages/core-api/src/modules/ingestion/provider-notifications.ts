@@ -9,8 +9,8 @@
  * claims the job, so a notification during or after the sync queues the next one.
  *
  * #1499 adds three things. Play starting also finds the events still SCHEDULED past their start,
- * whose sync waits until the lifecycle sweep has moved them in progress (a live score is written
- * only then). Play ending queues a second, reconciling sync a while later, for the corrections a
+ * synced after the same short wait: a live score is written to a SCHEDULED event, and its first
+ * score is what starts it (#2013, #2618). Play ending queues a second, reconciling sync a while later, for the corrections a
  * provider makes after the final whistle. And every notification records when it arrived on the
  * Games it is about, so the sync tick can tell when an event in play has gone quiet.
  *
@@ -55,12 +55,6 @@ export type ProviderNotification = {
 /** How long a notified event's sync waits for the rest of a burst, by default. */
 export const PROVIDER_NOTIFICATION_COALESCE_MS = 60_000;
 
-/**
- * How long the sync of an event still SCHEDULED when play started waits, by default: one event
- * lifecycle sweep (every 5 minutes) and a minute more, so the event is in progress when it runs.
- */
-export const PROVIDER_NOTIFICATION_STARTING_SYNC_DELAY_MS = 6 * 60_000;
-
 /** How long after play ends the reconciling sync runs, by default. */
 export const PROVIDER_NOTIFICATION_RECONCILE_DELAY_MS = 10 * 60_000;
 
@@ -80,8 +74,6 @@ export interface ProviderNotificationServiceDependencies {
   jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
   /** How long a sync waits for the rest of a burst; PROVIDER_NOTIFICATION_COALESCE_MS by default. */
   coalesceMs?: number;
-  /** PROVIDER_NOTIFICATION_STARTING_SYNC_DELAY_MS by default. */
-  startingSyncDelayMs?: number;
   /** PROVIDER_NOTIFICATION_RECONCILE_DELAY_MS by default. */
   reconcileDelayMs?: number;
   now?: () => Date;
@@ -90,12 +82,10 @@ export interface ProviderNotificationServiceDependencies {
 
 export class ProviderNotificationService {
   private readonly coalesceMs: number;
-  private readonly startingSyncDelayMs: number;
   private readonly reconcileDelayMs: number;
 
   constructor(private readonly deps: ProviderNotificationServiceDependencies) {
     this.coalesceMs = deps.coalesceMs ?? PROVIDER_NOTIFICATION_COALESCE_MS;
-    this.startingSyncDelayMs = deps.startingSyncDelayMs ?? PROVIDER_NOTIFICATION_STARTING_SYNC_DELAY_MS;
     this.reconcileDelayMs = deps.reconcileDelayMs ?? PROVIDER_NOTIFICATION_RECONCILE_DELAY_MS;
   }
 
@@ -114,7 +104,7 @@ export class ProviderNotificationService {
       { sportEventId: event.sportEventId },
       { runAt, wait, start: WEBHOOK_START, providerCode: requireProviderCodeOfSourceId(event.providerId) },
     );
-    const syncs = events.map((event) => scoresJob(event, after(event.inProgress ? this.coalesceMs : this.startingSyncDelayMs), EventSyncWait.SYNC));
+    const syncs = events.map((event) => scoresJob(event, after(this.coalesceMs), EventSyncWait.SYNC));
     const reconciles = notification.phase !== 'END' ? [] : events.map((event) => scoresJob(event, after(this.reconcileDelayMs), EventSyncWait.RECONCILE));
     // poolmaster-allow-direct-job: the webhook's syncs, in one write
     const queued = await this.deps.jobs.enqueueAll([...syncs, ...reconciles]);
