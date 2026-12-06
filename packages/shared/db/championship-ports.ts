@@ -60,11 +60,10 @@ export interface TrophyContest {
 
 /** Each squad's finish in a settled contest (#863, #2022), written at settlement and read by league and year. */
 export interface ChampionshipRepository {
-  /** Writes a contest's finishes as it first settles; one already written for its contest and squad is kept. Answers how many it wrote. */
-  insertContestFinishes(finishes: readonly ContestSquadFinish[]): Promise<number>;
   /**
-   * Replaces a re-settled contest's finishes with these (18.B), all or none: its squads placed
-   * again, one no longer placed gone. Answers how many it wrote.
+   * Writes a contest's finishes, replacing any it has, all or none: at its first settlement, at a
+   * retry of one that failed before the contest completed (the retry's places stand), and at a
+   * Re-settle (18.B), its squads placed again, one no longer placed gone. Answers how many it wrote.
    */
   replaceContestFinishes(contestId: string, finishes: readonly ContestSquadFinish[]): Promise<number>;
   /** Every finish of the league, of every year, in the order their contests settled. */
