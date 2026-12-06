@@ -222,9 +222,10 @@ const PICK_EM_ATS_TEMPLATE_ID = 'template-pick_em-against-the-spread';
 
 /**
  * The Season slots a test contest's coverage resolves from: one per definition asked for, on the
- * test event (every event the reader answers is that one).
+ * test event (every event the reader answers is that one). Test slots by default, which stand on
+ * their event's timing, so a contest's window is its event's; `slot` sets a synced slot's own.
  */
-function coverableSeasons(): Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'> {
+function coverableSeasons(slot: { status: SeasonSlotStatus; startsAt: Date | null } | null = null): Pick<SportLeagueSeasonRepository, 'findCoverableSlots' | 'findCurrentSeasonSlots' | 'findEventSlotTeams'> {
   return {
     findCurrentSeasonSlots: jest.fn(async () => []),
     findEventSlotTeams: jest.fn(async () => new Map()),
@@ -233,7 +234,9 @@ function coverableSeasons(): Pick<SportLeagueSeasonRepository, 'findCoverableSlo
       slotDefinitionId,
       seasonCompetitionId: 'season-competition-regular',
       sportEventId: '11111111-1111-1111-1111-111111111111',
-      isTestData: false,
+      isTestData: slot === null,
+      status: slot?.status ?? SeasonSlotStatus.SCHEDULED,
+      startsAt: slot?.startsAt ?? null,
     }))),
   };
 }
@@ -1681,6 +1684,7 @@ describe('ContestManagementService', () => {
       const coveredSlot = { id: `season-slot-${EVENT_SLOT_DEFINITION_ID}`, status: slotStatus, startsAt: slotStart, isTestData: false };
       const reader = createSportEventReader({ status: SportEventStatus.IN_PROGRESS, startDate: PAST, participantCount: 72 });
       reader.findSlots.mockResolvedValue(new Map([[EVENT_ID, [coveredSlot]]]));
+      const seasons = coverableSeasons({ status: slotStatus, startsAt: slotStart });
       const window = await contestOpening(
         { ...reader, nextSquaresKickoff: jest.fn().mockResolvedValue(null) },
         EVENT_ID,
@@ -1696,7 +1700,7 @@ describe('ContestManagementService', () => {
         configTemplates: createContestConfigTemplateRepo(),
         configurations: createContestConfigurationRepo(),
         tiers: createSportEventTierServiceStub(),
-        seasons: coverableSeasons(),
+        seasons,
         sportEventReader: reader,
         cups: createCupKeeper(),
         planEntitlements: platinumEntitlements(),
@@ -2414,7 +2418,8 @@ describe('ContestManagementService — a contest of several events', () => {
     findEventSlotTeams: jest.fn(async () => new Map()),
     findCoverableSlots: jest.fn(async (_seasonId: string, slotDefinitionIds: readonly string[]) => [MASTERS, PGA, US_OPEN, LPGA_MAJOR, NEXT_MASTERS]
       .flatMap((sportEventId) => slotDefinitionIds.map((slotDefinitionId) => ({
-        id: slotOf(sportEventId), slotDefinitionId, seasonCompetitionId: 'season-competition-regular', sportEventId, isTestData: false,
+        // Test slots, standing on their events' timing.
+        id: slotOf(sportEventId), slotDefinitionId, seasonCompetitionId: 'season-competition-regular', sportEventId, isTestData: true, status: SeasonSlotStatus.SCHEDULED, startsAt: null,
       })))),
   });
   /** The fixture templates, covering all their listed slots: every slot of the chosen events. */
