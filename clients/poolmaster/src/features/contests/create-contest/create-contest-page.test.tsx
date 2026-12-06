@@ -599,7 +599,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
 
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
     expect(submittedBody()).toHaveProperty('templateId', '11111111-1111-4111-8111-111111111111');
-    expect(submittedBody()).toEqual(expect.objectContaining({ configuration: { contestType: 'TIERED', picksPerTier: 1, countedScores: 5 } }));
+    expect(submittedBody()).toEqual(expect.objectContaining({ configuration: { contestType: 'TIERED', picksPerTier: 1, countedScores: 5, maxEntriesPerSquad: null } }));
   });
 
   it('resets scores that count to all but two tiers\' worth when picks per tier changes', async () => {

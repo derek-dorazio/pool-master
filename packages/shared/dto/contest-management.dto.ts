@@ -84,7 +84,7 @@ export type ContestConfigurationRequest = z.infer<
  * A Set up contest's edit (#2626): its rules and, when sent, its new name, written in one request
  * under the one status check, so a rename can never land without the rules or the other way round.
  */
-export const UpdateContestConfigurationRequestSchema = ContestRulesEditRequestSchema.describe('Contest rules, entries-per-team limit and, optionally, a new contest name, one shape per contest type. `contestType` must match the contest\'s.');
+const UpdateContestConfigurationRequestSchema = ContestRulesEditRequestSchema.describe('Contest rules, entries-per-team limit and, optionally, a new contest name, one shape per contest type. `contestType` must match the contest\'s.');
 export type UpdateContestConfigurationRequest = z.infer<typeof UpdateContestConfigurationRequestSchema>;
 
 /** Error code for budget rules on an event whose field was never priced (#93). */
