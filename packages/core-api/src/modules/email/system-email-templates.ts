@@ -259,11 +259,11 @@ export interface ContestEntryReminderEmailData {
 export const StandingsMomentKind = {
   /** A stroke-play round finished, and more rounds remain (catalog row E2). */
   ROUND: 'ROUND',
-  /** One event of a season contest settled, and more events remain (E6). */
+  /** Events of a season contest settled, and more events remain (E6). */
   EVENT: 'EVENT',
-  /** A pick'em week settled, and more weeks remain (E3). */
+  /** Pick'em weeks settled, and more weeks remain (E3). */
   PICK_EM_WEEK: 'PICK_EM_WEEK',
-  /** A survivor week settled, and more weeks remain (E3, with E5 for the reader's entries that went out). */
+  /** Survivor weeks settled, and more weeks remain (E3, with E5 for the reader's entries that went out). */
   SURVIVOR_WEEK: 'SURVIVOR_WEEK',
   /** Every game of a bracket round has a result, and more rounds remain (E4). */
   BRACKET_ROUND: 'BRACKET_ROUND',
@@ -291,24 +291,30 @@ export interface StandingsEntryName {
   squadName: string;
 }
 
+/** One pick'em week a standings email covers, and its news. */
+export interface StandingsPickEmWeek {
+  name: string;
+  /** The week's winners: more than one when they tie. */
+  winners: StandingsEntryName[];
+  /** The week's leaders by the week's points, at most 10 and anyone tied with the 10th. */
+  weekLeaders: StandingsLine[];
+  /** How many entries played the week. */
+  weekEntryCount: number;
+}
+
+/**
+ * Event results and week results cover every event or week settled since the contest's last
+ * standings email, oldest first (#882): a backlog settled in one sitting is one email, whose board
+ * is the standings after the last of them.
+ */
 export type StandingsMoment =
   | { kind: typeof StandingsMomentKind.ROUND; eventName: string; roundNumber: number }
-  | { kind: typeof StandingsMomentKind.EVENT; eventName: string; nextEvent?: StandingsNextEvent }
-  | {
-    kind: typeof StandingsMomentKind.PICK_EM_WEEK;
-    eventName: string;
-    /** The week's winners: more than one when they tie. */
-    winners: StandingsEntryName[];
-    /** The week's leaders by the week's points, at most 10 and anyone tied with the 10th. */
-    weekLeaders: StandingsLine[];
-    /** How many entries played the week. */
-    weekEntryCount: number;
-    nextWeek?: StandingsNextWeek;
-  }
+  | { kind: typeof StandingsMomentKind.EVENT; eventNames: string[]; nextEvent?: StandingsNextEvent }
+  | { kind: typeof StandingsMomentKind.PICK_EM_WEEK; weeks: StandingsPickEmWeek[]; nextWeek?: StandingsNextWeek }
   | {
     kind: typeof StandingsMomentKind.SURVIVOR_WEEK;
-    eventName: string;
-    /** Entries still in after the week, of `entryCount`. */
+    weekNames: string[];
+    /** Entries still in after the last of the weeks, of `entryCount`. */
     stillIn: number;
     nextWeek?: StandingsNextWeek;
   }
@@ -361,6 +367,8 @@ export interface StandingsElimination {
   entryUrl: string;
   /** The team it picked; null when it had no pick. */
   team: string | null;
+  /** The week it went out in, a playoff round by its own name. */
+  weekName: string;
 }
 
 /** Which of an entry's picks went out in the round: golfers who missed the cut. */
@@ -1825,46 +1833,57 @@ function standingsWording(data: ContestStandingsEmailData, language: string | un
         lead: displayString('email.contestStandings.roundLead', { contest, round, event: moment.eventName }, language),
       };
     }
-    case StandingsMomentKind.EVENT:
+    case StandingsMomentKind.EVENT: {
+      const event = listOf(moment.eventNames, 'conjunction', language);
       return {
-        subject: displayString('email.contestStandings.afterSubject', { event: moment.eventName, contest }, language),
-        title: displayString('email.contestStandings.resultsTitle', { event: moment.eventName }, language),
-        lead: `${displayString('email.contestStandings.eventDone', { event: moment.eventName }, language)} ${standsNow}`,
+        subject: displayString('email.contestStandings.afterSubject', { event, contest }, language),
+        title: displayString('email.contestStandings.resultsTitle', { event }, language),
+        lead: `${describeDone(moment.eventNames, language)} ${standsNow}`,
       };
-    case StandingsMomentKind.PICK_EM_WEEK:
+    }
+    case StandingsMomentKind.PICK_EM_WEEK: {
+      const names = moment.weeks.map((week) => week.name);
+      const event = listOf(names, 'conjunction', language);
       return {
-        subject: displayString('email.contestStandings.afterSubject', { event: moment.eventName, contest }, language),
-        title: displayString('email.contestStandings.resultsTitle', { event: moment.eventName }, language),
-        lead: [displayString('email.contestStandings.eventDone', { event: moment.eventName }, language), describeWeekWinners(moment.winners, language), standsNow]
+        subject: displayString('email.contestStandings.afterSubject', { event, contest }, language),
+        title: displayString('email.contestStandings.resultsTitle', { event }, language),
+        lead: [describeDone(names, language), ...moment.weeks.map((week) => describeWeekWinners(week, language)), standsNow]
           .filter((sentence) => sentence !== null)
           .join(' '),
       };
+    }
     case StandingsMomentKind.BRACKET_ROUND:
       return {
         subject: displayString('email.contestStandings.afterSubject', { event: moment.roundName, contest }, language),
         title: displayString('email.contestStandings.resultsTitle', { event: moment.roundName }, language),
         lead: `${displayString('email.contestStandings.bracketRoundDone', { round: moment.roundName, event: moment.eventName }, language)} ${standsNow}`,
       };
-    case StandingsMomentKind.SURVIVOR_WEEK:
+    case StandingsMomentKind.SURVIVOR_WEEK: {
+      const event = listOf(moment.weekNames, 'conjunction', language);
       return {
-        subject: displayString('email.contestStandings.afterSubject', { event: moment.eventName, contest }, language),
-        title: displayString('email.contestStandings.resultsTitle', { event: moment.eventName }, language),
-        lead: displayString('email.contestStandings.stillIn', {
-          event: moment.eventName,
+        subject: displayString('email.contestStandings.afterSubject', { event, contest }, language),
+        title: displayString('email.contestStandings.resultsTitle', { event }, language),
+        lead: `${describeDone(moment.weekNames, language)} ${displayString('email.contestStandings.stillIn', {
           count: moment.stillIn,
           entries: displayString('email.common.entries', { count: data.entryCount }, language),
           contest,
-        }, language),
+        }, language)}`,
       };
+    }
   }
 }
 
-/** "Eagle Eyes won the week."; null when nobody did. Entries go by their names alone (#1564). */
-function describeWeekWinners(winners: readonly StandingsEntryName[], language: string | undefined): string | null {
-  const names = winners.map((winner) => winner.entryName);
+/** "Week 5 is done.", or "Week 4 and Week 5 are done." */
+function describeDone(names: readonly string[], language: string | undefined): string {
+  return displayString('email.contestStandings.eventDone', { event: listOf(names, 'conjunction', language), count: names.length }, language);
+}
+
+/** "Eagle Eyes won Week 5."; null when nobody did. Entries go by their names alone (#1564). */
+function describeWeekWinners(week: StandingsPickEmWeek, language: string | undefined): string | null {
+  const names = week.winners.map((winner) => winner.entryName);
   if (names.length === 0) return null;
-  if (names.length === 1) return displayString('email.contestStandings.weekWinner', { winner: names[0] ?? '' }, language);
-  return displayString('email.contestStandings.weekTie', { winners: listOf(names, 'conjunction', language) }, language);
+  if (names.length === 1) return displayString('email.contestStandings.weekWinner', { winner: names[0] ?? '', week: week.name }, language);
+  return displayString('email.contestStandings.weekTie', { winners: listOf(names, 'conjunction', language), week: week.name }, language);
 }
 
 /** The heading over the contest's leaders, by how its entries are scored. */
@@ -1898,11 +1917,11 @@ function describeChampion(champion: StandingsChampion, language: string | undefi
   }, language);
 }
 
-/** "Lucky Picks is out: Chicago didn't win in Week 5." The week is the one the email is about, a playoff round by its own name. */
-function describeElimination(out: StandingsElimination, weekName: string, language: string | undefined): string {
+/** "Lucky Picks is out: Chicago didn't win in Week 5." The week it went out in, a playoff round by its own name. */
+function describeElimination(out: StandingsElimination, language: string | undefined): string {
   return out.team === null
-    ? displayString('email.contestStandings.outNoPick', { entry: out.entryName, when: weekName }, language)
-    : displayString('email.contestStandings.outLost', { entry: out.entryName, team: out.team, when: weekName }, language);
+    ? displayString('email.contestStandings.outNoPick', { entry: out.entryName, when: out.weekName }, language)
+    : displayString('email.contestStandings.outLost', { entry: out.entryName, team: out.team, when: out.weekName }, language);
 }
 
 /** "up 2", "down 1", "no change"; null with nothing to compare with. */
@@ -1993,15 +2012,18 @@ function renderContestStandingsEmail(
       displayString('email.contestStandings.nextWeekValue', { week: moment.nextWeek.name, day: formatDay(moment.nextWeek.firstKickoffAt, context) }, language),
     ]);
   }
-  const weekLeaders = moment.kind === StandingsMomentKind.PICK_EM_WEEK ? moment.weekLeaders : [];
-  const weekLeadersTitle = moment.kind !== StandingsMomentKind.PICK_EM_WEEK
-    ? ''
-    : weekLeaders.length < moment.weekEntryCount
-      ? displayString('email.contestStandings.weekLeadersTopOf', { event: moment.eventName, shown: String(weekLeaders.length), count: String(moment.weekEntryCount) }, language)
-      : displayString('email.contestStandings.weekLeadersEveryone', { event: moment.eventName }, language);
+  // Each pick'em week's leaders, under the week's own heading, oldest week first.
+  const weekTables = (moment.kind === StandingsMomentKind.PICK_EM_WEEK ? moment.weeks : [])
+    .filter((week) => week.weekLeaders.length > 0)
+    .map((week) => ({
+      title: week.weekLeaders.length < week.weekEntryCount
+        ? displayString('email.contestStandings.weekLeadersTopOf', { event: week.name, shown: String(week.weekLeaders.length), count: String(week.weekEntryCount) }, language)
+        : displayString('email.contestStandings.weekLeadersEveryone', { event: week.name }, language),
+      lines: week.weekLeaders,
+    }));
   const leadersTitle = standingsLeadersTitle(data, language);
   const personalLines: EntryNews[] = [
-    ...data.out.map((out) => ({ ...out, sentence: describeElimination(out, moment.eventName, language) })),
+    ...data.out.map((out) => ({ ...out, sentence: describeElimination(out, language) })),
     ...data.champions.map((champion) => ({ ...champion, sentence: describeChampion(champion, language) })),
     ...data.cut.map((news) => ({ ...news, sentence: displayString('email.contestStandings.missedCut', { entry: news.entryName, names: news.names.join(', ') }, language) })),
   ];
@@ -2015,7 +2037,7 @@ function renderContestStandingsEmail(
     paragraph(escapeHtml(wording.lead)),
     ...(yourBest ? [placeCallout(yourBest, placeNote, language)] : []),
     ...personalLines.map((line) => paragraph(entryNewsHtml(line))),
-    ...(weekLeaders.length > 0 ? [sectionTitle(weekLeadersTitle), standingsTable(weekLeaders, language)] : []),
+    ...weekTables.flatMap((table) => [sectionTitle(table.title), standingsTable(table.lines, language)]),
     sectionTitle(leadersTitle),
     standingsTable(data.top, language),
     ...(data.yours.length > 0 ? [sectionTitle(yoursTitle), standingsTable(data.yours, language)] : []),
@@ -2030,7 +2052,7 @@ function renderContestStandingsEmail(
     wording.lead,
     ...(yourBest ? ['', placeCalloutLine(yourBest, placeNote, language)] : []),
     ...(personalLines.length > 0 ? ['', ...personalLines.map(entryNewsText)] : []),
-    ...(weekLeaders.length > 0 ? ['', `${weekLeadersTitle}:`, ...weekLeaders.map(textLine)] : []),
+    ...weekTables.flatMap((table) => ['', `${table.title}:`, ...table.lines.map(textLine)]),
     '',
     `${leadersTitle}:`,
     ...data.top.map(textLine),

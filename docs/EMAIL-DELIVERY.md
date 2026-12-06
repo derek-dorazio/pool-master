@@ -591,17 +591,19 @@ roster, pick'em, survivor or bracket contest is `ACTIVE`, one goes after each mo
 - **After an event of a contest across several events**: the event's
   standings settled and another event of the contest remains to play. It shows each entry's
   result in that event and the next event, with when its picks close. Not after the last event:
-  the final results cover it. Each event is told on its own, so two that settle within the hour
-  (a commissioner settling a backlog) each get their email, oldest first (#882).
+  the final results cover it. Events settled in one sitting (a commissioner settling a backlog)
+  share one email, "After The Masters and PGA Championship", which waits until the last of them
+  is due and shows the board after it (#882).
 - **After a pick'em or survivor week** ("After Week 3: NFL Pick'em", "After Wild Card Round:
   Playoff Survivor"): the week's standings settled and another week remains to play. A week is
   one covered slot (`contestWeeksOf`), so a playoff that a survivor contest plays a week per
   round, or a season played as one event, is told round by round or week by week, the round by
-  its own name (#885). Each week due is told on its own, oldest first. It gives next week's
-  first kickoff. Pick'em names the
-  week's winners and lists the week's top 10 by its points above the season's; survivor says how
-  many entries are still in and marks the ones out, and tells a reader whose entry went out that
-  week which team it picked, or that it had no pick. It links to the contest to make next week's
+  its own name (#885). Weeks settled in one sitting share one email ("After Week 1, Week 2, and
+  Week 3"), sent once the last is due, with each week's news and the board after the last (#882);
+  an email covers only the weeks settled since the last one told. It gives next week's first
+  kickoff. Pick'em names each week's winners and lists each week's top 10 by its points above the
+  season's; survivor says how many entries are still in and marks the ones out, and tells a reader
+  whose entry went out which team it picked in which week, or that it had no pick. It links to the contest to make next week's
   picks for readers with an entry (in survivor, an entry still in).
 - **After a bracket round** ("After Sweet 16: March Madness"): every game of the round has its
   result or was cancelled, at the latest time any of them was written (a game records no result

@@ -676,7 +676,7 @@ describe('LiveStandings.queueDue', () => {
     const [toBen] = emailsTo(ben.user.id);
     expect(toBen.subject).toBe('After Week 1: NFL Pick\'em');
     expect(aboutOf(toBen)).toEqual({ kind: EmailSubjectKind.CONTEST_SLOT, contestId: contest.id, contestSeasonSlotId: slotOf(world, contest.id, week1.id) });
-    expect(toBen.textBody).toContain('Week 1 is done. Entry e1 won the week.');
+    expect(toBen.textBody).toContain('Week 1 is done. Entry e1 won Week 1.');
     expect(toBen.textBody).toContain(`Week 1, everyone:\n1. Entry e1, 12\n2. Entry e2, yours, 9 <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e2>\n`);
     expect(toBen.textBody).toContain(`Season standings, by points:\n1. Entry e1, 12\n2. Entry e2, yours, 9 <https://app.example.test/league/OFFICE24/contests/${contest.id}?entry=e2>\n3. Entry e3, yours, 0`);
     expect(toBen.textBody).toContain('Next week: Week 2, first kickoff');
@@ -785,20 +785,74 @@ describe('LiveStandings.queueDue', () => {
     expect(aboutOf(toAna)).toEqual({ kind: EmailSubjectKind.CONTEST_SLOT, contestId: contest.id, contestSeasonSlotId: slotIds[1] });
   });
 
-  it('sends each of two pick\'em weeks that settle within the hour its own results, oldest first', async () => {
-    const week1SettledAt = new Date('2026-09-22T04:00:00.000Z');
-    const { league, contest, week1, week2, week3 } = await liveWeeks(ContestType.PICK_EM, week1SettledAt);
+  /** A live pick'em of four weeks, the first three played, and a board on which Entry e2 won Week 2 and Entry e1 every other. */
+  function pickEmOfFourWeeks() {
+    const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
+    const weeks = [
+      world.addSportEvent({ name: 'Week 1', startDate: new Date('2026-09-11T00:20:00.000Z'), status: SportEventStatus.COMPLETED }),
+      world.addSportEvent({ name: 'Week 2', startDate: new Date('2026-09-18T00:15:00.000Z'), status: SportEventStatus.COMPLETED }),
+      world.addSportEvent({ name: 'Week 3', startDate: new Date('2026-09-25T00:15:00.000Z'), status: SportEventStatus.COMPLETED }),
+      world.addSportEvent({ name: 'Week 4', startDate: new Date('2026-10-02T00:15:00.000Z'), status: SportEventStatus.SCHEDULED }),
+    ];
+    const contest = world.addContest(league.id, { name: 'NFL Pick\'em', status: ContestStatus.ACTIVE, contestType: ContestType.PICK_EM, sportEventIds: weeks.map((week) => week.id) });
     const ana = member(league.id, 'Ana');
-    pickEmBoards.set(contest.id, pickEmBoard(contest.id, [week1.id, week2.id, week3.id], [
-      { entryId: 'e1', squad: ana.squad, position: 1, total: 12, week1: { position: 1, points: 12 } },
-    ]));
-    world.setEventStatus(week2.id, SportEventStatus.COMPLETED);
-    await settle(contest.id, week2.id, 'e1', after(week1SettledAt, 30));
+    const ben = member(league.id, 'Ben');
+    const board = pickEmBoard(contest.id, weeks.map((week) => week.id), [
+      { entryId: 'e1', squad: ana.squad, position: 1, total: 30, week1: { position: 1, points: 12 } },
+      { entryId: 'e2', squad: ben.squad, position: 2, total: 25, week1: { position: 2, points: 9 } },
+    ]);
+    const winnerOf = (index: number): string => (index === 1 ? 'e2' : 'e1');
+    pickEmBoards.set(contest.id, {
+      ...board,
+      weeks: board.weeks.map((week, index) => (index < 3 ? { ...week, settled: true, winnerEntryIds: [winnerOf(index)] } : week)),
+      entries: board.entries.map((entry) => ({
+        ...entry,
+        weeks: entry.weeks.map((week, index) => {
+          if (index === 0 || index > 2) return week;
+          const place = entry.entryId === winnerOf(index) ? 1 : 2;
+          return { ...week, submitted: true, points: 12 - place, position: place, displayPosition: String(place), weeklyWinner: place === 1 };
+        }),
+      })),
+    });
+    return { contest, weeks, ana, ben };
+  }
 
+  it('sends one email for three pick\'em weeks settled in one sitting, once the last is due, naming each week with its own winner and leaders over the board after the last', async () => {
+    const { contest, weeks, ana } = pickEmOfFourWeeks();
+    const [week1, week2, week3] = weeks.map((week) => week.id);
+    const week1SettledAt = new Date('2026-09-29T04:00:00.000Z');
+    await settle(contest.id, week1, 'e1', week1SettledAt);
+    await settle(contest.id, week2, 'e1', after(week1SettledAt, 10));
+    await settle(contest.id, week3, 'e1', after(week1SettledAt, 20));
+
+    // Week 1 is due at 30 minutes, but Weeks 2 and 3 settled with it are not yet: the email waits for Week 3.
     await standings().queueDue(after(week1SettledAt, 31));
-    await standings().queueDue(after(week1SettledAt, 61));
+    expect(outbox.rows).toHaveLength(0);
+    await standings().queueDue(after(week1SettledAt, 51));
+    await standings().queueDue(after(week1SettledAt, 56));
 
-    expect(emailsTo(ana.user.id).map((email) => email.subject)).toEqual(['After Week 1: NFL Pick\'em', 'After Week 2: NFL Pick\'em']);
+    const toAna = emailsTo(ana.user.id);
+    expect(toAna.map((email) => email.subject)).toEqual(['After Week 1, Week 2, and Week 3: NFL Pick\'em']);
+    const [email] = toAna;
+    expect(email.textBody).toContain('Week 1, Week 2, and Week 3 are done. Entry e1 won Week 1. Entry e2 won Week 2. Entry e1 won Week 3. Here\'s where NFL Pick\'em stands.');
+    expect(email.textBody).toContain('Week 2, everyone:\n1. Entry e2, 11\n2. Entry e1, yours, 10');
+    expect(email.textBody).toContain('Week 3, everyone:\n1. Entry e1, yours, 11');
+    expect(email.textBody).toContain('Next week: Week 4, first kickoff');
+    expect(aboutOf(email)).toEqual({ kind: EmailSubjectKind.CONTEST_SLOT, contestId: contest.id, contestSeasonSlotId: slotOf(world, contest.id, week3) });
+  });
+
+  it('covers only the weeks settled since the last week told, so a week already told is never named again', async () => {
+    const { contest, weeks, ana } = pickEmOfFourWeeks();
+    const [week1, week2, week3] = weeks.map((week) => week.id);
+    const week1SettledAt = new Date('2026-09-29T04:00:00.000Z');
+    await settle(contest.id, week1, 'e1', week1SettledAt);
+    await standings().queueDue(after(week1SettledAt, 31));
+    await settle(contest.id, week2, 'e1', after(week1SettledAt, 35));
+    await settle(contest.id, week3, 'e1', after(week1SettledAt, 40));
+
+    await standings().queueDue(after(week1SettledAt, 71));
+
+    expect(emailsTo(ana.user.id).map((email) => email.subject)).toEqual(['After Week 1: NFL Pick\'em', 'After Week 2 and Week 3: NFL Pick\'em']);
   });
 
   it('counts a week that finished with nothing to settle, as one no entry submitted, as played rather than still to come, so the last settled week sends nothing', async () => {
@@ -926,7 +980,7 @@ describe('LiveStandings.queueDue', () => {
     expect(toAna.textBody).not.toContain('PGA Championship');
   });
 
-  it('sends a season contest\'s result for each of two events that settle within the hour, oldest first, both naming the earliest event still to play', async () => {
+  it('sends one season contest result for two events settled in one sitting, naming both and the earliest event still to play', async () => {
     const league = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
     const masters = world.addSportEvent({ name: 'The Masters', startDate: new Date('2026-04-09T11:40:00.000Z'), status: SportEventStatus.COMPLETED, roundCount: 4 });
     const pga = world.addSportEvent({ name: 'PGA Championship', startDate: new Date('2026-05-14T11:00:00.000Z'), status: SportEventStatus.COMPLETED, roundCount: 4 });
@@ -948,9 +1002,12 @@ describe('LiveStandings.queueDue', () => {
     for (const minutes of [31, 36, 61, 66]) await standings().queueDue(after(mastersSettledAt, minutes));
 
     const toAna = emailsTo(ana.user.id);
-    expect(toAna.map((email) => email.subject)).toEqual(['After The Masters: Majors Pool', 'After PGA Championship: Majors Pool']);
+    expect(toAna.map((email) => email.subject)).toEqual(['After The Masters and PGA Championship: Majors Pool']);
+    const [email] = toAna;
+    expect(email.textBody).toContain('The Masters and PGA Championship are done.');
+    expect(aboutOf(email)).toEqual({ kind: EmailSubjectKind.CONTEST_EVENT, contestId: contest.id, sportEventId: pga.id });
     // The next event is the earliest still to play, whatever order the contest lists them in.
-    for (const email of toAna) expect(email.textBody).toContain('Next event: U.S. Open');
+    expect(email.textBody).toContain('Next event: U.S. Open');
   });
 
   /** A live bracket whose first round's last result went in at `done`, with round 2 set to start. */

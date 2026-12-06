@@ -506,7 +506,7 @@ describe('pool-master-98i system email templates', () => {
         ...standings,
         cut: [],
         champions: [{ entryName: 'Blue Devils', entryUrl: url('entry-blue'), team: 'Duke', alive: true, maxPossiblePoints: 280 }],
-        out: [{ entryName: 'Bears Believer', entryUrl: url('entry-bears'), team: 'Chicago' }],
+        out: [{ entryName: 'Bears Believer', entryUrl: url('entry-bears'), team: 'Chicago', weekName: 'Week 5' }],
       }, UTC);
 
       expect(message.html).toContain(`<a href="${url('entry-blue')}"`);
@@ -540,7 +540,7 @@ describe('pool-master-98i system email templates', () => {
         ...standings,
         moment: {
           kind: StandingsMomentKind.EVENT,
-          eventName: 'The Masters',
+          eventNames: ['The Masters'],
           nextEvent: { name: 'PGA Championship', startsAt: new Date('2026-05-14T11:00:00.000Z'), picksCloseAt: new Date('2026-05-14T11:00:00.000Z') },
         },
         top: [{ place: '1', entryName: 'Amen Corner', score: '-20', movement: null, isYours: false, eventResult: { place: 'T2', score: '-9' } }],
@@ -557,19 +557,36 @@ describe('pool-master-98i system email templates', () => {
       expect(message.text).toContain('Picks close: Thu, May 14, 2026');
     });
 
+    it('names every event one season contest email covers when several settled since the last, and says they are done', () => {
+      const message = renderSystemEmailTemplate('CONTEST_STANDINGS', {
+        ...standings,
+        moment: {
+          kind: StandingsMomentKind.EVENT,
+          eventNames: ['The Masters', 'PGA Championship'],
+          nextEvent: { name: 'U.S. Open', startsAt: new Date('2026-06-18T11:00:00.000Z') },
+        },
+        cut: [],
+      }, UTC);
+
+      expect(message.subject).toBe('After The Masters and PGA Championship: Masters Pick 6');
+      expect(message.text).toContain('The Masters and PGA Championship are done. Here\'s where Masters Pick 6 stands.');
+    });
+
     it('reports a settled pick\'em week with its winners, its leaders by the week\'s points, the season by points, next week\'s first kickoff and a picks button', () => {
       const message = renderSystemEmailTemplate('CONTEST_STANDINGS', {
         ...standings,
         contestName: 'NFL Pick\'em',
         moment: {
           kind: StandingsMomentKind.PICK_EM_WEEK,
-          eventName: 'Week 3',
-          winners: [{ entryName: 'Upset City', squadName: 'Casey & Co' }, { entryName: 'Chalk', squadName: 'Pat' }],
-          weekLeaders: [
-            { place: 'T1', entryName: 'Upset City', score: '13', movement: null, isYours: false },
-            { place: 'T1', entryName: 'Chalk', score: '13', movement: null, isYours: false },
-          ],
-          weekEntryCount: 9,
+          weeks: [{
+            name: 'Week 3',
+            winners: [{ entryName: 'Upset City', squadName: 'Casey & Co' }, { entryName: 'Chalk', squadName: 'Pat' }],
+            weekLeaders: [
+              { place: 'T1', entryName: 'Upset City', score: '13', movement: null, isYours: false },
+              { place: 'T1', entryName: 'Chalk', score: '13', movement: null, isYours: false },
+            ],
+            weekEntryCount: 9,
+          }],
           nextWeek: { name: 'Week 4', firstKickoffAt: new Date('2026-09-25T00:15:00.000Z') },
         },
         top: [{ place: '1', entryName: 'Chalk', score: '38', movement: 1, isYours: false }],
@@ -580,7 +597,7 @@ describe('pool-master-98i system email templates', () => {
       }, { timeZone: 'America/New_York' });
 
       expect(message.subject).toBe('After Week 3: NFL Pick\'em');
-      expect(message.text).toContain('Week 3 is done. Upset City and Chalk tied for the week. Here\'s where NFL Pick\'em stands.');
+      expect(message.text).toContain('Week 3 is done. Upset City and Chalk tied for Week 3. Here\'s where NFL Pick\'em stands.');
       expect(message.text).toContain('Week 3, top 2 of 9:\nT1. Upset City, 13\nT1. Chalk, 13');
       expect(message.text).toContain('Season top 1 of 9, by points:\n1. Chalk, 38, up 1');
       expect(message.text).toContain('Next week: Week 4, first kickoff Thu, Sep 24, 2026');
@@ -591,19 +608,40 @@ describe('pool-master-98i system email templates', () => {
     it('names a pick\'em week\'s single winner as having won it', () => {
       const message = renderSystemEmailTemplate('CONTEST_STANDINGS', {
         ...standings,
-        moment: { kind: StandingsMomentKind.PICK_EM_WEEK, eventName: 'Week 3', winners: [{ entryName: 'Chalk', squadName: 'Pat' }], weekLeaders: [], weekEntryCount: 1 },
+        moment: { kind: StandingsMomentKind.PICK_EM_WEEK, weeks: [{ name: 'Week 3', winners: [{ entryName: 'Chalk', squadName: 'Pat' }], weekLeaders: [], weekEntryCount: 1 }] },
         cut: [],
       }, UTC);
 
-      expect(message.text).toContain('Week 3 is done. Chalk won the week.');
+      expect(message.text).toContain('Week 3 is done. Chalk won Week 3.');
       expect(message.text).not.toContain('Make picks for next week');
+    });
+
+    it('carries each pick\'em week\'s winners and leaders, oldest first, when one email covers several weeks', () => {
+      const leader = (entryName: string, score: string) => ({ place: '1', entryName, score, movement: null, isYours: false });
+      const message = renderSystemEmailTemplate('CONTEST_STANDINGS', {
+        ...standings,
+        contestName: 'NFL Pick\'em',
+        moment: {
+          kind: StandingsMomentKind.PICK_EM_WEEK,
+          weeks: [
+            { name: 'Week 1', winners: [{ entryName: 'Chalk', squadName: 'Pat' }], weekLeaders: [leader('Chalk', '12')], weekEntryCount: 1 },
+            { name: 'Week 2', winners: [{ entryName: 'Upset City', squadName: 'Casey & Co' }], weekLeaders: [leader('Upset City', '11')], weekEntryCount: 1 },
+            { name: 'Week 3', winners: [], weekLeaders: [], weekEntryCount: 0 },
+          ],
+        },
+        cut: [],
+      }, UTC);
+
+      expect(message.subject).toBe('After Week 1, Week 2, and Week 3: NFL Pick\'em');
+      expect(message.text).toContain('Week 1, Week 2, and Week 3 are done. Chalk won Week 1. Upset City won Week 2. Here\'s where NFL Pick\'em stands.');
+      expect(message.text).toContain('Week 1, everyone:\n1. Chalk, 12\n\nWeek 2, everyone:\n1. Upset City, 11');
     });
 
     it('reports a settled survivor week with how many are still in, which entries are out, and the reader\'s entries that went out and why', () => {
       const message = renderSystemEmailTemplate('CONTEST_STANDINGS', {
         ...standings,
         contestName: 'Last One Standing',
-        moment: { kind: StandingsMomentKind.SURVIVOR_WEEK, eventName: 'Week 5', stillIn: 1, nextWeek: { name: 'Week 6', firstKickoffAt: new Date('2026-10-09T00:15:00.000Z') } },
+        moment: { kind: StandingsMomentKind.SURVIVOR_WEEK, weekNames: ['Week 5'], stillIn: 1, nextWeek: { name: 'Week 6', firstKickoffAt: new Date('2026-10-09T00:15:00.000Z') } },
         top: [
           { place: '1', entryName: 'Iron Man', score: '5', movement: 0, isYours: false },
           { place: 'T2', entryName: 'Bears Believer', score: '4', movement: null, isYours: true, isOut: true },
@@ -613,8 +651,8 @@ describe('pool-master-98i system email templates', () => {
         entryCount: 3,
         cut: [],
         out: [
-          { entryName: 'Bears Believer', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=bears-believer', team: 'Chicago Bears' },
-          { entryName: 'Sleepy', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=sleepy', team: null },
+          { entryName: 'Bears Believer', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=bears-believer', team: 'Chicago Bears', weekName: 'Week 5' },
+          { entryName: 'Sleepy', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=sleepy', team: null, weekName: 'Week 5' },
         ],
       }, UTC);
 
@@ -651,16 +689,22 @@ describe('pool-master-98i system email templates', () => {
       expect(message.text).toContain('Next round: Elite Eight, Sat, Mar 28, 2026');
     });
 
-    it('names the playoff round a survivor entry went out in when the week the email is about is that round', () => {
+    it('names the week or playoff round each survivor entry went out in when one email covers several', () => {
+      const entryUrl = 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=bears-believer';
       const message = renderSystemEmailTemplate('CONTEST_STANDINGS', {
         ...standings,
-        moment: { kind: StandingsMomentKind.SURVIVOR_WEEK, eventName: 'Divisional Round', stillIn: 4 },
+        moment: { kind: StandingsMomentKind.SURVIVOR_WEEK, weekNames: ['Week 18', 'Wild Card Round', 'Divisional Round'], stillIn: 4 },
         cut: [],
-        out: [{ entryName: 'Bears Believer', entryUrl: 'https://app.example.test/league/OFFICE24/contests/contest-1?entry=bears-believer', team: 'Chicago Bears' }],
+        out: [
+          { entryName: 'Bears Believer', entryUrl, team: 'Chicago Bears', weekName: 'Divisional Round' },
+          { entryName: 'Lions Fan', entryUrl, team: 'Detroit Lions', weekName: 'Week 18' },
+        ],
       }, UTC);
 
-      expect(message.subject).toContain('After Divisional Round');
+      expect(message.subject).toContain('After Week 18, Wild Card Round, and Divisional Round');
+      expect(message.text).toContain('Week 18, Wild Card Round, and Divisional Round are done. 4 of');
       expect(message.text).toContain('Bears Believer is out: Chicago Bears didn\'t win in Divisional Round.');
+      expect(message.text).toContain('Lions Fan is out: Detroit Lions didn\'t win in Week 18.');
     });
   });
 
