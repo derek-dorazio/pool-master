@@ -174,6 +174,54 @@ export function SectionRows({ children, testId }: { children: ReactNode; testId?
   return <ul className="divide-y divide-border" data-testid={testId}>{children}</ul>;
 }
 
+/** Every SectionRow layout but `stacked`. */
+interface LinkableSectionRowProps {
+  /** Buttons that are their own targets, such as Edit picks; the row's `to` covers the rest of it. */
+  actions?: ReactNode;
+  /** A status badge or one action, drawn as given. */
+  aside?: ReactNode;
+  /** A checkbox at the row's start, which the whole row labels. Not with `to`. */
+  control?: ReactNode;
+  /** The row's muted fact line. */
+  facts?: ReactNode;
+  isHighlighted?: boolean;
+  isSelected?: boolean;
+  /**
+   * `setting` is one setting in a "see it, then Edit" section: the name as a muted label at the
+   * left, the current value and any action at the right, on one line even on a phone.
+   * `action` is one action of a danger zone: its name and what it does, never truncated, with
+   * its button beside them, or under them on a phone. Not clickable itself, so it has no hover.
+   * `stacked` (see `StackedSectionRowProps`) is a row whose figure can run long.
+   */
+  layout?: "action" | "row" | "setting";
+  name: ReactNode;
+  /** A marker beside the name, such as You or Inactive. */
+  nameAddon?: ReactNode;
+  /** A second muted line. */
+  note?: ReactNode;
+  /** A small decorative picture at the row's start, drawn to fill a 16:10 frame. */
+  picture?: ReactNode;
+  testId?: string;
+  to?: string;
+  /** The row's figure: a place, a total, a count. */
+  value?: ReactNode;
+  valueTestId?: string;
+}
+
+/**
+ * A `stacked` row: one whose figure can run long, such as a record and every holder of it: the
+ * whole name, then the figure on its own wrapping line, then the facts, so a long figure never
+ * squeezes the name. Not clickable itself, so it takes no `to`, `actions` or `control`.
+ */
+interface StackedSectionRowProps extends Omit<LinkableSectionRowProps, "actions" | "control" | "layout" | "to"> {
+  layout: "stacked";
+  actions?: never;
+  control?: never;
+  to?: never;
+}
+
+type SectionRowProps = LinkableSectionRowProps | StackedSectionRowProps;
+
 /**
  * One row of a section: a name, up to two muted fact lines, and at the right one figure
  * (`value`) and one badge or action (`aside`). With `to` the whole row is a link; `actions` are
@@ -201,37 +249,7 @@ export function SectionRow({
   to,
   value,
   valueTestId,
-}: {
-  /** Buttons that are their own targets, such as Edit picks; the row's `to` covers the rest of it. */
-  actions?: ReactNode;
-  /** A status badge or one action, drawn as given. */
-  aside?: ReactNode;
-  /** A checkbox at the row's start, which the whole row labels. Not with `to`. */
-  control?: ReactNode;
-  /** The row's muted fact line. */
-  facts?: ReactNode;
-  isHighlighted?: boolean;
-  isSelected?: boolean;
-  /**
-   * `setting` is one setting in a "see it, then Edit" section: the name as a muted label at the
-   * left, the current value and any action at the right, on one line even on a phone.
-   * `action` is one action of a danger zone: its name and what it does, never truncated, with
-   * its button beside them, or under them on a phone. Not clickable itself, so it has no hover.
-   */
-  layout?: "action" | "row" | "setting";
-  name: ReactNode;
-  /** A marker beside the name, such as You or Inactive. */
-  nameAddon?: ReactNode;
-  /** A second muted line. */
-  note?: ReactNode;
-  /** A small decorative picture at the row's start, drawn to fill a 16:10 frame. */
-  picture?: ReactNode;
-  testId?: string;
-  to?: string;
-  /** The row's figure: a place, a total, a count. */
-  value?: ReactNode;
-  valueTestId?: string;
-}) {
+}: SectionRowProps) {
   const linkRef = useRef<HTMLAnchorElement>(null);
   const rowRef = useRef<HTMLElement>(null);
   const nameId = useId();
@@ -255,6 +273,17 @@ export function SectionRow({
             {facts ? <Text as="div" className="mt-0.5" variant="meta">{facts}</Text> : null}
           </div>
           {aside ? <div className="flex-none self-start sm:self-center">{aside}</div> : null}
+        </div>
+      </li>
+    );
+  }
+  if (layout === "stacked") {
+    return (
+      <li className="even:bg-row-alt">
+        <div className="min-w-0 px-4 py-3" data-testid={testId}>
+          <Text as="div" size="base" variant="strong" weight="semibold">{name}</Text>
+          {value !== undefined && value !== null ? <Text as="div" className="block break-words tabular-nums" data-testid={valueTestId} variant="strong" weight="semibold">{value}</Text> : null}
+          {facts ? <Text as="div" className="mt-0.5" variant="meta">{facts}</Text> : null}
         </div>
       </li>
     );

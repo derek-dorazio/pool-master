@@ -243,7 +243,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
       .sort();
     await expect(told(league.id, commissioner.user.id)).resolves.toEqual([
       `CONTEST_ENTRY_REMINDER:CONTEST_SLOT_COUNTDOWN:${reminded.id}`,
-      `CONTEST_STANDINGS:CONTEST_EVENT:${season.id}`,
+      `CONTEST_STANDINGS:CONTEST_SLOT:${season.id}`,
       'EVENT_COMING_UP:LEAGUE_SLOT_SET:',
       'EVENT_READY_FOR_CONTESTS:LEAGUE_SLOT_SET:',
       'LEAGUE_MEMBER_JOINED:LEAGUE_DAY:',
@@ -259,7 +259,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
       const owner = await getPrisma().squadMembership.findFirstOrThrow({ where: { squadId: squad.id } });
       await expect(told(league.id, owner.userId)).resolves.toEqual([
         `CONTEST_ENTRY_REMINDER:CONTEST_SLOT_COUNTDOWN:${reminded.id}`,
-        `CONTEST_ENTRY_REMINDER:CONTEST_SLOT_OPENED:${season.id}`,
+        `CONTEST_ENTRY_REMINDER:CONTEST_SLOT:${season.id}`,
       ].sort());
     }
     await expect(told(digest.league.id, digest.commissioner.user.id)).resolves.toEqual(['EVENT_WEEKLY_DIGEST:LEAGUE_DAY:']);
@@ -402,7 +402,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     const sent = await reminders();
     expect(sent.map((message) => message.recipientUserId)).toEqual([drafter.userId]);
     expect(sent[0]?.subject).toMatch(/ picks are open: /);
-    await expect(getPrisma().emailSubjectContestSlotOpened.findMany({ where: { emailMessageId: expectDefined(sent[0]).id }, select: { contestId: true, contestSeasonSlotId: true } }))
+    await expect(getPrisma().emailSubjectContestSlot.findMany({ where: { emailMessageId: expectDefined(sent[0]).id }, select: { contestId: true, contestSeasonSlotId: true } }))
       .resolves.toEqual([{ contestId: season.id, contestSeasonSlotId: weekTwoSlot }]);
   });
 

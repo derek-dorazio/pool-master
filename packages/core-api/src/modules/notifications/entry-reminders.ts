@@ -188,7 +188,7 @@ function reminderAbout(due: DueReminder): EmailSubjectByTemplate['CONTEST_ENTRY_
   }
   return due.openedSlotName === null
     ? { kind: EmailSubjectKind.CONTEST_SLOT_COUNTDOWN, contestId, contestSeasonSlotId: due.contestSeasonSlotId, hoursBefore: due.hours }
-    : { kind: EmailSubjectKind.CONTEST_SLOT_OPENED, contestId, contestSeasonSlotId: due.contestSeasonSlotId };
+    : { kind: EmailSubjectKind.CONTEST_SLOT, contestId, contestSeasonSlotId: due.contestSeasonSlotId };
 }
 
 interface Recipient {

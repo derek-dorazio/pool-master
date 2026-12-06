@@ -27,7 +27,7 @@ export type EmailSubject =
   | { kind: typeof EmailSubjectKind.CONTEST_TIEBREAKER_GAME; contestId: string; seasonSlotId: string; sportEventRoundMatchGameId: string }
   | { kind: typeof EmailSubjectKind.CONTEST_SLOT_COUNTDOWN; contestId: string; contestSeasonSlotId: string; hoursBefore: number }
   | { kind: typeof EmailSubjectKind.CONTEST_EVENT_COUNTDOWN; contestId: string; sportEventId: string; hoursBefore: number }
-  | { kind: typeof EmailSubjectKind.CONTEST_SLOT_OPENED; contestId: string; contestSeasonSlotId: string }
+  | { kind: typeof EmailSubjectKind.CONTEST_SLOT; contestId: string; contestSeasonSlotId: string }
   | { kind: typeof EmailSubjectKind.LEAGUE_SLOT_SET; leagueId: string; seasonSlotIds: EmailSlotSet }
   | { kind: typeof EmailSubjectKind.LEAGUE_DAY; leagueId: string; day: Date }
   | { kind: typeof EmailSubjectKind.LEAGUE_MEMBERSHIP; leagueMembershipId: string; joinedAt: Date }
