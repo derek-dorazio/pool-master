@@ -38,6 +38,7 @@ import {
   contestEntrySlotTiebreaker,
   entryOnlySlotOf,
   eventOfCoveredSlot,
+  isSportEventStatusStarted,
   contestRoundCoverage,
   isPredictionContestType,
   type BudgetContestRules,
@@ -794,13 +795,16 @@ export class SelectionService {
     }
 
     const sportEventId = sportEvent.id;
+    // The window reads the event's games only where it runs on them: a squares contest's Game, or a
+    // test slot once its event is under way (`cutoffTiming`). A synced slot's window is the slot's own.
+    const windowReadsGames = contest.contestType === ContestType.SQUARES || (isSportEventStatusStarted(sportEvent.status)
+      && contest.coveredSlots.some((slot) => slot.sportEventId === sportEventId && slot.isTestData));
     const [configuration, entries, field, matches] = await Promise.all([
       this.deps.configurations.findByContest(contestId),
       this.deps.entries.findByContest(contestId),
       // A contest picking players picks from the event's player rows, which the field leaves out (#2030).
       tierSetKindOf(contest.contestType) === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEventId) : this.deps.field.findBySportEvent(sportEventId),
-      // The event's games, which a test slot's window runs on once the event is under way.
-      this.deps.matches.findBySportEvent(sportEventId),
+      windowReadsGames ? this.deps.matches.findBySportEvent(sportEventId) : Promise.resolve([]),
     ]);
     // The contest's own window on the event (#2615): its covered slots', not the event's start, so
     // a play-in under way does not lock a contest on the rounds after it.
