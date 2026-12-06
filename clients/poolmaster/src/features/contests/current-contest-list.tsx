@@ -47,7 +47,7 @@ export function CurrentContestList({
   focusContestId?: string | null;
   hasTeam: boolean;
   leagueCode: string;
-  myEntries: Pick<MyContestEntries, 'bestPlaceByContestId' | 'entriesByContestId' | 'state'>;
+  myEntries: Pick<MyContestEntries, 'bestPlaceByContestId' | 'entriesByContestId' | 'placeByEntryId' | 'state'>;
   now: Date;
   testIdPrefix: string;
 }) {
@@ -68,6 +68,7 @@ export function CurrentContestList({
           leagueCode,
           myEntries: entries,
           now,
+          placeByEntryId: myEntries.placeByEntryId,
         });
         return (
           <SectionRow
@@ -112,9 +113,11 @@ function renderActions(step: ContestNextStep, contest: ContestDto, leagueCode: s
           ) : null}
         </>
       );
+    case 'standing':
+      // A live contest picked week by week still asks for the week taking picks now (#2641).
+      return step.picks ? <LinkButton data-testid={`${testId}-week-picks`} size="sm" to={step.picks.to}>{step.picks.label}</LinkButton> : undefined;
     case 'none':
     case 'note':
-    case 'standing':
       return undefined;
   }
 }

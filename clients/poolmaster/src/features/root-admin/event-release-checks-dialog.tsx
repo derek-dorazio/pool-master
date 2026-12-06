@@ -15,6 +15,7 @@ import { extractErrorMessage, throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
+import { eventWriteKeys } from './use-sport-event';
 import { releaseCheckValueText, releaseTriesText } from './event-release-checks-text';
 
 const logger = getLogger().child({ feature: 'root-admin-event-release' });
@@ -48,7 +49,7 @@ export function EventReleaseChecksDialog({
       return response.data.event;
     },
     invalidates: [
-      QueryKeys.rootAdmin.manageSport.event(event.id),
+      ...eventWriteKeys(event.id),
       QueryKeys.rootAdmin.manageSport.events,
       QueryKeys.sportEvents.all,
     ],

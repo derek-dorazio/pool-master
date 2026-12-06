@@ -608,8 +608,8 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     const board = await context.leaderboard();
 
     expect(mine.places).toEqual([
-      { entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1' },
-      { entryId: 'entry-alice-2', position: 3, tied: true, displayPosition: 'T3' },
+      { entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1', isOut: false },
+      { entryId: 'entry-alice-2', position: 3, tied: true, displayPosition: 'T3', isOut: false },
     ]);
     const shown = board.entries.filter((entry) => entry.entryId === 'entry-alice' || entry.entryId === 'entry-alice-2');
     expect(shown.map((entry) => [entry.entryId, entry.displayPosition])).toEqual([['entry-alice', 'T1'], ['entry-alice-2', 'T3']]);
@@ -624,7 +624,7 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
 
     const mine = await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
 
-    expect(mine.places).toContainEqual({ entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1' });
+    expect(mine.places).toContainEqual({ entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1', isOut: false });
     expect(context.world.leaderboardRebuildsAsked).toEqual([[context.contest.id]]);
   });
 
@@ -651,7 +651,7 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s places', () =
     const mine = await context.contestService.listMyLeagueEntries(context.contest.leagueId, teammate.id);
     const board = await context.leaderboard();
 
-    expect(mine.places.find((place) => place.entryId === 'entry-alice')).toEqual({ entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1' });
+    expect(mine.places.find((place) => place.entryId === 'entry-alice')).toEqual({ entryId: 'entry-alice', position: 1, tied: true, displayPosition: 'T1', isOut: false });
     expect(board.entries.find((entry) => entry.entryId === 'entry-alice')?.displayPosition).toBe('T1');
   });
 });
