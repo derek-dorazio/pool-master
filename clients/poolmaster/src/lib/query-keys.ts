@@ -29,8 +29,6 @@ export const QueryKeys = {
      */
     slotField: (sportEventId: QueryKeyId, seasonSlotId: QueryKeyId) => ['poolmaster', 'sport-events', sportEventId, 'field', seasonSlotId] as const,
     slotTiers: (sportEventId: QueryKeyId, seasonSlotId: QueryKeyId) => ['poolmaster', 'sport-events', sportEventId, 'tiers', seasonSlotId] as const,
-    /** Every slot's tier set of one event (#2044): the prefix of each slot's tiers, which a field or tier write refreshes together. */
-    tierSets: (sportEventId: QueryKeyId) => ['poolmaster', 'sport-events', sportEventId, 'tiers'] as const,
     /** One Season's events (#2003): what a contest's event picker offers. */
     bySportLeagueSeason: (sportLeagueSeasonId: QueryKeyId) =>
       ['poolmaster', 'sport-events', 'season', sportLeagueSeasonId] as const,
