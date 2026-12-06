@@ -23,15 +23,14 @@ import {
   LiveScoreResultSchema,
   type LiveScoreResult,
 } from '@poolmaster/shared/dto';
-import { CompetitionFieldSource, JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, SportEventStatus } from '@poolmaster/shared/domain';
+import { CompetitionFieldSource, JobErrorType, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
+import { SYNC_PROVIDER_SELECT, syncCorrectionHoursOf, type SyncProviderRow } from '../../../adapters/prisma-sync-provider';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics } from './sync-write-diagnostics';
 import type { DomainEvents } from '../../domain-events';
 import type { LiveScoreTargetEvent, LiveScoreWriteDeps, LiveScoreWriter, ScoringFamilyEvent, ScoringFamilyModule } from '../../scoring-families';
 import { countLiveScoreUpdates } from './live-score-count';
 
-/** The event statuses a live score is written in: scheduled, since the feed's first score starts the event (#2013), and in progress. */
-const LIVE_SCORE_EVENT_STATUSES: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS];
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import type { EventFieldCache } from '../../events/event-field-cache';
 import type { EventLifecycleService } from '../../events/event-lifecycle-service';
@@ -60,6 +59,8 @@ export interface LiveScorePublisherDeps {
   contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>;
   /** Where a feed participant no participant is mapped to is raised as a finding (#1999). */
   findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfSource' | 'waivedValuesOfSource' | 'resolveOfEventValuesOfSource'>;
+  /** The clock a completed event's correction window is read against; the wall clock by default. */
+  now?: () => Date;
 }
 
 export interface LiveScorePersistenceResult {
@@ -128,9 +129,9 @@ export async function publishLiveScoreUpdate(
   const sportEvent = await deps.prisma.sportEvent.findUnique({
     where: { id: scope.sportEventId },
     select: {
-      id: true, status: true,
+      id: true, status: true, endDate: true,
       slots: { select: { seasonSlot: { select: { definition: { select: { competition: { select: { fieldSource: true } } } } } } } },
-      sportLeagueSeason: { select: { sportLeague: { select: { id: true, scoringFamily: true, sport: { select: { sport: true } } } } } },
+      sportLeagueSeason: { select: { sportLeague: { select: { id: true, scoringFamily: true, sport: { select: { sport: true } }, ...SYNC_PROVIDER_SELECT } } } },
     },
   });
   if (!sportEvent) {
@@ -150,16 +151,17 @@ export async function publishLiveScoreUpdate(
     };
   }
 
-  // A live score is accepted while its event is scheduled or in progress (#2013): the feed's first
-  // score is what starts a Match, its slot and then the event, so a scheduled event takes it. A
-  // draft is not released, and a finished one is settled.
-  if (!LIVE_SCORE_EVENT_STATUSES.includes(sportEvent.status)) {
+  // A live score is accepted while its event takes scores (`eventTakesScores`): scheduled, since the
+  // feed's first score starts it (#2013); in progress; and completed within its provider's
+  // correction window (#2640), where the writers store a correction and raise it on a settled slot.
+  // A draft is not released.
+  if (!eventTakesScores(scoresWindowOf(sportEvent), deps.now?.() ?? new Date())) {
     deps.logger?.warn(
       {
         action: 'liveScore.publish.eventNotInProgress',
         data: { providerId: deps.providerId, sportEventId: sportEvent.id, status: sportEvent.status },
       },
-      'Skipping live-score persistence — the event is not scheduled or in progress',
+      'Skipping live-score persistence — the event takes no scores now',
     );
     return {
       updatesReturned,
@@ -255,4 +257,12 @@ function writeFor(
   return null;
 }
 
-
+/**
+ * The parts of an event `eventTakesScores` reads: its status, and for a completed one its end and
+ * its provider's correction window. A completed event with no stored end has no window.
+ */
+function scoresWindowOf(event: { status: SportEventStatus; endDate: Date | null; sportLeagueSeason: { sportLeague: SyncProviderRow } }) {
+  if (event.status !== SportEventStatus.COMPLETED || event.endDate === null) return { status: event.status };
+  const syncCorrectionHours = syncCorrectionHoursOf(event.sportLeagueSeason.sportLeague);
+  return { status: event.status, endDate: event.endDate, ...(syncCorrectionHours !== null && { syncCorrectionHours }) };
+}

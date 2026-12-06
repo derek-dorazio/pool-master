@@ -22,7 +22,7 @@ import { ProviderEventIdKind, type ProviderDateSpan, type ProviderSlotPlay, type
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderPlayoffSeed, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
-import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
+import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import { WORLD_CUP_MATCHES_ENDPOINT, type FifaMatch, type FifaStanding, type FifaTeam } from './fifa-world-cup-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
@@ -117,14 +117,15 @@ export function toWorldCupTeamParticipant(sport: Sport, team: FifaTeam, path: st
  */
 export function toWorldCupGameScoreUpdates(matches: readonly FifaMatch[]): GameScoreUpdate[] {
   return matches.flatMap((match) => {
-    if (match.status_state === CompetitionStatusState.UNKNOWN || !match.home_team || !match.away_team) return [];
+    const teams = bothTeamsStated(match.home_team?.id, match.away_team?.id);
+    if (match.status_state === CompetitionStatusState.UNKNOWN || teams === null) return [];
     const state = GAME_STATE_BY_STATUS[match.status_state];
     // A final with no score is passed on as one, and skipped there.
     const started = hasStarted(state);
     return [{
       providerGameId: String(required(match.id, WORLD_CUP_MATCHES_ENDPOINT.path, 'a match with both teams', 'id')),
-      homeTeamExternalId: participantFeedId(required(match.home_team.id, WORLD_CUP_MATCHES_ENDPOINT.path, matchName(match), 'home team id')),
-      awayTeamExternalId: participantFeedId(required(match.away_team.id, WORLD_CUP_MATCHES_ENDPOINT.path, matchName(match), 'away team id')),
+      homeTeamExternalId: participantFeedId(teams.home),
+      awayTeamExternalId: participantFeedId(teams.away),
       state,
       homeScore: started ? match.home_score ?? null : null,
       awayScore: started ? match.away_score ?? null : null,

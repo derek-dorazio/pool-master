@@ -17,7 +17,7 @@ import { ProviderEventIdKind, type ProviderPlace, type Sport } from '@poolmaster
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderScheduledGame, SportEvent } from '../../core/provider-interface';
 import { BalldontlieContractError } from './balldontlie-client';
-import { CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
+import { bothTeamsStated, CompetitionStatusState, GAME_STATE_BY_STATUS, hasStarted } from './competition-status';
 import { EPL_MATCHES_ENDPOINT, type SoccerMatch, type SoccerTeam } from './soccer-contract';
 import { BALLDONTLIE_PROVIDER_ID } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
@@ -124,14 +124,15 @@ export function toEplScheduledGames(matches: readonly SoccerMatch[]): ProviderSc
  */
 export function toEplGameScoreUpdates(matches: readonly SoccerMatch[]): GameScoreUpdate[] {
   return matches.flatMap((match) => {
-    if (match.status_state === CompetitionStatusState.UNKNOWN) return [];
+    const teams = bothTeamsStated(match.home_team_id, match.away_team_id);
+    if (match.status_state === CompetitionStatusState.UNKNOWN || teams === null) return [];
     const state = GAME_STATE_BY_STATUS[match.status_state];
     // A final with no score is passed on as one, and skipped there.
     const started = hasStarted(state);
     return [{
       providerGameId: String(required(match.id, EPL_MATCHES_ENDPOINT.path, 'a match', 'id')),
-      homeTeamExternalId: participantFeedId(required(match.home_team_id, EPL_MATCHES_ENDPOINT.path, matchName(match), 'home_team_id')),
-      awayTeamExternalId: participantFeedId(required(match.away_team_id, EPL_MATCHES_ENDPOINT.path, matchName(match), 'away_team_id')),
+      homeTeamExternalId: participantFeedId(teams.home),
+      awayTeamExternalId: participantFeedId(teams.away),
       state,
       homeScore: started ? match.home_score ?? null : null,
       awayScore: started ? match.away_score ?? null : null,
