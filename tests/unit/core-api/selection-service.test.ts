@@ -1796,7 +1796,7 @@ describe('SelectionService pick window: the contest\'s covered slots, not its ev
   it('runs a sweepstakes draw while the event is under way at its play-in and the covered round is still to start', async () => {
     const { service, recordDraw } = setup({
       contest: { ...roundOf64(SeasonSlotStatus.SCHEDULED), contestType: ContestType.RANDOM_DRAW },
-      configuration: { contestType: ContestType.RANDOM_DRAW, rules: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 } },
+      configuration: { rules: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 } },
       entries: [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2')],
       sportEvent: PLAY_IN_UNDER_WAY,
     });

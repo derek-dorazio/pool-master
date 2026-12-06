@@ -4,7 +4,7 @@
  */
 import { ContestStatus } from '@poolmaster/shared/domain';
 import { displayString } from '@poolmaster/shared/display-strings';
-import type { BracketLeaderboardResponse, ContestDto, ContestLeaderboardResponse, ContestProgressDto, PickEmLeaderboardResponse, SurvivorLeaderboardResponse } from '@/lib/api';
+import type { BracketLeaderboardResponse, ContestDto, ContestEntryStandingDto, ContestLeaderboardResponse, ContestProgressDto, PickEmLeaderboardResponse, SurvivorLeaderboardResponse } from '@/lib/api';
 import { buildLeaderboardView } from '@/features/contests/contest-leaderboard';
 import { areContestEntriesOpen } from '@/features/contests/contest-status';
 import { bySoonestStart, orderCurrentContests } from '@/features/contests/current-contests';
@@ -113,14 +113,7 @@ export function buildBracketTopStandings(
   mySquadId: string | null,
   limit = HERO_STANDINGS,
 ): TopStandings {
-  return topOf(response.entries.map((entry): StandingRow => ({
-    entryId: entry.entryId,
-    isMine: mySquadId !== null && entry.squadId === mySquadId,
-    name: entry.entryName,
-    position: entry.displayPosition,
-    squadId: entry.squadId,
-    total: String(entry.points),
-  })), limit);
+  return rankedTopOf(response.entries, (entry) => String(entry.points), mySquadId, limit);
 }
 
 /** The top `limit` entries of a pick'em contest's season board (#2616), by points. */
@@ -129,14 +122,7 @@ export function buildPickEmTopStandings(
   mySquadId: string | null,
   limit = HERO_STANDINGS,
 ): TopStandings {
-  return topOf(response.entries.map((entry): StandingRow => ({
-    entryId: entry.entryId,
-    isMine: mySquadId !== null && entry.squadId === mySquadId,
-    name: entry.entryName,
-    position: entry.displayPosition,
-    squadId: entry.squadId,
-    total: String(entry.totalPoints),
-  })), limit);
+  return rankedTopOf(response.entries, (entry) => String(entry.totalPoints), mySquadId, limit);
 }
 
 /** The top `limit` entries of a survivor contest's board (#2616), by weeks survived. */
@@ -145,13 +131,21 @@ export function buildSurvivorTopStandings(
   mySquadId: string | null,
   limit = HERO_STANDINGS,
 ): TopStandings {
-  return topOf(response.entries.map((entry): StandingRow => ({
+  return rankedTopOf(response.entries, (entry) => String(entry.weeksSurvived), mySquadId, limit);
+}
+
+/** An entry of a board that ranks its entries itself: its own place, ties shown as the board shows them. */
+type RankedBoardEntry = Pick<ContestEntryStandingDto, 'entryId' | 'entryName' | 'squadId' | 'displayPosition'>;
+
+/** The top `limit` entries of a board that ranks its entries itself, with the total each shows. */
+function rankedTopOf<Entry extends RankedBoardEntry>(entries: readonly Entry[], totalOf: (entry: Entry) => string, mySquadId: string | null, limit: number): TopStandings {
+  return topOf(entries.map((entry): StandingRow => ({
     entryId: entry.entryId,
     isMine: mySquadId !== null && entry.squadId === mySquadId,
     name: entry.entryName,
     position: entry.displayPosition,
     squadId: entry.squadId,
-    total: String(entry.weeksSurvived),
+    total: totalOf(entry),
   })), limit);
 }
 
