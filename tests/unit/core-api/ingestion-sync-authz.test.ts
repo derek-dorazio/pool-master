@@ -1,5 +1,6 @@
 import Fastify from 'fastify';
 import { FASTIFY_AJV_OPTIONS } from '../../../packages/core-api/src/plugins/string-transforms';
+import { FASTIFY_SCHEMA_CONTROLLER } from '../../../packages/core-api/src/plugins/serializer-cache';
 import jwt from 'jsonwebtoken';
 import type { PrismaClient } from '@prisma/client';
 import {
@@ -50,7 +51,7 @@ function createIngestionServiceMock() {
 }
 
 async function buildIngestionSyncApp() {
-  const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
+  const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS, schemaController: FASTIFY_SCHEMA_CONTROLLER });
   const providerService = createIngestionServiceMock();
   const providerSettings = { updateProvider: jest.fn(), updateLeague: jest.fn() };
   // No `user.findUnique` stub: authorization reads the token claim and never the row (A10).

@@ -10,6 +10,7 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { FASTIFY_AJV_OPTIONS } from '../../../packages/core-api/src/plugins/string-transforms';
+import { FASTIFY_SCHEMA_CONTROLLER } from '../../../packages/core-api/src/plugins/serializer-cache';
 import type { FastifyInstance } from 'fastify';
 import {
   UserResetPasswordResponseSchema,
@@ -322,7 +323,7 @@ async function syncedEvent(externalId: string, status: SportEventStatus = SportE
 }
 
 async function buildIngestionApp(provider: SportDataProvider | null): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS });
+  const app = Fastify({ logger: false, ajv: FASTIFY_AJV_OPTIONS, schemaController: FASTIFY_SCHEMA_CONTROLLER });
   const registry = new ProviderRegistry();
   if (provider) registry.register(provider);
   const eventSyncJobs = integrationEventSyncJobs(registry, {
