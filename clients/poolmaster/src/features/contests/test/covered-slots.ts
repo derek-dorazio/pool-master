@@ -55,6 +55,8 @@ export function coverageOfEvents(
     entrySlotId: entrySlotIdOf(sportEvent.sportEventId),
     competitionCode: 'REGULAR',
     competitionName: null,
+    // The API reveals a slot's picks from its close (#2633); a fixture's slot closes when its event starts.
+    isRevealed: sportEvent.status !== 'SCHEDULED' || new Date(sportEvent.startDate) <= now,
   }));
   return { coveredSlots, currentSlotId: currentSlotIdOf(coveredSlots, sportEvents, now) };
 }
