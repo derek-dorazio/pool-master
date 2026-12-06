@@ -1100,7 +1100,7 @@ describe('Championships › All years', () => {
     expect(screen.getByTestId('all-years-cup-cup-nfl-2025')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2025/race/cups/cup-nfl-2025');
   });
 
-  it('shows the record book: each record\'s holders, every one on a tie, with the year or contest it was set in, and the next best', async () => {
+  it('shows the record book: each record\'s holders under its name, every one on a tie, with the year or contest it was set in, then the next best', async () => {
     primeViewer();
     getHistorySummaryMock.mockResolvedValue(apiSuccess({ summary: SUMMARY }));
     const casey = { squadId: 'team-1', squadName: 'Casey Crushers', squadIconKey: 'CAPTAIN_SMILE_FIELD' } as const;
@@ -1120,7 +1120,7 @@ describe('Championships › All years', () => {
 
     renderChampionships('/league/BIGDAWGS/history');
 
-    expect(await screen.findByTestId('record-MOST_WINS_IN_A_YEAR')).toHaveTextContent('Most wins in a yearNext best: 1 win · Casey Crushers (2025)4 wins · Birdie Bandits (2025) and Casey Crushers (2024)');
+    expect(await screen.findByTestId('record-MOST_WINS_IN_A_YEAR')).toHaveTextContent('Most wins in a year4 wins · Birdie Bandits (2025) and Casey Crushers (2024)Next best: 1 win · Casey Crushers (2025)');
     expect(screen.getByTestId('record-BIGGEST_FIELD_WON')).toHaveTextContent('Biggest field won48 entries · Casey Crushers, Masters Pick 6 (2025)');
     expect(screen.getByTestId('record-BIGGEST_FIELD_WON')).not.toHaveTextContent('Next best');
   });
