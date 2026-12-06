@@ -361,8 +361,8 @@ describe('contest create handler', () => {
   it('answers a refused create with the error\'s own status and code', async () => {
     const management = managementService({ createContest: () => Promise.reject(new ContestManagementError('Locked', 'CONTEST_CONFIGURATION_LOCKED', 409)) });
 
-    expect(await callHandler(createOver(contestService(), management), stubRequest({ params: { id: 'league-1' }, body: valid })))
-      .toMatchObject({ statusCode: 409, body: { error: { code: 'CONTEST_CONFIGURATION_LOCKED' } } });
+    await expect(callHandler(createOver(contestService(), management), stubRequest({ params: { id: 'league-1' }, body: valid })))
+      .rejects.toMatchObject({ statusCode: 409, code: 'CONTEST_CONFIGURATION_LOCKED' });
   });
 
   it('passes a created contest that cannot be read back, and any unexpected failure, on to the global error handler', async () => {

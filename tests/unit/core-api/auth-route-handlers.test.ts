@@ -79,7 +79,7 @@ describe('register and login handlers', () => {
     const refused = handlersOver(auth({ [method]: () => Promise.reject(rejected) }));
     const broken = handlersOver(auth({ [method]: () => Promise.reject(boom) }));
 
-    expect(await callHandler(refused[handler], request())).toMatchObject({ statusCode: 401, body: { error: { code: 'INVALID_CREDENTIALS' } } });
+    await expect(callHandler(refused[handler], request())).rejects.toMatchObject({ statusCode: 401, code: 'INVALID_CREDENTIALS' });
     await expect(callHandler(broken[handler], request())).rejects.toBe(boom);
   });
 });
@@ -110,7 +110,7 @@ describe('refresh and logout handlers', () => {
     const refused = handlersOver(auth({ refresh: () => Promise.reject(new AuthError('Revoked', 'INVALID_REFRESH_TOKEN')) }));
     const broken = handlersOver(auth({ refresh: () => Promise.reject(boom) }));
 
-    expect(await callHandler(refused.refresh, request())).toMatchObject({ statusCode: 401, body: { error: { code: 'INVALID_REFRESH_TOKEN' } } });
+    await expect(callHandler(refused.refresh, request())).rejects.toMatchObject({ statusCode: 401, code: 'INVALID_REFRESH_TOKEN' });
     await expect(callHandler(broken.refresh, request())).rejects.toBe(boom);
   });
 
@@ -143,9 +143,8 @@ describe('password reset and email change undo handlers', () => {
   it('refuses a rate-limited reset request with its own status and code, and runs no reset', async () => {
     const r = resets({ assertRequestAllowed: () => { throw new PasswordResetError('Slow down', 'PASSWORD_RESET_RATE_LIMITED', 429); } });
 
-    const reply = await callHandler(handlersOver(auth(), r).requestPasswordReset, stubRequest({ body: { identifier: 'ada' } }));
-
-    expect(reply).toMatchObject({ statusCode: 429, body: { error: { code: 'PASSWORD_RESET_RATE_LIMITED' } } });
+    await expect(callHandler(handlersOver(auth(), r).requestPasswordReset, stubRequest({ body: { identifier: 'ada' } })))
+      .rejects.toMatchObject({ statusCode: 429, code: 'PASSWORD_RESET_RATE_LIMITED' });
     expect(r.requestReset).not.toHaveBeenCalled();
   });
 
@@ -170,7 +169,7 @@ describe('password reset and email change undo handlers', () => {
     const refused = handlersOver(auth(), resets({ confirmReset: () => Promise.reject(new PasswordResetError('Used', 'PASSWORD_RESET_LINK_INVALID', 400)) }));
     const broken = handlersOver(auth(), resets({ confirmReset: () => Promise.reject(boom) }));
 
-    expect(await callHandler(refused.confirmPasswordReset, request())).toMatchObject({ statusCode: 400, body: { error: { code: 'PASSWORD_RESET_LINK_INVALID' } } });
+    await expect(callHandler(refused.confirmPasswordReset, request())).rejects.toMatchObject({ statusCode: 400, code: 'PASSWORD_RESET_LINK_INVALID' });
     await expect(callHandler(broken.confirmPasswordReset, request())).rejects.toBe(boom);
   });
 
@@ -182,7 +181,7 @@ describe('password reset and email change undo handlers', () => {
 
     expect((await callHandler(handlersOver(auth(), resets(), u).undoEmailChange, request(false))).body).toEqual({ success: true });
     expect(u.undo).toHaveBeenCalledWith('t');
-    expect(await callHandler(refused.undoEmailChange, request())).toMatchObject({ statusCode: 409, body: { error: { code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN' } } });
+    await expect(callHandler(refused.undoEmailChange, request())).rejects.toMatchObject({ statusCode: 409, code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN' });
     await expect(callHandler(broken.undoEmailChange, request())).rejects.toBe(boom);
   });
 });

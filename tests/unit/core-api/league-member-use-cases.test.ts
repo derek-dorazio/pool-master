@@ -10,11 +10,11 @@ import {
 import { MemberDirectoryService } from '../../../packages/core-api/src/modules/leagues/member-directory-service';
 import {
   MemberNotFoundError,
-  MemberOperationError,
   MemberService,
 } from '../../../packages/core-api/src/modules/leagues/member-service';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { expectDefined } from '../../support/expect-defined';
+import { LastCommissionerError } from '../../../packages/core-api/src/modules/leagues/member-lifecycle';
 
 /**
  * League membership use cases — role changes, removal, and the member roster — against the
@@ -79,7 +79,7 @@ describe('MemberService — changing roles', () => {
       newRole: LeagueRole.MEMBER,
     });
 
-    await expect(attempt).rejects.toBeInstanceOf(MemberOperationError);
+    await expect(attempt).rejects.toBeInstanceOf(LastCommissionerError);
     await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
     expect(world.membershipOf(league.id, commissioner.id)?.role).toBe(LeagueRole.COMMISSIONER);
   });

@@ -32,7 +32,6 @@ import type {
 } from '@poolmaster/shared/dto';
 import {
   inactivateLeagueMemberUnit,
-  LastCommissionerError,
   requireCommissionerLeft,
 } from '../leagues/member-lifecycle';
 import {
@@ -216,7 +215,7 @@ export class SquadOwnerInvitationService {
     await this.rejectIfCurrentLeagueMember(input.leagueId, existingUser?.id);
     // One transaction, so a failure part way never leaves the outgoing owner removed with no
     // invitation for their replacement, or the team inactive while it is being handed on.
-    const { invitation, joined } = await this.refusingLastCommissioner(() => this.membershipTransaction.run(async (repos) => {
+    const { invitation, joined } = await this.membershipTransaction.run(async (repos) => {
       await requireCommissionerLeft({
         leagueId: input.leagueId,
         leavingUserIds: [input.targetUserId],
@@ -260,7 +259,7 @@ export class SquadOwnerInvitationService {
         }),
         joined,
       };
-    }));
+    });
 
     await this.emailInvitee(invitation, squad, actorUserId, existingUser);
     if (joined) await this.memberJoined.tellJoined(joined);
@@ -469,18 +468,6 @@ export class SquadOwnerInvitationService {
     return toInvitationDto(accepted, squad);
   }
 
-  /** The shared last-commissioner refusal (#218), raised as this module's operation error. */
-  private async refusingLastCommissioner<T>(work: () => Promise<T>): Promise<T> {
-    try {
-      return await work();
-    } catch (err) {
-      if (err instanceof LastCommissionerError) {
-        throw new SquadOwnerInvitationOperationError(err.message, err.code);
-      }
-      throw err;
-    }
-  }
-
   /** An inactive league is read-only, so it neither issues nor honours owner invitations. */
   private async requireActiveLeague(leagueId: string) {
     const league = await this.leagues.findById(leagueId);
@@ -660,10 +647,14 @@ function refusedInvitationError(refusal: InvitationRefusal): SquadOwnerInvitatio
   }
 }
 
-export class SquadOwnerInvitationNotFoundError extends Error {}
+export class SquadOwnerInvitationNotFoundError extends Error {
+  readonly code: ApiErrorCode = 'SQUAD_OWNER_INVITATION_NOT_FOUND';
+  readonly statusCode = 404;
+}
 
 export class SquadOwnerInvitationOperationError extends Error {
   code: ApiErrorCode;
+  readonly statusCode = 400;
 
   constructor(message: string, code: ApiErrorCode = 'SQUAD_OWNER_INVITATION_INVALID') {
     super(message);

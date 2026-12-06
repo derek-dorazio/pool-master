@@ -288,10 +288,9 @@ describe('field refresh from the provider', () => {
     const { ingestion, handlers } = fakes();
     ingestion.syncSportEvent.mockRejectedValueOnce(error);
 
-    const reply = await callHandler(handlers.refreshEventParticipants, stubRequest({ params }));
-
+    await expect(callHandler(handlers.refreshEventParticipants, stubRequest({ params })))
+      .rejects.toMatchObject({ statusCode: status, code });
     expect(ingestion.syncSportEvent).toHaveBeenCalledWith(EVENT_ID, ['FIELD'], '', '');
-    expect(reply).toMatchObject({ statusCode: status, body: { error: { code } } });
   });
 
   it('passes an unexpected field sync failure on to the global error handler', async () => {

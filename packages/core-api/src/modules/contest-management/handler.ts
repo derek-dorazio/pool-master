@@ -2,9 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ContestConfigurationRequest, ListContestOfferingsQuery, SetContestCoverageRequest } from '@poolmaster/shared/dto';
 import { toContestOfferingDto } from '../../mappers/contest-management.mapper';
 import { createRequestContextLogger } from '../../core/logger';
-import { sendError } from '../../core/error-handler';
 import {
-  ContestManagementError,
   type ContestManagementService,
 } from './service';
 
@@ -46,10 +44,6 @@ export function createContestManagementHandlers(
       logger.info({ contestId: request.params.contestId }, 'contest management get route completed');
       return reply.send({ contest });
     } catch (error) {
-      if (error instanceof ContestManagementError) {
-        logger.warn({ contestId: request.params.contestId, error: error.message }, 'contest management get route rejected');
-        return sendError(reply, error.statusCode, error.code, error.message);
-      }
       logger.error({ contestId: request.params.contestId, err: error }, 'contest management get route failed');
       throw error;
     }
@@ -73,15 +67,6 @@ export function createContestManagementHandlers(
       logger.info({ contestId: request.params.contestId }, 'contest management update route completed');
       return reply.send({ contest });
     } catch (error) {
-      if (error instanceof ContestManagementError) {
-        logger.warn({
-          contestId: request.params.contestId,
-          error: error.message,
-          code: error.code,
-          statusCode: error.statusCode,
-        }, 'contest management update route rejected');
-        return sendError(reply, error.statusCode, error.code, error.message);
-      }
       logger.error({ contestId: request.params.contestId, err: error }, 'contest management update route failed');
       throw error;
     }
@@ -101,15 +86,6 @@ export function createContestManagementHandlers(
       logger.info({ contestId: request.params.contestId }, 'contest management open route completed');
       return reply.send({ contest });
     } catch (error) {
-      if (error instanceof ContestManagementError) {
-        logger.warn({
-          contestId: request.params.contestId,
-          error: error.message,
-          code: error.code,
-          statusCode: error.statusCode,
-        }, 'contest management open route rejected');
-        return sendError(reply, error.statusCode, error.code, error.message);
-      }
       logger.error({ contestId: request.params.contestId, err: error }, 'contest management open route failed');
       throw error;
     }
@@ -133,15 +109,6 @@ export function createContestManagementHandlers(
       logger.info({ contestId: request.params.contestId, sportEventCount: contest.sportEvents.length }, 'contest management set coverage route completed');
       return reply.send({ contest });
     } catch (error) {
-      if (error instanceof ContestManagementError) {
-        logger.warn({
-          contestId: request.params.contestId,
-          error: error.message,
-          code: error.code,
-          statusCode: error.statusCode,
-        }, 'contest management set coverage route rejected');
-        return sendError(reply, error.statusCode, error.code, error.message);
-      }
       logger.error({ contestId: request.params.contestId, err: error }, 'contest management set coverage route failed');
       throw error;
     }

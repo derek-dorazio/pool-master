@@ -10,7 +10,6 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   MemberNotFoundError,
-  MemberOperationError,
   MemberService,
 } from '../../../packages/core-api/src/modules/leagues/member-service';
 import { buildMembership } from '../../factories';
@@ -22,6 +21,7 @@ import {
   passThroughMembershipTransaction,
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
+import { LastCommissionerError } from '../../../packages/core-api/src/modules/leagues/member-lifecycle';
 
 function createMembershipRepo(
   overrides: Partial<LeagueMembershipRepository> = {},
@@ -233,6 +233,6 @@ describe('MemberService', () => {
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
-    await expect(service.removeMember('league-1', 'user-1')).rejects.toBeInstanceOf(MemberOperationError);
+    await expect(service.removeMember('league-1', 'user-1')).rejects.toBeInstanceOf(LastCommissionerError);
   });
 });

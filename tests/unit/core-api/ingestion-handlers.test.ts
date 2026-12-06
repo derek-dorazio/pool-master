@@ -82,7 +82,7 @@ describe('ingestion provider and run handlers', () => {
     const request = () => stubRequest({ params: { providerId: 'p1' }, body: { webhooksEnabled: true } });
 
     await expect(callHandler(handlersOver(service(), refused).updateProvider, request()))
-      .resolves.toMatchObject({ statusCode: 422, body: { error: { code: 'PROVIDER_WEBHOOK_SECRET_MISSING' } } });
+      .rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_WEBHOOK_SECRET_MISSING' });
     await expect(callHandler(handlersOver(service(), failing).updateProvider, request())).rejects.toBe(boom);
   });
 
@@ -92,11 +92,11 @@ describe('ingestion provider and run handlers', () => {
     const request = () => stubRequest({ params: { providerId: 'p1', providerLeagueId: 'l1' }, body: { typicalGameMinutes: 200 } });
 
     const saved = await callHandler(handlersOver(service(), settings).updateProviderLeague, request());
-    const notFound = await callHandler(handlersOver(service(), missing).updateProviderLeague, request());
 
     expect(settings.updateLeague).toHaveBeenCalledWith('p1', 'l1', { typicalGameMinutes: 200 });
     expect(saved.body).toMatchObject({ league: { code: 'pga', name: 'PGA TOUR' } });
-    expect(notFound).toMatchObject({ statusCode: 404, body: { error: { code: 'PROVIDER_LEAGUE_NOT_FOUND' } } });
+    await expect(callHandler(handlersOver(service(), missing).updateProviderLeague, request()))
+      .rejects.toMatchObject({ statusCode: 404, code: 'PROVIDER_LEAGUE_NOT_FOUND' });
   });
 
   it('passes any other failure saving a provider league on to the global error handler', async () => {
@@ -163,9 +163,8 @@ describe('manual event sync handler', () => {
   ])('refuses a sync for %s', async (_label, error, status, code) => {
     const handlers = handlersOver(service({ syncSportEvent: () => Promise.reject(error) }));
 
-    const reply = await callHandler(handlers.submitEventSync, stubRequest({ params, body: { kinds: ['SCORES'] }, authUser: admin }));
-
-    expect(reply).toMatchObject({ statusCode: status, body: { error: { code } } });
+    await expect(callHandler(handlers.submitEventSync, stubRequest({ params, body: { kinds: ['SCORES'] }, authUser: admin })))
+      .rejects.toMatchObject({ statusCode: status, code });
   });
 
   it('refuses a sync that fails validation with 422 SYNC_REQUEST_INVALID and the validation code', async () => {

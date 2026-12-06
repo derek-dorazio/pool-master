@@ -113,6 +113,7 @@ export async function requireCommissionerLeft(input: {
 /** Thrown when an operation would leave a league with no active commissioner. */
 export class LastCommissionerError extends Error {
   readonly code: ApiErrorCode = 'LEAGUE_LAST_COMMISSIONER_REQUIRED';
+  readonly statusCode = 400;
 
   constructor() {
     super('Appoint another active commissioner before removing or demoting the last commissioner.');

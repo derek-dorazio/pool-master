@@ -15,6 +15,7 @@ import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-
 import { asPrismaClient } from '../../support/prisma-double';
 import { commissionerActor, ownerActor, rootAdminActor } from '../../support/squad-actors';
 import { expectDefined } from '../../support/expect-defined';
+import { LastCommissionerError } from '../../../packages/core-api/src/modules/leagues/member-lifecycle';
 
 /**
  * Team use cases — list, read, create, rename and re-icon, inactivate, add and remove owners —
@@ -65,7 +66,7 @@ async function rejectionCode(promise: Promise<unknown>): Promise<string> {
   try {
     await promise;
   } catch (error) {
-    if (error instanceof SquadOperationError) {
+    if (error instanceof SquadOperationError || error instanceof LastCommissionerError) {
       return error.code;
     }
     if (error instanceof SquadNotFoundError) {

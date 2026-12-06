@@ -11,7 +11,6 @@ import type { LeagueMembership, LeagueRole as LeagueRoleType } from '@poolmaster
 import { LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import {
   inactivateLeagueMemberUnit,
-  LastCommissionerError,
   requireCommissionerLeft,
 } from './member-lifecycle';
 import { revokePendingOwnerInvitations } from '../squads/owner-membership';
@@ -83,7 +82,7 @@ export class MemberService {
     // Read before the transaction, which is safe: a stale read can only add a check the lock then
     // settles, and a promotion never needs one.
     const demotesCommissioner = membership.role === LeagueRole.COMMISSIONER && input.newRole !== LeagueRole.COMMISSIONER;
-    const updatedMembership = await this.refusingLastCommissioner(() => this.membershipTransaction.run(async (repos) => {
+    const updatedMembership = await this.membershipTransaction.run(async (repos) => {
       if (demotesCommissioner) {
         await requireCommissionerLeft({
           leagueId: input.leagueId,
@@ -93,7 +92,7 @@ export class MemberService {
         });
       }
       return repos.leagueMemberships.update(membership.id, { role: input.newRole });
-    }));
+    });
     this.logger?.info({
       action: 'leagueMember.changeRole.success',
       data: {
@@ -126,7 +125,7 @@ export class MemberService {
       }, 'Cannot remove inactive league member');
       throw new MemberOperationError('Member is already inactive', 'LEAGUE_MEMBER_ALREADY_INACTIVE');
     }
-    await this.refusingLastCommissioner(() => this.membershipTransaction.run(async (repos) => {
+    await this.membershipTransaction.run(async (repos) => {
       if (membership.role === LeagueRole.COMMISSIONER) {
         await requireCommissionerLeft({
           leagueId,
@@ -151,23 +150,11 @@ export class MemberService {
           logger: this.logger,
         });
       }
-    }));
+    });
     this.logger?.info({
       action: 'leagueMember.remove.success',
       data: { leagueId, userId },
     }, 'Removed league member');
-  }
-
-  /** The shared last-commissioner refusal (#218), raised as this module's operation error. */
-  private async refusingLastCommissioner<T>(work: () => Promise<T>): Promise<T> {
-    try {
-      return await work();
-    } catch (err) {
-      if (err instanceof LastCommissionerError) {
-        throw new MemberOperationError(err.message, err.code);
-      }
-      throw err;
-    }
   }
 }
 
@@ -183,6 +170,7 @@ export class MemberNotFoundError extends Error {
 
 export class MemberOperationError extends Error {
   code: ApiErrorCode;
+  readonly statusCode = 400;
 
   constructor(reason: string, code: ApiErrorCode = 'LEAGUE_MEMBER_OPERATION_INVALID') {
     super(reason);

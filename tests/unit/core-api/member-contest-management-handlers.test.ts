@@ -61,13 +61,13 @@ describe('league member handlers', () => {
     it('answers a member who is not in the league with 404 LEAGUE_MEMBER_NOT_FOUND', async () => {
       const handlers = createMemberHandlers(memberService({ [method]: () => Promise.reject(new MemberNotFoundError('user-2', 'league-1')) }), directory, users(true));
 
-      expect(await callHandler(handlers[handler], request())).toMatchObject({ statusCode: 404, body: { error: { code: 'LEAGUE_MEMBER_NOT_FOUND' } } });
+      await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ statusCode: 404, code: 'LEAGUE_MEMBER_NOT_FOUND' });
     });
 
     it('answers a refused change with 400 and the error\'s own code', async () => {
       const handlers = createMemberHandlers(memberService({ [method]: () => Promise.reject(new MemberOperationError('Last commissioner', 'LEAGUE_LAST_COMMISSIONER_REQUIRED')) }), directory, users(true));
 
-      expect(await callHandler(handlers[handler], request())).toMatchObject({ statusCode: 400, body: { error: { code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' } } });
+      await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ statusCode: 400, code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
     });
 
     it('passes an unexpected failure on to the global error handler', async () => {
@@ -135,7 +135,7 @@ describe('contest management handlers', () => {
   it.each(names)('%s answers a refused change with the error\'s own status and code', async (name) => {
     const handlers = createContestManagementHandlers(service(new ContestManagementError('Picks are open', 'CONTEST_CONFIGURATION_LOCKED', 409)) as unknown as ContestManagementService);
 
-    expect(await callHandler(handlers[name], requests[name]())).toMatchObject({ statusCode: 409, body: { error: { code: 'CONTEST_CONFIGURATION_LOCKED' } } });
+    await expect(callHandler(handlers[name], requests[name]())).rejects.toMatchObject({ statusCode: 409, code: 'CONTEST_CONFIGURATION_LOCKED' });
   });
 
   it.each(names)('%s passes an unexpected failure on to the global error handler', async (name) => {

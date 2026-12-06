@@ -8,6 +8,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
+import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import type {
   BackgroundJobRepository,
   BackgroundJobScopeCount,
@@ -98,6 +99,9 @@ export const DEFAULT_SYNC_RUN_WINDOW_HOURS = 6;
 
 /** A manual sync asked of a provider that is not running here (404 SPORT_PROVIDER_NOT_FOUND). */
 export class SportProviderNotFoundError extends Error {
+  readonly code: ApiErrorCode = 'SPORT_PROVIDER_NOT_FOUND';
+  readonly statusCode = 404;
+
   constructor(sport: Sport, providerId: string) {
     super(`Provider ${providerId}, which syncs this ${sport} event, is not running here`);
     this.name = 'SportProviderNotFoundError';

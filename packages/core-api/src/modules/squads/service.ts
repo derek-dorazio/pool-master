@@ -21,7 +21,6 @@ import { SquadNotFoundError, SquadOperationError } from './errors';
 import { assertSquadNameAvailable, resolveAvailableDefaultSquadName } from './squad-name';
 import {
   inactivateLeagueMemberUnit,
-  LastCommissionerError,
   requireCommissionerLeft,
 } from '../leagues/member-lifecycle';
 import { revokePendingOwnerInvitations } from './owner-membership';
@@ -234,7 +233,7 @@ export class SquadService {
 
     // One transaction, so the team, every owner's memberships and its invitations end together.
     // Sequential: an interactive transaction runs one statement at a time.
-    await this.refusingLastCommissioner(() => this.membershipTransaction.run(async (repos) => {
+    await this.membershipTransaction.run(async (repos) => {
       // Ending the team ends every owner's league membership, so it must not take the league's
       // last active commissioner with it (#218).
       await requireCommissionerLeft({
@@ -265,7 +264,7 @@ export class SquadService {
         ownerInvitationRepo: repos.squadOwnerInvitations,
         logger: this.logger,
       });
-    }));
+    });
 
     const squadDto = await this.getSquadDetails(leagueId, squadId);
     this.logger?.info({
@@ -388,7 +387,7 @@ export class SquadService {
      * That unit no longer touches the user's account, so the invitee can still sign in and
      * accept a re-invitation — which restores their original squad, contest history intact.
      */
-    await this.refusingLastCommissioner(() => this.membershipTransaction.run(async (repos) => {
+    await this.membershipTransaction.run(async (repos) => {
       await requireCommissionerLeft({
         leagueId,
         leavingUserIds: [targetUserId],
@@ -403,7 +402,7 @@ export class SquadService {
         squadMembershipRepo: repos.squadMemberships,
         logger: this.logger,
       });
-    }));
+    });
 
     const updated = await this.squadMembershipRepo.findBySquadAndUser(squadId, targetUserId);
     if (!updated) {
@@ -493,18 +492,6 @@ export class SquadService {
       action: 'squad.delete.success',
       data: { leagueId, squadId, userId },
     }, 'Deleted inactive squad');
-  }
-
-  /** The shared last-commissioner refusal (#218), raised as this module's operation error. */
-  private async refusingLastCommissioner<T>(work: () => Promise<T>): Promise<T> {
-    try {
-      return await work();
-    } catch (err) {
-      if (err instanceof LastCommissionerError) {
-        throw new SquadOperationError(err.message, err.code);
-      }
-      throw err;
-    }
   }
 
   /** The squad with its owners, in one read (#1165), or 404 when it is not this league's. */

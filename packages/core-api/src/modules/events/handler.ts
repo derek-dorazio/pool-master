@@ -45,7 +45,6 @@ import type {
   UpdateSportEventRoundMatchRequest,
 } from '@poolmaster/shared/dto/bracket.dto';
 import { ProviderSyncKind, matchPlaceOf, OFFERABLE_SPORT_EVENT_STATUSES, type MatchPlace } from '@poolmaster/shared/domain';
-import { sendError } from '../../core/error-handler';
 import {
   mapGolfRoundScorePreviewToDto,
   mapRaceResultPreviewToDto,
@@ -58,7 +57,6 @@ import {
   toProviderManualSyncSubmissionResponse,
 } from '../../mappers';
 import type { IngestionService } from '../ingestion/ingestion-service';
-import { SportEventNotSyncedError, SportProviderNotFoundError } from '../ingestion/ingestion-service';
 import { SportEventError } from './errors';
 import type { SportEventServices } from './wiring';
 import type { SlotTiebreakerService } from './slot-tiebreaker-service';
@@ -213,19 +211,13 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     // The Sync now reads the event and refuses one it cannot sync (#2009): unknown, unlinked, or
     // in a status no field sync runs in.
     refreshEventParticipants: async (request: FastifyRequest<EventParams>, reply: FastifyReply) => {
-      try {
-        const result = await ingestion.syncSportEvent(
-          request.params.eventId,
-          [ProviderSyncKind.FIELD],
-          request.authUser?.userId ?? '',
-          request.authUser?.email ?? '',
-        );
-        return reply.status(202).send(toProviderManualSyncSubmissionResponse(result));
-      } catch (err) {
-        if (err instanceof SportEventNotSyncedError) return sendError(reply, err.statusCode, err.code, err.message);
-        if (err instanceof SportProviderNotFoundError) return sendError(reply, 404, 'SPORT_PROVIDER_NOT_FOUND', err.message);
-        throw err;
-      }
+      const result = await ingestion.syncSportEvent(
+        request.params.eventId,
+        [ProviderSyncKind.FIELD],
+        request.authUser?.userId ?? '',
+        request.authUser?.email ?? '',
+      );
+      return reply.status(202).send(toProviderManualSyncSubmissionResponse(result));
     },
 
     listEventRounds: async (request: FastifyRequest<EventParams>): Promise<SportEventRoundListResponse> => {
