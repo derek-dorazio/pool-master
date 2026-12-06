@@ -27,7 +27,7 @@ import { SyncHealthChip } from './sync-health-chip';
 import { SyncRunByIdDialog } from './sync-run-by-id-dialog';
 import { failedJobCount, useActivity } from './use-activity';
 import { useSportEventOverviewQuery } from './use-event-page';
-import { useSportLeaguesQuery } from './use-sport-catalog';
+import { useSportLeaguesOfSportQuery } from './use-sport-catalog';
 import { useSportEventQuery } from './use-sport-event';
 
 /**
@@ -69,7 +69,7 @@ function LoadedEventPage({ event }: { event: SportEventDto }) {
   const { pathname } = useLocation();
   const preferences = useDisplayPreferences();
   const overviewQuery = useSportEventOverviewQuery(event.id);
-  const leaguesQuery = useSportLeaguesQuery(event.sport);
+  const leaguesQuery = useSportLeaguesOfSportQuery(event.sport);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [releaseOpen, setReleaseOpen] = useState(false);
   const [openSyncRunId, setOpenSyncRunId] = useState<string | null>(null);

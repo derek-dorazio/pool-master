@@ -1,6 +1,7 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { formatContestTypeName, type EventPageAddress } from '@poolmaster/shared/domain';
 import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
+import { daysUntil } from '@/features/shared/ui';
 import { SPORT_BLURBS } from '@/features/contest-types/sport-blurbs';
 
 /** One way to play as its card tells it: the contest type, a line on how it plays, a few facts. */
@@ -152,11 +153,9 @@ export function eventPageOfferCopy(copy: EventPageCopy, offer: EventPageOfferDto
   };
 }
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
 /** When an offer's next slot starts, from now, as a Coming up card says it: "In 3 weeks", "Tomorrow". */
 export function formatStartsIn(startDate: string, now: Date): string {
-  const days = Math.ceil((new Date(startDate).getTime() - now.getTime()) / MS_PER_DAY);
+  const days = daysUntil(startDate, now);
   if (days <= 0) return displayString('page.eventPages.startsUnderWay');
   if (days === 1) return displayString('page.eventPages.startsTomorrow');
   if (days < 14) return displayString('page.eventPages.startsInDays', { count: days });

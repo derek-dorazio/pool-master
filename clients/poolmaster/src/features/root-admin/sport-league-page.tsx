@@ -4,7 +4,7 @@ import type { SportLeagueDto } from '@/lib/api';
 import { QueryState } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { useManageBreadcrumbOverride } from './manage-breadcrumb-context';
-import { useSportLeagueNoun, useSportLeaguesQuery } from './use-sport-catalog';
+import { useSportLeagueNoun, useSportLeaguesOfSportQuery } from './use-sport-catalog';
 import { useManagedSport } from './use-managed-sport';
 import { upperFirst } from '@/lib/upper-first';
 
@@ -23,7 +23,7 @@ export function SportLeaguePage({
   const { leagueId = '' } = useParams<{ leagueId: string }>();
   const { sport } = useManagedSport();
   const sportLeagueNoun = useSportLeagueNoun(sport, leagueId);
-  const leaguesQuery = useSportLeaguesQuery(sport);
+  const leaguesQuery = useSportLeaguesOfSportQuery(sport);
   const sportLeague = useMemo(
     // poolmaster-allow-list-lookup: sport leagues are reference data, a few dozen rows that do not grow with history
     () => leaguesQuery.data?.find((candidate) => candidate.id === leagueId),

@@ -1,5 +1,6 @@
 import { displayString, enumLabel, sportWord } from '@poolmaster/shared/display-strings';
 import type { ContestManagementDetailDto, SportEventDto } from '@/lib/api';
+import { daysUntil } from '@/features/shared/ui';
 
 const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
@@ -21,7 +22,7 @@ export function formatTimeUntil(target: string, now: Date = new Date()) {
 
 /** "in 6 days", "tomorrow", "today": when an event starts, in whole days from now. */
 export function formatStartsIn(startDate: string, now: Date = new Date()) {
-  const days = Math.ceil((new Date(startDate).getTime() - now.getTime()) / DAY_MS);
+  const days = daysUntil(startDate, now);
   if (days <= 0) {
     return displayString('page.contests.readyToday');
   }
