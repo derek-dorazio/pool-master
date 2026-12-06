@@ -274,10 +274,10 @@ export interface VoidedGamePickView {
 }
 
 export interface GamePicksSurvivorView {
-  /** The week number that put the entry out; null while it stands. */
-  eliminatedInWeek: number | null;
-  /** The teams, by participant, the entry picked in its other submitted weeks, each with the week number it was picked in; null to anyone but its own team, as they would show picks not yet revealed. */
-  usedTeams: { participantId: string; weekNumber: number }[] | null;
+  /** The week that put the entry out, by its covered slot (#2634); null while it stands. */
+  eliminatedInSlotId: string | null;
+  /** The teams, by participant, the entry picked in its other submitted weeks, each with the week (its covered slot) it was picked in; null to anyone but its own team, as they would show picks not yet revealed. */
+  usedTeams: { participantId: string; contestSeasonSlotId: string }[] | null;
   /** Every week of the season, each a covered slot with its number and name, in play order (#2016, 18.A0). */
   slotWeeks: SurvivorSlotWeek[];
 }
@@ -372,9 +372,14 @@ function seasonOf(frame: SeasonFrame, entry: Pick<ContestEntry, 'id' | 'slots'>,
   const outcomeOfRun = new Map(run.weeks.map((result) => [result.contestSeasonSlotId, result.outcome]));
   const first = ownWeeks.at(0);
   return {
-    // Season weeks are numbered from 1 in week order, one to each entry week.
-    usedTeamWeeks: new Map([...usedTeamWeekIndexes].map(([participantId, index]) => [participantId, index + 1])),
+    // Each entry week is a covered slot (#2634): a used team and the week that put the entry out
+    // are named by it. Season weeks are numbered from 1 in week order only to compare them.
+    usedTeamSlots: new Map([...usedTeamWeekIndexes].flatMap(([participantId, index]) => {
+      const week = entryWeeks.at(index);
+      return week === undefined ? [] : [[participantId, week.contestSeasonSlotId] as const];
+    })),
     eliminatedInWeek: run.eliminatedAt === null ? null : run.eliminatedAt + 1,
+    eliminatedInSlotId: run.eliminatedAt === null ? null : run.weeks.at(run.eliminatedAt)?.contestSeasonSlotId ?? null,
     participantIdOf: new Map(field.map((row) => [row.id, row.participantId])),
     slotOfGame: new Map(ownWeeks.flatMap((week) => week.games.map((game) => [game.id, week.contestSeasonSlotId] as const))),
     firstSlotId: first?.contestSeasonSlotId ?? null,
@@ -384,6 +389,11 @@ function seasonOf(frame: SeasonFrame, entry: Pick<ContestEntry, 'id' | 'slots'>,
     firstWeekNumber: first?.weekNumber ?? 1,
     outcomeOfSlot: new Map(ownWeeks.map((week) => [week.contestSeasonSlotId, outcomeOfRun.get(week.contestSeasonSlotId) ?? null])),
   };
+}
+
+/** What the week that put the entry out is called, as the pick screen and board name it (#2634). */
+function eliminatedWeekName(season: PredictionSeason | null): string {
+  return season?.slotWeeks.find((week) => week.contestSeasonSlotId === season.eliminatedInSlotId)?.name ?? 'an earlier week';
 }
 
 /**
@@ -851,7 +861,7 @@ export class PredictionService {
       case PredictionIssueKind.TEAM_ALREADY_USED:
         return selectionErrors.teamAlreadyUsed(context.entry.id, issue.sportEventParticipantId);
       case PredictionIssueKind.ENTRY_ELIMINATED:
-        return selectionErrors.entryEliminated(context.entry.id, context.season?.eliminatedInWeek ?? 0);
+        return selectionErrors.entryEliminated(context.entry.id, eliminatedWeekName(context.season));
     }
   }
 
@@ -883,7 +893,7 @@ export class PredictionService {
     const participantId = context.season.participantIdOf.get(sportEventParticipantId);
     const usedInAnotherRound = standing.some((other) => other.sportEventRoundMatchId !== pick.sportEventRoundMatchId
       && other.sportEventParticipantId === sportEventParticipantId);
-    if (usedInAnotherRound || (participantId !== undefined && context.season.usedTeamWeeks.has(participantId))) {
+    if (usedInAnotherRound || (participantId !== undefined && context.season.usedTeamSlots.has(participantId))) {
       throw selectionErrors.teamAlreadyUsed(context.entry.id, sportEventParticipantId);
     }
   }
@@ -971,7 +981,7 @@ export class PredictionService {
     if (season === null || season.eliminatedInWeek === null) return;
     const slotId = gameId === null ? undefined : season.slotOfGame.get(gameId);
     const weekNumber = slotId === undefined ? season.firstWeekNumber : season.weekNumberOfSlot.get(slotId) ?? season.firstWeekNumber;
-    if (season.eliminatedInWeek < weekNumber) throw selectionErrors.entryEliminated(context.entry.id, season.eliminatedInWeek);
+    if (season.eliminatedInWeek < weekNumber) throw selectionErrors.entryEliminated(context.entry.id, eliminatedWeekName(season));
   }
 
   private assertGameOpen(context: WeekContext, game: SportEventRoundMatch): void {
@@ -1193,9 +1203,9 @@ export class PredictionService {
       againstTheSpread: context.againstTheSpread,
       slate: slateView(context.slate),
       survivor: context.season === null ? null : {
-        eliminatedInWeek: this.eliminatedInWeekShown(context.season),
+        eliminatedInSlotId: this.eliminatedInSlotShown(context.season),
         usedTeams: ownEntry
-          ? [...context.season.usedTeamWeeks].map(([participantId, weekNumber]) => ({ participantId, weekNumber }))
+          ? [...context.season.usedTeamSlots].map(([participantId, contestSeasonSlotId]) => ({ participantId, contestSeasonSlotId }))
           : null,
         slotWeeks: [...context.season.slotWeeks],
       },
@@ -1301,9 +1311,9 @@ export class PredictionService {
    * last round, so a playoff shows the round it went out in, and a week's own loss shows from the
    * next week on. Null when no week of this event is closed off by it.
    */
-  private eliminatedInWeekShown(season: PredictionSeason): number | null {
+  private eliminatedInSlotShown(season: PredictionSeason): string | null {
     const lastWeek = Math.max(season.firstWeekNumber, ...season.weekNumberOfSlot.values());
-    return season.eliminatedInWeek !== null && season.eliminatedInWeek < lastWeek ? season.eliminatedInWeek : null;
+    return season.eliminatedInWeek !== null && season.eliminatedInWeek < lastWeek ? season.eliminatedInSlotId : null;
   }
 
   /** The entry's standing picks scored against the results so far, under the contest's scoring. */

@@ -129,9 +129,9 @@ describe('pick\'em week helpers', () => {
 });
 
 describe('survivor week helpers', () => {
-  it('knows the teams used in another week and the week each was used in, and names the week\'s one pick', () => {
+  it('knows the teams used in another week and the named week each was used in, and names the week\'s one pick', () => {
     const week = survivorWeekFixture({ games: week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } }) });
-    expect(teamUsedInWeek(week, NFL_TEAMS.bills)).toBe(1);
+    expect(teamUsedInWeek(week, NFL_TEAMS.bills)?.name).toBe('Week 5');
     expect(teamUsedInWeek(week, NFL_TEAMS.chiefs)).toBeNull();
     expect(survivorPickTeam(week)).toEqual(NFL_TEAMS.eagles);
     expect(survivorPickTeam(survivorWeekFixture())).toBeNull();
@@ -143,7 +143,7 @@ describe('survivor week helpers', () => {
   });
 
   it('lets an entry that is out change nothing, and keeps a pick whose game has kicked off as the week\'s', () => {
-    expect(canChangeWeek(survivorWeekFixture({ survivor: { eliminatedInWeek: 1, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true }] } }))).toBe(false);
+    expect(canChangeWeek(survivorWeekFixture({ survivor: { eliminatedInSlotId: 'slot-round-1', usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true }] } }))).toBe(false);
     const kickedOff = week1Games({ 2: { locked: true, pick: weekPick(NFL_TEAMS.chiefs) } });
     expect(canChangeWeek(survivorWeekFixture({ status: 'SUBMITTED', games: kickedOff }))).toBe(false);
     expect(canChangeWeek(pickEmWeekFixture({ status: 'SUBMITTED', games: kickedOff }))).toBe(true);
@@ -170,7 +170,7 @@ describe('playoff survivor helpers', () => {
   it('reads a round as a week of its own: only its games, and a team picked in another round as used', () => {
     const round2 = playoffSurvivorFixture();
     expect(round2.games.map((game) => game.sportEventRoundMatchId)).toEqual(['match-2', 'match-3']);
-    expect(teamUsedInWeek(round2, NFL_TEAMS.bills)).toBe(1);
+    expect(teamUsedInWeek(round2, NFL_TEAMS.bills)?.name).toBe('Conference Championship');
     expect(teamUsedInWeek(round2, NFL_TEAMS.bears)).toBeNull();
     expect(teamUsedInWeek(playoffSurvivorFixture({}, 1), NFL_TEAMS.bills)).toBeNull();
   });

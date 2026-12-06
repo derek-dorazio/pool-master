@@ -1669,6 +1669,7 @@ export const enUS = {
     // A week event's name (#2314): its league's name and its week number, never stored on the event.
     eventWeekName: '{{league}} Week {{n}}',
     weekRange: 'Weeks {{first}}–{{last}}',
+    weekNameRange: '{{first}} – {{last}}',
     // A contest offering (#2020): what its covered slots are called, and the contest name it suggests.
     slotRange: '{{first}} to {{last}}',
     testSlotLabel: '{{name}} ({{label}})',
@@ -3742,7 +3743,6 @@ export const enUS = {
       pickEmLoadFailed: "We couldn't load these picks.",
       pickEmPeriodRound: 'round',
       pickEmPeriodWeek: 'week',
-      pickEmWeekNumber: 'week {{n}}',
       pickEmTheSlot: 'the {{slot}}',
       pickEmTapEachGame: 'Tap the team you think wins each game',
       entrySaveFailed: 'We could not save that pick. Please try again.',

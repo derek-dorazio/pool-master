@@ -893,7 +893,7 @@ describe('LiveStandings.queueDue', () => {
         squadId: entry.squad.id,
         squadName: entry.squad.name,
         alive: !entry.outInWeek1,
-        eliminatedInWeek: entry.outInWeek1 ? 1 : null,
+        eliminatedInSlotId: entry.outInWeek1 ? slotOf(world, contestId, expectDefined(weekIds[0])) : null,
         weeksSurvived: entry.weeksSurvived,
         livesLeft: entry.outInWeek1 ? 0 : 1,
         livesLost: entry.outInWeek1 || entry.lifeLostInWeek1 ? 1 : 0,
