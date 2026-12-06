@@ -36,10 +36,19 @@ export interface FeedPeriods {
 /**
  * A game update's `periodScores` (#2476): the periods the feed says are over, with both teams'
  * points. Every one once the game is FINAL, and before that only those before the period in play,
- * where the endpoint names one. A period with either team's points missing is left out. An overtime
- * is taken only where the game reached it: by the period in play where the endpoint names one,
- * otherwise as the mapping lists it. Left out (an empty object) when no period is, so a game before
- * its start, or a feed sending none, says nothing of the Game's periods.
+ * where the endpoint names one. An overtime is taken only where the game reached it: by the period
+ * in play where the endpoint names one, otherwise as the mapping lists it.
+ *
+ * A feed may send a side that scored nothing in a period as null rather than 0 (the NFL's does,
+ * #2612). Once the game is FINAL every period of play was played, so a side with no points sent
+ * in one scored none in it; an overtime is played only where the feed sends a side's points in it,
+ * and then its other side reads as 0 too. Whether these periods add up to the final score is the
+ * game score writer's fit check, which keeps a final that does not add up unstored and raises
+ * PERIOD_SCORES_DISAGREE: a null that did not mean 0 is surfaced, never bridged. While the game
+ * is in play a period with a side missing is left out, since nothing yet says that side's null is 0.
+ *
+ * Left out (an empty object) when no period is, so a game before its start, or a feed sending no
+ * period's points at all, says nothing of the Game's periods.
  */
 export function feedPeriodScores(periods: FeedPeriods): { periodScores?: GamePeriodScoreUpdate[] } {
   const over = periodsOver(periods);
@@ -57,9 +66,17 @@ function periodsOver({ state, currentPeriod, regular, overtime }: FeedPeriods): 
     ...regular.map((points, index) => ({ kind: PeriodKind.REGULAR, periodNumber: index + 1, overall: index + 1, points })),
     ...overtime.map((points, index) => ({ kind: PeriodKind.OVERTIME, periodNumber: index + 1, overall: regular.length + index + 1, points })),
   ];
+  if (!periods.some(({ points }) => sent(points.home) || sent(points.away))) return [];
   return periods.flatMap(({ kind, periodNumber, overall, points: { home, away } }) => {
-    if (home === null || home === undefined || away === null || away === undefined) return [];
     if (!isOver(overall) || !reached(overall)) return [];
-    return [{ kind, periodNumber, home, away }];
+    if (sent(home) && sent(away)) return [{ kind, periodNumber, home, away }];
+    // A final's missing side scored nothing: in every period of play, and in an overtime the other side scored in.
+    const played = kind === PeriodKind.REGULAR || sent(home) || sent(away);
+    return final && played ? [{ kind, periodNumber, home: home ?? 0, away: away ?? 0 }] : [];
   });
+}
+
+/** Whether the feed sent a side's points in a period. */
+function sent(points: number | null | undefined): points is number {
+  return points !== null && points !== undefined;
 }
