@@ -1,4 +1,3 @@
-import type { ComponentType } from 'react';
 import { createBrowserRouter, Navigate } from 'react-router';
 import { AuthHomePage } from '@/features/auth/auth-home-page';
 import { AppShell } from '@/features/app-shell/app-shell';
@@ -22,16 +21,12 @@ import { LoadingState } from '@/features/shared/ui';
 import { CommissionerRouteGuard, MemberRouteGuard, RootAdminRouteGuard } from './route-guards';
 
 /**
- * A route whose page module loads on its first visit (#115), so a visitor downloads only the pages
- * they open. The router fetches it while it matches, so the current page stays on screen until the
+ * Each page route's module loads on its first visit (#115), through the router's `lazy`, so a
+ * visitor downloads only the pages they open. The router fetches it while it matches, so the current page stays on screen until the
  * next is ready. Every export of a page module is loaded this way, redirects included: one static
  * import of the module would pull it back into the entry chunk. The shell, the landing page, the
  * 404 page, the guards and the legacy redirects stay static: they are needed on first paint or tiny.
  */
-function page<Name extends string>(load: () => Promise<Record<Name, ComponentType>>, name: Name): () => Promise<{ Component: ComponentType }> {
-  return async () => ({ Component: (await load())[name] });
-}
-
 export const router = createBrowserRouter([
   {
     path: '/',
@@ -45,53 +40,53 @@ export const router = createBrowserRouter([
       },
       {
         path: 'how-to-play',
-        lazy: page(() => import('@/features/contest-types/how-to-play-page'), 'HowToPlayPage'),
+        lazy: () => import('@/features/contest-types/how-to-play-page').then((module) => ({ Component: module.HowToPlayPage })),
       },
       {
         path: 'plans',
-        lazy: page(() => import('@/features/plans/public-plans-page'), 'PublicPlansPage'),
+        lazy: () => import('@/features/plans/public-plans-page').then((module) => ({ Component: module.PublicPlansPage })),
       },
       {
         // A contest-type page, not an event page (#2507): its address was kept (ux-rules §13 item 7).
         path: 'play/clutch-card',
-        lazy: page(() => import('@/features/clutch-card/clutch-card-page'), 'ClutchCardPage'),
+        lazy: () => import('@/features/clutch-card/clutch-card-page').then((module) => ({ Component: module.ClutchCardPage })),
       },
       {
         path: 'play/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment',
-        lazy: page(() => import('@/features/event-pages/event-page'), 'EventPage'),
+        lazy: () => import('@/features/event-pages/event-page').then((module) => ({ Component: module.EventPage })),
       },
       {
         // The address before the league was in it (#2466) moves to the page's own path.
         path: 'play/:sportUrlSegment/:urlSegment',
-        lazy: page(() => import('@/features/event-pages/event-page'), 'EventPageAtSportAddress'),
+        lazy: () => import('@/features/event-pages/event-page').then((module) => ({ Component: module.EventPageAtSportAddress })),
       },
       {
         path: 'start',
-        lazy: page(() => import('@/features/event-pages/start-page'), 'StartPage'),
+        lazy: () => import('@/features/event-pages/start-page').then((module) => ({ Component: module.StartPage })),
       },
       {
         path: 'forgot-password',
-        lazy: page(() => import('@/features/auth/forgot-password-page'), 'ForgotPasswordPage'),
+        lazy: () => import('@/features/auth/forgot-password-page').then((module) => ({ Component: module.ForgotPasswordPage })),
       },
       {
         path: 'reset-password',
-        lazy: page(() => import('@/features/auth/reset-password-page'), 'ResetPasswordPage'),
+        lazy: () => import('@/features/auth/reset-password-page').then((module) => ({ Component: module.ResetPasswordPage })),
       },
       {
         path: 'undo-email-change',
-        lazy: page(() => import('@/features/auth/undo-email-change-page'), 'UndoEmailChangePage'),
+        lazy: () => import('@/features/auth/undo-email-change-page').then((module) => ({ Component: module.UndoEmailChangePage })),
       },
       {
         path: 'email/unsubscribe',
-        lazy: page(() => import('@/features/account/email-unsubscribe-page'), 'EmailUnsubscribePage'),
+        lazy: () => import('@/features/account/email-unsubscribe-page').then((module) => ({ Component: module.EmailUnsubscribePage })),
       },
       {
         path: 'invite/:inviteCode',
-        lazy: page(() => import('@/features/leagues/join-league-page'), 'JoinLeaguePage'),
+        lazy: () => import('@/features/leagues/join-league-page').then((module) => ({ Component: module.JoinLeaguePage })),
       },
       {
         path: 'team-invite/:inviteCode',
-        lazy: page(() => import('@/features/teams/join-team-owner-page'), 'JoinTeamOwnerPage'),
+        lazy: () => import('@/features/teams/join-team-owner-page').then((module) => ({ Component: module.JoinTeamOwnerPage })),
       },
       {
         path: 'join/:inviteCode',
@@ -102,7 +97,7 @@ export const router = createBrowserRouter([
         children: [
           {
             path: 'welcome',
-            lazy: page(() => import('@/features/leagues/leagues-page'), 'WelcomePage'),
+            lazy: () => import('@/features/leagues/leagues-page').then((module) => ({ Component: module.WelcomePage })),
           },
           {
             path: 'leagues',
@@ -114,11 +109,11 @@ export const router = createBrowserRouter([
           },
           {
             path: 'my-account',
-            lazy: page(() => import('@/features/account/my-account/my-account-page'), 'MyAccountPage'),
+            lazy: () => import('@/features/account/my-account/my-account-page').then((module) => ({ Component: module.MyAccountPage })),
           },
           {
             path: 'users/:userId',
-            lazy: page(() => import('@/features/account/user-page-redirect'), 'UserPageRedirect'),
+            lazy: () => import('@/features/account/user-page-redirect').then((module) => ({ Component: module.UserPageRedirect })),
           },
           {
             path: 'league/:leagueCode',
@@ -132,11 +127,11 @@ export const router = createBrowserRouter([
             element: <CommissionerRouteGuard />,
             children: [
               {
-                lazy: page(() => import('@/features/leagues/commissioner-tools-layout'), 'CommissionerToolsLayout'),
+                lazy: () => import('@/features/leagues/commissioner-tools-layout').then((module) => ({ Component: module.CommissionerToolsLayout })),
                 children: [
                   {
                     index: true,
-                    lazy: page(() => import('@/features/leagues/league-settings-page'), 'LeagueSettingsPage'),
+                    lazy: () => import('@/features/leagues/league-settings-page').then((module) => ({ Component: module.LeagueSettingsPage })),
                   },
                   {
                     path: 'edit',
@@ -144,55 +139,55 @@ export const router = createBrowserRouter([
                   },
                   {
                     path: 'championships/edit',
-                    lazy: page(() => import('@/features/championships/edit-championship-settings-page'), 'EditChampionshipSettingsPage'),
+                    lazy: () => import('@/features/championships/edit-championship-settings-page').then((module) => ({ Component: module.EditChampionshipSettingsPage })),
                   },
                   {
                     path: 'event-emails/edit',
-                    lazy: page(() => import('@/features/leagues/edit-event-emails-page'), 'EditEventEmailsPage'),
+                    lazy: () => import('@/features/leagues/edit-event-emails-page').then((module) => ({ Component: module.EditEventEmailsPage })),
                   },
                   {
                     path: 'plan',
-                    lazy: page(() => import('@/features/plans/league-plan-page'), 'LeaguePlanPage'),
+                    lazy: () => import('@/features/plans/league-plan-page').then((module) => ({ Component: module.LeaguePlanPage })),
                   },
                   {
                     path: 'plan/edit',
-                    lazy: page(() => import('@/features/plans/league-plan-page'), 'LeaguePlanEditRedirect'),
+                    lazy: () => import('@/features/plans/league-plan-page').then((module) => ({ Component: module.LeaguePlanEditRedirect })),
                   },
                   {
                     path: 'teams',
-                    lazy: page(() => import('@/features/teams/manage-teams-page'), 'ManageTeamsPage'),
+                    lazy: () => import('@/features/teams/manage-teams-page').then((module) => ({ Component: module.ManageTeamsPage })),
                   },
                   {
                     path: 'teams/:teamId',
-                    lazy: page(() => import('@/features/teams/manage-team-page'), 'ManageTeamPage'),
+                    lazy: () => import('@/features/teams/manage-team-page').then((module) => ({ Component: module.ManageTeamPage })),
                   },
                   {
                     path: 'teams/:teamId/edit',
-                    lazy: page(() => import('@/features/teams/admin-edit-team-page'), 'AdminEditTeamPage'),
+                    lazy: () => import('@/features/teams/admin-edit-team-page').then((module) => ({ Component: module.AdminEditTeamPage })),
                   },
                   {
                     path: 'invites',
-                    lazy: page(() => import('@/features/teams/invites-page'), 'InvitesPage'),
+                    lazy: () => import('@/features/teams/invites-page').then((module) => ({ Component: module.InvitesPage })),
                   },
                   {
                     path: 'contests',
-                    lazy: page(() => import('@/features/contests/manage-contests-page'), 'ManageContestsPage'),
+                    lazy: () => import('@/features/contests/manage-contests-page').then((module) => ({ Component: module.ManageContestsPage })),
                   },
                   {
                     path: 'contests/new',
-                    lazy: page(() => import('@/features/contests/create-contest/create-contest-page'), 'CreateContestPage'),
+                    lazy: () => import('@/features/contests/create-contest/create-contest-page').then((module) => ({ Component: module.CreateContestPage })),
                   },
                   {
                     path: 'contest-types',
-                    lazy: page(() => import('@/features/contest-types/league-contest-types-page'), 'LeagueContestTypesPage'),
+                    lazy: () => import('@/features/contest-types/league-contest-types-page').then((module) => ({ Component: module.LeagueContestTypesPage })),
                   },
                   {
                     path: 'contests/:contestId',
-                    lazy: page(() => import('@/features/contests/manage-contest-page'), 'ManageContestPage'),
+                    lazy: () => import('@/features/contests/manage-contest-page').then((module) => ({ Component: module.ManageContestPage })),
                   },
                   {
                     path: 'contests/:contestId/edit',
-                    lazy: page(() => import('@/features/contests/edit-contest-page'), 'EditContestPage'),
+                    lazy: () => import('@/features/contests/edit-contest-page').then((module) => ({ Component: module.EditContestPage })),
                   },
                 ],
               },
@@ -208,15 +203,15 @@ export const router = createBrowserRouter([
           },
           {
             path: 'league/:leagueCode/team',
-            lazy: page(() => import('@/features/teams/my-team-page'), 'MyTeamPage'),
+            lazy: () => import('@/features/teams/my-team-page').then((module) => ({ Component: module.MyTeamPage })),
           },
           {
             path: 'league/:leagueCode/team/edit',
-            lazy: page(() => import('@/features/teams/my-team-edit-page'), 'MyTeamEditPage'),
+            lazy: () => import('@/features/teams/my-team-edit-page').then((module) => ({ Component: module.MyTeamEditPage })),
           },
           {
             path: 'league/:leagueCode/teams/:teamId',
-            lazy: page(() => import('@/features/teams/team-page'), 'TeamPage'),
+            lazy: () => import('@/features/teams/team-page').then((module) => ({ Component: module.TeamPage })),
           },
           {
             // pool-master-dxd.13 — MyEntriesPage was folded into the per-contest
@@ -226,48 +221,48 @@ export const router = createBrowserRouter([
           },
           {
             path: 'league/:leagueCode/history',
-            lazy: page(() => import('@/features/championships/all-years-page'), 'AllYearsPage'),
+            lazy: () => import('@/features/championships/all-years-page').then((module) => ({ Component: module.AllYearsPage })),
           },
           {
             path: 'league/:leagueCode/teams',
-            lazy: page(() => import('@/features/teams/teams-page'), 'TeamsPage'),
+            lazy: () => import('@/features/teams/teams-page').then((module) => ({ Component: module.TeamsPage })),
           },
           {
             path: 'league/:leagueCode/championships',
-            lazy: page(() => import('@/features/championships/championships-layout'), 'ChampionshipsRedirect'),
+            lazy: () => import('@/features/championships/championships-layout').then((module) => ({ Component: module.ChampionshipsRedirect })),
           },
           {
             path: 'league/:leagueCode/championships/:year',
-            lazy: page(() => import('@/features/championships/championships-layout'), 'ChampionshipsLayout'),
+            lazy: () => import('@/features/championships/championships-layout').then((module) => ({ Component: module.ChampionshipsLayout })),
             children: [
               {
                 index: true,
-                lazy: page(() => import('@/features/championships/championship-page'), 'ChampionshipPage'),
+                lazy: () => import('@/features/championships/championship-page').then((module) => ({ Component: module.ChampionshipPage })),
               },
               {
                 path: 'trophies',
-                lazy: page(() => import('@/features/championships/trophy-case-page'), 'TrophyCasePage'),
+                lazy: () => import('@/features/championships/trophy-case-page').then((module) => ({ Component: module.TrophyCasePage })),
               },
               {
                 path: 'race',
-                lazy: page(() => import('@/features/championships/points-race-page'), 'PointsRacePage'),
+                lazy: () => import('@/features/championships/points-race-page').then((module) => ({ Component: module.PointsRacePage })),
               },
               {
                 path: 'race/cups/:cupId',
-                lazy: page(() => import('@/features/championships/points-race-page'), 'PointsRacePage'),
+                lazy: () => import('@/features/championships/points-race-page').then((module) => ({ Component: module.PointsRacePage })),
               },
               {
                 path: 'race/cups/:cupId/squads/:squadId',
-                lazy: page(() => import('@/features/championships/cup-squad-points-page'), 'CupSquadPointsPage'),
+                lazy: () => import('@/features/championships/cup-squad-points-page').then((module) => ({ Component: module.CupSquadPointsPage })),
               },
               // Links from before cups had ids of their own named the sports league (#2036).
               {
                 path: 'race/:sportLeagueId',
-                lazy: page(() => import('@/features/championships/points-race-page'), 'PointsRaceOldLinkRedirect'),
+                lazy: () => import('@/features/championships/points-race-page').then((module) => ({ Component: module.PointsRaceOldLinkRedirect })),
               },
               {
                 path: 'race/:sportLeagueId/squads/:squadId',
-                lazy: page(() => import('@/features/championships/points-race-page'), 'PointsRaceOldLinkRedirect'),
+                lazy: () => import('@/features/championships/points-race-page').then((module) => ({ Component: module.PointsRaceOldLinkRedirect })),
               },
             ],
           },
@@ -290,19 +285,19 @@ export const router = createBrowserRouter([
           },
           {
             path: 'league/:leagueCode/contests/:contestId',
-            lazy: page(() => import('@/features/contests/contest-page'), 'ContestPage'),
+            lazy: () => import('@/features/contests/contest-page').then((module) => ({ Component: module.ContestPage })),
           },
           {
             path: 'league/:leagueCode/contests/:contestId/leaderboard',
-            lazy: page(() => import('@/features/contests/contest-page'), 'ContestLeaderboardRedirect'),
+            lazy: () => import('@/features/contests/contest-page').then((module) => ({ Component: module.ContestLeaderboardRedirect })),
           },
           {
             path: 'league/:leagueCode/contests/:contestId/entries/:entryId',
-            lazy: page(() => import('@/features/contests/contest-entry-page'), 'ContestEntryPage'),
+            lazy: () => import('@/features/contests/contest-entry-page').then((module) => ({ Component: module.ContestEntryPage })),
           },
           {
             path: 'contests/:contestId/entries/:entryId',
-            lazy: page(() => import('@/features/contests/contest-entry-league-redirect'), 'ContestEntryLeagueRedirect'),
+            lazy: () => import('@/features/contests/contest-entry-league-redirect').then((module) => ({ Component: module.ContestEntryLeagueRedirect })),
           },
         ],
       },
@@ -320,15 +315,15 @@ export const router = createBrowserRouter([
             children: [
               {
                 path: 'manage',
-                lazy: page(() => import('@/features/root-admin/root-admin-manage-layout'), 'RootAdminManageLayout'),
+                lazy: () => import('@/features/root-admin/root-admin-manage-layout').then((module) => ({ Component: module.RootAdminManageLayout })),
                 children: [
                   {
                     index: true,
-                    lazy: page(() => import('@/features/root-admin/root-admin-manage-layout'), 'ManageLandingRedirect'),
+                    lazy: () => import('@/features/root-admin/root-admin-manage-layout').then((module) => ({ Component: module.ManageLandingRedirect })),
                   },
                   {
                     path: 'legacy',
-                    lazy: page(() => import('@/features/root-admin/root-admin-manage-layout'), 'ManageLandingRedirect'),
+                    lazy: () => import('@/features/root-admin/root-admin-manage-layout').then((module) => ({ Component: module.ManageLandingRedirect })),
                   },
                   {
                     // The old contest template pages; each league's templates are on its League
@@ -344,12 +339,12 @@ export const router = createBrowserRouter([
                   {
                     // Every sport league in one grid, Manage's landing page (#1848).
                     path: 'sports',
-                    lazy: page(() => import('@/features/root-admin/root-admin-sports-page'), 'RootAdminSportsPage'),
+                    lazy: () => import('@/features/root-admin/root-admin-sports-page').then((module) => ({ Component: module.RootAdminSportsPage })),
                   },
-                  { path: 'sports/profiles', lazy: page(() => import('@/features/root-admin/root-admin-profiles-page'), 'RootAdminProfilesPage') },
+                  { path: 'sports/profiles', lazy: () => import('@/features/root-admin/root-admin-profiles-page').then((module) => ({ Component: module.RootAdminProfilesPage })) },
                   {
                     path: 'sports/:sport',
-                    lazy: page(() => import('@/features/root-admin/manage-sport-route'), 'ManageSportRoute'),
+                    lazy: () => import('@/features/root-admin/manage-sport-route').then((module) => ({ Component: module.ManageSportRoute })),
                     children: [
                       // A sport's own entry and its old league list now open the Sports page (#1848).
                       { index: true, element: <Navigate replace to={SPORTS_PATH} /> },
@@ -357,35 +352,35 @@ export const router = createBrowserRouter([
                       {
                         // A sport league's own page and its tabs (#1866).
                         path: 'leagues/:leagueId',
-                        lazy: page(() => import('@/features/root-admin/league-page-layout'), 'LeaguePageLayout'),
+                        lazy: () => import('@/features/root-admin/league-page-layout').then((module) => ({ Component: module.LeaguePageLayout })),
                         children: [
                           { index: true, element: <Navigate replace to="events" /> },
-                          { path: 'events', lazy: page(() => import('@/features/root-admin/league-events-tab'), 'LeagueEventsTab') },
-                          { path: 'participants', lazy: page(() => import('@/features/root-admin/league-participants-tab'), 'LeagueParticipantsTab') },
-                          { path: 'activity', lazy: page(() => import('@/features/root-admin/league-activity-tab'), 'LeagueActivityTab') },
-                          { path: 'contest-templates', lazy: page(() => import('@/features/root-admin/league-contest-templates-tab'), 'LeagueContestTemplatesTab') },
-                          { path: 'structure', lazy: page(() => import('@/features/root-admin/league-structure-tab'), 'LeagueStructureTab') },
+                          { path: 'events', lazy: () => import('@/features/root-admin/league-events-tab').then((module) => ({ Component: module.LeagueEventsTab })) },
+                          { path: 'participants', lazy: () => import('@/features/root-admin/league-participants-tab').then((module) => ({ Component: module.LeagueParticipantsTab })) },
+                          { path: 'activity', lazy: () => import('@/features/root-admin/league-activity-tab').then((module) => ({ Component: module.LeagueActivityTab })) },
+                          { path: 'contest-templates', lazy: () => import('@/features/root-admin/league-contest-templates-tab').then((module) => ({ Component: module.LeagueContestTemplatesTab })) },
+                          { path: 'structure', lazy: () => import('@/features/root-admin/league-structure-tab').then((module) => ({ Component: module.LeagueStructureTab })) },
                           // Its old edit page: the settings are the ⚙ dialog on the page now.
                           { path: 'edit', element: <Navigate replace to=".." relative="path" /> },
                         ],
                       },
                       // The sport-wide event and participant lists gave way to each league's page (#1866).
                       { path: 'events', element: <Navigate replace to={SPORTS_PATH} /> },
-                      { path: 'events/new', lazy: page(() => import('@/features/root-admin/root-admin-sport-event-create-page'), 'RootAdminSportEventCreatePage') },
+                      { path: 'events/new', lazy: () => import('@/features/root-admin/root-admin-sport-event-create-page').then((module) => ({ Component: module.RootAdminSportEventCreatePage })) },
                       {
                         path: 'events/:eventId',
-                        lazy: page(() => import('@/features/root-admin/manage-sport-event-route'), 'ManageSportEventRoute'),
+                        lazy: () => import('@/features/root-admin/manage-sport-event-route').then((module) => ({ Component: module.ManageSportEventRoute })),
                         children: [
                           {
                             // An event's own page and its tabs (#1890).
-                            lazy: page(() => import('@/features/root-admin/event-page-layout'), 'EventPageLayout'),
+                            lazy: () => import('@/features/root-admin/event-page-layout').then((module) => ({ Component: module.EventPageLayout })),
                             children: [
                               { index: true, element: <Navigate replace to="field" /> },
-                              { path: 'field', lazy: page(() => import('@/features/root-admin/event-field-tab'), 'EventFieldTab') },
-                              { path: 'slots', lazy: page(() => import('@/features/root-admin/event-slots-tab'), 'EventSlotsTab') },
-                              { path: 'rounds', lazy: page(() => import('@/features/root-admin/event-rounds-tab'), 'EventRoundsTab') },
-                              { path: 'contests', lazy: page(() => import('@/features/root-admin/event-contests-tab'), 'EventContestsTab') },
-                              { path: 'activity', lazy: page(() => import('@/features/root-admin/event-activity-tab'), 'EventActivityTab') },
+                              { path: 'field', lazy: () => import('@/features/root-admin/event-field-tab').then((module) => ({ Component: module.EventFieldTab })) },
+                              { path: 'slots', lazy: () => import('@/features/root-admin/event-slots-tab').then((module) => ({ Component: module.EventSlotsTab })) },
+                              { path: 'rounds', lazy: () => import('@/features/root-admin/event-rounds-tab').then((module) => ({ Component: module.EventRoundsTab })) },
+                              { path: 'contests', lazy: () => import('@/features/root-admin/event-contests-tab').then((module) => ({ Component: module.EventContestsTab })) },
+                              { path: 'activity', lazy: () => import('@/features/root-admin/event-activity-tab').then((module) => ({ Component: module.EventActivityTab })) },
                               // Its old tiers page: tiers and prices are on the Field tab, corrected per participant.
                               { path: 'tiers', element: <Navigate replace to="../field" relative="path" /> },
                               // Its old schedule page, kept as a redirect for old links: each round's ⤢ dialog reschedules it.
@@ -399,24 +394,24 @@ export const router = createBrowserRouter([
                         ],
                       },
                       // A participant's old page opens its league's Participants tab (#1866).
-                      { path: 'participants/:participantId/*', lazy: page(() => import('@/features/root-admin/participant-link-redirect'), 'ParticipantLinkRedirect') },
+                      { path: 'participants/:participantId/*', lazy: () => import('@/features/root-admin/participant-link-redirect').then((module) => ({ Component: module.ParticipantLinkRedirect })) },
                       { path: 'participants', element: <Navigate replace to={SPORTS_PATH} /> },
                     ],
                   },
                   { path: 'customers', element: <Navigate replace to={CUSTOMER_LEAGUES_PATH} /> },
-                  { path: 'customers/leagues', lazy: page(() => import('@/features/root-admin/root-admin-customer-leagues-page'), 'RootAdminCustomerLeaguesPage') },
-                  { path: 'customers/users', lazy: page(() => import('@/features/root-admin/root-admin-customer-users-page'), 'RootAdminCustomerUsersPage') },
+                  { path: 'customers/leagues', lazy: () => import('@/features/root-admin/root-admin-customer-leagues-page').then((module) => ({ Component: module.RootAdminCustomerLeaguesPage })) },
+                  { path: 'customers/users', lazy: () => import('@/features/root-admin/root-admin-customer-users-page').then((module) => ({ Component: module.RootAdminCustomerUsersPage })) },
                   // The Leagues and Users pages, and each user's page, became Customers (#1883).
                   { path: 'leagues', element: <Navigate replace to={CUSTOMER_LEAGUES_PATH} /> },
                   { path: 'users', element: <Navigate replace to={CUSTOMER_USERS_PATH} /> },
                   { path: 'users/:userId', element: <LegacyManageUserRedirect /> },
                   {
                     path: 'plans',
-                    lazy: page(() => import('@/features/root-admin/root-admin-plans-page'), 'RootAdminPlansPage'),
+                    lazy: () => import('@/features/root-admin/root-admin-plans-page').then((module) => ({ Component: module.RootAdminPlansPage })),
                   },
                   {
                     path: 'activity',
-                    lazy: page(() => import('@/features/root-admin/root-admin-activity-page'), 'RootAdminActivityPage'),
+                    lazy: () => import('@/features/root-admin/root-admin-activity-page').then((module) => ({ Component: module.RootAdminActivityPage })),
                   },
                   {
                     // The sync run history page became Activity, and its tools moved under Providers (#1887).
@@ -425,7 +420,7 @@ export const router = createBrowserRouter([
                   },
                   {
                     path: 'notifications',
-                    lazy: page(() => import('@/features/root-admin/root-admin-notifications-page'), 'RootAdminNotificationsPage'),
+                    lazy: () => import('@/features/root-admin/root-admin-notifications-page').then((module) => ({ Component: module.RootAdminNotificationsPage })),
                   },
                   {
                     // Every settings group has its own page now; Pricing took the last (#1886).
@@ -439,19 +434,19 @@ export const router = createBrowserRouter([
                   },
                   {
                     path: 'providers',
-                    lazy: page(() => import('@/features/root-admin/root-admin-providers-page'), 'RootAdminProvidersPage'),
+                    lazy: () => import('@/features/root-admin/root-admin-providers-page').then((module) => ({ Component: module.RootAdminProvidersPage })),
                   },
                   {
                     path: 'providers/run-event-sync',
-                    lazy: page(() => import('@/features/root-admin/root-admin-run-event-sync-page'), 'RootAdminRunEventSyncPage'),
+                    lazy: () => import('@/features/root-admin/root-admin-run-event-sync-page').then((module) => ({ Component: module.RootAdminRunEventSyncPage })),
                   },
                   {
                     path: 'providers/findings',
-                    lazy: page(() => import('@/features/root-admin/root-admin-sync-findings-page'), 'RootAdminSyncFindingsPage'),
+                    lazy: () => import('@/features/root-admin/root-admin-sync-findings-page').then((module) => ({ Component: module.RootAdminSyncFindingsPage })),
                   },
                   {
                     path: 'providers/findings/:findingId/map-participant',
-                    lazy: page(() => import('@/features/root-admin/root-admin-map-finding-participant-page'), 'RootAdminMapFindingParticipantPage'),
+                    lazy: () => import('@/features/root-admin/root-admin-map-finding-participant-page').then((module) => ({ Component: module.RootAdminMapFindingParticipantPage })),
                   },
                   {
                     // The old Unmapped participants list and its map links became findings (#1999).
@@ -460,7 +455,7 @@ export const router = createBrowserRouter([
                   },
                   {
                     path: 'pricing',
-                    lazy: page(() => import('@/features/root-admin/root-admin-pricing-page'), 'RootAdminPricingPage'),
+                    lazy: () => import('@/features/root-admin/root-admin-pricing-page').then((module) => ({ Component: module.RootAdminPricingPage })),
                   },
                 ],
               },
