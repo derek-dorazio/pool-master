@@ -1,24 +1,19 @@
 /**
- * EventLifecycleScheduler — a second, automatic caller of the exact same
- * `EventLifecycleService.applySportEventStatusTransition` the admin workflow
- * rail calls (plans/124 §3.6) — not a parallel status-writing mechanism.
+ * EventLifecycleScheduler: takes contests live at their cutoffs on the clock (plans/124 §3.6).
  *
  * Runs on its own fixed 5-minute interval, platform-wide and not
  * admin-configurable (confirmed §9) — deliberately not folded into
  * the sync tick (`SyncTick`), since no provider is involved. Covers every event,
- * linked to a provider or not: a provider moves a synced event's dates, and this scheduler
- * moves its status on them (ADR 0011).
- * Skips any event with `autoLifecycleEnabled = false` — the admin's manual
- * override for a rain delay, a dispute, or any other reason the recorded
- * schedule no longer reflects reality.
+ * linked to a provider or not.
  *
- * A DRAFT event is never touched: only an admin's release moves it (#431). An event covering a
- * slot starts and completes when its slots do (#2013, `SlotStatusService`), never on the clock:
- * the feed's first score starts a Match, its slot and then the event. This scheduler's job is
- * taking contests live at their cutoffs on the clock, while the event is scheduled or in progress
- * (a contest's first covered Game, a squares game, #711), so a late feed leaves no window open.
- * An event covering no slot has no slot to move it: it starts at its start date and completes at
- * its end date. Postponement belongs to a Game, which the feed marks POSTPONED (#2013).
+ * It moves no event's status. Every event plays Season slots, and an event starts and completes
+ * when its slots do (#2013, `SlotStatusService`), never on the clock: the feed's first score
+ * starts a Match, its slot and then the event. A DRAFT event is never touched: only an admin's
+ * release moves it (#431). This scheduler's job is taking contests live at their cutoffs while
+ * the event is scheduled or in progress (a contest's first covered Game, a squares game, #711), so
+ * a late feed leaves no window open. An event whose automatic lifecycle is held
+ * (`autoLifecycleEnabled = false`: a rain delay, a dispute) is swept too, since the hold stops
+ * only its status (#2642). Postponement belongs to a Game, which the feed marks POSTPONED (#2013).
  *
  * The emails that fire on the clock rather than on an action, such as entry reminders and live
  * standings, sweep on timers of their own (`DueNotificationsScheduler`), so a slow one never
@@ -41,7 +36,7 @@ const SWEEP_LOCK_KEY = 'event-lifecycle-sweep';
 
 export interface EventLifecycleSchedulerOptions {
   sportEvents: Pick<SportEventRepository, 'findAutoLifecycleCandidates'>;
-  eventLifecycleService: Pick<EventLifecycleService, 'applySportEventStatusTransition' | 'activateContestsPastCutoff'>;
+  eventLifecycleService: Pick<EventLifecycleService, 'activateContestsPastCutoff'>;
   /** Keeps the sweep to one server task. */
   jobLock: JobLock;
   logger?: FastifyBaseLogger;
@@ -94,55 +89,23 @@ export class EventLifecycleScheduler {
 
     for (const candidate of candidates) {
       try {
-        await this.applyDueTransition(candidate, now);
+        await this.activateDueContests(candidate, now);
       } catch (error) {
         this.logger?.error({
           sportEventId: candidate.id,
           error: errorMessage(error),
-        }, 'Event lifecycle scheduler failed to apply a due transition');
+        }, 'Event lifecycle scheduler failed to take an event\'s contests live');
       }
     }
   }
 
-  private async applyDueTransition(candidate: AutoLifecycleCandidate, now: Date): Promise<void> {
-    // Each status the candidate read answers has its case, and lint holds the switch whole.
-    switch (candidate.status) {
-      case SportEventStatus.SCHEDULED: {
-        // Nothing on an event is due before its start: the sync sets it to its earliest slot's, and
-        // no contest's window opens earlier, so a future week reads nothing.
-        if (now < candidate.startDate) return;
-        // An event covering a slot starts when its slots do (#2013, `SlotStatusService`), on the
-        // feed's first score; the clock only takes its contests live at their first covered Game,
-        // so a late feed leaves no window open past its start.
-        if (candidate.slotDefinitions.length > 0) {
-          await this.eventLifecycleService.activateContestsPastCutoff(candidate, now);
-          return;
-        }
-        // One covering none has no slot to start it, and no round (every round is in a slot), so it
-        // starts at its start date.
-        await this.eventLifecycleService.applySportEventStatusTransition({
-          sportEventId: candidate.id,
-          toStatus: SportEventStatus.IN_PROGRESS,
-          actor: { type: 'SYSTEM' },
-          fromStatus: SportEventStatus.SCHEDULED,
-        });
-        return;
-      }
-      case SportEventStatus.IN_PROGRESS: {
-        // A squares contest goes live at its game's kickoff, mid-event (#711).
-        await this.eventLifecycleService.activateContestsPastCutoff(candidate, now);
-        // An event covering a slot completes when its slots do (#2013, `SlotStatusService`). One
-        // covering none has no slot to complete it, and no round (every round is in a slot), so it
-        // completes at its end date.
-        if (candidate.slotDefinitions.length > 0 || candidate.endDate === undefined || now < candidate.endDate) return;
-        await this.eventLifecycleService.applySportEventStatusTransition({
-          sportEventId: candidate.id,
-          toStatus: SportEventStatus.COMPLETED,
-          actor: { type: 'SYSTEM' },
-          fromStatus: SportEventStatus.IN_PROGRESS,
-        });
-      }
-    }
+  private async activateDueContests(candidate: AutoLifecycleCandidate, now: Date): Promise<void> {
+    // Nothing on an event is due before its start: the sync sets it to its earliest slot's, and no
+    // contest's window opens earlier, so a future week reads nothing. Once it has started, a
+    // contest goes live at its first covered Game, and a squares contest at its game's kickoff,
+    // mid-event (#711).
+    if (candidate.status === SportEventStatus.SCHEDULED && now < candidate.startDate) return;
+    await this.eventLifecycleService.activateContestsPastCutoff(candidate, now);
   }
 }
 

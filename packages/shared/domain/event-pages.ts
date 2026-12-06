@@ -85,6 +85,12 @@ export interface EventPageNextSlot {
   weekName: EventWeekName | null;
   /** The year its Season is named for. */
   championshipYear: number;
-  startDate: Date;
+  /**
+   * The slot's own dates (#2623), never its event's: when its games start and end, else its
+   * published window; null while neither is known (a later round before the one ahead is played).
+   */
+  startDate: Date | null;
   endDate: Date | null;
+  /** Whether the slot has started, by the one rule (`hasSeasonSlotStarted`). */
+  hasStarted: boolean;
 }

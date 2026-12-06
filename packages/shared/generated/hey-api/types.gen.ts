@@ -13680,7 +13680,7 @@ export type CreateSportEventRequest = {
 };
 
 /**
- * Changes to an event; omitted fields are left alone.
+ * Changes to an event; omitted fields are left alone. Its dates are its Season slots', so none is here.
  */
 export type UpdateSportEventRequest = {
     name?: string;
@@ -13692,19 +13692,7 @@ export type UpdateSportEventRequest = {
      * null clears it.
      */
     location?: string | null;
-    /**
-     * 422 EVENT_DATES_FROM_SLOTS for an event with Season slots, whose dates are its slots'.
-     */
-    startDate?: string;
-    /**
-     * null clears it. 422 EVENT_DATES_FROM_SLOTS for an event with Season slots.
-     */
-    endDate?: string | null;
     autoLifecycleEnabled?: boolean;
-    /**
-     * false for a data correction, such as filling in the real start time of an event loaded with only its date: a released event's start moves without the "event moved" email to its leagues. Refused (400) when the start being moved is not the noon-UTC date-only placeholder. Defaults to true.
-     */
-    tellMembers?: boolean;
 };
 
 /**
@@ -20486,7 +20474,7 @@ export type ContestDto = {
         isRevealed?: boolean;
     }>;
     /**
-     * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.
+     * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
      */
     currentSlotId: string | null;
     sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS' | null;
@@ -21632,7 +21620,7 @@ export type ContestResponse = {
             isRevealed?: boolean;
         }>;
         /**
-         * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.
+         * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
          */
         currentSlotId: string | null;
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS' | null;
@@ -21837,7 +21825,7 @@ export type ContestListResponse = {
             isRevealed?: boolean;
         }>;
         /**
-         * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.
+         * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
          */
         currentSlotId: string | null;
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS' | null;
@@ -34380,13 +34368,17 @@ export type EventPageNextSlotDto = {
      */
     championshipYear: number;
     /**
-     * When the event starts. For a NOT_YET offer, when it is expected.
+     * When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
      */
-    startDate: string;
+    startDate: string | null;
     /**
-     * When the event ends, when known.
+     * When the slot ends: its last game, else its published window; null when not known.
      */
     endDate: string | null;
+    /**
+     * Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate.
+     */
+    hasStarted: boolean;
 };
 
 /**
@@ -34894,13 +34886,17 @@ export type EventPageOfferDto = {
          */
         championshipYear: number;
         /**
-         * When the event starts. For a NOT_YET offer, when it is expected.
+         * When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
          */
-        startDate: string;
+        startDate: string | null;
         /**
-         * When the event ends, when known.
+         * When the slot ends: its last game, else its published window; null when not known.
          */
         endDate: string | null;
+        /**
+         * Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate.
+         */
+        hasStarted: boolean;
     };
     /**
      * When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
@@ -35490,13 +35486,17 @@ export type EventPageDto = {
              */
             championshipYear: number;
             /**
-             * When the event starts. For a NOT_YET offer, when it is expected.
+             * When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
              */
-            startDate: string;
+            startDate: string | null;
             /**
-             * When the event ends, when known.
+             * When the slot ends: its last game, else its published window; null when not known.
              */
             endDate: string | null;
+            /**
+             * Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate.
+             */
+            hasStarted: boolean;
         };
         /**
          * When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
@@ -36091,13 +36091,17 @@ export type EventPageResponse = {
                  */
                 championshipYear: number;
                 /**
-                 * When the event starts. For a NOT_YET offer, when it is expected.
+                 * When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
                  */
-                startDate: string;
+                startDate: string | null;
                 /**
-                 * When the event ends, when known.
+                 * When the slot ends: its last game, else its published window; null when not known.
                  */
                 endDate: string | null;
+                /**
+                 * Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate.
+                 */
+                hasStarted: boolean;
             };
             /**
              * When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
@@ -36711,13 +36715,17 @@ export type EventPageListResponse = {
                  */
                 championshipYear: number;
                 /**
-                 * When the event starts. For a NOT_YET offer, when it is expected.
+                 * When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
                  */
-                startDate: string;
+                startDate: string | null;
                 /**
-                 * When the event ends, when known.
+                 * When the slot ends: its last game, else its published window; null when not known.
                  */
                 endDate: string | null;
+                /**
+                 * Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate.
+                 */
+                hasStarted: boolean;
             };
             /**
              * When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
@@ -43521,7 +43529,7 @@ export type CreateContestErrors = {
      */
     403: ErrorEnvelope;
     /**
-     * CHAMPIONSHIP_YEAR_CLOSED — the event's Season is in a championship year the league has closed, which never reopens (#2021). PLAN_SPORTS_LEAGUE_LIMIT_REACHED — the league's contests of the new contest's season already use its plan's sports leagues a year, and this event is in another sports league (#947). Budget rules the event cannot run. CONTEST_EVENT_NOT_PRICED — the event's golfers have no prices, so there is no salary cap. CONTEST_BUDGET_UNFILLABLE — the cheapest golfers for every roster place cost more than the cap.
+     * PLAN_SPORTS_LEAGUE_LIMIT_REACHED — the league's contests of the new contest's season already use its plan's sports leagues a year, and this event is in another sports league (#947). Budget rules the event cannot run. CONTEST_EVENT_NOT_PRICED — the event's golfers have no prices, so there is no salary cap. CONTEST_BUDGET_UNFILLABLE — the cheapest golfers for every roster place cost more than the cap.
      */
     409: ErrorEnvelope;
     /**

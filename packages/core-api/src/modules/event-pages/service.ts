@@ -70,6 +70,8 @@ export interface EventPageServiceDeps {
   scoringProfiles: Pick<PlatformScoringProfileRepository, 'findBySportLeague'>;
   /** How many teams each league's weekly poll ranks (#2165), for the offers' rules bounds. */
   polls: Pick<PollRankReader, 'findPollRankCounts'>;
+  /** The clock a slot is started or not by (#2623). */
+  now?: () => Date;
   logger?: EventPageLogger;
 }
 
@@ -80,6 +82,7 @@ export class EventPageService {
   private readonly clutchCardOffering: ClutchCardOfferingReader;
   private readonly scoringProfiles: EventPageServiceDeps['scoringProfiles'];
   private readonly polls: EventPageServiceDeps['polls'];
+  private readonly now: () => Date;
   private readonly logger: EventPageLogger | undefined;
 
   constructor(deps: EventPageServiceDeps) {
@@ -88,6 +91,7 @@ export class EventPageService {
     this.clutchCardOffering = deps.clutchCardOffering;
     this.scoringProfiles = deps.scoringProfiles;
     this.polls = deps.polls;
+    this.now = deps.now ?? (() => new Date());
     this.logger = deps.logger;
   }
 
@@ -128,9 +132,10 @@ export class EventPageService {
           ? view.offers.filter(({ offer }) => offer.isPrimary)
           : view.offers;
         if (dated.length === 0) return [];
-        return [{ view, startDate: Math.min(...dated.map(({ nextSlot }) => nextSlot.startDate.getTime())) }];
+        // An offer whose slot has no date yet sorts after every dated one (#2623).
+        return [{ view, startDate: Math.min(...dated.map(({ nextSlot }) => nextSlot.startDate?.getTime() ?? Infinity)) }];
       })
-      .sort((left, right) => left.startDate - right.startDate)
+      .sort((left, right) => (left.startDate === right.startDate ? 0 : left.startDate - right.startDate))
       .map(({ view }) => view);
   }
 
@@ -168,7 +173,7 @@ export class EventPageService {
    */
   private async showOffers(pages: readonly EventPage[], offers: readonly EventPageOffer[]): Promise<EventPageOfferView[]> {
     // Each offer is shown with its page's slot definition (#2050).
-    const slots = await this.pages.findSlotsNotOver(pages.map((page) => page.sportLeagueCompetitionSlotId));
+    const slots = await this.pages.findSlotsNotOver(pages.map((page) => page.sportLeagueCompetitionSlotId), this.now());
     const slotsByPage = new Map(pages.map((page, index) => [page.id, slots[index] ?? []]));
     const askOpening = this.openings();
     const definitionByPage = new Map(pages.map((page) => [page.id, page.sportLeagueCompetitionSlotId]));
