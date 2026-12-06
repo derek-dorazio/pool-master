@@ -84,6 +84,6 @@ export async function finishSlotsAndSettleEach(
   const results = await Promise.allSettled(contestIds.map((contestId) => service.settleContest(contestId, { settleAt: options.settleAt })));
   return {
     settled: results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : [])),
-    failed: results.flatMap((result, index) => (result.status === 'rejected' ? [{ contestId: contestIds[index] ?? '', error: result.reason }] : [])),
+    failed: results.flatMap((result, index) => (result.status === 'rejected' ? [{ contestId: contestIds[index] ?? '', error: result.reason as unknown }] : [])),
   };
 }
