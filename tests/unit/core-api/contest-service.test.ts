@@ -461,48 +461,6 @@ function buildGolfLeaderboardPick(id: string, entryId: string, sportEventPartici
 }
 
 describe('ContestService', () => {
-  describe('updateContest', () => {
-    it('updates a DRAFT contest', async () => {
-      const contest = buildContest({ id: 'c-1', status: ContestStatus.DRAFT });
-      const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
-      });
-      const service = buildService({
-        contests: contestRepo,
-        configurations: createMockContestConfigurationRepo(),
-        memberships: createMockMembershipRepo(),
-      });
-      await service.updateContest('c-1', { name: 'Updated Name' });
-      expect(contestRepo.update).toHaveBeenCalledWith('c-1', { name: 'Updated Name' });
-    });
-
-    it('throws when contest is not in DRAFT status', async () => {
-      const contest = buildContest({ id: 'c-1', status: ContestStatus.ACTIVE });
-      const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
-      });
-      const service = buildService({
-        contests: contestRepo,
-        configurations: createMockContestConfigurationRepo(),
-        memberships: createMockMembershipRepo(),
-      });
-      await expect(
-        service.updateContest('c-1', { name: 'Updated' }),
-      ).rejects.toThrow('DRAFT status');
-    });
-
-    it('throws ContestNotFoundError for missing contest', async () => {
-      const service = buildService({
-        contests: createMockContestRepo(),
-        configurations: createMockContestConfigurationRepo(),
-        memberships: createMockMembershipRepo(),
-      });
-      await expect(
-        service.updateContest('missing', { name: 'X' }),
-      ).rejects.toThrow(ContestNotFoundError);
-    });
-  });
-
   describe('deleteContest', () => {
     it('deletes a DRAFT contest', async () => {
       const contest = buildContest({ id: 'c-1', status: ContestStatus.DRAFT });

@@ -685,16 +685,9 @@ describe('ContestService — draft visibility and contest edits', () => {
     await expect(service.getContest(draft.id, { userId: commissioner.id, isRootAdmin: false })).resolves.toBeNull();
   });
 
-  it('renames a draft contest, and refuses renaming or deleting one that is open', async () => {
-    const { world, league, contest, service } = setup();
-    const draft = world.addContest(league.id, { status: ContestStatus.DRAFT });
+  it('refuses deleting a contest that is open, and leaves it in place', async () => {
+    const { world, contest, service } = setup();
 
-    await service.updateContest(draft.id, { name: 'Renamed draft' });
-    expect(world.contests.get(draft.id)?.name).toBe('Renamed draft');
-
-    await expect(service.updateContest(contest.id, { name: 'Too late' })).rejects.toMatchObject({
-      code: 'CONTEST_EDIT_STATUS_INVALID',
-    });
     await expect(service.deleteContest(contest.id)).rejects.toMatchObject({
       code: 'CONTEST_DELETE_STATUS_INVALID',
     });
@@ -709,7 +702,6 @@ describe('ContestService — draft visibility and contest edits', () => {
 
     expect(world.contests.has(draft.id)).toBe(false);
     await expect(service.deleteContest(draft.id)).rejects.toBeInstanceOf(ContestNotFoundError);
-    await expect(service.updateContest(draft.id, { name: 'x' })).rejects.toBeInstanceOf(ContestNotFoundError);
   });
 });
 

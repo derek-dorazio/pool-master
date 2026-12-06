@@ -20896,14 +20896,6 @@ export type CreateContestRequest = {
 };
 
 /**
- * Patch payload for updating editable contest metadata.
- */
-export type UpdateContestRequest = {
-    name?: string;
-    endsAt?: string;
-};
-
-/**
  * Request payload for updating a contest entry while the contest is still joinable.
  */
 export type UpdateContestEntryRequest = {
@@ -44780,45 +44772,6 @@ export type GetContestResponses = {
 };
 
 export type GetContestResponse = GetContestResponses[keyof GetContestResponses];
-
-export type UpdateContestData = {
-    body: UpdateContestRequest;
-    path: {
-        contestId: string;
-    };
-    query?: never;
-    url: '/api/v1/contests/{contestId}';
-};
-
-export type UpdateContestErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-};
-
-export type UpdateContestError = UpdateContestErrors[keyof UpdateContestErrors];
-
-export type UpdateContestResponses = {
-    /**
-     * Single-contest response. A contest's rules are on the contest-management read (commissioners) and the selection-state read (entries).
-     */
-    200: ContestResponse;
-};
-
-export type UpdateContestResponse = UpdateContestResponses[keyof UpdateContestResponses];
 
 export type ListContestEntriesData = {
     body?: never;

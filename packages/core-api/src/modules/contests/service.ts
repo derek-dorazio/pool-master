@@ -192,11 +192,6 @@ export interface ContestViewer {
   isRootAdmin: boolean;
 }
 
-export interface UpdateContestInput {
-  name?: string;
-  endsAt?: Date;
-}
-
 /**
  * What the selection room already holds when it sends entry receipts (#1196), so the receipt
  * reads none of it again.
@@ -631,29 +626,6 @@ export class ContestService {
       const progress = describeContestProgress(contest, sportEventId ? gamesByEvent.get(sportEventId) ?? [] : []);
       return progress ? [[contest.id, progress] as const] : [];
     }));
-  }
-
-  /** Updates a contest. Only allowed when status is DRAFT. */
-  async updateContest(
-    contestId: string,
-    updates: UpdateContestInput,
-  ): Promise<Contest> {
-    this.logger.debug({ contestId, updates }, 'contest update start');
-    const contest = await this.deps.contests.findById(contestId);
-    if (!contest) {
-      this.logger.warn({ contestId }, 'contest update missing contest');
-      throw new ContestNotFoundError(contestId);
-    }
-    if (contest.status !== ContestStatus.DRAFT) {
-      this.logger.warn({ contestId, status: contest.status }, 'contest update invalid status');
-      throw new ContestOperationError(
-        'Contest can only be edited in DRAFT status',
-        'CONTEST_EDIT_STATUS_INVALID',
-      );
-    }
-    const updatedContest = await this.deps.contests.update(contestId, updates);
-    this.logger.info({ contestId }, 'contest update completed');
-    return updatedContest;
   }
 
   /** Deletes a contest. Only allowed when status is DRAFT. */
