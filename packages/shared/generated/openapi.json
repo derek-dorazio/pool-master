@@ -30839,29 +30839,12 @@
               "null"
             ]
           },
-          "startDate": {
-            "description": "422 EVENT_DATES_FROM_SLOTS for an event with Season slots, whose dates are its slots'.",
-            "type": "string",
-            "format": "date-time"
-          },
-          "endDate": {
-            "description": "null clears it. 422 EVENT_DATES_FROM_SLOTS for an event with Season slots.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
           "autoLifecycleEnabled": {
-            "type": "boolean"
-          },
-          "tellMembers": {
-            "description": "false for a data correction, such as filling in the real start time of an event loaded with only its date: a released event's start moves without the \"event moved\" email to its leagues. Refused (400) when the start being moved is not the noon-UTC date-only placeholder. Defaults to true.",
             "type": "boolean"
           }
         },
         "additionalProperties": false,
-        "description": "Changes to an event; omitted fields are left alone."
+        "description": "Changes to an event; omitted fields are left alone. Its dates are its Season slots', so none is here."
       },
       "SportEventRoundDto": {
         "type": "object",
@@ -46815,7 +46798,15 @@
             "description": "The Season slots the contest covers, in play order (#2014), fixed at creation."
           },
           "currentSlotId": {
-            "description": "The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.",
+            "description": "The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "openPickSlotId": {
+            "description": "For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer \"Make week N picks\" or \"Edit picks\" for it beside the standing.",
             "type": [
               "string",
               "null"
@@ -49317,7 +49308,15 @@
                 "description": "The Season slots the contest covers, in play order (#2014), fixed at creation."
               },
               "currentSlotId": {
-                "description": "The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.",
+                "description": "The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.",
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "format": "uuid"
+              },
+              "openPickSlotId": {
+                "description": "For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer \"Make week N picks\" or \"Edit picks\" for it beside the standing.",
                 "type": [
                   "string",
                   "null"
@@ -49783,7 +49782,15 @@
                   "description": "The Season slots the contest covers, in play order (#2014), fixed at creation."
                 },
                 "currentSlotId": {
-                  "description": "The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.",
+                  "description": "The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "uuid"
+                },
+                "openPickSlotId": {
+                  "description": "For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer \"Make week N picks\" or \"Edit picks\" for it beside the standing.",
                   "type": [
                     "string",
                     "null"
@@ -50327,13 +50334,18 @@
           "displayPosition": {
             "type": "string",
             "description": "The place as the leaderboard shows it, \"T3\" when shared."
+          },
+          "isOut": {
+            "type": "boolean",
+            "description": "Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format."
           }
         },
         "required": [
           "entryId",
           "position",
           "tied",
-          "displayPosition"
+          "displayPosition",
+          "isOut"
         ],
         "additionalProperties": false,
         "description": "One entry's place in a live contest, the same place its leaderboard shows (#1565)."
@@ -50514,13 +50526,18 @@
                 "displayPosition": {
                   "type": "string",
                   "description": "The place as the leaderboard shows it, \"T3\" when shared."
+                },
+                "isOut": {
+                  "type": "boolean",
+                  "description": "Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format."
                 }
               },
               "required": [
                 "entryId",
                 "position",
                 "tied",
-                "displayPosition"
+                "displayPosition",
+                "isOut"
               ],
               "additionalProperties": false,
               "description": "One entry's place in a live contest, the same place its leaderboard shows (#1565)."
@@ -102514,7 +102531,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Edits any event, linked to a provider or not; a provider never overwrites these fields. A new startDate moves every round by the same amount; a higher rounds count adds rounds, each a day after the one before. 400 SPORT_EVENT_START_NOT_PLACEHOLDER when tellMembers is false and the start being moved is not the noon-UTC date-only placeholder. 422 EVENT_DATES_FROM_SLOTS when startDate or endDate is sent for an event with Season slots, whose dates are its slots'. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "description": "Edits an event's details and its automatic lifecycle hold, linked to a provider or not. Its dates are not editable: every event plays Season slots, and its dates are its slots', which the sync writes (#2004, #2625); a startDate, endDate or tellMembers sent is not part of the request and is ignored. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -107761,7 +107778,7 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running, 409 PROVIDER_SWITCH_NOT_READY when it switches a synced league to another provider league before the newest re-map of the league onto it has finished, or while the league has an open ERROR finding (#2032). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "description": "The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running, 409 PROVIDER_SWITCH_NOT_READY when it switches a synced league to another provider league before the newest re-map of the league onto it has finished, or while the league has an open ERROR finding (#2032). 422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no provider league, or turns an active league's sync off without turning the league off with it: every active league is provider-synced (#2624). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {

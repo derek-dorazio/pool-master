@@ -103,8 +103,11 @@ export function createContestHandlers(contestService: ContestService) {
       entryCount: Array.from(entryCounts.values()).reduce((sum, count) => sum + count, 0),
     }, 'contest list route completed');
     const currentSlotIds = contestService.findCurrentSlotIds(contests, eventsById);
-    const starts = await contestService.findContestStarts(contests, eventsById);
-    return toContestListResponse(contests, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, starts }, eventsById);
+    const [starts, openPickSlotIds] = await Promise.all([
+      contestService.findContestStarts(contests, eventsById),
+      contestService.findOpenPickSlots(contests, eventsById),
+    ]);
+    return toContestListResponse(contests, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, openPickSlotIds, starts }, eventsById);
   }
 
   async function listFinishedYears(
@@ -159,7 +162,9 @@ export function createContestHandlers(contestService: ContestService) {
       contestService.findSlotPickWindows(contest, eventsById),
     ]);
     const startsAt = starts.get(contest.id) ?? null;
-    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, startsAt }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
+    // The slot taking picks now (#2641), by the same windows the covered slots carry.
+    const openPickSlotId = contestService.openPickSlotOf(contest, picking.pickWindows);
+    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, startsAt }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
   }
 
   async function listEntries(

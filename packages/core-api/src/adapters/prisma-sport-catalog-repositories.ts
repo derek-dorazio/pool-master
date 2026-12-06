@@ -966,16 +966,13 @@ export class PrismaSportEventRepository implements SportEventRepository {
       providerId: query.providerId,
       // An event has at most one mapping per provider.
       externalId: row.providerMappings.at(0)?.externalId ?? null,
-      inProgress: row.status === SportEventStatus.IN_PROGRESS,
     }));
   }
 
   async findAutoLifecycleCandidates(): Promise<AutoLifecycleCandidate[]> {
     const rows = await this.prisma.sportEvent.findMany({
-      where: {
-        autoLifecycleEnabled: true,
-        status: { in: [...AUTO_LIFECYCLE_STATUSES] },
-      },
+      // Held events too (#2642): a hold stops only the event's own status, never its contests going live.
+      where: { status: { in: [...AUTO_LIFECYCLE_STATUSES] } },
       include: SPORT_EVENT_INCLUDE,
     });
     // The query keeps to these statuses; the filter tells the type so.

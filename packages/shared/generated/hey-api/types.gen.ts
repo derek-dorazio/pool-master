@@ -13680,7 +13680,7 @@ export type CreateSportEventRequest = {
 };
 
 /**
- * Changes to an event; omitted fields are left alone.
+ * Changes to an event; omitted fields are left alone. Its dates are its Season slots', so none is here.
  */
 export type UpdateSportEventRequest = {
     name?: string;
@@ -13692,19 +13692,7 @@ export type UpdateSportEventRequest = {
      * null clears it.
      */
     location?: string | null;
-    /**
-     * 422 EVENT_DATES_FROM_SLOTS for an event with Season slots, whose dates are its slots'.
-     */
-    startDate?: string;
-    /**
-     * null clears it. 422 EVENT_DATES_FROM_SLOTS for an event with Season slots.
-     */
-    endDate?: string | null;
     autoLifecycleEnabled?: boolean;
-    /**
-     * false for a data correction, such as filling in the real start time of an event loaded with only its date: a released event's start moves without the "event moved" email to its leagues. Refused (400) when the start being moved is not the noon-UTC date-only placeholder. Defaults to true.
-     */
-    tellMembers?: boolean;
 };
 
 /**
@@ -20478,9 +20466,13 @@ export type ContestDto = {
         isRevealed?: boolean;
     }>;
     /**
-     * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.
+     * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
      */
     currentSlotId: string | null;
+    /**
+     * For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer "Make week N picks" or "Edit picks" for it beside the standing.
+     */
+    openPickSlotId?: string | null;
     sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS' | null;
     /**
      * The URL segment of the contest's sport, read through its events' sport league: what a link to its sport's How to Play names it by. Null or absent as `sport` is.
@@ -21624,9 +21616,13 @@ export type ContestResponse = {
             isRevealed?: boolean;
         }>;
         /**
-         * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.
+         * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
          */
         currentSlotId: string | null;
+        /**
+         * For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer "Make week N picks" or "Edit picks" for it beside the standing.
+         */
+        openPickSlotId?: string | null;
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS' | null;
         /**
          * The URL segment of the contest's sport, read through its events' sport league: what a link to its sport's How to Play names it by. Null or absent as `sport` is.
@@ -21829,9 +21825,13 @@ export type ContestListResponse = {
             isRevealed?: boolean;
         }>;
         /**
-         * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started once its event has and, when its games give it a start, that start has passed. Null only for a contest that covers no slot.
+         * The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
          */
         currentSlotId: string | null;
+        /**
+         * For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer "Make week N picks" or "Edit picks" for it beside the standing.
+         */
+        openPickSlotId?: string | null;
         sport?: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS' | null;
         /**
          * The URL segment of the contest's sport, read through its events' sport league: what a link to its sport's How to Play names it by. Null or absent as `sport` is.
@@ -22080,6 +22080,10 @@ export type ContestEntryPlaceDto = {
      * The place as the leaderboard shows it, "T3" when shared.
      */
     displayPosition: string;
+    /**
+     * Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format.
+     */
+    isOut: boolean;
 };
 
 /**
@@ -22168,6 +22172,10 @@ export type MyContestEntriesResponse = {
          * The place as the leaderboard shows it, "T3" when shared.
          */
         displayPosition: string;
+        /**
+         * Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format.
+         */
+        isOut: boolean;
     }>;
 };
 

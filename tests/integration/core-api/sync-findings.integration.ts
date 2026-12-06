@@ -781,7 +781,7 @@ describe('the failed sync finding (#2092)', () => {
     const firstField = await submitted('FIELD');
     await expect(ledger.executeFeedRun(firstField, async () => { throw new Error('provider down'); })).rejects.toThrow('provider down');
     const secondField = await submitted('FIELD');
-    await ledger.failSubmittedRun(secondField, new Error('Interrupted'));
+    await ledger.failRun(secondField, new Date(), new Error('Interrupted'));
 
     expect(await failedFindings()).toEqual([{
       syncKind: 'FIELD', status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.ERROR, sportEventId: event.id, providerId: provider.id, syncRunId: secondField.id, seenCount: 2,

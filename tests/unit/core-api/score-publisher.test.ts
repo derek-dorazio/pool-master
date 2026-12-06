@@ -31,6 +31,8 @@ import { asPrismaClient } from '../../support/prisma-double';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { eventSlotRowStub } from '../../support/round-slots';
+import { setTestProviderCatalog } from '../../support/provider-catalog';
+import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 
 type UnmappedRaise = Parameters<LiveScorePublisherDeps['findings']['raiseUnmappedParticipants']>[0];
 
@@ -57,7 +59,7 @@ const NO_FINDINGS = recordingFindings();
 /** The event the scores job is about, as the publisher reads it, or none once it is gone. */
 function storedEvent<T extends object>(row: T | null) {
   // A fed competition's event: no slot of a seats-fed one (10h.2d).
-  return row === null ? null : { slots: [], ...row };
+  return row === null ? null : { slots: [], endDate: null, ...row };
 }
 
 /** The scores job's scope: the event it is about. */
@@ -189,7 +191,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
 
   describe('event status', () => {
     it.each(['DRAFT', 'COMPLETED', 'CANCELLED'])(
-      'writes no score to a %s event, since live scores are accepted only while an event is scheduled or in progress',
+      'writes no score to a %s event: a draft is not released, a cancelled one takes none, and a completed one with no stored end has no correction window',
       async (status) => {
         const prisma = {
           sportEvent: { findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status })) },
@@ -215,6 +217,50 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
         );
       },
     );
+  });
+
+  describe('a completed event within its correction window (#2640)', () => {
+    const PROVIDER_LEAGUE = { provider: { id: 'provider-bdl', code: 'BALLDONTLIE', name: 'BALLDONTLIE' }, league: { id: 'pl-pga', code: 'PGA', name: 'PGA TOUR', statCorrectionHours: 72 } } as const;
+    const NOW = new Date('2026-12-07T09:00:00.000Z');
+    const completedEnded = (hoursAgo: number) => storedEvent({
+      id: 'evt-1', status: 'COMPLETED', endDate: new Date(NOW.getTime() - hoursAgo * 3_600_000),
+      sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'STROKE_PLAY', sport: { sport: 'GOLF' }, selectedProviderMapping: { providerLeagueId: PROVIDER_LEAGUE.league.id } } },
+    });
+    const correction: LiveScoreResult = {
+      category: 'GOLF',
+      externalEventId: 'evt-ext-1',
+      rounds: [{ participantExternalId: 'rory', round: 4, strokes: 71, scoreToPar: -1, status: 'FINISHED' }],
+    };
+
+    beforeEach(() => setTestProviderCatalog(PROVIDER_LEAGUE));
+
+    it('hands a correction the morning after the event completed to its scoring family, so a settled slot\'s change is stored and raised', async () => {
+      const persist = jest.fn().mockResolvedValue({ updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: emptySyncWriteDiagnostics() });
+      const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(completedEnded(14)) } };
+
+      await publishLiveScoreUpdate(correction, SCOPE, {
+        contestActivation: NO_CONTEST_ACTIVATION, findings: NO_FINDINGS, prisma: asPrismaClient(prisma), providerId: 'balldontlie', logger: fakeLogger(),
+        scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GOLF', persist } }),
+        domainEvents: testDomainEvents(), now: () => NOW,
+      });
+
+      expect(persist).toHaveBeenCalledTimes(1);
+    });
+
+    it('writes nothing once the correction window has closed', async () => {
+      const persist = jest.fn();
+      const logger = fakeLogger();
+      const prisma = { sportEvent: { findUnique: jest.fn().mockResolvedValue(completedEnded(73)) } };
+
+      const persisted = await publishLiveScoreUpdate(correction, SCOPE, {
+        contestActivation: NO_CONTEST_ACTIVATION, findings: NO_FINDINGS, prisma: asPrismaClient(prisma), providerId: 'balldontlie', logger,
+        scoringFamilyForEvent: () => ({ ...strokePlayScoringFamily, liveScores: { category: 'GOLF', persist } }),
+        domainEvents: testDomainEvents(), now: () => NOW,
+      });
+
+      expect(persist).not.toHaveBeenCalled();
+      expect(persisted).toMatchObject({ updatesPersisted: 0, updatesSkipped: 1 });
+    });
   });
 
   describe('the event\'s scoring family', () => {

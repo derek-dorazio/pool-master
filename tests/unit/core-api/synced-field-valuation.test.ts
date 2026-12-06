@@ -256,13 +256,13 @@ describe('SyncedFieldValuationService — what a field sync leaves alone', () =>
 });
 
 describe('fieldValuationReport — what the field sync run shows', () => {
-  it('reports tiers made from odds as the tier count and prices made as the count priced', () => {
+  it('reports tiers made from odds as the tier count and prices made as the count priced, each keyed by its basis code and never by its display label', () => {
     expect(fieldValuationReport({
       outcome: 'VALUED',
       sportEventId: 'e',
       tiers: { result: 'MADE', basis: 'ODDS', tierCount: 6 },
       prices: { result: 'MADE', basis: 'RANKING', pricedCount: 64, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID },
-    })).toEqual({ stats: { tiersMadeFromOdds: 6, pricesMadeFromRank: 64 }, warnings: [] });
+    })).toEqual({ stats: { tiersMadeFromODDS: 6, pricesMadeFromRANKING: 64 }, warnings: [] });
   });
 
   it.each([
