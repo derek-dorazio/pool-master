@@ -46,6 +46,10 @@ export function isSlotStatusSettled(status: SeasonSlotStatus): boolean {
   return SETTLED_SLOT_STATUSES.includes(status);
 }
 
+/** Statuses of a slot whose play is not over: still to start, or under way. */
+export const NOT_OVER_SEASON_SLOT_STATUSES: readonly SeasonSlotStatus[] = Object.values(SeasonSlotStatus)
+  .filter((status) => !isSlotStatusSettled(status));
+
 /**
  * Whether a finished slot counts toward a contest (#743, 18.A): a COMPLETED one. A CANCELLED slot
  * writes no standings and adds nothing to any total.

@@ -34372,13 +34372,17 @@ export type EventPageNextSlotDto = {
      */
     championshipYear: number;
     /**
-     * When the event starts. For a NOT_YET offer, when it is expected.
+     * When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
      */
-    startDate: string;
+    startDate: string | null;
     /**
-     * When the event ends, when known.
+     * When the slot ends: its last game, else its published window; null when not known.
      */
     endDate: string | null;
+    /**
+     * Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate.
+     */
+    hasStarted: boolean;
 };
 
 /**
@@ -34886,13 +34890,17 @@ export type EventPageOfferDto = {
          */
         championshipYear: number;
         /**
-         * When the event starts. For a NOT_YET offer, when it is expected.
+         * When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
          */
-        startDate: string;
+        startDate: string | null;
         /**
-         * When the event ends, when known.
+         * When the slot ends: its last game, else its published window; null when not known.
          */
         endDate: string | null;
+        /**
+         * Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate.
+         */
+        hasStarted: boolean;
     };
     /**
      * When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
@@ -35482,13 +35490,17 @@ export type EventPageDto = {
              */
             championshipYear: number;
             /**
-             * When the event starts. For a NOT_YET offer, when it is expected.
+             * When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
              */
-            startDate: string;
+            startDate: string | null;
             /**
-             * When the event ends, when known.
+             * When the slot ends: its last game, else its published window; null when not known.
              */
             endDate: string | null;
+            /**
+             * Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate.
+             */
+            hasStarted: boolean;
         };
         /**
          * When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
@@ -36083,13 +36095,17 @@ export type EventPageResponse = {
                  */
                 championshipYear: number;
                 /**
-                 * When the event starts. For a NOT_YET offer, when it is expected.
+                 * When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
                  */
-                startDate: string;
+                startDate: string | null;
                 /**
-                 * When the event ends, when known.
+                 * When the slot ends: its last game, else its published window; null when not known.
                  */
                 endDate: string | null;
+                /**
+                 * Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate.
+                 */
+                hasStarted: boolean;
             };
             /**
              * When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
@@ -36703,13 +36719,17 @@ export type EventPageListResponse = {
                  */
                 championshipYear: number;
                 /**
-                 * When the event starts. For a NOT_YET offer, when it is expected.
+                 * When the slot starts (#2623): its first game, else its published window; never its event's start, which for a later round of a postseason is weeks earlier. Null while neither is known: show "Date to be set".
                  */
-                startDate: string;
+                startDate: string | null;
                 /**
-                 * When the event ends, when known.
+                 * When the slot ends: its last game, else its published window; null when not known.
                  */
                 endDate: string | null;
+                /**
+                 * Whether the slot has started, by the one rule (hasSeasonSlotStarted): show it as under way. Never work it out from startDate.
+                 */
+                hasStarted: boolean;
             };
             /**
              * When the offer's contest stops taking entries on the next slot: the setup's cutoff on its event (for a contest over several slots, its first covered slot's), as Create contest decides it (#2507). Show it as given.
