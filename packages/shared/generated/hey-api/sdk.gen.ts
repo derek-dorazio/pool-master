@@ -258,7 +258,7 @@ export const changeUserPassword = <ThrowOnError extends boolean = false>(options
 /**
  * Reset another user's password
  *
- * Generates a temporary password for the target user, revokes their live sessions, and returns the credential for the root admin to relay. Root admin only (A6). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+ * Emails the target user a password reset link, the same one they could ask for on sign in and under the same per-account hourly limit (#849); they set the new password themselves, and their sessions end when they do. To lock someone out at once, set the account Inactive or Suspended (`setUserStatus`), which signs them out everywhere. Answers what came of it: SENT, EMAIL_SKIPPED (the email settings or allow list held it back), NO_PASSWORD (the account signs in without one) or ACCOUNT_RATE_LIMITED. Root admin only (A6). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
  */
 export const resetUserPassword = <ThrowOnError extends boolean = false>(options: Options<ResetUserPasswordData, ThrowOnError>): RequestResult<ResetUserPasswordResponses, ResetUserPasswordErrors, ThrowOnError> => (options.client ?? client).post<ResetUserPasswordResponses, ResetUserPasswordErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

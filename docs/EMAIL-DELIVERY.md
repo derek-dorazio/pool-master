@@ -505,10 +505,14 @@ after it is issued. They have no switch in EMAIL_CONFIG (only the overall one), 
 email carries the link, the outbox clears its subject and bodies the moment it is sent or given
 up on instead of keeping them for 7 days. The request route has already answered 202 by then,
 the same answer it gives when no account matches, so a failure is only logged (user id, never
-the address, token or link) and the person asks again.
+the address, token or link) and the person asks again. A root admin's Reset password (#849) sends
+the same link through the same service and limits, rather than making a password; the admin sees
+whether it went (`PasswordResetLinkOutcome`: sent, held back by the email settings, an account that
+signs in without a password, or the hourly limit), and the account's sessions end only when the
+link is used.
 
 Password changed emails (#848) are queued after a reset by link and after a person changes their
-own password, not after a root admin's reset, once the password write commits. Like the reset,
+own password, once the password write commits. Like the reset,
 they have no switch in EMAIL_CONFIG. A failure to queue one is logged and never undoes the change.
 
 Email changed emails (`EMAIL_CHANGED`, #903 A5) go to the account's **old** address whenever its

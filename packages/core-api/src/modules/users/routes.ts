@@ -29,6 +29,7 @@ import { PaymentHistoryService } from '../billing/payment-history-service';
 import { AuthService } from '../auth/auth-service';
 import { PasswordChangedNotifier } from '../auth/password-changed-notifier';
 import { EmailChangeUndoService } from '../auth/email-change-undo-service';
+import { PasswordResetService } from '../auth/password-reset-service';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import type { EmailPreferencesService } from '../email/email-preferences-service';
 import { requireRootAdmin } from '../../core/root-admin-guard';
@@ -81,6 +82,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
     prisma,
     new PasswordChangedNotifier(users, opts.email, appBaseUrl, fastify.log),
     new EmailChangeUndoService({ users, prisma, email: opts.email, appBaseUrl, logger: fastify.log }),
+    new PasswordResetService({ users, prisma, email: opts.email, appBaseUrl, logger: fastify.log }),
     fastify.log,
   );
   const authService = new AuthService(users, prisma, fastify.log);
@@ -202,7 +204,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
       tags: ['Users'],
       summary: "Reset another user's password",
       description:
-        'Generates a temporary password for the target user, revokes their live sessions, and returns the credential for the root admin to relay. Root admin only (A6).',
+        "Emails the target user a password reset link, the same one they could ask for on sign in and under the same per-account hourly limit (#849); they set the new password themselves, and their sessions end when they do. To lock someone out at once, set the account Inactive or Suspended (`setUserStatus`), which signs them out everywhere. Answers what came of it: SENT, EMAIL_SKIPPED (the email settings or allow list held it back), NO_PASSWORD (the account signs in without one) or ACCOUNT_RATE_LIMITED. Root admin only (A6).",
       operationId: 'resetUserPassword',
       params: USER_ID_PARAMS,
       response: withUserErrorResponses({ 200: schemaRef('UserResetPasswordResponse') }),

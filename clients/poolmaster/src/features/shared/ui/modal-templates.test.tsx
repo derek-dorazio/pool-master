@@ -320,7 +320,7 @@ describe("pool-master-3ew: shared modal templates", () => {
       const actions = [{
         id: "reset",
         name: "Reset password",
-        description: "Makes a temporary password to give them.",
+        description: "Emails them a link to set a new password.",
         control: <button onClick={onReset} type="button">Reset</button>,
         testId: "action-reset",
       }];
@@ -334,7 +334,7 @@ describe("pool-master-3ew: shared modal templates", () => {
       expect(within(screen.getByTestId("user-details")).getByText("Office Hoops")).toBeInTheDocument();
       const action = within(screen.getByTestId("user-actions")).getByTestId("action-reset");
       expect(action).toHaveTextContent("Reset password");
-      expect(action).toHaveTextContent("Makes a temporary password to give them.");
+      expect(action).toHaveTextContent("Emails them a link to set a new password.");
       fireEvent.click(within(action).getByRole("button", { name: "Reset" }));
       expect(onReset).toHaveBeenCalledTimes(1);
 
