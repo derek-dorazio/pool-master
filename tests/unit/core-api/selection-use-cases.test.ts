@@ -123,7 +123,9 @@ function buildWorld(options: WorldOptions = {}) {
     id: CONTEST_ID,
     leagueId: LEAGUE_ID,
     sportEventIds: [EVENT_ID],
-    coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-1', sportEventId: EVENT_ID })],
+    // A test tournament slot, which stands on its event's own timing (#2615): a test that moves the
+    // event's start moves the contest's window with it.
+    coveredSlots: [buildCoveredSlot({ seasonSlotId: 'season-slot-1', sportEventId: EVENT_ID, isTestData: true })],
     name: 'Masters Pool',
     status: options.status ?? ContestStatus.OPEN,
     contestType: ContestType.TIERED,
@@ -226,6 +228,7 @@ function buildWorld(options: WorldOptions = {}) {
   };
   const deps = {
     sportEvents: { findByIds: async (ids: readonly string[]) => (ids.includes(EVENT_ID) ? [sportEvent] : []) },
+    matches: { findBySportEvent: async () => [] },
     now: () => NOW,
     contests: fakeContestRepo({ findById: async (id: string) => (id === CONTEST_ID ? contest : null) }),
     configurations: fakeContestConfigurationRepo({ findByContest: async () => configuration }),

@@ -213,7 +213,8 @@ export interface ProviderNotifiedEvent {
   sportEventId: string;
   sport: Sport;
   providerId: string;
-  externalId: string;
+  /** The provider's own id for the event; null for an event it finds by its Season slots, which has none (#2338). */
+  externalId: string | null;
   /** Whether the event is `IN_PROGRESS`; false for one still `SCHEDULED` past its start. */
   inProgress: boolean;
 }
