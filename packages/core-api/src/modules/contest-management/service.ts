@@ -1030,8 +1030,9 @@ export class ContestManagementService {
 
   /**
    * The sports leagues the league's contests use in each championship year not yet closed (#947,
-   * #2021), oldest first: what the commissioner Plan page counts against the cap. A year that has
-   * closed takes no new contest, so it no longer counts.
+   * #2021), oldest first: what the commissioner Plan page counts against the cap. A closed year is
+   * left out of the Plan page until the championship-year decision (#2657), though Create still
+   * counts its sports leagues against the cap.
    */
   async listOpenYearSportLeagues(leagueId: string): Promise<{ championshipYear: number; sportLeagueIds: string[] }[]> {
     const [byYear, closed] = await Promise.all([
