@@ -89,6 +89,7 @@ import {
   tiebreakerGuessIssue,
   formatTiebreakerGuess,
   GamePickBasis,
+  ACTIVE_LEAGUE_CONTEST_STATUSES,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_EVENT_NOT_IN_CONTEST,
@@ -688,7 +689,7 @@ export class ContestService {
     if (!squadId) {
       return { entries: [], places: [] };
     }
-    const contests = await this.deps.contests.findByLeague(leagueId, [ContestStatus.OPEN, ContestStatus.ACTIVE]);
+    const contests = await this.deps.contests.findByLeague(leagueId, ACTIVE_LEAGUE_CONTEST_STATUSES);
     const rows = await this.deps.entries.findBySquadAndContests(squadId, contests.map((contest) => contest.id));
     const contestsById = new Map(contests.map((contest) => [contest.id, contest]));
     const enteredLive = contests.filter((contest) => contest.status === ContestStatus.ACTIVE && rows.some((row) => row.contestId === contest.id));

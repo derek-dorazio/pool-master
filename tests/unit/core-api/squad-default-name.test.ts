@@ -1,4 +1,4 @@
-import { buildDefaultSquadName } from '../../../packages/core-api/src/core/user-name';
+import { buildDefaultSquadName } from '../../../packages/core-api/src/modules/squads/squad-name';
 
 describe('buildDefaultSquadName', () => {
   it('names a new team after its owner, or "Unknown User" with no name', () => {

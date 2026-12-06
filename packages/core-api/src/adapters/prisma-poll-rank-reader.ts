@@ -4,7 +4,7 @@
  */
 import type { PrismaClient } from '@prisma/client';
 import type { UnfinishedRankedContest, PollRankReader } from '@poolmaster/shared/db';
-import { ContestStatus, type SeasonSlotPoll } from '@poolmaster/shared/domain';
+import { type SeasonSlotPoll, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 
 export class PrismaPollRankReader implements PollRankReader {
   constructor(private readonly prisma: PrismaClient) {}
@@ -38,7 +38,7 @@ export class PrismaPollRankReader implements PollRankReader {
   async findUnfinishedRankedContests(sportLeagueId: string): Promise<UnfinishedRankedContest[]> {
     const contests = await this.prisma.contest.findMany({
       where: {
-        status: { in: [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE] },
+        status: { in: [...UNFINISHED_CONTEST_STATUSES] },
         sportLeagueSeason: { sportLeagueId },
         configuration: { is: { rulesConfiguration: { pickEm: { is: { rankedTopN: { not: null } } } } } },
       },

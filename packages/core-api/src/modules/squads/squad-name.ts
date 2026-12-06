@@ -18,7 +18,7 @@
  * The constraint spans inactive squads, so both checks do too.
  */
 import type { SquadRepository } from '@poolmaster/shared/db';
-import { buildDefaultSquadName } from '../../core/user-name';
+import { formatPersonName } from '@poolmaster/shared/domain';
 import { SquadOperationError } from './errors';
 
 /** Upper bound on default-name disambiguation attempts before giving up. */
@@ -48,6 +48,11 @@ export async function assertSquadNameAvailable(
     `Someone in this league already uses the name "${name}"`,
     'SQUAD_NAME_TAKEN',
   );
+}
+
+/** A new team is named after its owner, by the one person-name rule (#2413). */
+export function buildDefaultSquadName(firstName?: string | null, lastName?: string | null): string {
+  return formatPersonName({ firstName, lastName });
 }
 
 /**

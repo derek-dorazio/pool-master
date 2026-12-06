@@ -6,11 +6,11 @@
 
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type { CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, ScoringGame, ScoringProfileWeight } from '@poolmaster/shared/db';
-import { ContestStatus, SeasonSlotStatus, type BackgroundJobRequest, type SportStat } from '@poolmaster/shared/domain';
+import { SeasonSlotStatus, type BackgroundJobRequest, type SportStat, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 
 /** A contest still running names its composite: it has not gone final. */
-const SCORING_CONTEST_STATUSES = [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE];
+const SCORING_CONTEST_STATUSES = UNFINISHED_CONTEST_STATUSES;
 
 export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -82,7 +82,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
     const covering = seasonSlotIds.length === 0 ? [] : await this.prisma.contestSeasonSlot.findMany({
       where: {
         sportLeagueSeasonCompetitionSlotId: { in: seasonSlotIds },
-        contest: { status: { in: SCORING_CONTEST_STATUSES }, platformScoringProfileId: { not: null } },
+        contest: { status: { in: [...SCORING_CONTEST_STATUSES] }, platformScoringProfileId: { not: null } },
       },
       select: { sportLeagueSeasonCompetitionSlotId: true, contest: { select: { platformScoringProfileId: true } } },
     });

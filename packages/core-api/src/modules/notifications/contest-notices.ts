@@ -20,7 +20,6 @@ import {
   EmailSubjectKind,
   formatPersonName,
   ContestEntryStatus,
-  ContestStatus,
   ContestType,
   EmailMessageStatus,
   LeagueRole,
@@ -35,6 +34,7 @@ import {
   type SportEvent,
   type User,
   ContestEventChangeKind,
+  ACTIVE_LEAGUE_CONTEST_STATUSES,
 } from '@poolmaster/shared/domain';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
@@ -126,7 +126,7 @@ export interface SportEventChangedNotice {
 }
 
 /** Only an open or live contest hears about its events: a finished one is done, and a draft one's commissioners aren't told. */
-const TOLD_OF_EVENT_CHANGES = [ContestStatus.OPEN, ContestStatus.ACTIVE];
+const TOLD_OF_EVENT_CHANGES = ACTIVE_LEAGUE_CONTEST_STATUSES;
 
 /**
  * What a contest's event-changed email is about (#2418): a move from the start the change left to

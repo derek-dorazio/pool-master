@@ -90,6 +90,8 @@ are covered by the `sports/` row, not one row each.
 | What a system email is about, and who it is to, as the outbox keys it (#2418) | `email-subject.ts` | `EmailSubject` passed to `EmailService.send` as `about`; `emailRecipientKey`, never a caller's own recipient string; `NO_EMAIL_SUBJECT` only for an email never refused as a repeat |
 | Event page paths | `event-pages.ts` | `buildEventPagePath` |
 | Display time zones | `time-zones.ts` | `DEFAULT_DISPLAY_TIME_ZONE` |
+| A time zone's wall clock (date, time, offset) at an instant | `calendar-weeks.ts` | `wallClock`, `wallClockDate`, `zoneOffsetAt`, `calendarDayIn`; the API's overnight-email day and the web's date-and-time box read them (#2638) |
+| A contest the league has running (Open or Live), or not yet final | `enums.ts` | `ACTIVE_LEAGUE_CONTEST_STATUSES`, `UNFINISHED_CONTEST_STATUSES`; slot and event sets `UNFINISHED_SEASON_SLOT_STATUSES`, `SCHEDULED_OR_LIVE_SPORT_EVENT_STATUSES`; a decided Match `DECIDED_MATCH_STATUSES` (`match-status.ts`) |
 | The product's name | `brand.ts` | `PRODUCT_NAME` |
 | Root admin page shapes (Customers, Sports, League page) | `customers.ts`, `sport-league-overview.ts`, `sport-league-page.ts` | |
 | Participant catalog search | `platform-search.ts` | `isPlatformSearchTerm` |
