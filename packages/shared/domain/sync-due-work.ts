@@ -88,10 +88,27 @@ export function playUnderwaySince(games: readonly ScoresGame[], now: Date): Date
 }
 
 /**
- * Whether the tick warns that a notified provider's event in play has gone quiet (#1499): it has
- * been in play `quietAfterMs` or longer since its provider was last heard from, and this tick is
- * the one that crosses a whole multiple of `quietAfterMs`, so the warning comes once per quiet
- * stretch without the tick remembering anything.
+ * Whether something has been quiet `quietAfterMs` or longer at `now` (#1499, #2621): since play got
+ * under way, or since its provider was last heard from when that is later. A finding the tick
+ * raises on a quiet wait raises on every tick this holds, since the raise is deduplicated per
+ * subject: a late or skipped tick then only delays it to the next tick, never to the next wait.
+ */
+export function isQuietFor(input: {
+  playUnderwaySince: Date;
+  lastHeardAt: Date | null;
+  quietAfterMs: number;
+  now: Date;
+}): boolean {
+  if (input.quietAfterMs <= 0) return false;
+  const heardFrom = Math.max(input.playUnderwaySince.getTime(), input.lastHeardAt?.getTime() ?? 0);
+  return input.now.getTime() - heardFrom >= input.quietAfterMs;
+}
+
+/**
+ * Whether the tick logs that a notified provider's event in play has gone quiet (#1499): it has
+ * been quiet `quietAfterMs` or longer, and this tick is the one that crosses a whole multiple of
+ * `quietAfterMs`, so the log line the alarm counts comes once per quiet stretch without the tick
+ * remembering anything. Findings use `isQuietFor` instead.
  */
 export function isQuietWarningDue(input: {
   playUnderwaySince: Date;
@@ -100,8 +117,7 @@ export function isQuietWarningDue(input: {
   now: Date;
   tickMs: number;
 }): boolean {
+  if (!isQuietFor(input)) return false;
   const heardFrom = Math.max(input.playUnderwaySince.getTime(), input.lastHeardAt?.getTime() ?? 0);
-  const quietMs = input.now.getTime() - heardFrom;
-  if (input.quietAfterMs <= 0 || quietMs < input.quietAfterMs) return false;
-  return quietMs % input.quietAfterMs < input.tickMs;
+  return (input.now.getTime() - heardFrom) % input.quietAfterMs < input.tickMs;
 }

@@ -650,7 +650,7 @@ describe('SportEvent core repositories', () => {
       providerId: 'balldontlie',
       sport: sport.sport,
       sportEventIds: [slate.id, testEvent.id, elsewhere.id, scheduled.id],
-    })).resolves.toEqual([{ sportEventId: slate.id, sport: sport.sport, providerId: 'balldontlie', externalId: null, inProgress: true }]);
+    })).resolves.toEqual([{ sportEventId: slate.id, sport: sport.sport, providerId: 'balldontlie', externalId: null }]);
   });
 
   it('finds an event\'s own notification by the provider\'s id for it', async () => {
@@ -662,7 +662,7 @@ describe('SportEvent core repositories', () => {
     await mapEventToProvider(getPrisma(), tournament.id, { providerId: 'balldontlie', externalId });
 
     await expect(new PrismaSportEventRepository(getAppPrisma()).findLiveNotifiedEvents({ providerId: 'balldontlie', sport: sport.sport, externalId }))
-      .resolves.toEqual([{ sportEventId: tournament.id, sport: sport.sport, providerId: 'balldontlie', externalId, inProgress: true }]);
+      .resolves.toEqual([{ sportEventId: tournament.id, sport: sport.sport, providerId: 'balldontlie', externalId }]);
   });
 
   it('reads rounds in order, and the event\'s field alone with each row\'s rounds by round number and its own standing', async () => {

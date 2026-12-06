@@ -279,6 +279,37 @@ describe('SportLeagueService — event sync (ADR 0011)', () => {
   const golfProviders = registeredProviders({ [ProviderCode.BALLDONTLIE]: ['pga', 'nba'] }, leagues);
   const golfSport = { findById: jest.fn().mockResolvedValue(GOLF) };
 
+  it('refuses turning on a league with no feed with 422 SPORT_LEAGUE_NOT_SYNCED and saves nothing, since every active league is provider-synced (#2624)', async () => {
+    const off = { findById: jest.fn().mockResolvedValue(sportLeague({ isActive: false })) };
+    const { service, deps } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: off });
+
+    await expect(service.updateSportLeague('sl-pga', { isActive: true }))
+      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
+    expect(deps.sportLeagues.update).not.toHaveBeenCalled();
+  });
+
+  it('turns a league on with its feed chosen in the same save', async () => {
+    const off = { findById: jest.fn().mockResolvedValue(sportLeague({ isActive: false })) };
+    const { service, deps } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: off });
+
+    await service.updateSportLeague('sl-pga', { isActive: true, syncProviderLeagueId: 'pl-pga' });
+
+    expect(deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ isActive: true, syncProviderLeagueId: 'pl-pga' }));
+  });
+
+  it('refuses turning an active league\'s sync off with 422 SPORT_LEAGUE_NOT_SYNCED and saves nothing, unless the same save turns the league off (#2624)', async () => {
+    const synced = { findById: jest.fn().mockResolvedValue(sportLeague({ selectedProviderMapping: SYNCED_TO_PGA })) };
+    const refused = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced });
+
+    await expect(refused.service.updateSportLeague('sl-pga', { syncProviderLeagueId: null }))
+      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
+    expect(refused.deps.sportLeagues.update).not.toHaveBeenCalled();
+
+    const both = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced });
+    await both.service.updateSportLeague('sl-pga', { syncProviderLeagueId: null, isActive: false });
+    expect(both.deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ isActive: false, syncProviderLeagueId: null }));
+  });
+
   it('turns a league\'s event sync on with an enabled provider league of its sport whose provider runs here', async () => {
     const { service, deps } = buildService({ providers: golfProviders, sports: golfSport });
     await service.updateSportLeague('sl-pga', { syncProviderLeagueId: 'pl-pga' });
@@ -443,16 +474,16 @@ describe('SportLeagueService — event sync (ADR 0011)', () => {
     const synced = { findById: jest.fn().mockResolvedValue(sportLeague({ selectedProviderMapping: SYNCED_TO_PGA })) };
     const same = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced, findings });
     await same.service.updateSportLeague('sl-pga', { syncProviderLeagueId: SYNCED_TO_PGA.providerLeagueId });
-    await same.service.updateSportLeague('sl-pga', { syncProviderLeagueId: null });
+    await same.service.updateSportLeague('sl-pga', { syncProviderLeagueId: null, isActive: false });
     expect(findings.countOpen).not.toHaveBeenCalled();
     expect(findings.resolveOpenBelowError).not.toHaveBeenCalled();
     expect(same.deps.remapRuns.findLatestRemapStatus).not.toHaveBeenCalled();
   });
 
-  it('turns sync off with null even once the provider is no longer running', async () => {
+  it('turns an inactive league\'s sync off with null even once the provider is no longer running', async () => {
     const { service, deps } = buildService({
       providers: registeredProviders({}),
-      sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ selectedProviderMapping: SYNCED_TO_PGA })) },
+      sportLeagues: { findById: jest.fn().mockResolvedValue(sportLeague({ isActive: false, selectedProviderMapping: SYNCED_TO_PGA })) },
     });
     await service.updateSportLeague('sl-pga', { syncProviderLeagueId: null });
     expect(deps.sportLeagues.update).toHaveBeenCalledWith('sl-pga', expect.objectContaining({ syncProviderLeagueId: null }));

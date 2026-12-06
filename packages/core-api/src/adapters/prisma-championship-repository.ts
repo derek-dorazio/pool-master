@@ -35,15 +35,6 @@ function settledFinishOf({ contest, ...finish }: ContestSquadFinish & { contest:
 export class PrismaChampionshipRepository implements ChampionshipRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async insertContestFinishes(finishes: readonly ContestSquadFinish[]): Promise<number> {
-    if (finishes.length === 0) {
-      return 0;
-    }
-    // Settlement can run twice for one contest (an event re-sent as final): the first write stands.
-    const result = await this.prisma.contestSquadFinish.createMany({ data: [...finishes], skipDuplicates: true });
-    return result.count;
-  }
-
   async replaceContestFinishes(contestId: string, finishes: readonly ContestSquadFinish[]): Promise<number> {
     return this.prisma.$transaction(async (tx) => {
       await tx.contestSquadFinish.deleteMany({ where: { contestId } });

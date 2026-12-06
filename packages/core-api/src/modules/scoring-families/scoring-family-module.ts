@@ -5,7 +5,7 @@
  * (`rules/architecture-rules.md` §4 *Sport extension*).
  *
  * The shape was checked against the three families planned; all three are registered:
- * - **Stroke play** (golf): strokes per round, a to-par total, unplayed rounds scored as 80.
+ * - **Stroke play** (golf): strokes per round, a to-par total, an unplayed round scored at the contest's `unplayedRoundToPar` setting.
  * - **Finish position** (racing): one finishing place per race (or per stage), scored from the
  *   contest's points table; a non-finisher scores the table's "did not finish" value.
  * - **Head to head** (basketball's bracket, #698): points per match won, by the round's value
@@ -89,7 +89,7 @@ export interface ScoringFamilyModule {
   /**
    * Each field row's score in one contest, or null while it is unscored, under that contest's
    * scoring definition and settings (racing's points table is a contest setting; stroke play
-   * has none), counting only the rounds the contest covers (`coverage`, #2014). The family's own rule for a missing result (golf's 80-stroke round, racing's
+   * has none), counting only the rounds the contest covers (`coverage`, #2014). The family's own rule for a missing result (golf's unplayed round at the contest's `unplayedRoundToPar`, racing's
    * "did not finish" value) is applied here, and nowhere else.
    */
   scoreField(

@@ -99,6 +99,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
     resolveOfSource: jest.fn(async (..._input: unknown[]) => 0),
     resolveMovedSubjectsOfSource: jest.fn(async (..._input: unknown[]) => 0),
+    resolveOfEventValuesOfSource: jest.fn(async (..._input: unknown[]) => 0),
   };
   const sync = new GameBoxScoreSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma),

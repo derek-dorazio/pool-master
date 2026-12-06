@@ -97,10 +97,17 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
   let day = 0;
   /**
    * A tiered contest of the 2026 PGA Tour season on its own slot, final on the next day unless
-   * told otherwise, with its ranked entries: its places as they stand while it is live.
+   * told otherwise, with its ranked entries: its places as they stand while it is live. Its slot's
+   * Season slot is made, finished that day, unless told it is not made yet.
    */
-  const contest = (id: string, places: Array<[squadId: string, position: number]>, overrides: Partial<InMemoryCupContest> = {}) => {
+  const contest = (id: string, places: Array<[squadId: string, position: number]>, overrides: Partial<InMemoryCupContest> = {}, { slotMade = true }: { slotMade?: boolean } = {}) => {
     day += 1;
+    if (slotMade) {
+      cups.seasonSlots.push({
+        id: `season-slot-${id}`, sportLeagueId: overrides.sportLeagueId ?? KEY.sportLeagueId, championshipYear: overrides.championshipYear ?? KEY.championshipYear, slotDefinitionId: `slot-${id}`,
+        status: SeasonSlotStatus.COMPLETED, endsAt: new Date(Date.UTC(2026, 3, day, 18)), event: null,
+      });
+    }
     const status = overrides.status ?? ContestStatus.COMPLETED;
     cups.contests.push({
       ...KEY,
@@ -621,6 +628,28 @@ describe('CupService (#841)', () => {
 
       await expect(service.crowningOf(season)).resolves.toBeNull();
       await expect(service.crowningOf(majors)).resolves.toMatchObject({ pointsProfileId: STANDARD_PROFILE.id });
+    });
+
+    it('is not due, nor over, for a cup none of whose covered Season slots exist yet, though every contest it counts is final', async () => {
+      const { cups, service, contest, ensure } = build();
+      await ensure(KEY);
+      // A test-slot contest in a Season whose real tournament slots the sync has not made yet.
+      contest('test-slot', [['eagles', 1]], {}, { slotMade: false });
+
+      await expect(service.crowningOf(cups.cups[0])).resolves.toBeNull();
+      const [cup] = await service.listSeasonCups(LEAGUE, 2026);
+      expect(cup.isOver).toBe(false);
+    });
+
+    it('is not due for a listed-slots cup while one of its listed slots has no Season slot yet, though the ones made have finished', async () => {
+      const { cups, service, contest, ensure } = build();
+      cups.definitions.push(PGA_MAJORS_CUP);
+      const majors = await ensure(KEY, PGA_MAJORS_CUP.id);
+      contest('masters', [['eagles', 1]]);
+      // The Open's slot is not made yet.
+      cups.seasonSlots.push({ sportLeagueId: PGA, championshipYear: 2026, endsAt: null, event: null, id: 'masters', slotDefinitionId: 'slot-masters', status: SeasonSlotStatus.COMPLETED });
+
+      await expect(service.crowningOf(majors)).resolves.toBeNull();
     });
 
     it('crowns a cup nothing counted in once its season is over, every squad at 0 with no trophy', async () => {
