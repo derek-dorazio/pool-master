@@ -174,6 +174,7 @@ describe('EntryReceipts', () => {
       picksCloseAt: KICKOFF,
       ownEntry: true,
       canSubmit: false,
+      missedWeek: false,
       canEdit: false,
       pickedCount: 0,
       gameCount: 0,

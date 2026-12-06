@@ -1,4 +1,4 @@
-import { currentCoveredSlot, ParticipantType, SlotKind, type CoveredSlotTiming } from '@poolmaster/shared/domain';
+import { currentCoveredSlot, ParticipantType, SlotKind, SportEventStatus, type CoveredSlotTiming } from '@poolmaster/shared/domain';
 import type { ContestDto } from '@/lib/api';
 
 type ContestEvents = { sportEvents: readonly ContestDto['sportEvents'][number][] };
@@ -56,7 +56,7 @@ export function coverageOfEvents(
     competitionCode: 'REGULAR',
     competitionName: null,
     // The API reveals a slot's picks from its close (#2633); a fixture's slot closes when its event starts.
-    isRevealed: sportEvent.status !== 'SCHEDULED' || new Date(sportEvent.startDate) <= now,
+    isRevealed: sportEvent.status !== SportEventStatus.SCHEDULED || new Date(sportEvent.startDate) <= now,
   }));
   return { coveredSlots, currentSlotId: currentSlotIdOf(coveredSlots, sportEvents, now) };
 }
