@@ -14,6 +14,7 @@ import { throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
+import { eventWriteKeys } from './use-sport-event';
 import { type EventRoundRow } from './event-round-columns';
 import {
   roundScheduleRequestBody,
@@ -63,7 +64,7 @@ export function EventRoundDialog({
     },
     invalidates: [
       QueryKeys.rootAdmin.manageSport.rounds(event.id),
-      QueryKeys.rootAdmin.manageSport.event(event.id),
+      ...eventWriteKeys(event.id),
     ],
     onSuccess: () => dialog.saved(),
     onError: (error) =>
