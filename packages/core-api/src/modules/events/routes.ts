@@ -192,7 +192,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Update a sport event',
-      description: 'Edits an event\'s details and its automatic lifecycle hold, linked to a provider or not. Its dates are not editable: every event plays Season slots, and its dates are its slots\', which the sync writes (#2004, #2625). Root admin only.',
+      description: 'Edits an event\'s details and its automatic lifecycle hold, linked to a provider or not. Its dates are not editable: every event plays Season slots, and its dates are its slots\', which the sync writes (#2004, #2625); a startDate, endDate or tellMembers sent is not part of the request and is ignored. Root admin only.',
       operationId: 'updateEvent',
       params: EVENT_PARAMS,
       body: schemaRef('UpdateSportEventRequest'),

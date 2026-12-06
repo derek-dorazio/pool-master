@@ -63,6 +63,10 @@ describe('currentCoveredSlot — the slot a contest\'s pages open on', () => {
     expect(currentCoveredSlot([testSlot('t-15', 'week-15'), testSlot('t-16', 'week-16')], events, NOW)?.seasonSlotId).toBe('t-16');
   });
 
+  it('never opens on a cancelled slot, which is never the one being picked, but on the next one still to start', () => {
+    expect(currentCoveredSlot([slot('s-14', 'week-14', at(-30 * 24), SeasonSlotStatus.COMPLETED), slot('s-15', 'week-15', at(24), SeasonSlotStatus.CANCELLED), slot('s-16', 'week-16', at(24 * 3))], events, NOW)?.seasonSlotId).toBe('s-16');
+  });
+
   it('answers no slot for a contest that covers none', () => {
     expect(currentCoveredSlot<ReturnType<typeof slot>>([], events, NOW)).toBeUndefined();
   });
