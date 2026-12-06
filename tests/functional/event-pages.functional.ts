@@ -85,7 +85,7 @@ describe('SDK Functional: event pages (#1007)', () => {
     const upcoming = EventPageListResponseSchema.parse((await listEventPages({ client: visitor, query: { sport: Sport.FOOTBALL, upcoming: true } })).data);
     expect(upcoming.eventPages.map((listed) => listed.urlSegment)).toContain('championship-weekend');
     const starts = upcoming.eventPages.map((listed) => expectDefined(listed.offers.find((offer) => offer.isPrimary)).nextSlot.startDate);
-    expect(starts).toEqual([...starts].sort());
+    expect(starts).toEqual([...starts].sort((left, right) => (left ?? '\uffff').localeCompare(right ?? '\uffff')));
 
     // --- Filtered by contest type: only that type's offers, each with its cutoff and no composite (#2507)
     const squares = EventPageListResponseSchema.parse((await listEventPages({ client: visitor, query: { sport: Sport.FOOTBALL, contestType: ContestType.SQUARES } })).data);

@@ -9,7 +9,6 @@ import { throwApiError } from '@/lib/errors';
 import { refreshAfterWrite, useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { useCustomerUserActions } from './customer-user-actions';
-import { TemporaryPasswordNotice } from './temporary-password-notice';
 import {
   customerUserChange,
   customerUserFormSchema,
@@ -40,7 +39,7 @@ export function CustomerUserDialog({ onClose, user }: { onClose: () => void; use
     defaultValues: customerUserFormValues(user),
     mode: 'onChange',
   });
-  const { actions, dialogs, temporaryPassword } = useCustomerUserActions({ isSelf, onDeleted: onClose, user });
+  const { actions, dialogs } = useCustomerUserActions({ isSelf, onDeleted: onClose, user });
 
   const saveMutation = useInvalidatingMutation({
     mutationFn: ({ isRootAdmin, name: newName }: CustomerUserChange) => {
@@ -122,7 +121,6 @@ export function CustomerUserDialog({ onClose, user }: { onClose: () => void; use
         saveLabel="Save"
         testId={TEST_ID}
         title={mode === 'view' ? name : `${name} · Edit`}
-        viewContent={temporaryPassword === null ? undefined : <TemporaryPasswordNotice password={temporaryPassword} testId={`${TEST_ID}-temp-password`} />}
       >
         <div className="grid gap-4">
           <FormField error={form.formState.errors.firstName?.message} label="First name">

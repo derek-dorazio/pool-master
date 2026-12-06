@@ -71,7 +71,7 @@ export function mapSportEventToDto({
     readinessStatus: operationalState.readinessStatus,
     readinessReasons: operationalState.readinessReasons,
     contestEligible: operationalState.contestEligible,
-    contestOpenings: eventContestOpenings({ ...event, participantCount }, offeredContestTypes, now),
+    contestOpenings: eventContestOpenings({ ...event, participantCount, slots }, offeredContestTypes, now),
     // An event covering no slot has no set to edit.
     tiersLocked: tierSetSlot === null || !isTierSetEditable(event, tierSetSlot),
     tierSets: tierSets.map(({ slot, setKind, tierCount: count, tierSizes: setTierSizes }) => ({

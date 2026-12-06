@@ -174,13 +174,11 @@ describe('SDK Functional: plan caps (#947)', () => {
       expect((await listSportLeaguesUsed({ client: member.client, path: { id: league.id }, query: { championshipYear: SEASON } })).response?.status).toBe(403);
 
       // Once the league's 2099 championship year is closed, as the year close job leaves it (#2021),
-      // no contest can be added to it, even in the sports league it already uses.
+      // a contest is still made in it: a contest is never refused for its year (#2657).
       await getFunctionalPrisma().leagueChampionshipYear.create({ data: { leagueId: league.id, championshipYear: SEASON, closedAt: new Date(), ...CLOSED_ON_DEFAULTS } });
       const late = await releaseRace(majorsMen.id, 'Late Marathon', `${SEASON}-11-01T13:30:00.000Z`);
-      const closed = await create('Late Picks', late, menTemplate);
-      expect(closed.response?.status).toBe(409);
-      expect(closed.error?.error.code).toBe('CHAMPIONSHIP_YEAR_CLOSED');
-      // A closed year takes no new contest, so the Plan page no longer counts it.
+      expect((await create('Late Picks', late, menTemplate)).response?.status).toBe(201);
+      // The Plan page counts open years only, so it no longer counts the closed one.
       expect(LeaguePlanUsageResponseSchema.parse(expectDefined((await getLeaguePlanUsage({ client: commissioner.client, path: { id: league.id } })).data)).years).toEqual([]);
     } finally {
       await resetSettingsGroup({ client: a, path: { key: 'PLAN_CONFIG' } });

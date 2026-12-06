@@ -1,4 +1,5 @@
 import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
+import { contestBoardOf } from '@/features/contests/contest-board';
 import { Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { useParams } from 'react-router';
@@ -72,19 +73,16 @@ import { useLeaderboardEventGames } from './use-event-games';
 
 /** The leaderboard read a contest's board shows: a bracket's, a pick'em's and a survivor's are their own. */
 function leaderboardKeyFor(contestId: string, contestType: ContestType) {
-  switch (contestType) {
-    case ContestType.BRACKET:
+  switch (contestBoardOf(contestType)) {
+    case 'bracket':
       return QueryKeys.contests.bracketLeaderboard(contestId);
-    case ContestType.PICK_EM:
+    case 'pickEm':
       return QueryKeys.contests.pickEmLeaderboard(contestId);
-    case ContestType.SURVIVOR:
+    case 'survivor':
       return QueryKeys.contests.survivorLeaderboard(contestId);
-    case ContestType.SQUARES:
+    case 'squares':
       return QueryKeys.contests.squaresBoard(contestId);
-    case ContestType.TIERED:
-    case ContestType.BUDGET_PICK:
-    case ContestType.RANDOM_DRAW:
-    case ContestType.CLUTCH_CARD:
+    case 'lineup':
       return QueryKeys.contests.leaderboard(contestId);
   }
 }

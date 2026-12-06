@@ -20,7 +20,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { AuthProvider, ColorScheme, TimeFormat, UserStatus } from '@poolmaster/shared/domain';
+import { AuthProvider, ColorScheme, PasswordResetLinkOutcome, TimeFormat, UserStatus } from '@poolmaster/shared/domain';
 import { EmailInputSchema, NewPasswordInputSchema } from './common.dto';
 
 export const UserStatusSchema = z.enum(UserStatus).describe(
@@ -148,8 +148,8 @@ export const UserPasswordChangeRequestSchema = z.object({
 export type UserPasswordChangeRequest = z.infer<typeof UserPasswordChangeRequestSchema>;
 
 export const UserResetPasswordResponseSchema = z.object({
-  temporaryPassword: z.string().min(8).describe('Temporary password to relay to the user. Existing sessions are revoked and the user should change this after signing in.'),
-}).describe('Password-reset response.');
+  outcome: z.enum(PasswordResetLinkOutcome).describe('Whether the reset link was sent to the account\'s email address, and if not, why: the email settings held it back, the account signs in without a password, or it was sent as many links this hour as it may be.'),
+}).describe('What came of sending a person a password reset link (#849).');
 export type UserResetPasswordResponse = z.infer<typeof UserResetPasswordResponseSchema>;
 
 export const UserDeleteRequestSchema = z.object({

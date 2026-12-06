@@ -9,16 +9,19 @@ import {
   ContestOpening,
   ContestOpeningReason,
   eventPlaysMatches,
+  hasSportEventStarted,
   isRosterContestType,
+  slotToStartNext,
   ContestType,
   SportEventStatus,
   TierSetKind,
   tierSetKindOf,
   type SportLeagueEvent,
+  type SportLeagueSeasonSlot,
   type SportEvent,
 } from '@poolmaster/shared/domain';
 import { evaluateEventOperationalState } from '../events/operational-timing';
-import { slotWaitsForFeedingGames } from '../contests/entry-window';
+import { ContestCutoffKind, cutoffTiming, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
 import type { ContestCreateSportEventReader, ContestCreateSportEventState } from './service';
 
 /** The setup asked about: how its entries pick, and the Season slot it would start at, when known. */
@@ -28,7 +31,7 @@ export interface ContestOpeningSetup {
   startSlot?: { seasonSlotId: string; slotDefinitionId: string };
 }
 
-export interface ContestOpeningReader extends Pick<ContestCreateSportEventReader, 'findById' | 'findBracketProblem' | 'isSlotFieldDecided' | 'isPlayerSetBuilt'> {
+export interface ContestOpeningReader extends Pick<ContestCreateSportEventReader, 'findById' | 'findSlots' | 'findBracketProblem' | 'isSlotFieldDecided' | 'isPlayerSetBuilt'> {
   /**
    * The soonest kickoff of the event's games that could still take a squares contest (not
    * cancelled, in a round of single games, not kicked off), or null when none is left.
@@ -42,8 +45,9 @@ export interface ContestOpeningWindow {
   /** Why it is NOT_YET or CLOSED; null when OPEN, or CLOSED because the event no longer exists. */
   reason: ContestOpeningReason | null;
   /**
-   * The setup's cutoff on the event, ahead of now: the event's start, or for squares the next
-   * game's kickoff (after which another game may still take one). Null when CLOSED.
+   * The setup's cutoff on the event, ahead of now: the start of the slot it starts at (the event's
+   * start without one), or for squares the next game's kickoff (after which another game may still
+   * take one). Null when CLOSED, and when the slot it starts at has no start yet on an event under way.
    */
   closesAt: Date | null;
 }
@@ -70,24 +74,45 @@ export interface EventContestOpening {
   reason: EventOpeningReason | null;
 }
 
+/** A Season slot as an opening reads it: its status, its start, and whether it is a test slot. */
+export type OpeningSlot = Pick<SportLeagueSeasonSlot, 'id' | 'status' | 'startsAt' | 'isTestData'>;
+
+/**
+ * The window of a contest covering these slots of the event, by the one cutoff rule
+ * (`cutoffTiming`): it starts at the first of them, so a play-in under way does not close a
+ * contest on the round after it (#2639). A test slot stands on its event's timing.
+ */
+export function slotsWindow(event: EventTiming & { id: string }, slots: readonly OpeningSlot[]): EventTiming {
+  return cutoffTiming({
+    kind: ContestCutoffKind.FIRST_COVERED_GAME,
+    coveredSlots: slots.map((slot) => ({ seasonSlotId: slot.id, sportEventId: event.id, status: slot.status, startsAt: slot.startsAt, isTestData: slot.isTestData })),
+  }, event, []);
+}
+
 /**
  * The one event-level rule (#1929, #1932): whether a contest type can start a contest on the
- * event now, from the event row alone. A contest-ready event opens to every one. A knockout under
- * way (released, field loaded, played as matches, in progress) still opens to squares, which closes
- * at its own game's kickoff (#711). Otherwise a started event is closed, and an event not started
+ * event now. A contest-ready event opens to every one. Whether it has started is judged by the
+ * window of the slots the contest would cover (`startWindow`, #2639): Derek's rule is that a
+ * contest goes by its covered slots' date and status, never the event's, so a bracket on the
+ * Round of 64 still opens while the play-in is under way. With no window to hand (an event with no
+ * slots), by the event's own start. A knockout under way still opens to squares, which closes at
+ * its own game's kickoff (#711). Otherwise a started window is closed, and an event not started
  * waits to be released, then for its field.
  */
-export function eventOpening(event: EventOpeningState, contestType: ContestType, now: Date): EventContestOpening {
-  const { readinessReasons, contestEligible } = evaluateEventOperationalState({
+export function eventOpening(event: EventOpeningState, contestType: ContestType, now: Date, startWindow?: EventTiming): EventContestOpening {
+  const eventReasons = evaluateEventOperationalState({
     status: event.status,
     startDate: event.startDate,
     participantCount: event.participantCount,
     now,
-  });
+  }).readinessReasons;
+  const readinessReasons = startWindow === undefined
+    ? eventReasons
+    : [...eventReasons.filter((reason) => reason !== 'EVENT_STARTED'), ...(hasSportEventStarted(startWindow, now) ? ['EVENT_STARTED' as const] : [])];
   const knockoutUnderWay = event.playsMatches
     && event.status === SportEventStatus.IN_PROGRESS
-    && readinessReasons.every((reason) => reason === 'EVENT_STARTED');
-  if (contestEligible || (knockoutUnderWay && contestType === ContestType.SQUARES)) {
+    && eventReasons.every((reason) => reason === 'EVENT_STARTED');
+  if (readinessReasons.length === 0 || (knockoutUnderWay && contestType === ContestType.SQUARES)) {
     return { contestType, opening: ContestOpening.OPEN, tierSetKind: tierSetKindOf(contestType), reason: null };
   }
   if (readinessReasons.includes('EVENT_STARTED')) {
@@ -120,11 +145,16 @@ export async function contestOpening(
   if (sportEvent === null) {
     return CLOSED_UNKNOWN;
   }
-  const eventRow = eventOpening(sportEvent, setup.contestType, now);
+  // The setup's window is the slot it starts at (#2639); without one, the event's own.
+  const startSlot = setup.startSlot === undefined
+    ? undefined
+    : (await reader.findSlots([sportEvent.id])).get(sportEvent.id)?.find((slot) => slot.id === setup.startSlot?.seasonSlotId);
+  const window = startSlot === undefined ? undefined : slotsWindow(sportEvent, [startSlot]);
+  const eventRow = eventOpening(sportEvent, setup.contestType, now, window);
   if (eventRow.opening === ContestOpening.CLOSED) {
     return { opening: ContestOpening.CLOSED, reason: eventRow.reason, closesAt: null };
   }
-  let closesAt: Date;
+  let closesAt: Date | null;
   if (setup.contestType === ContestType.SQUARES) {
     // A squares contest's cutoff is its own game's kickoff, which the commissioner picks later.
     const kickoff = await reader.nextSquaresKickoff(sportEvent, now);
@@ -132,10 +162,13 @@ export async function contestOpening(
       return { opening: ContestOpening.CLOSED, reason: ContestOpeningReason.NO_GAME_LEFT, closesAt: null };
     }
     closesAt = kickoff;
-  } else {
-    // A contest not made yet covers no slot so far: its window is the event's own, which the
-    // event row has already found still ahead.
+  } else if (window === undefined) {
+    // With no start slot, its window is the event's own, which the event row has already found still ahead.
     closesAt = sportEvent.startDate;
+  } else {
+    // The slot it starts at, which the event row has found still ahead. A slot with no start yet
+    // closes at the event's start while that is ahead, and names no time on an event under way.
+    closesAt = window.startDate ?? (hasSportEventStarted(sportEvent, now) ? null : sportEvent.startDate);
   }
   if (eventRow.opening === ContestOpening.NOT_YET) {
     return { opening: ContestOpening.NOT_YET, reason: eventRow.reason, closesAt };
@@ -159,20 +192,25 @@ export async function contestOpening(
   return { opening: ContestOpening.OPEN, reason: null, closesAt };
 }
 
-/** What an event's openings are read from: the event row as the event list has it, no other read. */
+/** What an event's openings are read from: the event row as the event list has it, with its Season slots in play order, no other read. */
 export interface EventOpeningFacts extends SportLeagueEvent, Pick<SportEvent, 'slotDefinitions'> {
+  id: string;
   status: SportEventStatus;
   startDate: Date;
   participantCount: number;
+  slots: readonly OpeningSlot[];
 }
 
 /**
  * Whether each contest type the event's sport league offers (its active templates', #2020) can
  * start a contest on it now (#1929), by the event-level rule, so the event list answers it for
- * every event with no further read. Create contest checks the chosen game's own cutoff when it
- * takes the contest.
+ * every event with no further read. A contest made now starts at the event's next slot still to
+ * start (`slotToStartNext`), so that slot's window is the one judged (#2639); with none ahead, the
+ * event's own. Create contest checks the chosen slots' and game's own cutoff when it takes the contest.
  */
 export function eventContestOpenings(event: EventOpeningFacts, offeredContestTypes: readonly ContestType[], now: Date): EventContestOpening[] {
   const state: EventOpeningState = { ...event, playsMatches: eventPlaysMatches(event) };
-  return offeredContestTypes.map((contestType) => eventOpening(state, contestType, now));
+  const next = slotToStartNext(event.slots, event, now);
+  const window = next === null ? undefined : slotsWindow(event, [next]);
+  return offeredContestTypes.map((contestType) => eventOpening(state, contestType, now, window));
 }

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { enumLabel } from '@poolmaster/shared/display-strings';
-import { UserStatus } from '@poolmaster/shared/domain';
+import { PasswordResetLinkOutcome, UserStatus } from '@poolmaster/shared/domain';
 import { deleteUser, resetUserPassword, setUserStatus, type CustomerUserDto } from '@/lib/api';
 import { MY_ACCOUNT_PATH } from '@/features/account/user-routing';
 import { Button, ConfirmDialog, HelpTip, Input, LinkButton, Select, showToast, Text, type DetailAction } from '@/features/shared/ui';
@@ -50,10 +50,11 @@ export function useCustomerUserActions({
   isSelf: boolean;
   onDeleted: () => void;
   user: CustomerUserDto;
-}): { actions: DetailAction[]; dialogs: ReactNode; temporaryPassword: string | null } {
+}): { actions: DetailAction[]; dialogs: ReactNode } {
   const [confirming, setConfirming] = useState<ConfirmKind | null>(null);
   const [typedEmail, setTypedEmail] = useState('');
-  const [temporaryPassword, setTemporaryPassword] = useState<string | null>(null);
+  // Why the reset link did not go, shown in its confirm dialog (#849).
+  const [linkNotSent, setLinkNotSent] = useState<PasswordResetLinkOutcome | null>(null);
   const name = customerUserName(user);
   const [nextStatus, setNextStatus] = useState<UserStatus>(user.status);
   const isActive = user.status === UserStatus.ACTIVE;
@@ -62,13 +63,17 @@ export function useCustomerUserActions({
   const resetPasswordMutation = useInvalidatingMutation({
     mutationFn: async () => {
       const response = await resetUserPassword({ path: { userId: user.id } });
-      if (!response.data?.temporaryPassword) {
-        throwApiError(response.error, 'Reset-password response is missing a temporary password.');
+      if (!response.data?.outcome) {
+        throwApiError(response.error, 'Reset-password response is missing its outcome.');
       }
-      return response.data.temporaryPassword;
+      return response.data.outcome;
     },
-    onSuccess: (password) => {
-      setTemporaryPassword(password);
+    onSuccess: (outcome) => {
+      if (outcome !== PasswordResetLinkOutcome.SENT) {
+        setLinkNotSent(outcome);
+        return;
+      }
+      showToast({ title: `Sent ${name} a password reset link`, tone: 'success' });
       setConfirming(null);
     },
     invalidates: [],
@@ -109,6 +114,7 @@ export function useCustomerUserActions({
 
   function open(kind: ConfirmKind) {
     setTypedEmail('');
+    setLinkNotSent(null);
     resetPasswordMutation.reset();
     statusMutation.reset();
     deleteMutation.reset();
@@ -140,7 +146,6 @@ export function useCustomerUserActions({
         testId: `${TEST_ID}-action-my-account`,
       }],
       dialogs: null,
-      temporaryPassword: null,
     };
   }
 
@@ -148,7 +153,7 @@ export function useCustomerUserActions({
     {
       id: 'reset-password',
       name: 'Reset password',
-      description: 'Makes a temporary password to relay to the user and signs them out everywhere.',
+      description: 'Emails the person a link to set a new password. Their sessions end when they use it.',
       control: (
         <Button data-testid={`${TEST_ID}-open-reset-password`} onClick={() => open('reset-password')} size="sm" variant="secondary">
           Reset password
@@ -200,19 +205,21 @@ export function useCustomerUserActions({
   const dialogs = (
     <>
       <ConfirmDialog
-        confirmLabel="Generate temporary password"
+        confirmLabel="Send reset link"
         confirmTestId={`${TEST_ID}-submit-reset-password`}
-        description="This generates a temporary password for the user and signs them out everywhere."
-        error={resetPasswordMutation.isError ? adminError(resetPasswordMutation.error, 'We could not reset this password.') : null}
+        description={`This emails ${user.email} a link to set a new password, the same link the sign-in page sends. Their sessions end when they use it. To lock them out now, set the account Inactive or Suspended, which signs them out everywhere.`}
+        error={resetPasswordMutation.isError
+          ? adminError(resetPasswordMutation.error, 'We could not send a reset link.')
+          : linkNotSent === null ? null : `No link was sent: ${enumLabel('PasswordResetLinkOutcome', linkNotSent)}.`}
         isPending={resetPasswordMutation.isPending}
         onCancel={close}
         onConfirm={() => resetPasswordMutation.mutate()}
         onOpenChange={(next) => (next ? undefined : close())}
         open={confirming === 'reset-password'}
-        pendingLabel="Resetting..."
+        pendingLabel="Sending..."
         testId={`${TEST_ID}-reset-password`}
-        title="Reset password?"
-        tone="danger"
+        title="Send a password reset link?"
+        tone="default"
       />
       <ConfirmDialog
         confirmLabel={`Set ${enumLabel('UserStatus', nextStatus)}`}
@@ -263,5 +270,5 @@ export function useCustomerUserActions({
     </>
   );
 
-  return { actions, dialogs, temporaryPassword };
+  return { actions, dialogs };
 }
