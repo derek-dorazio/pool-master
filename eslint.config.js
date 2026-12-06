@@ -996,6 +996,19 @@ export default tseslint.config(
       'jest/no-commented-out-tests': 'error',
     },
   },
+  {
+    // A test builds its Fastify app with tests/support/test-fastify.ts, which carries the app's
+    // Ajv options and serializer cache. A bare Fastify() compiles every serializer uncached and
+    // timed out the root admin contract suite (PR 2609). The serializer cache's own test builds
+    // its own controller.
+    files: ['tests/**/*.{ts,tsx}'],
+    ignores: ['tests/support/test-fastify.ts', 'tests/unit/core-api/serializer-cache.test.ts'],
+    rules: {
+      'no-restricted-imports': ['error', {
+        paths: [{ name: 'fastify', importNames: ['default'], message: 'Build a test app with buildTestFastify() from tests/support/test-fastify.ts.' }],
+      }],
+    },
+  },
 
   {
     // -------------------------------------------------------------------------

@@ -5,7 +5,7 @@
  * The field grid's old nullable inactive reason (clear the reason) hit exactly that (#666).
  */
 import { expect } from '@jest/globals';
-import Fastify from 'fastify';
+import { buildTestFastify } from '../../support/test-fastify';
 import { z } from 'zod';
 import { zodToJsonSchema } from '../../../packages/shared/dto/json-schema';
 
@@ -23,7 +23,7 @@ describe('zodToJsonSchema with a nullable enum', () => {
   });
 
   it('accepts null for a nullable enum in a request body instead of rejecting it with a 400, and still rejects an unknown value', async () => {
-    const app = Fastify();
+    const app = buildTestFastify();
     app.patch('/rows', {
       schema: { body: zodToJsonSchema(BodySchema) },
       handler: async (request) => request.body,

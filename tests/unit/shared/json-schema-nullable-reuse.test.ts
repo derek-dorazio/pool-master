@@ -6,7 +6,7 @@
  * serializer behaviour that depends on it.
  */
 import { expect } from '@jest/globals';
-import Fastify from 'fastify';
+import { buildTestFastify } from '../../support/test-fastify';
 import { z } from 'zod';
 import { zodToJsonSchema } from '../../../packages/shared/dto/json-schema';
 
@@ -32,7 +32,7 @@ describe('zodToJsonSchema with a reused schema made nullable', () => {
   });
 
   it('serializes a response that has both a reused nullable field and a union, rather than failing with a 500', async () => {
-    const app = Fastify();
+    const app = buildTestFastify();
     app.get('/run', {
       schema: { response: { 200: zodToJsonSchema(RunSchema) } },
       handler: async () => ({ startedAt: null, completedAt: null, actor: { type: 'ADMIN', userId: 'u-1' } }),

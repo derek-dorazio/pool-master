@@ -5,7 +5,7 @@
  * the serializer behaviour that depends on it.
  */
 import { expect } from '@jest/globals';
-import Fastify from 'fastify';
+import { buildTestFastify } from '../../support/test-fastify';
 import { z } from 'zod';
 import { zodToJsonSchema } from '../../../packages/shared/dto/json-schema';
 
@@ -32,7 +32,7 @@ describe('zodToJsonSchema with a nullable union', () => {
   });
 
   it('serializes both a union member and null for a nullable union field, rather than failing with a 500', async () => {
-    const app = Fastify();
+    const app = buildTestFastify();
     app.get<{ Querystring: { empty?: string } }>('/rules', {
       schema: { response: { 200: zodToJsonSchema(ResponseSchema) } },
       handler: async (request) => ({ rules: request.query.empty === undefined ? { kind: 'BUDGET', rosterSize: 6 } : null }),
