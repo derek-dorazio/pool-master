@@ -70,7 +70,7 @@ describe('SyncedFieldFollowUps, a field sync\'s follow-up job', () => {
       changedCount: 2 + 4 + 32,
       result: {
         games: { outcome: 'MATCHES_UPDATED', sportEventId: 'sport-event-1', matches: [{ roundNumber: 1, matchNumber: 1 }, { roundNumber: 1, matchNumber: 2 }] },
-        stats: { tiersMadeFromOdds: 4, pricesMadeFromOdds: 32 },
+        stats: { tiersMadeFromODDS: 4, pricesMadeFromODDS: 32 },
         warnings: [],
       },
     });

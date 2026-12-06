@@ -500,8 +500,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     seasonTeams: ingestionPersistence,
     sportEvents: sportEventServices.sportEvents,
     findings: syncFindings,
-    syncRuns: providerSyncRuns,
-    interruptedRuns: providerSyncRunLedger,
+    runLedger: providerSyncRunLedger,
     jobs: backgroundJobs,
     logger: app.log,
   });
@@ -512,8 +511,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     rosterSource: new ProviderSeasonScheduleReader(prisma, registry),
     rosters: new PrismaSportLeagueRosterRepository(prisma),
     findings: syncFindings,
-    syncRuns: providerSyncRuns,
-    interruptedRuns: providerSyncRunLedger,
+    runLedger: providerSyncRunLedger,
     domainEvents,
     logger: app.log,
   });
@@ -530,9 +528,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const eventBoxScoreSync = new EventBoxScoreSync({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     boxScores: gameBoxScoreSync,
-    syncRuns: providerSyncRuns,
-    interruptedRuns: providerSyncRunLedger,
-    findings: syncFindings,
+    runLedger: providerSyncRunLedger,
   });
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
   const syncTick = new SyncTick({
