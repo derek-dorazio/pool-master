@@ -838,6 +838,28 @@ describe('ContestSettlementService — a survivor contest', () => {
     expect(new Set(frozen.map((standing) => standing.settledAt.getTime()))).toEqual(new Set([later(WEEK_1, 48).getTime()]));
   });
 
+  it('re-freezes every later settled week when an earlier week is re-settled, dropping the row of an entry the corrected result puts out before that week', async () => {
+    const context = setup();
+    const { g2 } = context.gamesByNumber;
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    context.playWeek2();
+    await settle(context, context.week2.id, later(WEEK_2, 48));
+
+    // The feed corrects week 1: the Raiders beat the Chiefs, so Bob, who picked the Chiefs, went out in week 1.
+    context.play(g2, MatchSide.AWAY);
+    const week1SeasonSlotId = expectDefined(context.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === context.slotOf(context.week1.id))).seasonSlotId;
+    await context.settlement.resettleContest(context.contest.id, { seasonSlotId: week1SeasonSlotId, settleAt: later(WEEK_2, 96) });
+
+    const frozen = await context.world.slotStandingRepo().findByContest(context.contest.id);
+    const week = (sportEventId: string) => frozen
+      .filter((standing) => standing.contestSeasonSlotId === context.slotOf(sportEventId))
+      .map((standing) => [standing.contestEntryId, standing.totalScore])
+      .sort((left, right) => String(left[0]).localeCompare(String(right[0])));
+    expect(week(context.week1.id)).toEqual([['entry-alice', 1], ['entry-bob', 0], ['entry-cara', 0], ['entry-dan', 1]]);
+    expect(week(context.week2.id)).toEqual([['entry-alice', 1], ['entry-dan', 0]]);
+  });
+
   it('freezes the same weeks survived and places the live survivor leaderboard showed with the last week\'s games final (#1435)', async () => {
     const context = setup();
     context.playWeek1();

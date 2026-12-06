@@ -183,6 +183,15 @@ describe('the Re-settle\'s contest job', () => {
     expect(jobs.find((job) => job.type === BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS)?.payload).toEqual({ contestId: 'contest-a', seasonSlotId: SLOT, resettleJobId: 'job-7' });
   });
 
+  it('records a contest whose settlement froze and rewrote nothing for the slot re-settled with no "Results corrected" email or board rebuild, so its close job still completes', async () => {
+    const { service, settlement, resettles } = setup({ now: LATER });
+    settlement.resettleContest.mockResolvedValueOnce({ slotsSettled: 0, standingsUpserted: 0 });
+
+    await expect(service.resettleContest({ contestId: 'contest-a', seasonSlotId: SLOT, requestedAt: slotPayload.requestedAt }, { jobId: 'job-7' })).resolves.toEqual({ changedCount: 0 });
+
+    expect(resettles.markResettled).toHaveBeenCalledWith('contest-a', LATER, []);
+  });
+
   it('skips a contest already re-settled since the Re-settle was asked for (a second job for it), but not one re-settled before', async () => {
     const done = setup({ resettledAt: REQUESTED });
     await expect(done.service.resettleContest({ contestId: 'contest-a', seasonSlotId: SLOT, requestedAt: slotPayload.requestedAt }, { jobId: 'job-8' })).resolves.toEqual({ changedCount: 0 });

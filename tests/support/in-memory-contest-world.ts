@@ -1014,7 +1014,12 @@ export class InMemoryContestWorld {
       findSlotsSettled: async (slots) => new Set([...this.slotStandings.values()]
         .filter((row) => slots.some((slot) => slot.contestId === row.contestId && slot.contestSeasonSlotId === row.contestSeasonSlotId))
         .map((row) => row.contestSeasonSlotId)),
-      upsertMany: async (_contestId, writes) => {
+      upsertMany: async (contestId, writes) => {
+        const slots = new Set(writes.map((write) => write.contestSeasonSlotId));
+        const written = new Set(writes.map((write) => `${write.contestEntryId}:${write.contestSeasonSlotId}`));
+        for (const [key, row] of this.slotStandings) {
+          if (row.contestId === contestId && slots.has(row.contestSeasonSlotId) && !written.has(key)) this.slotStandings.delete(key);
+        }
         for (const write of writes) {
           const key = `${write.contestEntryId}:${write.contestSeasonSlotId}`;
           this.slotStandings.set(key, { id: this.slotStandings.get(key)?.id ?? this.nextId('slot-standing'), ...write });

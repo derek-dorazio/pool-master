@@ -29,6 +29,7 @@ import {
   type SportEvent,
 } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
+import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { LeaderboardRebuildSubject, rebuildLeaderboardsJob } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { buildContest, buildCoveredSlot } from '../../factories';
@@ -510,16 +511,17 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
     expect(w.contest().status).toBe(ContestStatus.ACTIVE);
   });
 
-  // Settling under a guessed rule would pay the wrong entries, so each case skips the contest:
-  // no standings, and the contest stays live to be settled again once its configuration is fixed.
+  // Settling under a guessed rule would pay the wrong entries, so each case refuses the contest:
+  // no standings, the contest stays live, and the job fails for good, so Activity shows it red
+  // with Retry for once its configuration is fixed, rather than a green job that settled nothing.
   it.each([
     ['no counting rule (countedScores missing)', { rules: { contestType: 'TIERED', picksPerTier: 1 } }],
     ['a scoring that scores no participant', { scoring: CORRECT_PICK_SCORING }],
-  ])('skips a contest with %s: no standings are written and it stays ACTIVE', async (_case, options) => {
+  ])('fails the settlement for good of a contest with %s: no standings are written and it stays ACTIVE', async (_case, options) => {
     const w = world(options);
     w.finish(SLOT);
 
-    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false });
+    await expect(settle(w)).rejects.toBeInstanceOf(PermanentBackgroundJobError);
     expect([w.slotStandings, w.standings]).toEqual([[], []]);
     expect(w.contest().status).toBe(ContestStatus.ACTIVE);
   });
@@ -527,20 +529,28 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
   it.each([
     ['no counting rule', { rules: { contestType: 'TIERED', picksPerTier: 1 } }],
     ['a scoring that scores no participant', { scoring: CORRECT_PICK_SCORING }],
-  ])('skips a contest with %s whose slot was completed by hand before it was played: it stays ACTIVE', async (_case, options) => {
+  ])('fails the settlement for good of a contest with %s whose slot was completed by hand before it was played: it stays ACTIVE', async (_case, options) => {
     const w = world({ ...options, coveredSlots: [{ ...TOURNAMENT, sportEventId: null }] });
     w.finish(SLOT);
 
-    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false });
+    await expect(settle(w)).rejects.toBeInstanceOf(PermanentBackgroundJobError);
     expect(w.contest().status).toBe(ContestStatus.ACTIVE);
   });
 
-  it('skips a pick\'em contest whose stored rules are not pick\'em rules: no week is frozen and it stays ACTIVE', async () => {
+  it('fails the settlement for good of a pick\'em contest whose stored rules are not pick\'em rules: no week is frozen and it stays ACTIVE', async () => {
     const w = world({ contestType: ContestType.PICK_EM });
     w.finish(SLOT);
 
-    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false });
+    await expect(settle(w)).rejects.toBeInstanceOf(PermanentBackgroundJobError);
     expect([w.slotStandings, w.contest().status]).toEqual([[], ContestStatus.ACTIVE]);
+  });
+
+  it('fails the settlement for good of a bracket contest whose scoring is not knockout round points: no standings and it stays ACTIVE', async () => {
+    const w = world({ contestType: ContestType.BRACKET });
+    w.finish(SLOT);
+
+    await expect(settle(w)).rejects.toBeInstanceOf(PermanentBackgroundJobError);
+    expect([w.slotStandings, w.standings, w.contest().status]).toEqual([[], [], ContestStatus.ACTIVE]);
   });
 
   it('completes with no standings a bracket contest whose slot was completed by hand before it was played', async () => {
