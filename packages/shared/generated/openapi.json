@@ -37812,6 +37812,10 @@
               null
             ]
           },
+          "canChangeCoverage": {
+            "type": "boolean",
+            "description": "Whether \"Change event\" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -37879,6 +37883,7 @@
           "scoringBounds",
           "salaryCap",
           "openBlockedBy",
+          "canChangeCoverage",
           "createdAt",
           "updatedAt",
           "tiebreaker"
@@ -39976,6 +39981,10 @@
                   null
                 ]
               },
+              "canChangeCoverage": {
+                "type": "boolean",
+                "description": "Whether \"Change event\" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies."
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -40043,6 +40052,7 @@
               "scoringBounds",
               "salaryCap",
               "openBlockedBy",
+              "canChangeCoverage",
               "createdAt",
               "updatedAt",
               "tiebreaker"

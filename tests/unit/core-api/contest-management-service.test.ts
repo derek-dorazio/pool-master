@@ -929,6 +929,12 @@ describe('ContestManagementService', () => {
       expect(tiered.polls.findPollRankCountOfSeason).not.toHaveBeenCalled();
     });
 
+    it('tells the manage page Change event is offered only for a contest in Set up that is not squares, by the rule setContestCoverage applies (#2634)', async () => {
+      await expect(buildService().service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeCoverage: true });
+      await expect(buildService({ status: ContestStatus.OPEN }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeCoverage: false });
+      await expect(buildService({ contestType: ContestType.SQUARES }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeCoverage: false });
+    });
+
     it('tells the manage page a draft opens now, with openBlockedBy null, when Open would succeed (#2015)', async () => {
       const { service } = buildService();
 

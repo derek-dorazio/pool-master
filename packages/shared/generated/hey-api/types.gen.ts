@@ -16680,6 +16680,10 @@ export type ContestManagementDetailDto = {
      */
     openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
     /**
+     * Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies.
+     */
+    canChangeCoverage: boolean;
+    /**
      * When the contest was created.
      */
     createdAt: string;
@@ -17649,6 +17653,10 @@ export type ContestManagementResponse = {
          * Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.
          */
         openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
+        /**
+         * Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies.
+         */
+        canChangeCoverage: boolean;
         /**
          * When the contest was created.
          */

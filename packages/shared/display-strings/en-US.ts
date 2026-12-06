@@ -3848,8 +3848,8 @@ export const enUS = {
       changeEventDescription: 'This contest covers {{event}} now. You can change it until you open the contest to the league.',
       changeEventFailed: 'We could not change the event. Please try again.',
       changeEventChanging: 'Changing...',
-      changeEventLoading: "Loading this season's events",
-      changeEventHelp: 'Only an event that is released, has its field loaded and has not started can take a contest.',
+      changeEventLoading: "Loading this season's events and weeks",
+      changeEventHelp: 'This contest type can start at any of these. Only an event that is released, has its field loaded and has not started can take a contest.',
       changeEventLabel: 'Event',
       changeEventChoose: 'Choose an event',
       // Create contest: the format step.
