@@ -42,7 +42,9 @@ export interface FeedPeriods {
  * A feed may send a side that scored nothing in a period as null rather than 0 (the NFL's does,
  * #2612). Once the game is FINAL every period of play was played, so a side with no points sent
  * in one scored none in it; an overtime is played only where the feed sends a side's points in it,
- * and then its other side reads as 0 too. Whether these periods add up to the final score is the
+ * and then its other side reads as 0 too. A scoreless overtime (both sides null) is therefore not
+ * stored: the feed cannot tell it from one never played, and the fit check counts only periods of
+ * play, so its missing row is deliberate, not a lost period. Whether these periods add up to the final score is the
  * game score writer's fit check, which keeps a final that does not add up unstored and raises
  * PERIOD_SCORES_DISAGREE: a null that did not mean 0 is surfaced, never bridged. While the game
  * is in play a period with a side missing is left out, since nothing yet says that side's null is 0.
