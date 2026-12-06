@@ -341,7 +341,6 @@ export class SportLeagueService {
     );
   }
 
-  /** A provider league a sport league syncs from must exist, play the league's sport, and be running here. */
   /**
    * Every active league is provider-synced; a league with no feed stays off (#2624). A save that
    * turns a league on needs its feed, chosen already or in the same save, and a save that turns
@@ -364,6 +363,7 @@ export class SportLeagueService {
     );
   }
 
+  /** A provider league a sport league syncs from must exist, play the league's sport, and be running here. */
   private async assertEventSyncFits(
     sportLeague: SportLeague,
     updates: Pick<SportLeagueUpdate, 'syncProviderLeagueId'>,

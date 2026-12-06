@@ -58,9 +58,9 @@ export interface LiveScorePublisherDeps {
   /** The app's event lifecycle, which a result passing a contest's cutoff puts it live through (#1954). */
   contestActivation: Pick<EventLifecycleService, 'activateContestsPastCutoff'>;
   /** Where a feed participant no participant is mapped to is raised as a finding (#1999). */
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfSource' | 'waivedValuesOfSource' | 'resolveOfEventValuesOfSource'>;
   /** The clock a completed event's correction window is read against; the wall clock by default. */
   now?: () => Date;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseUnmappedParticipants' | 'raiseOfSource' | 'waivedValuesOfSource' | 'resolveOfEventValuesOfSource'>;
 }
 
 export interface LiveScorePersistenceResult {
