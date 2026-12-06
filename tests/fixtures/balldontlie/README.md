@@ -22,6 +22,12 @@ published OpenAPI document, not from recorded traffic.
   game; the complete 2025 postseason; the 2026 postseason part way through; and the teams in
   them; and `players-active.json`, a page of active players with a quarterback, a kicker, a
   linebacker and a free agent with no team. Every one must fit the document (`nfl-contract.test.ts`).
+  The exception is `nfl/games-2025-recorded-null-periods.json`: two rows recorded verbatim from
+  the live `/nfl/v1/games` on 2026-12-06 (Super Bowl LX, feed id 1341307, and an overtime game,
+  424152). The live feed sends a side's scoreless quarter or overtime as `null` and a summary as
+  `null`, where the document says integer and string, so these rows do not fit the document and
+  are not in the contract test; the mapping tests read them to hold the adapter to what the feed
+  really sends (#2612).
 - `ncaab/*.json` are written to the NCAAB document's schemas, which give no response examples:
   the 2025 season's tournament as a few final games (a First Four game, two round of 64 games
   and the championship); the 2026 season's part way through, with a final, a live, a scheduled
