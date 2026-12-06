@@ -564,10 +564,14 @@ export class ContestManagementService {
     return contest.contestType === ContestType.PICK_EM ? this.polls.findPollRankCountOfSeason(contest.sportLeagueSeasonId) : null;
   }
 
-  async getContest(contestId: string): Promise<ContestManagementDetailDto> {
-    this.logger.debug({ contestId }, 'contest management get contest start');
+  /**
+   * A contest's commissioner view. The route's gate proves the caller commissions `leagueId`;
+   * a contest in another league is not theirs to read, and answers as missing.
+   */
+  async getContest(leagueId: string, contestId: string): Promise<ContestManagementDetailDto> {
+    this.logger.debug({ leagueId, contestId }, 'contest management get contest start');
     const contest = await this.contestRepo.findById(contestId);
-    if (!contest) {
+    if (!contest || contest.leagueId !== leagueId) {
       this.logger.warn({ contestId }, 'contest management get contest missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
@@ -595,23 +599,25 @@ export class ContestManagementService {
     );
   }
 
+  /** Changes a draft's configuration. As with reading, a contest in another league than the path's answers as missing. */
   async updateContestConfiguration(
+    leagueId: string,
     contestId: string,
     input: ContestConfigurationRequest,
   ): Promise<ContestManagementDetailDto> {
-    this.logger.debug({ contestId }, 'contest management update configuration start');
+    this.logger.debug({ leagueId, contestId }, 'contest management update configuration start');
+    const contest = await this.contestRepo.findById(contestId);
+    if (!contest || contest.leagueId !== leagueId) {
+      this.logger.warn({ leagueId, contestId }, 'contest management update configuration missing contest');
+      throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
+    }
+
     const configuration = await this.contestConfigurationRepo.findByContest(
       contestId,
     );
     if (!configuration) {
       this.logger.warn({ contestId }, 'contest management update configuration missing configuration');
       throw new ContestManagementError('Contest configuration not found', 'CONTEST_NOT_FOUND', 404);
-    }
-
-    const contest = await this.contestRepo.findById(contestId);
-    if (!contest) {
-      this.logger.warn({ contestId }, 'contest management update configuration missing contest');
-      throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
     // Only a draft's configuration can change (#117). Once the contest is open to the league,
     // members enter against these rules, so they are locked for good: nothing returns a contest
@@ -723,7 +729,7 @@ export class ContestManagementService {
     }
     await this.onContestOpened(contest.id, contest.leagueId);
 
-    return this.getContest(contestId);
+    return this.getContest(leagueId, contestId);
   }
 
   /**
@@ -824,7 +830,7 @@ export class ContestManagementService {
       startingSlotId: input.startingSlotId,
       coveredSlotCount: seasonSlotIds.length,
     }, 'contest management set coverage completed');
-    return this.getContest(contestId);
+    return this.getContest(leagueId, contestId);
   }
 
   /**

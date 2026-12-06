@@ -106,7 +106,10 @@ export class ClientLogService {
       const payload = {
         action: entry.action,
         ...(entry.err !== undefined ? { err: entry.err } : {}),
+        // The client's free-form data goes first, so no key in it can replace a server-set
+        // field: identity comes only from the verified token (#206).
         data: {
+          ...(entry.data ?? {}),
           source: 'client',
           clientTraceId: params.batch.clientTraceId,
           clientRequestId: entry.clientRequestId ?? null,
@@ -116,7 +119,6 @@ export class ClientLogService {
           clientUserId: params.userId,
           webappVersion: params.batch.webappVersion,
           userAgent: params.batch.userAgent,
-          ...(entry.data ?? {}),
         },
       };
       params.requestLogger[entry.level](payload, entry.msg ?? 'Client log entry');
