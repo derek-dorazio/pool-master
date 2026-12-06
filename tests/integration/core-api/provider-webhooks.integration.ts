@@ -34,7 +34,8 @@ function post(delivery: { headers: Record<string, string>; payload: string }) {
 /**
  * A BALLDONTLIE-linked event under the provider league `providerLeagueCode`, the Game 1 of its one
  * match mapped to `gameId` when one is named. `synced` selects the league's mapping, so the league
- * is one the provider's league syncs.
+ * is one the provider's league syncs: a game's notification reaches only a synced league's events
+ * (#2614), which a game league's slate events are found through, having no event mapping.
  */
 async function linkedEvent(input: {
   sport: Sport;
@@ -101,7 +102,7 @@ async function queuedSyncs() {
 
 describe('BALLDONTLIE webhook receiver', () => {
   it('queues one live-score sync, a minute out, of the in-progress event whose match is linked to the ended game, and a reconciling one ten minutes out, both recorded as started by the webhook', async () => {
-    const week = await linkedEvent({ sport: Sport.FOOTBALL, providerLeagueCode: 'nfl', externalId: 'nfl-2026-week-11', gameId: '424095' });
+    const week = await linkedEvent({ sport: Sport.FOOTBALL, providerLeagueCode: 'nfl', externalId: 'nfl-2026-week-11', gameId: '424095', synced: true });
     await linkedEvent({ sport: Sport.FOOTBALL, providerLeagueCode: 'nfl', externalId: 'nfl-2026-postseason' });
 
     const response = await post(signedBalldontlieDelivery(PAYLOADS.nflGameEnded));
@@ -174,7 +175,7 @@ describe('BALLDONTLIE webhook receiver', () => {
   });
 
   it('accepts a delivery with non-ASCII text, signed over its bytes, whose header also carries a retiring secret\'s signature', async () => {
-    const matchweek = await linkedEvent({ sport: Sport.SOCCER, providerLeagueCode: 'epl', externalId: 'epl-2026-matchweek-11', gameId: String(PAYLOADS.eplGameHalftime.game.id) });
+    const matchweek = await linkedEvent({ sport: Sport.SOCCER, providerLeagueCode: 'epl', externalId: 'epl-2026-matchweek-11', gameId: String(PAYLOADS.eplGameHalftime.game.id), synced: true });
     const body = { ...PAYLOADS.eplGameHalftime, game: { ...PAYLOADS.eplGameHalftime.game, home_team: { id: 13, name: 'Atlético São Paulo ⚽' } } };
     const at = new Date();
     const current = signedBalldontlieDelivery(body, { at });
@@ -190,7 +191,7 @@ describe('BALLDONTLIE webhook receiver', () => {
   });
 
   it('shares one waiting sync among a burst of notifications and a duplicate delivery of the same one, the game\'s end adding its one reconciling sync', async () => {
-    const week = await linkedEvent({ sport: Sport.FOOTBALL, providerLeagueCode: 'nfl', externalId: 'nfl-2026-week-11', gameId: '424095' });
+    const week = await linkedEvent({ sport: Sport.FOOTBALL, providerLeagueCode: 'nfl', externalId: 'nfl-2026-week-11', gameId: '424095', synced: true });
     const delivery = signedBalldontlieDelivery(PAYLOADS.nflGamePeriodEnded);
 
     const answers = [
@@ -216,6 +217,7 @@ describe('BALLDONTLIE webhook receiver', () => {
       startDate: started,
       autoLifecycleEnabled: true,
       gameId: '424095',
+      synced: true,
     });
     // Its admin holds this one's status by hand, so the lifecycle never moves it.
     await linkedEvent({ sport: Sport.FOOTBALL, providerLeagueCode: 'nfl', externalId: 'nfl-2026-week-11-held', status: SportEventStatus.SCHEDULED, startDate: started });
@@ -234,7 +236,7 @@ describe('BALLDONTLIE webhook receiver', () => {
   });
 
   it('syncs the NBA playoffs\' event holding the ended game\'s Game, as for every league with a reader', async () => {
-    const round = await linkedEvent({ sport: Sport.BASKETBALL, providerLeagueCode: 'nba', externalId: 'nba-2025-postseason-round-1', gameId: String(PAYLOADS.nbaGameEnded.game.id) });
+    const round = await linkedEvent({ sport: Sport.BASKETBALL, providerLeagueCode: 'nba', externalId: 'nba-2025-postseason-round-1', gameId: String(PAYLOADS.nbaGameEnded.game.id), synced: true });
     await linkedEvent({ sport: Sport.BASKETBALL, providerLeagueCode: 'ncaab', externalId: 'ncaab-2025-tournament' });
 
     expect((await post(signedBalldontlieDelivery(PAYLOADS.nbaGameEnded))).statusCode).toBe(200);
@@ -246,7 +248,7 @@ describe('BALLDONTLIE webhook receiver', () => {
   });
 
   it('acknowledges a notification about nothing linked, or of a kind it does not act on, and queues nothing', async () => {
-    await linkedEvent({ sport: Sport.FOOTBALL, providerLeagueCode: 'nfl', externalId: 'nfl-2026-week-11', gameId: '424095' });
+    await linkedEvent({ sport: Sport.FOOTBALL, providerLeagueCode: 'nfl', externalId: 'nfl-2026-week-11', gameId: '424095', synced: true });
 
     const answers = [
       await post(signedBalldontlieDelivery(PAYLOADS.pgaTournamentStarted)),
@@ -262,7 +264,7 @@ describe('BALLDONTLIE webhook receiver', () => {
   });
 
   it('refuses with 403, queueing nothing, a delivery signed with another secret, one signed too long ago, and one with no signature', async () => {
-    await linkedEvent({ sport: Sport.FOOTBALL, providerLeagueCode: 'nfl', externalId: 'nfl-2026-week-11', gameId: '424095' });
+    await linkedEvent({ sport: Sport.FOOTBALL, providerLeagueCode: 'nfl', externalId: 'nfl-2026-week-11', gameId: '424095', synced: true });
     const unsigned = signedBalldontlieDelivery(PAYLOADS.nflGameEnded);
     const headersWithoutSignature = Object.fromEntries(Object.entries(unsigned.headers)
       .filter(([name]) => name !== 'x-bdl-webhook-signature'));
