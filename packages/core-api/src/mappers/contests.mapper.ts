@@ -220,7 +220,7 @@ function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'cove
 export function toContestDto(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  opts: { entriesPerContest: number | null; currentSlotId: string | null; startsAt: Date | null; entryCount?: number; allEntryCount?: number; canEnter?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntrySummaryRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
+  opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; startsAt: Date | null; entryCount?: number; allEntryCount?: number; canEnter?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntrySummaryRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
 ): ContestDto {
   return {
     id: contest.id,
@@ -236,6 +236,7 @@ export function toContestDto(
     }),
     coveredSlots: contest.coveredSlots.map((slot) => toContestCoveredSlotDto(contest, slot, opts.detail?.pickWindows?.get(slot.contestSeasonSlotId))),
     currentSlotId: opts.currentSlotId,
+    ...(opts.openPickSlotId === undefined ? {} : { openPickSlotId: opts.openPickSlotId }),
     sport: contest.sport ?? null,
     sportUrlSegment: contest.sportUrlSegment ?? null,
     entryCount: opts.detail?.totals.submittedEntryCount ?? opts.entryCount,
@@ -273,7 +274,7 @@ export interface ContestEntrySummaryRow {
 export function toContestResponse(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  counts: { entriesPerContest: number | null; currentSlotId: string | null; startsAt: Date | null; canEnter?: boolean },
+  counts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; startsAt: Date | null; canEnter?: boolean },
   detail?: ContestEntrySummaryRow,
 ): ContestResponse {
   return { contest: toContestDto(contest, eventsById, { ...counts, detail, tierSetSeasonSlots: detail?.tierSetSeasonSlots }) };
@@ -291,6 +292,8 @@ export function toContestListResponse(
     entryCounts: ReadonlyMap<string, number>;
     progress: ReadonlyMap<string, ContestProgressDto>;
     currentSlotIds: ReadonlyMap<string, string>;
+    /** Each live weekly contest's slot taking picks now (`findOpenPickSlots`), by contest id. */
+    openPickSlotIds: ReadonlyMap<string, string>;
     /** Each contest's computed start (`findContestStarts`), by contest id. */
     starts: ReadonlyMap<string, Date | null>;
     /** Whether the viewer can start an entry in each contest now (#2633), by contest id. */
@@ -306,6 +309,7 @@ export function toContestListResponse(
       entriesPerContest: counts.entryCaps.get(c.id) ?? null,
       progress: counts.progress.get(c.id) ?? null,
       currentSlotId: counts.currentSlotIds.get(c.id) ?? null,
+      openPickSlotId: counts.openPickSlotIds.get(c.id) ?? null,
       startsAt: counts.starts.get(c.id) ?? null,
     })),
   };

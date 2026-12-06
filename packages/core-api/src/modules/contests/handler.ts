@@ -103,11 +103,12 @@ export function createContestHandlers(contestService: ContestService) {
       entryCount: Array.from(entryCounts.values()).reduce((sum, count) => sum + count, 0),
     }, 'contest list route completed');
     const currentSlotIds = contestService.findCurrentSlotIds(contests, eventsById);
-    const [starts, canEnter] = await Promise.all([
+    const [starts, openPickSlotIds, canEnter] = await Promise.all([
       contestService.findContestStarts(contests, eventsById),
+      contestService.findOpenPickSlots(contests, eventsById),
       contestService.findCanEnter(contests, request.authUser?.userId, { allEntryCounts, entryCaps }),
     ]);
-    return toContestListResponse(contests, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, starts, canEnter }, eventsById);
+    return toContestListResponse(contests, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, openPickSlotIds, starts, canEnter }, eventsById);
   }
 
   async function listFinishedYears(
@@ -163,7 +164,9 @@ export function createContestHandlers(contestService: ContestService) {
       contestService.findCanEnter([contest], request.authUser?.userId, { allEntryCounts: new Map([[contest.id, entrySummary.totals.allEntryCount]]), entryCaps }),
     ]);
     const startsAt = starts.get(contest.id) ?? null;
-    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, startsAt, canEnter: canEnter.get(contest.id) ?? false }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
+    // The slot taking picks now (#2641), by the same windows the covered slots carry.
+    const openPickSlotId = contestService.openPickSlotOf(contest, picking.pickWindows);
+    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, startsAt, canEnter: canEnter.get(contest.id) ?? false }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
   }
 
   async function listEntries(
