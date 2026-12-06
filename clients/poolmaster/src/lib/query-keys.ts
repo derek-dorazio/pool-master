@@ -29,6 +29,8 @@ export const QueryKeys = {
      */
     slotField: (sportEventId: QueryKeyId, seasonSlotId: QueryKeyId) => ['poolmaster', 'sport-events', sportEventId, 'field', seasonSlotId] as const,
     slotTiers: (sportEventId: QueryKeyId, seasonSlotId: QueryKeyId) => ['poolmaster', 'sport-events', sportEventId, 'tiers', seasonSlotId] as const,
+    /** Every slot's tier set of one event (#2044): the prefix of each slot's tiers, which a field or tier write refreshes together. */
+    tierSets: (sportEventId: QueryKeyId) => ['poolmaster', 'sport-events', sportEventId, 'tiers'] as const,
     /** One Season's events (#2003): what a contest's event picker offers. */
     bySportLeagueSeason: (sportLeagueSeasonId: QueryKeyId) =>
       ['poolmaster', 'sport-events', 'season', sportLeagueSeasonId] as const,
@@ -269,6 +271,8 @@ export const QueryKeys = {
       // The League page's Events grid (#1866), every year, under `events` like each year's list.
       leagueEventOverviews: (sportLeagueId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'events', 'league', sportLeagueId, 'overview'] as const,
+      // The prefix of the root admin's own reads of one event (overview, contests, rounds, ...); the
+      // event itself is `sportEvents.detail` (#2635), so a write names both (`eventWriteKeys`).
       event: (eventId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId] as const,
       // The Event page's header and sync rows (#1890), under the event so any event write refreshes them.
@@ -287,21 +291,12 @@ export const QueryKeys = {
         ['poolmaster', 'root-admin', 'manage-sport', 'season-slot', seasonSlotId, 'bracket-seats'] as const,
       seasonSlotGames: (seasonSlotId: QueryKeyId) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'season-slot', seasonSlotId, 'games'] as const,
-      field: (eventId: QueryKeyId) =>
-        ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'field'] as const,
       // The field's player rows (#2025), under the event so any event write refreshes them, each
       // with its tier in one slot's player set when a slot is named (#2054).
       playerField: (eventId: QueryKeyId, seasonSlotId: QueryKeyId = '') =>
         ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'player-field', seasonSlotId] as const,
-      // Every slot's tier set (#2044), which a field or tier write refreshes together.
-      tierSets: (eventId: QueryKeyId) =>
-        ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'tiers'] as const,
-      // One slot's tiers (#2044), under the event's tier sets.
-      slotTiers: (eventId: QueryKeyId, seasonSlotId: QueryKeyId) =>
-        ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'tiers', seasonSlotId] as const,
-      // One slot's field, with that slot's tiers and prices (#2044), under the event's field.
-      slotField: (eventId: QueryKeyId, seasonSlotId: QueryKeyId) =>
-        ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'field', seasonSlotId] as const,
+      // The event, its field and its slots' fields and tiers are read under `sportEvents` (#2635):
+      // one key per read, shared with Commissioner tools and the contest page.
       // What pricing the slot's field with these values would charge (#2107), under the slot's field.
       slotPricePreview: (eventId: QueryKeyId, seasonSlotId: QueryKeyId, values: SportEventPricePreviewQuery) =>
         ['poolmaster', 'root-admin', 'manage-sport', 'event', eventId, 'field', seasonSlotId, 'price-preview', values] as const,
