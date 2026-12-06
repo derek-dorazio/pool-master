@@ -108,12 +108,12 @@ describe('College Football Playoff game scores', () => {
     expect(toCfpGameScoreUpdates([game], BALLDONTLIE_PATHS.ncaaf.games)).toEqual([expect.objectContaining({ state: ProviderGameState.FINAL, homeScore: null, awayScore: null })]);
   });
 
-  it('refuses a game with no id or a side with no team', () => {
-    const [noId, noTeam] = gamesIn('games-2025-season.json');
+  it('refuses a game with no id, and leaves out one whose two teams are not both stated yet, scoring the rest (#2620)', () => {
+    const [noId, noTeam, other] = gamesIn('games-2025-season.json');
     delete noId.id;
     delete noTeam.visitor_team;
     expect(() => toCfpGameScoreUpdates([noId], BALLDONTLIE_PATHS.ncaaf.games)).toThrow('game (no id) has no id');
-    expect(() => toCfpGameScoreUpdates([noTeam], BALLDONTLIE_PATHS.ncaaf.games)).toThrow('has no visitor_team');
+    expect(toCfpGameScoreUpdates([noTeam, other], BALLDONTLIE_PATHS.ncaaf.games).map((update) => update.providerGameId)).toEqual([String(other.id)]);
   });
 });
 

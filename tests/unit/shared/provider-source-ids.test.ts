@@ -83,16 +83,16 @@ describe('the sync kinds a root admin can run on an event now (#2234)', () => {
     [SportEventStatus.DRAFT, ['FIELD']],
     [SportEventStatus.SCHEDULED, ['FIELD', 'SCORES']],
     [SportEventStatus.IN_PROGRESS, ['FIELD', 'SCORES']],
-    [SportEventStatus.COMPLETED, ['FIELD']],
+    [SportEventStatus.COMPLETED, ['FIELD', 'SCORES']],
     [SportEventStatus.CANCELLED, []],
-  ])('a synced %s event an hour past its end runs %j: its field from draft to completed, its scores once scheduled, since a first score is what starts it, and while in play (#2618)', (status, kinds) => {
+  ])('a synced %s event an hour past its end runs %j: its field from draft to completed, its scores once scheduled, since a first score is what starts it, in play, and completed within its correction window (#2618, #2640)', (status, kinds) => {
     expect(eventSyncKindsOf({ ...synced, status }, now)).toEqual(kinds);
   });
 
-  it('a completed event runs its field sync until its correction window closes, and none after it', () => {
+  it('a completed event runs its field and scores syncs until its correction window closes, and none after it (#2640)', () => {
     const completed = { ...synced, status: SportEventStatus.COMPLETED };
 
-    expect(eventSyncKindsOf({ ...completed, endDate: endedAgo(72) }, now)).toEqual(['FIELD']);
+    expect(eventSyncKindsOf({ ...completed, endDate: endedAgo(72) }, now)).toEqual(['FIELD', 'SCORES']);
     expect(eventSyncKindsOf({ ...completed, endDate: endedAgo(73) }, now)).toEqual([]);
     expect(eventSyncKindsOf({ ...completed, endDate: endedAgo(24 * 365) }, now)).toEqual([]);
   });
