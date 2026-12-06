@@ -36,7 +36,7 @@ import {
   selectContestPick,
   updateLeagueCupSettings,
 } from '@poolmaster/shared/generated/hey-api';
-import { ContestResultCount, CupContestCount, SummaryTile, CupStatus, CupTrophy, RecordType, ContestType, Sport, TrophyKind } from '@poolmaster/shared/domain';
+import { ContestResultCount, CupContestCount, SummaryTile, CupStatus, CupTrophy, RecordType, ContestType, SeasonCompetitionStatus, SeasonSlotStatus, Sport, TrophyKind } from '@poolmaster/shared/domain';
 import {
   ChampionshipProfilesResponseSchema,
   ChampionshipResponseSchema,
@@ -58,7 +58,7 @@ import {
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, inCurrentSeason, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { keyedSlotDefinitionId } from '../support/event-edition';
-import { uniqueTestSlotLabel } from '../support/test-slots';
+import { testSlotIdIn, uniqueTestSlotLabel } from '../support/test-slots';
 import { expectDefined } from '../support/expect-defined';
 import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE, placesOf } from '../support/points-profiles';
 import { standardPricingFor } from './standard-pricing';
@@ -229,6 +229,18 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     // closes (test slots with no contest on them hold nothing), and a closed year takes no contest.
     const coast = await releaseRace('Coast Marathon', 'COAST', `${SEASON}-11-01T13:30:00.000Z`);
     const coastContest = await openRaceContest(coast, `Coast Picks ${RUN}`);
+    // The races above are test slots, which a cup never covers: it covers the Season's real slots,
+    // and one with none made is never over (#2622). The Season's one real race was run in March,
+    // its slot, competition and phase finished as the sync and the status service leave them.
+    const db = getFunctionalPrisma();
+    const { currentSeasonId } = await db.sportLeague.findUniqueOrThrow({ where: { id: majorsMen.id }, select: { currentSeasonId: true } });
+    const realSlotId = await testSlotIdIn(db, majorsMen.id, expectDefined(currentSeasonId ?? undefined), new Date(`${SEASON}-03-01T13:30:00.000Z`), new Date(`${SEASON}-03-01T18:00:00.000Z`), false);
+    const realSlot = await db.sportLeagueSeasonCompetitionSlot.update({ where: { id: realSlotId }, data: { status: SeasonSlotStatus.COMPLETED }, select: { sportLeagueSeasonCompetitionId: true } });
+    const realCompetition = await db.sportLeagueSeasonCompetition.update({ where: { id: realSlot.sportLeagueSeasonCompetitionId }, data: { status: SeasonCompetitionStatus.COMPLETED }, select: { sportLeagueSeasonId: true, sportLeaguePhaseId: true } });
+    await db.sportLeagueSeasonPhase.update({
+      where: { sportLeagueSeasonId_sportLeaguePhaseId: { sportLeagueSeasonId: realCompetition.sportLeagueSeasonId, sportLeaguePhaseId: realCompetition.sportLeaguePhaseId } },
+      data: { status: SeasonCompetitionStatus.COMPLETED },
+    });
     const harbourContest = await runContest(harbour, `Harbour Picks ${RUN}`, { Kiplimo: 1, Kipruto: 2, Abdi: 3, Tola: 4, Lemma: 5 });
 
     const afterOne = CupListResponseSchema.parse(expectDefined((await listCups({

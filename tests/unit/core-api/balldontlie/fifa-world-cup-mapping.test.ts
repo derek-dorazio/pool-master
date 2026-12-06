@@ -81,9 +81,9 @@ describe('World Cup match scores', () => {
     expect(toWorldCupGameScoreUpdates([early])[0]).toMatchObject({ homeScore: null, awayScore: null, homeShootoutScore: null, awayShootoutScore: null });
   });
 
-  it('refuses a match with both teams but no id, or a team with no id', () => {
+  it('refuses a match with both teams but no id, and leaves out one whose team has no id yet, as every score mapper does (#2620)', () => {
     expect(() => toWorldCupGameScoreUpdates([{ ...netherlandsUsa, id: undefined }])).toThrow('a match with both teams has no id');
-    expect(() => toWorldCupGameScoreUpdates([{ ...netherlandsUsa, away_team: { name: 'United States' } }])).toThrow('match 2249 has no away team id');
+    expect(toWorldCupGameScoreUpdates([{ ...netherlandsUsa, away_team: { name: 'United States' } }])).toEqual([]);
   });
 });
 

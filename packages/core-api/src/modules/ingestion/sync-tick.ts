@@ -56,6 +56,7 @@ import {
   gamePostponedWaitStart,
   OVERDUE_AFTER_MS,
   POSTPONED_NO_DATE_AFTER_MS,
+  isQuietFor,
   isQuietWarningDue,
   isSyncDue,
   playUnderwaySince,
@@ -388,8 +389,8 @@ export class SyncTick {
 
   /**
    * The Games overdue, or postponed with no new date, at `now` (#2013), from one read: each raises
-   * its finding on the tick that crosses each whole wait, so a Game long overdue counts its
-   * sightings without a raise every tick; and each Provider's other findings of each kind resolve,
+   * its finding on every tick once its wait has passed (deduplicated per Game, so a late or
+   * skipped tick only delays it a tick, #2621); and each Provider's other findings of each kind resolve,
    * since their Games no longer hold them. A Game is judged by its own league's typical length (or
    * the postponed wait) and named by its id at that league's Provider; one that Provider does not
    * map is skipped. A findings write that fails is logged and never stops the tick.
@@ -418,8 +419,8 @@ export class SyncTick {
   }
 
   /**
-   * The covered Season slots past their end with no Game (#2383), raised on the tick that crosses
-   * each whole overdue wait after the slot's end, and the Provider's others resolved. A slot is
+   * The covered Season slots past their end with no Game (#2383), raised on every tick once a whole
+   * overdue wait has passed since the slot's end (#2621), and the Provider's others resolved. A slot is
    * named by its own id. A findings write that fails is logged and never stops the tick.
    */
   private async checkSlotsWithoutGames(leagues: readonly TickLeague[], now: Date): Promise<void> {
@@ -447,8 +448,8 @@ export class SyncTick {
   /**
    * The events in play whose live scores have been quiet for their provider league's window
    * (#2094): nothing changed by a scores sync and no notification since play got under way, or
-   * since the last of either. Raised on the tick that crosses each whole window, so a long quiet
-   * stretch counts its sightings without a raise every tick. One raise per provider. A findings
+   * since the last of either. Raised on every tick once the window has passed (deduplicated per
+   * event, so a late or skipped tick only delays it a tick, #2621). One raise per provider. A findings
    * write that fails is logged and never stops the tick scheduling live scores.
    */
   private async raiseQuietLiveScores(live: readonly LiveEventView[], leaguesById: ReadonlyMap<string, TickLeague>, now: Date): Promise<void> {
@@ -458,7 +459,7 @@ export class SyncTick {
       const since = playUnderwaySince(event.games, now);
       if (league === undefined || since === null) continue;
       const lastHeardAt = latestOf(event.lastHeardAt, event.lastScoresChangedAt);
-      if (!isQuietWarningDue({ playUnderwaySince: since, lastHeardAt, quietAfterMs: league.quietAfterMs, now, tickMs: SYNC_TICK_MS })) continue;
+      if (!isQuietFor({ playUnderwaySince: since, lastHeardAt, quietAfterMs: league.quietAfterMs, now })) continue;
       const events = bySource.get(league.providerId) ?? [];
       events.push({ sportLeagueId: league.sportLeagueId, sportEventId: event.sportEventId });
       bySource.set(league.providerId, events);
@@ -509,7 +510,7 @@ function gameFindingOf(game: OverdueGameView, typicalGameMinutes: number | undef
 /**
  * The Games holding a Game finding, grouped by the Provider their league syncs from: every synced
  * league's Provider appears, even with none, so its stale findings resolve. A Game raises on the
- * tick that crosses a whole wait of its kind.
+ * tick once a whole wait of its kind has passed.
  */
 function gameFindingsByProvider(leagues: readonly TickLeague[], games: readonly OverdueGameView[], now: Date): ProviderGameFindings[] {
   const byProvider = new Map<string, ProviderGameFindings>();
@@ -531,8 +532,7 @@ function gameFindingsByProvider(leagues: readonly TickLeague[], games: readonly 
     const finding = gameFindingOf(game, league.typicalGameMinutes, now);
     if (finding === null) continue;
     provider.heldGameIds[finding.kind].push(externalId);
-    const crossesWait = isQuietWarningDue({ playUnderwaySince: finding.since, lastHeardAt: null, quietAfterMs: finding.waitMs, now, tickMs: SYNC_TICK_MS });
-    if (crossesWait) provider.raises.push({ kind: finding.kind, sportLeagueId: game.sportLeagueId, sportEventId: game.sportEventId, providerValue: externalId });
+    if (isQuietFor({ playUnderwaySince: finding.since, lastHeardAt: null, quietAfterMs: finding.waitMs, now })) provider.raises.push({ kind: finding.kind, sportLeagueId: game.sportLeagueId, sportEventId: game.sportEventId, providerValue: externalId });
   }
   return [...byProvider.values()];
 }
@@ -547,8 +547,8 @@ interface ProviderSlotsWithoutGames {
 
 /**
  * The covered slots with no Games, grouped by the Provider their league syncs from: every synced
- * league's Provider appears, even with none, so its stale findings resolve. A slot raises on the
- * tick that crosses a whole overdue wait after its end.
+ * league's Provider appears, even with none, so its stale findings resolve. A slot raises on each
+ * tick once a whole overdue wait has passed since its end.
  */
 function slotsWithoutGamesByProvider(leagues: readonly TickLeague[], slots: readonly CoveredSlotWithoutGamesView[], now: Date): ProviderSlotsWithoutGames[] {
   const byProvider = new Map<string, ProviderSlotsWithoutGames>();
@@ -561,8 +561,7 @@ function slotsWithoutGamesByProvider(leagues: readonly TickLeague[], slots: read
     const provider = league === undefined ? undefined : byProvider.get(league.providerId);
     if (provider === undefined) continue;
     provider.heldSeasonSlotIds.push(slot.seasonSlotId);
-    const crossesWait = isQuietWarningDue({ playUnderwaySince: slot.endsAt, lastHeardAt: null, quietAfterMs: OVERDUE_AFTER_MS, now, tickMs: SYNC_TICK_MS });
-    if (crossesWait) provider.raises.push(slot);
+    if (isQuietFor({ playUnderwaySince: slot.endsAt, lastHeardAt: null, quietAfterMs: OVERDUE_AFTER_MS, now })) provider.raises.push(slot);
   }
   return [...byProvider.values()];
 }

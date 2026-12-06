@@ -142,9 +142,10 @@ export class ChampionshipService {
    * The one writer of a contest's squad finishes (#2022): each squad once, from its best entry's
    * frozen place; its points are worked out on read (#2035). Settlement calls
    * it after freezing the places, with the entries it placed, and before completing the contest,
-   * so a failure leaves the contest to be settled again; a second first settle writes nothing.
-   * A contest already COMPLETED is a Re-settle (18.B): its finishes are replaced as its places now
-   * stand. A squares contest has no finishing order and writes none. Answers how many it wrote.
+   * so a failure leaves the contest to be settled again. Every write replaces the contest's
+   * finishes as its places now stand: a retry after the move to COMPLETED failed, whose places a
+   * correction between the tries may have changed, and a Re-settle (18.B) of a COMPLETED contest.
+   * A squares contest has no finishing order and writes none. Answers how many it wrote.
    */
   async recordContestFinishes(contest: Pick<Contest, 'id' | 'leagueId' | 'championshipYear' | 'status' | 'contestType'>, ranked: readonly RankedContestEntry[]): Promise<number> {
     if (contest.contestType === ContestType.SQUARES) return 0;
@@ -164,9 +165,7 @@ export class ChampionshipService {
       tiedCount: finish.tiedCount,
       rankedEntryCount: finish.rankedEntryCount,
     }));
-    const written = resettle
-      ? await this.deps.finishes.replaceContestFinishes(contest.id, finishes)
-      : await this.deps.finishes.insertContestFinishes(finishes);
+    const written = await this.deps.finishes.replaceContestFinishes(contest.id, finishes);
     this.deps.logger?.info(
       { action: 'championship.record', data: { contestId: contest.id, leagueId: contest.leagueId, championshipYear: contest.championshipYear, resettle, written } },
       resettle ? 'Rewrote a re-settled contest\'s squad finishes' : 'Wrote a settled contest\'s squad finishes',

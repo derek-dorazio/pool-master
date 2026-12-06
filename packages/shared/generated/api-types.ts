@@ -3055,7 +3055,7 @@ export interface paths {
         head?: never;
         /**
          * Update a sport league
-         * @description The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running, 409 PROVIDER_SWITCH_NOT_READY when it switches a synced league to another provider league before the newest re-map of the league onto it has finished, or while the league has an open ERROR finding (#2032). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description The current Season is never set here: the daily recompute sets it (#2003). syncProviderLeagueId turns the league's event sync on with a provider league (ADR 0011, #1997), mapping the league to it when it is not yet, or off with null: 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist, 422 PROVIDER_SPORT_MISMATCH for one of another sport, 422 PROVIDER_NOT_FOUND while it or its provider is switched off or not running, 409 PROVIDER_SWITCH_NOT_READY when it switches a synced league to another provider league before the newest re-map of the league onto it has finished, or while the league has an open ERROR finding (#2032). 422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no provider league, or turns an active league's sync off without turning the league off with it: every active league is provider-synced (#2624). autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league's autoReleaseDaysRange, or null for never (#1823). 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing profiles, as the update leaves them, start with different sources (#2160). 422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         patch: operations["updateSportLeague"];
         trace?: never;
@@ -19742,6 +19742,11 @@ export interface components {
              * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
              */
             currentSlotId: string | null;
+            /**
+             * Format: uuid
+             * @description For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer "Make week N picks" or "Edit picks" for it beside the standing.
+             */
+            openPickSlotId?: string | null;
             /** @enum {string|null} */
             sport?: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS" | null;
             /** @description The URL segment of the contest's sport, read through its events' sport league: what a link to its sport's How to Play names it by. Null or absent as `sport` is. */
@@ -20543,6 +20548,11 @@ export interface components {
                  * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
                  */
                 currentSlotId: string | null;
+                /**
+                 * Format: uuid
+                 * @description For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer "Make week N picks" or "Edit picks" for it beside the standing.
+                 */
+                openPickSlotId?: string | null;
                 /** @enum {string|null} */
                 sport?: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS" | null;
                 /** @description The URL segment of the contest's sport, read through its events' sport league: what a link to its sport's How to Play names it by. Null or absent as `sport` is. */
@@ -20722,6 +20732,11 @@ export interface components {
                  * @description The covered slot the contest's pages open on when none is named (#2014): its first covered slot that has not started, the one being picked, else its last. A slot has started by the one rule, hasSeasonSlotStarted (#2625): a synced slot once its status says so or its first game's start has passed, a test slot by its event; a slot with no start yet, or no event, has not. Null only for a contest that covers no slot.
                  */
                 currentSlotId: string | null;
+                /**
+                 * Format: uuid
+                 * @description For a live contest picked slot by slot (a pick'em or survivor), the covered slot (`contestSeasonSlotId`) taking picks now (#2641): its first covered slot whose own pick window is open, by the rule `coveredSlots[].isOpen` uses. Null for any other contest and while no slot is open. Present on the list and one-contest reads; omitted on the contest writes. Offer "Make week N picks" or "Edit picks" for it beside the standing.
+                 */
+                openPickSlotId?: string | null;
                 /** @enum {string|null} */
                 sport?: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS" | null;
                 /** @description The URL segment of the contest's sport, read through its events' sport league: what a link to its sport's How to Play names it by. Null or absent as `sport` is. */
@@ -20912,6 +20927,8 @@ export interface components {
             tied: boolean;
             /** @description The place as the leaderboard shows it, "T3" when shared. */
             displayPosition: string;
+            /** @description Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format. */
+            isOut: boolean;
         };
         /** @description The requester's own entries across a league's current contests (#1197), with each live entry's place (#1565). */
         MyContestEntriesResponse: {
@@ -20981,6 +20998,8 @@ export interface components {
                 tied: boolean;
                 /** @description The place as the leaderboard shows it, "T3" when shared. */
                 displayPosition: string;
+                /** @description Whether the entry is out of its survivor contest, as its leaderboard has it (`alive` false): an entry that is out picks no later week, so it is asked for none (#2641). False in every other format. */
+                isOut: boolean;
             }[];
         };
         /** @description Contest-entry list response. */

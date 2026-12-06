@@ -12,7 +12,8 @@
  * The request queues one job, RESETTLE_SLOT_CONTESTS, as the root admin who asked. That job queues
  * one RESETTLE_CONTEST per contest and one CLOSE_RESETTLED_SLOT_FINDINGS. Each contest job settles
  * its contest again and records `Contest.resettledAt` with CONTEST_RESULTS_CORRECTED's jobs (the
- * boards' rebuild and the commissioners' "Results corrected" email, sent once per contest job). The
+ * boards' rebuild and the commissioners' "Results corrected" email, sent once per contest job),
+ * those only when the settlement froze or rewrote something for the contest. The
  * close job looks every 10 minutes until every contest has been re-settled since the request, then
  * resolves the slot's findings last seen before it; past a day it gives up and leaves them open,
  * so a Re-settle whose contest job failed for good is seen and can be asked for again. The jobs'
@@ -155,6 +156,18 @@ export class SlotResettleService {
       return { changedCount: 0 };
     }
     const settled = await this.deps.settlement.resettleContest(payload.contestId, { seasonSlotId: payload.seasonSlotId, settleAt: this.now() });
+    const changedCount = settled.slotsSettled + settled.standingsUpserted;
+    // A contest that froze nothing for the slot (one still waiting on later slots, or a squares
+    // board whose Game is no longer decided) has no corrected result: it is still recorded
+    // re-settled, so the close job completes, but its commissioners get no "Results corrected".
+    if (changedCount === 0) {
+      await this.deps.resettles.markResettled(payload.contestId, this.now(), []);
+      this.deps.logger?.info(
+        { action: 'events.slotResettle.contestUnchanged', data: { contestId: payload.contestId, seasonSlotId: payload.seasonSlotId } },
+        'Re-settled a contest that had nothing settled for the slot: no results corrected',
+      );
+      return { changedCount };
+    }
     const followUps = await this.deps.domainEvents.collect({
       type: DomainEventType.CONTEST_RESULTS_CORRECTED,
       contestId: payload.contestId,
@@ -163,7 +176,7 @@ export class SlotResettleService {
     });
     await this.deps.resettles.markResettled(payload.contestId, this.now(), followUps.jobs);
     followUps.queued();
-    return { changedCount: settled.slotsSettled + settled.standingsUpserted };
+    return { changedCount };
   }
 
   /**

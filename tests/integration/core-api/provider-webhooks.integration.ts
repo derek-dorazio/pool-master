@@ -207,7 +207,7 @@ describe('BALLDONTLIE webhook receiver', () => {
     ]);
   });
 
-  it('syncs an event still SCHEDULED past its start when its game starts, six minutes out once the lifecycle sweep has moved it, and records the notification on its Game', async () => {
+  it('syncs an event still SCHEDULED past its start when its game starts, a minute out like one in progress since its first score starts it, and records the notification on its Game', async () => {
     const started = new Date(Date.now() - 2 * 60_000);
     const week = await linkedEvent({
       sport: Sport.FOOTBALL,
@@ -228,8 +228,8 @@ describe('BALLDONTLIE webhook receiver', () => {
     const syncs = await queuedSyncs();
     expect(syncs.map((sync) => sync.dedupeKey)).toEqual([syncKey(week.id)]);
     const delayMs = (syncs[0]?.runAt.getTime() ?? 0) - (syncs[0]?.createdAt.getTime() ?? 0);
-    expect(delayMs).toBeGreaterThanOrEqual(355_000);
-    expect(delayMs).toBeLessThanOrEqual(365_000);
+    expect(delayMs).toBeGreaterThanOrEqual(55_000);
+    expect(delayMs).toBeLessThanOrEqual(65_000);
     const games = await getPrisma().sportEventRoundMatchGame.findMany({ select: { lastProviderNotificationAt: true } });
     expect(games).toHaveLength(1);
     expect(games[0]?.lastProviderNotificationAt?.getTime()).toBeGreaterThanOrEqual(before - 1000);

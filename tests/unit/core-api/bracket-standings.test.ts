@@ -46,6 +46,7 @@ import { TEST_SCORING, knockoutScoring } from '../../support/scoring-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
 import { fakeLogger } from '../../support/fake-logger';
 import { entrySlotOfEventInFixture } from '../../support/contest-rows';
+import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 
 const T0 = new Date('2027-03-01T00:00:00.000Z');
 /** The bracket tips off at noon on 18 March; the test's clock is set either side of it. */
@@ -367,13 +368,12 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     expect(context.world.standings.size).toBe(0);
   });
 
-  it('skips a bracket whose scoring is not knockout round points, writing nothing and leaving it ACTIVE', async () => {
+  it('fails the settlement for good of a bracket whose scoring is not knockout round points, writing nothing and leaving it ACTIVE', async () => {
     const context = setup({ scoring: TEST_SCORING });
     context.completeEvent();
 
-    const summary = await context.settle();
+    await expect(context.settle()).rejects.toBeInstanceOf(PermanentBackgroundJobError);
 
-    expect(summary).toMatchObject({ slotsSettled: 0, standingsUpserted: 0, completed: false });
     expect([context.world.standings.size, context.world.slotStandings.size]).toEqual([0, 0]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
   });

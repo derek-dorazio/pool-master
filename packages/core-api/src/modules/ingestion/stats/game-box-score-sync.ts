@@ -26,7 +26,7 @@ export interface GameBoxScoreSyncOptions {
   providers: { all(): readonly ProviderSettings[] };
   boxScoreSource: Pick<ProviderSeasonScheduleReader, 'listBoxScores'>;
   stats: GamePlayerStatRepository;
-  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveOfSource' | 'resolveMovedSubjectsOfSource'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'raiseOfSource' | 'raiseUnmappedParticipants' | 'resolveOfSource' | 'resolveMovedSubjectsOfSource' | 'resolveOfEventValuesOfSource'>;
   domainEvents: GamePlayerStatWriterOptions['domainEvents'];
 }
 

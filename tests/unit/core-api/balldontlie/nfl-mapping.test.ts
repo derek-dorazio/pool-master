@@ -128,10 +128,13 @@ describe('NFL game scores', () => {
     expect(toGameScoreUpdates([{ ...weekFinal, home_team_score: undefined, visitor_team_score: undefined }])[0]).toMatchObject({ homeScore: null, awayScore: null });
   });
 
-  it('refuses a game with no id, or a side with no team id', () => {
+  it('refuses a game with no id', () => {
     expect(() => toGameScoreUpdates([{ ...weekFinal, id: undefined }])).toThrow('has no id');
-    expect(() => toGameScoreUpdates([{ ...weekFinal, home_team: { full_name: 'Detroit Lions' } }])).toThrow('has no home_team.id');
-    expect(() => toGameScoreUpdates([{ ...weekFinal, visitor_team: undefined }])).toThrow('has no visitor_team');
+  });
+
+  it('leaves out a game whose two teams are not both stated yet, scoring the rest of the batch, as the schedule leaves it out (#2620)', () => {
+    expect(toGameScoreUpdates([{ ...weekFinal, home_team: { full_name: 'Detroit Lions' } }, weekLive]).map((update) => update.providerGameId)).toEqual([String(weekLive.id)]);
+    expect(toGameScoreUpdates([{ ...weekFinal, visitor_team: undefined }])).toEqual([]);
   });
 });
 
