@@ -8,7 +8,6 @@ import { useForm } from 'react-hook-form';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { z } from 'zod';
 import {
-  updateContest,
   updateContestConfiguration,
   type ContestDto,
   type ContestManagementDetailDto,
@@ -152,22 +151,13 @@ function EditContestForm({
       if (parsed.error !== null) {
         throw new Error(parsed.error);
       }
-      // The rules go first: they are what the server validates, so a refusal lands before
-      // anything is written. The rename after it can only be refused for a contest that is no
-      // longer a draft, which the rules write has just checked.
+      // One write (#2626): the rules and the name land together or not at all.
       const configurationResponse = await updateContestConfiguration({
         path: { id: leagueId, contestId: contest.id },
-        body: parsed.configuration,
+        body: { ...parsed.configuration, name: submitted.contestName.trim() },
       });
       if (!configurationResponse.data?.contest) {
         throwApiError(configurationResponse.error, 'Contest update response is missing data.');
-      }
-      const nameResponse = await updateContest({
-        path: { contestId: contest.id },
-        body: { name: submitted.contestName.trim() },
-      });
-      if (nameResponse.error) {
-        throwApiError(nameResponse.error);
       }
     },
     onSuccess: () => {

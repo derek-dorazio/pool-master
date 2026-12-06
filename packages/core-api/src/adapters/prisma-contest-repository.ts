@@ -23,6 +23,8 @@ import { neverOpeningDraft } from './never-opening-draft';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow, lockContestRowsAtOnce } from './contest-row-lock';
 import { deleteContestConfigurations } from './contest-configuration-delete';
+import { rulesConfigurationCreate } from './contest-rules-rows';
+import { scoringConfigurationCreate } from './contest-scoring-rows';
 import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { SPORT_LEAGUE_SPORT_SELECT, type SportLeagueSportRow } from './sport-of';
 
@@ -224,7 +226,8 @@ export class PrismaContestRepository implements ContestRepository {
   }
 
   async create(contest: ContestCreate, limits: ContestYearLimits): Promise<ContestCreateResult> {
-    return this.prisma.$transaction(async (tx) => {
+    const { configuration } = contest;
+    return forgettingReads(ReadMemoKey.contestConfiguration, () => this.prisma.$transaction(async (tx) => {
       const full = await yearWithoutRoom(tx, contest.leagueId, contest.championshipYear, limits);
       if (full) return full;
       const row = await tx.contest.create({
@@ -240,11 +243,22 @@ export class PrismaContestRepository implements ContestRepository {
           ...(contest.squaresGameId !== undefined && {
             squaresGame: { create: { sportEventRoundMatchGameId: contest.squaresGameId } },
           }),
+          // Its configuration is written with it, all or none: a contest never exists without one.
+          configuration: {
+            create: {
+              template: { connect: { id: configuration.templateId } },
+              rulesConfiguration: { create: rulesConfigurationCreate(configuration.rules) },
+              minimumEntries: configuration.minimumEntries,
+              maxEntriesPerSquad: configuration.maxEntriesPerSquad,
+              totalPrizePoolAmount: configuration.totalPrizePoolAmount,
+              scoringConfiguration: { create: scoringConfigurationCreate(configuration.scoring, configuration.tiebreaker) },
+            },
+          },
         },
         include: CONTEST_INCLUDE,
       });
-      return { status: 'created', contest: mapToContest(row) };
-    });
+      return { status: 'created' as const, contest: mapToContest(row) };
+    }));
   }
 
   async findBySportEvent(

@@ -1,4 +1,4 @@
-import { ContestRulesWithEntryLimitSchema, ContestType, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
+import { ContestRulesRequestSchema, ContestRulesWithEntryLimitSchema, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
 
 describe('canFillBudgetRoster', () => {
   it('fits when the cheapest golfers for every place cost exactly the cap', () => {
@@ -45,12 +45,12 @@ describe('survivorLivesOf', () => {
 
 describe('the retired bracket start round and tiers used', () => {
   it('drops a starting round sent with bracket rules, so every bracket is picked from the first round to the final', () => {
-    expect(ContestRulesWithEntryLimitSchema.parse({ contestType: ContestType.BRACKET, startsAtRound: 3 })).toEqual({ contestType: ContestType.BRACKET });
+    expect(ContestRulesWithEntryLimitSchema.parse({ contestType: ContestType.BRACKET, startsAtRound: 3, maxEntriesPerSquad: null })).toEqual({ contestType: ContestType.BRACKET, maxEntriesPerSquad: null });
   });
 
   it('drops the tiers used sent with tiered rules, so a tiered entry picks from every tier of the event', () => {
-    expect(ContestRulesWithEntryLimitSchema.parse({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, tiersUsed: 4 }))
-      .toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 });
+    expect(ContestRulesWithEntryLimitSchema.parse({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, tiersUsed: 4, maxEntriesPerSquad: null }))
+      .toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null });
   });
 });
 
@@ -71,5 +71,38 @@ describe('ranked pick\'em top N limits', () => {
 
   it('stores a pick\'em with no top N as null, so an old contest reads every game', () => {
     expect(storedContestRules({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP })).toMatchObject({ rankedTopN: null });
+  });
+});
+
+describe('contestRulesProblem (#2626)', () => {
+  it('finds a squares contest that allows anything but one entry per team, unlimited included', () => {
+    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, 2)).toEqual({ kind: 'SQUARES_MORE_THAN_ONE_ENTRY_PER_TEAM' });
+    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, null)).toEqual({ kind: 'SQUARES_MORE_THAN_ONE_ENTRY_PER_TEAM' });
+    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, 1)).toBeNull();
+  });
+
+  it('finds a draw that counts more scores than it deals each entry, and passes one that counts them all', () => {
+    expect(contestRulesProblem({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 3 }, null))
+      .toEqual({ kind: 'DRAW_COUNTS_MORE_THAN_IT_DEALS', countedScores: 3, picksPerEntry: 1 });
+    expect(contestRulesProblem({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 3 }, null)).toBeNull();
+  });
+
+  it('finds a budget contest that counts more scores than its roster holds, and passes one that counts them all', () => {
+    expect(contestRulesProblem({ contestType: ContestType.BUDGET_PICK, rosterSize: 4, countedScores: 5 }, 2))
+      .toEqual({ kind: 'BUDGET_COUNTS_MORE_THAN_ITS_ROSTER', countedScores: 5, rosterSize: 4 });
+    expect(contestRulesProblem({ contestType: ContestType.BUDGET_PICK, rosterSize: 4, countedScores: 4 }, 2)).toBeNull();
+  });
+});
+
+describe('the entries-per-team limit a rules request sends (#2626)', () => {
+  it('refuses a request that leaves the limit out, so an edit to unlimited can never read as no change', () => {
+    expect(ContestRulesRequestSchema.safeParse({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 }).success).toBe(false);
+  });
+
+  it('takes null as unlimited and a whole number of at least 1 as the limit', () => {
+    expect(ContestRulesRequestSchema.parse({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null }))
+      .toMatchObject({ maxEntriesPerSquad: null });
+    expect(ContestRulesRequestSchema.parse({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 3 }))
+      .toMatchObject({ maxEntriesPerSquad: 3 });
   });
 });

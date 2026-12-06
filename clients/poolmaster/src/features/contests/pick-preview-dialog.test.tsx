@@ -111,7 +111,7 @@ function renderAction(overrides: Partial<ActionProps> = {}) {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter>
         <PickPreviewAction
-          configuration={{ contestType: 'TIERED', picksPerTier: 1, countedScores: 2 }}
+          configuration={{ maxEntriesPerSquad: null, contestType: 'TIERED', picksPerTier: 1, countedScores: 2 }}
           contestName="Masters Pool"
           event={golfEvent}
           leagueId="league-1"
@@ -189,7 +189,7 @@ describe('Preview contest entry', () => {
     previewGamePicksMock.mockImplementation(({ body }: { body: { picks: unknown[] } }) =>
       Promise.resolve({ data: gamesPreview({}, body.picks.length ? bills : null) }));
     renderAction({
-      configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
+      configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
       scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } },
       contestName: 'Week 12 Pick\'em',
       event: nflEvent,
@@ -219,7 +219,7 @@ describe('Preview contest entry', () => {
   it('takes a pick\'em preview\'s tiebreaker as typed, with no Save button and nothing reading "saved"', async () => {
     previewGamePicksMock.mockResolvedValue({ data: gamesPreview() });
     renderAction({
-      configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
+      configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP' },
       event: nflEvent,
       participant: team,
       contestType: 'PICK_EM',
@@ -241,7 +241,7 @@ describe('Preview contest entry', () => {
     getSportLeagueMock.mockResolvedValue({ data: { sportLeague: { id: 'sl-nfl', name: 'NFL' } } });
     previewGamePicksMock.mockResolvedValue({ data: gamesPreview({ contestType: 'BRACKET', mode: null, againstTheSpread: false }) });
     renderAction({
-      configuration: { contestType: 'BRACKET' },
+      configuration: { maxEntriesPerSquad: null, contestType: 'BRACKET' },
       contestName: 'Playoff Bracket',
       event: nflEvent,
       participant: team,
@@ -265,7 +265,7 @@ describe('Preview contest entry', () => {
   });
 
   it('keeps the button off for a random draw, which has no picks page', () => {
-    renderAction({ configuration: { contestType: 'RANDOM_DRAW', picksPerEntry: 4, countedScores: 4 }, contestType: 'RANDOM_DRAW' });
+    renderAction({ configuration: { maxEntriesPerSquad: null, contestType: 'RANDOM_DRAW', picksPerEntry: 4, countedScores: 4 }, contestType: 'RANDOM_DRAW' });
 
     expect(screen.getByRole('button', { name: 'Preview contest entry' })).toBeDisabled();
   });
