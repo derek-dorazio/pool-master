@@ -1,4 +1,4 @@
-import { ContestRulesRequestSchema, ContestRulesWithEntryLimitSchema, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
+import { ContestRulesRequestSchema, fixedEntryLimitOf, ContestRulesWithEntryLimitSchema, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
 
 describe('canFillBudgetRoster', () => {
   it('fits when the cheapest golfers for every place cost exactly the cap', () => {
@@ -75,9 +75,9 @@ describe('ranked pick\'em top N limits', () => {
 });
 
 describe('contestRulesProblem (#2626)', () => {
-  it('finds a squares contest that allows anything but one entry per team, unlimited included', () => {
-    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, 2)).toEqual({ kind: 'SQUARES_MORE_THAN_ONE_ENTRY_PER_TEAM' });
-    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, null)).toEqual({ kind: 'SQUARES_MORE_THAN_ONE_ENTRY_PER_TEAM' });
+  it('finds an entry limit other than the one the contest type fixes, unlimited included, and passes the fixed one', () => {
+    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, 2)).toEqual({ kind: 'ENTRY_LIMIT_NOT_FIXED', fixedEntryLimit: 1 });
+    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, null)).toEqual({ kind: 'ENTRY_LIMIT_NOT_FIXED', fixedEntryLimit: 1 });
     expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, 1)).toBeNull();
   });
 
@@ -105,4 +105,14 @@ describe('the entries-per-team limit a rules request sends (#2626)', () => {
     expect(ContestRulesRequestSchema.parse({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 3 }))
       .toMatchObject({ maxEntriesPerSquad: 3 });
   });
+});
+
+describe('fixedEntryLimitOf (#2629)', () => {
+  it('fixes one entry per team for squares, whose box limit is the team\'s, and leaves every other contest type to the commissioner', () => {
+    expect(fixedEntryLimitOf(ContestType.SQUARES)).toBe(1);
+    for (const contestType of [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.CLUTCH_CARD, ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR]) {
+      expect(fixedEntryLimitOf(contestType)).toBeNull();
+    }
+  });
+
 });

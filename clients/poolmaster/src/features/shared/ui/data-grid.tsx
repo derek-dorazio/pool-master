@@ -214,6 +214,13 @@ declare module "@tanstack/react-table" {
      */
     pinned?: "start";
     /**
+     * Which screens show the column, header and cells (#2699): `wide` leaves it out on a phone,
+     * where its facts are shown another way (under the first column's name); `phone` shows it
+     * only on a phone, such as a total moved up beside the name so it never scrolls away.
+     * Every screen when absent.
+     */
+    screen?: "wide" | "phone";
+    /**
      * What the column holds and why, in one or two plain sentences of product copy: a small (i)
      * after the column's name shows it. Explanations live only here, never as text on the page.
      */
@@ -242,8 +249,18 @@ const PINNED_START_CELL = "sticky left-0 z-[1]";
 const PINNED_BODY_SURFACE =
   "bg-card group-hover:[background-image:linear-gradient(var(--table-row-hover-surface),var(--table-row-hover-surface))]";
 
-/** The row actions' column: pinned to the right edge, over the cells scrolling under it. */
-const PINNED_END_CELL = "sticky right-0 z-[1] text-right";
+/**
+ * The row actions' column: pinned to the right edge, over the cells scrolling under it. Its left
+ * edge shows where they pass under it, so a wide grid's last column reads as scrolled, not cut
+ * off (#2699).
+ */
+const PINNED_END_CELL = "sticky right-0 z-[1] border-l border-border/60 text-right";
+/** The classes that leave a column off the screens its `screen` excludes. */
+const SCREEN_CELL = { wide: "max-sm:hidden", phone: "sm:hidden" } as const;
+
+function screenCellClass(screen: "wide" | "phone" | undefined): string | undefined {
+  return screen === undefined ? undefined : SCREEN_CELL[screen];
+}
 /** The header's tint laid over the card, so the pinned header cell is solid in both themes. */
 const PINNED_PLAIN_HEADER_SURFACE =
   "bg-card [background-image:linear-gradient(var(--table-header-surface),var(--table-header-surface))]";
@@ -586,6 +603,7 @@ function DataGridBody<TData>({
                           "group/header px-4 py-3 font-medium",
                           column.columnDef.meta?.type?.kind === "number" && "text-right",
                           column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, pinnedHeaderSurface],
+                          screenCellClass(column.columnDef.meta?.screen),
                         )}
                         key={header.id}
                       >
@@ -657,6 +675,7 @@ function DataGridBody<TData>({
                               "px-4 py-4",
                               columnTypeClassName(cell.column.columnDef.meta?.type),
                               cell.column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, PINNED_BODY_SURFACE],
+                              screenCellClass(cell.column.columnDef.meta?.screen),
                             )}
                             key={cell.id}
                           >
@@ -722,6 +741,7 @@ function DataGridBody<TData>({
                               className={cn(
                                 "px-4 py-2",
                                 column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, "bg-card"],
+                                screenCellClass(column.columnDef.meta?.screen),
                               )}
                               colSpan={colSpan}
                               key={column.id}

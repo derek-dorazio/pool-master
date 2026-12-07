@@ -20,6 +20,7 @@ export function offerFixture(templateKey: string, overrides: Partial<EventPageOf
       active: true,
       configuration: { contestType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 },
       rulesLimits: RULES_LIMITS,
+      fixedEntryLimit: 1,
       scoring: { scoringDefinition: 'SQUARES_PERIOD_WIN' },
       scoringBounds: SCORING_BOUNDS,
       tiebreaker: null,
