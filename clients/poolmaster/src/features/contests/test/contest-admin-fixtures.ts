@@ -244,6 +244,7 @@ export function buildManagedContest(
     salaryCap: null,
     openBlockedBy: null,
     canChangeCoverage: true,
+    canChangeBoxLimit: false,
     templateId: 'template-1',
     picksByTier: ([ContestType.TIERED, ContestType.CLUTCH_CARD] as ContestType[]).includes((overrides.configuration ?? { contestType: ContestType.TIERED }).contestType),
     ...overrides,

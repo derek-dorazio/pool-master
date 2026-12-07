@@ -39872,6 +39872,10 @@
             "type": "boolean",
             "description": "Whether \"Change event\" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies."
           },
+          "canChangeBoxLimit": {
+            "type": "boolean",
+            "description": "Whether the box limit alone may change now (#711, #2695): true for an Open squares contest whose digits are not drawn. updateContestConfiguration then takes the rules with a new maxSquaresPerEntry and refuses any other change. False in Set up, where every setting changes, and once drawn."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -39941,6 +39945,7 @@
           "salaryCap",
           "openBlockedBy",
           "canChangeCoverage",
+          "canChangeBoxLimit",
           "createdAt",
           "updatedAt",
           "tiebreaker"
@@ -42077,6 +42082,10 @@
                 "type": "boolean",
                 "description": "Whether \"Change event\" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies."
               },
+              "canChangeBoxLimit": {
+                "type": "boolean",
+                "description": "Whether the box limit alone may change now (#711, #2695): true for an Open squares contest whose digits are not drawn. updateContestConfiguration then takes the rules with a new maxSquaresPerEntry and refuses any other change. False in Set up, where every setting changes, and once drawn."
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -42146,6 +42155,7 @@
               "salaryCap",
               "openBlockedBy",
               "canChangeCoverage",
+              "canChangeBoxLimit",
               "createdAt",
               "updatedAt",
               "tiebreaker"

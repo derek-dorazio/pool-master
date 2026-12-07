@@ -956,6 +956,11 @@ describe('ContestManagementService', () => {
       await expect(buildService({ contestType: ContestType.SQUARES }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeCoverage: false });
     });
 
+    it('offers no box limit change on a contest in Set up, where Edit contest changes every setting, nor on a contest that is not squares', async () => {
+      await expect(buildService({ contestType: ContestType.SQUARES }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeBoxLimit: false });
+      await expect(buildService({ status: ContestStatus.OPEN }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeBoxLimit: false });
+    });
+
     it('tells the manage page a draft opens now, with openBlockedBy null, when Open would succeed (#2015)', async () => {
       const { service } = buildService();
 
@@ -3381,6 +3386,14 @@ describe('ContestManagementService squares rules (#711)', () => {
       });
       return built;
     }
+
+    it('tells the manage page the box limit can change until the draw, by the rule the configuration update applies, and not once the digits are drawn', async () => {
+      const { contestCoreRepo, service } = await openSquares();
+      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeBoxLimit: true });
+
+      (contestCoreRepo.findById as jest.Mock).mockResolvedValue({ ...(await contestCoreRepo.findById('contest-1')), drawnAt: new Date('2026-12-01T00:00:00Z') });
+      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeBoxLimit: false });
+    });
 
     it('takes a box limit change sent with the fixed entry limit, as the web sends it, and refuses one sent unlimited with 422 CONTEST_ENTRY_LIMIT_FIXED (#2629)', async () => {
       const { contestConfigurationRepo, service } = await openSquares();

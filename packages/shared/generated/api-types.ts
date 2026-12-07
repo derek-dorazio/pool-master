@@ -17640,6 +17640,8 @@ export interface components {
             openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | "PICKS_NOT_TIERED" | null;
             /** @description Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies. */
             canChangeCoverage: boolean;
+            /** @description Whether the box limit alone may change now (#711, #2695): true for an Open squares contest whose digits are not drawn. updateContestConfiguration then takes the rules with a new maxSquaresPerEntry and refuses any other change. False in Set up, where every setting changes, and once drawn. */
+            canChangeBoxLimit: boolean;
             /**
              * Format: date-time
              * @description When the contest was created.
@@ -18279,6 +18281,8 @@ export interface components {
                 openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | "PICKS_NOT_TIERED" | null;
                 /** @description Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies. */
                 canChangeCoverage: boolean;
+                /** @description Whether the box limit alone may change now (#711, #2695): true for an Open squares contest whose digits are not drawn. updateContestConfiguration then takes the rules with a new maxSquaresPerEntry and refuses any other change. False in Set up, where every setting changes, and once drawn. */
+                canChangeBoxLimit: boolean;
                 /**
                  * Format: date-time
                  * @description When the contest was created.
