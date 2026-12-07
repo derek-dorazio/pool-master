@@ -100,7 +100,7 @@ export function CustomerLeagueDialog({ league, onClose }: { league: CustomerLeag
         {
           id: 'preview',
           label: 'Preview',
-          value: league.previewEndsAt === null ? 'None' : <>Ends <DateDisplay timeStyle={null} value={league.previewEndsAt} /></>,
+          value: league.giftEndsAt === null ? 'None' : <>Ends <DateDisplay timeStyle={null} value={league.giftEndsAt} /></>,
           testId: `${testId}-preview`,
         },
       ]}

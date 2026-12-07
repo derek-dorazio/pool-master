@@ -77,9 +77,8 @@ describe('user handlers: the actor and the subject', () => {
   ])('answers %s with its own status and code', async (_label, error, status, code) => {
     const handlers = handlersOver(userService({ readUser: () => Promise.reject(error) }));
 
-    const reply = await callHandler(handlers.readUser, stubRequest({ params: { userId: 'me' }, authUser: me }));
-
-    expect(reply).toMatchObject({ statusCode: status, body: { error: { code } } });
+    await expect(callHandler(handlers.readUser, stubRequest({ params: { userId: 'me' }, authUser: me })))
+      .rejects.toMatchObject({ statusCode: status, code });
   });
 
   it('passes an unexpected failure on to the global error handler', async () => {
