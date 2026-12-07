@@ -4202,9 +4202,6 @@ export const enUS = {
       readyInDays: 'in {{days}} days',
       readyTiers_one: '{{count}} tier',
       readyTiers_other: '{{count}} tiers',
-      readyEventReleased: 'Event released',
-      readyEventNotReleased: 'Event not released yet',
-      readyNoField: 'No {{participants}} loaded yet',
       readyFieldInTiers: '{{field}} in {{tiers}}',
       readyEntriesClose: 'Entries close {{when}}',
       // A contest's rules fields: their errors.
