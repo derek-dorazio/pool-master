@@ -27,7 +27,7 @@ import type {
   Squad,
   SquadMembership,
   SquadOwnerInvitation,
-  User, ParticipantStatus, TimeFormat, ColorScheme, UserStatus, PredictionVoidReason, ContestType
+  User, EventEmailDelivery, ParticipantStatus, TimeFormat, ColorScheme, UserStatus, PredictionVoidReason, ContestType
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -164,6 +164,8 @@ export interface LeagueSetupFacts {
   hasJoinLink: boolean;
   /** Whether the league has any contest, a Set up draft included. */
   hasContest: boolean;
+  /** The league's favorite sport leagues (#2709). */
+  favoriteCount: number;
   settingsReviewedAt: Date | null;
   dismissedAt: Date | null;
 }
@@ -176,6 +178,19 @@ export interface LeagueSetupGuideRepository {
   markSettingsReviewed(leagueId: string, at: Date): Promise<void>;
   /** Records that a commissioner dismissed the guide; a guide already dismissed keeps its first time. */
   markDismissed(leagueId: string, at: Date): Promise<void>;
+}
+
+/**
+ * A league's favorite sport leagues (#2709): never a restriction, only an order and the event
+ * emails' targets. A league with none favors nothing and hears about every sport league.
+ */
+export interface LeagueFavoriteSportLeagueRepository {
+  /** The league's favorites, in the platform's sport league order (its sport's place, then name). */
+  findByLeague(leagueId: string): Promise<{ sportLeagueId: string; sport: Sport }[]>;
+  /** Each league's favorite sport league ids, in one read; a league with none is left out. */
+  findByLeagues(leagueIds: readonly string[]): Promise<Map<string, Set<string>>>;
+  /** Replaces the league's favorites whole and sets how its commissioners hear about events, in one transaction. */
+  saveEventEmailSettings(leagueId: string, settings: { favoriteSportLeagueIds: readonly string[]; eventEmailDelivery: EventEmailDelivery }): Promise<void>;
 }
 
 export interface LeagueRepository {
@@ -206,10 +221,10 @@ export interface LeagueRepository {
   findByUser(userId: string, filters?: LeagueSearchFilters): Promise<League[]>;
 
   /**
-   * The points table starts STANDARD, the plan PREMIUM renewing six months from now, no sport
-   * league muted and event emails per event, from the database defaults.
+   * The points table starts STANDARD, the plan PREMIUM renewing six months from now and event
+   * emails per event, from the database defaults.
    */
-  create(league: Omit<League, 'id' | 'createdAt' | 'updatedAt' | 'platformPointsProfileId' | 'platformChampionshipProfileId' | 'hallOfLameVisible' | 'plan' | 'planRenewsAt' | 'mutedSportLeagueIds' | 'eventEmailDelivery'>): Promise<League>;
+  create(league: Omit<League, 'id' | 'createdAt' | 'updatedAt' | 'platformPointsProfileId' | 'platformChampionshipProfileId' | 'hallOfLameVisible' | 'plan' | 'planRenewsAt' | 'eventEmailDelivery'>): Promise<League>;
   update(id: string, updates: LeagueUpdates): Promise<League>;
 
   /**

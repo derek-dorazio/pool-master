@@ -7976,14 +7976,14 @@
       "UpdateLeagueEventEmailSettingsRequest": {
         "type": "object",
         "properties": {
-          "mutedSportLeagueIds": {
+          "favoriteSportLeagueIds": {
             "maxItems": 200,
             "type": "array",
             "items": {
               "type": "string",
               "format": "uuid"
             },
-            "description": "The sport leagues whose upcoming events the league's commissioners are not emailed about; [] for every sport league. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league."
+            "description": "The league's favorite sport leagues (#2709), replaced whole: its commissioners are emailed about favorites only, and [] (no favorites) hears about every sport league. Favorites never restrict what the league can do. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league."
           },
           "eventEmailDelivery": {
             "type": "string",
@@ -7995,11 +7995,51 @@
           }
         },
         "required": [
-          "mutedSportLeagueIds",
+          "favoriteSportLeagueIds",
           "eventEmailDelivery"
         ],
         "additionalProperties": false,
-        "description": "Commissioner request payload for how the league's commissioners hear about upcoming events (#851): which sport leagues, and one email per event or a weekly digest, replaced together."
+        "description": "Commissioner request payload for the league's favorite sports and how its commissioners hear about upcoming events (#851, #2709): which sport leagues, and one email per event or a weekly digest, replaced together."
+      },
+      "LeagueFavoriteSportLeaguesResponse": {
+        "type": "object",
+        "properties": {
+          "favoriteSportLeagueIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The league's favorite sport leagues (#2709), in the platform's sport league order (its sport's place, then name). Empty: no favorites, and the commissioners hear about every sport league."
+          },
+          "preferredSport": {
+            "description": "The sport of the league's first favorite: Create contest opens on it while it is on offer. Null with no favorites.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "GOLF",
+              "HORSE_RACING",
+              "AUTO_RACING",
+              "CYCLING",
+              "RUNNING",
+              "BASKETBALL",
+              "FOOTBALL",
+              "HOCKEY",
+              "BASEBALL",
+              "SOCCER",
+              "TENNIS",
+              null
+            ]
+          }
+        },
+        "required": [
+          "favoriteSportLeagueIds",
+          "preferredSport"
+        ],
+        "additionalProperties": false,
+        "description": "A league's favorite sport leagues (#2709). Favorites never restrict anything."
       },
       "SendLeagueInvitationsRequest": {
         "type": "object",
@@ -8357,14 +8397,6 @@
             ],
             "format": "date-time"
           },
-          "mutedSportLeagueIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Sport leagues whose upcoming events the league's commissioners are not emailed about (\"Coming up soon\", \"Ready for contests\"). Empty, the default: every sport league."
-          },
           "eventEmailDelivery": {
             "type": "string",
             "enum": [
@@ -8389,7 +8421,6 @@
           "planEntitlements",
           "planRenewsAt",
           "giftEndsAt",
-          "mutedSportLeagueIds",
           "eventEmailDelivery"
         ],
         "additionalProperties": false,
@@ -8898,14 +8929,6 @@
                 ],
                 "format": "date-time"
               },
-              "mutedSportLeagueIds": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "description": "Sport leagues whose upcoming events the league's commissioners are not emailed about (\"Coming up soon\", \"Ready for contests\"). Empty, the default: every sport league."
-              },
               "eventEmailDelivery": {
                 "type": "string",
                 "enum": [
@@ -8930,7 +8953,6 @@
               "planEntitlements",
               "planRenewsAt",
               "giftEndsAt",
-              "mutedSportLeagueIds",
               "eventEmailDelivery"
             ],
             "additionalProperties": false,
@@ -9126,14 +9148,6 @@
                 ],
                 "format": "date-time"
               },
-              "mutedSportLeagueIds": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "description": "Sport leagues whose upcoming events the league's commissioners are not emailed about (\"Coming up soon\", \"Ready for contests\"). Empty, the default: every sport league."
-              },
               "eventEmailDelivery": {
                 "type": "string",
                 "enum": [
@@ -9158,7 +9172,6 @@
               "planEntitlements",
               "planRenewsAt",
               "giftEndsAt",
-              "mutedSportLeagueIds",
               "eventEmailDelivery"
             ],
             "additionalProperties": false,
@@ -9535,14 +9548,6 @@
                   ],
                   "format": "date-time"
                 },
-                "mutedSportLeagueIds": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "description": "Sport leagues whose upcoming events the league's commissioners are not emailed about (\"Coming up soon\", \"Ready for contests\"). Empty, the default: every sport league."
-                },
                 "eventEmailDelivery": {
                   "type": "string",
                   "enum": [
@@ -9567,7 +9572,6 @@
                 "planEntitlements",
                 "planRenewsAt",
                 "giftEndsAt",
-                "mutedSportLeagueIds",
                 "eventEmailDelivery"
               ],
               "additionalProperties": false,
@@ -10030,6 +10034,7 @@
             "type": "string",
             "enum": [
               "INVITE_MEMBERS",
+              "CHOOSE_FAVORITES",
               "REVIEW_SETTINGS",
               "CREATE_CONTEST"
             ],
@@ -10049,6 +10054,7 @@
               "MEMBERS_JOINED",
               "EMAILS_INVITED",
               "JOIN_LINK_READY",
+              "FAVORITES_CHOSEN",
               "SETTINGS_CONFIRMED",
               "CONTEST_SET_UP",
               null
@@ -10089,6 +10095,7 @@
                   "type": "string",
                   "enum": [
                     "INVITE_MEMBERS",
+                    "CHOOSE_FAVORITES",
                     "REVIEW_SETTINGS",
                     "CREATE_CONTEST"
                   ],
@@ -10108,6 +10115,7 @@
                     "MEMBERS_JOINED",
                     "EMAILS_INVITED",
                     "JOIN_LINK_READY",
+                    "FAVORITES_CHOSEN",
                     "SETTINGS_CONFIRMED",
                     "CONTEST_SET_UP",
                     null
@@ -10161,6 +10169,7 @@
                       "type": "string",
                       "enum": [
                         "INVITE_MEMBERS",
+                        "CHOOSE_FAVORITES",
                         "REVIEW_SETTINGS",
                         "CREATE_CONTEST"
                       ],
@@ -10180,6 +10189,7 @@
                         "MEMBERS_JOINED",
                         "EMAILS_INVITED",
                         "JOIN_LINK_READY",
+                        "FAVORITES_CHOSEN",
                         "SETTINGS_CONFIRMED",
                         "CONTEST_SET_UP",
                         null
@@ -38859,6 +38869,45 @@
         "additionalProperties": false,
         "description": "What a commissioner can make a contest of (#2020)."
       },
+      "GetContestOfferingAtSlotQuery": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The template (ContestConfigTemplateDto.id), as an event page offer names it."
+          },
+          "seasonSlotId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Season slot the offer is on: the offer's nextSlot.seasonSlotId."
+          }
+        },
+        "required": [
+          "templateId",
+          "seasonSlotId"
+        ],
+        "additionalProperties": false,
+        "description": "Names a template's offering on one Season slot."
+      },
+      "ContestOfferingAtSlotResponse": {
+        "type": "object",
+        "properties": {
+          "existingContestId": {
+            "description": "The league's current contest (ContestDto.id) of the offering's contest type covering exactly its Season slots, which Start shows instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "existingContestId"
+        ],
+        "additionalProperties": false,
+        "description": "The league's contest already on a template's offering on one Season slot (#2693)."
+      },
       "EffectiveTierDto": {
         "type": "object",
         "properties": {
@@ -49214,6 +49263,10 @@
             "minimum": 0,
             "maximum": 9007199254740991
           },
+          "membersPick": {
+            "type": "boolean",
+            "description": "Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this (\"Make your picks\" or \"Join the draw\"), never from the contest type."
+          },
           "canEnter": {
             "description": "Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.",
             "type": "boolean"
@@ -49318,6 +49371,7 @@
           "sportEvents",
           "coveredSlots",
           "currentSlotId",
+          "membersPick",
           "entriesPerContest"
         ],
         "additionalProperties": false,
@@ -51733,6 +51787,10 @@
                 "minimum": 0,
                 "maximum": 9007199254740991
               },
+              "membersPick": {
+                "type": "boolean",
+                "description": "Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this (\"Make your picks\" or \"Join the draw\"), never from the contest type."
+              },
               "canEnter": {
                 "description": "Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.",
                 "type": "boolean"
@@ -51837,6 +51895,7 @@
               "sportEvents",
               "coveredSlots",
               "currentSlotId",
+              "membersPick",
               "entriesPerContest"
             ],
             "additionalProperties": false,
@@ -52211,6 +52270,10 @@
                   "minimum": 0,
                   "maximum": 9007199254740991
                 },
+                "membersPick": {
+                  "type": "boolean",
+                  "description": "Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this (\"Make your picks\" or \"Join the draw\"), never from the contest type."
+                },
                 "canEnter": {
                   "description": "Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.",
                   "type": "boolean"
@@ -52315,6 +52378,7 @@
                 "sportEvents",
                 "coveredSlots",
                 "currentSlotId",
+                "membersPick",
                 "entriesPerContest"
               ],
               "additionalProperties": false,
@@ -54867,6 +54931,15 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "confidenceCount": {
+            "description": "A confidence pool's values run 1 to this (#2674): the week's games and its covered games postponed or moved away, whose voided picks keep their values and score 0. Null outside a confidence pool.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "confidenceValues": {
             "type": "array",
             "items": {
@@ -54874,7 +54947,7 @@
               "minimum": 1,
               "maximum": 9007199254740991
             },
-            "description": "The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own."
+            "description": "The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once, without the values the entry's voided picks keep (#2674). Empty where picks carry none. A client offers these and holds no range of its own."
           },
           "tiebreakerMatchId": {
             "description": "The game whose total points the tiebreaker guesses: a bracket's final, a pick'em week's last game by kickoff. Null while there is none.",
@@ -55502,6 +55575,7 @@
           "canEdit",
           "pickedCount",
           "gameCount",
+          "confidenceCount",
           "confidenceValues",
           "tiebreakerMatchId",
           "tiebreakerValue",
@@ -56037,6 +56111,15 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "confidenceCount": {
+            "description": "A confidence setup's values run 1 to this (#2674): the week's covered games, a postponed one included. Null outside a confidence pool.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "confidenceValues": {
             "type": "array",
             "items": {
@@ -56044,7 +56127,7 @@
               "minimum": 1,
               "maximum": 9007199254740991
             },
-            "description": "The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own."
+            "description": "The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own."
           },
           "tiebreakerMatchId": {
             "description": "The game an entry's tiebreaker would guess the total points of: a bracket's final, a pick'em week's last game. Null where there is none.",
@@ -56474,6 +56557,7 @@
           "slate",
           "pickedCount",
           "gameCount",
+          "confidenceCount",
           "confidenceValues",
           "tiebreakerMatchId",
           "games"
@@ -99045,14 +99129,76 @@
         }
       }
     },
-    "/api/v1/leagues/{id}/event-email-settings": {
-      "put": {
-        "operationId": "updateLeagueEventEmailSettings",
-        "summary": "Choose which sport leagues' upcoming events the commissioners are emailed about",
+    "/api/v1/leagues/{id}/favorite-sport-leagues": {
+      "get": {
+        "operationId": "getLeagueFavoriteSportLeagues",
+        "summary": "Read a league's favorite sports",
         "tags": [
           "Leagues"
         ],
-        "description": "Allows a commissioner to set which sport leagues an active league's commissioners are not emailed about (#851): \"Coming up soon\" about 10 days before an event, and \"Ready for contests\" once it is released. The list is replaced whole; [] hears about every sport league, the default. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.",
+        "description": "The league's favorite sport leagues (#2709), in the platform's sport league order, and the sport of the first, which Create contest opens on. Favorites never restrict anything: they come first and aim the commissioners' event emails. Set with updateLeagueEventEmailSettings. Commissioners only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A league's favorite sport leagues (#2709). Favorites never restrict anything.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueFavoriteSportLeaguesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leagues/{id}/event-email-settings": {
+      "put": {
+        "operationId": "updateLeagueEventEmailSettings",
+        "summary": "Choose the league's favorite sports and how its commissioners hear about upcoming events",
+        "tags": [
+          "Leagues"
+        ],
+        "description": "Allows a commissioner to set an active league's favorite sport leagues (#2709) and how its commissioners hear about upcoming events (#851): \"Coming up soon\" about 10 days before an event and \"Ready for contests\" once it is released, or a weekly digest. Emails go for favorites only while the league has any; [] (no favorites, the default) hears about every sport league. Favorites never restrict what the league can do. The list is replaced whole. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.",
         "requestBody": {
           "required": true,
           "content": {
@@ -102176,6 +102322,88 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContestOfferingListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leagues/{id}/contest-management/offerings/at-slot": {
+      "get": {
+        "operationId": "getContestOfferingAtSlot",
+        "summary": "Get the league's contest already on a template's offering on one Season slot",
+        "tags": [
+          "Contest Management"
+        ],
+        "description": "The league's contest on the offering an event page's offer names (#2693): of the template's offering starting on the Season slot, else the one covering it, the league's current contest of its contest type covering exactly its slots (the rule the event-ready email skips a league by). A whole-playoff contest is not the Super Bowl's. Null when it has none, or the template has no offering on the slot now. Start shows View for that contest, else Set up. Commissioner only. Seven reads.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "templateId",
+            "required": true,
+            "description": "The template (ContestConfigTemplateDto.id), as an event page offer names it."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "seasonSlotId",
+            "required": true,
+            "description": "The Season slot the offer is on: the offer's nextSlot.seasonSlotId."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The league's contest already on a template's offering on one Season slot (#2693).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContestOfferingAtSlotResponse"
                 }
               }
             }
@@ -110476,7 +110704,7 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "Deletes a sport league nothing uses any more and takes it out of every league's muted sport leagues. 409 SPORT_LEAGUE_IN_USE, naming what still uses it, while it has an event in any year, a contest setup, an event page offer, a league's cup or a participant: delete its events first; the others are reference data or league history, and the sport league stays. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "description": "Deletes a sport league nothing uses any more and takes it out of every league's favorite sport leagues. 409 SPORT_LEAGUE_IN_USE, naming what still uses it, while it has an event in any year, a contest setup, an event page offer, a league's cup or a participant: delete its events first; the others are reference data or league history, and the sport league stays. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
         "parameters": [
           {
             "schema": {

@@ -63,6 +63,8 @@ describe('CommissionerNotices', () => {
   let eventPages: Map<string, EventPage>;
   let eventPageReads: number;
   let sportLeagueReads: number;
+  /** Each league's favorite sport leagues (#2709); a league left out favors none. */
+  let favorites: Map<string, Set<string>>;
   /** Each week slot definition's week number, as a weekly league's definitions carry it. */
   let weekNumbers: Map<string, number>;
   /** A slot definition's own name, where an event plays more than one; else its slot takes the event's. */
@@ -73,6 +75,7 @@ describe('CommissionerNotices', () => {
     outbox = inMemoryEmailMessages();
     weekNumbers = new Map();
     slotNames = new Map();
+    favorites = new Map();
     // Each sport league's default setups: a golf tour's on its tournaments, the NFL's on its weeks.
     templates = [
       template({ id: 'pick-6', name: 'Tiered: Pick 6' }),
@@ -104,6 +107,7 @@ describe('CommissionerNotices', () => {
       matches: { findBySportEvents: async () => [] },
       offerings: { read: () => Promise.resolve(offeringsRead()) },
       leagues: world.leagueRepo(),
+      favorites: { findByLeagues: async (ids) => new Map(ids.flatMap((id) => { const favored = favorites.get(id); return favored ? [[id, favored] as const] : []; })) },
       readConfig: () => config,
       sportLeagues: {
         findByIds: async (ids) => {
@@ -445,11 +449,13 @@ describe('CommissionerNotices', () => {
       expect(eventPageReads).toBe(1);
     });
 
-    it("tells no commissioner of a league that muted the event's sport league, coming up or ready, while a league that muted another one is told", async () => {
-      const muted = world.addLeague({ name: 'No Golf League', mutedSportLeagueIds: ['pga-tour'] });
-      const other = world.addLeague({ name: 'No Racing League', mutedSportLeagueIds: ['nascar'] });
-      person(muted.id, 'Casey');
-      const riley = person(other.id, 'Riley');
+    it("tells a league with favorite sports only of its favorites, coming up or ready, so a league favoring racing hears nothing of golf while one favoring golf is told", async () => {
+      const racing = world.addLeague({ name: 'Racing League' });
+      const golf = world.addLeague({ name: 'Golf League' });
+      favorites.set(racing.id, new Set(['nascar']));
+      favorites.set(golf.id, new Set(['pga-tour', 'nascar']));
+      person(racing.id, 'Casey');
+      const riley = person(golf.id, 'Riley');
       event({ name: 'The Masters', startDate: inDays(9.5) });
       event({ name: 'The Open', startDate: inDays(6) });
 
@@ -712,8 +718,9 @@ describe('CommissionerNotices', () => {
       expect(digests()).toHaveLength(9);
     });
 
-    it("leaves out muted sport leagues and a football season's later weeks, and sends nothing when no event is coming up", async () => {
-      const league = world.addLeague({ eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST, mutedSportLeagueIds: ['lpga'] });
+    it("leaves out sport leagues a league with favorites does not favor, and a football season's later weeks, and sends nothing when no event is coming up", async () => {
+      const league = world.addLeague({ eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });
+      favorites.set(league.id, new Set(['pga-tour', 'nfl']));
       const casey = person(league.id, 'Casey');
       event({ name: 'LPGA Open', sportLeagueId: 'lpga', startDate: mondayPlus(3) });
       await notices().queueDue(MONDAY);

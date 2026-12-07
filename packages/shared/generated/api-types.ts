@@ -663,6 +663,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leagues/{id}/favorite-sport-leagues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a league's favorite sports
+         * @description The league's favorite sport leagues (#2709), in the platform's sport league order, and the sport of the first, which Create contest opens on. Favorites never restrict anything: they come first and aim the commissioners' event emails. Set with updateLeagueEventEmailSettings. Commissioners only.
+         */
+        get: operations["getLeagueFavoriteSportLeagues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leagues/{id}/event-email-settings": {
         parameters: {
             query?: never;
@@ -672,8 +692,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Choose which sport leagues' upcoming events the commissioners are emailed about
-         * @description Allows a commissioner to set which sport leagues an active league's commissioners are not emailed about (#851): "Coming up soon" about 10 days before an event, and "Ready for contests" once it is released. The list is replaced whole; [] hears about every sport league, the default. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.
+         * Choose the league's favorite sports and how its commissioners hear about upcoming events
+         * @description Allows a commissioner to set an active league's favorite sport leagues (#2709) and how its commissioners hear about upcoming events (#851): "Coming up soon" about 10 days before an event and "Ready for contests" once it is released, or a weekly digest. Emails go for favorites only while the league has any; [] (no favorites, the default) hears about every sport league. Favorites never restrict what the league can do. The list is replaced whole. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.
          */
         put: operations["updateLeagueEventEmailSettings"];
         post?: never;
@@ -1467,6 +1487,26 @@ export interface paths {
          * @description Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Five reads, however many templates, slots and events.
          */
         get: operations["listContestOfferings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/leagues/{id}/contest-management/offerings/at-slot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the league's contest already on a template's offering on one Season slot
+         * @description The league's contest on the offering an event page's offer names (#2693): of the template's offering starting on the Season slot, else the one covering it, the league's current contest of its contest type covering exactly its slots (the rule the event-ready email skips a league by). A whole-playoff contest is not the Super Bowl's. Null when it has none, or the template has no offering on the slot now. Start shows View for that contest, else Set up. Commissioner only. Seven reads.
+         */
+        get: operations["getContestOfferingAtSlot"];
         put?: never;
         post?: never;
         delete?: never;
@@ -3104,7 +3144,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a sport league
-         * @description Deletes a sport league nothing uses any more and takes it out of every league's muted sport leagues. 409 SPORT_LEAGUE_IN_USE, naming what still uses it, while it has an event in any year, a contest setup, an event page offer, a league's cup or a participant: delete its events first; the others are reference data or league history, and the sport league stays. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description Deletes a sport league nothing uses any more and takes it out of every league's favorite sport leagues. 409 SPORT_LEAGUE_IN_USE, naming what still uses it, while it has an event in any year, a contest setup, an event page offer, a league's cup or a participant: delete its events first; the others are reference data or league history, and the sport league stays. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         delete: operations["deleteSportLeague"];
         options?: never;
@@ -6938,15 +6978,25 @@ export interface components {
             /** @description Whether the record book shows its Hall of Lame rows, for the whole league. */
             hallOfLameVisible: boolean;
         };
-        /** @description Commissioner request payload for how the league's commissioners hear about upcoming events (#851): which sport leagues, and one email per event or a weekly digest, replaced together. */
+        /** @description Commissioner request payload for the league's favorite sports and how its commissioners hear about upcoming events (#851, #2709): which sport leagues, and one email per event or a weekly digest, replaced together. */
         UpdateLeagueEventEmailSettingsRequest: {
-            /** @description The sport leagues whose upcoming events the league's commissioners are not emailed about; [] for every sport league. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league. */
-            mutedSportLeagueIds: string[];
+            /** @description The league's favorite sport leagues (#2709), replaced whole: its commissioners are emailed about favorites only, and [] (no favorites) hears about every sport league. Favorites never restrict what the league can do. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league. */
+            favoriteSportLeagueIds: string[];
             /**
              * @description PER_EVENT for a "Coming up soon" and a "Ready for contests" email about each event; WEEKLY_DIGEST for one Monday email listing the next two weeks' events instead.
              * @enum {string}
              */
             eventEmailDelivery: "PER_EVENT" | "WEEKLY_DIGEST";
+        };
+        /** @description A league's favorite sport leagues (#2709). Favorites never restrict anything. */
+        LeagueFavoriteSportLeaguesResponse: {
+            /** @description The league's favorite sport leagues (#2709), in the platform's sport league order (its sport's place, then name). Empty: no favorites, and the commissioners hear about every sport league. */
+            favoriteSportLeagueIds: string[];
+            /**
+             * @description The sport of the league's first favorite: Create contest opens on it while it is on offer. Null with no favorites.
+             * @enum {string|null}
+             */
+            preferredSport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS" | null;
         };
         /** @description Commissioner request payload for sending direct email invites. */
         SendLeagueInvitationsRequest: {
@@ -7082,8 +7132,6 @@ export interface components {
              * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
              */
             giftEndsAt: string | null;
-            /** @description Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league. */
-            mutedSportLeagueIds: string[];
             /**
              * @description How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
              * @enum {string}
@@ -7298,8 +7346,6 @@ export interface components {
                  * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
                  */
                 giftEndsAt: string | null;
-                /** @description Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league. */
-                mutedSportLeagueIds: string[];
                 /**
                  * @description How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
                  * @enum {string}
@@ -7378,8 +7424,6 @@ export interface components {
                  * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
                  */
                 giftEndsAt: string | null;
-                /** @description Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league. */
-                mutedSportLeagueIds: string[];
                 /**
                  * @description How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
                  * @enum {string}
@@ -7540,8 +7584,6 @@ export interface components {
                  * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
                  */
                 giftEndsAt: string | null;
-                /** @description Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league. */
-                mutedSportLeagueIds: string[];
                 /**
                  * @description How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
                  * @enum {string}
@@ -7749,14 +7791,14 @@ export interface components {
              * @description The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
              * @enum {string}
              */
-            step: "INVITE_MEMBERS" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
+            step: "INVITE_MEMBERS" | "CHOOSE_FAVORITES" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
             /** @description Whether the step is done, worked out by the API from the league's rows. */
             isDone: boolean;
             /**
              * @description The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
              * @enum {string|null}
              */
-            doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
+            doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "FAVORITES_CHOSEN" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
             /** @description How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done. */
             count: number | null;
         };
@@ -7770,14 +7812,14 @@ export interface components {
                  * @description The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
                  * @enum {string}
                  */
-                step: "INVITE_MEMBERS" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
+                step: "INVITE_MEMBERS" | "CHOOSE_FAVORITES" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
                 /** @description Whether the step is done, worked out by the API from the league's rows. */
                 isDone: boolean;
                 /**
                  * @description The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
                  * @enum {string|null}
                  */
-                doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
+                doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "FAVORITES_CHOSEN" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
                 /** @description How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done. */
                 count: number | null;
             }[];
@@ -7794,14 +7836,14 @@ export interface components {
                      * @description The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
                      * @enum {string}
                      */
-                    step: "INVITE_MEMBERS" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
+                    step: "INVITE_MEMBERS" | "CHOOSE_FAVORITES" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
                     /** @description Whether the step is done, worked out by the API from the league's rows. */
                     isDone: boolean;
                     /**
                      * @description The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
                      * @enum {string|null}
                      */
-                    doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
+                    doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "FAVORITES_CHOSEN" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
                     /** @description How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done. */
                     count: number | null;
                 }[];
@@ -17431,6 +17473,27 @@ export interface components {
                 nextSlotName: string | null;
             }[];
         };
+        /** @description Names a template's offering on one Season slot. */
+        GetContestOfferingAtSlotQuery: {
+            /**
+             * Format: uuid
+             * @description The template (ContestConfigTemplateDto.id), as an event page offer names it.
+             */
+            templateId: string;
+            /**
+             * Format: uuid
+             * @description The Season slot the offer is on: the offer's nextSlot.seasonSlotId.
+             */
+            seasonSlotId: string;
+        };
+        /** @description The league's contest already on a template's offering on one Season slot (#2693). */
+        ContestOfferingAtSlotResponse: {
+            /**
+             * Format: uuid
+             * @description The league's current contest (ContestDto.id) of the offering's contest type covering exactly its Season slots, which Start shows instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).
+             */
+            existingContestId: string | null;
+        };
         /** @description One inherited event tier and its participant assignments. */
         EffectiveTierDto: {
             /** @description Stable per-event tier key. */
@@ -20408,6 +20471,8 @@ export interface components {
             enteredSquadCount?: number;
             /** @description Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes. */
             allEntryCount?: number;
+            /** @description Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type. */
+            membersPick: boolean;
             /** @description Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes. */
             canEnter?: boolean;
             /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
@@ -21218,6 +21283,8 @@ export interface components {
                 enteredSquadCount?: number;
                 /** @description Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes. */
                 allEntryCount?: number;
+                /** @description Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type. */
+                membersPick: boolean;
                 /** @description Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes. */
                 canEnter?: boolean;
                 /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
@@ -21404,6 +21471,8 @@ export interface components {
                 enteredSquadCount?: number;
                 /** @description Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes. */
                 allEntryCount?: number;
+                /** @description Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type. */
+                membersPick: boolean;
                 /** @description Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes. */
                 canEnter?: boolean;
                 /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
@@ -22319,7 +22388,9 @@ export interface components {
             /** @description How many of the games have a pick. Counted on the caller's own entry; on another team's, only revealed games are counted. */
             pickedCount: number;
             gameCount: number;
-            /** @description The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own. */
+            /** @description A confidence pool's values run 1 to this (#2674): the week's games and its covered games postponed or moved away, whose voided picks keep their values and score 0. Null outside a confidence pool. */
+            confidenceCount: number | null;
+            /** @description The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once, without the values the entry's voided picks keep (#2674). Empty where picks carry none. A client offers these and holds no range of its own. */
             confidenceValues: number[];
             /**
              * Format: uuid
@@ -22688,7 +22759,9 @@ export interface components {
             /** @description How many games hold a trial pick that stands. */
             pickedCount: number;
             gameCount: number;
-            /** @description The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own. */
+            /** @description A confidence setup's values run 1 to this (#2674): the week's covered games, a postponed one included. Null outside a confidence pool. */
+            confidenceCount: number | null;
+            /** @description The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own. */
             confidenceValues: number[];
             /**
              * Format: uuid
@@ -36827,6 +36900,55 @@ export interface operations {
             };
         };
     };
+    getLeagueFavoriteSportLeagues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A league's favorite sport leagues (#2709). Favorites never restrict anything. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueFavoriteSportLeaguesResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
     updateLeagueEventEmailSettings: {
         parameters: {
             query?: never;
@@ -39158,6 +39280,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContestOfferingListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getContestOfferingAtSlot: {
+        parameters: {
+            query: {
+                /** @description The template (ContestConfigTemplateDto.id), as an event page offer names it. */
+                templateId: string;
+                /** @description The Season slot the offer is on: the offer's nextSlot.seasonSlotId. */
+                seasonSlotId: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The league's contest already on a template's offering on one Season slot (#2693). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContestOfferingAtSlotResponse"];
                 };
             };
             /** @description Standard API error envelope. */

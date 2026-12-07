@@ -340,7 +340,7 @@ export type ContestConfigTemplateResponse = z.infer<
  * through SportEventTierService's effective-tier read, the same resolution
  * the root-admin golf tier routes read, for a tiered contest only.
  */
-export const EffectiveTierAssignmentDtoSchema = z.object({
+const EffectiveTierAssignmentDtoSchema = z.object({
   sportEventParticipantId: z.string().describe('Field entry the assignment belongs to.'),
   participantId: z.string().describe('Global participant identity.'),
   tierOrderIndex: z.number().int().nullable().describe('Within-tier ordering position; null when the participant has no explicit order.'),
@@ -440,6 +440,16 @@ export const ContestOfferingListResponseSchema = z.object({
 }).describe('What a commissioner can make a contest of (#2020).');
 export type ContestOfferingListResponse = z.infer<typeof ContestOfferingListResponseSchema>;
 
+const GetContestOfferingAtSlotQuerySchema = z.object({
+  templateId: z.uuid().describe('The template (ContestConfigTemplateDto.id), as an event page offer names it.'),
+  seasonSlotId: z.uuid().describe('The Season slot the offer is on: the offer\'s nextSlot.seasonSlotId.'),
+}).describe('Names a template\'s offering on one Season slot.');
+export type GetContestOfferingAtSlotQuery = z.infer<typeof GetContestOfferingAtSlotQuerySchema>;
+
+export const ContestOfferingAtSlotResponseSchema = z.object({
+  existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestDto.id) of the offering\'s contest type covering exactly its Season slots, which Start shows instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).'),
+}).describe('The league\'s contest already on a template\'s offering on one Season slot (#2693).');
+
 registerSchema('ContestConfigurationRequest', ContestConfigurationRequestSchema);
 registerSchema('UpdateContestConfigurationRequest', UpdateContestConfigurationRequestSchema);
 registerSchema('ContestOfferingTeamDto', ContestOfferingTeamDtoSchema);
@@ -447,6 +457,8 @@ registerSchema('ContestOfferingEventDto', ContestOfferingEventDtoSchema);
 registerSchema('ContestOfferingDto', ContestOfferingDtoSchema);
 registerSchema('ListContestOfferingsQuery', ListContestOfferingsQuerySchema);
 registerSchema('ContestOfferingListResponse', ContestOfferingListResponseSchema);
+registerSchema('GetContestOfferingAtSlotQuery', GetContestOfferingAtSlotQuerySchema);
+registerSchema('ContestOfferingAtSlotResponse', ContestOfferingAtSlotResponseSchema);
 registerSchema('EffectiveTierDto', EffectiveTierDtoSchema);
 registerSchema('ContestManagementSportEventDto', ContestManagementSportEventDtoSchema);
 registerSchema('ContestManagementDetailDto', ContestManagementDetailDtoSchema);

@@ -23,7 +23,7 @@ import { createEventPageHandlers } from '../../../packages/core-api/src/modules/
 import { EventPageNotFoundError, type EventPageService, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
 import { createBulkHandlers } from '../../../packages/core-api/src/modules/leagues/bulk-handler';
 import { BulkOperationError, type BulkService } from '../../../packages/core-api/src/modules/leagues/bulk-service';
-import { createLeagueEventEmailSettingsHandler } from '../../../packages/core-api/src/modules/leagues/event-email-settings-handler';
+import { createLeagueEventEmailSettingsHandlers } from '../../../packages/core-api/src/modules/leagues/event-email-settings-handler';
 import type { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
 import { LeagueNotFoundError, LeagueOperationError } from '../../../packages/core-api/src/modules/leagues/service';
 import { createSelectionHandlers } from '../../../packages/core-api/src/modules/selections/handler';
@@ -157,11 +157,12 @@ describe('bulk member import handler', () => {
 
 describe('league event email settings handler', () => {
   const league = buildLeague({ id: 'league-1' });
-  const handlerWith = (update: LeagueEventEmailSettingsService['update']) => createLeagueEventEmailSettingsHandler(
-    { update } as unknown as LeagueEventEmailSettingsService,
+  const handlersWith = (update: LeagueEventEmailSettingsService['update'], favoritesOf: LeagueEventEmailSettingsService['favoritesOf'] = () => Promise.resolve([])) => createLeagueEventEmailSettingsHandlers(
+    { update, favoritesOf } as unknown as LeagueEventEmailSettingsService,
     platinumEntitlements(),
     { countActivityFor: () => Promise.resolve({ memberCount: 3, activeContestCount: 1 }) },
   );
+  const handlerWith = (update: LeagueEventEmailSettingsService['update']) => handlersWith(update).updateLeagueEventEmailSettings;
   const request = () => stubRequest({ params: { id: 'league-1' }, body: {} });
 
   it('answers a saved setting with the league and its counts', async () => {
@@ -182,6 +183,15 @@ describe('league event email settings handler', () => {
 
   it('passes an unexpected failure on to the global error handler', async () => {
     await expect(callHandler(handlerWith(() => Promise.reject(boom)), request())).rejects.toBe(boom);
+  });
+
+  it('answers the favorites read with their ids in order and the first one\'s sport, and no sport with no favorites (#2709)', async () => {
+    const favorites = [{ sportLeagueId: 'sl-nfl', sport: Sport.FOOTBALL }, { sportLeagueId: 'sl-pga', sport: Sport.GOLF }];
+    const read = handlersWith(() => Promise.resolve(league), () => Promise.resolve(favorites)).getLeagueFavoriteSportLeagues;
+    expect((await callHandler(read, stubRequest({ params: { id: 'league-1' } }))).body).toEqual({ favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'], preferredSport: Sport.FOOTBALL });
+
+    const none = handlersWith(() => Promise.resolve(league)).getLeagueFavoriteSportLeagues;
+    expect((await callHandler(none, stubRequest({ params: { id: 'league-1' } }))).body).toEqual({ favoriteSportLeagueIds: [], preferredSport: null });
   });
 });
 

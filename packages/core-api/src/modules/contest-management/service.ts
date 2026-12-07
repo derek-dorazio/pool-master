@@ -13,7 +13,8 @@ import type {
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
-import type { ContestOffering, OfferingEvent } from './offerings';
+import { offeringAtSlot, type ContestOffering, type OfferingEvent } from './offerings';
+import { contestOnSlotSet } from './slot-set';
 import { ContestOfferingsReader } from './offerings-reader';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
@@ -400,6 +401,30 @@ export class ContestManagementService {
     const { offerings, events, templates } = await this.offeringsReader.read(input);
     this.logger.debug({ sportLeagueId: input.sportLeagueId, templateCount: templates.length, offeringCount: offerings.length }, 'contest management offerings listed');
     return { offerings, events };
+  }
+
+  /**
+   * A template's offering on one Season slot for a league (#2693), as an event page's offer names
+   * it (`offeringAtSlot`), with the league's current contest of its contest type on exactly its
+   * slots (`contestOnSlotSet`, the rule the commissioner notices skip a league by). A contest on
+   * other slots of the same event is not it: a whole-playoff Clutch Card is not the Super Bowl's.
+   * Seven reads: the template, the five of the offerings, and the league's current contests.
+   */
+  async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null; existingContestId: string | null }> {
+    const template = await this.contestConfigTemplateRepo.findById(input.templateId);
+    if (template === null) {
+      this.logger.debug({ ...input }, 'contest management offering at slot: no such template');
+      return { offering: null, existingContestId: null };
+    }
+    const { offerings } = await this.offeringsReader.read({ sportLeagueId: template.sportLeagueId });
+    const offering = offeringAtSlot(offerings, input.templateId, input.seasonSlotId);
+    if (offering === null) {
+      this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
+      return { offering: null, existingContestId: null };
+    }
+    const existing = contestOnSlotSet(await this.contestRepo.findCurrentByLeague(input.leagueId, this.now()), offering.contestType, offering.seasonSlotIds);
+    this.logger.debug({ ...input, existingContestId: existing?.id ?? null }, 'contest management offering at slot read');
+    return { offering, existingContestId: existing?.id ?? null };
   }
 
   /**
