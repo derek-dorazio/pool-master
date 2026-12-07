@@ -20,6 +20,14 @@ import {
   type RoundMatchup,
 } from '../../../packages/core-api/src/modules/events/bracket-reseed';
 import { reseedByesOf } from '../../../packages/core-api/src/modules/events/seeded-bracket';
+import {
+  findBracketProblem,
+  PickHolderKind,
+  predictedOn,
+  resolveBracketPicks,
+  type BracketPick,
+  type PickHolder,
+} from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
 import { legacyMatch, withHomeAway } from '../../support/match-sides';
 import { bracketRoundSlots } from '../../support/round-slots';
 
@@ -279,5 +287,57 @@ describe('a reseeded bracket with no byes (#2749)', () => {
     expect(byesOf(slots, seats)).toEqual([]);
     expect(proposeRoundMatchups(afterFirst, 2, seedOf, [])).toEqual(proposeRoundMatchups(afterFirst, 2, seedOf));
     expect(proposeRoundMatchups(afterFirst, 2, seedOf).matchups).toEqual([pair(1, 'X-1', 'X-3'), pair(2, 'Y-2', 'Y-4')]);
+  });
+});
+
+describe('an NFL bracket pick\'em with byes waiting out Wild Card weekend (#2749)', () => {
+  const slots = reseededSlots();
+  const bracket = storedBracket(slots, NFL_SEATS, NFL_MATCH_GROUPS);
+  const byes = byesOf(slots, NFL_SEATS);
+  const pick = (match: string, team: string): BracketPick => ({ sportEventRoundMatchId: match, sportEventParticipantId: team, fedSeasonSeatId: null });
+  const teamOn = (sides: ReadonlyMap<number, PickHolder | null> | undefined, sideNumber: number): string | null => {
+    const holder = predictedOn(sides, sideNumber);
+    return holder?.kind === PickHolderKind.TEAM ? holder.participantId : null;
+  };
+  const wildCardPicks = [...WILD_CARD_WINNERS].map(([matchNumber, team]) => pick(`r1m${matchNumber}`, team));
+
+  it('can be filled in as a bracket before Wild Card weekend once the byes count, and could not without them', () => {
+    expect(findBracketProblem(bracket, seedOf, byes)).toBeNull();
+    expect(findBracketProblem(bracket, seedOf)).not.toBeNull();
+  });
+
+  it('puts each 1 seed in the entry\'s Divisional games, hosting the worst seed the entry picked to win in its conference', () => {
+    const { sides } = resolveBracketPicks(bracket, wildCardPicks, seedOf, new Set(), [], byes);
+
+    const divisional = [1, 2, 3, 4].map((matchNumber) => [teamOn(sides.get(`r2m${matchNumber}`), 2), teamOn(sides.get(`r2m${matchNumber}`), 1)]);
+    expect(divisional).toEqual([['AFC-1', 'AFC-7'], ['AFC-3', 'AFC-5'], ['NFC-1', 'NFC-4'], ['NFC-2', 'NFC-3']]);
+  });
+
+  it('keeps a Divisional pick of a 1 seed, and its Conference Championship and Super Bowl picks, all the way to the final', () => {
+    const picks = [
+      ...wildCardPicks,
+      pick('r2m1', 'AFC-1'), pick('r2m2', 'AFC-3'), pick('r2m3', 'NFC-1'), pick('r2m4', 'NFC-2'),
+      pick('r3m1', 'AFC-1'), pick('r3m2', 'NFC-1'),
+      pick('r4m1', 'AFC-1'),
+    ];
+
+    const { kept, stranded } = resolveBracketPicks(bracket, picks, seedOf, new Set(), [], byes);
+
+    expect(stranded).toEqual([]);
+    expect(kept).toHaveLength(picks.length);
+  });
+
+  it('counts each 1 seed once after the Divisional round is set: the same games as the entry\'s picks put them', () => {
+    const decided = won(bracket, 1, WILD_CARD_WINNERS);
+    const { matchups } = proposeRoundMatchups(decided, 2, seedOf, byes);
+    const set = placed(decided, 2, matchups);
+
+    const before = resolveBracketPicks(bracket, wildCardPicks, seedOf, new Set(), [], byes);
+    const after = resolveBracketPicks(set, wildCardPicks, seedOf, new Set(), [], byes);
+
+    for (const matchNumber of [1, 2, 3, 4]) {
+      expect([teamOn(after.sides.get(`r2m${matchNumber}`), 1), teamOn(after.sides.get(`r2m${matchNumber}`), 2)])
+        .toEqual([teamOn(before.sides.get(`r2m${matchNumber}`), 1), teamOn(before.sides.get(`r2m${matchNumber}`), 2)]);
+    }
   });
 });

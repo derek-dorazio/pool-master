@@ -2,7 +2,17 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { Sport, SportEventStatus } from '@poolmaster/shared/domain';
-import { PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
+import {
+  PrismaPlayerTierSetRepository,
+  PrismaSportEventParticipantRepository,
+  PrismaSportEventRepository,
+  PrismaSportEventRoundMatchRepository,
+  PrismaSportEventRoundRepository,
+  PrismaSportEventSlotParticipantValuationRepository,
+  PrismaSportEventSlotTierRepository,
+} from '../../../packages/core-api/src/adapters';
+import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
+import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
 import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { createSportEventRow } from '../../support/sport-event-rows';
 import { cleanupTestData, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -191,9 +201,11 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
       await play(event.id, 1, matchNumber, rowOf(code, seed));
     }
 
-    // Every match league-wide, best seed with worst across the league: the NFC's 1 seed hosts the AFC's 5.
+    // Every match league-wide, best seed with worst across the league: the two 1 seeds host the
+    // AFC's 7 and 5, whichever 1 seed takes which, so the NFC's 1 seed hosts an AFC team.
     const proposal = await bracket.proposeRoundMatchups(event.id, 2);
-    expect(proposal.find((matchup) => matchup.matchNumber === 2)).toEqual(pair(2, rowOf('NFC', 1), rowOf('AFC', 5)));
+    const nfcOneHosts = proposal.find((matchup) => matchup.sides.some((side) => side.sideNumber === 2 && side.sportEventParticipantId === rowOf('NFC', 1)));
+    expect([pair(1, rowOf('NFC', 1), rowOf('AFC', 7)), pair(2, rowOf('NFC', 1), rowOf('AFC', 5))]).toContainEqual(nfcOneHosts);
   });
 
   it('proposes the Divisional round within each conference once Wild Card weekend is played, and saves that proposal', async () => {
@@ -234,5 +246,30 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
     const [withCount, withoutCount] = [await counted(withRows), await counted(withoutRows)];
     expect(withCount).toBe(withoutCount);
     expect(withCount).toBe(PINNED_RELEASE_CHECK_STATEMENTS);
+  });
+});
+
+describe('a bracket pick\'em on a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)', () => {
+  function contestReader() {
+    const prisma = getAppPrisma();
+    return createContestSportEventReader({
+      sportEvents: new PrismaSportEventRepository(prisma),
+      field: new PrismaSportEventParticipantRepository(prisma),
+      tiers: new PrismaSportEventSlotTierRepository(prisma),
+      valuations: new PrismaSportEventSlotParticipantValuationRepository(prisma),
+      playerSets: new PrismaPlayerTierSetRepository(prisma),
+      matches: new PrismaSportEventRoundMatchRepository(prisma),
+      rounds: new PrismaSportEventRoundRepository(prisma),
+      seats: new PrismaBracketSeatRepository(prisma),
+    });
+  }
+
+  it('can be filled in as a bracket and scored by knockout round points, the 1 seeds entering the Divisional round from their seats', async () => {
+    const { event, externalId, wildCardGames } = await nflPlayoff();
+    await integrationSportEventServices().providerGames.afterFieldLoad({ sportEventId: event.id, providerId: SYNCED_PROVIDER_ID, externalId, games: wildCardGames });
+    const reader = contestReader();
+
+    await expect(reader.findBracketProblem(event.id)).resolves.toBeNull();
+    await expect(reader.findKnockoutProblem(event.id)).resolves.toBeNull();
   });
 });

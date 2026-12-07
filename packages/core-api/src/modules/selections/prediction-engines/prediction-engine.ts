@@ -18,6 +18,7 @@ import type {
 } from '@poolmaster/shared/domain';
 import type { PickWindow } from '../../contests/entry-window';
 import type { BracketScore, FedSeat, PredictedSides } from '../../scoring-families/head-to-head/bracket-picks';
+import type { ReseedBye } from '../../events/bracket-reseed';
 
 /** What stops a week's picks being submitted. */
 export const PredictionIssueKind = {
@@ -145,6 +146,8 @@ export interface PredictionEngine {
     withdrawn: ReadonlySet<string>;
     /** The first-round sides a play-in feeds (10h.2f.2), each picked as its seat; empty without play-in links. */
     fedSeats: readonly FedSeat[];
+    /** The teams seated to enter a reseeded round on no match of it (#2749, `reseedByesOf`); empty without seats. */
+    reseedByes: readonly ReseedBye[];
   }): ResolvedPicks<Pick>;
 
   /**

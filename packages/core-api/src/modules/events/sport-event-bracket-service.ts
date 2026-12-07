@@ -656,8 +656,7 @@ export class SportEventBracketService {
 
   /** The teams entering a reseeded round on a bye, from the event's Season seats (#2749); none for an event with no seats. */
   private async reseedByes(sportEventId: string, field: readonly Pick<SportEventParticipant, 'id' | 'participantId'>[]): Promise<ReseedBye[]> {
-    const seats = await this.deps.seats.findForEvent(sportEventId);
-    return seats === null ? [] : reseedByesOf(seats, field);
+    return reseedByesOf(await this.deps.seats.findForEvent(sportEventId), field);
   }
 
   /** Whether the event's bracket reseeds: its slots are paired by reseeding (#2006). */

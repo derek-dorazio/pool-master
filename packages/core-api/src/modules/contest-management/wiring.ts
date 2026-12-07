@@ -23,6 +23,7 @@ import {
   PrismaSportEventRepository,
 } from '../../adapters';
 import { PrismaSportLeagueSeasonRepository } from '../../adapters/prisma-sport-league-season-repository';
+import { PrismaBracketSeatRepository } from '../../adapters/prisma-bracket-seat-repository';
 import { createSportEventTierService } from '../events/wiring';
 import { createCupService } from '../cups/wiring';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
@@ -58,6 +59,7 @@ export function createContestManagementService(
       playerSets: new PrismaPlayerTierSetRepository(prisma),
       matches: new PrismaSportEventRoundMatchRepository(prisma),
       rounds: new PrismaSportEventRoundRepository(prisma),
+      seats: new PrismaBracketSeatRepository(prisma),
     }),
     cups: createCupService(prisma, logger, planEntitlements),
     planEntitlements,
@@ -84,6 +86,7 @@ export function createContestOpeningReader(prisma: PrismaClient): ContestOpening
     playerSets: new PrismaPlayerTierSetRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     rounds: new PrismaSportEventRoundRepository(prisma),
+    seats: new PrismaBracketSeatRepository(prisma),
   });
 }
 
@@ -103,6 +106,7 @@ export function createContestOfferingsReader(prisma: PrismaClient): ContestOffer
       playerSets: new PrismaPlayerTierSetRepository(prisma),
       matches: new PrismaSportEventRoundMatchRepository(prisma),
       rounds: new PrismaSportEventRoundRepository(prisma),
+      seats: new PrismaBracketSeatRepository(prisma),
     }),
     clutchCardOffering: new PrismaClutchCardOfferingReader(prisma),
   });

@@ -6,7 +6,9 @@
  *   entry's pick of the game feeding it. In a reseeded round (the NFL after Wild Card weekend) the
  *   entry's picked winners are paired by seed, the same rule the admin's proposal follows
  *   (`proposeRoundMatchups`), so each entry sees its own predicted next games. A team placed straight
- *   into a later round (a bye) holds its side, and the first round's sides are the real teams.
+ *   into a later round (a bye) holds its side; a bye seated on a later round's slot but on no match
+ *   yet (the NFL's 1 seeds, #2749, `reseedByesOf`) enters that round's reseeding with the entry's
+ *   picked winners. The first round's sides are the real teams.
  * - **A pick stands** only while it names a team the entry's picks put in its game. Changing an
  *   earlier pick strands the later picks that depended on it, and `resolveBracketPicks` drops them,
  *   round by round, so a stranded pick also strands the picks that followed from it.
@@ -47,7 +49,7 @@ import {
   tiebreakerDistance,
 } from '@poolmaster/shared/domain';
 import type { EventBracketSeats } from '@poolmaster/shared/db';
-import { proposeRoundMatchups, reseededRounds } from '../../events/bracket-reseed';
+import { proposeRoundMatchups, reseededRounds, type ReseedBye } from '../../events/bracket-reseed';
 import { gameTotalPoints, slotTiebreakerGame } from './game-picks';
 import { byeEntries, upsetBonusFor } from './score-team';
 
@@ -225,7 +227,9 @@ function withSides(match: SportEventRoundMatch, sides: PredictedSides, winnerNum
  * event's games (cancelled ones left out); `seedOf` is the field's seeds (`knockoutSeeds`);
  * `withdrawn` the rows withdrawn after the draw (`withdrawnRowIds` in score-team), whose first-round
  * picks stand; `fedSeats` the first-round sides a play-in feeds, each held by its seat, before and
- * after the play-in is played (10h.2f.2), so a pick of one never changes meaning.
+ * after the play-in is played (10h.2f.2), so a pick of one never changes meaning; `reseedByes` the
+ * teams seated to enter a reseeded round on no match of it (#2749, `reseedByesOf`), each joining
+ * that round's reseeding until a side of it names the team.
  */
 export function resolveBracketPicks<Pick extends BracketPick>(
   bracket: readonly SportEventRoundMatch[],
@@ -233,6 +237,7 @@ export function resolveBracketPicks<Pick extends BracketPick>(
   seedOf: ReadonlyMap<string, number | null>,
   withdrawn: ReadonlySet<string> = new Set(),
   fedSeats: readonly FedSeat[] = [],
+  reseedByes: readonly ReseedBye[] = [],
 ): ResolvedBracket<Pick> {
   const rounds = [...new Set(bracket.map((match) => match.roundNumber))].sort((left, right) => left - right);
   // poolmaster-allow-position: round numbers sorted ascending: the lowest is the first round
@@ -250,7 +255,7 @@ export function resolveBracketPicks<Pick extends BracketPick>(
   const byes = byeEntries(bracket);
   // Reseeding reads a fed seat by its seat's id and seed, and gives back ids: each holder in play, by that id.
   const reseedSeeds = new Map([...seedOf, ...fedSeats.map((seat) => [seat.seasonSeatId, seat.seed] as const)]);
-  const holderByReseedId = new Map<string, PickHolder>();
+  const holderByReseedId = new Map<string, PickHolder>(reseedByes.map((bye) => [bye.sportEventParticipantId, teamHolder(bye.sportEventParticipantId)]));
   const fedSeatOn = (matchId: string, sideNumber: number) => fedSeats.find((seat) => seat.sportEventRoundMatchId === matchId && seat.sideNumber === sideNumber);
 
   for (const roundNumber of rounds) {
@@ -284,6 +289,7 @@ export function resolveBracketPicks<Pick extends BracketPick>(
         [...predicted, ...placements.map(({ match, placed }) => withSides(match, placed))],
         roundNumber,
         reseedSeeds,
+        reseedByes,
       );
       placements = placements.map(({ match, placed }) => {
         const matchup = matchups.find((candidate) => candidate.matchNumber === match.matchNumber);
@@ -325,11 +331,13 @@ export function resolveBracketPicks<Pick extends BracketPick>(
  * Why an event's games cannot be filled in as a bracket, or null when they can: every game must
  * offer two teams once the games before it are picked, so a first-round team still to be decided,
  * a later game no earlier game leads to, or a bracket without a single final is refused. Checked
- * by filling the bracket in with each game's side-1 team.
+ * by filling the bracket in with each game's side-1 team, with the byes seated to enter a reseeded
+ * round on no match of it (`reseedByes`, #2749).
  */
 export function findBracketProblem(
   bracket: readonly SportEventRoundMatch[],
   seedOf: ReadonlyMap<string, number | null>,
+  reseedByes: readonly ReseedBye[] = [],
 ): string | null {
   if (bracket.length === 0) {
     return 'it has no games';
@@ -343,7 +351,7 @@ export function findBracketProblem(
   }
   const picks: BracketPick[] = [];
   for (const roundNumber of rounds) {
-    const { sides } = resolveBracketPicks(bracket, picks, seedOf);
+    const { sides } = resolveBracketPicks(bracket, picks, seedOf, new Set(), [], reseedByes);
     for (const match of bracket.filter((candidate) => candidate.roundNumber === roundNumber)) {
       const placed = sides.get(match.id);
       const teams = match.sides.map((side) => predictedOn(placed, side.sideNumber));
@@ -384,6 +392,7 @@ export function findKnockoutProblem(
   games: readonly SportEventRoundMatch[],
   seedOf: ReadonlyMap<string, number | null>,
   rounds: ReadonlyArray<{ slot: { slotKind: SlotKind } }>,
+  reseedByes: readonly ReseedBye[] = [],
 ): string | null {
   if (!rounds.some((round) => playsKnockoutRounds(round.slot.slotKind))) {
     return 'it plays no knockout round';
@@ -392,7 +401,7 @@ export function findKnockoutProblem(
   if (knockout.length === 0) {
     return null;
   }
-  return isOneRoundSlate(knockout) ? null : findBracketProblem(knockout, seedOf);
+  return isOneRoundSlate(knockout) ? null : findBracketProblem(knockout, seedOf, reseedByes);
 }
 
 /** An event's games played in knockout rounds (`playsKnockoutRounds`, #2241): its group matchdays' and third-place play-off's left out. */

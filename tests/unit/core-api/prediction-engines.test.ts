@@ -147,7 +147,7 @@ describe('pick\'em engine — resolvePicks, scorePicks and the tiebreaker', () =
       games,
       predictions: [{ ...bracketPick(1, 'T8'), confidence: null }, { ...bracketPick(2, 'T1'), confidence: null }],
       seedOf: EIGHT_SEEDS,
-      withdrawn: NONE_WITHDRAWN, fedSeats: [],
+      withdrawn: NONE_WITHDRAWN, fedSeats: [], reseedByes: [],
     });
 
     expect(homeAndAwayOf(resolved.sides.get('m1'))).toEqual({ home: 'T1', away: 'T8' });
@@ -222,7 +222,7 @@ describe('bracket engine', () => {
       games: eightTeamBracket(),
       predictions: fullBracket.map((each) => (each.sportEventRoundMatchId === 'm1' ? { ...each, sportEventParticipantId: 'T8' } : each)),
       seedOf: EIGHT_SEEDS,
-      withdrawn: NONE_WITHDRAWN, fedSeats: [],
+      withdrawn: NONE_WITHDRAWN, fedSeats: [], reseedByes: [],
     });
 
     expect(homeAndAwayOf(resolved.sides.get('m5'))).toEqual({ home: 'T8', away: 'T4' });
@@ -269,7 +269,7 @@ describe('picks in each engine name a team (#2016)', () => {
   const team = (matchNumber: number, row: string) => ({ ...bracketPick(matchNumber, row), confidence: null });
 
   it('keeps a pick\'em pick on a game of the week and strands one on a game the week does not have', () => {
-    const resolved = pickEmPredictionEngine.resolvePicks({ games, predictions: [team(1, 'T1'), team(2, 'T4'), team(99, 'T1')], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [] });
+    const resolved = pickEmPredictionEngine.resolvePicks({ games, predictions: [team(1, 'T1'), team(2, 'T4'), team(99, 'T1')], seedOf: EIGHT_SEEDS, withdrawn: NONE_WITHDRAWN, fedSeats: [], reseedByes: [] });
 
     expect(resolved.kept.map((each) => each.sportEventRoundMatchId)).toEqual(['m1', 'm2']);
     expect(resolved.stranded.map((each) => each.sportEventRoundMatchId)).toEqual(['m99']);

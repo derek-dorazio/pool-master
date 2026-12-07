@@ -234,9 +234,10 @@ export function seededBracketOf(
 /**
  * The event's teams entering a reseeded round on a bye (#2749): each seated team whose seat waits
  * out its slot's pairing (`reseededByes`), on the round that plays the slot, as its field row. A team
- * not in the field yet enters nothing; the bracket's field check names it.
+ * not in the field yet enters nothing; the bracket's field check names it. An event without seats has none.
  */
-export function reseedByesOf(data: Pick<EventBracketSeats, 'rounds' | 'seats'>, field: readonly Pick<SeatFieldRow, 'id' | 'participantId'>[]): ReseedBye[] {
+export function reseedByesOf(data: Pick<EventBracketSeats, 'rounds' | 'seats'> | null, field: readonly Pick<SeatFieldRow, 'id' | 'participantId'>[]): ReseedBye[] {
+  if (data === null) return [];
   const slots = data.rounds.map((round) => ({ slotId: round.seasonSlotId, slotKind: round.slotKind, pairing: round.pairing }));
   const roundOf = new Map(data.rounds.map((round) => [round.seasonSlotId, round.roundNumber]));
   const rowOf = new Map(field.map((row) => [row.participantId, row.id]));
