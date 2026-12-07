@@ -8,6 +8,7 @@ type LeaderboardEntry = ContestLeaderboardResponse['entries'][number];
 
 function contestFixture(overrides: Partial<ContestDto> & { id: string }): ContestDto {
   return withCoverage({
+    membersPick: true,
     name: `Contest ${overrides.id}`,
     status: 'OPEN',
     contestFormat: 'ROSTER',

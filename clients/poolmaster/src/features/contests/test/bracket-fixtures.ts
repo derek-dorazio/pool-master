@@ -182,6 +182,7 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
 /** A one-event basketball bracket contest, open and not started unless told otherwise. */
 export function bracketContestFixture(overrides: Partial<ContestDto> = {}): ContestDto {
   return withCoverage({
+    membersPick: true,
     id: 'contest-1',
     leagueId: 'league-1',
     entriesPerContest: null,

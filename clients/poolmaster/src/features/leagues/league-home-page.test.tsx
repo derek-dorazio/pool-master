@@ -106,6 +106,7 @@ function contest(id: string, name: string, status: ContestStatus, sportEventId =
     status,
     contestFormat: 'ROSTER',
     contestType: 'TIERED',
+    membersPick: true,
     leagueId: 'league-1',
     sportEvents,
     sport: 'GOLF',
@@ -288,6 +289,19 @@ describe('League Home', () => {
 
     await screen.findByTestId('league-home-identity');
     expect(screen.queryByTestId('league-home-description')).not.toBeInTheDocument();
+  });
+
+  it('asks the viewer to join the draw, not make picks, on an open sweepstakes hero, since its draw deals the picks', async () => {
+    primeMocks({
+      contests: [{ ...contest('sweeps', 'RBC Heritage Sweepstakes', 'OPEN', 'event-sweeps'), contestType: 'RANDOM_DRAW', membersPick: false }],
+      eventStarts: { 'event-sweeps': '2026-04-13T02:06:00.000Z' },
+    });
+
+    renderLeagueHome();
+
+    const hero = within(await screen.findByTestId('league-home-hero-sweeps'));
+    expect(await hero.findByRole('button', { name: 'Join the draw' })).toBeInTheDocument();
+    expect(hero.queryByRole('button', { name: 'Make your picks' })).not.toBeInTheDocument();
   });
 
   it('draws an open contest as a hero with its kind, when entries close, a countdown and Make your picks', async () => {

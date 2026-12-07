@@ -84,6 +84,14 @@ describe('CurrentContestList', () => {
     expect(screen.getByTestId('list-not-entered-status')).toHaveTextContent(/^Open·closes .*Apr 10, 2026.*·11 entries$/);
   });
 
+  it('offers Join the draw, not Make your picks, on an open sweepstakes the viewer is not in, since its draw deals the picks', () => {
+    const sweepstakes = buildContest({ id: 'sweeps', name: 'Masters Sweepstakes', status: ContestStatus.OPEN, contestType: ContestType.RANDOM_DRAW, membersPick: false, canEnter: true, ...onEvent });
+    drawList({ contests: [sweepstakes] });
+
+    expect(row('sweeps').getByRole('button', { name: 'Join the draw' })).toBeInTheDocument();
+    expect(row('sweeps').queryByRole('button', { name: 'Make your picks' })).not.toBeInTheDocument();
+  });
+
   it('offers Edit picks to the one entry\'s pick screen and Add entry once the viewer is in', () => {
     drawList();
 
