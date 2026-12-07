@@ -35,11 +35,20 @@ export function toPlayInLink(link: { seasonSlotId: string; matchNumber: number; 
   return { slotId: link.seasonSlotId, matchNumber: link.matchNumber, outcome: link.outcome, target };
 }
 
+/** An event's slots as its rounds and their seats: the part of `EventBracketSeats` one statement reads. */
+function roundsAndSeats(slots: readonly { roundNumber: number; slot: { id: string; pairing: EventBracketSeats['rounds'][number]['pairing']; definition: { slotKind: SlotKind }; bracketSeats: Parameters<typeof seatOf>[0][] } }[]): Pick<EventBracketSeats, 'rounds' | 'seats'> {
+  return {
+    rounds: slots.map(({ roundNumber, slot }) => ({ roundNumber, seasonSlotId: slot.id, slotKind: slot.definition.slotKind, pairing: slot.pairing })),
+    seats: slots.flatMap(({ slot }) => slot.bracketSeats.map((seat) => seatOf(seat, slot.id))),
+  };
+}
+
 export class PrismaBracketSeatRepository implements BracketSeatRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
-  async findForEvent(sportEventId: string): Promise<EventBracketSeats | null> {
-    const event = await this.prisma.sportEvent.findUnique({
+  /** The event's rounds, each with its Season slot, the slot's definition and seats: one statement. */
+  private readEventSeats(sportEventId: string) {
+    return this.prisma.sportEvent.findUnique({
       where: { id: sportEventId },
       select: {
         roundSchedule: {
@@ -70,6 +79,18 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
         },
       },
     });
+  }
+
+  async findSeatsForEvent(sportEventId: string): Promise<Pick<EventBracketSeats, 'rounds' | 'seats'> | null> {
+    const event = await this.readEventSeats(sportEventId);
+    if (event === null) return null;
+    const slots = event.roundSchedule.map((round) => ({ roundNumber: round.roundNumber, slot: round.eventSlot.seasonSlot }));
+    if (!slots.some(({ slot }) => slot.bracketSeats.length > 0)) return null;
+    return roundsAndSeats(slots);
+  }
+
+  async findForEvent(sportEventId: string): Promise<EventBracketSeats | null> {
+    const event = await this.readEventSeats(sportEventId);
     if (event === null) return null;
     const slots = event.roundSchedule.map((round) => ({ roundNumber: round.roundNumber, slot: round.eventSlot.seasonSlot }));
     if (!slots.some(({ slot }) => slot.bracketSeats.length > 0)) return null;
@@ -90,8 +111,7 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       }),
     ]);
     return {
-      rounds: slots.map(({ roundNumber, slot }) => ({ roundNumber, seasonSlotId: slot.id, slotKind: slot.definition.slotKind, pairing: slot.pairing })),
-      seats: slots.flatMap(({ slot }) => slot.bracketSeats.map((seat) => seatOf(seat, slot.id))),
+      ...roundsAndSeats(slots),
       seedGroups,
       // An event never crosses competitions (#2154), so its slots' competitions agree.
       fieldSource: slots.some(({ slot }) => slot.definition.competition.fieldSource === CompetitionFieldSource.SEATS) ? CompetitionFieldSource.SEATS : CompetitionFieldSource.FEED,

@@ -171,6 +171,11 @@ export interface BracketSeatRepository {
   /** The event's rounds, seats and groups; null for an event none of whose slots has a seat. */
   findForEvent(sportEventId: string): Promise<EventBracketSeats | null>;
   /**
+   * The event's rounds and seats alone, in one statement (#2749): what its reseeded byes are read
+   * from, for a caller that needs no groups, play-in links or match groups. Null as `findForEvent`.
+   */
+  findSeatsForEvent(sportEventId: string): Promise<Pick<EventBracketSeats, 'rounds' | 'seats'> | null>;
+  /**
    * Sets each seat's team and its time, and each Season-set group (10h.3a), all or none. A seated
    * event's field reads its seeds from the seats (10h.2c.5).
    */

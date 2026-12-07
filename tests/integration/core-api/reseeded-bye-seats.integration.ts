@@ -36,8 +36,11 @@ afterAll(async () => {
 });
 beforeEach(() => cleanupTestData());
 
-/** The release check's statements: the event's reads plus one read of its seats with their match groups. */
-const PINNED_RELEASE_CHECK_STATEMENTS = 29;
+/**
+ * The release check's statements: the event's games and field, and one Prisma read of its rounds'
+ * seats (no seed groups, and no rounds read while no gap needs naming), with or without the rows.
+ */
+const PINNED_RELEASE_CHECK_STATEMENTS = 24;
 const KICKOFF = new Date('2027-01-09T18:00:00.000Z');
 const CONFERENCES = ['AFC', 'NFC'] as const;
 type Conference = (typeof CONFERENCES)[number];

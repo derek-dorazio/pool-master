@@ -114,6 +114,19 @@ describe('PrismaBracketSeatRepository', () => {
     expect(largeStatements).toHaveLength(9);
   });
 
+  it('reads only the rounds and seats, the same as the whole read gives, in one Prisma read for twice the seats (#2749)', async () => {
+    const repository = new PrismaBracketSeatRepository(getPrisma());
+    const [small, large] = [await seatedPlayoff(2), await seatedPlayoff(4)];
+    const whole = await repository.findForEvent(large.eventId);
+    const { statements: smallStatements } = await recordStatements(() => repository.findSeatsForEvent(small.eventId));
+    const { result, statements: largeStatements } = await recordStatements(() => repository.findSeatsForEvent(large.eventId));
+
+    expect(result).toEqual({ rounds: whole?.rounds, seats: whole?.seats });
+    expect(largeStatements).toHaveLength(smallStatements.length);
+    // The whole read's statements less the competition's seed groups.
+    expect(largeStatements).toHaveLength(8);
+  });
+
   it('reads nothing for an event none of whose slots has a seat', async () => {
     const prisma = getPrisma();
     const playoff = await seatedPlayoff(1);

@@ -332,7 +332,7 @@ export interface SportEventBracketServiceDeps {
   field: SportEventParticipantRepository;
   matches: SportEventRoundMatchRepository;
   /** The Season seats, read for the byes a reseeded round's teams include (#2749). */
-  seats: Pick<BracketSeatRepository, 'findForEvent'>;
+  seats: Pick<BracketSeatRepository, 'findSeatsForEvent'>;
   /** Whether a game has picks: a released game's spread is fixed once it has (#720). */
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'hasAnyOnMatch'>;
   /** A game's new time can move its contests' entry reminders (#1170). */
@@ -546,10 +546,10 @@ export class SportEventBracketService {
     if (bracket.length === 0) {
       return ['its bracket is not loaded'];
     }
-    // A reseeded round's teams are placed after the round before it is played.
-    const rounds = await this.deps.rounds.findBySportEvent(event.id);
-    const reseeds = reseedsOf(rounds);
-    const placedLater = reseeds ? reseededRounds(bracket) : new Set<number>();
+    // A reseeded round's teams are placed after the round before it is played: read off the
+    // matches' own slots, so the rounds are read only to name a gap.
+    const placedLater = reseededRounds(bracket);
+    const reseeds = placedLater.size > 0;
     // A bye waits out its round's pairing on its seat (#2749): it is in the bracket, though no side names it yet.
     const byes = reseeds ? await this.reseedByes(event.id, field) : [];
     const named = new Set<string>(byes.map((bye) => bye.sportEventParticipantId));
@@ -569,9 +569,10 @@ export class SportEventBracketService {
     if (emptySides > 0) {
       blockers.push(`${emptySides} bracket place(s) have no ${participant.one} and no earlier match to fill them`);
     }
-    if (reseeds) {
-      const nameOfRound = roundLabels(rounds);
-      for (const gap of findReseededPlaceGaps(bracket, byes)) {
+    const gaps = reseeds ? findReseededPlaceGaps(bracket, byes) : [];
+    if (gaps.length > 0) {
+      const nameOfRound = roundLabels(await this.deps.rounds.findBySportEvent(event.id));
+      for (const gap of gaps) {
         const where = gap.seedGroupName === null ? nameOfRound(gap.roundNumber) : `${nameOfRound(gap.roundNumber)} in ${gap.seedGroupName}`;
         blockers.push(`${where} has ${gap.openPlaces} open place(s) for ${gap.winnersToCome} ${nameOfRound(gap.roundNumber - 1)} winner(s) still to come`);
       }
@@ -656,7 +657,7 @@ export class SportEventBracketService {
 
   /** The teams entering a reseeded round on a bye, from the event's Season seats (#2749); none for an event with no seats. */
   private async reseedByes(sportEventId: string, field: readonly Pick<SportEventParticipant, 'id' | 'participantId'>[]): Promise<ReseedBye[]> {
-    return reseedByesOf(await this.deps.seats.findForEvent(sportEventId), field);
+    return reseedByesOf(await this.deps.seats.findSeatsForEvent(sportEventId), field);
   }
 
   /** Whether the event's bracket reseeds: its slots are paired by reseeding (#2006). */
