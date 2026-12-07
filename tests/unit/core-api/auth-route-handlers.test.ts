@@ -7,12 +7,13 @@
 import { expect } from '@jest/globals';
 import { AuthError, type AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
-import { EmailChangeUndoError, type EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
+import type { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import { createAuthHandlers } from '../../../packages/core-api/src/modules/auth/handler';
-import { PasswordResetError, type PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
+import { type PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
 import { buildUser } from '../../factories';
 import { callHandler, stubRequest } from '../../support/handler-call';
 import { PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
+import { refusal } from '../../support/refusal';
 
 const boom = new Error('database down');
 const tokens = { accessToken: 'a', refreshToken: 'r', csrfToken: 'c', expiresIn: 900, sessionId: 's' };
@@ -141,7 +142,7 @@ describe('password reset and email change undo handlers', () => {
   });
 
   it('refuses a rate-limited reset request with its own status and code, and runs no reset', async () => {
-    const r = resets({ assertRequestAllowed: () => { throw new PasswordResetError('Slow down', 'PASSWORD_RESET_RATE_LIMITED', 429); } });
+    const r = resets({ assertRequestAllowed: () => { throw refusal('PASSWORD_RESET_RATE_LIMITED', 429, 'Slow down'); } });
 
     await expect(callHandler(handlersOver(auth(), r).requestPasswordReset, stubRequest({ body: { identifier: 'ada' } })))
       .rejects.toMatchObject({ statusCode: 429, code: 'PASSWORD_RESET_RATE_LIMITED' });
@@ -166,7 +167,7 @@ describe('password reset and email change undo handlers', () => {
 
   it('answers a refused reset confirm with its own status and code, and passes anything else on', async () => {
     const request = () => stubRequest({ body: { token: 't', newPassword: 'n', confirmNewPassword: 'n' } });
-    const refused = handlersOver(auth(), resets({ confirmReset: () => Promise.reject(new PasswordResetError('Used', 'PASSWORD_RESET_LINK_INVALID', 400)) }));
+    const refused = handlersOver(auth(), resets({ confirmReset: () => Promise.reject(refusal('PASSWORD_RESET_LINK_INVALID', 400, 'Used')) }));
     const broken = handlersOver(auth(), resets({ confirmReset: () => Promise.reject(boom) }));
 
     await expect(callHandler(refused.confirmPasswordReset, request())).rejects.toMatchObject({ statusCode: 400, code: 'PASSWORD_RESET_LINK_INVALID' });
@@ -176,7 +177,7 @@ describe('password reset and email change undo handlers', () => {
   it('undoes an email change, answers a refused one with its own status and code, and passes anything else on', async () => {
     const request = (contextLogger?: false) => stubRequest({ body: { token: 't' }, contextLogger });
     const u = undos();
-    const refused = handlersOver(auth(), resets(), undos({ undo: () => Promise.reject(new EmailChangeUndoError('Taken', 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN', 409)) }));
+    const refused = handlersOver(auth(), resets(), undos({ undo: () => Promise.reject(Object.assign(new Error('Taken'), { code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN', statusCode: 409 })) }));
     const broken = handlersOver(auth(), resets(), undos({ undo: () => Promise.reject(boom) }));
 
     expect((await callHandler(handlersOver(auth(), resets(), u).undoEmailChange, request(false))).body).toEqual({ success: true });

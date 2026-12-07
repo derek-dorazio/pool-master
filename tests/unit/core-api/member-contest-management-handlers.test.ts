@@ -5,13 +5,14 @@
  */
 import { expect } from '@jest/globals';
 import type { UserRepository } from '@poolmaster/shared/db';
-import { ContestManagementError, type ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
+import { type ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import { createContestManagementHandlers } from '../../../packages/core-api/src/modules/contest-management/handler';
 import type { MemberDirectoryService } from '../../../packages/core-api/src/modules/leagues/member-directory-service';
 import { createMemberHandlers } from '../../../packages/core-api/src/modules/leagues/member-handler';
-import { MemberNotFoundError, MemberOperationError, type MemberService } from '../../../packages/core-api/src/modules/leagues/member-service';
+import { type MemberService } from '../../../packages/core-api/src/modules/leagues/member-service';
 import { buildMembership, buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
+import { refusal } from '../../support/refusal';
 
 const boom = new Error('database down');
 
@@ -59,13 +60,13 @@ describe('league member handlers', () => {
     ['leaveLeague', 'removeMember', () => stubRequest({ params: { id: 'league-1' }, authUser: authUser('user-2') })],
   ] as const)('%s', (handler, method, request) => {
     it('answers a member who is not in the league with 404 LEAGUE_MEMBER_NOT_FOUND', async () => {
-      const handlers = createMemberHandlers(memberService({ [method]: () => Promise.reject(new MemberNotFoundError('user-2', 'league-1')) }), directory, users(true));
+      const handlers = createMemberHandlers(memberService({ [method]: () => Promise.reject(refusal('LEAGUE_MEMBER_NOT_FOUND', 404)) }), directory, users(true));
 
       await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ statusCode: 404, code: 'LEAGUE_MEMBER_NOT_FOUND' });
     });
 
     it('answers a refused change with 400 and the error\'s own code', async () => {
-      const handlers = createMemberHandlers(memberService({ [method]: () => Promise.reject(new MemberOperationError('Last commissioner', 'LEAGUE_LAST_COMMISSIONER_REQUIRED')) }), directory, users(true));
+      const handlers = createMemberHandlers(memberService({ [method]: () => Promise.reject(refusal('LEAGUE_LAST_COMMISSIONER_REQUIRED', 400, 'Last commissioner')) }), directory, users(true));
 
       await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ statusCode: 400, code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
     });
@@ -133,7 +134,7 @@ describe('contest management handlers', () => {
   });
 
   it.each(names)('%s answers a refused change with the error\'s own status and code', async (name) => {
-    const handlers = createContestManagementHandlers(service(new ContestManagementError('Picks are open', 'CONTEST_CONFIGURATION_LOCKED', 409)) as unknown as ContestManagementService);
+    const handlers = createContestManagementHandlers(service(refusal('CONTEST_CONFIGURATION_LOCKED', 409, 'Picks are open')) as unknown as ContestManagementService);
 
     await expect(callHandler(handlers[name], requests[name]())).rejects.toMatchObject({ statusCode: 409, code: 'CONTEST_CONFIGURATION_LOCKED' });
   });

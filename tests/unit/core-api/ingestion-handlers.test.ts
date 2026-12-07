@@ -15,13 +15,12 @@ import { SyncRequestValidationError } from '../../../packages/core-api/src/modul
 import { createIngestionHandlers } from '../../../packages/core-api/src/modules/ingestion/handler';
 import {
   ProviderSyncRunNotFoundError,
-  SportEventNotSyncedError,
-  SportProviderNotFoundError,
   type IngestionService,
 } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
-import { ProviderSettingsError, type ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
+import { type ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
+import { refusal } from '../../support/refusal';
 
 const AT = new Date('2026-04-10T12:00:00.000Z');
 const boom = new Error('feed down');
@@ -77,7 +76,7 @@ describe('ingestion provider and run handlers', () => {
   });
 
   it('sends a refused provider save with its status and code, and passes any other failure on', async () => {
-    const refused = providerSettings({ updateProvider: jest.fn().mockRejectedValue(new ProviderSettingsError('Its secret is not set.', 'PROVIDER_WEBHOOK_SECRET_MISSING')) });
+    const refused = providerSettings({ updateProvider: jest.fn().mockRejectedValue(refusal('PROVIDER_WEBHOOK_SECRET_MISSING', 422, 'Its secret is not set.')) });
     const failing = providerSettings({ updateProvider: jest.fn().mockRejectedValue(boom) });
     const request = () => stubRequest({ params: { providerId: 'p1' }, body: { webhooksEnabled: true } });
 
@@ -88,7 +87,7 @@ describe('ingestion provider and run handlers', () => {
 
   it('saves a provider league\'s settings, and sends one not found as 404 PROVIDER_LEAGUE_NOT_FOUND', async () => {
     const settings = providerSettings();
-    const missing = providerSettings({ updateLeague: jest.fn().mockRejectedValue(new ProviderSettingsError('Not found.', 'PROVIDER_LEAGUE_NOT_FOUND')) });
+    const missing = providerSettings({ updateLeague: jest.fn().mockRejectedValue(refusal('PROVIDER_LEAGUE_NOT_FOUND', 404, 'Not found.')) });
     const request = () => stubRequest({ params: { providerId: 'p1', providerLeagueId: 'l1' }, body: { typicalGameMinutes: 200 } });
 
     const saved = await callHandler(handlersOver(service(), settings).updateProviderLeague, request());
@@ -156,10 +155,10 @@ describe('manual event sync handler', () => {
   });
 
   it.each<[string, Error, number, string]>([
-    ['a sport with no provider with 404 SPORT_PROVIDER_NOT_FOUND', new SportProviderNotFoundError(Sport.GOLF, 'feed'), 404, 'SPORT_PROVIDER_NOT_FOUND'],
-    ['a test event, which its provider has no id for, with 409 EVENT_NOT_LINKED', new SportEventNotSyncedError('Not synced', 'EVENT_NOT_LINKED', 409), 409, 'EVENT_NOT_LINKED'],
-    ['an unknown event with 404 EVENT_NOT_FOUND', new SportEventNotSyncedError('Missing', 'EVENT_NOT_FOUND', 404), 404, 'EVENT_NOT_FOUND'],
-    ['a kind the event cannot run now with 422 EVENT_SYNC_KIND_UNAVAILABLE', new SportEventNotSyncedError('Not now', 'EVENT_SYNC_KIND_UNAVAILABLE', 422), 422, 'EVENT_SYNC_KIND_UNAVAILABLE'],
+    ['a sport with no provider with 404 SPORT_PROVIDER_NOT_FOUND', refusal('SPORT_PROVIDER_NOT_FOUND', 404), 404, 'SPORT_PROVIDER_NOT_FOUND'],
+    ['a test event, which its provider has no id for, with 409 EVENT_NOT_LINKED', refusal('EVENT_NOT_LINKED', 409, 'Not synced'), 409, 'EVENT_NOT_LINKED'],
+    ['an unknown event with 404 EVENT_NOT_FOUND', refusal('EVENT_NOT_FOUND', 404, 'Missing'), 404, 'EVENT_NOT_FOUND'],
+    ['a kind the event cannot run now with 422 EVENT_SYNC_KIND_UNAVAILABLE', refusal('EVENT_SYNC_KIND_UNAVAILABLE', 422, 'Not now'), 422, 'EVENT_SYNC_KIND_UNAVAILABLE'],
   ])('refuses a sync for %s', async (_label, error, status, code) => {
     const handlers = handlersOver(service({ syncSportEvent: () => Promise.reject(error) }));
 

@@ -15,7 +15,6 @@ import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-
 import { asPrismaClient } from '../../support/prisma-double';
 import { commissionerActor, ownerActor, rootAdminActor } from '../../support/squad-actors';
 import { expectDefined } from '../../support/expect-defined';
-import { LastCommissionerError } from '../../../packages/core-api/src/modules/leagues/member-lifecycle';
 
 /**
  * Team use cases — list, read, create, rename and re-icon, inactivate, add and remove owners —
@@ -66,7 +65,11 @@ async function rejectionCode(promise: Promise<unknown>): Promise<string> {
   try {
     await promise;
   } catch (error) {
-    if (error instanceof SquadOperationError || error instanceof LastCommissionerError) {
+    if (error instanceof SquadOperationError) {
+      return error.code;
+    }
+    // The last-commissioner refusal is the league module's own error, read by its code.
+    if (error instanceof Error && 'code' in error && error.code === 'LEAGUE_LAST_COMMISSIONER_REQUIRED') {
       return error.code;
     }
     if (error instanceof SquadNotFoundError) {

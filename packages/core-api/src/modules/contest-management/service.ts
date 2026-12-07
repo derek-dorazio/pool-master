@@ -1547,7 +1547,7 @@ function contestNotDraftError(): ContestManagementError {
   );
 }
 
-export class ContestManagementError extends Error {
+class ContestManagementError extends Error {
   constructor(
     message: string,
     readonly code: ApiErrorCode = 'CONTEST_CONFIGURATION_INVALID',

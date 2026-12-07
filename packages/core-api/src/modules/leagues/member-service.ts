@@ -158,7 +158,7 @@ export class MemberService {
   }
 }
 
-export class MemberNotFoundError extends Error {
+class MemberNotFoundError extends Error {
   readonly code: ApiErrorCode = 'LEAGUE_MEMBER_NOT_FOUND';
   readonly statusCode = 404;
 
@@ -168,7 +168,7 @@ export class MemberNotFoundError extends Error {
   }
 }
 
-export class MemberOperationError extends Error {
+class MemberOperationError extends Error {
   code: ApiErrorCode;
   readonly statusCode = 400;
 

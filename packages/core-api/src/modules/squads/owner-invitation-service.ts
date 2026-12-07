@@ -647,12 +647,12 @@ function refusedInvitationError(refusal: InvitationRefusal): SquadOwnerInvitatio
   }
 }
 
-export class SquadOwnerInvitationNotFoundError extends Error {
+class SquadOwnerInvitationNotFoundError extends Error {
   readonly code: ApiErrorCode = 'SQUAD_OWNER_INVITATION_NOT_FOUND';
   readonly statusCode = 404;
 }
 
-export class SquadOwnerInvitationOperationError extends Error {
+class SquadOwnerInvitationOperationError extends Error {
   code: ApiErrorCode;
   readonly statusCode = 400;
 

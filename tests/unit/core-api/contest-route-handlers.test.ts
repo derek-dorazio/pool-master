@@ -7,7 +7,7 @@
 import { expect } from '@jest/globals';
 import { ContestType, SportEventStatus } from '@poolmaster/shared/domain';
 import { ZodError } from 'zod';
-import { ContestManagementError, type ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
+import { type ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import {
   createContestHandlers,
   createCreateContestHandler,
@@ -25,6 +25,7 @@ import {
 import { buildContest, buildCoveredSlot } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
+import { refusal } from '../../support/refusal';
 
 const AT = new Date('2026-04-10T12:00:00.000Z');
 const boom = new Error('database down');
@@ -359,7 +360,7 @@ describe('contest create handler', () => {
   });
 
   it('answers a refused create with the error\'s own status and code', async () => {
-    const management = managementService({ createContest: () => Promise.reject(new ContestManagementError('Locked', 'CONTEST_CONFIGURATION_LOCKED', 409)) });
+    const management = managementService({ createContest: () => Promise.reject(refusal('CONTEST_CONFIGURATION_LOCKED', 409, 'Locked')) });
 
     await expect(callHandler(createOver(contestService(), management), stubRequest({ params: { id: 'league-1' }, body: valid })))
       .rejects.toMatchObject({ statusCode: 409, code: 'CONTEST_CONFIGURATION_LOCKED' });

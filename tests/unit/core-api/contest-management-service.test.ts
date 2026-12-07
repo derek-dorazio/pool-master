@@ -63,7 +63,6 @@ import type {
   SportLeagueSeasonRepository,
 } from '@poolmaster/shared/db';
 import {
-  ContestManagementError,
   ContestManagementService,
   type ContestCreateSportEventReader,
   type ContestManagementServiceDeps,
@@ -1493,7 +1492,7 @@ describe('ContestManagementService', () => {
       thrown = error;
     }
 
-    expect(thrown).toBeInstanceOf(ContestManagementError);
+    expect(thrown).toMatchObject({ statusCode: expect.any(Number) as unknown, code: expect.any(String) as unknown });
     expect((thrown as Error).message).toBe('Contest configuration template not found');
   });
 
@@ -1523,7 +1522,7 @@ describe('ContestManagementService', () => {
       thrown = error;
     }
 
-    expect(thrown).toBeInstanceOf(ContestManagementError);
+    expect(thrown).toMatchObject({ statusCode: expect.any(Number) as unknown, code: expect.any(String) as unknown });
     expect((thrown as Error).message).toBe('Contest configuration not found');
   });
 
@@ -1911,7 +1910,6 @@ describe('ContestManagementService', () => {
     });
   });
 });
-
 
 describe('ContestManagementService budget rules (#93)', () => {
   beforeAll(() => {
