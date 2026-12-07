@@ -177,7 +177,7 @@ export interface ChampionshipYearRepository {
   findOpenYears(): Promise<number[]>;
   /**
    * Each Season of each year, with its real slots grouped, for `championshipYearSettlesAt`: one
-   * read however many years are asked, keyed by year.
+   * read however many years are asked, keyed by year. A year with no Season has no entry.
    */
   readSettleSeasons(years: readonly number[]): Promise<Map<number, Array<ChampionshipYearSeasonSlots & { sportLeagueId: string }>>>;
   /** The year's counted contests (drafts that can never open aside) not yet final, in every league. */

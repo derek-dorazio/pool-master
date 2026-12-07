@@ -24,7 +24,7 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
   }
 
   async readSettleSeasons(years: readonly number[]): Promise<Map<number, Array<ChampionshipYearSeasonSlots & { sportLeagueId: string }>>> {
-    const byYear = new Map<number, Array<ChampionshipYearSeasonSlots & { sportLeagueId: string }>>(years.map((year) => [year, []]));
+    const byYear = new Map<number, Array<ChampionshipYearSeasonSlots & { sportLeagueId: string }>>();
     if (years.length === 0) return byYear;
     // Real slots only: a test slot is last season's, for manual testing. A cancelled slot is never
     // played, so it neither needs a date nor sets one.
@@ -44,13 +44,15 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
     const slotsBySeason = new Map(slots.map((row) => [row.sportLeagueSeasonId, row]));
     for (const season of seasons) {
       const grouped = slotsBySeason.get(season.id) ?? NO_SLOTS;
-      byYear.get(season.championshipYear)?.push({
+      const rows = byYear.get(season.championshipYear) ?? [];
+      rows.push({
         sportLeagueId: season.sportLeagueId,
         slotCount: grouped._count._all,
         datedSlotCount: grouped._count.endsAt,
         latestEndsAt: grouped._max.endsAt,
         statCorrectionHours: season.sportLeague.selectedProviderMapping?.providerLeague.statCorrectionHours ?? 0,
       });
+      byYear.set(season.championshipYear, rows);
     }
     return byYear;
   }

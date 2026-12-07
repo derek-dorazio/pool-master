@@ -232,6 +232,8 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
 
     const yearSeasons = async (sportLeagueId: string) => (await repo.readSettleSeasons([YEAR - 1])).get(YEAR - 1)?.filter((season) => season.sportLeagueId === sportLeagueId);
     const seasons = await yearSeasons(year.sportLeague.id);
+    // Nothing asked, nothing read.
+    expect(await repo.readSettleSeasons([])).toEqual(new Map());
     // The fixture's sport league has no provider, so no correction window is added.
     expect(seasons).toEqual([{ sportLeagueId: year.sportLeague.id, slotCount: 2, datedSlotCount: 2, latestEndsAt: SUPER_BOWL_ENDS, statCorrectionHours: 0 }]);
 
