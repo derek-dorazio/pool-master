@@ -40,10 +40,6 @@ export const ROUTE_AUTHORIZATION_OPT_OUTS = [
     reason: 'Authorizes on the entry: PredictionService.saveGamePicks requires an ACTIVE squad membership on the squad that owns that entry of this contest (ENTRY_ACCESS_DENIED).',
   },
   {
-    route: 'DELETE /api/v1/selections/:contestId/entries/:entryId/slots/:contestSeasonSlotId/game-picks/:sportEventRoundMatchId',
-    reason: 'Authorizes on the entry: PredictionService.clearGamePick requires an ACTIVE squad membership on the squad that owns that entry of this contest (ENTRY_ACCESS_DENIED).',
-  },
-  {
     route: 'POST /api/v1/selections/:contestId/entries/:entryId/slots/:contestSeasonSlotId/game-picks/submit',
     reason: 'Authorizes on the entry: PredictionService.submitGamePicks requires an ACTIVE squad membership on the squad that owns that entry of this contest (ENTRY_ACCESS_DENIED).',
   },

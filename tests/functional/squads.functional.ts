@@ -7,7 +7,7 @@ import {
   loginUser,
   listLeagueSquads,
   registerWithTeamOwnerInvitation,
-  removeMember,
+  leaveLeague,
 } from '@poolmaster/shared/generated/hey-api';
 import { randomUUID } from 'node:crypto';
 import { buildLeagueWithCommissioner, buildRegisteredUser } from './builders';
@@ -180,11 +180,8 @@ describe('SDK Functional: Squads', () => {
       expect(invite.data?.invitation.status).toBe('PENDING');
 
       // The team's only owner leaves the league, which inactivates the team.
-      const removed = await removeMember({
-        client: commissioner.client,
-        path: { id: league.id, uid: member.userId },
-      });
-      expect(removed.response?.status).toBeLessThan(300);
+      const left = await leaveLeague({ client: member.client, path: { id: league.id } });
+      expect(left.response?.status).toBeLessThan(300);
       const inactive = await getFunctionalPrisma().squad.findUniqueOrThrow({ where: { id: memberSquad.id } });
       expect(inactive.isActive).toBe(false);
 
