@@ -1504,7 +1504,7 @@ export interface paths {
         };
         /**
          * List what a contest can be made of now
-         * @description Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Five reads, however many templates, slots and events.
+         * @description Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card: the league's favorite sport leagues' events first (#2722). And every sport in the order Create contest lists its chips, the league's favorites' sports first. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Seven reads, however many templates, slots, events and favorites: the five of the offerings, the league's favorites and the sports.
          */
         get: operations["listContestOfferings"];
         put?: never;
@@ -17547,7 +17547,7 @@ export interface components {
                     name: string;
                 }[];
             }[];
-            /** @description Each event the offerings are made on, once, in the offerings' order, with its next slot still to start. */
+            /** @description Each event the offerings are made on, once, with its next slot still to start: the league's favorite sport leagues' events first (#2722), then the rest, each group in the offerings' order. Create contest lists events in this order. */
             events: {
                 /**
                  * Format: uuid
@@ -17557,6 +17557,8 @@ export interface components {
                 /** @description The name of its next slot still to start ("Divisional round"); null when none is ahead. */
                 nextSlotName: string | null;
             }[];
+            /** @description Every sport in the order Create contest lists its sport chips (#2722): the league's favorites' sports first, then the rest in display order. Whether a sport is offered is the sport league list's isOffered. */
+            sports: ("GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS")[];
         };
         /** @description Names a template's offering on one Season slot. */
         GetContestOfferingAtSlotQuery: {

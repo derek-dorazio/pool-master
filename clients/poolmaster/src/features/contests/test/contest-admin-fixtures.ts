@@ -1,6 +1,6 @@
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import { withCoverage } from './covered-slots';
-import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, TierSetKind } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestOpeningReason, ContestType, formatContestTypeName, Sport, TierSetKind } from '@poolmaster/shared/domain';
 import { sportContestTypes, sportPlay } from '@/test/sport-play';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import type {
@@ -330,9 +330,16 @@ export function offeringFixture(
  * the event, and suggests the event's name and the contest type.
  */
 export async function offeringsServedFrom(
-  { listEvents, listTemplates, sports }: { listEvents: MockRead; listTemplates: MockRead; sports: readonly SportEventDto['sport'][] },
-): Promise<{ data: { offerings: ContestOfferingDto[]; events: ContestOfferingEventDto[] } }> {
+  { listEvents, listTemplates, sports, pickerSports = Object.values(Sport) }: {
+    listEvents: MockRead;
+    listTemplates: MockRead;
+    sports: readonly SportEventDto['sport'][];
+    /** The sports in the order the league's chips list them (#2722): every sport in the catalog's order, as for a league with no favorites. */
+    pickerSports?: readonly Sport[];
+  },
+): Promise<{ data: { offerings: ContestOfferingDto[]; events: ContestOfferingEventDto[]; sports: Sport[] } }> {
   const offerings: ContestOfferingDto[] = [];
+  const startOf = new Map<string, number>();
   for (const sport of sports) {
     const served = withEventOpenings(await listEvents?.({ query: { sport } })) as { data?: { events?: ServedEvent[] } } | undefined;
     // A read that answers every sport alike serves each event under its own sport only.
@@ -344,9 +351,12 @@ export async function offeringsServedFrom(
         const opening = event.contestOpenings.find((row) => row.contestType === template.contestType);
         if (opening === undefined || opening.opening === ContestOpening.CLOSED) continue;
         offerings.push(offeringFixture(event, template, opening.opening));
+        startOf.set(event.id, Date.parse(event.startDate));
       }
     }
   }
-  const eventIds = [...new Set(offerings.map((offering) => offering.sportEventId))];
-  return { data: { offerings, events: eventIds.map((sportEventId) => ({ sportEventId, nextSlotName: null })) } };
+  // The events soonest first, as the API lists a league's with no favorites.
+  const eventIds = [...new Set(offerings.map((offering) => offering.sportEventId))]
+    .sort((left, right) => (startOf.get(left) ?? 0) - (startOf.get(right) ?? 0));
+  return { data: { offerings, events: eventIds.map((sportEventId) => ({ sportEventId, nextSlotName: null })), sports: [...pickerSports] } };
 }

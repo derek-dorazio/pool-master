@@ -5,10 +5,13 @@ import { createRequestContextLogger } from '../../core/logger';
 import {
   type ContestManagementService,
 } from './service';
+import { favoritesFirst } from '../leagues/favorite-sports';
+import type { LeaguePickerOrderReader } from './picker-order';
 
 /** The contest setup route handlers; each calls `ContestManagementService`. */
 export function createContestManagementHandlers(
   contestManagementService: ContestManagementService,
+  pickerOrder: Pick<LeaguePickerOrderReader, 'read'>,
 ) {
   return {
     listOfferings,
@@ -26,9 +29,18 @@ export function createContestManagementHandlers(
     const logger = createRequestContextLogger(request);
     const { sportLeagueId } = request.query;
     logger.debug({ leagueId: request.params.id, sportLeagueId }, 'contest management offerings route start');
-    const { offerings, events } = await contestManagementService.listOfferings({ ...(sportLeagueId !== undefined && { sportLeagueId }) });
-    logger.info({ leagueId: request.params.id, sportLeagueId, offeringCount: offerings.length }, 'contest management offerings route completed');
-    return reply.send({ offerings: offerings.map(toContestOfferingDto), events });
+    const [{ offerings, events }, order] = await Promise.all([
+      contestManagementService.listOfferings({ ...(sportLeagueId !== undefined && { sportLeagueId }) }),
+      pickerOrder.read(request.params.id),
+    ]);
+    // The league's favorite sport leagues' events first (#2722), each event by its offerings' sport league.
+    const sportLeagueOfEvent = new Map(offerings.map((offering) => [offering.sportEventId, offering.sportLeagueId]));
+    logger.info({ leagueId: request.params.id, sportLeagueId, offeringCount: offerings.length, favoriteCount: order.favoriteSportLeagueIds.size }, 'contest management offerings route completed');
+    return reply.send({
+      offerings: offerings.map(toContestOfferingDto),
+      events: favoritesFirst(events, (event) => sportLeagueOfEvent.get(event.sportEventId), order.favoriteSportLeagueIds),
+      sports: order.sports,
+    });
   }
 
   async function getOfferingAtSlot(

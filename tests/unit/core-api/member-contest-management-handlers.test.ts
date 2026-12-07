@@ -7,6 +7,8 @@ import { expect } from '@jest/globals';
 import type { UserRepository } from '@poolmaster/shared/db';
 import { type ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import { createContestManagementHandlers } from '../../../packages/core-api/src/modules/contest-management/handler';
+import type { LeaguePickerOrder } from '../../../packages/core-api/src/modules/contest-management/picker-order';
+import { Sport } from '@poolmaster/shared/domain';
 import type { MemberDirectoryService } from '../../../packages/core-api/src/modules/leagues/member-directory-service';
 import { createMemberHandlers } from '../../../packages/core-api/src/modules/leagues/member-handler';
 import { type MemberService } from '../../../packages/core-api/src/modules/leagues/member-service';
@@ -15,6 +17,8 @@ import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { refusal } from '../../support/refusal';
 
 const boom = new Error('database down');
+/** A league with no favorites: sports in display order. */
+const noFavorites = { read: (_leagueId: string): Promise<LeaguePickerOrder> => Promise.resolve({ favoriteSportLeagueIds: new Set(), sports: [Sport.FOOTBALL, Sport.GOLF] }) };
 
 describe('league member handlers', () => {
   const member = buildUser({ id: 'user-2' });
@@ -122,7 +126,7 @@ describe('contest management handlers', () => {
 
   it('answers each read and change with the contest, passing the path and body through', async () => {
     const fake = service();
-    const handlers = createContestManagementHandlers(fake as unknown as ContestManagementService);
+    const handlers = createContestManagementHandlers(fake as unknown as ContestManagementService, noFavorites);
 
     for (const name of names) {
       expect((await callHandler(handlers[name], requests[name]())).body).toEqual({ contest });
@@ -134,13 +138,13 @@ describe('contest management handlers', () => {
   });
 
   it.each(names)('%s answers a refused change with the error\'s own status and code', async (name) => {
-    const handlers = createContestManagementHandlers(service(refusal('CONTEST_CONFIGURATION_LOCKED', 409, 'Picks are open')) as unknown as ContestManagementService);
+    const handlers = createContestManagementHandlers(service(refusal('CONTEST_CONFIGURATION_LOCKED', 409, 'Picks are open')) as unknown as ContestManagementService, noFavorites);
 
     await expect(callHandler(handlers[name], requests[name]())).rejects.toMatchObject({ statusCode: 409, code: 'CONTEST_CONFIGURATION_LOCKED' });
   });
 
   it.each(names)('%s passes an unexpected failure on to the global error handler', async (name) => {
-    const handlers = createContestManagementHandlers(service(boom) as unknown as ContestManagementService);
+    const handlers = createContestManagementHandlers(service(boom) as unknown as ContestManagementService, noFavorites);
 
     await expect(callHandler(handlers[name], requests[name]())).rejects.toBe(boom);
   });
@@ -151,12 +155,29 @@ describe('contest management handlers', () => {
       offerings: [{ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null }],
       events,
     }));
-    const handlers = createContestManagementHandlers({ listOfferings } as unknown as ContestManagementService);
+    const handlers = createContestManagementHandlers({ listOfferings } as unknown as ContestManagementService, noFavorites);
 
     const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: { sportLeagueId: 'golf' } }));
 
     expect(listOfferings).toHaveBeenCalledWith({ sportLeagueId: 'golf' });
-    expect(reply.body).toEqual({ offerings: [{ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], events });
+    expect(reply.body).toEqual({ offerings: [{ templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], events, sports: [Sport.FOOTBALL, Sport.GOLF] });
+  });
+
+  it('lists the league\'s favorite sport leagues\' events first and its sports in picker order, reading the order for the league asked about (#2722)', async () => {
+    const listOfferings = jest.fn((..._args: unknown[]) => Promise.resolve({
+      offerings: [
+        { templateId: 'nfl-t', sportLeagueId: 'nfl', sportEventId: 'nfl-e', seasonSlotIds: ['s1'], teams: [], startsAt: null, endsAt: null },
+        { templateId: 'pga-t', sportLeagueId: 'pga', sportEventId: 'pga-e', seasonSlotIds: ['s2'], teams: [], startsAt: null, endsAt: null },
+      ],
+      events: [{ sportEventId: 'nfl-e', nextSlotName: null }, { sportEventId: 'pga-e', nextSlotName: null }],
+    }));
+    const read = jest.fn((_leagueId: string): Promise<LeaguePickerOrder> => Promise.resolve({ favoriteSportLeagueIds: new Set(['pga']), sports: [Sport.GOLF, Sport.FOOTBALL] }));
+    const handlers = createContestManagementHandlers({ listOfferings } as unknown as ContestManagementService, { read });
+
+    const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: {} }));
+
+    expect(read).toHaveBeenCalledWith('league-1');
+    expect(reply.body).toMatchObject({ events: [{ sportEventId: 'pga-e' }, { sportEventId: 'nfl-e' }], sports: [Sport.GOLF, Sport.FOOTBALL] });
   });
 
   it('answers with only the league\'s contest already on a template\'s offering on a slot, and null when there is none', async () => {
@@ -164,7 +185,7 @@ describe('contest management handlers', () => {
       offering: { templateId: 't1', seasonSlotIds: ['slot-1'], teams: [], startsAt: new Date('2027-02-07T23:30:00.000Z'), endsAt: null },
       existingContestId: 'c1',
     }));
-    const handlers = createContestManagementHandlers({ offeringAtSlot } as unknown as ContestManagementService);
+    const handlers = createContestManagementHandlers({ offeringAtSlot } as unknown as ContestManagementService, noFavorites);
 
     const reply = await callHandler(handlers.getOfferingAtSlot, stubRequest({ params: { id: 'league-1' }, query: { templateId: 't1', seasonSlotId: 'slot-1' } }));
 
