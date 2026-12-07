@@ -22,6 +22,7 @@ import { ReleaseSportEventJobPayloadSchema } from '../events/release-sport-event
 import { SyncEventGamesAndTiersJobPayloadSchema } from '../events/synced-field-follow-up-job';
 import { EventContestsJobPayloadSchema } from '../events/event-contests-job-requests';
 import { ResolveMappedParticipantFindingsJobPayloadSchema } from '../ingestion/findings/mapped-participant-findings-job';
+import { RefreshSeasonSlotDatesJobPayloadSchema } from '../events/season-slot-dates-job';
 import { RefreshSlotTiebreakersJobPayloadSchema } from '../events/slot-tiebreaker-job';
 import { RecheckAllRemindersJobPayloadSchema, RecheckEventRemindersJobPayloadSchema } from '../notifications/recheck-reminders-job';
 import { VoidUnplayedGamePicksJobPayloadSchema } from '../selections/void-game-picks-job';
@@ -34,6 +35,7 @@ import { RateLeaguePlayersJobPayloadSchema } from '../player-ratings/rate-league
 import { BackfillRatingBoxScoresJobPayloadSchema } from '../player-ratings/rating-box-score-backfill-job';
 import { BuildPlayerTierSetsJobPayloadSchema } from '../events/player-tier-sets-job';
 import { CloseLeagueChampionshipYearJobPayloadSchema } from '../championship/year-close-job-requests';
+import { YearInReviewEmailsJobPayloadSchema } from '../history/year-review-job-requests';
 import { CrownDueCupsJobPayloadSchema, CrownDueCupsOf, FlagCrownedCupCorrectionJobPayloadSchema } from '../cups/cup-crowning-job-requests';
 import { RemapProviderJobPayloadSchema } from '../ingestion/remap/provider-remap-job-requests';
 import { DrawSquaresBoardJobPayloadSchema } from '../selections/squares-draw-job';
@@ -59,6 +61,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: EventContestsJobPayloadSchema,
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: ResolveMappedParticipantFindingsJobPayloadSchema,
   [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: RefreshSlotTiebreakersJobPayloadSchema,
+  [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: RefreshSeasonSlotDatesJobPayloadSchema,
   [BackgroundJobType.RECHECK_EVENT_REMINDERS]: RecheckEventRemindersJobPayloadSchema,
   [BackgroundJobType.RECHECK_ALL_REMINDERS]: RecheckAllRemindersJobPayloadSchema,
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: SyncLeagueRosterJobPayloadSchema,
@@ -67,6 +70,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.REFRESH_SEASON_COMPETITION_STATUS]: RefreshSeasonCompetitionStatusJobPayloadSchema,
   [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: RefreshSeasonPhaseStatusJobPayloadSchema,
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: CloseLeagueChampionshipYearJobPayloadSchema,
+  [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: YearInReviewEmailsJobPayloadSchema,
   [BackgroundJobType.REOPEN_EVENT_CONTESTS]: EventContestsJobPayloadSchema,
   [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: VoidUnplayedGamePicksJobPayloadSchema,
   [BackgroundJobType.SCORE_GAME_PLAYERS]: ScoreGamePlayersJobPayloadSchema,
@@ -114,6 +118,7 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: ({ sportEventId }) => ({ sportEventId }),
+  [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.RECHECK_EVENT_REMINDERS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.RECHECK_ALL_REMINDERS]: () => ({}),
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: ({ sportLeagueId }) => ({ sportLeagueId }),
@@ -123,6 +128,8 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.REFRESH_SEASON_PHASE_STATUS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // A league's year spans its sports leagues and events, so the job names none.
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: () => ({}),
+  // A league's year in review spans its sports leagues too.
+  [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: () => ({}),
   [BackgroundJobType.REOPEN_EVENT_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SCORE_GAME_PLAYERS]: ({ sportEventId }) => ({ sportEventId }),

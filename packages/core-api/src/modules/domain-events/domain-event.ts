@@ -125,6 +125,12 @@ export const DomainEventType = {
    * each open and live contest's next reminder was worked out from the old hours.
    */
   ENTRY_REMINDER_HOURS_CHANGED: 'ENTRY_REMINDER_HOURS_CHANGED',
+  /**
+   * A league's championship year closed (#2666): its standings are stored and its results stand.
+   * Said by the year-end job's close (`ChampionshipYearCloseService`), once per league and year; a
+   * closed year whose standings are stored later is not one.
+   */
+  LEAGUE_CHAMPIONSHIP_YEAR_CLOSED: 'LEAGUE_CHAMPIONSHIP_YEAR_CLOSED',
 } as const;
 export type DomainEventType = (typeof DomainEventType)[keyof typeof DomainEventType];
 
@@ -291,11 +297,24 @@ export interface SportEventAutoLifecycleSwitchedOn {
 }
 
 /** Every domain event: one member per entity change, discriminated by `type`. */
-/** Season slots moved to a later start (#2015), by the events playing them. */
+/**
+ * Season slots whose dates changed (#2015, #2689): first set, moved earlier or moved later, by the
+ * events playing them, whichever writer dated them (the events sync, or `SeasonSlotDatesService`).
+ */
 export interface SeasonSlotsRescheduled {
   type: typeof DomainEventType.SEASON_SLOTS_RESCHEDULED;
-  /** The events that play the moved slots, each once. */
-  sportEventIds: readonly string[];
+  /** Each event playing a slot whose dates changed, once. */
+  events: readonly RescheduledSlotsEvent[];
+}
+
+/** An event whose slots' dates changed. */
+export interface RescheduledSlotsEvent {
+  sportEventId: string;
+  /**
+   * Whether a slot of it that already had a start now starts later: only that can move a live
+   * contest's cutoff back past now (#2015). A slot dated for the first time is not later.
+   */
+  movedLater: boolean;
 }
 
 /** A Season slot no event plays and no contest covers, cancelled as its feed lists no game in it (26.4c). */
@@ -386,7 +405,13 @@ export interface SportLeagueSeasonCreated {
   sportLeagueSeasonId: string;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged;
+export interface LeagueChampionshipYearClosed {
+  type: typeof DomainEventType.LEAGUE_CHAMPIONSHIP_YEAR_CLOSED;
+  leagueId: string;
+  championshipYear: number;
+}
+
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged | LeagueChampionshipYearClosed;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

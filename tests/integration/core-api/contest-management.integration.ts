@@ -24,7 +24,7 @@ import type {
   ErrorEnvelope,
   LeagueContextResponse,
 } from '@poolmaster/shared/dto';
-import { ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { expectDefined } from '../../support/expect-defined';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
@@ -773,6 +773,26 @@ describe('Contest management integration', () => {
           .resolves.toMatchObject({ status: ContestStatus.DRAFT });
       } finally {
         await prisma.sportEvent.update({ where: { id: sportEventId }, data: { startDate } });
+      }
+    });
+
+    it('refuses opening a draft whose event was moved back to a draft with 409 SPORT_EVENT_NOT_RELEASED, and it stays a draft', async () => {
+      const draftId = await createDraft('Unreleased Draft');
+      const prisma = getPrisma();
+      const { status } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId } });
+      await prisma.sportEvent.update({ where: { id: sportEventId }, data: { status: SportEventStatus.DRAFT } });
+      try {
+        const openRes = await getApp().inject({
+          method: 'POST',
+          url: openContestUrl(leagueId, draftId),
+          headers: withoutJsonBodyHeaders(ownerHeaders),
+        });
+        expect(openRes.statusCode).toBe(409);
+        expect(openRes.json<ErrorEnvelope>().error.code).toBe('SPORT_EVENT_NOT_RELEASED');
+        await expect(prisma.contest.findUniqueOrThrow({ where: { id: draftId } }))
+          .resolves.toMatchObject({ status: ContestStatus.DRAFT });
+      } finally {
+        await prisma.sportEvent.update({ where: { id: sportEventId }, data: { status } });
       }
     });
   });

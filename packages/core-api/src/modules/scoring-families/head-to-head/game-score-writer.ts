@@ -152,7 +152,7 @@ export async function writeGameScores(
   const mappedHere = new Map(storedGames.flatMap((each) => (each.externalId === null ? [] : [[each.externalId, each.game] as const])));
   const matchById = new Map(loaded.map((match) => [match.id, match]));
   const unmapped = games.filter((game) => !mappedHere.has(game.providerGameId));
-  const elsewhere = new Map((await deps.games.findByProviderExternalIds(providerCode, unmapped.map((game) => game.providerGameId)))
+  const elsewhere = new Map((await deps.games.findByProviderExternalIds(providerCode, { sportEventId }, unmapped.map((game) => game.providerGameId)))
     .flatMap((each) => (each.externalId === null || each.game.sportEventId === sportEventId ? [] : [[each.externalId, each.game] as const])));
   const sidedMatches = unmapped.length === 0 ? [] : loaded.filter(hasBothSides);
   // A final or live game has a score to place on its match's sides; a game not under way has none.
@@ -214,7 +214,7 @@ export async function writeGameScores(
       deps.domainEvents.collect({ type: DomainEventType.MATCH_GAME_DECIDED, sportEventId, sportEventRoundMatchGameId: gameId, decidedAt }),
     ]),
   ]));
-  await deps.games.applySync({ providerCode, created: placement.created, mapped: placement.mapped, moved: placement.moved, scores, periods: periods.writes }, gamesChanged.jobs);
+  await deps.games.applySync({ sportEventId, providerCode, created: placement.created, mapped: placement.mapped, moved: placement.moved, scores, periods: periods.writes }, gamesChanged.jobs);
   gamesChanged.queued();
 
   const series = seriesStandings(deps, sportEventId, placed, placement.overLength, storedGames, scored);

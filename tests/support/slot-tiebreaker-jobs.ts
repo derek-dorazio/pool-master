@@ -63,3 +63,15 @@ export function remindersRecheckJob(sportEventId: string): BackgroundJobRequest 
     dedupeKey: `${BackgroundJobType.RECHECK_EVENT_REMINDERS}:${sportEventId}`,
   };
 }
+
+/** The job a write of an event's games carries to date its Season slots from their Games (#2689). */
+export function slotDatesRefreshJob(sportEventId: string): BackgroundJobRequest {
+  return {
+    type: BackgroundJobType.REFRESH_SEASON_SLOT_DATES,
+    payload: { sportEventId },
+    sportEventId,
+    runAt: undefined,
+    start: TEST_JOB_START,
+    dedupeKey: `${BackgroundJobType.REFRESH_SEASON_SLOT_DATES}:${sportEventId}`,
+  };
+}

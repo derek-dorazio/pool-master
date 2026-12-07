@@ -1295,7 +1295,7 @@ describe('League plan', () => {
     fireEvent.click(await screen.findByTestId('league-plan-card-FREE-move'));
     fireEvent.click(screen.getByTestId('league-plan-confirm-save'));
 
-    expect(await screen.findByTestId('league-plan-confirm-error')).toHaveTextContent('Inactive leagues are read-only outside lifecycle actions.');
+    expect(await screen.findByTestId('league-plan-confirm-error')).toHaveTextContent('This league is inactive, so it takes no changes until a commissioner activates it again.');
     expect(screen.getByTestId('league-plan-confirm')).toBeInTheDocument();
   });
 
@@ -1574,13 +1574,13 @@ describe('Favorite sports and event emails', () => {
     const favorites = within(screen.getByTestId('league-settings-event-emails'));
     expect(favorites.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/event-emails/edit');
     fireEvent.click(screen.getByTestId('league-settings-event-emails-help'));
-    expect(screen.getByTestId('league-settings-event-emails-help-callout')).toHaveTextContent('New contests start on your favorite sport.');
+    expect(screen.getByTestId('league-settings-event-emails-help-callout')).toHaveTextContent('Your favorites come first when you set up contests.');
     expect(screen.getByTestId('league-settings-event-emails-help-callout')).not.toHaveTextContent('emailed');
     view.unmount();
 
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
     fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
-    expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('Star the sport leagues your league plays most. New contests start on your favorite sport.');
+    expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('Star the sport leagues your league plays most. They come first when you set up contests.');
     expect(screen.getByTestId('edit-event-emails-page-help-callout')).not.toHaveTextContent('email');
     expect(screen.queryByTestId('edit-event-emails-delivery')).not.toBeInTheDocument();
   });

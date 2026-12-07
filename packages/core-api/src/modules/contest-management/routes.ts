@@ -3,7 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { PrismaLeagueMembershipRepository } from '../../adapters';
+import { PrismaLeagueFavoriteSportLeagueRepository, PrismaLeagueMembershipRepository, PrismaSportRepository } from '../../adapters';
+import { LeaguePickerOrderReader } from './picker-order';
 import { requireCommissioner } from '../leagues/permissions';
 import { createContestManagementHandlers } from './handler';
 import { createContestManagementService } from './wiring';
@@ -21,6 +22,7 @@ export function contestManagementModule(
 
   const prisma = getAppPrisma(fastify);
   const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.
   const contestManagementService = createContestManagementService(prisma, fastify.log, opts.planEntitlements, {
     domainEvents: opts.domainEvents,
     contestOpened: createContestNotices(prisma, {
@@ -29,14 +31,17 @@ export function contestManagementModule(
       logger: fastify.log,
     }),
   });
-  const handlers = createContestManagementHandlers(contestManagementService);
+  const handlers = createContestManagementHandlers(contestManagementService, new LeaguePickerOrderReader({
+    favorites: new PrismaLeagueFavoriteSportLeagueRepository(prisma),
+    sports: new PrismaSportRepository(prisma),
+  }));
 
   fastify.get('/offerings', {
     schema: {
       tags: ['Contest Management'],
       summary: 'List what a contest can be made of now',
       description:
-        'Every active template, of one sport league or all, with the Season slots of its league\'s current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots\' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card. Create contest sends an offering\'s templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Five reads, however many templates, slots and events.',
+        'Every active template, of one sport league or all, with the Season slots of its league\'s current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots\' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card: the league\'s favorite sport leagues\' events first (#2722). And every sport in the order Create contest lists its chips, the league\'s favorites\' sports first. Create contest sends an offering\'s templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Seven reads, however many templates, slots, events and favorites: the five of the offerings, the league\'s favorites and the sports.',
       operationId: 'listContestOfferings',
       querystring: schemaRef('ListContestOfferingsQuery'),
       response: {
@@ -121,7 +126,7 @@ export function contestManagementModule(
       tags: ['Contest Management'],
       summary: 'Open a draft contest to the league',
       description:
-        'Moves a DRAFT contest to OPEN so league members can see and enter it, and returns it as getContestConfiguration does. Commissioner only. There is no undo: from here its name, configuration and existence are locked. The event\'s field need not be ready; entries wait on it.',
+        'Moves a DRAFT contest to OPEN so league members can see and enter it, and returns it as getContestConfiguration does. Commissioner only. There is no undo: from here its name, configuration and existence are locked. Whether a draft can open now is the managed contest\'s openBlockedBy, the same rule as the event, field and first-slot refusals below: a client shows it and works out no reason of its own.',
       operationId: 'openContest',
       response: {
         200: schemaRef('ContestManagementResponse'),
@@ -134,7 +139,7 @@ export function contestManagementModule(
         },
         409: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'CONTEST_NOT_DRAFT — the contest is already open, or past it. CONTEST_EVENT_ALREADY_STARTED — the event\'s start time has passed or it is IN_PROGRESS, COMPLETED or CANCELLED; the draft stays a draft. CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the event\'s active field can no longer fill under its salary cap, for example after withdrawals; edit the draft first.',
+          description: 'CONTEST_NOT_DRAFT — the contest is already open, or past it. CONTEST_EVENT_ALREADY_STARTED — the event\'s start time has passed or it is IN_PROGRESS, COMPLETED or CANCELLED; the draft stays a draft. SPORT_EVENT_NOT_RELEASED — one of its events is still a draft. SPORT_EVENT_FIELD_NOT_LOADED — one of its events has no field loaded yet. CONTEST_FIELD_NOT_DECIDED — it picks from its first slot\'s teams and a game feeding that slot has not finished. CONTEST_PICKS_NOT_TIERED — it picks players and its first slot\'s player tier set is not built yet. CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the event\'s active field can no longer fill under its salary cap, for example after withdrawals; edit the draft first.',
         },
         422: {
           ...schemaRef('ErrorEnvelope'),

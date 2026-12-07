@@ -25,7 +25,6 @@ import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 const getCurrentUserMock = vi.fn();
 const getContestLeaderboardMock = vi.fn();
 const getLeagueByCodeMock = vi.fn();
-const getYearReviewMock = vi.fn();
 const listMyContestEntriesMock = vi.fn();
 const listContestsMock = vi.fn();
 const listCupsMock = vi.fn();
@@ -43,7 +42,6 @@ bindApiMocks({
   getUser: getCurrentUserMock,
   getContestLeaderboard: getContestLeaderboardMock,
   getLeagueByCode: getLeagueByCodeMock,
-  getYearReview: getYearReviewMock,
   listMyContestEntries: listMyContestEntriesMock,
   listContests: listContestsMock,
   listCups: listCupsMock,
@@ -233,7 +231,6 @@ function primeMocks({
   // The finals belong to the calendar's current year; its newest closed year has none lately.
   const { currentYear } = buildChampionshipCalendar();
   listContestResultsMock.mockImplementation(({ query }: { query: { year: number } }) => apiSuccess({ contests: query.year === currentYear ? finals : [] }));
-  getYearReviewMock.mockResolvedValue(apiSuccess({ yearReview: { year: 2025, status: 'READY', sentAt: null, sentByName: null } }));
   // The viewer's team's entries across the league's current contests, in one read (#1197).
   listMyContestEntriesMock.mockResolvedValue(apiSuccess({ entries: Object.values(entriesByContest).flat(), places }));
   getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: setupGuide }));
@@ -247,7 +244,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   for (const mock of [
-    getCurrentUserMock, getContestLeaderboardMock, getLeagueByCodeMock, getYearReviewMock,
+    getCurrentUserMock, getContestLeaderboardMock, getLeagueByCodeMock,
     listMyContestEntriesMock, listContestsMock, listCupsMock, getLeagueSquadMock, refreshTokenMock,
     listContestResultsMock, getEventBracketMock, getChampionshipCalendarMock, getLeagueSetupGuideMock, dismissLeagueSetupGuideMock,
   ]) {
@@ -256,20 +253,6 @@ afterEach(() => {
 });
 
 describe('League Home', () => {
-  it('tells the commissioner last year\'s year in review is ready to send, and never asks for it for a member', async () => {
-    primeMocks({ role: 'COMMISSIONER' });
-    const { unmount } = renderLeagueHome();
-    expect(await screen.findByTestId('year-review-ready')).toHaveTextContent('Your 2025 year in review is ready to send');
-    unmount();
-
-    getYearReviewMock.mockClear();
-    primeMocks();
-    renderLeagueHome();
-    expect(await screen.findByTestId('league-home-identity')).toBeInTheDocument();
-    expect(getYearReviewMock).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('year-review-ready')).not.toBeInTheDocument();
-  });
-
   it('shows the league once, compactly: name and counts, with no league code members could not use', async () => {
     primeMocks();
 
@@ -659,16 +642,6 @@ describe('League Home', () => {
     await screen.findByTestId('league-home-more-contests');
     expect(listCupsMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('league-home-cups')).not.toBeInTheDocument();
-  });
-
-  it('offers the commissioner no year in review on a plan without its email', async () => {
-    primeMocks({ role: 'COMMISSIONER', features: Object.values(PlanFeature).filter((feature) => feature !== PlanFeature.EMAIL_YEAR_IN_REVIEW) });
-
-    renderLeagueHome();
-
-    await screen.findByTestId('league-home-identity');
-    expect(getYearReviewMock).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('year-review-ready')).not.toBeInTheDocument();
   });
 
   it('shows no cups card before the league has a contest in the year', async () => {

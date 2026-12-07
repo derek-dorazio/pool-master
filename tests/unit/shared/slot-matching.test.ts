@@ -1,10 +1,10 @@
-import { placePlaysByBracket, ProviderSeasonType, seasonPlace, EventGrouping, MatchFormat, SeasonSlotStatus, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, SlotKind, SlotWindowStatus, type ProviderPlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { gameKickoffOf, slotDatesFromKickoffs, placePlaysByBracket, ProviderSeasonType, seasonPlace, EventGrouping, MatchFormat, SeasonSlotStatus, eventGroupOf, matchProviderSlots, placeSlotsByName, playsOutsideSeason, slotDatesChange, SlotKind, SlotWindowStatus, type ProviderPlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { post, reg, vendor } from '../../support/provider-places';
 
 // The one matcher of a provider's codes and dates to Season slots (league model slices 8 and 13, #2005, #2012).
 
 const slot = (seasonSlotId: string, providerPlace: ProviderPlace | null, dates: Partial<Pick<SyncSeasonSlot, 'startsAt' | 'endsAt' | 'window' | 'status'>> = {}): SyncSeasonSlot => ({
-  seasonSlotId, status: dates.status ?? SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, slotKind: SlotKind.FINAL, slotName: null, providerPlace, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, endsAt: dates.endsAt ?? null, window: dates.window ?? null, conferenceTeams: null, confirmedGameIds: new Set(), calendarWeek: null,
+  seasonSlotId, status: dates.status ?? SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: `definition-${seasonSlotId}`, key: seasonSlotId, slotKind: SlotKind.FINAL, slotName: null, providerPlace, linkedCode: null, coveredByTemplate: true, placedByWindow: dates.window !== undefined && dates.window !== null, sportEventId: null, eventGrouping: EventGrouping.ONE_EVENT, seasonCompetitionId: 'competition', competitionName: null, restOfPhase: false, startsAt: dates.startsAt ?? null, endsAt: dates.endsAt ?? null, datedByGames: false, window: dates.window ?? null, conferenceTeams: null, confirmedGameIds: new Set(), calendarWeek: null,
 });
 const windowed = (seasonSlotId: string, from: string, to: string, status: SlotWindowStatus = SlotWindowStatus.CONFIRMED) =>
   slot(seasonSlotId, null, { window: { startsAt: new Date(from), endsAt: new Date(to), status } });
@@ -469,5 +469,21 @@ describe('matchProviderSlots for a feed that numbers its weeks across the season
 
     expect(matches.unmatched).toEqual([play(post(4)), play(vendor('40'))]);
     expect(matches.unplaced).toEqual([]);
+  });
+});
+
+describe('a slot\'s dates from its placed Games (#2689)', () => {
+  it('runs from the earliest kickoff to the latest, passing over a Game with none, and is null when no Game has one', () => {
+    expect(slotDatesFromKickoffs([new Date('2027-01-11T01:15:00Z'), null, new Date('2027-01-10T18:00:00Z')]))
+      .toEqual({ startsAt: new Date('2027-01-10T18:00:00Z'), endsAt: new Date('2027-01-11T01:15:00Z') });
+    expect(slotDatesFromKickoffs([null])).toBeNull();
+    expect(slotDatesFromKickoffs([])).toBeNull();
+  });
+
+  it('takes Game 1\'s kickoff from its match, which the game slate keeps current, and a later series game\'s from itself', () => {
+    const match = { scheduledDate: new Date('2027-04-20T23:00:00Z') };
+
+    expect(gameKickoffOf({ gameNumber: 1, scheduledDate: new Date('2027-04-19T23:00:00Z') }, match)).toEqual(match.scheduledDate);
+    expect(gameKickoffOf({ gameNumber: 2, scheduledDate: new Date('2027-04-22T23:00:00Z') }, match)).toEqual(new Date('2027-04-22T23:00:00Z'));
   });
 });

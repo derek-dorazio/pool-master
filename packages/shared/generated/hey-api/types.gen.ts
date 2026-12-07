@@ -3285,6 +3285,113 @@ export type ChampionshipClosingSlotDto = {
 };
 
 /**
+ * A counted contest of the year not yet final, which holds an open year past its settle date.
+ */
+export type ChampionshipYearWaitingContestDto = {
+    contestId: string;
+    /**
+     * The contest's name.
+     */
+    name: string;
+    /**
+     * Where it stands: not yet COMPLETED.
+     */
+    status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+    leagueId: string;
+    /**
+     * The league it is in.
+     */
+    leagueName: string;
+};
+
+/**
+ * One global championship year, as the root admin reads it.
+ */
+export type ChampionshipYearAdminDto = {
+    /**
+     * The championship year, such as 2026.
+     */
+    year: number;
+    /**
+     * OPEN until the hourly year check settles it; SETTLED once every league with a final contest in it has closed it.
+     */
+    status: 'OPEN' | 'SETTLED';
+    /**
+     * When it settles (#2666): its latest real slot end plus that league's stat correction window. Null while a real slot of it has no end date, and for a year with no Season.
+     */
+    settlesAt: string | null;
+    /**
+     * When the year check settled it; null while OPEN.
+     */
+    settledAt: string | null;
+    /**
+     * An open year's counted contests not yet final, oldest first, drafts that can never open left out; empty once SETTLED. Past the settle date these hold it open.
+     */
+    waitingOn: Array<{
+        contestId: string;
+        /**
+         * The contest's name.
+         */
+        name: string;
+        /**
+         * Where it stands: not yet COMPLETED.
+         */
+        status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+        leagueId: string;
+        /**
+         * The league it is in.
+         */
+        leagueName: string;
+    }>;
+};
+
+/**
+ * The global championship years (#2666).
+ */
+export type ChampionshipYearAdminListResponse = {
+    /**
+     * Every championship year, newest first.
+     */
+    championshipYears: Array<{
+        /**
+         * The championship year, such as 2026.
+         */
+        year: number;
+        /**
+         * OPEN until the hourly year check settles it; SETTLED once every league with a final contest in it has closed it.
+         */
+        status: 'OPEN' | 'SETTLED';
+        /**
+         * When it settles (#2666): its latest real slot end plus that league's stat correction window. Null while a real slot of it has no end date, and for a year with no Season.
+         */
+        settlesAt: string | null;
+        /**
+         * When the year check settled it; null while OPEN.
+         */
+        settledAt: string | null;
+        /**
+         * An open year's counted contests not yet final, oldest first, drafts that can never open left out; empty once SETTLED. Past the settle date these hold it open.
+         */
+        waitingOn: Array<{
+            contestId: string;
+            /**
+             * The contest's name.
+             */
+            name: string;
+            /**
+             * Where it stands: not yet COMPLETED.
+             */
+            status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+            leagueId: string;
+            /**
+             * The league it is in.
+             */
+            leagueName: string;
+        }>;
+    }>;
+};
+
+/**
  * A contest of the year not yet final.
  */
 export type ChampionshipCalendarContestDto = {
@@ -3307,6 +3414,10 @@ export type ChampionshipCalendarYearDto = {
      * True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens.
      */
     isClosed: boolean;
+    /**
+     * When an open year settles (#2666): its last real game's end plus that league's stat correction window. Null once the league closed it, and while a game of the year has no date yet. The year closes at the first hourly check past it with its contests all final.
+     */
+    settlesAt: string | null;
     /**
      * What holds an open year open: each sport league's last slot of the year still to finish, earliest first and an undated one last. Empty once closed, and when only contests hold it.
      */
@@ -3373,6 +3484,10 @@ export type ChampionshipCalendarResponse = {
          * True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens.
          */
         isClosed: boolean;
+        /**
+         * When an open year settles (#2666): its last real game's end plus that league's stat correction window. Null once the league closed it, and while a game of the year has no date yet. The year closes at the first hourly check past it with its contests all final.
+         */
+        settlesAt: string | null;
         /**
          * What holds an open year open: each sport league's last slot of the year still to finish, earliest first and an undated one last. Empty once closed, and when only contests hold it.
          */
@@ -17034,7 +17149,7 @@ export type ContestOfferingListResponse = {
         }>;
     }>;
     /**
-     * Each event the offerings are made on, once, in the offerings' order, with its next slot still to start.
+     * Each event the offerings are made on, once, with its next slot still to start: the league's favorite sport leagues' events first (#2722), then the rest, each group in the offerings' order. Create contest lists events in this order.
      */
     events: Array<{
         /**
@@ -17046,6 +17161,10 @@ export type ContestOfferingListResponse = {
          */
         nextSlotName: string | null;
     }>;
+    /**
+     * Every sport in the order Create contest lists its sport chips (#2722): the league's favorites' sports first, then the rest in display order. Whether a sport is offered is the sport league list's isOffered.
+     */
+    sports: Array<'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS'>;
 };
 
 /**
@@ -17634,9 +17753,9 @@ export type ContestManagementDetailDto = {
      */
     salaryCap: number | null;
     /**
-     * Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.
+     * Why "Open to league" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest's cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.
      */
-    openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
+    openBlockedBy: 'EVENT_STARTED' | 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
     /**
      * Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies.
      */
@@ -18616,9 +18735,9 @@ export type ContestManagementResponse = {
          */
         salaryCap: number | null;
         /**
-         * Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.
+         * Why "Open to league" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest's cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.
          */
-        openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
+        openBlockedBy: 'EVENT_STARTED' | 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
         /**
          * Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies.
          */
@@ -39638,55 +39757,6 @@ export type SquadHistoryResponse = {
 };
 
 /**
- * Where the year in review of the league's latest closed championship year stands.
- */
-export type YearReviewDto = {
-    /**
-     * The league's latest closed championship year: the only year whose review can be sent. Null while the league has closed none.
-     */
-    year: number | null;
-    /**
-     * NOTHING_TO_SEND: no year closed yet, or no championship contest counted in it. READY: the commissioner can send it. SENT: it was sent.
-     */
-    status: 'NOTHING_TO_SEND' | 'READY' | 'SENT';
-    /**
-     * When it was sent; null until then.
-     */
-    sentAt: string | null;
-    /**
-     * Who sent it; null until then, or once their account is gone.
-     */
-    sentByName: string | null;
-};
-
-/**
- * Where the year in review of the league's latest closed championship year stands.
- */
-export type YearReviewResponse = {
-    /**
-     * Where the year in review of the league's latest closed championship year stands.
-     */
-    yearReview: {
-        /**
-         * The league's latest closed championship year: the only year whose review can be sent. Null while the league has closed none.
-         */
-        year: number | null;
-        /**
-         * NOTHING_TO_SEND: no year closed yet, or no championship contest counted in it. READY: the commissioner can send it. SENT: it was sent.
-         */
-        status: 'NOTHING_TO_SEND' | 'READY' | 'SENT';
-        /**
-         * When it was sent; null until then.
-         */
-        sentAt: string | null;
-        /**
-         * Who sent it; null until then, or once their account is gone.
-         */
-        sentByName: string | null;
-    };
-};
-
-/**
  * One holder of a record value.
  */
 export type RecordHolderDto = {
@@ -41346,7 +41416,7 @@ export type ActivityJobDto = {
     /**
      * The job's handler. Its kind follows from it.
      */
-    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
+    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
     /**
      * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
      */
@@ -41495,7 +41565,7 @@ export type ActivityListResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -41621,7 +41691,7 @@ export type ActivityJobResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -45151,7 +45221,7 @@ export type OpenContestErrors = {
      */
     404: ErrorEnvelope;
     /**
-     * CONTEST_NOT_DRAFT — the contest is already open, or past it. CONTEST_EVENT_ALREADY_STARTED — the event's start time has passed or it is IN_PROGRESS, COMPLETED or CANCELLED; the draft stays a draft. CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the event's active field can no longer fill under its salary cap, for example after withdrawals; edit the draft first.
+     * CONTEST_NOT_DRAFT — the contest is already open, or past it. CONTEST_EVENT_ALREADY_STARTED — the event's start time has passed or it is IN_PROGRESS, COMPLETED or CANCELLED; the draft stays a draft. SPORT_EVENT_NOT_RELEASED — one of its events is still a draft. SPORT_EVENT_FIELD_NOT_LOADED — one of its events has no field loaded yet. CONTEST_FIELD_NOT_DECIDED — it picks from its first slot's teams and a game feeding that slot has not finished. CONTEST_PICKS_NOT_TIERED — it picks players and its first slot's player tier set is not built yet. CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the event's active field can no longer fill under its salary cap, for example after withdrawals; edit the draft first.
      */
     409: ErrorEnvelope;
     /**
@@ -45987,76 +46057,6 @@ export type GetChampionshipResponses = {
 };
 
 export type GetChampionshipResponse = GetChampionshipResponses[keyof GetChampionshipResponses];
-
-export type GetYearReviewData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/leagues/{id}/history/year-review';
-};
-
-export type GetYearReviewErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-};
-
-export type GetYearReviewError = GetYearReviewErrors[keyof GetYearReviewErrors];
-
-export type GetYearReviewResponses = {
-    /**
-     * Where the year in review of the league's latest closed championship year stands.
-     */
-    200: YearReviewResponse;
-};
-
-export type GetYearReviewResponse = GetYearReviewResponses[keyof GetYearReviewResponses];
-
-export type SendYearReviewData = {
-    body?: never;
-    path: {
-        id: string;
-        /**
-         * The year whose review to send, such as 2026: only the league's latest closed championship year can be sent.
-         */
-        year: number;
-    };
-    query?: never;
-    url: '/api/v1/leagues/{id}/history/year-review/{year}/send';
-};
-
-export type SendYearReviewErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    409: ErrorEnvelope;
-};
-
-export type SendYearReviewError = SendYearReviewErrors[keyof SendYearReviewErrors];
-
-export type SendYearReviewResponses = {
-    /**
-     * Where the year in review of the league's latest closed championship year stands.
-     */
-    200: YearReviewResponse;
-};
-
-export type SendYearReviewResponse = SendYearReviewResponses[keyof SendYearReviewResponses];
 
 export type GetHistorySummaryData = {
     body?: never;
@@ -50108,6 +50108,39 @@ export type ListPlatformPointsProfilesResponses = {
 };
 
 export type ListPlatformPointsProfilesResponse = ListPlatformPointsProfilesResponses[keyof ListPlatformPointsProfilesResponses];
+
+export type ListPlatformChampionshipYearsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/championship-years/';
+};
+
+export type ListPlatformChampionshipYearsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListPlatformChampionshipYearsError = ListPlatformChampionshipYearsErrors[keyof ListPlatformChampionshipYearsErrors];
+
+export type ListPlatformChampionshipYearsResponses = {
+    /**
+     * The global championship years (#2666).
+     */
+    200: ChampionshipYearAdminListResponse;
+};
+
+export type ListPlatformChampionshipYearsResponse = ListPlatformChampionshipYearsResponses[keyof ListPlatformChampionshipYearsResponses];
 
 export type ListPlatformChampionshipProfilesData = {
     body?: never;

@@ -1,0 +1,46 @@
+# Full-season suite
+
+A whole season played through the real API, with no person in the loop: a sport league synced
+from a fake provider vendor, a league whose members are invited by email, contests made from the
+league's setups, picks, results fed through the sync, settlement, a correction and its re-settle,
+and the championship year's close with its year-in-review email.
+
+It proves the wiring across modules, background jobs and sweeps. What each step decides in every
+case is the unit suites' job (`rules/testing-rules.md` §2 *Test Layers*).
+
+## Running it
+
+```sh
+npm run test:season
+```
+
+It needs a local Postgres. `SEASON_DATABASE_URL` names the database it makes and resets
+(default `postgresql://postgres:postgres@localhost:5432/poolmaster_season_test`); it refuses any
+host but the local one and any name not ending `_test`. A run takes several minutes of real
+time. Set `SEASON_LOG_LEVEL=info` to see the app's logs.
+
+CI runs it nightly and by hand: the **Full-season suite** workflow (`.github/workflows/season.yml`).
+It is not a pull request gate.
+
+## How a run is built
+
+- **A fresh environment** (`harness.ts`, `run.ts`): the database is dropped and migrated, the root
+  admin bootstrapped, and the app (`server.ts`, the real `buildApp()`) started in a child process.
+  The first boot has no provider key, so the adapter never reaches a real host; the root admin
+  points the provider at the fake vendor, turns its webhooks off and sets each league's stat
+  correction window to its shortest. The second boot has the key.
+- **The fake vendor** (`fake-vendor.ts`, `world/`): an HTTPS server on 127.0.0.1 with a
+  self-signed certificate the app trusts through `NODE_EXTRA_CA_CERTS`. It checks every request
+  and reply against the vendored documents in `tests/fixtures/balldontlie/openapi`, answers any
+  path the world does not script with 404 and records it; the run fails on either. A world (such
+  as `world/nfl-world.ts`) holds the vendor's teams and games, which the test schedules and plays.
+- **A year of its own**: the run plays the championship year after every Season the reference data
+  holds, so nothing else is in it and it can close.
+- **The Season's dates** are the one write past the API (`moveSeasonToNow`): the API takes only a
+  Season later than the latest, and the sync places only games inside its Season's dates.
+- **The hourly sweeps** (automatic release, the championship year check) run in the test process
+  while the server is stopped (`SeasonRun.whileStopped`), through the same classes and job locks the
+  app uses: the app keeps those locks for as long as it runs. The year check is given a later
+  `now`, past the correction window, instead of waiting for it.
+- **The journey steps** (`journey.ts`) name no sport, league or contest type; what differs between
+  rows lives in the world and the test's table.

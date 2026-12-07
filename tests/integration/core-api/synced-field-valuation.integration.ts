@@ -4,12 +4,13 @@ import { PrismaParticipantProviderMappingRepository, PrismaParticipantRepository
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
 import { PrismaSlotNamePatternRepository } from '../../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { SyncedFieldFollowUps } from '../../../packages/core-api/src/modules/events/synced-field-follow-ups';
+import type { ProviderGameSlateOutcome } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { ProviderSyncFindingService } from '../../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
 import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { testDomainEvents, testJobQueue } from '../../support/domain-events';
 import { createSportEventTierService } from '../../../packages/core-api/src/modules/events/wiring';
 import { SyncedFieldValuationService } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getAppPrisma, getPrisma, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { seedEventWithField } from '../list-route-seeds';
 import { mapEventToProvider } from '../../support/event-edition';
 import { expectSameStatementCount } from '../query-scaling';
@@ -141,6 +142,29 @@ describe('Synced field valuation (#1822)', () => {
       await getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { oddsToWin: 5 + index } });
     }
     await followUps.run(ref);
+    expect((await findings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+  });
+
+  it('raises one GAMES_NOT_SYNCED finding while the provider\'s listed games fail to sync, and resolves it on the run that syncs them (#2686)', async () => {
+    const { event, ref } = await syncedEvent(2);
+    const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
+    // The slate answers null when its sync threw (it logs and swallows the error), LOADED once it syncs.
+    let slate: ProviderGameSlateOutcome | null = null;
+    const followUps = new SyncedFieldFollowUps({
+      providerGames: { afterFieldLoad: async () => slate },
+      valuation: valuationService(),
+      sportEvents: new PrismaSportEventRepository(getAppPrisma()),
+      findings: integrationSyncFindings(getAppPrisma(), { all: () => [{ ...provider, leagues: [] }] }),
+    });
+    const listed = { ...ref, games: [] };
+    const findings = () => getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.GAMES_NOT_SYNCED } });
+
+    await followUps.run(listed);
+    await followUps.run(listed);
+    expect(await findings()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.OPEN, sportLeagueId: event.sportLeagueId, providerId: provider.id })]);
+
+    slate = { outcome: 'LOADED', sportEventId: event.id, matchCount: 1 };
+    await followUps.run(listed);
     expect((await findings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
   });
 });

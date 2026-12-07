@@ -1,0 +1,227 @@
+/**
+ * The steps of a season journey (test code), each through the generated SDK. Nothing here names a
+ * sport, a league or a contest type: what a step does comes from the model the API returns (the
+ * Season's slots and their provider places, the league's contest setups, what a pick screen asks
+ * for), and what differs between leagues lives in the fake vendor's world and the row table.
+ */
+import {
+  acceptInvitation,
+  createContest,
+  createLeague,
+  createLeagueSquad,
+  createSportLeagueSeason,
+  enterContest,
+  getGamePicks,
+  getSportLeagueStructure,
+  listContestConfigTemplates,
+  listEvents,
+  listLeagueSquads,
+  listProviderSyncFindings,
+  listSportLeagueSeasons,
+  listSportLeagues,
+  openContest,
+  registerUser,
+  saveGamePicks,
+  sendLeagueInvitations,
+  submitEventSync,
+  submitGamePicks,
+  syncLeagueEvents,
+  updateSportLeague,
+} from '@poolmaster/shared/generated/hey-api';
+import type { GamePicksResponse, ListSportLeagueSeasonsResponse, SportLeagueStructureResponse } from '@poolmaster/shared/generated/hey-api';
+import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn } from './harness';
+import type { SeasonRun } from './run';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export type SeasonSlot = ListSportLeagueSeasonsResponse['seasons'][number]['phases'][number]['competitions'][number]['slots'][number];
+type StructureSlot = SportLeagueStructureResponse['phases'][number]['competitions'][number]['slots'][number];
+export type ProviderPlace = NonNullable<StructureSlot['providerMappings'][number]['providerSeasonPlace']>;
+
+/** The year the run plays: after every Season the reference data holds, so nothing else is in it. */
+export async function championshipYearOfItsOwn(admin: Client): Promise<number> {
+  const { sportLeagues } = await must(listSportLeagues({ client: admin }), 'List the sport leagues');
+  let latest = 0;
+  for (const league of sportLeagues) {
+    const { seasons } = await must(listSportLeagueSeasons({ client: admin, path: { sportLeagueId: league.id } }), `List ${league.name}'s Seasons`);
+    for (const season of seasons) latest = Math.max(latest, season.championshipYear);
+  }
+  return latest + 1;
+}
+
+export interface SyncedLeague {
+  id: string;
+  name: string;
+  seasonId: string;
+  /** Each of the Season's slots in play order, with the provider place the sync reads it by. */
+  slots: Array<{ key: string; definitionId: string; place: ProviderPlace }>;
+}
+
+/**
+ * The root admin turns on the league's sync and adds its Season in the run's year (a league with no
+ * feed takes no Season), then the run moves the Season's dates around now (the suite's one write
+ * past the API).
+ */
+export async function addSyncedSeason(run: SeasonRun, urlSegment: string, providerLeagueCode: string, year: number): Promise<SyncedLeague> {
+  const { sportLeagues } = await must(listSportLeagues({ client: run.admin }), 'List the sport leagues');
+  const league = sportLeagues.find((each) => each.urlSegment === urlSegment);
+  if (!league) throw new Error(`No sport league at ${urlSegment}`);
+  const providerLeagueId = run.providerLeagueIds.get(providerLeagueCode);
+  if (providerLeagueId === undefined) throw new Error(`No provider league ${providerLeagueCode}`);
+  await must(updateSportLeague({ client: run.admin, path: { sportLeagueId: league.id }, body: { syncProviderLeagueId: providerLeagueId } }), `Turn on ${league.name}'s sync`);
+  const { sportLeagueSeasonId } = await must(createSportLeagueSeason({
+    client: run.admin,
+    path: { sportLeagueId: league.id },
+    body: { name: `Season suite ${String(year)}`, championshipYear: year, startsAt: `${String(year)}-01-01T00:00:00Z`, endsAt: `${String(year)}-12-31T00:00:00Z`, providerSeasonId: String(year) },
+  }), `Add ${league.name}'s ${String(year)} Season`);
+  await moveSeasonToNow(sportLeagueSeasonId, new Date(Date.now() - DAY_MS), new Date(Date.now() + 30 * DAY_MS));
+
+  const structure = await must(getSportLeagueStructure({ client: run.admin, path: { sportLeagueId: league.id } }), `Read ${league.name}'s structure`);
+  const slots = structure.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots)).flatMap((slot) => {
+    const place = slot.providerMappings.find((mapping) => mapping.providerLeagueCode === providerLeagueCode)?.providerSeasonPlace;
+    return place ? [{ key: slot.key, definitionId: slot.id, place }] : [];
+  });
+  return { id: league.id, name: league.name, seasonId: sportLeagueSeasonId, slots };
+}
+
+/** The Season's slots as they stand: dates, status and event. */
+export async function seasonSlots(admin: Client, league: SyncedLeague): Promise<SeasonSlot[]> {
+  const { seasons } = await must(listSportLeagueSeasons({ client: admin, path: { sportLeagueId: league.id } }), `List ${league.name}'s Seasons`);
+  const season = seasons.find((each) => each.id === league.seasonId);
+  if (!season) throw new Error(`${league.name}'s Season is gone`);
+  return season.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots));
+}
+
+/**
+ * Sync now: the league's events sync, each new event's field sync, then the automatic release
+ * sweep. Answers the league's events.
+ */
+export async function syncAndRelease(run: SeasonRun, league: SyncedLeague, runReleaseSweep: () => Promise<void>) {
+  // A scheduled sync the sync's turning on started may have read the Season before its dates
+  // moved: it finishes first, so this run, reading every Season, resolves what it raised.
+  await awaitJobsIdle(run.admin, new Date(0));
+  let since = new Date();
+  await must(syncLeagueEvents({ client: run.admin, path: { sportLeagueId: league.id }, body: {} }), `Sync ${league.name}'s events`);
+  await awaitJobsIdle(run.admin, since);
+  const { events } = await must(listEvents({ client: run.admin, query: { sportLeagueId: league.id } }), `List ${league.name}'s events`);
+  since = new Date();
+  for (const event of events) {
+    await must(submitEventSync({ client: run.admin, path: { eventId: event.id }, body: { kinds: ['FIELD'] } }), `Sync ${event.id}'s field`);
+  }
+  await awaitJobsIdle(run.admin, since);
+  since = new Date();
+  await run.whileStopped(runReleaseSweep);
+  await awaitJobsIdle(run.admin, since);
+  return (await must(listEvents({ client: run.admin, query: { sportLeagueId: league.id } }), `List ${league.name}'s events`)).events;
+}
+
+/** Sync now for the events' scores, waiting for what follows them. */
+export async function syncScores(run: SeasonRun, eventIds: readonly string[]): Promise<void> {
+  const since = new Date();
+  for (const eventId of eventIds) await must(submitEventSync({ client: run.admin, path: { eventId }, body: { kinds: ['SCORES'] } }), `Sync ${eventId}'s scores`);
+  await awaitJobsIdle(run.admin, since);
+}
+
+export async function openFindings(admin: Client) {
+  return (await must(listProviderSyncFindings({ client: admin }), 'List the sync findings')).findings.filter((finding) => finding.status === 'OPEN');
+}
+
+export interface Member {
+  key: string;
+  email: string;
+  client: Client;
+  squadId: string;
+}
+
+const PASSWORD = 'season-suite-password-1';
+
+async function register(baseUrl: string, key: string, run: string): Promise<{ email: string; username: string }> {
+  const username = `${key}-${run}`;
+  const email = `${username}@season.test`;
+  await must(registerUser({ client: sdkClient(baseUrl), body: { username, email, password: PASSWORD, firstName: key, lastName: 'Season' } }), `Register ${key}`);
+  return { email, username };
+}
+
+/**
+ * A commissioner registers and makes a league; the members are invited by email, each opens the
+ * invitation the email carries, joins and has a team.
+ */
+export async function leagueWithMembers(run: SeasonRun, name: string, memberKeys: readonly string[]): Promise<{ leagueId: string; commissioner: Client; members: Member[] }> {
+  const tag = Date.now().toString(36);
+  const commissionerAccount = await register(run.baseUrl, 'commissioner', tag);
+  const commissioner = (await signIn(run.baseUrl, commissionerAccount.username, PASSWORD)).client;
+  const leagueCode = `SEASON${tag.toUpperCase()}`.slice(0, 16);
+  const { league } = await must(createLeague({ client: commissioner, body: { name, leagueCode } }), `Create ${name}`);
+  const accounts = [];
+  for (const key of memberKeys) accounts.push({ key, ...await register(run.baseUrl, key, tag) });
+  const sent = await must(sendLeagueInvitations({ client: commissioner, path: { id: league.id }, body: { emails: accounts.map((account) => account.email) } }), 'Invite the members');
+  await awaitJobsIdle(run.admin, new Date(Date.now() - 60_000));
+
+  const members: Member[] = [];
+  for (const account of accounts) {
+    const invitation = sent.sent.find((each) => each.email?.toLowerCase() === account.email);
+    if (!invitation) throw new Error(`No invitation went to ${account.email}`);
+    const emailed = await awaitMail(run.mail, account.email, (mail) => mail.text.includes(invitation.inviteCode));
+    if (!emailed) throw new Error(`${account.email} has no email carrying their invitation`);
+    const { client, userId } = await signIn(run.baseUrl, account.username, PASSWORD);
+    await must(acceptInvitation({ client, body: { inviteCode: invitation.inviteCode } }), `${account.key} joins`);
+    let squads = (await must(listLeagueSquads({ client, path: { id: league.id } }), 'List the teams')).squads;
+    let own = squads.find((squad) => squad.isActive && squad.members.some((member) => member.userId === userId));
+    if (!own) {
+      await must(createLeagueSquad({ client, path: { id: league.id }, body: { name: `Team ${account.key}` } }), `${account.key} makes a team`);
+      squads = (await must(listLeagueSquads({ client, path: { id: league.id } }), 'List the teams')).squads;
+      own = squads.find((squad) => squad.isActive && squad.members.some((member) => member.userId === userId));
+    }
+    if (!own) throw new Error(`${account.key} has no team`);
+    members.push({ key: account.key, email: account.email, client, squadId: own.id });
+  }
+  return { leagueId: league.id, commissioner, members };
+}
+
+/** The commissioner makes a contest from the league's setup `templateKey` on the events, and opens it. */
+export async function contestFromSetup(commissioner: Client, leagueId: string, sportLeagueId: string, templateKey: string, sportEventIds: string[], name: string) {
+  const { templates } = await must(listContestConfigTemplates({ client: commissioner, query: { sportLeagueId, active: true } }), 'List the contest setups');
+  const template = templates.find((each) => each.templateKey === templateKey);
+  if (!template) throw new Error(`The league offers no setup ${templateKey}`);
+  const { contest } = await must(createContest({ client: commissioner, path: { id: leagueId }, body: { name, sportEventIds, contestType: template.contestType, templateId: template.id } }), `Create ${name}`);
+  const opened = await must(openContest({ client: commissioner, path: { id: leagueId, contestId: contest.id } }), `Open ${name}`);
+  return opened.contest;
+}
+
+/** Which side a member backs in every game: the home side, or the away side. */
+export type Backing = 'HOME' | 'AWAY';
+
+/**
+ * A member's picks for one covered slot, made the way the pick screen allows: one game at a time,
+ * backing the same side each time, until the screen takes no more (a refusal) or every game is
+ * picked; then the screen's own asks (confidence values, a tiebreaker) are answered, and the entry
+ * is submitted when `submit` is set and the screen lets it.
+ */
+export async function pickSlot(member: Member, contestId: string, entryId: string, contestSeasonSlotId: string, backing: Backing, submit: boolean): Promise<GamePicksResponse> {
+  const path = { contestId, entryId, contestSeasonSlotId };
+  let state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
+  const picks: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string; confidence?: number }> = [];
+  for (const game of state.games) {
+    const side = game.sides.find((each) => each.homeAway === backing)?.team;
+    if (!side) continue;
+    const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: side.sportEventParticipantId }];
+    const withConfidence = state.confidenceValues.length === 0 ? next : next.map((pick, index) => ({ ...pick, confidence: state.confidenceValues[state.confidenceValues.length - 1 - index] }));
+    const saved = await saveGamePicks({ client: member.client, path, body: { picks: withConfidence, ...(state.tiebreaker ? { tiebreakerValue: state.tiebreaker.min } : {}) } });
+    if (saved.data === undefined) {
+      if (saved.response?.status === 409 && picks.length > 0) break;
+      throw new Error(`${member.key}'s pick was refused (${String(saved.response?.status)}): ${JSON.stringify(saved.error)}`);
+    }
+    picks.push(next[next.length - 1]);
+    state = saved.data;
+  }
+  if (submit && state.canSubmit) {
+    await must(submitGamePicks({ client: member.client, path }), `${member.key} submits`);
+    state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
+  }
+  return state;
+}
+
+export async function enter(member: Member, contestId: string): Promise<string> {
+  return (await must(enterContest({ client: member.client, path: { contestId } }), `${member.key} enters`)).entry.id;
+}

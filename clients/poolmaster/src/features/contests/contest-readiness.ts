@@ -1,3 +1,4 @@
+import { ContestOpeningReason } from '@poolmaster/shared/domain';
 import { displayString, enumLabel, sportWord } from '@poolmaster/shared/display-strings';
 import type { ContestManagementDetailDto, SportEventDto } from '@/lib/api';
 import { daysUntil } from '@/features/shared/ui';
@@ -39,35 +40,28 @@ export type ContestReadinessCheck = { id: string; isMet: boolean; label: string 
 type ReadinessContest = Pick<ContestManagementDetailDto, 'openBlockedBy'> & { startsAt: string | null | undefined };
 
 /**
- * What must hold before a contest can open to its league: its event is released with its field
- * loaded (the event's `readinessReasons`), and the contest itself can open now (`openBlockedBy`:
- * its cutoff has not passed, and a field contest's first-slot teams are decided). Every fact is
- * the API's; the server still has the last word when the contest opens.
+ * What must hold before a contest can open to its league, as the API decides it (#2015, #2672):
+ * `openBlockedBy` is the one rule, the same the Open action applies, and its reason is shown as the
+ * API names it: the event not released, no field loaded, the cutoff passed, the first slot's teams
+ * or player tiers not ready. The page works out no reason of its own. Beside it, once the API no
+ * longer waits on the field, the field's size and tiers, the API's counts.
  */
 export function getContestReadinessChecks(
   event: SportEventDto,
   contest: ReadinessContest,
   now: Date = new Date(),
 ): ContestReadinessCheck[] {
-  const isReleased = !event.readinessReasons.includes('EVENT_NOT_RELEASED');
-  const hasField = !event.readinessReasons.includes('FIELD_NOT_LOADED');
+  const waitsForField = contest.openBlockedBy === ContestOpeningReason.EVENT_NOT_RELEASED || contest.openBlockedBy === ContestOpeningReason.FIELD_NOT_LOADED;
   // The field's size is the API's count of its rows (#2047); the word is the sport's own.
   const golfers = `${String(event.participantCount)} ${sportWord(event.sport, 'participant', { count: event.participantCount })}`;
   const tiers = displayString('page.contests.readyTiers', { count: event.tierCount });
 
   return [
-    {
-      id: 'released',
-      isMet: isReleased,
-      label: isReleased ? displayString('page.contests.readyEventReleased') : displayString('page.contests.readyEventNotReleased'),
-    },
-    {
+    ...(waitsForField ? [] : [{
       id: 'field',
-      isMet: hasField,
-      label: !hasField
-        ? displayString('page.contests.readyNoField', { participants: sportWord(event.sport, 'participant', { count: 0 }) })
-        : event.tierCount > 0 ? displayString('page.contests.readyFieldInTiers', { field: golfers, tiers }) : golfers,
-    },
+      isMet: true,
+      label: event.tierCount > 0 ? displayString('page.contests.readyFieldInTiers', { field: golfers, tiers }) : golfers,
+    }]),
     {
       id: 'can-open',
       isMet: contest.openBlockedBy === null,

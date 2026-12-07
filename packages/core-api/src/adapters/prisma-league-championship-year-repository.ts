@@ -11,7 +11,8 @@ import type {
   LeagueChampionshipYearRepository,
   LeagueChampionshipYearStandingRow,
 } from '@poolmaster/shared/db';
-import { type ChampionshipCalendarInput, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
+import { type BackgroundJobRequest, type ChampionshipCalendarInput, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
+import { insertBackgroundJobs } from './prisma-background-job-repository';
 import { neverOpeningDraft } from './never-opening-draft';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 
@@ -37,7 +38,13 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
   async findClosedYears(leagueId: string): Promise<ClosedChampionshipYear[]> {
     return this.prisma.leagueChampionshipYear.findMany({
       where: { leagueId },
-      select: { championshipYear: true, closedAt: true, platformPointsProfileId: true, platformChampionshipProfileId: true },
+      select: {
+        championshipYear: true,
+        closedAt: true,
+        platformPointsProfileId: true,
+        platformChampionshipProfileId: true,
+        standings: { select: { squadId: true, position: true, displayPosition: true, points: true }, orderBy: [{ position: 'asc' }, { squadId: 'asc' }] },
+      },
       orderBy: { championshipYear: 'desc' },
     });
   }
@@ -125,7 +132,7 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
     };
   }
 
-  async close({ leagueId, championshipYear }: LeagueChampionshipYearKey, closedAt: Date, standings: readonly LeagueChampionshipYearStandingRow[]): Promise<boolean> {
+  async close({ leagueId, championshipYear }: LeagueChampionshipYearKey, closedAt: Date, standings: readonly LeagueChampionshipYearStandingRow[], jobs: readonly BackgroundJobRequest[]): Promise<boolean> {
     // The league's profiles as they stand are frozen with the close (#2035), read in the same
     // transaction so a settings save can't slip between the read and the write. The unique key
     // lets one close through; a year closed already keeps its first close and its standings
@@ -141,7 +148,27 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
         const closed = await tx.leagueChampionshipYear.findUniqueOrThrow({ where: { leagueId_championshipYear: { leagueId, championshipYear } }, select: { id: true } });
         await tx.leagueChampionshipYearStanding.createMany({ data: standings.map((row) => ({ leagueChampionshipYearId: closed.id, ...row })) });
       }
+      // The close's follow-ups (its year in review) land with it, and only with the close that made the row.
+      await insertBackgroundJobs(tx, jobs);
       return true;
+    });
+  }
+
+  async storeMissingStandings({ leagueId, championshipYear }: LeagueChampionshipYearKey, standings: readonly LeagueChampionshipYearStandingRow[]): Promise<boolean> {
+    if (standings.length === 0) return false;
+    // Only a closed year with none stored takes them, so a second run, or a race with another,
+    // never adds a place; the unique key holds one row per squad either way.
+    return this.prisma.$transaction(async (tx) => {
+      const closed = await tx.leagueChampionshipYear.findUnique({
+        where: { leagueId_championshipYear: { leagueId, championshipYear } },
+        select: { id: true, _count: { select: { standings: true } } },
+      });
+      if (closed === null || closed._count.standings > 0) return false;
+      const { count } = await tx.leagueChampionshipYearStanding.createMany({
+        data: standings.map((row) => ({ leagueChampionshipYearId: closed.id, ...row })),
+        skipDuplicates: true,
+      });
+      return count > 0;
     });
   }
 }
