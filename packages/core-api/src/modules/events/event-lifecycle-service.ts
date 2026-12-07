@@ -359,7 +359,7 @@ export class EventLifecycleService {
       .flatMap((contest) => {
         // No rules are passed: squares, the one contest whose rules move its cutoff to a Game, is
         // filtered out above, so every contest here closes at its first covered Game.
-        const window = cutoffTiming(contestCutoff(undefined, contest), sportEvent, []);
+        const window = cutoffTiming(contestCutoff(undefined, contest), sportEvent, [], now);
         return window.startDate !== null && !hasSportEventStarted(window, now) ? [{ contest, startsAt: window.startDate }] : [];
       });
     if (ahead.length === 0) return dueByStart;
@@ -438,6 +438,7 @@ export class EventLifecycleService {
         cutoff,
         sportEvent,
         cutoff.kind === ContestCutoffKind.GAME_START ? games ??= await this.contestDeps.matches.findBySportEvent(sportEvent.id) : [],
+        now,
       );
       if (!hasSportEventStarted(window, now)) {
         continue;
@@ -495,7 +496,7 @@ export class EventLifecycleService {
       const firstSlot = first?.sportEventId === sportEvent.id ? first : undefined;
       if (!isRosterContestType(contest.contestType) || firstSlot === undefined
         || !slotWaitsForFeedingGames(played, firstSlot.slotDefinitionId)) return [];
-      return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), now) ? [firstSlot.seasonSlotId] : [];
+      return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, [], now), now) ? [firstSlot.seasonSlotId] : [];
     });
     if (pastCutoff.length === 0) return;
     const games = knownGames ?? await this.contestDeps.matches.findBySportEvent(sportEvent.id);
