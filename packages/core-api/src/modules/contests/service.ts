@@ -89,6 +89,7 @@ import {
   tiebreakerGuessIssue,
   formatTiebreakerGuess,
   GamePickBasis,
+  squadHasEntryRoom,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_EVENT_NOT_IN_CONTEST,
@@ -788,6 +789,40 @@ export class ContestService {
    * behind the route's active league membership gate, which has already read the league
    * membership, and leaving a league ends the squad membership with it.
    */
+  /**
+   * Whether the viewer can start an entry in each of a league's contests now (#2633), by the rule
+   * `createEntry` applies: the contest's entries are open, the viewer has an active team in the
+   * league, the team holds fewer entries than the contest's most entries per team, and the contest
+   * holds fewer than its cap (`allEntryCounts` against `entryCaps`, as the reads count them). The
+   * web offers to start or add an entry only on this answer. A few reads however many contests.
+   */
+  async findCanEnter(
+    contests: readonly Contest[],
+    userId: string | undefined,
+    counts: { allEntryCounts: ReadonlyMap<string, number>; entryCaps: ReadonlyMap<string, number | null> },
+  ): Promise<Map<string, boolean>> {
+    const canEnter = new Map(contests.map((contest) => [contest.id, false]));
+    const leagueId = contests.at(0)?.leagueId;
+    if (userId === undefined || leagueId === undefined) return canEnter;
+    const roomy = contests.filter((contest) => {
+      const cap = counts.entryCaps.get(contest.id) ?? null;
+      return contest.leagueId === leagueId && (cap === null || (counts.allEntryCounts.get(contest.id) ?? 0) < cap);
+    });
+    if (roomy.length === 0) return canEnter;
+    const [open, squadId] = await Promise.all([this.filterEntriesOpen(roomy), this.findActiveSquadId(leagueId, userId)]);
+    if (squadId === null || open.length === 0) return canEnter;
+    const openIds = open.map((contest) => contest.id);
+    const [configurations, mine] = await Promise.all([
+      this.deps.configurations.findByContests(openIds),
+      this.deps.entries.findBySquadAndContests(squadId, openIds),
+    ]);
+    const limitOf = new Map(configurations.map((configuration) => [configuration.contestId, configuration.maxEntriesPerSquad ?? null]));
+    for (const contestId of openIds) {
+      canEnter.set(contestId, squadHasEntryRoom(mine.filter((entry) => entry.contestId === contestId).length, limitOf.get(contestId) ?? null));
+    }
+    return canEnter;
+  }
+
   private async findActiveSquadId(leagueId: string, userId: string): Promise<string | null> {
     const squadMembership = await this.deps.squadMemberships.findByLeagueAndUser(leagueId, userId);
     return squadMembership?.status === SquadMembershipStatus.ACTIVE ? squadMembership.squadId : null;
@@ -2464,3 +2499,4 @@ function missedPickOf(pick: { participantId: string }, teamLabelOf: ReadonlyMap<
 function positionsOn(board: LiveBoard): RankedContestEntry[] {
   return board.rows.flatMap(({ squadId, position }) => (position === null ? [] : [{ squadId, position }]));
 }
+

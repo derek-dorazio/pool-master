@@ -6,7 +6,6 @@ import { LoadingState } from '@/features/shared/ui';
 import { BracketEntryPage } from './bracket-entry-page';
 import { PickEmEntryPage } from './pick-em-entry-page';
 import { RosterContestEntryPage } from './roster-contest-entry-page';
-import { isContestPickingOver } from './contest-status';
 import { useContestQuery } from './use-contest-query';
 
 /**
@@ -24,7 +23,8 @@ export function ContestEntryPage() {
   if (contestQuery.isLoading) {
     return <LoadingState body={displayString('page.contests.entryLoading')} />;
   }
-  if (contestQuery.data && isContestPickingOver(contestQuery.data)) {
+  // Whether anything is left to pick is the API's answer (#2633): a drawn contest's picks are dealt.
+  if (contestQuery.data?.isPickingOver === true) {
     return <Navigate replace to={buildLeagueContestEntryLinkPath(leagueCode, contestId, entryId)} />;
   }
   if (contestQuery.data?.contestType === ContestType.BRACKET) {

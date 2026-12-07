@@ -428,10 +428,10 @@ export function RosterContestEntryPage() {
   // The entry's name and tiebreaker are the contest's: they lock when its first event starts. A
   // random draw closes entries when it deals, even though the contest stays open until tee-off.
   const detailsEditable = areContestEntriesOpen({ status: contest.status, drawnAt: contest.drawnAt ?? selectionState.drawnAt }, schedule?.startsAt);
-  // The shown event's picks are its own (#713): open until that event starts, as the server
-  // read it, and closed here too once the start passes with the page still open.
+  // The shown event's picks are its own (#713): open while the API's selection state says they
+  // are (#2633: `acceptsPicks`, the rule the pick writes check, which a dealt draw closes), and
+  // closed here too once the start passes with the page still open.
   const isEditable = selectionState.acceptsPicks
-    && !(contest.drawnAt ?? selectionState.drawnAt)
     && !(shownEvent && hasContestEventStarted(shownEvent));
   // Before the contest locks, the server answers the viewer's own entry when another team's is
   // asked for, so a different selected entry means this one's picks are not ours to see yet.

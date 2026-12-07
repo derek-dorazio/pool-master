@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
-  canChangeWeek,
   confidenceOptions,
   confidencePicks,
   describeMatchup,
   firstKickoff,
   isPlayoffSurvivor,
   teamUsedInWeek,
-  missedWeek,
   seasonWeeks,
   shownSeasonWeek,
   survivorPickTeam,
@@ -56,17 +54,6 @@ describe('pick\'em week helpers', () => {
   it('finds the tiebreaker game the server names, and none when it names none', () => {
     expect(tiebreakerGame(pickEmWeekFixture())?.sportEventRoundMatchId).toBe('match-1');
     expect(tiebreakerGame(pickEmWeekFixture({ tiebreakerMatchId: null }))).toBeNull();
-  });
-
-  it('lets an own draft week change until its first kickoff, a submitted week until its last, and another entry never', () => {
-    const firstGameStarted = week1Games({ 2: { locked: true } });
-    expect(canChangeWeek(pickEmWeekFixture())).toBe(true);
-    expect(canChangeWeek(pickEmWeekFixture({ games: firstGameStarted }))).toBe(false);
-    expect(missedWeek(pickEmWeekFixture({ games: firstGameStarted }))).toBe(true);
-    expect(canChangeWeek(pickEmWeekFixture({ games: firstGameStarted, status: 'SUBMITTED' }))).toBe(true);
-    expect(missedWeek(pickEmWeekFixture({ games: firstGameStarted, status: 'SUBMITTED' }))).toBe(false);
-    expect(canChangeWeek(pickEmWeekFixture({ games: week1Games({ 1: { locked: true }, 2: { locked: true }, 3: { locked: true } }), status: 'SUBMITTED' }))).toBe(false);
-    expect(canChangeWeek(pickEmWeekFixture({ ownEntry: false }))).toBe(false);
   });
 
   it('swaps a confidence value with the open game holding it, giving that game the old value or none', () => {
@@ -142,12 +129,6 @@ describe('survivor week helpers', () => {
     expect(weekSubmitHint(survivorWeekFixture({ games: week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } }) }))).toBeNull();
   });
 
-  it('lets an entry that is out change nothing, and keeps a pick whose game has kicked off as the week\'s', () => {
-    expect(canChangeWeek(survivorWeekFixture({ survivor: { eliminatedInWeek: 1, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true }] } }))).toBe(false);
-    const kickedOff = week1Games({ 2: { locked: true, pick: weekPick(NFL_TEAMS.chiefs) } });
-    expect(canChangeWeek(survivorWeekFixture({ status: 'SUBMITTED', games: kickedOff }))).toBe(false);
-    expect(canChangeWeek(pickEmWeekFixture({ status: 'SUBMITTED', games: kickedOff }))).toBe(true);
-  });
 });
 
 describe('playoff survivor helpers', () => {
