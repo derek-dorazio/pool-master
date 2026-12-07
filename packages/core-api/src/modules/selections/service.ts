@@ -51,7 +51,9 @@ import {
   tierSetKindOf,
   TierSetKind,
   isPicksByTierRules,
+  hasSportEventStarted,
 } from '@poolmaster/shared/domain';
+import { AUTO_DRAW_LEAD_MS } from './auto-draw';
 import type {
   ContestConfigurationRepository,
   ContestEntryPickRepository,
@@ -187,6 +189,17 @@ interface PickChange {
   rosterSize: number;
   selectionParticipant: SelectionParticipant;
 }
+
+/**
+ * What the automatic Sweepstakes draw did (#2700): drew it; found it drawn already; found it
+ * closed (no longer an open Sweepstakes taking picks) or not yet due; found no entry to deal; or
+ * found a field too small to deal every entry, with the event, for the job's finding.
+ */
+export type SweepstakesAutoDrawOutcome =
+  | { outcome: 'alreadyDrawn' | 'closed' | 'notDue' | 'noEntries' }
+  /** Drawn: the event is named so a SWEEPSTAKES_CANNOT_DRAW raised by an earlier sweep resolves. */
+  | { outcome: 'drawn'; sportEvent: SportEvent }
+  | { outcome: 'fieldTooSmall'; sportEvent: SportEvent; fieldSize: number; entryCount: number; picksPerEntry: number };
 
 export interface RunDrawInput {
   contestId: string;
@@ -630,7 +643,8 @@ export class SelectionService {
   /**
    * Runs a random-draw contest's draw (#601): deals every entry its picks, submits every entry,
    * and closes entries, then answers with the room. The commissioner's explicit release action;
-   * nothing runs it on a timer. Final: there is no undo and no redraw.
+   * one still undrawn as its cutoff comes is drawn the same way by the automatic draw
+   * (`drawWhenDue`, #2700). Final: there is no undo and no redraw.
    *
    * Refused unless the contest is a random draw, not yet drawn, OPEN, before its event's start,
    * with at least one entry, and with an available field that can deal every entry
@@ -650,6 +664,60 @@ export class SelectionService {
     if (context.entries.length === 0) throw selectionErrors.drawNoEntries(contestId);
 
     const engine = getSelectionEngine(context.contestType);
+    const dealt = await this.recordDraw(context, actorUserId ?? null);
+    switch (dealt.outcome) {
+      case 'alreadyDrawn':
+        throw selectionErrors.drawAlreadyRun(contestId);
+      case 'fieldTooSmall':
+        throw selectionErrors.drawFieldTooSmall(contestId, dealt.fieldSize, context.entries.length, dealt.picksPerEntry);
+      case 'drawn':
+        break;
+    }
+    // The draw changed only what `recordDraw` wrote: the contest is drawn and every entry
+    // submitted at the draw's time (#1196). The receipts are not sent here: the draw is marked as
+    // owing them, and the next receipts sweep sends them (#1171, `sendDrawReceipts`).
+    const drawnContext = withDraw(context, dealt.drawnAt, this.now());
+    const picks = await this.findEventPicks(drawnContext, context.entries.map((entry) => entry.id));
+
+    return this.buildRoomView({ context: drawnContext, engine, actorUserId, picks });
+  }
+
+  /**
+   * The automatic draw (#2700): draws a Sweepstakes still undrawn when its cutoff is within
+   * `AUTO_DRAW_LEAD_MS`, by the draw a commissioner's `runDraw` makes, with no one as its drawer.
+   * The contest is read again here, so one drawn meanwhile by its commissioner, closed, or whose
+   * cutoff moved later draws nothing. One the field cannot deal answers `fieldTooSmall` with its
+   * event, for the job to raise a finding.
+   */
+  async drawWhenDue(contestId: string): Promise<SweepstakesAutoDrawOutcome> {
+    const context = await this.loadContext(contestId);
+    const { contest } = context;
+    if (contest.drawnAt) return { outcome: 'alreadyDrawn' };
+    if (contest.contestType !== ContestType.RANDOM_DRAW || contest.status !== ContestStatus.OPEN || !context.acceptsPicks) {
+      return { outcome: 'closed' };
+    }
+    const now = this.now();
+    // The contest's window on its event (`contestEventWindow`): its covered slot's start, never the event's (#2694).
+    if (!hasSportEventStarted(context.pickWindow, new Date(now.getTime() + AUTO_DRAW_LEAD_MS))) return { outcome: 'notDue' };
+    if (context.entries.length === 0) return { outcome: 'noEntries' };
+    const dealt = await this.recordDraw(context, null);
+    if (dealt.outcome === 'fieldTooSmall') {
+      return { outcome: 'fieldTooSmall', sportEvent: context.sportEvent, fieldSize: dealt.fieldSize, entryCount: context.entries.length, picksPerEntry: dealt.picksPerEntry };
+    }
+    return dealt.outcome === 'drawn' ? { outcome: 'drawn', sportEvent: context.sportEvent } : { outcome: dealt.outcome };
+  }
+
+  /**
+   * Deals and records a random draw (#601) by `drawnByUserId`, or by no one for the automatic draw:
+   * every entry its picks, every entry submitted. A field too small to deal every entry
+   * `picksPerEntry` records nothing; a draw another caller recorded first answers alreadyDrawn.
+   */
+  private async recordDraw(
+    context: SelectionContext,
+    drawnByUserId: string | null,
+  ): Promise<{ outcome: 'drawn'; drawnAt: Date } | { outcome: 'alreadyDrawn' } | { outcome: 'fieldTooSmall'; fieldSize: number; picksPerEntry: number }> {
+    const contestId = context.contest.id;
+    const engine = getSelectionEngine(context.contestType);
     const picksPerEntry = engine.rosterSize({ configuration: context.configuration, tiers: context.tiers });
     if (picksPerEntry <= 0) throw selectionErrors.selectionConfigInvalid(contestId);
 
@@ -658,11 +726,11 @@ export class SelectionService {
       this.deps.logger?.warn(
         {
           action: 'selection.runDraw.fieldTooSmall',
-          data: { contestId, fieldSize: fieldIds.length, entryCount: context.entries.length, picksPerEntry },
+          data: { contestId, fieldSize: fieldIds.length, entryCount: context.entries.length, picksPerEntry, automatic: drawnByUserId === null },
         },
         'Refused a draw the field cannot deal',
       );
-      throw selectionErrors.drawFieldTooSmall(contestId, fieldIds.length, context.entries.length, picksPerEntry);
+      return { outcome: 'fieldTooSmall', fieldSize: fieldIds.length, picksPerEntry };
     }
 
     const seed = this.deps.drawSeed?.() ?? randomBytes(16).toString('hex');
@@ -685,13 +753,13 @@ export class SelectionService {
         seed,
         fieldOrder: deal.fieldOrder,
         entryOrder: deal.entryOrder,
-        drawnByUserId: actorUserId ?? null,
+        drawnByUserId,
         sportEventId: context.sportEvent.id,
         entries: deal.entries,
         jobs: followUps.jobs,
       }));
     } catch (error) {
-      if (error instanceof ContestDrawAlreadyRunError) throw selectionErrors.drawAlreadyRun(contestId);
+      if (error instanceof ContestDrawAlreadyRunError) return { outcome: 'alreadyDrawn' };
       if (error instanceof ContestDrawEntriesChangedError) throw selectionErrors.drawEntriesChanged(contestId);
       throw error;
     }
@@ -700,17 +768,11 @@ export class SelectionService {
     this.deps.logger?.info(
       {
         action: 'selection.runDraw.drawn',
-        data: { contestId, entryCount: context.entries.length, picksPerEntry, fieldSize: fieldIds.length },
+        data: { contestId, entryCount: context.entries.length, picksPerEntry, fieldSize: fieldIds.length, automatic: drawnByUserId === null },
       },
       'Ran a random draw',
     );
-    // The draw changed only what `recordDraw` wrote: the contest is drawn and every entry
-    // submitted at the draw's time (#1196). The receipts are not sent here: the draw is marked as
-    // owing them, and the next receipts sweep sends them (#1171, `sendDrawReceipts`).
-    const drawnContext = withDraw(context, drawnAt, this.now());
-    const picks = await this.findEventPicks(drawnContext, context.entries.map((entry) => entry.id));
-
-    return this.buildRoomView({ context: drawnContext, engine, actorUserId, picks });
+    return { outcome: 'drawn', drawnAt };
   }
 
   /**

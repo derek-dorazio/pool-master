@@ -10,10 +10,12 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  integrationBackgroundJobs,
+  integrationSyncFindings,
   withBackgroundJobsFailing,
 } from '../helpers';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
-import { ParticipantType, ContestType } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, ParticipantType, ContestType, ProviderSyncFindingKind } from '@poolmaster/shared/domain';
 import {
   ContestDrawAlreadyRunError,
   ContestDrawEntriesChangedError,
@@ -22,6 +24,10 @@ import {
 import { PrismaContestEntryRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { createDrawReceipts, createSelectionService } from '../../../packages/core-api/src/modules/selections/wiring';
+import { SweepstakesAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/sweepstakes-auto-draw-scheduler';
+import { drawSweepstakesJobHandler } from '../../../packages/core-api/src/modules/selections/sweepstakes-draw-job-handler';
+import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { recordStatements } from '../statement-log';
 import { freshEventEdition } from '../../support/event-edition';
 import { fakeLogger } from '../../support/fake-logger';
 import { integrationPlanEntitlements } from '../plan-entitlements';
@@ -49,7 +55,7 @@ interface DrawFixture {
   fieldIds: string[];
 }
 
-async function seedRandomDrawContest(): Promise<DrawFixture> {
+async function seedRandomDrawContest(startDate = new Date('2030-01-01T12:00:00.000Z')): Promise<DrawFixture> {
   const prisma = getPrisma();
   const suffix = randomUUID().slice(0, 8);
 
@@ -81,7 +87,7 @@ async function seedRandomDrawContest(): Promise<DrawFixture> {
     data: {
       ...(await freshEventEdition(prisma)),
       name: `Draw Event ${suffix}`,
-      startDate: new Date('2030-01-01T12:00:00.000Z'),
+      startDate,
       status: 'SCHEDULED',
     },
   });
@@ -465,5 +471,104 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     await drawReceipts.queueDue();
 
     expect(await receiptsOf(fixture.contestId)).toHaveLength(fixture.ownerIds.length);
+  });
+});
+
+describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
+  /** The fixture's contest dealing two golfers each, its event teeing off in `minutes`. */
+  async function seedDueDraw(minutes: number, picksPerEntry = 2) {
+    const prisma = getPrisma();
+    const fixture = await seedRandomDrawContest(new Date(Date.now() + minutes * 60_000));
+    await prisma.contestConfiguration.create({
+      data: {
+        scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, fixture.contestId)),
+        contestId: fixture.contestId,
+        templateId: await contestTemplateId(prisma, fixture.contestId),
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.RANDOM_DRAW, picksPerEntry, countedScores: 1 }),
+      },
+    });
+    return fixture;
+  }
+  const sweep = () => new SweepstakesAutoDrawScheduler({
+    contests: new PrismaContestRepository(getAppPrisma()),
+    jobs: integrationBackgroundJobs().queue,
+    jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
+  });
+  const drawJobsOf = async (contestIds: readonly string[]) => (await getPrisma().backgroundJob.findMany({
+    where: { type: BackgroundJobType.DRAW_SWEEPSTAKES },
+    select: { status: true, payload: true },
+  })).filter((job) => contestIds.includes((job.payload as { contestId: string }).contestId));
+  const handler = () => {
+    const prisma = getAppPrisma();
+    const logger = fakeLogger();
+    const planEntitlements = integrationPlanEntitlements(prisma);
+    return drawSweepstakesJobHandler(createSelectionService(prisma, logger, { planEntitlements, domainEvents: testDomainEvents() }), integrationSyncFindings(prisma), logger);
+  };
+
+  beforeEach(() => getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.DRAW_SWEEPSTAKES } }));
+
+  it('queues one DRAW_SWEEPSTAKES job for an undrawn Sweepstakes whose cutoff is within five minutes, none for one further off, and none more on the next tick', async () => {
+    const due = await seedDueDraw(3);
+    const later = await seedDueDraw(30);
+
+    await sweep().runSweep();
+    await sweep().runSweep();
+
+    const jobs = await drawJobsOf([due.contestId, later.contestId]);
+    expect(jobs).toEqual([{ status: BackgroundJobStatus.QUEUED, payload: { contestId: due.contestId } }]);
+  });
+
+  it('deals an undrawn Sweepstakes at its cutoff: every entry dealt its picks and submitted, with no one as its drawer', async () => {
+    const prisma = getPrisma();
+    const fixture = await seedDueDraw(3);
+
+    const answer = await handler()({ contestId: fixture.contestId });
+
+    expect(answer).toMatchObject({ changedCount: 1 });
+    expect((await prisma.contestDraw.findUniqueOrThrow({ where: { contestId: fixture.contestId } })).drawnByUserId).toBeNull();
+    const picks = await prisma.contestEntryPick.groupBy({ by: ['entryId'], where: { entry: { contestId: fixture.contestId } }, _count: { _all: true } });
+    expect(picks.map((row) => row._count._all)).toEqual([2, 2]);
+    const slots = await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
+    expect(slots.map((slot) => slot.status)).toEqual(['SUBMITTED', 'SUBMITTED']);
+  });
+
+  it('leaves a Sweepstakes its commissioner already drew as drawn, queueing and dealing nothing more', async () => {
+    const prisma = getPrisma();
+    const fixture = await seedDueDraw(3);
+    await new ContestEntryPickService(getAppPrisma()).recordDraw(drawOf(fixture));
+
+    await sweep().runSweep();
+    const answer = await handler()({ contestId: fixture.contestId });
+
+    expect(await drawJobsOf([fixture.contestId])).toEqual([]);
+    expect(answer).toBe(DISCARD_BACKGROUND_JOB);
+    expect((await prisma.contestDraw.findUniqueOrThrow({ where: { contestId: fixture.contestId } })).seed).toBe('integration-seed');
+  });
+
+  it('raises a SWEEPSTAKES_CANNOT_DRAW error for its event when the field cannot deal every entry, dealing nothing', async () => {
+    const prisma = getPrisma();
+    const fixture = await seedDueDraw(3, 3);
+
+    await handler()({ contestId: fixture.contestId });
+
+    expect(await prisma.contestDraw.count({ where: { contestId: fixture.contestId } })).toBe(0);
+    const findings = await prisma.providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.SWEEPSTAKES_CANNOT_DRAW, sportEventId: fixture.sportEventId } });
+    expect(findings.map((finding) => [finding.severity, finding.status])).toEqual([['ERROR', 'OPEN']]);
+  });
+
+  it('costs the same statements to sweep 2 due Sweepstakes as 20: its one read and one insert of the jobs', async () => {
+    const statementsFor = async (contests: number) => {
+      const seeded = await Promise.all(Array.from({ length: contests }, () => seedDueDraw(3)));
+      const { statements } = await recordStatements(() => sweep().runSweep());
+      // The contests are left behind, no longer due, so the next count sweeps only its own.
+      await getPrisma().contest.updateMany({ where: { id: { in: seeded.map((fixture) => fixture.contestId) } }, data: { status: 'COMPLETED' } });
+      await getPrisma().backgroundJob.deleteMany({ where: { type: BackgroundJobType.DRAW_SWEEPSTAKES } });
+      return statements.length;
+    };
+
+    const few = await statementsFor(2);
+    const many = await statementsFor(20);
+
+    expect(many).toBe(few);
   });
 });

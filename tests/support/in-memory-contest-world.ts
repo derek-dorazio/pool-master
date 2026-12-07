@@ -533,6 +533,14 @@ export class InMemoryContestWorld {
           const event = this.sportEvents.get(slot.sportEventId ?? '');
           return event !== undefined && event.startDate <= startsBy && eventStatuses.includes(event.status);
         })),
+      findSweepstakesDueForDraw: async ({ startsBy, slotStatuses, eventStatuses }) => [...this.contests.values()].filter((contest) =>
+        contest.contestType === ContestType.RANDOM_DRAW && contest.status === ContestStatus.OPEN && contest.drawnAt === undefined
+        && [...this.entries.values()].some((entry) => entry.contestId === contest.id)
+        && contest.coveredSlots.some((slot) => {
+          if (!slot.isTestData) return slot.startsAt !== null && slot.startsAt <= startsBy && slotStatuses.includes(slot.status);
+          const event = this.sportEvents.get(slot.sportEventId ?? '');
+          return event !== undefined && event.startDate <= startsBy && eventStatuses.includes(event.status);
+        })).map((contest) => contest.id).sort(),
       findReminderChecksDue: async (now) => [...this.reminderChecks]
         .flatMap(([contestId, at]) => (at !== null && at <= now ? [{ contestId, at }] : []))
         .sort((left, right) => left.at.getTime() - right.at.getTime())
