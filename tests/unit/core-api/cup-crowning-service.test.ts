@@ -1,15 +1,14 @@
 /**
  * Cup crowning (#2036): the CROWN_DUE_CUPS job crowns each open cup a final contest or a finished
- * slot touches once it is due, collecting CUP_CROWNED's follow-ups into the crowning write, and the
+ * slot touches once it is due, and the
  * FLAG_CROWNED_CUP_CORRECTION job raises a finding for a Re-settle a crowned cup counts. A cup whose
  * slots have finished but whose contest has not raises CUP_WAITING_ON_CONTEST after a grace period.
  */
-import { BackgroundJobType, CupStatus, ProviderSyncFindingKind, type BackgroundJobRequest, type Cup } from '@poolmaster/shared/domain';
+import { CupStatus, ProviderSyncFindingKind, type Cup } from '@poolmaster/shared/domain';
 import { CupCrowningService, type CupCrowningServiceDeps } from '../../../packages/core-api/src/modules/cups/cup-crowning-service';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { CUP_CROWNING_GRACE_MS, CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
 import type { CupCrowning, CupCrowningHold } from '../../../packages/core-api/src/modules/cups/service';
-import type { DomainEvent } from '../../../packages/core-api/src/modules/domain-events/domain-event';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 
@@ -25,7 +24,6 @@ const CROWNING: CupCrowning = {
   standings: [{ cupId: 'any', squadId: 'eagles', position: 1, displayPosition: '1', points: 1000, wins: 1, podiums: 1, contestsCounted: 1, trophy: null }],
 };
 
-const FOLLOW_UP = { type: BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR } as unknown as BackgroundJobRequest;
 
 /**
  * A crowning service whose cups are `counting` (by contest) and `covering` (by slot), due when
@@ -37,15 +35,13 @@ function build({ counting = [], covering = [], due = [], lostRace = [], held = {
 }) {
   const ensured: string[] = [];
   const resolved: string[] = [];
-  const crowned: Array<{ cupId: string; crownedAt: Date; pointsProfileId: string; jobs: readonly BackgroundJobRequest[] }> = [];
-  const collected: DomainEvent[] = [];
-  const queued: string[] = [];
+  const crowned: Array<{ cupId: string; crownedAt: Date; pointsProfileId: string }> = [];
   const raised: unknown[] = [];
   const deps: CupCrowningServiceDeps = {
     cups: {
-      crown: async (cupId, crowning, jobs) => {
+      crown: async (cupId, crowning) => {
         if (lostRace.includes(cupId)) return null;
-        crowned.push({ cupId, crownedAt: crowning.crownedAt, pointsProfileId: crowning.pointsProfileId, jobs });
+        crowned.push({ cupId, crownedAt: crowning.crownedAt, pointsProfileId: crowning.pointsProfileId });
         return cup(cupId, CupStatus.CROWNED);
       },
     },
@@ -56,24 +52,18 @@ function build({ counting = [], covering = [], due = [], lostRace = [], held = {
       cupsCountingContest: async () => [...counting, ...(ensured.length > 0 ? missing : [])],
       openCupsCoveringSlot: async () => covering,
     },
-    domainEvents: {
-      collect: async (event) => {
-        collected.push(event);
-        return { jobs: [FOLLOW_UP], queued: () => { queued.push('cupId' in event ? event.cupId : ''); } };
-      },
-    },
     findings: {
       raise: async (findings) => { raised.push(...findings); },
       resolveOfCup: async ({ cupId }) => { resolved.push(cupId); return 1; },
     },
     now: () => now,
   };
-  return { service: new CupCrowningService(deps), crowned, collected, queued, raised, ensured, resolved };
+  return { service: new CupCrowningService(deps), crowned, raised, ensured, resolved };
 }
 
 describe('crowning the cups a final contest counts (#2036)', () => {
-  it('crowns each open cup counting the contest that is due, with its CUP_CROWNED follow-ups in the same write, and leaves one not yet due or already crowned', async () => {
-    const { service, crowned, collected, queued } = build({
+  it('crowns each open cup counting the contest that is due, and leaves one not yet due or already crowned', async () => {
+    const { service, crowned } = build({
       counting: [cup('due'), cup('waiting'), cup('crowned', CupStatus.CROWNED)],
       due: ['due', 'crowned'],
     });
@@ -81,9 +71,7 @@ describe('crowning the cups a final contest counts (#2036)', () => {
     const result = await service.crownDueCups({ of: CrownDueCupsOf.CONTEST, contestId: 'masters' });
 
     expect(result).toEqual({ changedCount: 1 });
-    expect(crowned).toEqual([{ cupId: 'due', crownedAt: NOW, pointsProfileId: 'standard', jobs: [FOLLOW_UP] }]);
-    expect(collected).toEqual([{ type: 'CUP_CROWNED', cupId: 'due', leagueId: 'league-due', championshipYear: 2026 }]);
-    expect(queued).toEqual(['due']);
+    expect(crowned).toEqual([{ cupId: 'due', crownedAt: NOW, pointsProfileId: 'standard' }]);
   });
 
   it('makes the cups the contest counts in before reading them, so a cup its create missed still crowns', async () => {
@@ -102,12 +90,11 @@ describe('crowning the cups a final contest counts (#2036)', () => {
     expect(resolved).toEqual(['due']);
   });
 
-  it('counts nothing and wakes no follow-up when another run crowned the cup first', async () => {
-    const { service, crowned, queued } = build({ counting: [cup('raced')], due: ['raced'], lostRace: ['raced'] });
+  it('counts nothing when another run crowned the cup first', async () => {
+    const { service, crowned } = build({ counting: [cup('raced')], due: ['raced'], lostRace: ['raced'] });
 
     await expect(service.crownDueCups({ of: CrownDueCupsOf.CONTEST, contestId: 'masters' })).resolves.toEqual({ changedCount: 0 });
     expect(crowned).toEqual([]);
-    expect(queued).toEqual([]);
   });
 });
 

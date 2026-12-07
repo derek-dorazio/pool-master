@@ -1,5 +1,4 @@
 import type {
-  BackgroundJobRequest,
   ContestStatus,
   Cup,
   EventNameFields,
@@ -102,13 +101,12 @@ export interface CupRepository {
   /** The crowned cups' frozen standings, by cup and position; none for an open one. */
   findStandings(cupIds: readonly string[]): Promise<CupStanding[]>;
   /**
-   * Crowns an OPEN cup: freezes its standings and the points profile they were scored on, and
-   * writes the crowning's follow-up jobs in the same transaction. Answers the crowned cup, or null
-   * when it was already crowned, so two crownings never both write.
+   * Crowns an OPEN cup: freezes its standings and the points profile they were scored on, in one
+   * transaction. Answers the crowned cup, or null when it was already crowned, so two crownings
+   * never both write.
    */
   crown(
     cupId: string,
     crowning: { crownedAt: Date; pointsProfileId: string; standings: readonly CupStanding[] },
-    jobs: readonly BackgroundJobRequest[],
   ): Promise<Cup | null>;
 }

@@ -76,8 +76,6 @@ export const DomainEventType = {
   SEASON_SLOT_STATUS_CHANGED: 'SEASON_SLOT_STATUS_CHANGED',
   /** A Season competition's status moved (#2158), by its status refresh's guarded write. */
   SEASON_COMPETITION_STATUS_CHANGED: 'SEASON_COMPETITION_STATUS_CHANGED',
-  /** A Season phase's status moved (#2158), by its status refresh's guarded write. */
-  SEASON_PHASE_STATUS_CHANGED: 'SEASON_PHASE_STATUS_CHANGED',
   /**
    * The feed moved Season slots that events play to a later start (#2015): the league events
    * sync's write of the slots' dates. A slot moved earlier, or dated for the first time, is not one.
@@ -120,8 +118,6 @@ export const DomainEventType = {
    * changed. Said by `SlotResettleService` with the contest's `resettledAt`.
    */
   CONTEST_RESULTS_CORRECTED: 'CONTEST_RESULTS_CORRECTED',
-  /** A cup was crowned (#2036), by the crowning job's guarded write: its league's year may close now. */
-  CUP_CROWNED: 'CUP_CROWNED',
   /** A root admin added a sport league's next Season (#1995): its slate is to be read. */
   SPORT_LEAGUE_SEASON_CREATED: 'SPORT_LEAGUE_SEASON_CREATED',
   /**
@@ -289,18 +285,6 @@ export interface SeasonCompetitionStatusChanged {
   to: SeasonCompetitionStatus;
 }
 
-/** A Season phase's status moved (#2158). */
-export interface SeasonPhaseStatusChanged {
-  type: typeof DomainEventType.SEASON_PHASE_STATUS_CHANGED;
-  sportLeagueId: string;
-  /** The Season phase (`SportLeagueSeasonPhase`). */
-  seasonPhaseId: string;
-  /** Its Season, whose championship year a completed phase can close. */
-  sportLeagueSeasonId: string;
-  from: SeasonCompetitionStatus;
-  to: SeasonCompetitionStatus;
-}
-
 export interface SportEventAutoLifecycleSwitchedOn {
   type: typeof DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON;
   sportEventId: string;
@@ -391,14 +375,6 @@ export interface ContestResultsCorrected {
   resettleJobId: string;
 }
 
-export interface CupCrowned {
-  type: typeof DomainEventType.CUP_CROWNED;
-  cupId: string;
-  leagueId: string;
-  /** The championship year of the cup's Season. */
-  championshipYear: number;
-}
-
 export interface EntryReminderHoursChanged {
   type: typeof DomainEventType.ENTRY_REMINDER_HOURS_CHANGED;
 }
@@ -410,7 +386,7 @@ export interface SportLeagueSeasonCreated {
   sportLeagueSeasonId: string;
 }
 
-export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonPhaseStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | CupCrowned | SportLeagueSeasonCreated | EntryReminderHoursChanged;
+export type DomainEvent = SportEventStatusChanged | SportEventRescheduled | SportEventResultsChanged | SportEventGamesChanged | GameDecided | MatchGameDecided | ContestEntrySlotStatusChanged | ContestStatusChanged | SportEventFieldSynced | ParticipantProviderMapped | MatchStatusChanged | GamesPostponedOrMoved | SlotTiebreakerGamesChanged | SeasonSlotStatusChanged | SeasonCompetitionStatusChanged | SeasonSlotsRescheduled | SeasonSlotFoundUnplayed | SportEventAutoLifecycleSwitchedOn | GamePlayerStatsChanged | GamePlayerScoresWritten | PlayerFieldRowsWritten | PlayerRatingsWritten | ContestResultsCorrected | SportLeagueSeasonCreated | EntryReminderHoursChanged;
 
 /** The member of `DomainEvent` whose type is `T`. */
 export type DomainEventOf<T extends DomainEventType> = Extract<DomainEvent, { type: T }>;

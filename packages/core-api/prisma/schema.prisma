@@ -252,7 +252,6 @@ enum PrismaBackgroundJobType {
   REFRESH_SEASON_COMPETITION_STATUS
   REFRESH_SEASON_PHASE_STATUS
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR
-  CLOSE_SEASON_CHAMPIONSHIP_YEARS
   REOPEN_EVENT_CONTESTS
   SCORE_GAME_PLAYERS
   SYNC_EVENT_BOX_SCORES
@@ -615,6 +614,12 @@ enum PrismaLeaguePaymentKind {
   CONTEST_EXPANSION_GRANT
 }
 
+/// A championship year's state (#2666). Mirrors the domain `ChampionshipYearStatus`.
+enum PrismaChampionshipYearStatus {
+  OPEN
+  SETTLED
+}
+
 /// A cup's state (#841). Mirrors the domain `CupStatus`.
 enum PrismaCupStatus {
   OPEN
@@ -753,6 +758,7 @@ enum PrismaProviderSyncFindingKind {
   REMAP_GAME_UNMATCHED
   REMAP_PLAYER_UNMATCHED
   EVENT_START_FLAPPING
+  CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.
@@ -1294,6 +1300,7 @@ model Squad {
   ownerInvitations SquadOwnerInvitation[]
   squadFinishes    ContestSquadFinish[]
   cupStandings     CupStanding[]
+  championshipYearStandings LeagueChampionshipYearStanding[]
 
   @@unique([leagueId, name])
   // The key a row naming a squad of its league points at (#2335): a contest squad finish.
@@ -3131,6 +3138,8 @@ model Contest {
   @@index([leagueId, sportLeagueSeasonId])
   @@index([sportLeagueSeasonId])
   @@index([status])
+  /// The hourly championship year check's reads of a year's contests in every league (#2666).
+  @@index([championshipYear, status])
   @@index([nextReminderAt])
   @@index([platformScoringProfileId])
   @@map("contests")
@@ -3368,6 +3377,13 @@ model ChampionshipYear {
   /// The year itself, e.g. 2026.
   /// Source: MIGRATION | ADMIN (with the first Season that names it, #1995). Write: ONCE.
   id        Int      @id
+  /// OPEN until the hourly check settles it: past its settle date (`championshipYearSettlesAt`) and
+  /// every league with contests in it closed (#2666). SETTLED is never reopened.
+  /// Source: COMPUTED (`ChampionshipYearSettleScheduler.checkYear`). Write: UPDATED.
+  status    PrismaChampionshipYearStatus @default(OPEN)
+  /// When the hourly check settled the year; null while OPEN.
+  /// Source: SYSTEM. Write: ONCE.
+  settledAt DateTime? @map("settled_at") @db.Timestamptz
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   seasons       SportLeagueSeason[]
@@ -3402,12 +3418,42 @@ model LeagueChampionshipYear {
   year                        ChampionshipYear            @relation(fields: [championshipYear], references: [id], onDelete: Restrict, map: "league_championship_years_championship_year_fkey")
   platformPointsProfile       PlatformPointsProfile       @relation(fields: [platformPointsProfileId], references: [id], onDelete: NoAction)
   platformChampionshipProfile PlatformChampionshipProfile @relation(fields: [platformChampionshipProfileId], references: [id], onDelete: Restrict)
+  standings                   LeagueChampionshipYearStanding[]
 
   @@unique([leagueId, championshipYear])
   @@index([championshipYear])
   @@index([platformPointsProfileId])
   @@index([platformChampionshipProfileId])
   @@map("league_championship_years")
+}
+
+/// One squad's final place in a league's closed championship year (#2666), written once by the
+/// year-end job in the same write as the close, so a settled year's standings are read, never
+/// worked out again. The champions are the position-1 rows.
+/// Definitive for: a squad's final place in a closed championship year.
+model LeagueChampionshipYearStanding {
+  id                       String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (LeagueChampionshipYear). Write: ONCE.
+  leagueChampionshipYearId String   @map("league_championship_year_id") @db.Uuid
+  /// Source: FK (Squad). Write: ONCE.
+  squadId                  String   @map("squad_id") @db.Uuid
+  /// Source: COMPUTED (`ChampionshipService.getYear` at close, the shared ranker). Write: ONCE.
+  position                 Int
+  /// "T2" for a shared 2nd.
+  /// Source: COMPUTED (`ChampionshipService.getYear` at close, the shared ranker). Write: ONCE.
+  displayPosition          String   @map("display_position")
+  /// Tenths of a point.
+  /// Source: COMPUTED (`ChampionshipService.getYear` at close). Write: ONCE.
+  points                   Int
+  createdAt                DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  // The squad delete guard keeps a squad with results; the cascades let a league go whole.
+  leagueChampionshipYear LeagueChampionshipYear @relation(fields: [leagueChampionshipYearId], references: [id], onDelete: Cascade)
+  squad                  Squad                  @relation(fields: [squadId], references: [id], onDelete: Cascade)
+
+  @@unique([leagueChampionshipYearId, squadId])
+  @@index([squadId])
+  @@map("league_championship_year_standings")
 }
 
 /// A Season slot a contest covers (#2014, plan §7): the template's listed slots ∩ the chosen event's

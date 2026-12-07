@@ -46,6 +46,6 @@ export interface SeasonCompetitionStatusRepository {
   /** Writes the move with the follow-up jobs, in one transaction; false when the row had moved on. */
   moveCompetition(seasonCompetitionId: string, move: SeasonCompetitionMove, jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
   findPhase(seasonPhaseId: string): Promise<SeasonPhaseStatusState | null>;
-  /** Writes the move with the follow-up jobs, in one transaction; false when the row had moved on. */
-  movePhase(seasonPhaseId: string, move: { from: SeasonCompetitionStatus; to: SeasonCompetitionStatus }, jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
+  /** Writes the move; false when the row had moved on. Nothing follows from it (#2666). */
+  movePhase(seasonPhaseId: string, move: { from: SeasonCompetitionStatus; to: SeasonCompetitionStatus }): Promise<boolean>;
 }

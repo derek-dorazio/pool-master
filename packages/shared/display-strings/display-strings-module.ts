@@ -151,6 +151,7 @@ export type SharedEnums = {
   CupContestCount: Enums.CupContestCount;
   ContestResultCount: Enums.ContestResultCount;
   CupStatus: Enums.CupStatus;
+  ChampionshipYearStatus: Enums.ChampionshipYearStatus;
   CupCoverage: Enums.CupCoverage;
   CupName: Enums.CupName;
   CupTrophy: Enums.CupTrophy;
