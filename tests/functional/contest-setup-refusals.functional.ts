@@ -160,6 +160,7 @@ describe('SDK Functional: Create contest refuses a contest its events or rules c
   const rows: [string, () => CreateBody, { status: number; code: string }][] = [
     ['an event released with no field yet', () => tiered([races.unloaded]), { status: 422, code: 'SPORT_EVENT_FIELD_NOT_LOADED' }],
     ['a template that does not exist', () => tiered([races.first], { templateId: randomUUID() }), { status: 422, code: 'CONTEST_CONFIGURATION_INVALID' }],
+    ['an event that does not exist', () => tiered([randomUUID()]), { status: 404, code: 'SPORT_EVENT_NOT_FOUND' }],
     ['events of two sport leagues', () => tiered([races.first, races.otherLeague]), { status: 422, code: 'CONTEST_EVENTS_LEAGUE_MISMATCH' }],
     ['events of two Seasons of one league', () => tiered([races.first, races.lastSeason]), { status: 422, code: 'CONTEST_EVENTS_SEASON_MISMATCH' }],
     ['a random draw over two races, though it deals one race\'s field', () => ({
@@ -294,7 +295,7 @@ describe('SDK Functional: Create contest refuses a game contest its event or gam
 });
 
 describe('SDK Functional: a root admin\'s change to a contest type is refused when it does not fit', () => {
-  it('refuses another league\'s slot, two tournaments on one all-listed contest type, rules of another contest type and another scoring definition, and leaves the contest type as it was', async () => {
+  it('refuses another league\'s slot, two tournaments on one all-listed contest type, rules of another contest type and another scoring definition, answers 404 for a contest type that does not exist, and leaves the contest type as it was', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Template Steward' });
     await promoteToRootAdmin(admin);
     const a = admin.client;
@@ -327,6 +328,10 @@ describe('SDK Functional: a root admin\'s change to a contest type is refused wh
     expectFunctionalError(
       await updateContestConfigTemplate({ client: a, path: { templateId: nascarTiered.id }, body: { configuration: { ...nascarTiered.configuration, scoring: pgaTiered.scoring } as never } }),
       { status: 422, code: 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH' },
+    );
+    expectFunctionalError(
+      await updateContestConfigTemplate({ client: a, path: { templateId: randomUUID() }, body: { name: 'No such contest type' } }),
+      { status: 404, code: 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND' },
     );
 
     expect(await db.contestConfigTemplate.findUniqueOrThrow({ where: { id: nascarTiered.id }, include: { slots: true } })).toEqual(unchanged.nascar);
