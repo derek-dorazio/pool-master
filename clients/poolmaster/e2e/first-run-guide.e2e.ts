@@ -106,6 +106,17 @@ test('a newcomer with no link starts a league from Welcome, and its setup guide 
     await expect(page.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toContainText('1 favorite');
   });
 
+  await test.step('flipping a switch in Championship and cups ticks the championships step', async () => {
+    await page.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-go').click();
+    await expect(page.getByTestId('league-settings-switch-cups')).toHaveAttribute('aria-checked', 'true');
+    await submitAndRead(page, 'league-settings-switch-cups', 'PUT', `/api/v1/leagues/${leagueId}/feature-switches`);
+    await expect(page.getByTestId('league-settings-switch-cups')).toHaveAttribute('aria-checked', 'false');
+    await submitAndRead(page, 'league-settings-switch-cups', 'PUT', `/api/v1/leagues/${leagueId}/feature-switches`);
+
+    await page.goto(`/league/${run.leagueCode}`);
+    await expect(page.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-done')).toBeVisible();
+  });
+
   await test.step('Looks good on League settings ticks the settings step', async () => {
     await page.getByTestId('league-setup-step-REVIEW_SETTINGS-go').click();
     await submitAndRead(page, 'league-settings-looks-good', 'POST', `/api/v1/leagues/${leagueId}/setup-guide/settings-confirmed`);

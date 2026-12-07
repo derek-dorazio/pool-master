@@ -64,8 +64,9 @@ export function requirePlanFeatures(
       return;
     }
     let has: ReadonlySet<PlanFeature>;
+    let switchedOff: ReadonlySet<PlanFeature>;
     try {
-      has = (await planEntitlements.forLeague(leagueId)).features;
+      ({ features: has, switchedOff } = await planEntitlements.forLeague(leagueId));
     } catch (error) {
       if (error instanceof LeagueNotFoundError) {
         await sendError(reply, 404, 'LEAGUE_NOT_FOUND', error.message);
@@ -77,6 +78,14 @@ export function requirePlanFeatures(
     const readsClosedYear = year !== undefined && options.year !== undefined && await options.year.closedYears.isClosed({ leagueId, championshipYear: year });
     const missing = featuresNeeded(features, readsClosedYear).find((feature) => !has.has(feature));
     if (missing === undefined) {
+      return;
+    }
+    if (switchedOff.has(missing)) {
+      logger.info({
+        action: 'planFeature.gate.switchedOff',
+        data: { leagueId, feature: missing, userId: request.authUser?.userId ?? null },
+      }, 'Refused a feature the league\'s commissioners switched off');
+      await sendError(reply, 403, 'LEAGUE_FEATURE_SWITCHED_OFF', 'This league\'s commissioners turned this off.', { feature: missing });
       return;
     }
     logger.info({

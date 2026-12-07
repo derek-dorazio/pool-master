@@ -703,6 +703,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leagues/{id}/feature-switches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Turn the league championship and the league's cups on or off
+         * @description Allows a commissioner to turn an active league's championship and its cups and trophy shelf on or off (#2667), both sent every time; both start ON. OFF hides the part: its features leave `planEntitlements.features` and are listed in `planEntitlements.switchedOff`, and its routes answer 403 LEAGUE_FEATURE_SWITCHED_OFF. The work behind it keeps running (cups are still crowned, the year still closes), so turning it on again loses nothing. The first save also completes the setup guide's CHOOSE_CHAMPIONSHIPS step. Any plan may save the switches; a part the plan leaves out stays out. LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.
+         */
+        put: operations["updateLeagueFeatureSwitches"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leagues/{id}/setup-guide": {
         parameters: {
             query?: never;
@@ -5775,6 +5795,8 @@ export interface components {
             };
             /** @description Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted. */
             features: ("EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK")[];
+            /** @description The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own. */
+            switchedOff: ("EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK")[];
             /** @description Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set. */
             commissionerSelectable: boolean;
         };
@@ -5803,6 +5825,8 @@ export interface components {
                 };
                 /** @description Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted. */
                 features: ("EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK")[];
+                /** @description The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own. */
+                switchedOff: ("EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK")[];
                 /** @description Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set. */
                 commissionerSelectable: boolean;
             }[];
@@ -6988,6 +7012,19 @@ export interface components {
              */
             eventEmailDelivery: "PER_EVENT" | "WEEKLY_DIGEST";
         };
+        /** @description Commissioner request payload for the league's championship and cups switches (#2667), both sent every time. */
+        UpdateLeagueFeatureSwitchesRequest: {
+            /**
+             * @description ON to show the league championship, OFF to hide it. Its year still closes while OFF.
+             * @enum {string}
+             */
+            championshipSwitch: "ON" | "OFF";
+            /**
+             * @description ON to show the league's cups and trophy shelf, OFF to hide them. Cups are still crowned while OFF.
+             * @enum {string}
+             */
+            cupsSwitch: "ON" | "OFF";
+        };
         /** @description A league's favorite sport leagues (#2709). Favorites never restrict anything. */
         LeagueFavoriteSportLeaguesResponse: {
             /** @description The league's favorite sport leagues (#2709), in the platform's sport league order (its sport's place, then name). Empty: no favorites, and the commissioners hear about every sport league. */
@@ -7119,6 +7156,8 @@ export interface components {
                 };
                 /** @description Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted. */
                 features: ("EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK")[];
+                /** @description The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own. */
+                switchedOff: ("EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK")[];
                 /** @description Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set. */
                 commissionerSelectable: boolean;
             };
@@ -7137,6 +7176,16 @@ export interface components {
              * @enum {string}
              */
             eventEmailDelivery: "PER_EVENT" | "WEEKLY_DIGEST";
+            /**
+             * @description Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away.
+             * @enum {string}
+             */
+            championshipSwitch: "ON" | "OFF";
+            /**
+             * @description Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away.
+             * @enum {string}
+             */
+            cupsSwitch: "ON" | "OFF";
         };
         /** @description A membership of a user in a league, with the member embedded. */
         LeagueMembershipDto: {
@@ -7333,6 +7382,8 @@ export interface components {
                     };
                     /** @description Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted. */
                     features: ("EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK")[];
+                    /** @description The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own. */
+                    switchedOff: ("EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK")[];
                     /** @description Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set. */
                     commissionerSelectable: boolean;
                 };
@@ -7351,6 +7402,16 @@ export interface components {
                  * @enum {string}
                  */
                 eventEmailDelivery: "PER_EVENT" | "WEEKLY_DIGEST";
+                /**
+                 * @description Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away.
+                 * @enum {string}
+                 */
+                championshipSwitch: "ON" | "OFF";
+                /**
+                 * @description Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away.
+                 * @enum {string}
+                 */
+                cupsSwitch: "ON" | "OFF";
             };
         };
         /** @description A league together with the viewer's own membership edges in it. Fetched once per league; nothing else repeats this context. */
@@ -7411,6 +7472,8 @@ export interface components {
                     };
                     /** @description Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted. */
                     features: ("EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK")[];
+                    /** @description The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own. */
+                    switchedOff: ("EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK")[];
                     /** @description Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set. */
                     commissionerSelectable: boolean;
                 };
@@ -7429,6 +7492,16 @@ export interface components {
                  * @enum {string}
                  */
                 eventEmailDelivery: "PER_EVENT" | "WEEKLY_DIGEST";
+                /**
+                 * @description Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away.
+                 * @enum {string}
+                 */
+                championshipSwitch: "ON" | "OFF";
+                /**
+                 * @description Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away.
+                 * @enum {string}
+                 */
+                cupsSwitch: "ON" | "OFF";
             };
             /** @description The viewer's membership in this league, or null when they have none. */
             membership: {
@@ -7571,6 +7644,8 @@ export interface components {
                     };
                     /** @description Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted. */
                     features: ("EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK")[];
+                    /** @description The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own. */
+                    switchedOff: ("EMAIL_CONTEST_OPENED" | "EMAIL_CONTEST_ENTRY_COMPLETED" | "EMAIL_CONTEST_RESULTS" | "EMAIL_CONTEST_EVENT_CHANGED" | "EMAIL_CONTEST_STARTED_SUMMARY" | "EMAIL_CONTEST_ENTRY_REMINDER" | "EMAIL_CONTEST_STANDINGS" | "EMAIL_EVENT_COMING_UP" | "EMAIL_EVENT_READY_FOR_CONTESTS" | "EMAIL_CONTEST_NOT_OPEN" | "EMAIL_YEAR_IN_REVIEW" | "EMAIL_LEAGUE_MEMBER_JOINED" | "CUP_STANDINGS" | "CHAMPIONSHIP" | "TROPHY_SHELF" | "CUP_SETTINGS" | "PAST_YEARS" | "ALL_TIME_SUMMARY" | "RECORD_BOOK")[];
                     /** @description Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set. */
                     commissionerSelectable: boolean;
                 };
@@ -7589,6 +7664,16 @@ export interface components {
                  * @enum {string}
                  */
                 eventEmailDelivery: "PER_EVENT" | "WEEKLY_DIGEST";
+                /**
+                 * @description Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away.
+                 * @enum {string}
+                 */
+                championshipSwitch: "ON" | "OFF";
+                /**
+                 * @description Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away.
+                 * @enum {string}
+                 */
+                cupsSwitch: "ON" | "OFF";
             }[];
             /** @description The viewer's own memberships, one per returned league. */
             memberships: {
@@ -7791,14 +7876,14 @@ export interface components {
              * @description The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
              * @enum {string}
              */
-            step: "INVITE_MEMBERS" | "CHOOSE_FAVORITES" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
+            step: "INVITE_MEMBERS" | "CHOOSE_FAVORITES" | "CHOOSE_CHAMPIONSHIPS" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
             /** @description Whether the step is done, worked out by the API from the league's rows. */
             isDone: boolean;
             /**
              * @description The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
              * @enum {string|null}
              */
-            doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "FAVORITES_CHOSEN" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
+            doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "FAVORITES_CHOSEN" | "CHAMPIONSHIPS_CHOSEN" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
             /** @description How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done. */
             count: number | null;
         };
@@ -7812,14 +7897,14 @@ export interface components {
                  * @description The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
                  * @enum {string}
                  */
-                step: "INVITE_MEMBERS" | "CHOOSE_FAVORITES" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
+                step: "INVITE_MEMBERS" | "CHOOSE_FAVORITES" | "CHOOSE_CHAMPIONSHIPS" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
                 /** @description Whether the step is done, worked out by the API from the league's rows. */
                 isDone: boolean;
                 /**
                  * @description The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
                  * @enum {string|null}
                  */
-                doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "FAVORITES_CHOSEN" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
+                doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "FAVORITES_CHOSEN" | "CHAMPIONSHIPS_CHOSEN" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
                 /** @description How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done. */
                 count: number | null;
             }[];
@@ -7836,14 +7921,14 @@ export interface components {
                      * @description The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
                      * @enum {string}
                      */
-                    step: "INVITE_MEMBERS" | "CHOOSE_FAVORITES" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
+                    step: "INVITE_MEMBERS" | "CHOOSE_FAVORITES" | "CHOOSE_CHAMPIONSHIPS" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
                     /** @description Whether the step is done, worked out by the API from the league's rows. */
                     isDone: boolean;
                     /**
                      * @description The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
                      * @enum {string|null}
                      */
-                    doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "FAVORITES_CHOSEN" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
+                    doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "FAVORITES_CHOSEN" | "CHAMPIONSHIPS_CHOSEN" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
                     /** @description How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done. */
                     count: number | null;
                 }[];
@@ -36961,6 +37046,68 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["UpdateLeagueEventEmailSettingsRequest"];
+            };
+        };
+        responses: {
+            /** @description Single-league response. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    updateLeagueFeatureSwitches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateLeagueFeatureSwitchesRequest"];
             };
         };
         responses: {

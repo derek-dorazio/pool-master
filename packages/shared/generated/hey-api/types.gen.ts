@@ -1788,6 +1788,10 @@ export type PlanEntitlementsDto = {
      */
     features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
     /**
+     * The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.
+     */
+    switchedOff: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+    /**
      * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
      */
     commissionerSelectable: boolean;
@@ -1833,6 +1837,10 @@ export type LeaguePlanListResponse = {
          * Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted.
          */
         features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+        /**
+         * The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.
+         */
+        switchedOff: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
         /**
          * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
          */
@@ -3508,6 +3516,20 @@ export type UpdateLeagueEventEmailSettingsRequest = {
 };
 
 /**
+ * Commissioner request payload for the league's championship and cups switches (#2667), both sent every time.
+ */
+export type UpdateLeagueFeatureSwitchesRequest = {
+    /**
+     * ON to show the league championship, OFF to hide it. Its year still closes while OFF.
+     */
+    championshipSwitch: 'ON' | 'OFF';
+    /**
+     * ON to show the league's cups and trophy shelf, OFF to hide them. Cups are still crowned while OFF.
+     */
+    cupsSwitch: 'ON' | 'OFF';
+};
+
+/**
  * A league's favorite sport leagues (#2709). Favorites never restrict anything.
  */
 export type LeagueFavoriteSportLeaguesResponse = {
@@ -3714,6 +3736,10 @@ export type LeagueDto = {
          */
         features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
         /**
+         * The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.
+         */
+        switchedOff: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+        /**
          * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
          */
         commissionerSelectable: boolean;
@@ -3730,6 +3756,14 @@ export type LeagueDto = {
      * How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
      */
     eventEmailDelivery: 'PER_EVENT' | 'WEEKLY_DIGEST';
+    /**
+     * Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away.
+     */
+    championshipSwitch: 'ON' | 'OFF';
+    /**
+     * Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away.
+     */
+    cupsSwitch: 'ON' | 'OFF';
 };
 
 /**
@@ -3990,6 +4024,10 @@ export type LeagueResponse = {
              */
             features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
             /**
+             * The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.
+             */
+            switchedOff: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+            /**
              * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
              */
             commissionerSelectable: boolean;
@@ -4006,6 +4044,14 @@ export type LeagueResponse = {
          * How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
          */
         eventEmailDelivery: 'PER_EVENT' | 'WEEKLY_DIGEST';
+        /**
+         * Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away.
+         */
+        championshipSwitch: 'ON' | 'OFF';
+        /**
+         * Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away.
+         */
+        cupsSwitch: 'ON' | 'OFF';
     };
 };
 
@@ -4095,6 +4141,10 @@ export type LeagueContextResponse = {
              */
             features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
             /**
+             * The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.
+             */
+            switchedOff: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+            /**
              * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
              */
             commissionerSelectable: boolean;
@@ -4111,6 +4161,14 @@ export type LeagueContextResponse = {
          * How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
          */
         eventEmailDelivery: 'PER_EVENT' | 'WEEKLY_DIGEST';
+        /**
+         * Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away.
+         */
+        championshipSwitch: 'ON' | 'OFF';
+        /**
+         * Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away.
+         */
+        cupsSwitch: 'ON' | 'OFF';
     };
     /**
      * The viewer's membership in this league, or null when they have none.
@@ -4293,6 +4351,10 @@ export type LeagueListResponse = {
              */
             features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
             /**
+             * The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.
+             */
+            switchedOff: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+            /**
              * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
              */
             commissionerSelectable: boolean;
@@ -4309,6 +4371,14 @@ export type LeagueListResponse = {
          * How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
          */
         eventEmailDelivery: 'PER_EVENT' | 'WEEKLY_DIGEST';
+        /**
+         * Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away.
+         */
+        championshipSwitch: 'ON' | 'OFF';
+        /**
+         * Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away.
+         */
+        cupsSwitch: 'ON' | 'OFF';
     }>;
     /**
      * The viewer's own memberships, one per returned league.
@@ -4561,7 +4631,7 @@ export type LeagueSetupGuideStepDto = {
     /**
      * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
      */
-    step: 'INVITE_MEMBERS' | 'CHOOSE_FAVORITES' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+    step: 'INVITE_MEMBERS' | 'CHOOSE_FAVORITES' | 'CHOOSE_CHAMPIONSHIPS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
     /**
      * Whether the step is done, worked out by the API from the league's rows.
      */
@@ -4569,7 +4639,7 @@ export type LeagueSetupGuideStepDto = {
     /**
      * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
      */
-    doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'FAVORITES_CHOSEN' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+    doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'FAVORITES_CHOSEN' | 'CHAMPIONSHIPS_CHOSEN' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
     /**
      * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
      */
@@ -4591,7 +4661,7 @@ export type LeagueSetupGuideDto = {
         /**
          * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
          */
-        step: 'INVITE_MEMBERS' | 'CHOOSE_FAVORITES' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+        step: 'INVITE_MEMBERS' | 'CHOOSE_FAVORITES' | 'CHOOSE_CHAMPIONSHIPS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
         /**
          * Whether the step is done, worked out by the API from the league's rows.
          */
@@ -4599,7 +4669,7 @@ export type LeagueSetupGuideDto = {
         /**
          * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
          */
-        doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'FAVORITES_CHOSEN' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+        doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'FAVORITES_CHOSEN' | 'CHAMPIONSHIPS_CHOSEN' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
         /**
          * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
          */
@@ -4626,7 +4696,7 @@ export type LeagueSetupGuideResponse = {
             /**
              * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
              */
-            step: 'INVITE_MEMBERS' | 'CHOOSE_FAVORITES' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+            step: 'INVITE_MEMBERS' | 'CHOOSE_FAVORITES' | 'CHOOSE_CHAMPIONSHIPS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
             /**
              * Whether the step is done, worked out by the API from the league's rows.
              */
@@ -4634,7 +4704,7 @@ export type LeagueSetupGuideResponse = {
             /**
              * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
              */
-            doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'FAVORITES_CHOSEN' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+            doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'FAVORITES_CHOSEN' | 'CHAMPIONSHIPS_CHOSEN' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
             /**
              * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
              */
@@ -43277,6 +43347,45 @@ export type UpdateLeagueEventEmailSettingsResponses = {
 };
 
 export type UpdateLeagueEventEmailSettingsResponse = UpdateLeagueEventEmailSettingsResponses[keyof UpdateLeagueEventEmailSettingsResponses];
+
+export type UpdateLeagueFeatureSwitchesData = {
+    body: UpdateLeagueFeatureSwitchesRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/feature-switches';
+};
+
+export type UpdateLeagueFeatureSwitchesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type UpdateLeagueFeatureSwitchesError = UpdateLeagueFeatureSwitchesErrors[keyof UpdateLeagueFeatureSwitchesErrors];
+
+export type UpdateLeagueFeatureSwitchesResponses = {
+    /**
+     * Single-league response.
+     */
+    200: LeagueResponse;
+};
+
+export type UpdateLeagueFeatureSwitchesResponse = UpdateLeagueFeatureSwitchesResponses[keyof UpdateLeagueFeatureSwitchesResponses];
 
 export type GetLeagueSetupGuideData = {
     body?: never;

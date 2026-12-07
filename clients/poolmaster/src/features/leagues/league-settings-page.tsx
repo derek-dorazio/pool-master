@@ -48,6 +48,7 @@ import {
   buildLeagueWebAddress,
 } from './league-routing';
 import { useLeagueContext } from './use-league-context';
+import { LeagueFeatureSwitchesSection } from './league-feature-switches-section';
 import { LeagueSettingsSetupStep } from './league-settings-setup-step';
 import { useLeagueFavoriteSportLeaguesQuery } from './use-league-favorite-sport-leagues-query';
 import { useLeagueMembersQuery } from './use-league-members-query';
@@ -253,6 +254,8 @@ export function LeagueSettingsPage() {
           {includedWith([PlanFeature.CUP_SETTINGS])}
         </LockedSection>
       )}
+
+      <LeagueFeatureSwitchesSection league={league} />
 
       <SectionCard
         trailing={(

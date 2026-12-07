@@ -57,6 +57,8 @@ export type {
   LeagueMembershipRepository,
   MembershipReadOptions,
   LeagueFavoriteSportLeagueRepository,
+  LeagueFeatureSwitches,
+  LeagueFeatureSwitchRepository,
   LeagueRepository,
   LeagueSetupFacts,
   LeagueSetupGuideRepository,
