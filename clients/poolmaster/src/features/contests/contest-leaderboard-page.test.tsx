@@ -4,6 +4,7 @@ import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'rea
 import { describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { eventRoundsResponse, TOURNAMENT_ROUND_SLOTS } from './test/round-slots';
+import { coverageOfEvents } from './test/covered-slots';
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from './test/match-fixtures';
 import { Sport } from '@poolmaster/shared/domain';
 import { sportPlay } from '@/test/sport-play';
@@ -240,6 +241,15 @@ function participant(overrides: {
 type ContestStatusFixture = 'OPEN' | 'ACTIVE' | 'COMPLETED';
 
 function contestResponse(status: ContestStatusFixture, myEntryIds: string[] = []) {
+  const sportEvents = [{
+    sportEventId: 'event-1',
+    name: 'The Masters',
+    weekName: null,
+    startDate: '2026-04-09T12:00:00.000Z',
+    endDate: null,
+    ...sportPlay(Sport.GOLF),
+    status: status === 'OPEN' ? 'SCHEDULED' as const : status === 'ACTIVE' ? 'IN_PROGRESS' as const : 'COMPLETED' as const,
+  }];
   return {
     data: {
       contest: {
@@ -252,13 +262,8 @@ function contestResponse(status: ContestStatusFixture, myEntryIds: string[] = []
         entryCount: 1,
         myEntryIds,
         endsAt: '2026-04-14T23:00:00.000Z',
-        sportEvents: [{
-          sportEventId: 'event-1',
-          name: 'The Masters',
-          startDate: '2026-04-09T12:00:00.000Z',
-          ...sportPlay(Sport.GOLF),
-          status: status === 'OPEN' ? 'SCHEDULED' : status === 'ACTIVE' ? 'IN_PROGRESS' : 'COMPLETED',
-        }],
+        sportEvents,
+        ...coverageOfEvents({ sportEvents }, new Date('2026-04-01T00:00:00.000Z')),
       },
     },
   };
@@ -1455,8 +1460,8 @@ describe('ContestLeaderboardPage', () => {
 });
 
 describe('ContestLeaderboardPage — a contest of two events', () => {
-  const MASTERS = { sportEventId: 'event-1', name: 'The Masters', startDate: '2026-04-09T12:00:00.000Z', status: 'COMPLETED' };
-  const PGA = { sportEventId: 'event-2', name: 'PGA Championship', startDate: '2026-05-14T12:00:00.000Z', status: 'IN_PROGRESS' };
+  const MASTERS = { sportEventId: 'event-1', name: 'The Masters', weekName: null, startDate: '2026-04-09T12:00:00.000Z', endDate: null, ...sportPlay(Sport.GOLF), status: 'COMPLETED' as const };
+  const PGA = { sportEventId: 'event-2', name: 'PGA Championship', weekName: null, startDate: '2026-05-14T12:00:00.000Z', endDate: null, ...sportPlay(Sport.GOLF), status: 'IN_PROGRESS' as const };
 
   function primeTwoEventMocks({ pgaPosition = 3 }: { pgaPosition?: number } = {}) {
     const base = leaderboardResponse(-3).data;
@@ -1475,7 +1480,7 @@ describe('ContestLeaderboardPage — a contest of two events', () => {
     });
     const contest = contestResponse('ACTIVE');
     getContestMock.mockResolvedValue({
-      data: { contest: { ...contest.data.contest, sportEvents: [MASTERS, PGA] } },
+      data: { contest: { ...contest.data.contest, sportEvents: [MASTERS, PGA], ...coverageOfEvents({ sportEvents: [MASTERS, PGA] }, new Date('2026-04-01T00:00:00.000Z')) } },
     });
   }
 

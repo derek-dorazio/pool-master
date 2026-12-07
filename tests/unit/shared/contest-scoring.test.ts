@@ -233,7 +233,7 @@ describe('finish-position points', () => {
   });
 
   it('lets a commissioner\'s contest rules carry finish-position scoring and refuses scoring settings that do not match their definition', () => {
-    const rules = { contestType: 'TIERED', picksPerTier: 1, countedScores: 3 };
+    const rules = { contestType: 'TIERED', picksPerTier: 1, countedScores: 3, maxEntriesPerSquad: null };
 
     expect(ContestRulesRequestSchema.safeParse({
       ...rules,

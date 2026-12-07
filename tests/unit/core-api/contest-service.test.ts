@@ -86,14 +86,12 @@ function createMockContestConfigurationRepo(
   overrides: Partial<ContestConfigurationRepository> = {},
 ): ContestConfigurationRepository {
   return fakeContestConfigurationRepo({
-    create: mockFn<ContestConfigurationRepository['create']>(async (input, tiebreaker) => ({
-      ...input,
-      tiebreaker,
-      templateId: 'template-1',
-      id: 'new-config-id',
-      createdAt: new Date(),
-      updatedAt: new Date(),
-    })),
+    // Every contest is written with its configuration (#2626): unlimited entries unless a test says.
+    findByContest: jest.fn().mockResolvedValue({
+      id: 'config-1', contestId: 'contest-1', templateId: 'template-1', tiebreaker: null, scoring: TEST_SCORING,
+      rules: { contestType: SharedDomainEnums.ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
+      maxEntriesPerSquad: null, createdAt: new Date(), updatedAt: new Date(),
+    }),
     update: mockFn<ContestConfigurationRepository['update']>(async (id, updates) => ({
       id,
       templateId: 'template-1',
@@ -142,10 +140,12 @@ function createMockEntryRepo(overrides: Partial<ContestEntryRepository> = {}): C
   return fakeContestEntryRepo({
     findByIdWithSquad: jest.fn().mockResolvedValue(DEFAULT_ENTRY_WITH_SQUAD),
     findByContestWithSquad: jest.fn().mockResolvedValue([DEFAULT_ENTRY_WITH_SQUAD]),
-    create: mockFn<ContestEntryRepository['create']>(async ({ contestSeasonSlotIds, tiebreakerValue: _tiebreaker, ...input }) => ({
+    create: mockFn<ContestEntryRepository['create']>(async ({ contestSeasonSlotIds, tiebreakerValue: _tiebreaker, nameOf, ...input }) => ({
       status: 'created',
       entry: {
         ...input,
+        entryNumber: 1,
+        name: nameOf(1),
         slots: contestSeasonSlotIds.map((contestSeasonSlotId) => ({ contestSeasonSlotId, status: 'DRAFT' as const })),
         id: 'entry-1',
         createdAt: new Date('2026-01-01'),
@@ -461,48 +461,6 @@ function buildGolfLeaderboardPick(id: string, entryId: string, sportEventPartici
 }
 
 describe('ContestService', () => {
-  describe('updateContest', () => {
-    it('updates a DRAFT contest', async () => {
-      const contest = buildContest({ id: 'c-1', status: ContestStatus.DRAFT });
-      const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
-      });
-      const service = buildService({
-        contests: contestRepo,
-        configurations: createMockContestConfigurationRepo(),
-        memberships: createMockMembershipRepo(),
-      });
-      await service.updateContest('c-1', { name: 'Updated Name' });
-      expect(contestRepo.update).toHaveBeenCalledWith('c-1', { name: 'Updated Name' });
-    });
-
-    it('throws when contest is not in DRAFT status', async () => {
-      const contest = buildContest({ id: 'c-1', status: ContestStatus.ACTIVE });
-      const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
-      });
-      const service = buildService({
-        contests: contestRepo,
-        configurations: createMockContestConfigurationRepo(),
-        memberships: createMockMembershipRepo(),
-      });
-      await expect(
-        service.updateContest('c-1', { name: 'Updated' }),
-      ).rejects.toThrow('DRAFT status');
-    });
-
-    it('throws ContestNotFoundError for missing contest', async () => {
-      const service = buildService({
-        contests: createMockContestRepo(),
-        configurations: createMockContestConfigurationRepo(),
-        memberships: createMockMembershipRepo(),
-      });
-      await expect(
-        service.updateContest('missing', { name: 'X' }),
-      ).rejects.toThrow(ContestNotFoundError);
-    });
-  });
-
   describe('deleteContest', () => {
     it('deletes a DRAFT contest', async () => {
       const contest = buildContest({ id: 'c-1', status: ContestStatus.DRAFT });
@@ -953,9 +911,9 @@ describe('ContestService', () => {
       expect(entryRepo.create).toHaveBeenCalledWith(expect.objectContaining({
         contestId: 'contest-1',
         squadId: 'squad-1',
-        entryNumber: 1,
-        name: "Derek's Squad 1",
-      }), expect.anything());
+      }), expect.objectContaining({ entriesPerSquad: null }));
+      // The repository numbers the entry under the contest's lock; the service names it from its number.
+      expect(jest.mocked(entryRepo.create).mock.calls[0][0].nameOf(1)).toBe("Derek's Squad 1");
       // A Platinum league's contest takes 500 entries, or more once expanded past that.
       const limits: ContestEntryCreateLimits = jest.mocked(entryRepo.create).mock.calls[0][1];
       expect([limits.entriesPerContest(null), limits.entriesPerContest(200), limits.entriesPerContest(1000)]).toEqual([500, 500, 1000]);
@@ -1085,7 +1043,7 @@ describe('ContestService', () => {
       });
     });
 
-    it('rejects contest entry creation once the squad reaches the configured entry cap', async () => {
+    it('refuses with CONTEST_ENTRY_LIMIT_REACHED an entry the repository finds past the team\'s configured entry cap, handing it that cap', async () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
@@ -1130,11 +1088,12 @@ describe('ContestService', () => {
         squadMemberships: squadMembershipRepo,
         entries: entryRepo,
       });
+      jest.mocked(entryRepo.create).mockResolvedValue({ status: 'squadLimitReached', entriesPerSquad: 1 });
 
       await expect(service.createEntry('contest-1', 'user-1')).rejects.toMatchObject({
         code: 'CONTEST_ENTRY_LIMIT_REACHED',
       });
-      expect(entryRepo.create).not.toHaveBeenCalled();
+      expect(entryRepo.create).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ entriesPerSquad: 1 }));
     });
 
     it.each([
@@ -1190,7 +1149,7 @@ describe('ContestService', () => {
       expect(entryRepo.create).not.toHaveBeenCalled();
     });
 
-    it("allows additional entry creation when the contest configuration is unlimited, numbering it from one read of the squad's entries in that contest (#1167)", async () => {
+    it("hands the repository no team limit when the contest configuration is unlimited, answering the entry it numbered", async () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
       const contestRepo = createMockContestRepo({
@@ -1251,11 +1210,8 @@ describe('ContestService', () => {
       expect(entryRepo.create).toHaveBeenCalledWith(expect.objectContaining({
         contestId: 'contest-1',
         squadId: 'squad-1',
-        entryNumber: 2,
-        name: "Derek's Squad 2",
-      }), expect.anything());
-      expect(entryRepo.findByContestAndSquad).toHaveBeenCalledTimes(1);
-      expect(entryRepo.findByContestAndSquad).toHaveBeenCalledWith('contest-1', 'squad-1');
+      }), expect.objectContaining({ entriesPerSquad: null }));
+      expect(jest.mocked(entryRepo.create).mock.calls[0][0].nameOf(2)).toBe("Derek's Squad 2");
       // A Platinum league's contest takes 500 entries, or more once expanded past that.
       const limits: ContestEntryCreateLimits = jest.mocked(entryRepo.create).mock.calls[0][1];
       expect([limits.entriesPerContest(null), limits.entriesPerContest(200), limits.entriesPerContest(1000)]).toEqual([500, 500, 1000]);

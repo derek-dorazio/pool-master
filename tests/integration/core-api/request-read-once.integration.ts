@@ -375,7 +375,7 @@ describe('Opening a contest (#1355)', () => {
         sportEventIds: [first.id],
         contestType: 'TIERED',
         templateId: await templateForEvent(getPrisma(), first.id, ContestType.TIERED),
-        configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+        configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null },
       },
     });
     expect(created.statusCode).toBe(201);

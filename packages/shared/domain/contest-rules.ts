@@ -230,8 +230,33 @@ export function storedContestRules(rules: ContestRules): ContestRules {
   };
 }
 
-const maxEntriesPerSquadSchema = z.number().int().min(1).nullable().optional()
-  .describe('Maximum entries a Squad may create. Null means unlimited.');
+/**
+ * A contest's rules that no event can make valid (#2626): the checks a contest and the template
+ * it is made from are both held to, so a template can never be saved that no contest can be made
+ * from. The checks that need the contest's events (tiers, prices, games) stay with the contest.
+ */
+export type ContestRulesProblem =
+  | { kind: 'SQUARES_MORE_THAN_ONE_ENTRY_PER_TEAM' }
+  | { kind: 'DRAW_COUNTS_MORE_THAN_IT_DEALS'; countedScores: number; picksPerEntry: number }
+  | { kind: 'BUDGET_COUNTS_MORE_THAN_ITS_ROSTER'; countedScores: number; rosterSize: number };
+
+/** The first problem with `rules` and their entries-per-team limit (null is unlimited), or null. */
+export function contestRulesProblem(rules: ContestRules, maxEntriesPerSquad: number | null): ContestRulesProblem | null {
+  // A squares entry is the team's boxes on one board (#711).
+  if (rules.contestType === ContestType.SQUARES && maxEntriesPerSquad !== 1) {
+    return { kind: 'SQUARES_MORE_THAN_ONE_ENTRY_PER_TEAM' };
+  }
+  if (rules.contestType === ContestType.RANDOM_DRAW && rules.countedScores > rules.picksPerEntry) {
+    return { kind: 'DRAW_COUNTS_MORE_THAN_IT_DEALS', countedScores: rules.countedScores, picksPerEntry: rules.picksPerEntry };
+  }
+  if (rules.contestType === ContestType.BUDGET_PICK && rules.countedScores > rules.rosterSize) {
+    return { kind: 'BUDGET_COUNTS_MORE_THAN_ITS_ROSTER', countedScores: rules.countedScores, rosterSize: rules.rosterSize };
+  }
+  return null;
+}
+
+const maxEntriesPerSquadSchema = z.number().int().min(1).nullable()
+  .describe('Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).');
 
 const withEntryLimit = { maxEntriesPerSquad: maxEntriesPerSquadSchema };
 
@@ -274,6 +299,28 @@ export const ContestRulesRequestSchema = z.discriminatedUnion('contestType', [
 ]);
 export type ContestRulesRequest = z.infer<typeof ContestRulesRequestSchema>;
 
+const withEntryLimitScoringAndName = {
+  ...withEntryLimitAndScoring,
+  name: z.string().trim().min(1).max(100).optional()
+    .describe('The contest\'s new name; omitted, the contest keeps its name.'),
+};
+
+/**
+ * A contest's rules change with, optionally, its new name (#2626): what Edit contest sends, so
+ * the rename and the rules are one write. Ordered as `ContestRulesRequestSchema`.
+ */
+export const ContestRulesEditRequestSchema = z.discriminatedUnion('contestType', [
+  extendRules(TieredContestRulesSchema, withEntryLimitScoringAndName),
+  extendRules(BudgetContestRulesSchema, withEntryLimitScoringAndName),
+  extendRules(RandomDrawContestRulesSchema, withEntryLimitScoringAndName),
+  extendRules(ClutchCardContestRulesSchema, withEntryLimitScoringAndName),
+  extendRules(PickEmContestRulesSchema, withEntryLimitScoringAndName),
+  extendRules(SquaresContestRulesSchema, withEntryLimitScoringAndName),
+  // Last, with bracket: see the note above `ContestRules`.
+  extendRules(SurvivorContestRulesSchema, withEntryLimitScoringAndName),
+  extendRules(BracketContestRulesSchema, withEntryLimitScoringAndName),
+]);
+
 /**
  * Whether a budget roster can be filled under a cap: the `rosterSize` cheapest prices summed in
  * cents, so prices like 33.33 add up exactly. False when there are fewer prices than places.
@@ -293,4 +340,13 @@ export function canFillBudgetRoster(prices: readonly number[], rosterSize: numbe
 /** A dollar amount as whole cents. Money is summed in cents, never as floating dollars. */
 export function toCents(dollars: number): number {
   return Math.round(dollars * 100);
+}
+
+/**
+ * Whether a team holding `entryCount` entries may start another under the contest's most entries
+ * per team (null: no limit). The one rule the entry create applies under the contest's lock and
+ * the contest reads answer as `canEnter` (#2633).
+ */
+export function squadHasEntryRoom(entryCount: number, maxEntriesPerSquad: number | null): boolean {
+  return maxEntriesPerSquad === null || entryCount < maxEntriesPerSquad;
 }

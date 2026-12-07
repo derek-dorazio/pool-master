@@ -90,6 +90,7 @@ import {
   formatTiebreakerGuess,
   GamePickBasis,
   scoreRankOf,
+  squadHasEntryRoom,
 } from '@poolmaster/shared/domain';
 import {
   CONTEST_EVENT_NOT_IN_CONTEST,
@@ -191,11 +192,6 @@ import { errorMessage } from '../../core/error-message';
 export interface ContestViewer {
   userId: string;
   isRootAdmin: boolean;
-}
-
-export interface UpdateContestInput {
-  name?: string;
-  endsAt?: Date;
 }
 
 /**
@@ -634,29 +630,6 @@ export class ContestService {
     }));
   }
 
-  /** Updates a contest. Only allowed when status is DRAFT. */
-  async updateContest(
-    contestId: string,
-    updates: UpdateContestInput,
-  ): Promise<Contest> {
-    this.logger.debug({ contestId, updates }, 'contest update start');
-    const contest = await this.deps.contests.findById(contestId);
-    if (!contest) {
-      this.logger.warn({ contestId }, 'contest update missing contest');
-      throw new ContestNotFoundError(contestId);
-    }
-    if (contest.status !== ContestStatus.DRAFT) {
-      this.logger.warn({ contestId, status: contest.status }, 'contest update invalid status');
-      throw new ContestOperationError(
-        'Contest can only be edited in DRAFT status',
-        'CONTEST_EDIT_STATUS_INVALID',
-      );
-    }
-    const updatedContest = await this.deps.contests.update(contestId, updates);
-    this.logger.info({ contestId }, 'contest update completed');
-    return updatedContest;
-  }
-
   /** Deletes a contest. Only allowed when status is DRAFT. */
   async deleteContest(contestId: string): Promise<void> {
     this.logger.debug({ contestId }, 'contest delete start');
@@ -817,6 +790,40 @@ export class ContestService {
    * behind the route's active league membership gate, which has already read the league
    * membership, and leaving a league ends the squad membership with it.
    */
+  /**
+   * Whether the viewer can start an entry in each of a league's contests now (#2633), by the rule
+   * `createEntry` applies: the contest's entries are open, the viewer has an active team in the
+   * league, the team holds fewer entries than the contest's most entries per team, and the contest
+   * holds fewer than its cap (`allEntryCounts` against `entryCaps`, as the reads count them). The
+   * web offers to start or add an entry only on this answer. A few reads however many contests.
+   */
+  async findCanEnter(
+    contests: readonly Contest[],
+    userId: string | undefined,
+    counts: { allEntryCounts: ReadonlyMap<string, number>; entryCaps: ReadonlyMap<string, number | null> },
+  ): Promise<Map<string, boolean>> {
+    const canEnter = new Map(contests.map((contest) => [contest.id, false]));
+    const leagueId = contests.at(0)?.leagueId;
+    if (userId === undefined || leagueId === undefined) return canEnter;
+    const roomy = contests.filter((contest) => {
+      const cap = counts.entryCaps.get(contest.id) ?? null;
+      return contest.leagueId === leagueId && (cap === null || (counts.allEntryCounts.get(contest.id) ?? 0) < cap);
+    });
+    if (roomy.length === 0) return canEnter;
+    const [open, squadId] = await Promise.all([this.filterEntriesOpen(roomy), this.findActiveSquadId(leagueId, userId)]);
+    if (squadId === null || open.length === 0) return canEnter;
+    const openIds = open.map((contest) => contest.id);
+    const [configurations, mine] = await Promise.all([
+      this.deps.configurations.findByContests(openIds),
+      this.deps.entries.findBySquadAndContests(squadId, openIds),
+    ]);
+    const limitOf = new Map(configurations.map((configuration) => [configuration.contestId, configuration.maxEntriesPerSquad ?? null]));
+    for (const contestId of openIds) {
+      canEnter.set(contestId, squadHasEntryRoom(mine.filter((entry) => entry.contestId === contestId).length, limitOf.get(contestId) ?? null));
+    }
+    return canEnter;
+  }
+
   private async findActiveSquadId(leagueId: string, userId: string): Promise<string | null> {
     const squadMembership = await this.deps.squadMemberships.findByLeagueAndUser(leagueId, userId);
     return squadMembership?.status === SquadMembershipStatus.ACTIVE ? squadMembership.squadId : null;
@@ -1712,39 +1719,27 @@ export class ContestService {
       context.contest.leagueId,
       context.squadMembership,
     );
-    const existingEntries = await this.findEntriesBySquad(contestId, squad.id);
     const maxEntriesPerSquad = await this.getMaxEntriesPerSquad(contestId);
-
-    if (maxEntriesPerSquad !== null && existingEntries.length >= maxEntriesPerSquad) {
-      this.logger.warn({
-        contestId,
-        userId,
-        squadId: squad.id,
-        existingEntryCount: existingEntries.length,
-        maxEntriesPerSquad,
-      }, 'contest entry create entry limit reached');
-      throw new ContestEntryOperationError(
-        'You already have the most entries this contest allows',
-        'CONTEST_ENTRY_LIMIT_REACHED',
-      );
-    }
-
-    // Past the highest number the squad holds in this contest, not its entry count: leaving
-    // deletes the first entry and keeps the later ones, so a count would reuse a number still
-    // taken, and (contest, squad, entry number) is unique.
-    const nextEntryNumber = existingEntries.reduce((highest, entry) => Math.max(highest, entry.entryNumber), 0) + 1;
     // Checked live against the plan the league is on now (#947): a contest keeps no plan of its
     // own, only its expansion (#980), which the repository reads under the contest's lock.
     const entitlements = await this.deps.planEntitlements.forLeague(context.contest.leagueId);
     const result = await this.deps.entries.create({
       contestId,
       squadId: squad.id,
-      entryNumber: nextEntryNumber,
-      name: buildDefaultEntryName(squad.name, nextEntryNumber),
+      // Numbered, and the team's limit checked, under the contest's lock, so a double press or
+      // two co-owners at once never take one number twice.
+      nameOf: (entryNumber) => buildDefaultEntryName(squad.name, entryNumber),
       // Born a draft on each slot row it has (#2016); the owner submits each once its lineup is
       // complete (#481, #713).
       contestSeasonSlotIds: entrySlotIdsOf(context.contest),
-    }, { entriesPerContest: (expandedTo) => contestEntriesCap(entitlements, expandedTo) });
+    }, { entriesPerContest: (expandedTo) => contestEntriesCap(entitlements, expandedTo), entriesPerSquad: maxEntriesPerSquad });
+    if (result.status === 'squadLimitReached') {
+      this.logger.warn({ contestId, userId, squadId: squad.id, maxEntriesPerSquad: result.entriesPerSquad }, 'contest entry create entry limit reached');
+      throw new ContestEntryOperationError(
+        'You already have the most entries this contest allows',
+        'CONTEST_ENTRY_LIMIT_REACHED',
+      );
+    }
     if (result.status === 'contestFull') {
       this.logger.warn({
         contestId,
@@ -1764,7 +1759,7 @@ export class ContestService {
       userId,
       squadId: squad.id,
       entryId: dto.id,
-      entryNumber: nextEntryNumber,
+      entryNumber: dto.entryNumber,
     }, 'contest entry create completed');
     return dto;
   }
@@ -2282,9 +2277,8 @@ export class ContestService {
 
   private async getMaxEntriesPerSquad(contestId: string): Promise<number | null> {
     const configuration = await this.deps.configurations.findByContest(contestId);
-    if (!configuration) {
-      return 1;
-    }
+    // A contest is written with its configuration, all or none: one without is a broken row.
+    if (!configuration) throw new Error(`Contest ${contestId} has no configuration.`);
 
     // Every configuration has its rules (#2120): a missing limit is unlimited.
     return configuration.maxEntriesPerSquad ?? null;
@@ -2511,3 +2505,4 @@ function missedPickOf(pick: { participantId: string }, teamLabelOf: ReadonlyMap<
 function positionsOn(board: LiveBoard): RankedContestEntry[] {
   return board.rows.flatMap(({ squadId, position }) => (position === null ? [] : [{ squadId, position }]));
 }
+

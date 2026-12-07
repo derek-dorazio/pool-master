@@ -61,8 +61,8 @@ export class ContestEntryPickService {
    * a swap, then settles the entry's status there, in one transaction. The entry's row lock is
    * taken first and its picks and status read under it, so `decide` and `settle` see every
    * change that committed before this one, a submit included (#1300), and none can slip in
-   * between the decision and the write. The added pick takes the next place in the contest's
-   * pick order; the pick table's unique index keeps a participant to one pick per entry.
+   * between the decision and the write. The added pick is ordered by when it was made; the pick
+   * table's unique index keeps a participant to one pick per entry.
    */
   async changeEntryPick(input: EntryPickChangeInput): Promise<EntryChangeResult> {
     const { entryId, sportEventId, contestSeasonSlotId, at, decide, settle, jobs = [] } = input;
@@ -76,13 +76,13 @@ export class ContestEntryPickService {
         picks = picks.filter((pick) => pick.id !== write.removePickId);
       }
       if (write?.add) {
-        const contestPickCount = await tx.contestEntryPick.count({ where: { entry: { contestId: locked.contestId } } });
+        // A member's pick has no sequence (#2630): only a draw's deal has an order to keep, and a
+        // member's picks are ordered by when they were made.
         const created = await tx.contestEntryPick.create({
           data: {
             entryId,
             sportEventParticipantId: write.add.sportEventParticipantId,
             lineupSlot: write.add.lineupSlot,
-            pickSequence: contestPickCount + 1,
             isAutoPicked: false,
           },
           select: { id: true },
