@@ -57,6 +57,9 @@ import { pickPreviewModule } from '../../packages/core-api/src/modules/selection
 import { eventsModule } from '../../packages/core-api/src/modules/events/routes';
 import { sportsModule } from '../../packages/core-api/src/modules/sports/routes';
 import { sportLeaguesModule } from '../../packages/core-api/src/modules/sport-leagues/routes';
+import { championshipYearsAdminModule } from '../../packages/core-api/src/modules/championship/year-admin-routes';
+import { ChampionshipYearAdminService } from '../../packages/core-api/src/modules/championship/year-admin-service';
+import { PrismaChampionshipYearRepository } from '../../packages/core-api/src/adapters/prisma-championship-year-repository';
 import { platformChampionshipProfilesModule, platformPointsProfilesModule, platformPricingProfilesModule, platformRatingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from '../../packages/core-api/src/modules/profiles/routes';
 import { createProfileServices } from '../../packages/core-api/src/modules/profiles/wiring';
 import { platformModule } from '../../packages/core-api/src/modules/platform/routes';
@@ -628,6 +631,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(platformScoringProfilesModule, { prefix: '/api/v1/scoring-profiles', platformScoringProfiles: profiles.platformScoringProfiles });
   testApp.register(platformRatingProfilesModule, { prefix: '/api/v1/rating-profiles', platformRatingProfiles: profiles.platformRatingProfiles });
   testApp.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
+  testApp.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ years: new PrismaChampionshipYearRepository(prisma) }) });
   testApp.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   testApp.register(selectionsModule, { prefix: '/api/v1/selections', email, planEntitlements, domainEvents });
   testApp.register(pickPreviewModule, { prefix: '/api/v1/leagues/:id/pick-preview', planEntitlements, domainEvents });

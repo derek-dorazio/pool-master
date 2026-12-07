@@ -1,0 +1,52 @@
+/**
+ * The root admin's championship years (#2666): every year newest first, each with its settle date
+ * from the one settle date computation, and an open year with the contests that still hold it.
+ * The repository is an in-memory stand-in; its reads are tested against Postgres.
+ */
+import type { ChampionshipYearRepository, ChampionshipYearUnfinishedContest } from '@poolmaster/shared/db';
+import { ChampionshipYearStatus, ContestStatus } from '@poolmaster/shared/domain';
+import { ChampionshipYearAdminService } from '../../../packages/core-api/src/modules/championship/year-admin-service';
+
+const NOW = new Date('2027-02-20T12:00:00.000Z');
+const ENDED = new Date('2027-02-15T04:00:00.000Z');
+const SETTLED_AT = new Date('2026-02-20T13:00:00.000Z');
+
+const live: ChampionshipYearUnfinishedContest = {
+  id: 'pool-1', championshipYear: 2026, name: 'Super Bowl squares', status: ContestStatus.ACTIVE, leagueId: 'league-1', leagueName: 'Office League', sportLeagueId: 'nfl',
+};
+
+describe('ChampionshipYearAdminService (#2666)', () => {
+  it('lists every year newest first, an open year with its settle date and the contests holding it, a settled one with when, and an undated year with no settle date', async () => {
+    const asked: { seasons: number[][]; unfinished: number[][] } = { seasons: [], unfinished: [] };
+    const years: Pick<ChampionshipYearRepository, 'findAll' | 'readSettleSeasons' | 'findUnfinishedContests'> = {
+      findAll: async () => [
+        { year: 2027, status: ChampionshipYearStatus.OPEN, settledAt: null },
+        { year: 2026, status: ChampionshipYearStatus.OPEN, settledAt: null },
+        { year: 2025, status: ChampionshipYearStatus.SETTLED, settledAt: SETTLED_AT },
+      ],
+      readSettleSeasons: async (requested) => {
+        asked.seasons.push([...requested]);
+        return new Map([
+          [2026, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: ENDED, statCorrectionHours: 48 }]],
+          // A 2027 slot with no end date yet: the year has no settle date.
+          [2027, [{ sportLeagueId: 'nba', slotCount: 2, datedSlotCount: 1, latestEndsAt: ENDED, statCorrectionHours: 48 }]],
+        ]);
+      },
+      findUnfinishedContests: async (requested, now) => {
+        asked.unfinished.push([...requested]);
+        expect(now).toEqual(NOW);
+        return [live];
+      },
+    };
+
+    const listed = await new ChampionshipYearAdminService({ years, now: () => NOW }).listYears();
+
+    expect(listed).toEqual([
+      { year: 2027, status: ChampionshipYearStatus.OPEN, settledAt: null, settlesAt: null, waitingOn: [] },
+      { year: 2026, status: ChampionshipYearStatus.OPEN, settledAt: null, settlesAt: new Date('2027-02-17T04:00:00.000Z'), waitingOn: [live] },
+      { year: 2025, status: ChampionshipYearStatus.SETTLED, settledAt: SETTLED_AT, settlesAt: null, waitingOn: [] },
+    ]);
+    // One read of each kind, the contests asked for the open years only.
+    expect(asked).toEqual({ seasons: [[2027, 2026, 2025]], unfinished: [[2027, 2026]] });
+  });
+});

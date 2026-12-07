@@ -4,7 +4,7 @@
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { ChampionshipYearRepository, ChampionshipYearUnfinishedContest, LeagueChampionshipYearKey } from '@poolmaster/shared/db';
+import type { ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearUnfinishedContest, LeagueChampionshipYearKey } from '@poolmaster/shared/db';
 import { ChampionshipYearStatus, type ChampionshipYearSeasonSlots, ContestStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 
@@ -13,6 +13,11 @@ const NO_SLOTS = { _count: { _all: 0, endsAt: 0 }, _max: { endsAt: null } } as c
 
 export class PrismaChampionshipYearRepository implements ChampionshipYearRepository {
   constructor(private readonly prisma: PrismaClient) {}
+
+  async findAll(): Promise<ChampionshipYearRow[]> {
+    const rows = await this.prisma.championshipYear.findMany({ select: { id: true, status: true, settledAt: true }, orderBy: { id: 'desc' } });
+    return rows.map((row) => ({ year: row.id, status: row.status, settledAt: row.settledAt }));
+  }
 
   async findOpenYears(): Promise<number[]> {
     const rows = await this.prisma.championshipYear.findMany({
@@ -66,25 +71,27 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
     });
   }
 
-  async findUnfinishedContests(year: number, now: Date): Promise<ChampionshipYearUnfinishedContest[]> {
+  async findUnfinishedContests(years: readonly number[], now: Date): Promise<ChampionshipYearUnfinishedContest[]> {
+    if (years.length === 0) return [];
+    const unfinished = { championshipYear: { in: [...years] }, status: { not: ContestStatus.COMPLETED } };
     // The leagues first: the never-opening rule is read per league (`neverOpeningDraft`), so the
     // second read leaves out each league's drafts that can never open in one statement.
-    const leagues = await this.prisma.contest.groupBy({
-      by: ['leagueId'],
-      where: { championshipYear: year, status: { not: ContestStatus.COMPLETED } },
-      orderBy: { leagueId: 'asc' },
-    });
+    const leagues = await this.prisma.contest.groupBy({ by: ['leagueId'], where: unfinished, orderBy: { leagueId: 'asc' } });
     if (leagues.length === 0) return [];
     const rows = await this.prisma.contest.findMany({
-      where: {
-        championshipYear: year,
-        status: { not: ContestStatus.COMPLETED },
-        NOT: { OR: leagues.map(({ leagueId }) => ({ leagueId, ...neverOpeningDraft(now, leagueId) })) },
-      },
-      select: { id: true, leagueId: true, sportLeagueSeason: { select: { sportLeagueId: true } } },
-      orderBy: { id: 'asc' },
+      where: { ...unfinished, NOT: { OR: leagues.map(({ leagueId }) => ({ leagueId, ...neverOpeningDraft(now, leagueId) })) } },
+      select: { id: true, championshipYear: true, name: true, status: true, leagueId: true, league: { select: { name: true } }, sportLeagueSeason: { select: { sportLeagueId: true } } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
     });
-    return rows.map((row) => ({ id: row.id, leagueId: row.leagueId, sportLeagueId: row.sportLeagueSeason.sportLeagueId }));
+    return rows.map((row) => ({
+      id: row.id,
+      championshipYear: row.championshipYear,
+      name: row.name,
+      status: row.status,
+      leagueId: row.leagueId,
+      leagueName: row.league.name,
+      sportLeagueId: row.sportLeagueSeason.sportLeagueId,
+    }));
   }
 
   async findLeaguesToClose(year: number): Promise<string[]> {
