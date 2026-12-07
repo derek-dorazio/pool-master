@@ -49829,6 +49829,10 @@
             "description": "Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.",
             "type": "boolean"
           },
+          "canWithdraw": {
+            "description": "Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers \"Withdraw\" on each of the team's own entries only when this is true. Single-contest read only.",
+            "type": "boolean"
+          },
           "isPickingOver": {
             "description": "Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.",
             "type": "boolean"
@@ -52353,6 +52357,10 @@
                 "description": "Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.",
                 "type": "boolean"
               },
+              "canWithdraw": {
+                "description": "Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers \"Withdraw\" on each of the team's own entries only when this is true. Single-contest read only.",
+                "type": "boolean"
+              },
               "isPickingOver": {
                 "description": "Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.",
                 "type": "boolean"
@@ -52834,6 +52842,10 @@
                 },
                 "canEnter": {
                   "description": "Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.",
+                  "type": "boolean"
+                },
+                "canWithdraw": {
+                  "description": "Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers \"Withdraw\" on each of the team's own entries only when this is true. Single-contest read only.",
                   "type": "boolean"
                 },
                 "isPickingOver": {
@@ -103150,6 +103162,84 @@
           }
         }
       },
+      "delete": {
+        "operationId": "withdrawContestEntry",
+        "summary": "Withdraw one of the current user's team's contest entries",
+        "tags": [
+          "Contests"
+        ],
+        "description": "Withdraws the named entry of the authenticated user's team, with its picks, boxes and predictions, until the contest's entry cutoff, for every contest type (#2673): the contest is OPEN, undrawn, and its first covered game has not started; 400 CONTEST_ENTRY_LOCKED after that. A team holding several entries withdraws only the one named. 404 CONTEST_ENTRY_NOT_FOUND for an entry that is not one of the team's. `canWithdraw` on the contest read gives the same answer. Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MEMBERSHIP_REQUIRED when the caller has no squad.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "contestId",
+            "required": true
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "entryId",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Contest-entry deletion response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContestEntryDeletionResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      },
       "patch": {
         "operationId": "updateContestEntry",
         "summary": "Update a contest entry",
@@ -103607,76 +103697,6 @@
             }
           },
           "409": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "operationId": "leaveContest",
-        "summary": "Delete the current user contest entry",
-        "tags": [
-          "Contests"
-        ],
-        "description": "Deletes the authenticated user contest entry when the contest rules still allow the user to leave the contest: the contest is OPEN, its event has not reached its scheduled start, and the entry has no picks. Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MEMBERSHIP_REQUIRED when the caller has no squad.",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "contestId",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Contest-entry deletion response.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ContestEntryDeletionResponse"
-                }
-              }
-            }
-          },
-          "400": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "404": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {
