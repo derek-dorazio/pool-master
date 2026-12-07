@@ -11,6 +11,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportRowKeys } from '../../support/sport-rows';
 import { mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
+import { mapGameAtProvider } from '../../support/game-provider-mappings';
 
 // BALLDONTLIE's webhook notifications reach POST /api/v1/provider-webhooks/balldontlie (#1498),
 // signed with the endpoint secret. A verified notification about a game queues one live-score sync,
@@ -73,13 +74,11 @@ async function linkedEvent(input: {
     const match = await prisma.sportEventRoundMatch.create({
       data: { sportEventId: event.id, sportEventRoundId: round.id, matchNumber: 1 },
     });
-    const [game, provider] = await Promise.all([
-      prisma.sportEventRoundMatchGame.create({
-        data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1 },
-      }),
-      prisma.provider.findUniqueOrThrow({ where: { code: 'BALLDONTLIE' }, select: { id: true } }),
-    ]);
-    await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: game.id, providerId: provider.id, externalId: input.gameId } });
+    const game = await prisma.sportEventRoundMatchGame.create({
+      data: { sportEventId: event.id, sportEventRoundMatchId: match.id, sportEventSlotId: round.sportEventSlotId, gameNumber: 1 },
+    });
+    // Under the league's mapping of the provider league the event is linked through (#2678).
+    await mapGameAtProvider(prisma, game, input.gameId);
   }
   return event;
 }
@@ -238,6 +237,19 @@ describe('BALLDONTLIE webhook receiver', () => {
   it('syncs the NBA playoffs\' event holding the ended game\'s Game, as for every league with a reader', async () => {
     const round = await linkedEvent({ sport: Sport.BASKETBALL, providerLeagueCode: 'nba', externalId: 'nba-2025-postseason-round-1', gameId: String(PAYLOADS.nbaGameEnded.game.id), synced: true });
     await linkedEvent({ sport: Sport.BASKETBALL, providerLeagueCode: 'ncaab', externalId: 'ncaab-2025-tournament' });
+
+    expect((await post(signedBalldontlieDelivery(PAYLOADS.nbaGameEnded))).statusCode).toBe(200);
+
+    expect((await queuedSyncs()).map((sync) => sync.dedupeKey)).toEqual([
+      syncKey(round.id),
+      reconcileKey(round.id),
+    ]);
+  });
+
+  it('syncs only the event of the delivery\'s provider league when another league of the same provider holds a Game under the same game id', async () => {
+    const gameId = String(PAYLOADS.nbaGameEnded.game.id);
+    const round = await linkedEvent({ sport: Sport.BASKETBALL, providerLeagueCode: 'nba', externalId: 'nba-2025-postseason-round-1', gameId, synced: true });
+    await linkedEvent({ sport: Sport.BASKETBALL, providerLeagueCode: 'ncaab', externalId: 'ncaab-2025-tournament', gameId, synced: true });
 
     expect((await post(signedBalldontlieDelivery(PAYLOADS.nbaGameEnded))).statusCode).toBe(200);
 

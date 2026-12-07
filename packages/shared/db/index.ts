@@ -113,6 +113,7 @@ export type {
   MatchSideTeam,
   MatchSideWrite,
   MatchStatusWrite,
+  GameIdScope,
   ProviderMappedGame,
   SportEventRoundMatchGameCreate,
   SportEventRoundMatchGameRepository,

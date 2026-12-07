@@ -1207,7 +1207,8 @@ export class InMemorySportEvents {
         .filter((game) => game.sportEventId === sportEventId)
         .sort((left, right) => left.sportEventRoundMatchId.localeCompare(right.sportEventRoundMatchId) || left.gameNumber - right.gameNumber)
         .map((game) => mapped(game, providerCode)),
-      findByProviderExternalIds: async (providerCode, externalIds) => this.gameRows
+      // A world holds one league, so every game id it maps is within that league's mapping.
+      findByProviderExternalIds: async (providerCode, _scope, externalIds) => this.gameRows
         .filter((game) => this.gameMappings.some((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && externalIds.includes(mapping.externalId)))
         .map((game) => mapped(game, providerCode)),
       applySync: async ({ providerCode, created, mapped: maps, moved, scores }) => {

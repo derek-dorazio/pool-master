@@ -223,7 +223,7 @@ describe('ProviderRemapService.run', () => {
     expect(raised).toEqual([expect.objectContaining({ kind: ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED, providerValue: 'n-9' })]);
   });
 
-  it('re-maps no Game, event or player onto another provider league of the same provider, whose ids are the same', async () => {
+  it('copies each Game\'s id unchanged onto another provider league of the same provider, whose ids are the same, and re-maps no event or player and reads no feed', async () => {
     const { service, raised, written, playersWritten, feedReads } = harness({
       seasons: [{ sportLeagueSeasonId: 'season-2026', providerSeasonIdAtTarget: '2026', games: [game('g1', 'week-1', '2026-09-13T17:00:00Z', ['n-kc', 'n-buf'])] }],
       unmappedEvents: [{ sportEventId: 'week-1', name: 'Week 1', weekName: null, currentExternalId: 'slate' }],
@@ -232,8 +232,9 @@ describe('ProviderRemapService.run', () => {
 
     const result = await service.run({ sportLeagueId: 'nfl', sportLeagueProviderMappingId: SAME_PROVIDER.id });
 
-    expect([raised, written, playersWritten, feedReads]).toEqual([[], [], [], []]);
-    expect(result.changedCount).toBe(0);
+    expect([raised, playersWritten, feedReads]).toEqual([[], [], []]);
+    expect(written).toEqual([{ games: [{ sportEventRoundMatchGameId: 'g1', externalId: 'old-g1' }], events: [] }]);
+    expect(result.changedCount).toBe(1);
   });
 
   it('confirms each slot game a root admin confirmed for the new provider league as the same game there, and raises an ERROR naming the slot for one whose Game is not matched', async () => {

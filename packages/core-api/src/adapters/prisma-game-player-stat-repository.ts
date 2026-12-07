@@ -27,7 +27,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
         completedAt: true,
         finalBoxScoreAt: true,
         // A test Game's write names no provider, so no Game's provider id is read.
-        providerMappings: { where: input.providerCode === null ? { id: { in: [] } } : { provider: { code: input.providerCode } }, select: { externalId: true } },
+        providerMappings: { where: input.providerCode === null ? { id: { in: [] } } : { sportLeagueProviderMapping: { providerLeague: { provider: { code: input.providerCode } } } }, select: { externalId: true } },
         match: {
           select: {
             sportEvent: { select: { sportLeagueId: true, sportLeagueSeasonId: true } },
@@ -80,7 +80,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
         id: true,
         sportEventId: true,
         completedAt: true,
-        providerMappings: { select: { providerId: true, externalId: true } },
+        providerMappings: { select: { sportLeagueProviderMappingId: true, externalId: true } },
         eventSlot: {
           select: {
             sportLeagueSeasonCompetitionSlotId: true,
@@ -90,7 +90,7 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
                 sportLeague: {
                   select: {
                     selectedProviderMapping: {
-                      select: { providerLeague: { select: { finalBoxScoreWaitMinutes: true, provider: { select: { id: true, code: true } } } } },
+                      select: { id: true, providerLeague: { select: { finalBoxScoreWaitMinutes: true, provider: { select: { id: true, code: true } } } } },
                     },
                   },
                 },
@@ -103,7 +103,8 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
     });
     return games.flatMap((game) => {
       if (game.completedAt === null) return [];
-      const providerLeague = game.eventSlot.sportEvent.sportLeague.selectedProviderMapping?.providerLeague ?? null;
+      const selected = game.eventSlot.sportEvent.sportLeague.selectedProviderMapping;
+      const providerLeague = selected?.providerLeague ?? null;
       return [{
         sportEventRoundMatchGameId: game.id,
         sportEventId: game.sportEventId,
@@ -114,7 +115,8 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
           providerId: providerLeague.provider.id,
           providerCode: providerLeague.provider.code,
           waitMinutes: providerLeague.finalBoxScoreWaitMinutes,
-          providerGameId: game.providerMappings.find((mapping) => mapping.providerId === providerLeague.provider.id)?.externalId ?? null,
+          // The Game's id at its league's selected mapping (#2678).
+          providerGameId: game.providerMappings.find((mapping) => mapping.sportLeagueProviderMappingId === selected?.id)?.externalId ?? null,
         },
       }];
     });
