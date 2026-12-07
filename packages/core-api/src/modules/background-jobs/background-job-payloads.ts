@@ -37,6 +37,7 @@ import { CloseLeagueChampionshipYearJobPayloadSchema } from '../championship/yea
 import { CrownDueCupsJobPayloadSchema, CrownDueCupsOf, FlagCrownedCupCorrectionJobPayloadSchema } from '../cups/cup-crowning-job-requests';
 import { RemapProviderJobPayloadSchema } from '../ingestion/remap/provider-remap-job-requests';
 import { DrawSquaresBoardJobPayloadSchema } from '../selections/squares-draw-job';
+import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
 
 export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.SYNC_EVENT_FIELD]: EventSyncJobPayloadSchema,
@@ -78,6 +79,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: FlagCrownedCupCorrectionJobPayloadSchema,
   [BackgroundJobType.REMAP_PROVIDER]: RemapProviderJobPayloadSchema,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: DrawSquaresBoardJobPayloadSchema,
+  [BackgroundJobType.DRAW_SWEEPSTAKES]: DrawSweepstakesJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
 /** What a job of type `T` carries. */
@@ -137,4 +139,6 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.REMAP_PROVIDER]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // The sweep reads only the board's contest, so the job names no event.
   [BackgroundJobType.DRAW_SQUARES_BOARD]: () => ({}),
+  // The sweep reads only the contest, so the job names no event.
+  [BackgroundJobType.DRAW_SWEEPSTAKES]: () => ({}),
 };

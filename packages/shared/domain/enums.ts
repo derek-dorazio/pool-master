@@ -1791,6 +1791,13 @@ export const ProviderSyncFindingKind = {
    * cancels the contest.
    */
   CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST: 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST',
+  /**
+   * A Sweepstakes reached its automatic draw at cutoff (#2700) and the draw cannot deal it: its
+   * event's available field is smaller than its entries times the picks each is dealt. ERROR,
+   * since the contest goes live with nobody placed. Subject: the league and the event; raised by
+   * the draw job each time it tries, until the cutoff passes. A root admin tells the league.
+   */
+  SWEEPSTAKES_CANNOT_DRAW: 'SWEEPSTAKES_CANNOT_DRAW',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -2975,6 +2982,8 @@ export const BackgroundJobType = {
   DRAW_SQUARES_BOARD: 'DRAW_SQUARES_BOARD',
   /** Looks again at the entry reminders of every open and live contest, after a root admin changed the entry reminder hours (#1366). */
   RECHECK_ALL_REMINDERS: 'RECHECK_ALL_REMINDERS',
+  /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
+  DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */
