@@ -73,6 +73,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
       where: { id: { in: [...sportEventRoundMatchGameIds] } },
       select: {
         id: true,
+        sportEventId: true,
         sportEventRoundMatchId: true,
         eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true, seasonSlot: { select: { status: true, isTestData: true } } } },
         match: { select: { sportEvent: { select: { sportLeague: { select: { id: true, platformScoringProfileId: true } } } } } },
@@ -104,6 +105,8 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
         sportLeagueId: league.id,
         platformScoringProfileIds: [...profiles].sort(),
         inRatingWindow: game.eventSlot.seasonSlot.status === SeasonSlotStatus.COMPLETED && !game.eventSlot.seasonSlot.isTestData,
+        sportEventId: game.sportEventId,
+        contestScored: profilesBySlot.has(game.eventSlot.sportLeagueSeasonCompetitionSlotId),
       };
     });
   }

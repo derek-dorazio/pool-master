@@ -438,8 +438,13 @@ export class ContestManagementService {
         CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH,
       );
     }
-    // A contest picking players needs a league that can score and tier them (#2030).
-    if (PLAYER_PICK_CONTEST_TYPES.includes(input.contestType) && !(await this.clutchCardOffering.findOfferingLeagueIds([sportEvent.sportLeagueId])).has(sportEvent.sportLeagueId)) {
+    // A contest picking players needs a league that can score and tier them (#2030), and is
+    // scored by that league's scoring profile, copied onto it (#2027).
+    const picksPlayers = PLAYER_PICK_CONTEST_TYPES.includes(input.contestType);
+    const platformScoringProfileId = picksPlayers
+      ? (await this.clutchCardOffering.findOfferedScoringProfileIds([sportEvent.sportLeagueId])).get(sportEvent.sportLeagueId) ?? null
+      : null;
+    if (picksPlayers && platformScoringProfileId === null) {
       this.logger.warn({ sportLeagueId: sportEvent.sportLeagueId, contestType: input.contestType }, 'contest management create contest refused on a league that does not offer player picks');
       throw new ContestManagementError('This sport league does not offer the Clutch Card: its provider sends no player stats, or it names no scoring or player tier profile.', CONTEST_CLUTCH_CARD_NOT_OFFERED);
     }
@@ -510,6 +515,7 @@ export class ContestManagementService {
       status: ContestStatus.DRAFT,
       contestType,
       squaresGameId: input.sportEventRoundMatchGameId,
+      platformScoringProfileId,
       // The contest gets its own scoring configuration, a copy of its template's, made with it
       // and never shared (#2018).
       configuration: {
