@@ -2,8 +2,9 @@
  * The job that settles the squares contests played on one Game once it is decided: its result is
  * in, a quarter score a contest waited for is entered after it, or it was cancelled (#711, #2019).
  * The write that decides the Game, an admin's result or the provider's score sync, writes it in
- * its transaction. Its handler is EventLifecycleService.settleFinishedGameContests, which settles
- * through ContestSettlementService.settleFinishedGame.
+ * its transaction. Its handler is EventLifecycleService.settleFinishedGameContests, which queues
+ * one SETTLE_GAME_CONTEST per squares contest on the Game (#2691), each settled through
+ * ContestSettlementService.settleGameContest: a Super Bowl's thousands of boards never run in one job.
  */
 
 import { z } from 'zod';
@@ -47,3 +48,18 @@ export const settleDecidedGameContestsHandler: DomainEventHandler<typeof DomainE
   queues: [BackgroundJobType.SETTLE_GAME_CONTESTS],
   jobs: (event, { queue }) => [settleGameContestsJob(queue, event.sportEventId, event.sportEventRoundMatchGameId, event.decidedAt)],
 };
+
+export const SettleGameContestJobPayloadSchema = SettleGameContestsJobPayloadSchema.extend({
+  contestId: z.string().min(1),
+});
+export type SettleGameContestJobPayload = z.infer<typeof SettleGameContestJobPayloadSchema>;
+
+/**
+ * The job settling one squares contest on a decided Game (#2691). Its dedupe key holds one per
+ * contest and Game while it waits, so a game job run again queues no second one.
+ */
+export function settleGameContestJob(jobs: Pick<BackgroundJobQueue, 'request'>, payload: SettleGameContestJobPayload): BackgroundJobRequest {
+  return jobs.request(BackgroundJobType.SETTLE_GAME_CONTEST, payload, {
+    dedupeKey: `${BackgroundJobType.SETTLE_GAME_CONTEST}:${payload.contestId}:${payload.sportEventRoundMatchGameId}`,
+  });
+}

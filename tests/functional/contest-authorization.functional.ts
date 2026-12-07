@@ -23,7 +23,7 @@ import {
   listContestEntries,
   listContests,
   listMyContestEntries,
-  removeMember,
+  leaveLeague,
   updateContestEntry,
 } from '@poolmaster/shared/generated/hey-api';
 import { ContestType } from '@poolmaster/shared/domain';
@@ -181,8 +181,8 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
     const entryId = entered.data?.entry.id as string;
     const originalName = entered.data?.entry.name;
 
-    const removed = await removeMember({ client: commissioner.client, path: { id: league.id, uid: member.userId } });
-    expect(removed.response?.status).toBe(200);
+    const left = await leaveLeague({ client: member.client, path: { id: league.id } });
+    expect(left.response?.status).toBe(200);
 
     const patchResponse = await updateContestEntry({
       client: member.client,

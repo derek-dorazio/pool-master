@@ -73,23 +73,6 @@ export function cupsModule(fastify: FastifyInstance, opts: YearGatedModuleOption
     handler: handlers.listCupSeasons,
   });
 
-  fastify.get('/:cupId', {
-    schema: {
-      tags: ['Cups'],
-      summary: 'Get a cup',
-      description: `One cup with its standings and contests: the Points race. 404 CUP_NOT_FOUND for a cup that is not the league's. ${MEMBERS_ONLY} ${describePlanFeatureGate([PlanFeature.CUP_STANDINGS], true)}`,
-      operationId: 'getCup',
-      response: {
-        200: schemaRef('CupResponse'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-        404: schemaRef('ErrorEnvelope'),
-      },
-    },
-    preHandler: [membersOnly, withStandings],
-    handler: handlers.getCup,
-  });
-
   fastify.get('/:cupId/projection', {
     schema: {
       tags: ['Cups'],

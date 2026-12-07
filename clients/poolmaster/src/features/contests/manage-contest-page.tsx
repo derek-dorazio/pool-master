@@ -43,6 +43,7 @@ import { eventOfFirstSlot, eventOfSlot } from './contest-events';
 import { ContestStatusBadge } from './contest-status-badge';
 import { ContestStatusCard } from './contest-status-card';
 import { ChangeContestEventDialog } from './change-contest-event-dialog';
+import { SquaresBoxLimitDialog } from './squares-box-limit-dialog';
 import { DeleteContestDialog } from './delete-contest-dialog';
 import { sportEventQueryOptions } from './use-contest-schedule';
 import { useContestQuery } from './use-contest-query';
@@ -117,6 +118,7 @@ export function ManageContestPage() {
   const eventQuery = useQuery(sportEventQueryOptions(firstEventId ?? ''));
   const [isDeleteOpen, setIsDeleteOpen] = useState(false);
   const [isChangeEventOpen, setIsChangeEventOpen] = useState(false);
+  const [isBoxLimitOpen, setIsBoxLimitOpen] = useState(false);
   const contestsPath = buildLeagueAdminContestsPath(leagueCode);
 
   if (!league) {
@@ -262,6 +264,26 @@ export function ManageContestPage() {
             value={formatContestTypeName(contest.contestType)}
           />
           <SectionRow layout="setting" name={displayString('page.contests.manageRules')} testId="manage-contest-rules" value={rules} />
+          {configuration.contestType === ContestType.SQUARES ? (
+            <SectionRow
+              layout="setting"
+              // An open squares contest's box limit changes until the draw (#711), as the API says.
+              aside={managedContest.canChangeBoxLimit ? (
+                <Button
+                  data-testid="manage-contest-change-box-limit"
+                  disabled={!league.isActive}
+                  onClick={() => setIsBoxLimitOpen(true)}
+                  size="sm"
+                  variant="secondary"
+                >
+                  {displayString('page.contests.manageChange')}
+                </Button>
+              ) : undefined}
+              name={displayString('page.contests.manageBoxesPerTeam')}
+              testId="manage-contest-box-limit"
+              value={configuration.maxSquaresPerEntry}
+            />
+          ) : null}
           <SectionRow
             layout="setting"
             name={displayString('page.contests.manageEntriesPerMember')}
@@ -339,6 +361,20 @@ export function ManageContestPage() {
           onOpenChange={setIsChangeEventOpen}
           open={isChangeEventOpen}
           templateId={managedContest.templateId}
+        />
+      ) : null}
+
+      {configuration.contestType === ContestType.SQUARES && managedContest.canChangeBoxLimit ? (
+        <SquaresBoxLimitDialog
+          contestId={contestId}
+          fixedEntryLimit={managedContest.fixedEntryLimit}
+          key={configuration.maxSquaresPerEntry}
+          leagueCode={leagueCode}
+          leagueId={leagueId}
+          maxBoxes={managedContest.rulesLimits.maxSquaresPerEntryMax}
+          onOpenChange={setIsBoxLimitOpen}
+          open={isBoxLimitOpen}
+          rules={{ contestType: ContestType.SQUARES, maxSquaresPerEntry: configuration.maxSquaresPerEntry }}
         />
       ) : null}
 

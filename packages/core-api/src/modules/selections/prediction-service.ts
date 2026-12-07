@@ -153,10 +153,6 @@ export interface SaveGamePicksInput extends GamePicksInput {
   tiebreakerValue?: number | null;
 }
 
-export interface ClearGamePickInput extends GamePicksInput {
-  sportEventRoundMatchId: string;
-}
-
 export interface GamePickTeam {
   sportEventParticipantId: string;
   participantId: string;
@@ -559,6 +555,12 @@ function slateView(slate: WeekSetup['slate']): GamePicksSlate | null {
 }
 
 /** Owns a prediction entry's game picks: reading the week, saving, clearing and submitting. */
+/**
+ * How many voided weeks the void job looks at between renewals of its lease (#2691): each is about
+ * four reads and a locked write, so 50 take well under the five-minute lease.
+ */
+const REOPENS_PER_LEASE = 50;
+
 export class PredictionService {
   constructor(private readonly deps: PredictionServiceDeps) {}
 
@@ -653,39 +655,6 @@ export class PredictionService {
     return this.buildView(after);
   }
 
-  /** Removes the entry's pick on one game. Refused once the game has started, and in a submitted week after its first kickoff. */
-  async clearGamePick(input: ClearGamePickInput): Promise<GamePicksView> {
-    const context = await this.loadWeek(input);
-    this.assertCanChange(context, input.actorUserId);
-
-    const game = context.games.find((candidate) => candidate.id === input.sportEventRoundMatchId);
-    if (!game) throw this.gameNotPickedError(context, input.sportEventRoundMatchId);
-    this.assertGameOpen(context, game);
-    this.assertNotEliminated(context, game.id);
-
-    // Judged against the picks as they stand under the entry's lock (#1268): a game with no pick
-    // there has nothing to clear.
-    const { after, written } = await this.writeWeek(context, (current) => {
-      if (!current.predictions.some((prediction) => prediction.sportEventRoundMatchId === game.id)) return null;
-      if (hasSportEventStarted(current.window, current.now)) {
-        throw selectionErrors.clearAfterFirstKickoff(game.id);
-      }
-      const resolved = this.resolvePicks(current, current.predictions.filter((prediction) => prediction.sportEventRoundMatchId !== game.id));
-      return {
-        after: resolved.kept,
-        saves: [],
-        clearedMatchIds: [game.id, ...resolved.stranded.map((pick) => pick.sportEventRoundMatchId)],
-      };
-    });
-    if (written) {
-      this.deps.logger?.info(
-        { action: 'prediction.clear', data: { contestId: context.contest.id, entryId: context.entry.id, sportEventRoundMatchId: game.id, clearedCount: written.clearedMatchIds.length } },
-        'Cleared a game pick of a contest entry',
-      );
-    }
-    return this.buildView(after);
-  }
-
   /**
    * Submits the entry's picks for the event once every game is picked and the pool's confidence
    * values are valid, before the event's first kickoff. Submitting a submitted week changes nothing.
@@ -748,8 +717,12 @@ export class PredictionService {
    * while its picks are open, so its reminders ask for a new one. After the week's first kickoff
    * a void leaves the week as it is: a voided survivor pick survives it, and uses up no team. The
    * void job's handler: a pick already voided is left alone, so running it again changes nothing.
+   * The voids are one write; the weeks are reopened one by one across every league, so the job
+   * renews its lease every `REOPENS_PER_LEASE` of them (#2691), and stops if another try took it.
+   * The weeks looked at are those of every voided pick on these games, not only this run's, so a
+   * try that takes over from one that stopped part way reopens the weeks it did not reach.
    */
-  async voidUnplayedGamePicks(sportEventId: string): Promise<{ voidedCount: number; reopenedCount: number }> {
+  async voidUnplayedGamePicks(sportEventId: string, lease: { renewLease: () => Promise<boolean> }): Promise<{ voidedCount: number; reopenedCount: number }> {
     const matches = await this.deps.matches.findBySportEvent(sportEventId);
     const voids = matches.flatMap((match) => {
       const reason = gamePickVoidReasonOf(match);
@@ -760,16 +733,23 @@ export class PredictionService {
     const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
     const voided = await this.deps.predictions.voidOnMatches(voids, VOIDING_CONTEST_TYPES, this.now(), rebuild.jobs);
     if (voided.length > 0) rebuild.queued();
+    // Every voided pick on these games, an earlier try's too (#2691): a week it left un-reopened is reopened now.
+    const reached = await this.deps.predictions.findVoidedOnMatches(voids.map((each) => each.sportEventRoundMatchId), VOIDING_CONTEST_TYPES);
     // Each week a void reached is its own slot's (#2016, 18.A0): one reopen per entry and slot.
     const seasonSlotOfMatch = new Map(matches.map((match) => [match.id, match.slot.seasonSlotId]));
     const slotsByEntry = new Map<string, Set<string>>();
-    for (const pick of voided) {
+    for (const pick of reached) {
       const seasonSlotId = seasonSlotOfMatch.get(pick.sportEventRoundMatchId);
       if (seasonSlotId !== undefined) slotsByEntry.set(pick.contestEntryId, (slotsByEntry.get(pick.contestEntryId) ?? new Set<string>()).add(seasonSlotId));
     }
     let reopenedCount = 0;
+    let looked = 0;
     for (const [contestEntryId, seasonSlotIds] of slotsByEntry) {
       for (const seasonSlotId of seasonSlotIds) {
+        if (looked > 0 && looked % REOPENS_PER_LEASE === 0 && !await lease.renewLease()) {
+          throw new Error(`Another try took over voiding event ${sportEventId}'s unplayed game picks`);
+        }
+        looked += 1;
         if (await this.reopenVoidedWeek(contestEntryId, seasonSlotId)) reopenedCount += 1;
       }
     }

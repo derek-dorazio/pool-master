@@ -45,7 +45,6 @@ describe('cup handlers', () => {
   const service = {
     listSeasonCups: jest.fn((..._args: unknown[]) => Promise.resolve([cupView])),
     listChampionshipYears: jest.fn((..._args: unknown[]) => Promise.resolve([2026, 2025])),
-    getCup: jest.fn((..._args: unknown[]) => Promise.resolve(cupView)),
     getSquadPoints: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, definition, sportLeagueName: 'PGA Tour', squad: { id: 's1', name: 'Eagles' }, points: 12, contests: [] })),
     getProjection: jest.fn((..._args: unknown[]) => Promise.resolve({ cup: cupView.cup, contests: [], standings: [] })),
   };
@@ -64,19 +63,17 @@ describe('cup handlers', () => {
     expect(seasons.body).toEqual({ championshipYears: [2026, 2025] });
   });
 
-  it('answers a cup, a squad\'s points by cup id and a projection with each', async () => {
-    const cup = await callHandler(handlers.getCup, stubRequest({ params: cupParams }));
+  it('answers a squad\'s points by cup id and a projection with each', async () => {
     const points = await callHandler(handlers.getCupSquadPoints, stubRequest({ params: { ...cupParams, squadId: 's1' } }));
     const projection = await callHandler(handlers.getCupProjection, stubRequest({ params: cupParams }));
 
-    expect(cup.body).toMatchObject({ cup: { id: 'cup-1' } });
     expect(service.getSquadPoints).toHaveBeenCalledWith('league-1', 'cup-1', 's1');
     expect(points.body).toMatchObject({ squadPoints: { cupId: 'cup-1', cupName: '2026 PGA Tour Season Cup', squadId: 's1', points: 12 } });
     expect(projection.body).toEqual({ projection: { cupId: 'cup-1', contests: [], standings: [] } });
   });
 
   it.each([
-    ['a missing cup with 404', 'getCup', 'getCup', new CupNotFoundError('No cup'), 404],
+    ['a missing cup with 404', 'getCupProjection', 'getProjection', new CupNotFoundError('No cup'), 404],
     ['a missing squad with 404', 'getCupSquadPoints', 'getSquadPoints', new CupSquadNotFoundError('No squad'), 404],
     ['a projection of a crowned cup with 409', 'getCupProjection', 'getProjection', new CupCrownedError('Crowned'), 409],
   ] as const)('answers %s and the error\'s own code', async (_label, handler, method, error, status) => {
@@ -88,9 +85,9 @@ describe('cup handlers', () => {
   });
 
   it('passes an unexpected cup failure on to the global error handler', async () => {
-    const failing = createCupHandlers({ getCup: () => Promise.reject(boom) } as unknown as CupService);
+    const failing = createCupHandlers({ getProjection: () => Promise.reject(boom) } as unknown as CupService);
 
-    await expect(callHandler(failing.getCup, stubRequest({ params: cupParams }))).rejects.toBe(boom);
+    await expect(callHandler(failing.getCupProjection, stubRequest({ params: cupParams }))).rejects.toBe(boom);
   });
 });
 

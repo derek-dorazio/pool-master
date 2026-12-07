@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { HomeAway, MatchStatus, SportEventStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type { SurvivorLeaderboardResponse } from '@/lib/api';
 
 /**
@@ -179,8 +179,4 @@ export function survivorEarlierLabel(weeks: readonly SurvivorWeek[]): string {
   return first === last ? first.name : displayString('word.weekNameRange', { first: first.name, last: last.name });
 }
 
-/** The week the board is on: the latest week started, else the first; live while its games are under way. */
-export function survivorCurrentWeek(weeks: readonly SurvivorWeek[]): { week: SurvivorWeek | null; isLive: boolean } {
-  const week = [...weeks].reverse().find((candidate) => candidate.started) ?? weeks.at(0) ?? null;
-  return { week, isLive: week !== null && week.started && week.status === SportEventStatus.IN_PROGRESS };
-}
+
