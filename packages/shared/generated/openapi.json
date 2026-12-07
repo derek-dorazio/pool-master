@@ -48952,6 +48952,10 @@
             "minimum": 0,
             "maximum": 9007199254740991
           },
+          "canEnter": {
+            "description": "Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.",
+            "type": "boolean"
+          },
           "isPickingOver": {
             "description": "Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.",
             "type": "boolean"
@@ -51462,6 +51466,10 @@
                 "minimum": 0,
                 "maximum": 9007199254740991
               },
+              "canEnter": {
+                "description": "Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.",
+                "type": "boolean"
+              },
               "isPickingOver": {
                 "description": "Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.",
                 "type": "boolean"
@@ -51935,6 +51943,10 @@
                   "type": "integer",
                   "minimum": 0,
                   "maximum": 9007199254740991
+                },
+                "canEnter": {
+                  "description": "Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.",
+                  "type": "boolean"
                 },
                 "isPickingOver": {
                   "description": "Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.",
@@ -54572,6 +54584,14 @@
             "type": "boolean",
             "description": "Whether the caller can submit the event now: their own draft entry, every game picked with valid confidence values and the tiebreaker given, before the first game starts."
           },
+          "missedWeek": {
+            "type": "boolean",
+            "description": "Whether the caller's own entry missed the week (#2633): still in draft when the week's first game kicked off, so it takes no picks for the week. False for another team's entry. A client shows the missed-week notice only when this is true."
+          },
+          "canEdit": {
+            "type": "boolean",
+            "description": "Whether the caller can still change their entry's picks for the week (#2633): their own entry, in an open or live contest, with a game not yet kicked off; a week left in draft at its first kickoff, a survivor week whose pick has kicked off, and a survivor entry that is out take no changes. A client offers to change picks only when this is true."
+          },
           "pickedCount": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -55205,6 +55225,8 @@
           "submittedAt",
           "ownEntry",
           "canSubmit",
+          "missedWeek",
+          "canEdit",
           "pickedCount",
           "gameCount",
           "tiebreakerMatchId",

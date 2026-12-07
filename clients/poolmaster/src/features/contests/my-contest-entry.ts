@@ -134,9 +134,11 @@ export function describeContestNextStep({
   if (entriesState !== 'ready') {
     return { kind: 'note', note: ENTRY_STATE_NOTE[entriesState]() };
   }
-  const isFull = isContestFull(contest, contestCapacityCount(contest));
+  // Whether another entry can start is the API's answer (#2633): it knows the team's entry limit.
+  const canEnter = contest.canEnter === true;
   if (myEntries?.length) {
-    return { kind: 'entered', canAddEntry: !isFull, edit: describeEditStep(leagueCode, contest, myEntries) };
+    return { kind: 'entered', canAddEntry: canEnter, edit: describeEditStep(leagueCode, contest, myEntries) };
   }
-  return isFull ? { kind: 'full' } : { kind: 'start' };
+  if (canEnter) return { kind: 'start' };
+  return isContestFull(contest, contestCapacityCount(contest)) ? { kind: 'full' } : { kind: 'none' };
 }

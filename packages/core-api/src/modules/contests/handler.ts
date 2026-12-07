@@ -95,11 +95,12 @@ export function createContestHandlers(contestService: ContestService) {
       entryCount: Array.from(entryCounts.values()).reduce((sum, count) => sum + count, 0),
     }, 'contest list route completed');
     const currentSlotIds = contestService.findCurrentSlotIds(contests, eventsById);
-    const [starts, openPickSlotIds] = await Promise.all([
+    const [starts, openPickSlotIds, canEnter] = await Promise.all([
       contestService.findContestStarts(contests, eventsById),
       contestService.findOpenPickSlots(contests, eventsById),
+      contestService.findCanEnter(contests, request.authUser?.userId, { allEntryCounts, entryCaps }),
     ]);
-    return toContestListResponse(contests, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, openPickSlotIds, starts }, eventsById);
+    return toContestListResponse(contests, { allEntryCounts, entryCaps, entryCounts, progress, currentSlotIds, openPickSlotIds, starts, canEnter }, eventsById);
   }
 
   async function listFinishedYears(
@@ -149,14 +150,15 @@ export function createContestHandlers(contestService: ContestService) {
     }, 'contest get route completed');
     const currentSlotId = contestService.findCurrentSlotIds([contest], eventsById).get(contest.id) ?? null;
     // The start is derived from the cutoff, never stored (#2015): get, update and create each compute it.
-    const [starts, picking] = await Promise.all([
+    const [starts, picking, canEnter] = await Promise.all([
       contestService.findContestStarts([contest], eventsById),
       contestService.findSlotPickWindows(contest, eventsById),
+      contestService.findCanEnter([contest], request.authUser?.userId, { allEntryCounts: new Map([[contest.id, entrySummary.totals.allEntryCount]]), entryCaps }),
     ]);
     const startsAt = starts.get(contest.id) ?? null;
     // The slot taking picks now (#2641), by the same windows the covered slots carry.
     const openPickSlotId = contestService.openPickSlotOf(contest, picking.pickWindows);
-    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, startsAt }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
+    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, startsAt, canEnter: canEnter.get(contest.id) ?? false }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
   }
 
   async function listEntries(

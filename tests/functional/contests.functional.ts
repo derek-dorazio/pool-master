@@ -590,7 +590,7 @@ describe('SDK Functional: Contests and Entries', () => {
     });
   });
 
-  it('enters, lists, leaves, and re-enters a contest through the generated SDK', async () => {
+  it('enters, lists, leaves, and re-enters a contest through the generated SDK, each read saying the team can enter only while it is under its entry limit', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({
       displayName: 'Entry Commissioner',
       leagueName: 'Entry Functional League',
@@ -600,6 +600,10 @@ describe('SDK Functional: Contests and Entries', () => {
       name: 'Entry Lifecycle Contest',
       contestType: ContestType.BUDGET_PICK,
     });
+
+    // A team with no entry yet can enter, on the single read and the league's list alike (#2633).
+    expect((await getContest({ client: commissioner.client, path: { contestId } })).data?.contest.canEnter).toBe(true);
+    expect((await listContests({ client: commissioner.client, path: { id: league.id } })).data?.contests.find((contest) => contest.id === contestId)?.canEnter).toBe(true);
 
     const enterResponse = await enterContest({
       client: commissioner.client,
@@ -640,11 +644,13 @@ describe('SDK Functional: Contests and Entries', () => {
     // The contest read names the viewer's entry and counts it among every entry, drafts
     // included, but not among submitted ones (#1197).
     const contestWithEntry = await getContest({ client: commissioner.client, path: { contestId } });
+    // At its one entry the team is at its limit, so no read offers another, as the create refuses one (#2633).
     expect(contestWithEntry.data?.contest).toMatchObject({
       myEntryIds: [enterResponse.data?.entry.id],
       entryCount: 0,
       enteredSquadCount: 0,
       allEntryCount: 1,
+      canEnter: false,
     });
     // The league-wide read lists it among the viewer's entries in current contests (#1197).
     const myEntriesWithEntry = await listMyContestEntries({ client: commissioner.client, path: { id: league.id } });
@@ -657,6 +663,7 @@ describe('SDK Functional: Contests and Entries', () => {
       path: { id: league.id },
     });
     expect(listedWithEntry.data?.contests.find((contest) => contest.id === contestId)?.entryCount).toBe(0);
+    expect(listedWithEntry.data?.contests.find((contest) => contest.id === contestId)?.canEnter).toBe(false);
 
     const leaveResponse = await leaveContest({
       client: commissioner.client,

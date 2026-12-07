@@ -341,3 +341,12 @@ export function canFillBudgetRoster(prices: readonly number[], rosterSize: numbe
 export function toCents(dollars: number): number {
   return Math.round(dollars * 100);
 }
+
+/**
+ * Whether a team holding `entryCount` entries may start another under the contest's most entries
+ * per team (null: no limit). The one rule the entry create applies under the contest's lock and
+ * the contest reads answer as `canEnter` (#2633).
+ */
+export function squadHasEntryRoom(entryCount: number, maxEntriesPerSquad: number | null): boolean {
+  return maxEntriesPerSquad === null || entryCount < maxEntriesPerSquad;
+}

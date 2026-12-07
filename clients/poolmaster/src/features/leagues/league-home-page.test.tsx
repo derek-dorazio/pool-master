@@ -111,6 +111,7 @@ function contest(id: string, name: string, status: ContestStatus, sportEventId =
     sport: 'GOLF',
     entryCount,
     entriesPerContest: null as number | null,
+    canEnter: status === 'OPEN',
   };
 }
 
@@ -407,7 +408,7 @@ describe('League Home', () => {
   });
 
   it('lists a full contest under More contests as Full, not as a hero', async () => {
-    primeMocks({ contests: [{ ...contest('full', 'Masters Tiered', 'OPEN', 'event-full', 100), entriesPerContest: 100 }] });
+    primeMocks({ contests: [{ ...contest('full', 'Masters Tiered', 'OPEN', 'event-full', 100), entriesPerContest: 100, canEnter: false }] });
 
     renderLeagueHome();
 
