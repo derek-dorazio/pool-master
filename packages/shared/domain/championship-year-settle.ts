@@ -1,7 +1,7 @@
 /**
  * When a championship year settles (#2666): the latest end of its real Season slots, each plus
  * its provider league's stat correction window, so no result or stat can still change after it.
- * Nothing stores the date; the daily year check and the root admin screens both read it from here.
+ * Nothing stores the date; the hourly year check and the root admin screens both read it from here.
  */
 
 const HOUR_MS = 60 * 60 * 1000;

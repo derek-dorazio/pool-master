@@ -1,14 +1,15 @@
 /**
- * The daily championship year check (#2666): settles each OPEN championship year once it is past
+ * The hourly championship year check (#2666): settles each OPEN championship year once it is past
  * its settle date (`championshipYearSettlesAt`: its latest real slot end plus that slot's provider
  * league's stat correction window, never stored).
  *
  * Each run reads the OPEN years. For each one past its settle date:
  * - a contest the year counts still not final holds it: one CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST
  *   finding per sport league of those contests (the log names them), and the next run looks again;
+ *   a sport league with none unfinished has its finding resolved;
  * - else one year-end job (CLOSE_LEAGUE_CHAMPIONSHIP_YEAR) per league with contests in the year
  *   not yet closed, in one insert; each job's dedupe key keeps one waiting per league and year;
- * - else, every league closed, the year is SETTLED and its waiting findings resolve.
+ * - else, every league closed, the year is SETTLED.
  * Hourly, not daily: a restart starts the timer over, and a run past nothing due costs a read of
  * the OPEN years. Every server task runs it; the run is on the task holding its job lock (#1159).
  */
@@ -95,9 +96,14 @@ export class ChampionshipYearSettleScheduler {
     const settlesAt = championshipYearSettlesAt(seasons);
     if (settlesAt === null || now.getTime() < settlesAt.getTime()) return YearCheckOutcome.NOT_DUE;
     const unfinished = await this.options.years.findUnfinishedContests(year, now);
+    const holding = new Set(unfinished.map((contest) => contest.sportLeagueId));
+    // A sport league whose contests are all final no longer holds the year, whatever another's do.
+    for (const sportLeagueId of new Set(seasons.map((season) => season.sportLeagueId))) {
+      if (holding.has(sportLeagueId)) continue;
+      await this.options.findings.resolveOfLeague({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueId, exceptParticipantIds: [] });
+    }
     if (unfinished.length > 0) {
-      const sportLeagueIds = [...new Set(unfinished.map((contest) => contest.sportLeagueId))];
-      await this.options.findings.raise(sportLeagueIds.map((sportLeagueId) => ({
+      await this.options.findings.raise([...holding].map((sportLeagueId) => ({
         kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST,
         severity: ProviderSyncFindingSeverity.WARNING,
         sportLeagueId,
@@ -111,9 +117,6 @@ export class ChampionshipYearSettleScheduler {
         'A championship year is past its settle date and contests it counts are not final',
       );
       return YearCheckOutcome.WAITING_ON_CONTESTS;
-    }
-    for (const sportLeagueId of new Set(seasons.map((season) => season.sportLeagueId))) {
-      await this.options.findings.resolveOfLeague({ kind: ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST, sportLeagueId, exceptParticipantIds: [] });
     }
     const leagueIds = await this.options.years.findLeaguesToClose(year);
     if (leagueIds.length > 0) {

@@ -3368,11 +3368,11 @@ model ChampionshipYear {
   /// The year itself, e.g. 2026.
   /// Source: MIGRATION | ADMIN (with the first Season that names it, #1995). Write: ONCE.
   id        Int      @id
-  /// OPEN until the daily check settles it: past its settle date (`championshipYearSettlesAt`) and
+  /// OPEN until the hourly check settles it: past its settle date (`championshipYearSettlesAt`) and
   /// every league with contests in it closed (#2666). SETTLED is never reopened.
   /// Source: COMPUTED (`ChampionshipYearSettleScheduler.checkYear`). Write: UPDATED.
   status    PrismaChampionshipYearStatus @default(OPEN)
-  /// When the daily check settled the year; null while OPEN.
+  /// When the hourly check settled the year; null while OPEN.
   /// Source: SYSTEM. Write: ONCE.
   settledAt DateTime? @map("settled_at") @db.Timestamptz
   createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz

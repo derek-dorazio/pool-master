@@ -1,5 +1,5 @@
 /**
- * The year-end job (#2021, #2666): closes one league's championship year, once. The daily year
+ * The year-end job (#2021, #2666): closes one league's championship year, once. The hourly year
  * check (`year-settle-service.ts`) queues it only after the year's settle date, with every contest
  * the year counts final. The job checks again as it runs: every counted contest final and every
  * cup of the year crowned (#2036). The close freezes the league's profiles (#2035) and writes each

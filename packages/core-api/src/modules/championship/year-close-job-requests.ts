@@ -1,6 +1,6 @@
 /**
  * The year-end job (#2021, #2666): CLOSE_LEAGUE_CHAMPIONSHIP_YEAR closes one league's championship
- * year. Only the daily year check (`year-settle-service.ts`) queues it, once the year is past its
+ * year. Only the hourly year check (`year-settle-service.ts`) queues it, once the year is past its
  * settle date and every contest it counts is final; no event does. The dedupe key holds one job
  * waiting per league and year.
  */

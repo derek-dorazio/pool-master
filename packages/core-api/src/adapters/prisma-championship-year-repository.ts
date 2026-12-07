@@ -1,6 +1,6 @@
 /**
  * Prisma adapter for the ChampionshipYearRepository port (#2666): the global championship years
- * and what the daily year check reads to settle them.
+ * and what the hourly year check reads to settle them.
  */
 
 import type { PrismaClient } from '@prisma/client';

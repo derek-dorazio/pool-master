@@ -59,6 +59,20 @@ describe('ChampionshipYearSettleScheduler (#2666)', () => {
     expect(queued).toEqual([]);
   });
 
+  it('resolves the waiting finding of a sport league whose contests are all final while another\'s contest still holds the year', async () => {
+    const { scheduler, raised, resolved } = build({
+      readSettleSeasons: async () => [
+        { sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: ENDED, statCorrectionHours: 48 },
+        { sportLeagueId: 'nba', slotCount: 1, datedSlotCount: 1, latestEndsAt: ENDED, statCorrectionHours: 48 },
+      ],
+      findUnfinishedContests: async () => [{ id: 'pool-1', leagueId: 'league-1', sportLeagueId: 'nba' }],
+    });
+
+    await expect(scheduler.checkYear(2026)).resolves.toBe('WAITING_ON_CONTESTS');
+    expect(raised).toEqual([`${ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST}:nba`]);
+    expect(resolved).toEqual(['nfl']);
+  });
+
   it('queues one year end per league still to close, held to one waiting per league and year, in one insert', async () => {
     const { scheduler, queued } = build({ findLeaguesToClose: async () => ['league-1', 'league-2'] });
 
