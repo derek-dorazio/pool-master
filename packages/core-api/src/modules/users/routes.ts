@@ -22,7 +22,7 @@ import '@poolmaster/shared/dto/billing.dto';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaLeaguePaymentRepository, PrismaUserRepository } from '../../adapters';
+import { PrismaEmailChangeTransaction, PrismaLeaguePaymentRepository, PrismaUserRepository } from '../../adapters';
 import { createUserHandlers } from './handler';
 import { UserService } from './user-service';
 import { PaymentHistoryService } from '../billing/payment-history-service';
@@ -81,7 +81,7 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
     users,
     prisma,
     new PasswordChangedNotifier(users, opts.email, appBaseUrl, fastify.log),
-    new EmailChangeUndoService({ users, prisma, email: opts.email, appBaseUrl, logger: fastify.log }),
+    new EmailChangeUndoService({ users, prisma, emailChanges: new PrismaEmailChangeTransaction(prisma), email: opts.email, appBaseUrl, logger: fastify.log }),
     new PasswordResetService({ users, prisma, email: opts.email, appBaseUrl, logger: fastify.log }),
     fastify.log,
   );
