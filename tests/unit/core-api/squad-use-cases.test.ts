@@ -68,6 +68,10 @@ async function rejectionCode(promise: Promise<unknown>): Promise<string> {
     if (error instanceof SquadOperationError) {
       return error.code;
     }
+    // The last-commissioner refusal is the league module's own error, read by its code.
+    if (error instanceof Error && 'code' in error && error.code === 'LEAGUE_LAST_COMMISSIONER_REQUIRED') {
+      return error.code;
+    }
     if (error instanceof SquadNotFoundError) {
       return 'SQUAD_NOT_FOUND';
     }

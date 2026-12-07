@@ -3,7 +3,6 @@ import { expect } from '@jest/globals';
 import {
   IngestionService,
   type IngestionServiceDependencies,
-  SportEventNotSyncedError,
 } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { SyncOrchestrator } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
 import { BackgroundJobType, Sport } from '../../../packages/shared/domain';
@@ -82,7 +81,7 @@ describe('IngestionService manual sync submission', () => {
       const missing = buildEventSyncService(jest.fn().mockResolvedValue(null));
 
       await expect(testEvent.service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com'))
-        .rejects.toThrow(SportEventNotSyncedError);
+        .rejects.toMatchObject({ code: 'EVENT_NOT_LINKED', statusCode: 409 });
       await expect(testEvent.service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com'))
         .rejects.toMatchObject({ code: 'EVENT_NOT_LINKED', statusCode: 409 });
       await expect(missing.service.syncSportEvent(EVENT_ID, ['SCORES'], 'admin-1', 'admin@example.com'))

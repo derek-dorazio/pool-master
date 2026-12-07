@@ -31,7 +31,7 @@ import type { BackgroundJobQueue } from '../../background-jobs/background-job-qu
 import { rateLeaguePlayersRequest } from '../../player-ratings/rate-league-players-job';
 import type { ResolveMappedParticipantFindingsJobPayload } from './mapped-participant-findings-job';
 
-export class ProviderSyncFindingError extends Error {
+class ProviderSyncFindingError extends Error {
   constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
     super(message);
     this.name = 'ProviderSyncFindingError';
