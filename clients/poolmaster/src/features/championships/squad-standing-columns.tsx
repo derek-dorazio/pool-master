@@ -41,6 +41,7 @@ export function squadStandingColumns<Row extends SquadStandingRow>({
       enableGlobalFilter: false,
       cell: ({ row }) => <Text variant="value" weight="semibold">{row.original.displayPosition}</Text>,
     },
+    pointsColumn<Row>('points-phone', 'phone', locale),
     ...afterPlace,
     {
       id: 'squad',
@@ -58,13 +59,21 @@ export function squadStandingColumns<Row extends SquadStandingRow>({
         />
       ),
     },
-    {
-      id: 'points',
-      meta: { type: { kind: 'number' } },
-      header: displayString('page.championships.championshipSettingsPoints'),
-      accessorFn: (row) => row.points,
-      enableGlobalFilter: false,
-      cell: ({ row }) => <span className="score-total">{formatCupPoints(row.original.points, locale)}</span>,
-    },
+    pointsColumn<Row>('points', 'wide', locale),
   ];
+}
+
+/**
+ * The Points column, for the screens `screen` names. A phone shows it beside Place (#2699), so it
+ * never scrolls away behind a long team name and the finish counts; wider screens after the team.
+ */
+function pointsColumn<Row extends SquadStandingRow>(id: string, screen: 'wide' | 'phone', locale: string): SquadStandingColumn<Row> {
+  return {
+    id,
+    meta: { type: { kind: 'number' }, screen },
+    header: displayString('page.championships.championshipSettingsPoints'),
+    accessorFn: (row) => row.points,
+    enableGlobalFilter: false,
+    cell: ({ row }) => <span className="score-total">{formatCupPoints(row.original.points, locale)}</span>,
+  };
 }

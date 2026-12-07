@@ -586,6 +586,11 @@ export function ContestLeaderboardPage() {
             {view.footnote.text}
           </p>
         ) : null}
+        {view.entries.some((entry) => entry.picks.some((pick) => pick.isDropped)) ? (
+          <Text as="p" data-testid="contest-leaderboard-dropped-note" size="xs" tone="muted" variant="meta">
+            {displayString('page.contests.leaderboardDroppedNote')}
+          </Text>
+        ) : null}
       </LeaderboardSection>
     </LeaderboardFrame>
   );
