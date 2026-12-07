@@ -28,7 +28,7 @@ describe('championship calendar service', () => {
 });
 
 describe('championship calendar response', () => {
-  it('names a test slot by its label, gives each slot its dates as ISO strings or null, and names each unfinished contest by its id', () => {
+  it('names a test slot by its kind with its label beside it, gives each slot its dates as ISO strings or null, and names each unfinished contest by its id', () => {
     const slot = {
       championshipYear: 2025, sportLeagueId: 'nfl', sportLeagueName: 'NFL', phase: LeaguePhase.POSTSEASON, competitionOrderIndex: 1,
       key: 'FINAL', slotKind: SlotKind.FINAL, weekNumber: null, isTestData: false, label: null,
@@ -53,7 +53,7 @@ describe('championship calendar response', () => {
         isClosed: false,
         closesAfter: [
           { sportLeagueId: 'nfl', sportLeagueName: 'NFL', key: 'FINAL', name: 'Super Bowl', slotKind: SlotKind.FINAL, weekNumber: null, startsAt: '2026-02-08T23:30:00.000Z', endsAt: '2026-02-09T03:30:00.000Z' },
-          { sportLeagueId: 'qa', sportLeagueName: 'NFL', key: 'FINAL', name: 'QA final', slotKind: SlotKind.FINAL, weekNumber: null, startsAt: null, endsAt: null },
+          { sportLeagueId: 'qa', sportLeagueName: 'NFL', key: 'FINAL', name: 'Final (QA final)', slotKind: SlotKind.FINAL, weekNumber: null, startsAt: null, endsAt: null },
         ],
         unfinishedContests: [{ contestId: 'pool', name: 'Super Bowl pool' }],
       }],

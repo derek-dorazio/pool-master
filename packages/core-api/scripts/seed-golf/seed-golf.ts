@@ -106,6 +106,7 @@ import {
   seedDateOffsetDays,
   selectTestSeedEvents,
   shiftedEventDates,
+  testSlotWindow,
   shiftedMatchTimes,
   fileEventOnSite,
   type StoredTestEvent,
@@ -429,11 +430,11 @@ class Loader {
 
   /**
    * The free test slot a file event is made on (#2004): the current Season's free, not yet started
-   * test slot of the named slot definition labelled with the event's key, made with the event's shifted dates when
+   * test slot of the named slot definition labelled with the event's key, made with its round's shifted dates (testSlotWindow) when
    * the Season has none (so a load that stopped part way picks its slot up again). Null when the
    * league has no definition of that key.
    */
-  private async testSlotFor(client: Client, sportLeagueId: string, event: SportDataEvent, slotKey: string): Promise<string | null> {
+  private async testSlotFor(client: Client, sportLeagueId: string, event: SportDataEvent, slotKey: string, roundNumber: number | null): Promise<string | null> {
     const { phases } = await must(getSportLeagueStructure({ client, path: { sportLeagueId } }), 'Read the league\'s slot definitions');
     const definition = phases.flatMap((phase) => phase.competitions).flatMap((competition) => competition.slots).find((slot) => slot.key === slotKey);
     if (definition === undefined) return null;
@@ -447,7 +448,7 @@ class Loader {
     const free = reusableTestSlot(labelled);
     if (free) return free.id;
     const label = labelled.length === 0 ? event.key : `${event.key} ${String(labelled.length + 1)}`;
-    const dates = shiftedEventDates(event, this.offsetDays);
+    const dates = testSlotWindow(event, roundNumber, this.offsetDays);
     const { slot } = await must(createTestSlot({
       client,
       path: { sportLeagueId },
@@ -703,8 +704,8 @@ class Loader {
       if (!this.apply) return;
       // One test slot per key: a bracket over several slots plays a round in each (#2006).
       const seasonSlotIds: string[] = [];
-      for (const slotKey of slotKeys) {
-        const seasonSlotId = await this.testSlotFor(client, input.sportLeagueId, event, slotKey);
+      for (const [index, slotKey] of slotKeys.entries()) {
+        const seasonSlotId = await this.testSlotFor(client, input.sportLeagueId, event, slotKey, event.roundSlotKeys === undefined ? null : index + 1);
         if (seasonSlotId === null) {
           this.report({ ...at, subject: LoadSubject.EVENT, action: LoadAction.CONFLICT, detail: `the league has no slot definition ${slotKey}` });
           return;
@@ -1113,7 +1114,7 @@ async function enterBoxScoresFor(client: Client, eventId: string, event: SportDa
     isFinal: game.isFinal,
     sideParticipantIds: match.sides.map((side) => (side.sportEventParticipantId === null ? null : participantOfRow.get(side.sportEventParticipantId) ?? null)),
   })));
-  const { writes, problems } = boxScoreWrites(event, rosterPlayers, participantIds, games);
+  const { writes, problems } = boxScoreWrites(event, rosterPlayers, participantIds, games, matches);
   if (problems.length > 0) throw new Error(`${event.name}'s box scores cannot be loaded:\n${problems.map((problem) => `  - ${problem}`).join('\n')}`);
   for (const write of writes) {
     await must(writeEventGameBoxScore({ client, path: { eventId, gameId: write.sportEventRoundMatchGameId }, body: write.body }), `Enter the box score of ${describeMatchPlace(write.place)} of ${event.name}`);

@@ -877,7 +877,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   it('shows the load error when the contest cannot be read, and logs it', async () => {
     primeMocks();
-    getContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', message: 'No contest' } }, status: 404 });
+    getContestMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } }, status: 500 });
 
     renderContestBoard();
 
