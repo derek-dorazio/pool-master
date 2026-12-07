@@ -46,6 +46,26 @@ export function shiftedEventDates(event: Pick<SportDataEvent, 'startDate' | 'end
   return { startDate: shift(start), endDate: shift(end) };
 }
 
+/**
+ * The window of a test event's slot (#2696). A bracket over several slots plays round n in its nth
+ * slot, so each round's slot runs from its first game to a day after its last, moved by the
+ * event's offset and never past the event's end: the slot-date rules (a pick room locks when its
+ * slot starts) then behave as they do on real slots. A one-slot event (`roundNumber` null), or a
+ * round the file gives no game times, takes the whole event's window.
+ */
+export function testSlotWindow(event: Pick<SportDataEvent, 'startDate' | 'endDate' | 'startsAt' | 'matches'>, roundNumber: number | null, offsetDays: number): { startDate: string; endDate: string } {
+  const whole = shiftedEventDates(event, offsetDays);
+  if (roundNumber === null) return whole;
+  const times = (event.matches ?? [])
+    .filter((match) => match.roundNumber === roundNumber)
+    .flatMap((match) => [match.scheduledAt, ...(match.games ?? []).map((game) => game.scheduledAt)])
+    .flatMap((scheduledAt) => (scheduledAt === undefined ? [] : [Date.parse(scheduledAt) + offsetDays * DAY_MS]));
+  if (times.length === 0) return whole;
+  const start = Math.min(...times);
+  const end = Math.min(Math.max(...times) + DAY_MS, Date.parse(whole.endDate));
+  return end > start ? { startDate: new Date(start).toISOString(), endDate: new Date(end).toISOString() } : whole;
+}
+
 /** An event with every match and Game time moved by `offsetMs`: the one shift both a load and a catch-up use. */
 function shiftedEventMatches(event: SportDataEvent, offsetMs: number): SportDataEvent {
   if (!event.matches || offsetMs === 0) return event;
@@ -125,8 +145,11 @@ export interface TestSeedLeagueLoad {
 
 export interface TestSeedSelection {
   leagues: TestSeedLeagueLoad[];
-  /** Sport leagues left as they are: each still has a test event that has not started. */
-  waiting: string[];
+  /**
+   * Sport leagues left as they are: each still has a test event that has not started. Each comes
+   * with a file of its test events already on the site, so test players still enter the one to come.
+   */
+  waiting: Array<{ name: string; file: SportDataFile }>;
 }
 
 /**
@@ -163,7 +186,12 @@ export function selectTestSeedEvents(
   now: Date,
 ): TestSeedSelection {
   const chosenByLeague: Array<{ league: SportDataLeague; events: SportDataEvent[] }> = [];
-  const waiting: string[] = [];
+  const waiting: TestSeedSelection['waiting'] = [];
+  const leagueFile = (league: SportDataLeague, events: SportDataEvent[]): SportDataFile => ({
+    ...file,
+    scope: { ...file.scope, sportLeagues: [league.name] },
+    sportLeagues: [{ ...league, events }],
+  });
   /** Which round of copies each candidate is: 1 for the event itself, 2 for "(2)", and so on. */
   const copies = new Map<SportDataEvent, number>();
   for (const league of file.sportLeagues) {
@@ -190,7 +218,7 @@ export function selectTestSeedEvents(
     }
     // A league with a released event to come is left whole, its drafts too: the first is next.
     const events = upcoming ? [] : candidates.filter((event) => fresh.has(event) || statuses.get(event.name.toLowerCase()) === SportEventStatus.DRAFT);
-    if (upcoming) waiting.push(league.name);
+    if (upcoming) waiting.push({ name: league.name, file: leagueFile(league, candidates.filter((candidate) => statuses.has(candidate.name.toLowerCase()))) });
     if (events.length > 0) chosenByLeague.push({ league, events });
   }
 
@@ -225,11 +253,6 @@ export function selectTestSeedEvents(
   for (const { league, events } of chosenByLeague) if (league.events.length > 1) layOut(events);
   layOut(stages.flatMap(({ events }) => events));
 
-  const leagueFile = (league: SportDataLeague, events: SportDataEvent[]): SportDataFile => ({
-    ...file,
-    scope: { ...file.scope, sportLeagues: [league.name] },
-    sportLeagues: [{ ...league, events }],
-  });
   const leagues = chosenByLeague.map(({ league, events }) => {
     const shiftedStart = (event: SportDataEvent): number => startDay(event) + offsetOf(event);
     // Exactly one released: the earliest, the first in file order on a tie.
@@ -324,6 +347,9 @@ export function testSlotsToSet<Slot extends { status: SeasonSlotStatus; allowedS
   return slots.some((slot) => slot.status !== SeasonSlotStatus.SCHEDULED) ? [] : movable.slice(0, 1);
 }
 
+/** A match whose result is in or that will never be played: every Game it will have is on the site. */
+const DECIDED_MATCH_STATUSES: ReadonlySet<string> = new Set([MatchStatus.COMPLETED, MatchStatus.CANCELLED]);
+
 /** A Game on the site, as a test box score finds it: its match place and number, and who plays each side. */
 export interface SiteBoxScoreGame extends MatchPlace {
   gameNumber: number;
@@ -344,14 +370,18 @@ export interface BoxScoreWrite {
  * The box score writes for an event's decided Games (#2031), or every problem that stops them, so
  * a file with one bad line writes no box score at all: a Game the site does not have, a player or
  * team with no participant on the site, or a line whose player's team plays neither side of the
- * Game as the site has it. A Game still undecided is left for a later run.
+ * Game as the site has it. A Game still undecided is left for a later run, and so is a Game the
+ * site has not made yet because its match is still to be decided: the site makes a series' Games
+ * as they are played, so a playoff file's later Games wait for the run after their results go in.
  */
 export function boxScoreWrites(
   event: Pick<SportDataEvent, 'boxScores'>,
   rosterPlayers: readonly SportDataRosterPlayer[],
   participantIds: ReadonlyMap<string, string | null>,
   games: readonly SiteBoxScoreGame[],
+  siteMatches: ReadonlyArray<MatchPlace & { status: string }>,
 ): { writes: BoxScoreWrite[]; problems: string[] } {
+  const undecided = new MatchPlaceMap(siteMatches.filter((match) => !DECIDED_MATCH_STATUSES.has(match.status)).map((match) => [match, true] as const));
   const teamOf = new Map(rosterPlayers.map((player) => [player.key, player.team]));
   const writes: BoxScoreWrite[] = [];
   const problems: string[] = [];
@@ -359,6 +389,7 @@ export function boxScoreWrites(
     const where = `the box score of ${describeMatchPlace(box)}, game ${String(box.gameNumber)}`;
     const game = games.find((candidate) => isAtPlace(candidate, box) && candidate.gameNumber === box.gameNumber);
     if (game === undefined) {
+      if (undecided.has(box)) continue;
       problems.push(`${where}: the site has no such Game`);
       continue;
     }

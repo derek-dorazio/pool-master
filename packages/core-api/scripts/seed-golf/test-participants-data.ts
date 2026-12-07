@@ -82,3 +82,12 @@ export function choosePicks(state: SelectionStateResponse, playerIndex: number):
     return rotate(open(group), playerIndex * group.picksFromGroup).slice(0, missing).map((row) => row.sportEventParticipantId);
   });
 }
+
+/**
+ * Whether a refused contest open only waits for its field: a bracket whose play-in games have not
+ * decided every team in its first round (the NCAA tournaments before the First Four) opens once
+ * they have, so the run leaves it in Set up and a later run opens it. Any other refusal fails.
+ */
+export function openWaitsForField(error: { error?: { code?: string } } | undefined): boolean {
+  return error?.error?.code === 'CONTEST_FIELD_NOT_DECIDED';
+}

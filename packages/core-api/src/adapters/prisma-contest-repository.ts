@@ -2,6 +2,7 @@
  * Prisma adapter for the one ContestRepository port.
  */
 
+import { testSlotName } from '@poolmaster/shared/display-strings';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type {
   ContestCreate,
@@ -582,8 +583,9 @@ function toCoveredSlot(contestSeasonSlotId: string, seasonSlotId: string, slot: 
     seasonSlotId,
     slotDefinitionId: slot.sportLeagueCompetitionSlotId,
     key: slot.definition.key,
-    // A test slot is told apart from its definition's other test slots by its label.
-    name: slot.label ?? slot.definition.name,
+    // A test slot is told apart from its definition's other test slots by its label, beside the
+    // round or week it plays (#2696).
+    name: slot.label === null ? slot.definition.name : testSlotName({ ...slot.definition, label: slot.label }),
     slotKind: slot.definition.slotKind,
     weekNumber: slot.definition.weekNumber,
     status: slot.status,

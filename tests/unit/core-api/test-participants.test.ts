@@ -2,7 +2,7 @@ import type { ContestConfigTemplateListResponse, SelectionStateResponse } from '
 import { ContestFormat, ContestType, Sport, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import { formatLoadReport, LoadAction, LoadMode, LoadSubject } from '../../../packages/core-api/scripts/seed-golf/load-report';
 import type { SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
-import { chooseContestTemplate, choosePicks, refuseUnlessTestTarget, testLeagueCode, testLeagueName } from '../../../packages/core-api/scripts/seed-golf/test-participants-data';
+import { chooseContestTemplate, choosePicks, openWaitsForField, refuseUnlessTestTarget, testLeagueCode, testLeagueName } from '../../../packages/core-api/scripts/seed-golf/test-participants-data';
 
 type Template = ContestConfigTemplateListResponse['templates'][number];
 type Group = NonNullable<SelectionStateResponse['selectionGroups']>[number];
@@ -132,5 +132,16 @@ describe('test participants: which template a test contest is built from', () =>
     const offered = [template('second', { sortOrder: 2 }), template('first', { sortOrder: 1 })];
 
     expect(chooseContestTemplate(offered)?.templateKey).toBe('first');
+  });
+});
+
+describe('test participants: opening a contest whose field is not decided', () => {
+  it('leaves a contest in Set up for a later run when its open is refused because the games before its first round have not decided every team', () => {
+    expect(openWaitsForField({ error: { code: 'CONTEST_FIELD_NOT_DECIDED' } })).toBe(true);
+  });
+
+  it('treats every other refusal to open as a failure of the run', () => {
+    expect(openWaitsForField({ error: { code: 'CONTEST_NOT_DRAFT' } })).toBe(false);
+    expect(openWaitsForField(undefined)).toBe(false);
   });
 });
