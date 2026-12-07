@@ -21828,6 +21828,10 @@ export type ContestLeaderboardResponse = {
      */
     levelScoreText: string;
     /**
+     * Whether the board stands level (#1768, #2632): the contest is live and no entry has a score yet, so every entry holds 1st together ("T1"; "1" alone) and its total reads `levelScoreText`. False otherwise, a final board with nothing scored included, whose entries stay unplaced.
+     */
+    standsLevel: boolean;
+    /**
      * How an entry's picks combine into its total.
      */
     countingRule: {

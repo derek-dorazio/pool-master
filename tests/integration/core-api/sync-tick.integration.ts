@@ -34,6 +34,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { createContestRow } from '../../support/contest-rows';
 import { playerPickTemplate } from '../../support/player-pick-template';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { ensureChampionshipYears } from '../../support/championship-years';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -88,6 +89,7 @@ describe("whether each synced league is in season", () => {
     const season = (sportLeagueId: string, championshipYear: number, startsAt: Date, endsAt: Date) => prisma.sportLeagueSeason.create({
       data: { sportLeagueId, name: String(championshipYear), championshipYear, startsAt, endsAt },
     });
+    await ensureChampionshipYears(prisma, [2091, 2092, 2093]);
     await season(league.sportLeagueId, 2091, at(-400 * 24 * HOUR), at(-30 * 24 * HOUR));
     const underWay = await season(league.sportLeagueId, 2092, at(-24 * HOUR), at(90 * 24 * HOUR));
     const ahead = await season(league.sportLeagueId, 2093, at(200 * 24 * HOUR), at(300 * 24 * HOUR));

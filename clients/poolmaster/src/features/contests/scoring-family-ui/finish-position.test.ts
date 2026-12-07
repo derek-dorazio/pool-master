@@ -99,6 +99,7 @@ function raceLeaderboard(participants: SportEventParticipantDto[]): ContestLeade
     countingRule: { type: 'BEST_N', count: 3, pickCount: 6 },
     upsetBonus: false,
     levelScoreText: '0',
+    standsLevel: false,
     unplayedRoundToPar: null,
     unplayedRoundToParText: null,
     currentRound: null,

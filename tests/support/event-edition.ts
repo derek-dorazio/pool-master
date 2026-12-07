@@ -11,6 +11,7 @@
  */
 import { randomInt, randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient, PrismaSlotKind, PrismaSlotPairing } from '@prisma/client';
+import { ensureChampionshipYears } from './championship-years';
 import { requireProviderCodeOfSourceId, Sport, type PeriodUnit } from '@poolmaster/shared/domain';
 import { competitionFor, seasonCompetitionFor } from './competitions';
 import { sportLeagueRowDefaults } from './league-profiles';
@@ -25,7 +26,7 @@ const LINKED_EVENT_SLOT_KEY = 'LINKED_EVENT';
 let linkedEventCount = 0;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-type Db = Pick<PrismaClient, 'sport' | 'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueCompetitionSlot' | 'sportLeagueSeason' | 'platformTierProfile' | 'platformPricingProfile'>;
+type Db = Pick<PrismaClient, 'sport' | 'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueCompetitionSlot' | 'sportLeagueSeason' | 'championshipYear' | 'platformTierProfile' | 'platformPricingProfile'>;
 
 /** What an event row needs to be one league's (#2010): spread it into `sportEvent.create`. */
 export interface EventEdition {
@@ -42,10 +43,11 @@ export const TEST_LEAGUE_TIME_ZONE = 'UTC';
  * the calendar-year Season it asks for, made on first use. Two first uses racing find the winner's.
  */
 export async function fixtureSeasonId(
-  prisma: Pick<PrismaClient, 'sportLeagueSeason'>,
+  prisma: Pick<PrismaClient, 'sportLeagueSeason' | 'championshipYear'>,
   sportLeagueId: string,
   championshipYear: number,
 ): Promise<string> {
+  await ensureChampionshipYears(prisma, [championshipYear]);
   const where = { sportLeagueId_championshipYear: { sportLeagueId, championshipYear } };
   try {
     return (await prisma.sportLeagueSeason.upsert({
@@ -72,7 +74,7 @@ export async function fixtureSeasonId(
  * the API (a new event goes in the current Season).
  */
 export async function withCurrentSeason(
-  prisma: Pick<PrismaClient, 'sportLeagueSeason' | 'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueSeasonPhase' | 'sportLeagueSeasonCompetition'>,
+  prisma: Pick<PrismaClient, 'sportLeagueSeason' | 'championshipYear' | 'sportLeague' | 'sportLeaguePhase' | 'sportLeagueCompetition' | 'sportLeagueSeasonPhase' | 'sportLeagueSeasonCompetition'>,
   sportLeagueId: string,
   championshipYear = new Date().getUTCFullYear(),
 ): Promise<string> {
