@@ -78,6 +78,21 @@ describe("pool-master-pjr.9: league context guard", () => {
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
 
+  it("rule: says a league that does not exist cannot be found, with no Retry, since reading again cannot find it", () => {
+    render(
+      <MemoryRouter>
+        <GuardHarness
+          error={new ApiError({ error: { code: "LEAGUE_NOT_FOUND", message: "No league." } })}
+          isError
+        />
+      </MemoryRouter>,
+    );
+
+    expect(screen.getByText("We can't find this league.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Back to welcome" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
+  });
+
   it("rule: exposes the loaded league when context is ready", () => {
     render(
       <MemoryRouter>
