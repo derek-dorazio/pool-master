@@ -127,6 +127,7 @@ function createContestRepo(): ContestRepository {
     findById: jest.fn().mockResolvedValue({
       id: 'contest-1',
       leagueId: 'league-1',
+      leagueIsActive: true,
       sportEventIds: ['11111111-1111-1111-1111-111111111111'],
       coveredSlotDefinitionIds: [EVENT_SLOT_DEFINITION_ID],
       coveredSeasonSlotIds: [`season-slot-${EVENT_SLOT_DEFINITION_ID}`],
@@ -768,12 +769,14 @@ describe('ContestManagementService', () => {
       contestType?: ContestType;
       coveredSlots?: Array<Pick<ContestCoveredSlot, 'seasonSlotId' | 'slotDefinitionId' | 'sportEventId' | 'status' | 'startsAt' | 'isTestData'>>;
       seasonPollRankCount?: number;
+      leagueIsActive?: boolean;
     }) {
       const contestCoreRepo = createContestRepo();
       const draft = {
         templateId: templateIdFor('TIERED'),
         id: 'contest-1',
         leagueId: options?.leagueId ?? 'league-1',
+        leagueIsActive: options?.leagueIsActive ?? true,
         sportEventIds: options?.sportEventIds ?? ['11111111-1111-1111-1111-111111111111'],
         name: 'Contest 1',
         status: options?.status ?? ContestStatus.DRAFT,
@@ -813,6 +816,13 @@ describe('ContestManagementService', () => {
 
     /** The playoffs' slots in play order: the wild-card round's games decide the divisional round's teams. */
     const PLAYOFF_SLOT_DEFINITIONS = ['wild-card', 'divisional', 'conference'];
+
+    it('refuses to open a contest in an inactive league, which is read-only, opening nothing', async () => {
+      const { service, contestCoreRepo } = buildService({ leagueIsActive: false });
+
+      await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', statusCode: 400 });
+      expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+    });
 
     it('refuses to open a field contest while a team of the slot it starts at waits for the game feeding it, with 409 CONTEST_FIELD_NOT_DECIDED (#2015)', async () => {
       const reader = createSportEventReader({ slotFieldDecided: false, playsMatches: true, slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS });
@@ -2016,6 +2026,7 @@ describe('ContestManagementService budget rules (#93)', () => {
     (contestCoreRepo.findById as jest.Mock).mockResolvedValue({
       id: 'contest-1',
       leagueId: 'league-1',
+      leagueIsActive: true,
       sportEventIds: [BUDGET_EVENT_ID],
       name: 'Masters Budget',
       status: ContestStatus.DRAFT,
@@ -2106,6 +2117,7 @@ describe('ContestManagementService budget rules (#93)', () => {
     (contestCoreRepo.findById as jest.Mock).mockResolvedValue({
       id: 'contest-1',
       leagueId: 'league-1',
+      leagueIsActive: true,
       sportEventIds: ['11111111-1111-1111-1111-111111111111'],
       name: 'Masters Budget',
       status: ContestStatus.DRAFT,
@@ -2498,6 +2510,7 @@ describe('ContestManagementService — a contest of several events', () => {
       const contest = {
         id: 'contest-1',
         leagueId: 'league-1',
+        leagueIsActive: true,
         sportEventIds: [MASTERS],
         name: 'Majors Pool',
         status: ContestStatus.DRAFT,

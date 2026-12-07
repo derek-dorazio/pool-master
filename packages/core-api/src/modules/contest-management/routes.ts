@@ -3,9 +3,9 @@ import type { FastifyInstance } from 'fastify';
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { PrismaLeagueFavoriteSportLeagueRepository, PrismaLeagueMembershipRepository, PrismaLeagueRepository, PrismaSportRepository } from '../../adapters';
+import { PrismaLeagueFavoriteSportLeagueRepository, PrismaLeagueMembershipRepository, PrismaSportRepository } from '../../adapters';
 import { LeaguePickerOrderReader } from './picker-order';
-import { leagueFromPath, requireCommissioner, requireWritableLeague } from '../leagues/permissions';
+import { requireCommissioner } from '../leagues/permissions';
 import { createContestManagementHandlers } from './handler';
 import { createContestManagementService } from './wiring';
 import { getAppPrisma } from '../../core/prisma-context';
@@ -22,8 +22,7 @@ export function contestManagementModule(
 
   const prisma = getAppPrisma(fastify);
   const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
-  // Every write here is refused in an inactive league (#2692).
-  const writableLeague = requireWritableLeague(new PrismaLeagueRepository(prisma), leagueFromPath);
+  // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.
   const contestManagementService = createContestManagementService(prisma, fastify.log, opts.planEntitlements, {
     domainEvents: opts.domainEvents,
     contestOpened: createContestNotices(prisma, {
@@ -118,7 +117,7 @@ export function contestManagementModule(
         },
       },
     },
-    preHandler: [requireCommissioner(membershipRepo), writableLeague],
+    preHandler: requireCommissioner(membershipRepo),
     handler: handlers.updateContestConfiguration,
   });
 
@@ -148,7 +147,7 @@ export function contestManagementModule(
         },
       },
     },
-    preHandler: [requireCommissioner(membershipRepo), writableLeague],
+    preHandler: requireCommissioner(membershipRepo),
     handler: handlers.openContest,
   });
 
@@ -179,7 +178,7 @@ export function contestManagementModule(
         },
       },
     },
-    preHandler: [requireCommissioner(membershipRepo), writableLeague],
+    preHandler: requireCommissioner(membershipRepo),
     handler: handlers.setContestCoverage,
   });
 }
