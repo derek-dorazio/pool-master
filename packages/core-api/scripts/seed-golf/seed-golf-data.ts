@@ -3,7 +3,7 @@
  * move, which of a test seed's events a run loads, and what each stored round looks like. No I/O, so it is unit tested alone.
  */
 
-import { compareMatchPlaces, describeMatchPlace, GameSideStatus, isAtPlace, type MatchPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import { compareMatchPlaces, describeMatchPlace, GameSideStatus, isAtPlace, isMatchDecided, type MatchPlace, MatchPlaceMap, matchPlaceOf, MatchStatus, SeasonSlotStatus, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
 import type { GameBoxScoreRequest } from '@poolmaster/shared/dto';
 import { isTestEventName, TEST_EVENT_NAME_PREFIX, type SportDataEvent, type SportDataFieldEntry, type SportDataFile, type SportDataLeague, type SportDataRosterPlayer } from './sport-data-file';
 
@@ -347,9 +347,6 @@ export function testSlotsToSet<Slot extends { status: SeasonSlotStatus; allowedS
   return slots.some((slot) => slot.status !== SeasonSlotStatus.SCHEDULED) ? [] : movable.slice(0, 1);
 }
 
-/** A match whose result is in or that will never be played: every Game it will have is on the site. */
-const DECIDED_MATCH_STATUSES: ReadonlySet<string> = new Set([MatchStatus.COMPLETED, MatchStatus.CANCELLED]);
-
 /** A Game on the site, as a test box score finds it: its match place and number, and who plays each side. */
 export interface SiteBoxScoreGame extends MatchPlace {
   gameNumber: number;
@@ -379,9 +376,9 @@ export function boxScoreWrites(
   rosterPlayers: readonly SportDataRosterPlayer[],
   participantIds: ReadonlyMap<string, string | null>,
   games: readonly SiteBoxScoreGame[],
-  siteMatches: ReadonlyArray<MatchPlace & { status: string }>,
+  siteMatches: ReadonlyArray<MatchPlace & { status: MatchStatus }>,
 ): { writes: BoxScoreWrite[]; problems: string[] } {
-  const undecided = new MatchPlaceMap(siteMatches.filter((match) => !DECIDED_MATCH_STATUSES.has(match.status)).map((match) => [match, true] as const));
+  const undecided = new MatchPlaceMap(siteMatches.filter((match) => !isMatchDecided(match.status)).map((match) => [match, true] as const));
   const teamOf = new Map(rosterPlayers.map((player) => [player.key, player.team]));
   const writes: BoxScoreWrite[] = [];
   const problems: string[] = [];

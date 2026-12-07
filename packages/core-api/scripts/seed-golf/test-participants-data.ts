@@ -6,6 +6,7 @@
 
 import { createHash } from 'node:crypto';
 import { ContestFormat, getSportDefinition, ContestType, type Sport } from '@poolmaster/shared/domain';
+import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import type { ContestConfigTemplateListResponse, SelectionStateResponse } from '@poolmaster/shared/generated/hey-api';
 import { AppEnvironment } from '../../src/core/config';
 
@@ -88,6 +89,8 @@ export function choosePicks(state: SelectionStateResponse, playerIndex: number):
  * decided every team in its first round (the NCAA tournaments before the First Four) opens once
  * they have, so the run leaves it in Set up and a later run opens it. Any other refusal fails.
  */
+const FIELD_NOT_DECIDED: ApiErrorCode = 'CONTEST_FIELD_NOT_DECIDED';
+
 export function openWaitsForField(error: { error?: { code?: string } } | undefined): boolean {
-  return error?.error?.code === 'CONTEST_FIELD_NOT_DECIDED';
+  return error?.error?.code === FIELD_NOT_DECIDED;
 }
