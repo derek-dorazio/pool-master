@@ -11,7 +11,7 @@ import type {
   ContestSquaresDrawWrite,
   ContestSquaresRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, MatchStatus, ContestType, PeriodKind, SQUARES_GRID_SIZE, UNPLAYED_MATCH_STATUSES, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, MatchStatus, ContestType, PeriodKind, SQUARES_GRID_SIZE, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow } from './contest-row-lock';
 
@@ -99,7 +99,7 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
     }
   }
 
-  async findDueForAutoDraw(kickoffBy: Date): Promise<string[]> {
+  async findDueForAutoDraw(now: Date, kickoffBy: Date): Promise<string[]> {
     // The draw is still open (#1773), as `isDrawOpen` in the squares service has it: the game is not
     // over or cancelled, and its first period is not scored. A closed board is not due, so the sweep
     // queues no job for it every minute.
@@ -122,9 +122,12 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
               ...drawOpenGame,
               OR: [
                 { status: MatchStatus.IN_PROGRESS },
-                // A postponed game (#1791) draws before its time as a scheduled one does.
-                { status: { in: [...UNPLAYED_MATCH_STATUSES] }, scheduledDate: { lte: kickoffBy } },
-                { status: { in: [...UNPLAYED_MATCH_STATUSES] }, scheduledDate: null, eventSlot: { sportEvent: { startDate: { lte: kickoffBy } } } },
+                { status: MatchStatus.SCHEDULED, scheduledDate: { lte: kickoffBy } },
+                { status: MatchStatus.SCHEDULED, scheduledDate: null, eventSlot: { sportEvent: { startDate: { lte: kickoffBy } } } },
+                // A postponed game (#1791) draws before its new kickoff as a scheduled one does, but
+                // one whose kickoff has passed waits for its new date (`gameWindow`, #2701).
+                { status: MatchStatus.POSTPONED, scheduledDate: { gt: now, lte: kickoffBy } },
+                { status: MatchStatus.POSTPONED, scheduledDate: null, eventSlot: { sportEvent: { startDate: { gt: now, lte: kickoffBy } } } },
               ],
             },
           },
