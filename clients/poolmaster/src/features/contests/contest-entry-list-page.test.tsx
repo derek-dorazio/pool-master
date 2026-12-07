@@ -15,7 +15,7 @@ const {
   getEventMock,
   getEventBracketMock,
   getGamePicksMock,
-  leaveContestMock,
+  withdrawContestEntryMock,
   listContestEntriesMock,
   getLeagueMock,
   getSquaresBoardMock,
@@ -44,7 +44,7 @@ const {
     getGamePicksMock: vi.fn(),
     getLeagueMock: vi.fn(),
     getSquaresBoardMock: vi.fn(),
-    leaveContestMock: vi.fn(),
+    withdrawContestEntryMock: vi.fn(),
     listContestEntriesMock: vi.fn(),
     listEventParticipantsMock: vi.fn(),
     listEventSlotParticipantsMock: vi.fn(),
@@ -67,7 +67,7 @@ bindApiMocks({
   // #1758 — a squares contest's page is its board, read whole.
   getSquaresBoard: getSquaresBoardMock,
   // A member withdraws their entry until the entry cutoff.
-  leaveContest: leaveContestMock,
+  withdrawContestEntry: withdrawContestEntryMock,
   listContestEntries: listContestEntriesMock,
   // #1740 — a lineup pick's tier or price is its field row's: the event's field and tiers.
   listEventParticipants: listEventParticipantsMock,
@@ -353,7 +353,7 @@ const THEIRS = buildEntry({ id: 'entry-3', squadId: 'squad-other', squadName: 'O
 describe('ContestEntryListPage — a contest\'s page while entries are open', () => {
   afterEach(() => {
     enterContestMock.mockReset();
-    leaveContestMock.mockReset();
+    withdrawContestEntryMock.mockReset();
     getContestMock.mockReset();
     getEventMock.mockReset();
     getEventBracketMock.mockReset();
@@ -833,30 +833,46 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
   });
 
   describe('withdrawing an entry', () => {
-    it('offers Withdraw entry only when the API says the viewer can withdraw, and withdraws the entry after the confirm step', async () => {
-      primeMocks({ entries: [MINE], canWithdraw: true });
-      leaveContestMock.mockResolvedValue({ data: { contestId: 'contest-1', deleted: true } });
+    it('offers Withdraw on the viewer\'s own entry only when the API says they can withdraw, and withdraws that entry after a confirm naming it', async () => {
+      primeMocks({ entries: [MINE, THEIRS], canWithdraw: true });
+      withdrawContestEntryMock.mockResolvedValue({ data: { contestId: 'contest-1', deleted: true } });
 
       renderContestBoard();
 
-      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry'));
-      expect(leaveContestMock).not.toHaveBeenCalled();
-      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-confirm'));
+      expect(screen.queryByTestId('contest-board-withdraw-entry-entry-3')).not.toBeInTheDocument();
+      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1'));
+      expect(withdrawContestEntryMock).not.toHaveBeenCalled();
+      expect(await screen.findByTestId('contest-board-withdraw-entry-entry-1-dialog')).toHaveTextContent('Withdraw Birdie Hunters 1?');
+      fireEvent.click(screen.getByTestId('contest-board-withdraw-entry-entry-1-confirm'));
 
-      await waitFor(() => expect(leaveContestMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1' } })));
+      await waitFor(() => expect(withdrawContestEntryMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1' } })));
+    });
+
+    it('withdraws only the entry whose Withdraw is pressed when the team holds two', async () => {
+      primeMocks({ entries: [MINE, MY_DRAFT], canWithdraw: true });
+      withdrawContestEntryMock.mockResolvedValue({ data: { contestId: 'contest-1', deleted: true } });
+
+      renderContestBoard();
+
+      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-2'));
+      expect(await screen.findByTestId('contest-board-withdraw-entry-entry-2-dialog')).toHaveTextContent('Birdie Hunters 2 and every pick on it are removed.');
+      fireEvent.click(screen.getByTestId('contest-board-withdraw-entry-entry-2-confirm'));
+
+      await waitFor(() => expect(withdrawContestEntryMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-2' } })));
+      expect(withdrawContestEntryMock).toHaveBeenCalledTimes(1);
     });
 
     it('shows the refusal for the server\'s code inside the confirm dialog and keeps it open when the withdrawal is refused', async () => {
       primeMocks({ entries: [MINE], canWithdraw: true });
-      leaveContestMock.mockResolvedValue({ data: undefined, error: { error: { code: 'CONTEST_ENTRY_LOCKED', message: 'Entries are locked.' } } });
+      withdrawContestEntryMock.mockResolvedValue({ data: undefined, error: { error: { code: 'CONTEST_ENTRY_LOCKED', message: 'Entries are locked.' } } });
 
       renderContestBoard();
 
-      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry'));
-      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-confirm'));
+      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1'));
+      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1-confirm'));
 
-      expect(await screen.findByTestId('contest-board-withdraw-entry-dialog-error')).toHaveTextContent('Contest entries can only be changed before the contest starts.');
-      expect(screen.getByTestId('contest-board-withdraw-entry-confirm')).toBeInTheDocument();
+      expect(await screen.findByTestId('contest-board-withdraw-entry-entry-1-dialog-error')).toHaveTextContent('Contest entries can only be changed before the contest starts.');
+      expect(screen.getByTestId('contest-board-withdraw-entry-entry-1-confirm')).toBeInTheDocument();
     });
 
     it('closes the confirm dialog on Cancel without withdrawing anything', async () => {
@@ -864,20 +880,20 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
       renderContestBoard();
 
-      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry'));
+      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1'));
       fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
 
-      await waitFor(() => expect(screen.queryByTestId('contest-board-withdraw-entry-confirm')).not.toBeInTheDocument());
-      expect(leaveContestMock).not.toHaveBeenCalled();
+      await waitFor(() => expect(screen.queryByTestId('contest-board-withdraw-entry-entry-1-confirm')).not.toBeInTheDocument());
+      expect(withdrawContestEntryMock).not.toHaveBeenCalled();
     });
 
-    it('offers no Withdraw entry when the API says the viewer cannot withdraw, though they hold an entry', async () => {
+    it('offers no Withdraw when the API says the viewer cannot withdraw, though they hold an entry', async () => {
       primeMocks({ entries: [MINE], canWithdraw: false });
 
       renderContestBoard();
 
       await screen.findByTestId('contest-entry-picks-entry-1');
-      expect(screen.queryByTestId('contest-board-withdraw-entry')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('contest-board-withdraw-entry-entry-1')).not.toBeInTheDocument();
     });
   });
 

@@ -157,7 +157,8 @@ someone else owns decides who may reach it, and says so where a reader will look
     `requireSquadActor(request)`, and the squad services take that actor and keep only business
     rules, never re-checking roles.
   - `requireOwnSquad(membershipRepo, squadMembershipRepo, leagueOf)` — acting for the caller's
-    own squad where the path names none (`/contests/:contestId/entries/me`): an ACTIVE league
+    own squad where the path names none (`/contests/:contestId/entries/me`, and withdrawing one of
+    its entries, `DELETE /contests/:contestId/entries/:entryId`): an ACTIVE league
     membership and an ACTIVE squad membership in the resolved league. No commissioner bypass.
 
   Root admins bypass all of them. Every rejection in a gate awaits `sendError`; a hook that sends

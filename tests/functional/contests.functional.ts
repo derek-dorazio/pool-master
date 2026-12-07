@@ -6,7 +6,7 @@ import {
   getContestEntry,
   getContestConfiguration,
   getSportLeague,
-  leaveContest,
+  withdrawContestEntry,
   listContestEntries,
   listContestConfigTemplates,
   listMyContestEntries,
@@ -667,10 +667,11 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(listedWithEntry.data?.contests.find((contest) => contest.id === contestId)?.entryCount).toBe(0);
     expect(listedWithEntry.data?.contests.find((contest) => contest.id === contestId)?.canEnter).toBe(false);
 
-    const leaveResponse = await leaveContest({
+    const leaveResponse = await withdrawContestEntry({
       client: commissioner.client,
       path: {
         contestId,
+        entryId: expectDefined(enterResponse.data).entry.id,
       },
     });
 
@@ -722,10 +723,11 @@ describe('SDK Functional: Contests and Entries', () => {
       contestType: ContestType.BUDGET_PICK,
       configuration: { maxEntriesPerSquad: 2 },
     });
-    await enterContest({ client: commissioner.client, path: { contestId } });
-    await enterContest({ client: commissioner.client, path: { contestId } });
-    // Leaving removes the team's first entry and keeps entry 2.
-    await leaveContest({ client: commissioner.client, path: { contestId } });
+    const first = expectDefined((await enterContest({ client: commissioner.client, path: { contestId } })).data).entry;
+    const second = expectDefined((await enterContest({ client: commissioner.client, path: { contestId } })).data).entry;
+    // Withdrawing entry 1 by name keeps entry 2 (#2673).
+    await withdrawContestEntry({ client: commissioner.client, path: { contestId, entryId: first.id } });
+    expect((await listContestEntries({ client: commissioner.client, path: { contestId } })).data?.entries.map((entry) => entry.id)).toEqual([second.id]);
 
     const reenterResponse = await enterContest({ client: commissioner.client, path: { contestId } });
 
@@ -1165,10 +1167,11 @@ describe('SDK Functional: Contests and Entries', () => {
 
     expect(selectionResponse.data).toBeDefined();
 
-    const leaveAfterSelectionResponse = await leaveContest({
+    const leaveAfterSelectionResponse = await withdrawContestEntry({
       client: commissioner.client,
       path: {
         contestId: selectableContestId,
+        entryId: entryResponse.data?.entry.id as string,
       },
     });
 

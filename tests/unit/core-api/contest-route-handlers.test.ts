@@ -51,7 +51,7 @@ function contestService(overrides: Record<string, unknown> = {}) {
     findCurrentSlotIds: jest.fn((..._args: unknown[]) => new Map([['contest-1', 'slot-1']])),
     findContestStarts: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', CONTEST_START]]))),
     findCanEnter: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', true]]))),
-    canWithdrawEntry: jest.fn((..._args: unknown[]) => Promise.resolve(true)),
+    findEntryChoices: jest.fn((..._args: unknown[]) => Promise.resolve({ canEnter: true, canWithdraw: true })),
     findOpenPickSlots: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', 'open-week']]))),
     openPickSlotOf: jest.fn((..._args: unknown[]) => 'open-week'),
     findSlotPickWindows: jest.fn((..._args: unknown[]) => Promise.resolve({
@@ -70,7 +70,7 @@ function contestService(overrides: Record<string, unknown> = {}) {
     getPickEmLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read({ entries: [], weeks: [] }))),
     getSurvivorLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve(read({ entries: [], weeks: [] }))),
     createEntry: jest.fn((..._args: unknown[]) => Promise.resolve(entry)),
-    deleteMyEntry: jest.fn((..._args: unknown[]) => Promise.resolve()),
+    withdrawEntry: jest.fn((..._args: unknown[]) => Promise.resolve()),
     updateEntry: jest.fn((..._args: unknown[]) => Promise.resolve(entry)),
     deleteContest: jest.fn((..._args: unknown[]) => Promise.resolve()),
     listOpenContestUsage: jest.fn((..._args: unknown[]) => Promise.resolve([{ contestId: 'contest-1', entryCount: 3 }])),
@@ -211,7 +211,7 @@ const entryHandlers = {
   listEntries: { method: 'listEntries', request: () => stubRequest({ params: contestParams, authUser: me }) },
   getEntry: { method: 'getEntryDetail', request: () => stubRequest({ params: entryParams, authUser: me }) },
   createMyEntry: { method: 'createEntry', request: () => stubRequest({ params: contestParams, authUser: me }) },
-  deleteMyEntry: { method: 'deleteMyEntry', request: () => stubRequest({ params: contestParams, authUser: me }) },
+  withdrawEntry: { method: 'withdrawEntry', request: () => stubRequest({ params: entryParams, authUser: me }) },
   updateEntry: { method: 'updateEntry', request: () => stubRequest({ params: entryParams, body: { name: 'Renamed' }, authUser: me }) },
 } as const;
 type EntryHandler = keyof typeof entryHandlers;
@@ -221,16 +221,17 @@ const denied = new ContestEntryAccessError('Not your squad', 'SQUAD_OWNER_REQUIR
 const refused = new ContestEntryOperationError('Locked', 'CONTEST_ENTRY_LOCKED');
 
 describe('contest entry handlers', () => {
-  it('creates the caller\'s entry with 201, deletes it, and renames it', async () => {
+  it('creates the caller\'s entry with 201, withdraws the entry it names, and renames it', async () => {
     const fake = contestService();
     const handlers = handlersOver(fake);
 
     const created = await callHandler(handlers.createMyEntry, entryHandlers.createMyEntry.request());
-    const deleted = await callHandler(handlers.deleteMyEntry, entryHandlers.deleteMyEntry.request());
+    const deleted = await callHandler(handlers.withdrawEntry, entryHandlers.withdrawEntry.request());
     const updated = await callHandler(handlers.updateEntry, stubRequest({ params: entryParams, body: { name: ' Renamed ', tiebreakerValue: 140 }, authUser: me }));
 
     expect(created).toMatchObject({ statusCode: 201, body: { contestId: 'contest-1', entry } });
     expect(deleted.body).toEqual({ contestId: 'contest-1', deleted: true });
+    expect(fake.withdrawEntry).toHaveBeenCalledWith('contest-1', 'entry-1', 'user-1');
     expect(fake.updateEntry).toHaveBeenCalledWith('contest-1', 'entry-1', 'user-1', { name: 'Renamed', tiebreakerValue: 140 });
     expect(updated.body).toEqual({ contestId: 'contest-1', entry });
   });
@@ -247,10 +248,10 @@ describe('contest entry handlers', () => {
     ['createMyEntry', refused, 400, 'CONTEST_ENTRY_LOCKED'],
     ['createMyEntry', new ContestEntryOperationError('No more', 'CONTEST_ENTRY_LIMIT_REACHED'), 409, 'CONTEST_ENTRY_LIMIT_REACHED'],
     ['createMyEntry', new ContestEntryOperationError('Full', 'CONTEST_FULL'), 409, 'CONTEST_FULL'],
-    ['deleteMyEntry', notFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
-    ['deleteMyEntry', entryNotFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
-    ['deleteMyEntry', denied, 403, 'SQUAD_OWNER_REQUIRED'],
-    ['deleteMyEntry', refused, 400, 'CONTEST_ENTRY_LOCKED'],
+    ['withdrawEntry', notFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
+    ['withdrawEntry', entryNotFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
+    ['withdrawEntry', denied, 403, 'SQUAD_OWNER_REQUIRED'],
+    ['withdrawEntry', refused, 400, 'CONTEST_ENTRY_LOCKED'],
     ['updateEntry', notFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
     ['updateEntry', entryNotFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
     ['updateEntry', denied, 403, 'SQUAD_OWNER_REQUIRED'],

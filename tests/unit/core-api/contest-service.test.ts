@@ -1013,7 +1013,7 @@ describe('ContestService', () => {
           delete: jest.fn().mockResolvedValue({ status: 'contestDrawn' }),
         }));
 
-        await expect(service.deleteMyEntry('contest-1', 'user-1'))
+        await expect(service.withdrawEntry('contest-1', 'entry-1', 'user-1'))
           .rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
       });
     });
@@ -2164,7 +2164,7 @@ describe('ContestService', () => {
 
     it.each([
       ['updateEntry', (service: ContestService) => service.updateEntry('contest-1', 'entry-1', 'user-1', { name: 'Renamed' })],
-      ['deleteMyEntry', (service: ContestService) => service.deleteMyEntry('contest-1', 'user-1')],
+      ['withdrawEntry', (service: ContestService) => service.withdrawEntry('contest-1', 'entry-1', 'user-1')],
       ['createEntry', (service: ContestService) => service.createEntry('contest-1', 'user-1')],
     ])('%s refuses a former league member with LEAGUE_MEMBERSHIP_INACTIVE and writes nothing', async (_name, act) => {
       const entries = createMockEntryRepo({ findByContestAndSquad: jest.fn().mockResolvedValue([UNSUBMITTED_ENTRY]) });

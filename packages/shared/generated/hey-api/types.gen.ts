@@ -45402,6 +45402,46 @@ export type ListContestEntriesResponses = {
 
 export type ListContestEntriesResponse = ListContestEntriesResponses[keyof ListContestEntriesResponses];
 
+export type WithdrawContestEntryData = {
+    body?: never;
+    path: {
+        contestId: string;
+        entryId: string;
+    };
+    query?: never;
+    url: '/api/v1/contests/{contestId}/entries/{entryId}';
+};
+
+export type WithdrawContestEntryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type WithdrawContestEntryError = WithdrawContestEntryErrors[keyof WithdrawContestEntryErrors];
+
+export type WithdrawContestEntryResponses = {
+    /**
+     * Contest-entry deletion response.
+     */
+    200: ContestEntryDeletionResponse;
+};
+
+export type WithdrawContestEntryResponse = WithdrawContestEntryResponses[keyof WithdrawContestEntryResponses];
+
 export type GetContestEntryData = {
     body?: never;
     path: {
@@ -45642,45 +45682,6 @@ export type GetSurvivorLeaderboardResponses = {
 };
 
 export type GetSurvivorLeaderboardResponse = GetSurvivorLeaderboardResponses[keyof GetSurvivorLeaderboardResponses];
-
-export type LeaveContestData = {
-    body?: never;
-    path: {
-        contestId: string;
-    };
-    query?: never;
-    url: '/api/v1/contests/{contestId}/entries/me';
-};
-
-export type LeaveContestErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-};
-
-export type LeaveContestError = LeaveContestErrors[keyof LeaveContestErrors];
-
-export type LeaveContestResponses = {
-    /**
-     * Contest-entry deletion response.
-     */
-    200: ContestEntryDeletionResponse;
-};
-
-export type LeaveContestResponse = LeaveContestResponses[keyof LeaveContestResponses];
 
 export type EnterContestData = {
     body?: never;

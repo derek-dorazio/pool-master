@@ -106,6 +106,7 @@ function picksInEvent(entry: ContestEntryDto, sportEventId: string | undefined) 
  */
 function EntryRow({
   canEdit,
+  canWithdraw,
   contest,
   currentEventId,
   currentSlot,
@@ -117,6 +118,8 @@ function EntryRow({
   onToggle,
 }: {
   canEdit: boolean;
+  /** Whether the API says the viewer can withdraw their entries now (#2673); shown on their own rows. */
+  canWithdraw: boolean;
   contest: ContestDto;
   currentEventId: string | undefined;
   /** The covered slot the page shows: a pick'em or survivor week is its own (18.A0). */
@@ -174,19 +177,22 @@ function EntryRow({
           </Text>
         ) : null}
       </span>
-      {isMine && canEdit && !editsFromIcon ? (
-        <Button
-          aria-label={displayString('page.contests.listEditEntryOf', { name: entry.name })}
-          asChild
-          data-testid={`contest-board-edit-entry-${entry.id}`}
-          size="icon"
-          variant="icon"
-        >
-          <Link title={displayString('page.contests.listEditPicksAndName')} to={entryPath}>
-            <Pencil aria-hidden size={16} />
-          </Link>
-        </Button>
-      ) : null}
+      <span className="flex shrink-0 items-center gap-1">
+        {isMine && canWithdraw ? <WithdrawEntryButton contestId={contest.id} entryId={entry.id} entryName={entry.name} /> : null}
+        {isMine && canEdit && !editsFromIcon ? (
+          <Button
+            aria-label={displayString('page.contests.listEditEntryOf', { name: entry.name })}
+            asChild
+            data-testid={`contest-board-edit-entry-${entry.id}`}
+            size="icon"
+            variant="icon"
+          >
+            <Link title={displayString('page.contests.listEditPicksAndName')} to={entryPath}>
+              <Pencil aria-hidden size={16} />
+            </Link>
+          </Button>
+        ) : null}
+      </span>
     </div>
   );
 
@@ -343,18 +349,13 @@ export function ContestEntryListPage() {
         <LinkButton data-testid="contest-board-manage" size="sm" to={buildLeagueAdminContestPath(leagueCode, contest.id)}>
           {displayString('page.contests.listManageContest')}
         </LinkButton>
-      ) : canCreateEntry || canWithdraw ? (
-        <div className="flex flex-wrap items-start gap-2">
-          {canCreateEntry ? (
-            <StartEntryButton
-              contestId={contest.id}
-              label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : contest.membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')}
-              leagueCode={leagueCode}
-              testId="contest-board-create-entry"
-            />
-          ) : null}
-          {canWithdraw ? <WithdrawEntryButton contestId={contest.id} /> : null}
-        </div>
+      ) : canCreateEntry ? (
+        <StartEntryButton
+          contestId={contest.id}
+          label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : contest.membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')}
+          leagueCode={leagueCode}
+          testId="contest-board-create-entry"
+        />
       ) : null}
       contest={contest}
       headerTestId="contest-page-header"
@@ -455,6 +456,7 @@ export function ContestEntryListPage() {
             entries.map((entry) => (
               <EntryRow
                 canEdit={entriesOpen}
+                canWithdraw={canWithdraw}
                 contest={contest}
                 currentEventId={currentEventId}
                 currentSlot={currentCoveredSlot}

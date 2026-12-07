@@ -142,10 +142,10 @@ describe('ContestService entries — entering a contest', () => {
 
   it('lets a squad enter again after leaving, without colliding with the entry number it still holds', async () => {
     const { world, owner, squad, contest, service } = setup();
+    const first = await service.createEntry(contest.id, owner.id);
     await service.createEntry(contest.id, owner.id);
-    await service.createEntry(contest.id, owner.id);
-    // Leaving removes the squad's first entry; entry 2 stays.
-    await service.deleteMyEntry(contest.id, owner.id);
+    // Withdrawing entry 1 keeps entry 2.
+    await service.withdrawEntry(contest.id, first.id, owner.id);
     expect(world.entriesOf(contest.id, squad.id).map((entry) => entry.entryNumber)).toEqual([2]);
 
     await service.createEntry(contest.id, owner.id);
@@ -206,11 +206,32 @@ describe('ContestService entries — who may act', () => {
 describe('ContestService entries — leaving a contest', () => {
   it('deletes the squad\'s entry when it has no picks', async () => {
     const { world, owner, squad, contest, service } = setup();
-    await service.createEntry(contest.id, owner.id);
+    const dto = await service.createEntry(contest.id, owner.id);
 
-    await service.deleteMyEntry(contest.id, owner.id);
+    await service.withdrawEntry(contest.id, dto.id, owner.id);
 
     expect(world.entriesOf(contest.id, squad.id)).toHaveLength(0);
+  });
+
+  it('withdraws only the entry it names when the team holds two, keeping the other and its picks', async () => {
+    const { world, owner, squad, contest, service } = setup();
+    const kept = await service.createEntry(contest.id, owner.id);
+    const dropped = await service.createEntry(contest.id, owner.id);
+    world.addPick(kept.id, 'sep-1');
+
+    await service.withdrawEntry(contest.id, dropped.id, owner.id);
+
+    expect(world.entriesOf(contest.id, squad.id).map((entry) => entry.id)).toEqual([kept.id]);
+    expect([...world.picks.values()].filter((pick) => pick.entryId === kept.id)).toHaveLength(1);
+  });
+
+  it('answers ContestEntryNotFoundError and withdraws nothing for an entry of another team', async () => {
+    const { world, owner, rival, squad, contest, service } = setup();
+    const mine = await service.createEntry(contest.id, owner.id);
+    const theirs = await service.createEntry(contest.id, rival.id);
+
+    await expect(service.withdrawEntry(contest.id, theirs.id, owner.id)).rejects.toBeInstanceOf(ContestEntryNotFoundError);
+    expect(world.entriesOf(contest.id, squad.id).map((entry) => entry.id)).toEqual([mine.id]);
   });
 
   it('withdraws the squad\'s entry with its picks before the entry cutoff, picks made or not', async () => {
@@ -218,7 +239,7 @@ describe('ContestService entries — leaving a contest', () => {
     const dto = await service.createEntry(contest.id, owner.id);
     world.addPick(dto.id, 'sep-1');
 
-    await service.deleteMyEntry(contest.id, owner.id);
+    await service.withdrawEntry(contest.id, dto.id, owner.id);
 
     expect(world.entriesOf(contest.id, squad.id)).toHaveLength(0);
     expect([...world.picks.values()].filter((pick) => pick.entryId === dto.id)).toEqual([]);
@@ -226,11 +247,11 @@ describe('ContestService entries — leaving a contest', () => {
 
   it('refuses withdrawing with CONTEST_ENTRY_LOCKED and keeps the entry once its event has started, though the contest still reads Open', async () => {
     const { world, owner, squad, contest, service } = setup();
-    await service.createEntry(contest.id, owner.id);
+    const dto = await service.createEntry(contest.id, owner.id);
     world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS);
     world.contests.set(contest.id, { ...expectDefined(world.contests.get(contest.id), 'contest'), status: ContestStatus.OPEN });
 
-    await expect(service.deleteMyEntry(contest.id, owner.id)).rejects.toMatchObject({
+    await expect(service.withdrawEntry(contest.id, dto.id, owner.id)).rejects.toMatchObject({
       code: 'CONTEST_ENTRY_LOCKED',
     });
     expect(world.entriesOf(contest.id, squad.id)).toHaveLength(1);
@@ -238,10 +259,10 @@ describe('ContestService entries — leaving a contest', () => {
 
   it('refuses leaving with CONTEST_ENTRY_LOCKED and keeps the entry once the contest is underway', async () => {
     const { world, owner, squad, contest, service } = setup();
-    await service.createEntry(contest.id, owner.id);
+    const dto = await service.createEntry(contest.id, owner.id);
     world.contests.set(contest.id, { ...contest, status: ContestStatus.ACTIVE });
 
-    await expect(service.deleteMyEntry(contest.id, owner.id)).rejects.toMatchObject({
+    await expect(service.withdrawEntry(contest.id, dto.id, owner.id)).rejects.toMatchObject({
       code: 'CONTEST_ENTRY_LOCKED',
     });
     expect(world.entriesOf(contest.id, squad.id)).toHaveLength(1);
@@ -250,11 +271,12 @@ describe('ContestService entries — leaving a contest', () => {
   it('offers withdrawing only to a team holding an entry, and only until the entry cutoff', async () => {
     const { world, owner, contest, service } = setup();
     const dto = await service.createEntry(contest.id, owner.id);
-    const open = expectDefined(world.contests.get(contest.id), 'contest');
 
-    const before = [await service.canWithdrawEntry(open, [dto.id]), await service.canWithdrawEntry(open, [])];
+    const counts = { allEntryCounts: new Map([[contest.id, 1]]), entryCaps: new Map([[contest.id, null]]) };
+    const choices = (entryIds: readonly string[]) => service.findEntryChoices(expectDefined(world.contests.get(contest.id), 'contest'), owner.id, counts, entryIds);
+    const before = [(await choices([dto.id])).canWithdraw, (await choices([])).canWithdraw];
     world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS);
-    const after = await service.canWithdrawEntry(expectDefined(world.contests.get(contest.id), 'contest'), [dto.id]);
+    const after = (await choices([dto.id])).canWithdraw;
 
     expect(before).toEqual([true, false]);
     expect(after).toBe(false);
@@ -263,7 +285,7 @@ describe('ContestService entries — leaving a contest', () => {
   it('refuses leaving with SQUAD_MEMBERSHIP_REQUIRED, as entering does, for a member who has no team', async () => {
     const { commissioner, contest, service } = setup();
 
-    await expect(service.deleteMyEntry(contest.id, commissioner.id)).rejects.toMatchObject({
+    await expect(service.withdrawEntry(contest.id, 'entry-1', commissioner.id)).rejects.toMatchObject({
       code: 'SQUAD_MEMBERSHIP_REQUIRED',
     });
   });
@@ -271,7 +293,7 @@ describe('ContestService entries — leaving a contest', () => {
   it('answers ContestEntryNotFoundError when the squad never entered', async () => {
     const { owner, contest, service } = setup();
 
-    await expect(service.deleteMyEntry(contest.id, owner.id)).rejects.toBeInstanceOf(ContestEntryNotFoundError);
+    await expect(service.withdrawEntry(contest.id, 'entry-1', owner.id)).rejects.toBeInstanceOf(ContestEntryNotFoundError);
   });
 });
 
@@ -757,7 +779,7 @@ describe('ContestService entries — the event start closes entries', () => {
 
     await expect(service.updateEntry(contest.id, created.id, owner.id, { name: 'Late change' }))
       .rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
-    await expect(service.deleteMyEntry(contest.id, owner.id)).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
+    await expect(service.withdrawEntry(contest.id, created.id, owner.id)).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
     expect(world.entriesOf(contest.id, squad.id)).toMatchObject([{ name: 'Birdie Brigade 1' }]);
   });
 
