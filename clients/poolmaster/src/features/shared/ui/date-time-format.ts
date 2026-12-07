@@ -11,7 +11,7 @@
  * ones on their account, or US Eastern, en-US and the locale's clock when they have
  * none. Components read them with `useDisplayPreferences`.
  */
-import { DEFAULT_DISPLAY_LOCALE, DEFAULT_DISPLAY_TIME_ZONE, TimeFormat, englishLocaleFor, wallClock, wallClockDate, zoneOffsetAt } from "@poolmaster/shared/domain";
+import { DEFAULT_DISPLAY_LOCALE, DEFAULT_DISPLAY_TIME_ZONE, TimeFormat, englishLocaleFor } from "@poolmaster/shared/domain";
 import type { UserDto } from "@/lib/api";
 
 export type DisplayPreferences = {
@@ -54,9 +54,41 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const WALL_CLOCK = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/;
 
-/** Two digits, as a `datetime-local` value writes each field. */
-function twoDigits(value: number): string {
-  return String(value).padStart(2, "0");
+/** The wall clock in `timeZone` at `date`, field by field. */
+function wallClockParts(date: Date, timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    hourCycle: "h23",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  }).formatToParts(date);
+  const field = (type: Intl.DateTimeFormatPartTypes) => parts.find((part) => part.type === type)?.value ?? "00";
+  return {
+    year: field("year"),
+    month: field("month"),
+    day: field("day"),
+    hour: field("hour"),
+    minute: field("minute"),
+    second: field("second"),
+  };
+}
+
+/** How far `timeZone`'s wall clock is ahead of UTC at `date`, in milliseconds. */
+function zoneOffsetMs(date: Date, timeZone: string): number {
+  const wall = wallClockParts(date, timeZone);
+  const wallAsUtc = Date.UTC(
+    Number(wall.year),
+    Number(wall.month) - 1,
+    Number(wall.day),
+    Number(wall.hour),
+    Number(wall.minute),
+    Number(wall.second),
+  );
+  return wallAsUtc - Math.floor(date.getTime() / 1000) * 1000;
 }
 
 /**
@@ -68,8 +100,8 @@ export function toDateTimeLocalValue(value: Date | string | null | undefined, ti
   if (!date) {
     return "";
   }
-  const wall = wallClock(date, timeZone);
-  return `${wallClockDate(date, timeZone)}T${twoDigits(wall.hour)}:${twoDigits(wall.minute)}`;
+  const wall = wallClockParts(date, timeZone);
+  return `${wall.year}-${wall.month}-${wall.day}T${wall.hour}:${wall.minute}`;
 }
 
 /**
@@ -89,8 +121,8 @@ export function dateTimeLocalValueToIso(value: string | null | undefined, timeZo
     return undefined;
   }
   // The offsets a day either side are the zone's before and after any change near this time.
-  const before = new Date(wallAsUtc - zoneOffsetAt(new Date(wallAsUtc - DAY_MS), timeZone));
-  const after = new Date(wallAsUtc - zoneOffsetAt(new Date(wallAsUtc + DAY_MS), timeZone));
+  const before = new Date(wallAsUtc - zoneOffsetMs(new Date(wallAsUtc - DAY_MS), timeZone));
+  const after = new Date(wallAsUtc - zoneOffsetMs(new Date(wallAsUtc + DAY_MS), timeZone));
   const wall = value.slice(0, 16);
   const instant = toDateTimeLocalValue(before, timeZone) === wall || toDateTimeLocalValue(after, timeZone) !== wall
     ? before
@@ -221,6 +253,6 @@ export function startOfZonedDay(year: number, month: number, day: number, timeZo
 
 /** The calendar day `instant` falls on in `timeZone`: year, month (1-12) and day. */
 export function zonedDay(instant: number, timeZone: string): { year: number; month: number; day: number } {
-  const { year, month, day } = wallClock(new Date(instant), timeZone);
-  return { year, month, day };
+  const wall = wallClockParts(new Date(instant), timeZone);
+  return { year: Number(wall.year), month: Number(wall.month), day: Number(wall.day) };
 }

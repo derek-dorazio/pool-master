@@ -31,8 +31,8 @@ export interface WallClock {
 }
 
 /**
- * The wall-clock date and time an instant shows in a time zone: the one place the API, the shared
- * rules and the web read a zone's clock (#2638).
+ * The wall-clock date and time an instant shows in a time zone: the one place the API and the shared
+ * rules read a zone's clock (#2638).
  */
 export function wallClock(instant: Date, timeZone: string): WallClock {
   const parts = new Intl.DateTimeFormat('en-US', {
@@ -58,7 +58,7 @@ export function wallClockDate(instant: Date, timeZone: string): string {
 }
 
 /** How far the zone's wall clock is ahead of UTC at an instant, in milliseconds. */
-export function zoneOffsetAt(instant: Date, timeZone: string): number {
+function offsetAt(instant: Date, timeZone: string): number {
   const wall = wallClock(instant, timeZone);
   const asUtc = Date.UTC(wall.year, wall.month - 1, wall.day, wall.hour, wall.minute, wall.second);
   return asUtc - Math.floor(instant.getTime() / 1000) * 1000;
@@ -67,8 +67,8 @@ export function zoneOffsetAt(instant: Date, timeZone: string): number {
 /** The instant of local midnight on a calendar date (given as a UTC date's year, month and day) in a time zone. */
 function localMidnight(calendarDate: number, timeZone: string): Date {
   // Two passes settle the offset, including on a day whose offset changes after midnight.
-  const first = calendarDate - zoneOffsetAt(new Date(calendarDate), timeZone);
-  return new Date(calendarDate - zoneOffsetAt(new Date(first), timeZone));
+  const first = calendarDate - offsetAt(new Date(calendarDate), timeZone);
+  return new Date(calendarDate - offsetAt(new Date(first), timeZone));
 }
 
 /** The calendar date (as a UTC midnight) of the Monday on or before the date an instant shows in a time zone. */
