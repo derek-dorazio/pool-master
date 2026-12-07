@@ -57,7 +57,7 @@ export const API_ROUTES = {
     activate: (id: string) => `/api/v1/leagues/${id}/activate`,
     plan: (id: string) => `/api/v1/leagues/${id}/plan`,
     byCode: (leagueCode: string) => `/api/v1/leagues/code/${leagueCode}`,
-    removeMember: (id: string, uid: string) => `/api/v1/leagues/${id}/members/${uid}`,
+    leave: (id: string) => `/api/v1/leagues/${id}/members/me`,
     inviteLink: (id: string) => `/api/v1/leagues/${id}/invite-link`,
     contests: (id: string) => `/api/v1/leagues/${id}/contests/`,
   },
