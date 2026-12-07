@@ -1,5 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import {
   activateLeague,
+  claimSquaresBox,
+  createContest,
   deleteContest,
   enterContest,
   getContest,
@@ -7,6 +10,7 @@ import {
   leaveContest,
   listLeagueSquads,
   openContest,
+  selectContestPick,
   updateLeagueSquad,
 } from '@poolmaster/shared/generated/hey-api';
 import { ContestType } from '@poolmaster/shared/domain';
@@ -26,19 +30,34 @@ afterAll(async () => {
 });
 
 describe('SDK Functional: an inactive league is read-only', () => {
-  it('refuses entering, leaving, renaming a team and setting up or deleting contests once the league is inactive, says no one can enter, and takes them all again once it is active', async () => {
+  it('refuses entering, leaving, picking, claiming a box, renaming a team and creating, opening or deleting contests once the league is inactive, says no one can enter, and takes them all again once it is active', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Shutter Keeper', leagueName: `Shuttered ${RUN}` });
     const client = commissioner.client;
     const { contestId } = await seedContestFixture(league.id, { name: `Shuttered Picks ${RUN}`, contestType: ContestType.TIERED, status: 'OPEN', configuration: { maxEntriesPerSquad: 5 } });
     const draft = await seedContestFixture(league.id, { name: `Shuttered Draft ${RUN}`, contestType: ContestType.TIERED, status: 'DRAFT' });
-    expect((await enterContest({ client, path: { contestId } })).response?.status).toBe(201);
+    const squares = await seedContestFixture(league.id, {
+      name: `Shuttered Squares ${RUN}`,
+      contestType: ContestType.SQUARES,
+      status: 'OPEN',
+      configuration: { maxEntriesPerSquad: 1 },
+    });
+    const entryId = expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
+    const squaresEntryId = expectDefined((await enterContest({ client, path: { contestId: squares.contestId } })).data).entry.id;
     const squad = expectDefined(expectDefined((await listLeagueSquads({ client, path: { id: league.id } })).data).squads[0]);
     expect((await inactivateLeague({ client, path: { id: league.id } })).response?.status).toBe(200);
 
     const refusals = [
       await enterContest({ client, path: { contestId } }),
       await leaveContest({ client, path: { contestId } }),
+      // The read-only gate answers before the pick or the box is looked at.
+      await selectContestPick({ client, path: { contestId, entryId, sportEventParticipantId: randomUUID() } }),
+      await claimSquaresBox({ client, path: { contestId: squares.contestId, rowIndex: 0, columnIndex: 0 }, body: { contestEntryId: squaresEntryId } }),
       await updateLeagueSquad({ client, path: { id: league.id, squadId: squad.id }, body: { name: `Renamed ${RUN}` } }),
+      await createContest({
+        client,
+        path: { id: league.id },
+        body: { name: `Shuttered New ${RUN}`, sportEventIds: [randomUUID()], contestType: ContestType.TIERED, templateId: randomUUID() },
+      }),
       await openContest({ client, path: { id: league.id, contestId: draft.contestId } }),
       await deleteContest({ client, path: { contestId: draft.contestId } }),
     ];

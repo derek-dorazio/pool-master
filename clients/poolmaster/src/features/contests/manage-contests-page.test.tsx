@@ -411,16 +411,22 @@ describe('ManageContestsPage', () => {
     expect(await screen.findByTestId('member-contest-destination')).toBeInTheDocument();
   });
 
-  it('offers no quick actions on a contest in setup while the league is inactive', async () => {
+  it('offers the setup actions while the league is inactive and shows the API\'s refusal when a delete is refused', async () => {
     primeCommonMocks({ leagueActive: false });
     listContestsMock.mockResolvedValue(apiSuccess({
       contests: [buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', ...onEvent(masters) })],
     }));
+    deleteContestMock.mockResolvedValue({
+      error: { error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', message: 'Inactive leagues are read-only outside lifecycle actions' } },
+    });
 
     renderManageContestsPage();
+    await userEvent.click(await screen.findByRole('button', { name: 'Actions for Masters One-and-Done' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Delete contest' }));
 
-    await screen.findByTestId('manage-contests-row-contest-1');
-    expect(screen.queryByRole('button', { name: 'Actions for Masters One-and-Done' })).not.toBeInTheDocument();
+    expect(await screen.findByText('This league is inactive, so it takes no changes until a commissioner activates it again.')).toBeInTheDocument();
+    expect(screen.queryByTestId('app-toast')).not.toBeInTheDocument();
   });
 
   it('sends a member who opens Commissioner tools contests to League Home, without loading the contests', async () => {

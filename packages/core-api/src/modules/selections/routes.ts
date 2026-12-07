@@ -147,7 +147,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    // Only the read-only gate: SelectionService.selectPick authorizes on the entry (ACTIVE membership of the squad that owns it).
+    // The read-only gate only (#2692); who may act is decided in the service (route-authorization-opt-outs.mjs).
     preHandler: writableLeague,
     handler: handlers.selectContestPick,
   });
@@ -165,7 +165,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    // Only the read-only gate: SelectionService.unselectPick authorizes on the entry (ACTIVE membership of the squad that owns it).
+    // The read-only gate only (#2692); who may act is decided in the service (route-authorization-opt-outs.mjs).
     preHandler: writableLeague,
     handler: handlers.unselectContestPick,
   });
@@ -183,7 +183,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    // Only the read-only gate: SelectionService.submitEntry authorizes on the entry (ACTIVE membership of the squad that owns it).
+    // The read-only gate only (#2692); who may act is decided in the service (route-authorization-opt-outs.mjs).
     preHandler: writableLeague,
     handler: handlers.submitContestEntry,
   });
@@ -219,7 +219,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409, 422),
       },
     },
-    // Only the read-only gate: PredictionService.saveGamePicks authorizes on the entry (ACTIVE membership of the squad that owns it).
+    // The read-only gate only (#2692); who may act is decided in the service (route-authorization-opt-outs.mjs).
     preHandler: writableLeague,
     handler: handlers.saveGamePicks,
   });
@@ -237,7 +237,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    // Only the read-only gate: PredictionService.clearGamePick authorizes on the entry (ACTIVE membership of the squad that owns it).
+    // The read-only gate only (#2692); who may act is decided in the service (route-authorization-opt-outs.mjs).
     preHandler: writableLeague,
     handler: handlers.clearGamePick,
   });
@@ -255,7 +255,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    // Only the read-only gate: PredictionService.submitGamePicks authorizes on the entry (ACTIVE membership of the squad that owns it).
+    // The read-only gate only (#2692); who may act is decided in the service (route-authorization-opt-outs.mjs).
     preHandler: writableLeague,
     handler: handlers.submitGamePicks,
   });

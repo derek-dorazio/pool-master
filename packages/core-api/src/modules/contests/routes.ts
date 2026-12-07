@@ -422,8 +422,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         422: schemaRef('ErrorEnvelope'),
       },
     },
-    // Only the read-only gate: who may act on the entry is decided in ContestService.getEntryContext('act'),
-    // which needs the entry id and scopes the lookup to the caller's squad.
+    // The read-only gate only (#2692); who may act is decided in the service (route-authorization-opt-outs.mjs).
     preHandler: writableContestLeague,
     handler: handlers.updateEntry,
   });
