@@ -25,6 +25,10 @@ export const bracketPredictionEngine: PredictionEngine = {
     return confidence === null;
   },
 
+  confidenceValues() {
+    return [];
+  },
+
   resolvePicks({ games, predictions, seedOf, withdrawn, fedSeats }) {
     // Each pick is resolved under a copy that keeps the pick it came from.
     const teamPicks = predictions.map((source) => ({

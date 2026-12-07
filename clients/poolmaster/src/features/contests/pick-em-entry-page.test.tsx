@@ -505,14 +505,14 @@ describe('Survivor contest entry page', () => {
     getContestMock.mockResolvedValue({ data: { contest: pickEmContestFixture({ contestType: 'SURVIVOR' }) } });
   }
 
-  it('asks for one winner, marks a team used in another week with the week it was used in and refuses its tap, and shows no tiebreaker or points', async () => {
+  it('asks for one winner, marks a team used in another week with that week\'s name (Week 5 in a contest from Week 5) and refuses its tap, and shows no tiebreaker or points', async () => {
     primeSurvivor();
     renderPickEmEntry();
 
     expect(await screen.findByTestId('contest-entry-builder-heading')).toHaveTextContent('Pick a winner');
     const bills = team(1, 2, NFL_TEAMS.bills.sportEventParticipantId);
     expect(bills).toBeDisabled();
-    expect(bills).toHaveTextContent('Used · Week 1');
+    expect(bills).toHaveTextContent('Used · Week 5');
     expect(team(1, 2, NFL_TEAMS.chiefs.sportEventParticipantId)).toBeEnabled();
     expect(screen.getByTestId('survivor-pick')).toHaveTextContent('None yet');
     expect(screen.getByTestId('survivor-status')).toHaveTextContent('In');
@@ -537,11 +537,11 @@ describe('Survivor contest entry page', () => {
     expect(screen.getByTestId('pick-em-submit')).toBeEnabled();
   });
 
-  it('says an entry that is out went out and offers no pick or submit', async () => {
-    primeSurvivor(survivorWeekFixture({ survivor: { eliminatedInWeek: 1, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false }] }, canSubmit: false }));
+  it('says an entry that is out went out in the week named as the league names it (Week 5 in a contest from Week 5) and offers no pick or submit', async () => {
+    primeSurvivor(survivorWeekFixture({ survivor: { eliminatedInSlotId: 'contest-slot-week-5', usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-5', weekNumber: 1, name: 'Week 5', roundOfEvent: false }, { contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 2, name: 'Week 6', roundOfEvent: false }] }, canSubmit: false }));
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent(/^Out in week 1$/);
+    expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent(/^Out in Week 5$/);
     expect(screen.getByTestId('survivor-status')).toHaveTextContent('Out');
     expect(screen.getByTestId(`pick-em-game-1-2-team-${NFL_TEAMS.chiefs.sportEventParticipantId}`).tagName).not.toBe('BUTTON');
     expect(screen.queryByTestId('pick-em-submit')).not.toBeInTheDocument();
@@ -561,7 +561,7 @@ describe('Survivor contest entry page', () => {
   });
 
   it('shows a refused pick of a used team in product copy', async () => {
-    primeSurvivor(survivorWeekFixture({ survivor: { eliminatedInWeek: null, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false }] } }));
+    primeSurvivor(survivorWeekFixture({ survivor: { eliminatedInSlotId: null, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false }] } }));
     saveGamePicksMock.mockResolvedValue({ error: { error: { code: 'PREDICTION_TEAM_ALREADY_USED', message: 'Team already used.' } } });
     renderPickEmEntry();
 
@@ -646,7 +646,7 @@ describe('Playoff survivor entry page', () => {
   });
 
   it('says which round put an entry out', async () => {
-    primePlayoff({ survivor: { eliminatedInWeek: 1, usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true }, { contestSeasonSlotId: 'slot-round-2', weekNumber: 2, name: 'Super Bowl', roundOfEvent: true }] } });
+    primePlayoff({ survivor: { eliminatedInSlotId: 'slot-round-1', usedTeams: [], slotWeeks: [{ contestSeasonSlotId: 'slot-round-1', weekNumber: 1, name: 'Conference Championship', roundOfEvent: true }, { contestSeasonSlotId: 'slot-round-2', weekNumber: 2, name: 'Super Bowl', roundOfEvent: true }] } });
     renderPickEmEntry();
 
     expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent(/^Out in the Conference Championship$/);

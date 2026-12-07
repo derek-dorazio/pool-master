@@ -263,21 +263,21 @@ describe('survivorRun', () => {
   const winning = { games: [won], pick: { sportEventRoundMatchId: 'w', sportEventParticipantId: 'w-home', void: null } };
   const losing = { games: [lost], pick: { sportEventRoundMatchId: 'l', sportEventParticipantId: 'l-home', void: null } };
 
-  it('counts the weeks survived, puts the entry out at its first loss, and plays no week after it', () => {
+  it('counts the weeks survived, puts the entry out at its first loss, naming the slot it went out in, and plays no week after it', () => {
     const run = survivorRun([
       survivorWeek({ sportEventId: 'w1', ...winning, pickedParticipantId: 'bills' }),
       survivorWeek({ sportEventId: 'w2', ...losing, pickedParticipantId: 'jets' }),
       survivorWeek({ sportEventId: 'w3', ...winning, pickedParticipantId: 'chiefs' }),
     ], 1);
     expect(run.weeks.map((week) => week.outcome)).toEqual([SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.ELIMINATED, null]);
-    expect(run).toMatchObject({ eliminatedAt: 1, weeksSurvived: 1 });
+    expect(run).toMatchObject({ eliminatedAt: 1, eliminatedInSlotId: 'slot-w2', weeksSurvived: 1 });
     expect([...run.usedParticipantIds]).toEqual(['bills', 'jets']);
   });
 
   it('puts the entry out in a started week it did not submit, but not in one not yet started', () => {
     expect(survivorRun([survivorWeek({ sportEventId: 'w1', ...winning, submitted: false })], 1).eliminatedAt).toBe(0);
     const ahead = survivorRun([survivorWeek({ sportEventId: 'w1', started: false, submitted: false, pick: null })], 1);
-    expect(ahead).toMatchObject({ eliminatedAt: null, weeksSurvived: 0 });
+    expect(ahead).toMatchObject({ eliminatedAt: null, eliminatedInSlotId: null, weeksSurvived: 0 });
     expect(ahead.weeks[0]?.outcome).toBeNull();
   });
 
@@ -363,8 +363,9 @@ describe('survivorPredictionEngine', () => {
   it('refuses a week with no pick or two, a team used in another week, and any week of an entry that is out', () => {
     // The week under test is week 3 of the contest, one covered slot of games a and b.
     const season = {
-      usedTeamWeeks: new Map([['bills', 1]]),
+      usedTeamSlots: new Map([['bills', 'week-1']]),
       eliminatedInWeek: null,
+      eliminatedInSlotId: null,
       participantIdOf: new Map([['a-home', 'bills'], ['b-home', 'chiefs']]),
       slotOfGame: new Map([['a', 'week-3'], ['b', 'week-3']]),
       firstSlotId: 'week-3',
@@ -441,7 +442,7 @@ describe('PredictionService — a survivor week', () => {
     const context = beforeWeek3();
     const { g5 } = context.gamesByNumber;
     const view = await context.predictions.getGamePicks(context.input('Alice'));
-    expect(view.survivor).toEqual({ eliminatedInWeek: null, usedTeams: expect.arrayContaining([{ participantId: context.team.Bills, weekNumber: 1 }, { participantId: context.team.Chiefs, weekNumber: 2 }]), slotWeeks: seasonWeeksOf(context) });
+    expect(view.survivor).toEqual({ eliminatedInSlotId: null, usedTeams: expect.arrayContaining([{ participantId: context.team.Bills, contestSeasonSlotId: context.slotOf(context.week1.id) }, { participantId: context.team.Chiefs, contestSeasonSlotId: context.slotOf(context.week2.id) }]), slotWeeks: seasonWeeksOf(context) });
     expect(view.survivor?.usedTeams).toHaveLength(2);
 
     await expectRefused(context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Bills')] }), 'PREDICTION_TEAM_ALREADY_USED', 409);
@@ -479,7 +480,7 @@ describe('PredictionService — a survivor week', () => {
     twoTeamLeague(context);
     const { g5 } = context.gamesByNumber;
     const view = await context.predictions.getGamePicks(context.input('Alice'));
-    expect(view.survivor).toEqual({ eliminatedInWeek: null, usedTeams: [], slotWeeks: seasonWeeksOf(context) });
+    expect(view.survivor).toEqual({ eliminatedInSlotId: null, usedTeams: [], slotWeeks: seasonWeeksOf(context) });
 
     await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Bills')] });
     expect(context.storedPicks('entry-alice')).toContain(g5.id);
@@ -530,7 +531,7 @@ describe('PredictionService — a survivor week', () => {
     const context = beforeWeek3();
     const { g6 } = context.gamesByNumber;
     const view = await context.predictions.getGamePicks(context.input('Bob'));
-    expect(view.survivor?.eliminatedInWeek).toBe(2);
+    expect(view.survivor?.eliminatedInSlotId).toBe(context.slotOf(context.week2.id));
     expect(view.canSubmit).toBe(false);
     expect(view.canEdit).toBe(false);
 
@@ -621,7 +622,7 @@ describe('PredictionService — a survivor week', () => {
   it('hides the teams an entry has used from another team\'s members, as they could show picks not yet revealed', async () => {
     const context = beforeWeek3();
     const view = await context.predictions.getGamePicks({ ...context.input('Alice'), actorUserId: context.userOf('Bob') });
-    expect(view.survivor).toEqual({ eliminatedInWeek: null, usedTeams: null, slotWeeks: seasonWeeksOf(context) });
+    expect(view.survivor).toEqual({ eliminatedInSlotId: null, usedTeams: null, slotWeeks: seasonWeeksOf(context) });
   });
 });
 
@@ -672,11 +673,13 @@ describe('ContestService.getSurvivorLeaderboard', () => {
     context.setNow(later(WEEK_2, 2));
     const board = await context.leaderboard();
 
-    expect(board.entries.map((entry) => [entry.entryName, entry.displayPosition, entry.alive, entry.eliminatedInWeek, entry.weeksSurvived])).toEqual([
+    const week1 = context.slotOf(context.week1.id);
+    const week2 = context.slotOf(context.week2.id);
+    expect(board.entries.map((entry) => [entry.entryName, entry.displayPosition, entry.alive, entry.eliminatedInSlotId, entry.weeksSurvived])).toEqual([
       ['Alice', '1', true, null, 1],
-      ['Bob', 'T2', false, 2, 1],
-      ['Dan', 'T2', false, 2, 1],
-      ['Cara', '4', false, 1, 0],
+      ['Bob', 'T2', false, week2, 1],
+      ['Dan', 'T2', false, week2, 1],
+      ['Cara', '4', false, week1, 0],
     ]);
     // Still in after each week: week 1's three survivors; in week 2 only Alice, her game still to play.
     expect(board.weeks.map((week) => [week.weekNumber, week.started, week.aliveCount])).toEqual([[1, true, 3], [2, true, 1], [3, false, 0]]);
@@ -986,11 +989,11 @@ describe('A survivor contest with two lives', () => {
     context.setNow(later(WEEK_2, 2));
     const board = await context.leaderboard();
 
-    expect(board.entries.map((entry) => [entry.entryName, entry.displayPosition, entry.alive, entry.eliminatedInWeek, entry.weeksSurvived, entry.livesLeft, entry.livesLost])).toEqual([
+    expect(board.entries.map((entry) => [entry.entryName, entry.displayPosition, entry.alive, entry.eliminatedInSlotId, entry.weeksSurvived, entry.livesLeft, entry.livesLost])).toEqual([
       ['Alice', '1', true, null, 1, 2, 0],
       ['Bob', 'T2', true, null, 1, 1, 1],
       ['Dan', 'T2', true, null, 1, 1, 1],
-      ['Cara', '4', false, 2, 0, 0, 2],
+      ['Cara', '4', false, context.slotOf(context.week2.id), 0, 0, 2],
     ]);
     // Week 1's lost life keeps Cara counted in after it; week 2 keeps everyone but Cara.
     expect(board.weeks.map((week) => [week.weekNumber, week.aliveCount])).toEqual([[1, 4], [2, 3], [3, 0]]);
@@ -1056,8 +1059,8 @@ describe('A survivor contest with two lives', () => {
     const view = await context.predictions.getGamePicks({ contestId: context.contest.id, entryId: 'entry-bob', contestSeasonSlotId: context.slotOf(context.week3.id), actorUserId: context.userOf('Bob') });
 
     expect(view.survivor?.usedTeams).toEqual([
-      { participantId: context.team.Chiefs, weekNumber: 1 },
-      { participantId: context.team.Jets, weekNumber: 2 },
+      { participantId: context.team.Chiefs, contestSeasonSlotId: context.slotOf(context.week1.id) },
+      { participantId: context.team.Jets, contestSeasonSlotId: context.slotOf(context.week2.id) },
     ]);
   });
 
@@ -1073,7 +1076,7 @@ describe('A survivor contest with two lives', () => {
     const pickOf = (game: SportEventRoundMatch, name: TeamName) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: context.sideOf(game, name), fedSeasonSeatId: null, confidence: null });
 
     const view = await context.predictions.getGamePicks(input);
-    expect(view.survivor?.eliminatedInWeek).toBeNull();
+    expect(view.survivor?.eliminatedInSlotId).toBeNull();
     await expectRefused(context.predictions.saveGamePicks({ ...input, picks: [pickOf(g6, 'Jets')] }), 'PREDICTION_TEAM_ALREADY_USED', 409);
     await context.predictions.saveGamePicks({ ...input, picks: [pickOf(g5, 'Bills')] });
     await context.predictions.submitGamePicks(input);

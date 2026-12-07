@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ContestDto, ContestExpansionResponse, ContestManagementDetailDto, SportEventDto } from '@/lib/api';
+import type { ContestDto, ContestExpansionResponse, ContestManagementDetailDto, ContestOfferingDto, SportEventDto } from '@/lib/api';
 import { SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
@@ -27,6 +27,7 @@ import {
   buildSelectionState,
   buildSportEvent,
   buildTier,
+  offeringFixture,
 } from './test/contest-admin-fixtures';
 import { eventRoundsResponse, TOURNAMENT_ROUND_SLOTS } from './test/round-slots';
 
@@ -43,7 +44,7 @@ const getSelectionStateMock = vi.fn();
 const listEventRoundsMock = vi.fn();
 const runContestDrawMock = vi.fn();
 const setContestCoverageMock = vi.fn();
-const listEventsMock = vi.fn();
+const listContestOfferingsMock = vi.fn();
 const getContestMock = vi.fn();
 const listLeagueSquadsMock = vi.fn();
 const openContestMock = vi.fn();
@@ -63,7 +64,7 @@ bindApiMocks({
   listEventRounds: listEventRoundsMock,
   runContestDraw: runContestDrawMock,
   setContestCoverage: setContestCoverageMock,
-  listEvents: listEventsMock,
+  listContestOfferings: listContestOfferingsMock,
   getContest: getContestMock,
   listLeagueSquads: listLeagueSquadsMock,
   openContest: openContestMock,
@@ -141,7 +142,7 @@ function primeMocks({
 afterEach(() => {
   for (const mock of [
     deleteContestMock, expandContestMock, getContestExpansionMock, grantContestExpansionMock, getContestConfigurationMock, getCurrentUserMock, getEventMock, getLeagueByCodeMock,
-    getSelectionStateMock, listEventRoundsMock, runContestDrawMock, setContestCoverageMock, listEventsMock,
+    getSelectionStateMock, listEventRoundsMock, runContestDrawMock, setContestCoverageMock, listContestOfferingsMock,
     getContestMock, listLeagueSquadsMock, openContestMock, previewRosterPicksMock, refreshTokenMock,
     updateContestConfigurationMock,
   ]) {
@@ -652,6 +653,18 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
   });
 });
 
+/**
+ * An offering of the contest's template (template-1) in its Season (season-2099), as the league's
+ * offerings answer it: by default the PGA Championship, a start the contest could move to.
+ */
+function templateOffering(overrides: Partial<ContestOfferingDto> = {}): ContestOfferingDto {
+  const offering = offeringFixture(
+    { id: 'event-2', name: 'PGA Championship', weekName: null, startDate: '2099-05-14T12:00:00.000Z' },
+    { id: 'template-1', contestType: ContestType.TIERED, sportLeagueId: 'sport-league-1', scoring: buildManagedContest().scoring },
+  );
+  return { ...offering, sportLeagueSeasonId: 'season-2099', ...overrides };
+}
+
 describe('Commissioner tools › Contests › one contest › what it covers', () => {
   it.each([
     ['tiered', ContestType.TIERED, buildManagedContest()],
@@ -675,11 +688,12 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
     expect(within(row).getByTestId('manage-contest-change-event')).toHaveTextContent('Change');
   });
 
-  it('marks a set-up squares contest\'s event Fixed, with no Change, since its event came with its game', async () => {
+  it('marks a set-up squares contest\'s event Fixed, with no Change, since the API says its event came with its game', async () => {
     primeMocks({
       contest: buildContest({ contestFormat: 'SQUARES', contestType: ContestType.SQUARES }),
       managedContest: buildManagedContest({
         configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 1, contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
+        canChangeCoverage: false,
       }),
     });
 
@@ -690,14 +704,34 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
     expect(screen.queryByTestId('manage-contest-change-event')).not.toBeInTheDocument();
   });
 
-  it('moves a set-up contest to another ready event of its Season, listing only the other events a contest can be built on', async () => {
+  it('marks a set-up contest\'s event Fixed, with no Change, whenever the API says its coverage cannot change', async () => {
+    primeMocks({ managedContest: buildManagedContest({ canChangeCoverage: false }) });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    const row = await screen.findByTestId('manage-contest-event-row');
+    expect(row).toHaveTextContent('Fixed');
+    expect(screen.queryByTestId('manage-contest-change-event')).not.toBeInTheDocument();
+  });
+
+  it('moves a set-up contest to another start its contest type offers in its Season, another week of the same event included, sending the chosen slot', async () => {
     primeMocks();
-    listEventsMock.mockResolvedValue(apiSuccess({ events: [
-      buildSportEvent(),
-      buildSportEvent({ id: 'event-3', name: 'The Open', startDate: '2099-07-16T12:00:00.000Z' }),
-      buildSportEvent({ id: 'event-2', name: 'PGA Championship', startDate: '2099-05-14T12:00:00.000Z' }),
-      buildSportEvent({ id: 'event-4', name: 'US Open', contestEligible: false }),
-    ] }));
+    listContestOfferingsMock.mockResolvedValue(apiSuccess({
+      offerings: [
+        // The contest's own start (its covered slot), which it already has.
+        templateOffering({ sportEventId: 'event-1', startingSlotId: 'slot-event-1', label: 'The Masters', startsAt: '2099-04-09T12:00:00.000Z' }),
+        // A later start on the same event: a season played as one event offers each of its weeks.
+        templateOffering({ sportEventId: 'event-1', startingSlotId: 'slot-week-2', label: 'Week 2', startsAt: '2099-04-16T12:00:00.000Z' }),
+        templateOffering(),
+        // A start whose date is not set yet reads by its name alone.
+        templateOffering({ startingSlotId: 'slot-week-9', label: 'Week 9', startsAt: null }),
+        // Another contest type's offering, one not open yet, and one of another Season are never offered.
+        templateOffering({ templateId: 'template-2', startingSlotId: 'slot-other-template', label: 'Other type' }),
+        templateOffering({ startingSlotId: 'slot-not-yet', label: 'Not yet', opening: 'NOT_YET', openingReason: 'EVENT_NOT_RELEASED' }),
+        templateOffering({ sportLeagueSeasonId: 'season-2100', startingSlotId: 'slot-next-season', label: 'Next season' }),
+      ],
+      events: [],
+    }));
     setContestCoverageMock.mockResolvedValue(apiSuccess({ contest: buildManagedContest() }));
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
@@ -705,35 +739,35 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
 
     const dialog = await screen.findByTestId('contest-change-event-dialog');
     const select = await within(dialog).findByTestId('contest-change-event-select');
-    // Every event of the Season in start order; only one a contest can be built on now, other than its own, can be chosen.
+    // The contest type's open starts in its Season, in the API's order; its own start can't be chosen.
     expect(within(select).getAllByRole('option').map((option) => [option.textContent, (option as HTMLOptionElement).disabled])).toEqual([
       ['Choose an event', false],
       [expect.stringMatching(/^The Masters · /), true],
-      [expect.stringMatching(/^US Open · /), true],
+      [expect.stringMatching(/^Week 2 · /), false],
       [expect.stringMatching(/^PGA Championship · /), false],
-      [expect.stringMatching(/^The Open · /), false],
+      ['Week 9', false],
     ]);
-    fireEvent.change(select, { target: { value: 'event-2' } });
+    fireEvent.change(select, { target: { value: 'slot-week-2' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Change event' }));
 
     await waitFor(() => expect(setContestCoverageMock).toHaveBeenCalledTimes(1));
     expect(setContestCoverageMock.mock.calls[0]?.[0]).toMatchObject({
       path: { id: 'league-1', contestId: 'contest-1' },
-      body: { sportEventIds: ['event-2'] },
+      body: { sportEventIds: ['event-1'], startingSlotId: 'slot-week-2' },
     });
     await waitFor(() => expect(screen.queryByTestId('contest-change-event-dialog')).not.toBeInTheDocument());
   });
 
   it('keeps the dialog open with the reason when the server refuses the change because the contest has opened', async () => {
     primeMocks();
-    listEventsMock.mockResolvedValue(apiSuccess({ events: [buildSportEvent({ id: 'event-2', name: 'PGA Championship' })] }));
+    listContestOfferingsMock.mockResolvedValue(apiSuccess({ offerings: [templateOffering()], events: [] }));
     setContestCoverageMock.mockResolvedValue({ error: { error: { code: 'CONTEST_EVENTS_LOCKED', message: 'server sentence' } } });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
     fireEvent.click(await screen.findByTestId('manage-contest-change-event'));
     const dialog = await screen.findByTestId('contest-change-event-dialog');
     const select = await within(dialog).findByTestId('contest-change-event-select');
-    fireEvent.change(select, { target: { value: 'event-2' } });
+    fireEvent.change(select, { target: { value: templateOffering().startingSlotId } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Change event' }));
 
     expect(await within(dialog).findByText('This contest is open now, so its event can no longer change.')).toBeInTheDocument();
@@ -741,7 +775,7 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
 
   it('keeps Change event unavailable until an event is chosen, and closes the dialog unchanged on Cancel', async () => {
     primeMocks();
-    listEventsMock.mockResolvedValue(apiSuccess({ events: [buildSportEvent({ id: 'event-2', name: 'PGA Championship' })] }));
+    listContestOfferingsMock.mockResolvedValue(apiSuccess({ offerings: [templateOffering()], events: [] }));
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
     fireEvent.click(await screen.findByTestId('manage-contest-change-event'));
@@ -755,9 +789,9 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
     expect(setContestCoverageMock).not.toHaveBeenCalled();
   });
 
-  it('says the Season\'s events could not load, offering no event to choose, when the event list fails', async () => {
+  it('says the starts could not load, offering none to choose, when the league\'s offerings fail to load', async () => {
     primeMocks();
-    listEventsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'boom' } } });
+    listContestOfferingsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'boom' } } });
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
     fireEvent.click(await screen.findByTestId('manage-contest-change-event'));
@@ -769,13 +803,13 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
 
   it('shows the try-again message and keeps the dialog open when the change fails without an answer from the server', async () => {
     primeMocks();
-    listEventsMock.mockResolvedValue(apiSuccess({ events: [buildSportEvent({ id: 'event-2', name: 'PGA Championship' })] }));
+    listContestOfferingsMock.mockResolvedValue(apiSuccess({ offerings: [templateOffering()], events: [] }));
     setContestCoverageMock.mockRejectedValue(new TypeError('Failed to fetch'));
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1');
     fireEvent.click(await screen.findByTestId('manage-contest-change-event'));
     const dialog = await screen.findByTestId('contest-change-event-dialog');
-    fireEvent.change(await within(dialog).findByTestId('contest-change-event-select'), { target: { value: 'event-2' } });
+    fireEvent.change(await within(dialog).findByTestId('contest-change-event-select'), { target: { value: templateOffering().startingSlotId } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Change event' }));
 
     expect(await within(dialog).findByText('We could not change the event. Please try again.')).toBeInTheDocument();

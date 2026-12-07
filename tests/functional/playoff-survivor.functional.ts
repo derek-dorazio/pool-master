@@ -26,6 +26,7 @@ import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { enterSeedRound, EVERY_GAME_PLAYED, oneEventOf, placeSeedRound, playedSeedEvent } from '../support/sport-test-seed';
 import { withHomeAwayRead } from '../support/match-requests';
 import { deleteRunParticipants } from './season-seats';
+import { weekPlaceOf } from './survivor-week-place';
 
 // Playoff survivor end to end over HTTP (#785), on the 2026 NFL playoffs as played: four rounds,
 // the 1 seeds on a bye, the Divisional round and the conference championships placed by reseeding.
@@ -162,7 +163,8 @@ describe('SDK Functional: a playoff survivor pool on the NFL playoffs (#785)', (
         // A week per covered slot, each a round: in play order, the contest's covered slots' (#2016).
         weeks: leaderboard.weeks.map((week) => [week.weekNumber, coveredSlotIds.indexOf(week.contestSeasonSlotId) + 1]),
         entries: Object.fromEntries(leaderboard.entries.map((entry) => [entry.entryId, [
-          entry.displayPosition, entry.alive, entry.eliminatedInWeek, entry.weeksSurvived, entry.weeks.map((week) => week.outcome),
+          // The week that put it out, by its place among the board's weeks (#2634: keyed by slot).
+          entry.displayPosition, entry.alive, weekPlaceOf(leaderboard, entry.eliminatedInSlotId), entry.weeksSurvived, entry.weeks.map((week) => week.outcome),
         ]])),
       };
     };

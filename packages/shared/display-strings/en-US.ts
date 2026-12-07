@@ -1210,8 +1210,8 @@ export const enUS = {
     CONTEST_SQUARES_GAME_INVALID: 'That game cannot be used for squares.',
     CONTEST_SQUARES_GAME_REQUIRED: 'Choose the game for squares.',
     CONTEST_SQUARES_GAME_STARTED: 'That game has already kicked off, so squares can no longer be played on it.',
-    CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD: 'Each team has one entry in a squares contest.',
     CONTEST_SQUARES_SINGLE_EVENT: 'A squares contest covers exactly one event.',
+    CONTEST_ENTRY_LIMIT_FIXED: 'This kind of contest has a set number of entries per team.',
     CONTEST_TIER_FIELD_OUT_OF_RANGE: 'A tier setting is out of range for this event.',
     CUP_CROWNED: 'This cup has been crowned, so it can no longer change.',
     CUP_CUSTOM_POINTS_INVALID: 'The custom points are not valid.',
@@ -1666,6 +1666,7 @@ export const enUS = {
     // A week event's name (#2314): its league's name and its week number, never stored on the event.
     eventWeekName: '{{league}} Week {{n}}',
     weekRange: 'Weeks {{first}}–{{last}}',
+    weekNameRange: '{{first}} – {{last}}',
     // A contest offering (#2020): what its covered slots are called, and the contest name it suggests.
     slotRange: '{{first}} to {{last}}',
     testSlotLabel: '{{name}} ({{label}})',
@@ -2634,6 +2635,9 @@ export const enUS = {
       profileUsername: 'Username',
     },
     leagues: {
+      nameRequired: 'League name is required',
+      nameTooLong: 'League name must be {{max}} characters or fewer',
+      descriptionTooLong: 'Description must be {{max}} characters or fewer',
       commissionerToolsCommissionerTools: 'Commissioner tools',
       createLeagueBigDawgs: 'Big Dawgs',
       createLeagueLeagueName: 'League name',
@@ -3095,6 +3099,8 @@ export const enUS = {
       rowActionsCancelThisInvite: 'Cancel this invite?',
       waitingInvitesExpired: 'Expired',
       waitingInvitesPending: 'Pending',
+      // A join link waits on no one's answer: it stays usable until cancelled.
+      waitingInvitesLinkActive: 'Active',
       waitingInvitesNoExpiredInvites: 'No expired invites.',
       waitingInvitesNoPendingInvites: 'No pending invites.',
       waitingInvitesNoInvitesAre: 'No invites are waiting on an answer.',
@@ -3560,7 +3566,8 @@ export const enUS = {
       rulesSurvivorReuse: 'Teams can be picked again once every team is used',
       rulesSquaresEmptyBoxes: 'Boxes nobody claims stay empty, and a quarter won by an empty box has no winner.',
       rulesBoxesPerEntry: 'Boxes per entry',
-      rulesSquaresOneEntry: 'One entry per member, which holds their boxes.',
+      rulesFixedEntries_one: 'One entry per member, which holds all their picks.',
+      rulesFixedEntries_other: '{{count}} entries per member.',
       rulesEntriesPerMember: 'Entries per member',
       rulesNoLimit: 'No limit',
       // Commissioner tools: one contest.
@@ -3745,7 +3752,6 @@ export const enUS = {
       pickEmLoadFailed: "We couldn't load these picks.",
       pickEmPeriodRound: 'round',
       pickEmPeriodWeek: 'week',
-      pickEmWeekNumber: 'week {{n}}',
       pickEmTheSlot: 'the {{slot}}',
       pickEmTapEachGame: 'Tap the team you think wins each game',
       entrySaveFailed: 'We could not save that pick. Please try again.',
@@ -3851,8 +3857,8 @@ export const enUS = {
       changeEventDescription: 'This contest covers {{event}} now. You can change it until you open the contest to the league.',
       changeEventFailed: 'We could not change the event. Please try again.',
       changeEventChanging: 'Changing...',
-      changeEventLoading: "Loading this season's events",
-      changeEventHelp: 'Only an event that is released, has its field loaded and has not started can take a contest.',
+      changeEventLoading: "Loading this season's events and weeks",
+      changeEventHelp: 'This contest type can start at any of these. Only an event that is released, has its field loaded and has not started can take a contest.',
       changeEventLabel: 'Event',
       changeEventChoose: 'Choose an event',
       // Create contest: the format step.
@@ -4241,6 +4247,8 @@ export const enUS = {
       h2hTimeToBeSet: 'time to be set',
       compositeGames: 'Games',
       strokeThru: 'Thr',
+      // #2699: what a struck-through pick on a best-N leaderboard means.
+      leaderboardDroppedNote: "A struck-through pick doesn't count toward its entry's total.",
       strokeUnplayedNote: 'Rounds in italics were not played (missed cut, withdrawal, or no score) and count as {{score}} against par.',
       strokeUnplayedRound: '{{round}} not played, counts as {{score}} against par',
       finishColumn: 'Finish',

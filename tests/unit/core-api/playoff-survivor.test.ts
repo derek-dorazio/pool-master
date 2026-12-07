@@ -283,7 +283,7 @@ describe('PredictionService — a playoff survivor pool, each round a week', () 
     await context.playRound1();
     await expectRefused(context.save('Cara', 5, 'T1'), 'PREDICTION_ENTRY_ELIMINATED', 409);
     const view = await context.predictions.getGamePicks(context.input('Cara', 2));
-    expect(view.survivor?.eliminatedInWeek).toBe(1);
+    expect(view.survivor?.eliminatedInSlotId).toBe(context.roundSlot(1));
   });
 });
 
@@ -295,8 +295,8 @@ describe('Playoff survivor rounds whose games have no time yet', () => {
     const view = await context.save('Alice', 5, 'T1');
     expect(view.games.filter((game) => game.match.roundNumber === 2).map((game) => game.locked)).toEqual([false, false]);
     expect(context.storedPicks('Alice')).toEqual(['game-2', 'game-5']);
-    const rows = Object.fromEntries((await context.leaderboard()).entries.map((entry) => [entry.entryName, [entry.alive, entry.eliminatedInWeek]]));
-    expect(rows).toEqual({ Alice: [true, null], Bob: [true, null], Dan: [true, null], Cara: [false, 1] });
+    const rows = Object.fromEntries((await context.leaderboard()).entries.map((entry) => [entry.entryName, [entry.alive, entry.eliminatedInSlotId]]));
+    expect(rows).toEqual({ Alice: [true, null], Bob: [true, null], Dan: [true, null], Cara: [false, context.roundSlot(1)] });
   });
 });
 
@@ -314,12 +314,12 @@ describe('Playoff survivor leaderboard and settlement', () => {
     expect(board.weeks.filter((week) => week.name === 'Playoffs')).toEqual([]);
     expect(board.weeks.map((week) => week.aliveCount)).toEqual([3, 2, 1]);
     const rows = Object.fromEntries(board.entries.map((entry) => [entry.entryName, entry]));
-    expect(Object.fromEntries(Object.entries(rows).map(([name, entry]) => [name, [entry.alive, entry.eliminatedInWeek, entry.weeksSurvived, entry.displayPosition]])))
+    expect(Object.fromEntries(Object.entries(rows).map(([name, entry]) => [name, [entry.alive, entry.eliminatedInSlotId, entry.weeksSurvived, entry.displayPosition]])))
       .toEqual({
         Alice: [true, null, 3, '1'],
-        Bob: [false, 3, 2, '2'],
-        Dan: [false, 2, 1, '3'],
-        Cara: [false, 1, 0, '4'],
+        Bob: [false, context.roundSlot(3), 2, '2'],
+        Dan: [false, context.roundSlot(2), 1, '3'],
+        Cara: [false, context.roundSlot(1), 0, '4'],
       });
     const [round1, round2, final] = board.weeks.map((week) => week.contestSeasonSlotId);
     expect(expectDefined(rows['Bob']).weeks.map((week) => [week.contestSeasonSlotId, week.outcome])).toEqual([

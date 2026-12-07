@@ -1,8 +1,12 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-/** How far a root admin can move a Premium preview's end, in months from today (#986). */
-export const PREVIEW_EXTEND_MONTHS = [1, 3, 6, 12] as const;
+import { ExtendPlanRenewalRequestSchema } from '@poolmaster/shared/dto';
+import { requestWholeNumbers } from '@/features/shared/ui/request-bounds';
 
-export type PreviewExtendMonths = (typeof PREVIEW_EXTEND_MONTHS)[number];
+/**
+ * How far a root admin can move a Premium preview's end, in months from today (#986): every month
+ * the API takes (#2629), read from its request schema rather than a list of the form's own.
+ */
+export const PREVIEW_EXTEND_MONTHS: readonly number[] = requestWholeNumbers(ExtendPlanRenewalRequestSchema.shape.months);
 
 /** One choice as a picker shows it: "1 month from today", "6 months from today". */
 export function previewExtendMonthsLabel(months: number): string {
