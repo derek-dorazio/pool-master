@@ -1,9 +1,9 @@
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect, jest } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { HomeAway, MatchSide, ProviderSyncFindingKind, ProviderSyncFindingStatus, Sport, SportEventStatus, sideNumberOfMatchSide, type ProviderPlace } from '@poolmaster/shared/domain';
+import { HomeAway, MatchSide, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport, SportEventStatus, sideNumberOfMatchSide, type ProviderPlace } from '@poolmaster/shared/domain';
 import { PrismaSportEventParticipantRepository, PrismaSportEventRepository, PrismaSportEventRoundRepository } from '../../../packages/core-api/src/adapters';
-import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { ProviderLeagueRefusedError, type ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import type { BracketMatchInput } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, getProviderRegistry, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices } from '../helpers';
@@ -102,9 +102,10 @@ async function sidesOf(sportEventId: string) {
  * A synced draft playoff of two semifinals and a final whose semifinal has four Season seats of one
  * league-wide group, 1 v 2 and 3 v 4, the better seed on side 1, and its field of four teams. The
  * seats `seated` names hold their seed's team, as a root admin set them, and that team's field row
- * carries its seat's seed. The Season has the provider's id `2026`.
+ * carries its seat's seed. The Season has the provider's id `2026`. `withThirdPlace` adds a
+ * third-place round after the final.
  */
-async function seatedPlayoff(seated: ReadonlySet<number> = new Set([1, 2, 3, 4]), seatCount = 4) {
+async function seatedPlayoff(seated: ReadonlySet<number> = new Set([1, 2, 3, 4]), seatCount = 4, withThirdPlace = false) {
     const prisma = getPrisma();
     const sport = await prisma.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
     const sportLeague = await prisma.sportLeague.create({
@@ -125,7 +126,7 @@ async function seatedPlayoff(seated: ReadonlySet<number> = new Set([1, 2, 3, 4])
       status: SportEventStatus.DRAFT,
       autoLifecycleEnabled: true,
     });
-    const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL', isNeutralSite: true }], { isTestData: false });
+    const eventSlotIds = await eventRoundSlots(prisma, event.id, [{ slotKind: 'SEMIFINAL' }, { slotKind: 'FINAL', isNeutralSite: true }, ...(withThirdPlace ? [{ slotKind: 'THIRD_PLACE' as const, isNeutralSite: true }] : [])], { isTestData: false });
     const eventSlots = await prisma.sportEventSlot.findMany({
       where: { id: { in: eventSlotIds } },
       select: { id: true, seasonSlot: { select: { id: true, sportLeagueCompetitionSlotId: true, sportLeagueSeasonCompetitionId: true, isTestData: true, definition: { select: { slotKind: true, sportLeagueCompetitionId: true } } } } },
@@ -649,6 +650,50 @@ describe('Provider game slate (#1728)', () => {
     expect(new Map(fieldSeeds.map((each) => [each.id, each.seedNumber ?? null]))).toEqual(new Map([1, 2, 3, 4].map((seed) => [row.get(seed), seed])));
   });
 
+  it('raises one BRACKET_SEATS_UNREADABLE error and loads no bracket while a semifinal side has no seat, and resolves it on the sync after the seat is back (#2686)', async () => {
+    const prisma = getPrisma();
+    const { event, externalId, semifinal, team } = await seatedPlayoff();
+    const games: ProviderScheduledGame[] = [[2, 1], [4, 3]].map(([home, away], index) => ({
+      games: [{ providerGameId: `s${String(index)}`, gameNumber: 1 }], homeTeamExternalId: team(home), awayTeamExternalId: team(away), scheduledAt: KICKOFF,
+    }));
+    const { providerGames } = integrationSportEventServices();
+    const findings = () => prisma.providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: { in: [ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE, ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH] } }, select: { kind: true, status: true, severity: true, providerId: true } });
+    // Seed 4's seat goes, so match 2's side 2 is neither seeded nor fed by an earlier round.
+    const fourth = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id, seed: 4 } });
+    await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.deleteMany({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id, seed: 4 } });
+
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
+    expect(await findings()).toEqual([{ kind: ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE, status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.ERROR, providerId: null }]);
+    expect(await prisma.sportEventRoundMatch.count({ where: { sportEventId: event.id } })).toBe(0);
+
+    await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.create({ data: fourth });
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games }))
+      .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 3 });
+    expect((await findings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+  });
+
+  it('raises a THIRD_PLACE_SOURCE_MISMATCH error, not an unreadable-seats one, when a third-place round follows four semifinal matches, and resolves it once the semifinals are two (#2686)', async () => {
+    const prisma = getPrisma();
+    const { event, externalId, semifinal, team, participantOf } = await seatedPlayoff(new Set([1, 2, 3, 4, 5, 6, 7, 8]), 8, true);
+    const games: ProviderScheduledGame[] = [[2, 1], [4, 3]].map(([home, away], index) => ({
+      games: [{ providerGameId: `s${String(index)}`, gameNumber: 1 }], homeTeamExternalId: team(home), awayTeamExternalId: team(away), scheduledAt: KICKOFF,
+    }));
+    const { providerGames } = integrationSportEventServices();
+    const findings = () => prisma.providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: { in: [ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE, ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH] } }, select: { kind: true, status: true, severity: true } });
+
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games });
+    expect(await findings()).toEqual([{ kind: ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH, status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.ERROR }]);
+
+    // Semifinals 3 and 4 lose their seats: the semifinals are 1 and 2, whose losers the third-place match takes.
+    const dropped = [5, 6, 7, 8];
+    await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.deleteMany({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id, seed: { in: dropped } } });
+    await prisma.sportEventParticipant.deleteMany({ where: { sportEventId: event.id, participantId: { in: dropped.map((seed) => participantOf.get(seed) ?? '') } } });
+    await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games }))
+      .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 4 });
+    expect(await findings()).toEqual([{ kind: ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH, status: ProviderSyncFindingStatus.RESOLVED, severity: ProviderSyncFindingSeverity.ERROR }]);
+  });
+
   it('keeps a released event\'s stored bracket when its Season seats are emptied, as seats a migration adds after release are: a released sync reads no seats and replaces no match side', async () => {
     const prisma = getPrisma();
     const { event, externalId, semifinal, team } = await seatedPlayoff();
@@ -724,6 +769,31 @@ describe('Provider game slate (#1728)', () => {
       expect(response.statusCode).toBe(409);
       expect(response.json()).toMatchObject({ error: { code: 'SPORT_EVENT_BRACKET_LOCKED' } });
       expect(getPlayoffSeeds).not.toHaveBeenCalled();
+    });
+
+    it('refuses a load with 422 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the slot\'s Season, reading no provider (#2686)', async () => {
+      const { event, semifinal } = await seatedPlayoff(new Set());
+      await getPrisma().sportLeagueSeasonProviderMapping.deleteMany({ where: { sportLeagueId: event.sportLeagueId } });
+      getPlayoffSeeds.mockClear();
+
+      const response = await load(semifinal.id, await createTestUser({ isRootAdmin: true }));
+
+      expect(response.statusCode).toBe(422);
+      expect(response.json()).toMatchObject({ error: { code: 'SPORT_LEAGUE_SEASON_NOT_MAPPED' } });
+      expect(getPlayoffSeeds).not.toHaveBeenCalled();
+    });
+
+    it('answers 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the league\'s seeds, and seats no team (#2686)', async () => {
+      const { semifinal } = await seatedPlayoff(new Set());
+      getPlayoffSeeds.mockClear();
+      getPlayoffSeeds.mockImplementationOnce(() => Promise.reject(new ProviderLeagueRefusedError('BALLDONTLIE', 'nfl', 401)));
+
+      const response = await load(semifinal.id, await createTestUser({ isRootAdmin: true }));
+
+      expect(response.statusCode).toBe(422);
+      expect(response.json()).toMatchObject({ error: { code: 'PROVIDER_LEAGUE_REFUSED' } });
+      expect(getPlayoffSeeds).toHaveBeenCalledTimes(1);
+      expect(await getPrisma().sportLeagueSeasonCompetitionSlotBracketSeat.count({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id, seasonTeamId: { not: null } } })).toBe(0);
     });
 
     it('loads the seeds with every read a fixed number of statements, one seat write for each team it seats, and no field write', async () => {

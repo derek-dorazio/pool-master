@@ -371,7 +371,12 @@ export function integrationSyncFindings(
 export function integrationEventSyncJobs(
   registry: ProviderRegistry,
   callbacks: IngestionCallbacks,
-  options: { prisma?: PrismaClient; schedule?: { getConfig(): Promise<IngestionScheduleConfig> } } = {},
+  options: {
+    prisma?: PrismaClient;
+    schedule?: { getConfig(): Promise<IngestionScheduleConfig> };
+    /** The sync findings each run's outcome checks, as index.ts gives the ledger; none by default. */
+    findings?: Pick<ProviderSyncFindingService, 'checkEvent' | 'checkRunOutcome'>;
+  } = {},
 ): EventSyncJobs {
   const prisma = options.prisma ?? getAppPrisma();
   const syncRuns = new PrismaProviderSyncRunRepository(prisma);
@@ -379,7 +384,7 @@ export function integrationEventSyncJobs(
     sportEvents: new PrismaSportEventRepository(prisma),
     feeds: new EventFeedSync(registry, callbacks),
     syncRuns,
-    syncRunLedger: new ProviderSyncRunLedger(syncRuns),
+    syncRunLedger: new ProviderSyncRunLedger(syncRuns, undefined, options.findings),
     registry,
     schedule: options.schedule ?? { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults(process.env)) },
   });

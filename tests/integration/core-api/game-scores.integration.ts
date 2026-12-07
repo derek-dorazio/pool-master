@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, PeriodKind, PeriodUnit, ProviderGameState, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -647,6 +647,37 @@ describe('game scores from a provider', () => {
 
     await scoresJob(async () => ({ category: 'GAME', externalEventId: externalId, games: [{ ...scheduledGame, state: ProviderGameState.POSTPONED }] }));
     expect((await statuses())[0]).toBe(MatchStatus.POSTPONED);
+  });
+
+  it('leaves an open NO_PROVIDER_LIVE_SCORES warning open after a scores run that brings no updates, and resolves it on the run that brings one (#2686)', async () => {
+    const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Quiet League ${randomUUID().slice(0, 8)}`);
+    const prisma = getPrisma();
+    const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
+    await prisma.sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+    const providerRow = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
+    const findings = integrationSyncFindings(getAppPrisma(), { all: () => [{ ...providerRow, leagues: [] }] });
+    // The sync tick raised it: the event has been in play with no word from the provider for its quiet wait.
+    await findings.raiseOfSource(PROVIDER, [{
+      kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: event.id, providerValue: null, providerValueName: null,
+    }]);
+    const scoresJob = async (games: GameScoreUpdate[]) => {
+      const provider = fakeSportDataProvider({ providerId: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
+      const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
+        onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
+        onLiveScores: (result, scope) => publishResult(result, scope),
+      }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings });
+      const job = await prisma.backgroundJob.create({
+        data: { type: BackgroundJobType.SYNC_EVENT_SCORES, trigger: JobTrigger.SYSTEM, payload: { sportEventId: event.id }, sportEventId: event.id },
+      });
+      return eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+    };
+    const quiet = () => prisma.providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, sportEventId: event.id }, select: { status: true } });
+
+    await scoresJob([]);
+    expect(await quiet()).toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
+
+    await scoresJob([{ providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), homeScore: 12, awayScore: 9, state: ProviderGameState.IN_PROGRESS }]);
+    expect(await quiet()).toEqual([{ status: ProviderSyncFindingStatus.RESOLVED }]);
   });
 
   it('writes a scores job\'s games into the event the job is about, never another event of a competition the same provider event reaches (#2154)', async () => {
