@@ -386,16 +386,25 @@ export function toSportEventRoundMatch(
   };
 }
 
-/** The league mappings a game id is looked up in (#2678): the provider's, narrowed to `scope`. */
+/**
+ * The league mappings a game id is read at (#2678), narrowed to `scope`: each league's selected
+ * mapping of the provider, the one its syncs and webhooks write. A league can map two provider
+ * leagues of one provider (a same-provider switch copies its ids), so its other mapping's stale
+ * ids are never read. A league that selects no mapping (one not synced yet) has at most one
+ * mapping of a provider, which stands in.
+ */
 function leagueMappingsOf(providerCode: ProviderCode, scope?: GameIdScope): Prisma.SportLeagueProviderMappingWhereInput {
-  const provider = { provider: { code: providerCode } };
-  if (scope === undefined) return { providerLeague: provider };
+  const selected = {
+    providerLeague: { provider: { code: providerCode } },
+    OR: [{ selectedBy: { isNot: null } }, { sportLeague: { selectedProviderMappingId: null } }],
+  } satisfies Prisma.SportLeagueProviderMappingWhereInput;
+  if (scope === undefined) return selected;
   return 'sportEventId' in scope
-    ? { providerLeague: provider, sportLeague: { sportEvents: { some: { id: scope.sportEventId } } } }
-    : { providerLeague: { ...provider, code: scope.providerLeagueCode } };
+    ? { ...selected, sportLeague: { sportEvents: { some: { id: scope.sportEventId } } } }
+    : { ...selected, providerLeague: { provider: { code: providerCode }, code: scope.providerLeagueCode } };
 }
 
-/** What a Game is read with: its id at the provider, by its own league's mapping of the provider. */
+/** What a Game is read with: its id at its own league's selected mapping of the provider. */
 function gameInclude(providerCode: ProviderCode) {
   return {
     ...GAME_SIDE_RESULTS_INCLUDE,
@@ -404,23 +413,23 @@ function gameInclude(providerCode: ProviderCode) {
 }
 
 function toProviderMappedGame({ providerMappings, ...game }: Prisma.SportEventRoundMatchGameGetPayload<{ include: ReturnType<typeof gameInclude> }>): ProviderMappedGame {
-  // A Game's ids are its own league's (#2678): one per league mapping, and a league maps a provider once.
+  // Read at its league's one selected mapping (#2678), where a Game has at most one id.
   return { game: toGame(game), externalId: providerMappings[0]?.externalId ?? null };
 }
 
 /**
- * The event's league's mapping of the provider (#2678), the league's selected one first: where a
- * sync's game ids are written. Throws where the league maps no league of the provider.
+ * The event's league's mapping a sync's game ids are written at (#2678), by the rule they are read
+ * by (`leagueMappingsOf`): its selected mapping, or its one mapping of the provider while it
+ * selects none. Throws where that is not a mapping of the provider, or is not one.
  */
 async function eventLeagueMappingOf(tx: Prisma.TransactionClient, sportEventId: string, providerCode: ProviderCode): Promise<{ sportLeagueId: string; sportLeagueProviderMappingId: string }> {
-  const { sportLeague } = await tx.sportEvent.findUniqueOrThrow({
-    where: { id: sportEventId },
-    select: { sportLeague: { select: { id: true, selectedProviderMappingId: true, sportLeagueProviderMappings: { where: leagueMappingsOf(providerCode), select: { id: true }, orderBy: { id: 'asc' } } } } },
-  });
-  const mappings = sportLeague.sportLeagueProviderMappings;
-  const mapping = mappings.find((each) => each.id === sportLeague.selectedProviderMappingId) ?? mappings.at(0);
-  if (mapping === undefined) throw new Error(`Sport league ${sportLeague.id} maps no league of provider ${providerCode}: its event ${sportEventId}'s game ids have nowhere to go`);
-  return { sportLeagueId: sportLeague.id, sportLeagueProviderMappingId: mapping.id };
+  const { sportLeagueId } = await tx.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } });
+  const mappings = await tx.sportLeagueProviderMapping.findMany({ where: { sportLeagueId, ...leagueMappingsOf(providerCode) }, select: { id: true } });
+  const mapping = mappings.length === 1 ? mappings.at(0) : undefined;
+  if (mapping === undefined) {
+    throw new Error(`Sport league ${sportLeagueId} has ${String(mappings.length)} mappings of provider ${providerCode} to write its event ${sportEventId}'s game ids at, not one`);
+  }
+  return { sportLeagueId, sportLeagueProviderMappingId: mapping.id };
 }
 
 export class PrismaSportEventRoundMatchGameRepository implements SportEventRoundMatchGameRepository {
@@ -450,7 +459,9 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
       where: { sportEventRoundMatchGameId: gameId },
       select: { externalId: true, sportLeagueProviderMapping: { select: { providerLeague: { select: { providerId: true } } } } },
     });
-    return rows.map((row) => ({ providerId: row.sportLeagueProviderMapping.providerLeague.providerId, externalId: row.externalId }));
+    // Two mappings of one provider can hold the same id (a same-provider switch copies them): one each.
+    const ids = rows.map((row) => ({ providerId: row.sportLeagueProviderMapping.providerLeague.providerId, externalId: row.externalId }));
+    return ids.filter((id, index) => ids.findIndex((each) => each.providerId === id.providerId && each.externalId === id.externalId) === index);
   }
 
   async applySync({ sportEventId, providerCode, created, mapped, moved, scores, periods }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {

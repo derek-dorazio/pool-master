@@ -4987,10 +4987,13 @@ model SportEventRoundMatchGameProviderMapping {
   /// Moves to the new Game when the provider moves the game.
   /// Source: FK (SportEventRoundMatchGame). Write: UPDATED.
   sportEventRoundMatchGameId   String   @map("sport_event_round_match_game_id") @db.Uuid
-  /// The Game's sport league: its event's.
+  /// The Game's sport league: its event's. Held only for the composite FK to the league's own
+  /// mapping (sportLeagueId, id), so an id is never written at another league's mapping.
   /// Source: FK (SportLeague). Write: ONCE.
   sportLeagueId                String   @map("sport_league_id") @db.Uuid
-  /// The league's provider mapping whose feed sent the id (#2678).
+  /// The league's provider mapping whose feed sent the id (#2678): its selected one when the sync
+  /// wrote it, or the switched-to one a same-provider re-map copied it to. Read only at the
+  /// league's selected mapping (or its one mapping of the provider while it selects none).
   /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
   sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
   /// The provider's own id for the game, as it sends it.

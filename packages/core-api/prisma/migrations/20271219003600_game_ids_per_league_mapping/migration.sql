@@ -15,8 +15,11 @@ ALTER TABLE "sport_event_round_match_game_provider_mappings"
 ADD COLUMN     "sport_league_id" UUID,
 ADD COLUMN     "sport_league_provider_mapping_id" UUID;
 
--- Backfill: each Game's league is its event's; its mapping is that league's mapping of the
--- row's provider, the league's selected one first where it has two of one provider.
+-- Backfill: each Game's league is its event's; its mapping is the one the code reads and writes
+-- ids at: the league's selected mapping where it is of the row's provider, else the league's
+-- mapping of that provider (a league that selects none has at most one). An old provider's ids,
+-- in a league that switched vendor, go to the league's earliest mapping of that provider, where
+-- nothing reads them; a re-map back writes them again.
 UPDATE "sport_event_round_match_game_provider_mappings" AS m
 SET "sport_league_id" = e."sport_league_id",
     "sport_league_provider_mapping_id" = (

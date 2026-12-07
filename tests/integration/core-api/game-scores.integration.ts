@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, PeriodKind, PeriodUnit, ProviderGameState, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, PeriodKind, PeriodUnit, ProviderGameState, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, ProviderCode, Sport } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -35,6 +35,7 @@ import { periodBody } from '../../support/match-requests';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { mapGameAtProvider } from '../../support/game-provider-mappings';
+import { PrismaSportEventRoundMatchGameRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 
 // A provider's game scores written into a linked bracket against real Postgres (#1496): the
 // head-to-head family's GAME writer, through the admin's result path, with the teams' provider
@@ -568,6 +569,27 @@ describe('game scores from a provider', () => {
 
     expect((await viewsOf(other.matches, other.event.id)).at(0)).toMatchObject({ status: MatchStatus.COMPLETED, homeScore: 70, awayScore: 67 });
     expect((await viewsOf(own.matches, own.event.id)).at(0)).toMatchObject({ status: MatchStatus.SCHEDULED, winnerSide: null });
+  });
+
+  it('reads a Game\'s id at its league\'s selected mapping after a same-provider switch, never the old mapping\'s stale id', async () => {
+    const prisma = getPrisma();
+    const { event } = await linkedBracket(Sport.BASKETBALL, `Switching league ${randomUUID()}`);
+    const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueId: true } });
+    const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id, gameNumber: 1, match: { matchNumber: 1 } }, select: { id: true } });
+    // The switched-to provider league of the same provider, to which a re-map copied the id and the new feed re-issued it.
+    const nextProviderLeague = await prisma.providerLeague.findFirstOrThrow({ where: { provider: { code: ProviderCode.BALLDONTLIE }, code: 'nba' }, select: { id: true } });
+    const next = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId, providerLeagueId: nextProviderLeague.id }, select: { id: true } });
+    await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: gameOne.id, sportLeagueId, sportLeagueProviderMappingId: next.id, externalId: 'g1-new' } });
+    await prisma.sportLeague.update({ where: { id: sportLeagueId }, data: { selectedProviderMappingId: next.id } });
+    const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
+
+    const read = await games.findBySportEvent(event.id, ProviderCode.BALLDONTLIE);
+    const byStaleId = await games.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['g1']);
+    const byNewId = await games.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['g1-new']);
+
+    expect(read.find((each) => each.game.id === gameOne.id)?.externalId).toBe('g1-new');
+    expect(byStaleId).toEqual([]);
+    expect(byNewId.map((each) => [each.game.id, each.externalId])).toEqual([[gameOne.id, 'g1-new']]);
   });
 
   it('marks a match postponed, its live score taken off, when the provider postpones its game, and writes a batch of live scores in one statement each', async () => {
