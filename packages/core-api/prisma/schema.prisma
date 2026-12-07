@@ -1056,7 +1056,7 @@ model League {
   setupGuideReviewedAt          DateTime?                @map("setup_guide_reviewed_at") @db.Timestamptz
   /// When a commissioner dismissed the setup guide (#2705); null while it shows. League-wide: one
   /// commissioner dismissing hides it for every commissioner. Nothing reopens the guide.
-  /// Source: MEMBER (commissioner, setup guide). Write: ONCE.
+  /// Source: MEMBER (commissioner, setup guide) | MIGRATION (20271219003100: set for every league that already had a contest). Write: ONCE.
   setupGuideDismissedAt         DateTime?                @map("setup_guide_dismissed_at") @db.Timestamptz
   createdAt                     DateTime                 @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                     DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
