@@ -385,6 +385,15 @@ export class ProviderSyncFindingService {
   }
 
   /**
+   * Checks on several Season slots no longer find what they raised (#2670): the slots' OPEN
+   * findings of the kind resolve, in one statement. Returns how many did.
+   */
+  async resolveOfSeasonSlots(input: { kind: ProviderSyncFindingKind; seasonSlotIds: readonly string[] }): Promise<number> {
+    if (input.seasonSlotIds.length === 0) return 0;
+    return this.deps.repository.resolveOpen({ kind: input.kind, seasonSlotIds: input.seasonSlotIds }, this.now());
+  }
+
+  /**
    * A cup crowned (#2036): its OPEN findings of the kind no longer hold, in one statement. Returns
    * how many resolved.
    */

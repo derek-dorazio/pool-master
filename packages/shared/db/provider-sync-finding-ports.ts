@@ -36,6 +36,8 @@ export interface ProviderSyncFindingResolveFilter {
   sportLeagueSeasonId?: string;
   /** The findings naming this Season slot (18.B): those a Re-settle of it corrects. */
   seasonSlotId?: string;
+  /** The findings naming any of these Season slots (#2670): those a contest's settlement no longer waits on. */
+  seasonSlotIds?: readonly string[];
   /** The findings naming this cup (#2036): those its crowning settles. */
   cupId?: string;
   /**

@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { Sport, type Contest, type ContestScoring } from '@poolmaster/shared/domain';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import type { ContestSettlementService, ContestSettlementSummary } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
-import {
+import { integrationSettlementWiring,
   cleanupTestData,
   createTestUser,
   getAppPrisma,
@@ -58,7 +58,7 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
     // The final places the final results email job reads once the contest completes (#1387).
     const told: Array<{ contestId: string; final: ContestFinalStandings }> = [];
     const jobs = integrationBackgroundJobs();
-    const service = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents({ queue: jobs.queue }) });
+    const service = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents({ queue: jobs.queue }), ...integrationSettlementWiring() });
     const emailJobs = createContestEmailJobs(getAppPrisma(), {
       notices: {
         contestStarted: () => Promise.reject(new Error('No contest started email expected')),
@@ -320,7 +320,7 @@ describe('golf contest settlement — which contests settle', () => {
 
   it('leaves a never-opened DRAFT contest a draft with no standings when its event completes', async () => {
     const prisma = getPrisma();
-    const service = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() });
+    const service = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() });
     const { league, event, suffix } = await seedCompletedEvent();
     const draft = await createSettlementContest({
       leagueId: league.id,
@@ -343,7 +343,7 @@ describe('golf contest settlement — which contests settle', () => {
   it('completes a contest without building its final results email, leaving that to a job that is retried when the email cannot be queued', async () => {
     const prisma = getPrisma();
     const jobs = integrationBackgroundJobs();
-    const service = createContestSettlementService(getAppPrisma(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue }) });
+    const service = createContestSettlementService(getAppPrisma(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue }), ...integrationSettlementWiring() });
     // The settled event's board rebuild is written with the standings (#1973) and runs beside the email.
     const runner = jobs.runWith({
       CONTEST_SETTLED_EMAILS: () => Promise.reject(new Error('outbox unavailable')),
@@ -368,7 +368,7 @@ describe('golf contest settlement — which contests settle', () => {
 
   it('settles nothing while the contest\'s covered slot is still being played, though its event reads COMPLETED', async () => {
     const prisma = getPrisma();
-    const service = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() });
+    const service = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() });
     const { league, event, suffix } = await seedCompletedEvent();
     const active = await createSettlementContest({ leagueId: league.id, sportEventId: event.id, name: `Still Playing ${suffix}` });
 
@@ -377,13 +377,14 @@ describe('golf contest settlement — which contests settle', () => {
       slotsSettled: 0,
       standingsUpserted: 0,
       completed: false,
+      recheckAt: null,
     });
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: active.id }, select: { status: true } }))
       .resolves.toEqual({ status: 'ACTIVE' });
   });
 
   it('settles nothing for a contest that does not exist', async () => {
-    const service = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() });
+    const service = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() });
     const missingId = randomUUID();
 
     await expect(service.settleContest(missingId, { settleAt: EVENT_END })).resolves.toEqual({
@@ -391,6 +392,7 @@ describe('golf contest settlement — which contests settle', () => {
       slotsSettled: 0,
       standingsUpserted: 0,
       completed: false,
+      recheckAt: null,
     });
   });
 });
@@ -431,7 +433,7 @@ describe('settling a finished slot — query scaling (18.A)', () => {
   }
 
   it('reads and writes the same statements to fan a finished slot out to 20 covering contests as to 2', async () => {
-    const settlement = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() });
+    const settlement = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() });
     const jobs = integrationBackgroundJobs();
     const lifecycle = createEventLifecycleService(getAppPrisma(), { domainEvents: testDomainEvents({ queue: jobs.queue }), contestSettlement: settlement, jobs: jobs.queue, findings: integrationSyncFindings() });
     const fanOut = async ({ event, seasonSlotId }: Awaited<ReturnType<typeof seedEvent>>) => statementCounts((await recordStatements(() =>
@@ -443,7 +445,7 @@ describe('settling a finished slot — query scaling (18.A)', () => {
   });
 
   it('reads and writes the same statements to settle a contest of 20 entries as one of 2', async () => {
-    const settlement = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() });
+    const settlement = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() });
     const settle = async ({ contestIds }: Awaited<ReturnType<typeof seedEvent>>) => {
       const { result, statements } = await recordStatements(() => settlement.settleContest(expectDefined(contestIds[0]), { settleAt: EVENT_END }));
       expect(result.completed).toBe(true);
@@ -458,7 +460,7 @@ describe('settling a finished slot — query scaling (18.A)', () => {
 describe('golf contest settlement — unplayed rounds score 80 strokes', () => {
   it('freezes +8 for each of rounds 3 and 4 on par-72 rounds for a cut golfer and for one the feed never flagged, and scores no draft entry', async () => {
     const prisma = getPrisma();
-    const service = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() });
+    const service = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() });
     const suffix = randomUUID().slice(0, 8);
     const owner = await createTestUser({ displayName: `Golf Unplayed ${suffix}` });
     const sport = await prisma.sport.upsert({

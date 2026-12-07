@@ -406,6 +406,7 @@ export const enUS = {
       GAME_POSTPONED_NO_DATE: 'Postponed game has no new date',
       SLOT_CHANGED_AFTER_COMPLETED: 'Completed slot changed',
       STATS_CHANGED_AFTER_SETTLEMENT: 'Stats changed after settlement',
+      FINAL_BOX_SCORE_MISSING: 'Final box score missing',
       BRACKET_SEATS_EMPTY: 'Bracket seats empty',
       BRACKET_SEATS_UNREADABLE: 'Bracket seats unreadable',
       PLAYER_RATING_HISTORY_MISSING: 'Rating history missing',

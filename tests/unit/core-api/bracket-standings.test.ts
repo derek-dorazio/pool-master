@@ -8,6 +8,7 @@
  * game to the better seed, T1 winning it all; Alice guesses the final's total at 140, Bob at 120.
  * Cara has T8 upsetting T1 and T4 going on to lose the final to T2. Dan never submits.
  */
+import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
@@ -122,7 +123,7 @@ function setup(options: { scoring?: ContestScoring; contestStatus?: ContestStatu
     now: () => now,
   });
   const contestService = new ContestService(deps);
-  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
+  const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
 
   return {
     entrySlotId,
@@ -268,7 +269,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
       .map((row) => [row.contestEntryId, row.contestSeasonSlotId, row.totalScore]))
       .toEqual([['entry-alice', eventSlot, 12], ['entry-bob', eventSlot, 12], ['entry-cara', eventSlot, 5]]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
-    expect(summary).toEqual({ contestId: context.contest.id, slotsSettled: 1, standingsUpserted: 3, completed: true });
+    expect(summary).toEqual({ contestId: context.contest.id, slotsSettled: 1, standingsUpserted: 3, completed: true, recheckAt: null });
   });
 
   it('leaves the contest ACTIVE when its championship write fails, and a retry completes it without freezing its slot again', async () => {
@@ -276,7 +277,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     context.play(ROUND_ONE_CHALK, ROUND_TWO_CHALK, FINAL_T1_70_66);
     context.completeEvent();
     let failNext = true;
-    const settlement = new ContestSettlementService({
+    const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(), ...context.deps, matches: context.games.matchRepo(), contests: context.world.contestRepo(), sportEvents: context.world.sportEventRepo(), squares: fakeSquaresRepo(),
       championship: {
         recordContestFinishes: async () => {
@@ -291,7 +292,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     await expect(settle()).rejects.toThrow('championship write failed');
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
 
-    await expect(settle()).resolves.toEqual({ contestId: context.contest.id, slotsSettled: 0, standingsUpserted: 3, completed: true });
+    await expect(settle()).resolves.toEqual({ contestId: context.contest.id, slotsSettled: 0, standingsUpserted: 3, completed: true, recheckAt: null });
   });
 
   it('freezes the same points and places the live bracket leaderboard showed with every result in, before the event completed', async () => {
@@ -325,7 +326,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     const reads: string[] = [];
     const matches = context.games.matchRepo();
     const field = context.games.fieldService();
-    const settlement = new ContestSettlementService({
+    const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(),
       ...context.deps,
       matches: {

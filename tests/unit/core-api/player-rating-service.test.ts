@@ -116,7 +116,7 @@ describe('PlayerRatingService.rateLeague over a player\'s window', () => {
 
     await expect(store.service.rateLeague('league-1')).resolves.toEqual({ playersRated: 1, ratingsChanged: 1, teamsMissingHistory: 0, gamesQueuedForScoring: 0 });
     // Window g5..g2 is 10, 20, 0, 30; the 0 is dropped: (10 + 20 + 30) / 3.
-    expect(store.written).toEqual([{ writes: [{ rosterRowId: 'row-p1', rating: 20 }], ratingAsOfSeasonSlotId: 'slot-5', ratedAt: NOW, jobs: [expect.objectContaining({ type: BackgroundJobType.BUILD_PLAYER_TIER_SETS, payload: { sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-5' } })] }]);
+    expect(store.written).toEqual([{ writes: [{ rosterRowId: 'row-p1', rating: 20 }], ratingAsOfSeasonSlotId: 'slot-5', ratedAt: NOW, jobs: [expect.objectContaining({ type: BackgroundJobType.BUILD_PLAYER_TIER_SETS, payload: { sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-5', ratedAt: NOW.toISOString() } })] }]);
     expect(store.scoresAsked).toEqual([['g5', 'g4', 'g3', 'g2']]);
   });
 
@@ -260,7 +260,7 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
     expect(store.resolved).toEqual([expect.objectContaining({ exceptParticipantIds: [] })]);
     expect(store.written[0]?.jobs).toEqual([expect.objectContaining({
       type: BackgroundJobType.SCORE_GAME_PLAYERS,
-      payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g2', 'g3'] },
+      payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g2', 'g3'], finalBoxScoreGameIds: [] },
     }), expect.objectContaining({ type: BackgroundJobType.BUILD_PLAYER_TIER_SETS, payload: expect.objectContaining({ sportLeagueId: 'league-1' }) })]);
   });
 

@@ -22,6 +22,8 @@ const GAME: StatGame = {
   sides: [{ sportEventRoundMatchSideId: 'side-home', participantId: HOME }, { sportEventRoundMatchSideId: 'side-away', participantId: AWAY }],
   seasonSlotId: 'slot-sb',
   coveredBySettledPlayerPickContest: false,
+  completedAt: null,
+  finalBoxScoreRead: false,
 };
 
 const line = (teamId: string, participantId = QB) => ({ participantId, teamId, stats: [{ stat: SportStat.PASSING_TOUCHDOWNS, value: 2 }] });

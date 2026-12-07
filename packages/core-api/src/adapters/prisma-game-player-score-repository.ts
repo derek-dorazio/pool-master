@@ -130,15 +130,25 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
     games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[];
     rows: readonly GamePlayerScoreRow[];
     jobs?: readonly BackgroundJobRequest[];
+    finalBoxScoreGameIds?: readonly string[];
+    scoredAt?: Date;
   }): Promise<boolean> {
     const games = input.games.filter((game) => game.platformScoringProfileIds.length > 0);
-    if (games.length === 0) return true;
+    const finalGameIds = input.finalBoxScoreGameIds ?? [];
+    if (games.length === 0 && finalGameIds.length === 0) return true;
     try {
       await this.prisma.$transaction([
-        this.prisma.sportEventRoundMatchGamePlayerScore.deleteMany({
-          where: { OR: games.map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, platformScoringProfileId: { in: [...game.platformScoringProfileIds] } })) },
-        }),
-        this.prisma.sportEventRoundMatchGamePlayerScore.createMany({ data: input.rows.map((row) => ({ sportLeagueId: input.sportLeagueId, ...row })) }),
+        ...(games.length === 0 ? [] : [
+          this.prisma.sportEventRoundMatchGamePlayerScore.deleteMany({
+            where: { OR: games.map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, platformScoringProfileId: { in: [...game.platformScoringProfileIds] } })) },
+          }),
+          this.prisma.sportEventRoundMatchGamePlayerScore.createMany({ data: input.rows.map((row) => ({ sportLeagueId: input.sportLeagueId, ...row })) }),
+        ]),
+        // Written once (#2670): a Game already marked keeps its first final read's time.
+        ...(finalGameIds.length === 0 ? [] : [this.prisma.sportEventRoundMatchGame.updateMany({
+          where: { id: { in: [...finalGameIds] }, finalBoxScoreAt: null },
+          data: { finalBoxScoreAt: input.scoredAt ?? new Date() },
+        })]),
         ...(input.jobs === undefined || input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]),
       ]);
       return true;
