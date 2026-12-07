@@ -992,6 +992,19 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     expect(standings).toEqual(expect.arrayContaining([[context.alice.id, '1', 2], [context.bob.id, '2', 1]]));
   });
 
+  it('completes nothing when a contest\'s settle job runs again after the contest went Final, or names a contest that no longer exists', async () => {
+    const context = setup({ status: ContestStatus.ACTIVE });
+    context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
+    context.drawInOrder();
+    context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)] });
+    const job = { contestId: context.contest.id, sportEventId: context.superBowl.id, sportEventRoundMatchGameId: context.gameId, completedAt: later(KICKOFF, 4) };
+    await expect(context.settlement.settleGameContest(job)).resolves.toBe(true);
+
+    await expect(context.settlement.settleGameContest(job)).resolves.toBe(false);
+    await expect(context.settlement.settleGameContest({ ...job, contestId: 'no-such-contest' })).resolves.toBe(false);
+    expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
+  });
+
   it('fails the settle of a squares contest that covers no slot to keep its standings on, leaving it ACTIVE', async () => {
     const context = setup({ status: ContestStatus.ACTIVE });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
