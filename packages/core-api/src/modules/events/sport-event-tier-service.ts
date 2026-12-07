@@ -339,7 +339,8 @@ export class SportEventTierService {
 
   /**
    * Both effective views from one read of the tiers, the valuations and the field (#1196). A
-   * caller that already holds the event's field passes it in, and it is not read again.
+   * caller that already holds the set's rows (the field, or the player rows of a PLAYER set)
+   * passes them in, and they are not read again.
    */
   async getEffectiveTiersAndValuations(
     sportEventId: string,
@@ -351,7 +352,7 @@ export class SportEventTierService {
     const [slotTiers, valuations, fieldRows] = await Promise.all([
       this.deps.tiers.findBySlot(slot.id, setKindOf(choice)),
       this.deps.valuations.findBySlot(slot.id, setKindOf(choice)),
-      field ?? this.deps.field.findBySportEvent(sportEventId),
+      field ?? (setKindOf(choice) === TierSetKind.PLAYER ? this.deps.field.findPlayersBySportEvent(sportEventId) : this.deps.field.findBySportEvent(sportEventId)),
     ]);
     const tiers = setTiers(slot, slotTiers);
     const participantIdByEntry = new Map(fieldRows.map((entry) => [entry.id, entry.participantId]));
@@ -385,7 +386,7 @@ export class SportEventTierService {
     const [tiers, valuations, fieldRows] = await Promise.all([
       this.deps.tiers.findBySlots(slotIds, setKindOf(choice)),
       this.deps.valuations.findBySlots(slotIds, setKindOf(choice)),
-      this.deps.field.findBySportEvents(sportEventIds),
+      this.setRows(sportEventIds, choice),
     ]);
     const participantIdByEntry = new Map(fieldRows.map((entry) => [entry.id, entry.participantId]));
     return new Map(sportEventIds.map((sportEventId) => {
@@ -395,6 +396,16 @@ export class SportEventTierService {
         slot === undefined ? [] : tierGroups(setTiers(slot, tiers.filter((tier) => tier.sportEventSlotId === slot.id)), valuations, participantIdByEntry),
       ];
     }));
+  }
+
+  /**
+   * The rows a set's valuations are of: the events' player rows for a PLAYER set (#2030), whose
+   * valuations are never of a field row, and their fields otherwise.
+   */
+  private setRows(sportEventIds: readonly string[], choice?: TierSetChoice): Promise<SportEventParticipant[]> {
+    return setKindOf(choice) === TierSetKind.PLAYER
+      ? this.deps.field.findPlayersBySportEvents(sportEventIds)
+      : this.deps.field.findBySportEvents(sportEventIds);
   }
 
   /**

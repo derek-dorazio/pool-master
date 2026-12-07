@@ -1257,7 +1257,12 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
   }
 
   async findPlayersBySportEvent(sportEventId: string): Promise<SportEventParticipant[]> {
-    const rows = await this.prisma.sportEventParticipant.findMany({ where: { sportEventId, teamSportEventParticipantId: { not: null } } });
+    return this.findPlayersBySportEvents([sportEventId]);
+  }
+
+  async findPlayersBySportEvents(sportEventIds: readonly string[]): Promise<SportEventParticipant[]> {
+    if (sportEventIds.length === 0) return [];
+    const rows = await this.prisma.sportEventParticipant.findMany({ where: { sportEventId: { in: [...sportEventIds] }, teamSportEventParticipantId: { not: null } } });
     return rows.map(toSportEventParticipant);
   }
 

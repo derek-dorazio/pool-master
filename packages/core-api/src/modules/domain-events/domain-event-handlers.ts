@@ -15,6 +15,7 @@ import {
   rebuildDecidedGameLeaderboardsHandler,
   rebuildEventLeaderboardsHandler,
   rebuildMovedContestLeaderboardsHandler,
+  rebuildScoredGamesLeaderboardsHandler,
 } from '../contests/leaderboard-rebuild-job-requests';
 import { settleDecidedGameContestsHandler } from '../contests/settle-game-job-requests';
 import {
@@ -104,8 +105,9 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON]: [catchUpEventStatusHandler],
   // A Game's new box score rescores its players' composites (#2027).
   [DomainEventType.GAME_PLAYER_STATS_CHANGED]: [scoreChangedGamePlayersHandler],
-  // Scores of a completed slot's Games, and a player field built, rate the league's players again (#2028).
-  [DomainEventType.GAME_PLAYER_SCORES_WRITTEN]: [rateLeagueOnScoresWrittenHandler],
+  // Scores of a completed slot's Games, and a player field built, rate the league's players again
+  // (#2028); scores a running contest reads rebuild its event's boards (#2681).
+  [DomainEventType.GAME_PLAYER_SCORES_WRITTEN]: [rateLeagueOnScoresWrittenHandler, rebuildScoredGamesLeaderboardsHandler],
   [DomainEventType.PLAYER_FIELD_ROWS_WRITTEN]: [rateLeagueOnPlayerFieldRowsHandler],
   // A rating run that found Games unscored under the league's composite has them scored (#2028),
   // and the slot after the one rated gets its player tier set (#2030).
