@@ -846,6 +846,31 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       await waitFor(() => expect(leaveContestMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1' } })));
     });
 
+    it('shows the refusal for the server\'s code inside the confirm dialog and keeps it open when the withdrawal is refused', async () => {
+      primeMocks({ entries: [MINE], canWithdraw: true });
+      leaveContestMock.mockResolvedValue({ data: undefined, error: { error: { code: 'CONTEST_ENTRY_LOCKED', message: 'Entries are locked.' } } });
+
+      renderContestBoard();
+
+      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry'));
+      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-confirm'));
+
+      expect(await screen.findByTestId('contest-board-withdraw-entry-dialog-error')).toHaveTextContent('Contest entries can only be changed before the contest starts.');
+      expect(screen.getByTestId('contest-board-withdraw-entry-confirm')).toBeInTheDocument();
+    });
+
+    it('closes the confirm dialog on Cancel without withdrawing anything', async () => {
+      primeMocks({ entries: [MINE], canWithdraw: true });
+
+      renderContestBoard();
+
+      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry'));
+      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+
+      await waitFor(() => expect(screen.queryByTestId('contest-board-withdraw-entry-confirm')).not.toBeInTheDocument());
+      expect(leaveContestMock).not.toHaveBeenCalled();
+    });
+
     it('offers no Withdraw entry when the API says the viewer cannot withdraw, though they hold an entry', async () => {
       primeMocks({ entries: [MINE], canWithdraw: false });
 
