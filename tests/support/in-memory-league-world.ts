@@ -54,6 +54,7 @@ import type {
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
 import {
   EventEmailDelivery,
+  LeagueFeatureSwitch,
   LeaguePlan,
   LeaguePlanChangeReason,
   planOnGiftExtended,
@@ -241,6 +242,8 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       plan: LeaguePlan.PREMIUM,
       planRenewsAt: sixMonthsFromNow(),
         eventEmailDelivery: EventEmailDelivery.PER_EVENT,
+        championshipSwitch: LeagueFeatureSwitch.ON,
+        cupsSwitch: LeagueFeatureSwitch.ON,
       ...row,
     }),
     update: async (id, updates) => leagues.patch(id, updates),
@@ -565,7 +568,9 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
         hallOfLameVisible: true,
         plan: LeaguePlan.PLATINUM,
         planRenewsAt: new Date('2027-04-24T12:00:00.000Z'),
-            eventEmailDelivery: EventEmailDelivery.PER_EVENT,
+        eventEmailDelivery: EventEmailDelivery.PER_EVENT,
+        championshipSwitch: LeagueFeatureSwitch.ON,
+        cupsSwitch: LeagueFeatureSwitch.ON,
         ...overrides,
       });
     },

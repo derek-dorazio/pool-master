@@ -30,6 +30,8 @@ function stepScreen(step: LeagueSetupGuideStepDto['step'], leagueCode: string): 
       return { to: buildLeagueAdminInvitesPath(leagueCode), body: displayString('page.setupGuide.inviteBody'), action: displayString('page.setupGuide.inviteAction') };
     case LeagueSetupStep.CHOOSE_FAVORITES:
       return { to: buildLeagueAdminEventEmailsEditPath(leagueCode), body: displayString('page.setupGuide.favoritesBody'), action: displayString('page.setupGuide.favoritesAction') };
+    case LeagueSetupStep.CHOOSE_CHAMPIONSHIPS:
+      return { to: buildLeagueAdminPath(leagueCode), body: displayString('page.setupGuide.championshipsBody'), action: displayString('page.setupGuide.championshipsAction') };
     case LeagueSetupStep.REVIEW_SETTINGS:
       return { to: buildLeagueAdminPath(leagueCode), body: displayString('page.setupGuide.settingsBody'), action: displayString('page.setupGuide.settingsAction') };
     case LeagueSetupStep.CREATE_CONTEST:

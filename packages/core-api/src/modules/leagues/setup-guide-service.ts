@@ -5,7 +5,8 @@
  *
  * Invite members is done once a member beyond the first joined, an email invitation was sent or a
  * join link was made (a link nobody has shared yet still counts). Choose favorite sports (#2709)
- * is done once the league has a favorite sport league. Review settings is done once a
+ * is done once the league has a favorite sport league. Choose championships (#2667) is done once a
+ * commissioner saved the championship and cups switches, either way. Review settings is done once a
  * commissioner confirmed them. Set up a contest is done once the league has any contest, a Set up
  * draft included, so the abandoned-draft sweep deleting that draft makes it not done again. Both
  * timestamps are league-wide: with two commissioners, one dismissing hides the guide for both.
@@ -54,6 +55,13 @@ function favoritesStep(facts: LeagueSetupFacts): LeagueSetupGuideStep {
     : { step, ...NOT_DONE };
 }
 
+function championshipsStep(facts: LeagueSetupFacts): LeagueSetupGuideStep {
+  const step = LeagueSetupStep.CHOOSE_CHAMPIONSHIPS;
+  return facts.championshipsChosenAt
+    ? { step, isDone: true, doneBy: LeagueSetupStepDoneBy.CHAMPIONSHIPS_CHOSEN, count: null }
+    : { step, ...NOT_DONE };
+}
+
 function settingsStep(facts: LeagueSetupFacts): LeagueSetupGuideStep {
   const step = LeagueSetupStep.REVIEW_SETTINGS;
   return facts.settingsReviewedAt
@@ -70,7 +78,7 @@ function contestStep(facts: LeagueSetupFacts): LeagueSetupGuideStep {
 
 /** The guide from the league's facts: its steps in the order it lists them, and whether it shows. */
 function workOutSetupGuide(facts: LeagueSetupFacts): LeagueSetupGuide {
-  const steps = [inviteStep(facts), favoritesStep(facts), settingsStep(facts), contestStep(facts)];
+  const steps = [inviteStep(facts), favoritesStep(facts), championshipsStep(facts), settingsStep(facts), contestStep(facts)];
   const isShown = facts.isActive && facts.dismissedAt === null && steps.some((step) => !step.isDone);
   return { isShown, steps };
 }

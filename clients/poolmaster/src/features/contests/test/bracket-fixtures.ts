@@ -297,6 +297,8 @@ export function bracketLeagueContextFixture(): LeagueContextResponse {
       planRenewsAt: '2027-04-24T00:00:00.000Z',
       giftEndsAt: '2027-04-24T00:00:00.000Z',
       eventEmailDelivery: 'PER_EVENT',
+      championshipSwitch: 'ON',
+      cupsSwitch: 'ON',
     },
     membership: {
       id: 'league-membership-1',

@@ -111,11 +111,12 @@ function primeViewer(
   championship = buildRunningChampionship(),
   role: 'MEMBER' | 'COMMISSIONER' = 'MEMBER',
   features: PlanFeature[] = Object.values(PlanFeature),
+  switchedOff: PlanFeature[] = [],
 ) {
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser() }));
   refreshTokenMock.mockResolvedValue({ data: null });
   getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(
-    buildLeague({ planEntitlements: buildPlanEntitlements({ features }) }),
+    buildLeague({ planEntitlements: buildPlanEntitlements({ features, switchedOff }) }),
     { membership: buildLeagueMembership({ role }), squadMembership: buildLeagueSquadMember() },
   )));
   listCupsMock.mockResolvedValue(apiSuccess({ cups }));
@@ -1213,6 +1214,29 @@ describe('Championships › on a plan without them', () => {
     expect(await screen.findByTestId('plan-locked-CHAMPIONSHIP')).toHaveTextContent('Your league\'s plan doesn\'t include this.');
     expect(screen.getByTestId('plan-locked-CHAMPIONSHIP-change')).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
     expect(getYearReviewMock).not.toHaveBeenCalled();
+  });
+
+  it('tells a commissioner the league championship is turned off, linking to League settings rather than the plan (issue 2667)', async () => {
+    primeViewer(undefined, undefined, 'COMMISSIONER', featuresWithout(PlanFeature.CHAMPIONSHIP), [PlanFeature.CHAMPIONSHIP]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026');
+
+    const notice = await screen.findByTestId('plan-locked-CHAMPIONSHIP');
+    expect(notice).toHaveTextContent('Your league has this turned off.');
+    expect(notice).not.toHaveTextContent(/plan/i);
+    expect(screen.getByTestId('plan-locked-CHAMPIONSHIP-settings')).toHaveAttribute('href', '/league/BIGDAWGS/admin');
+    expect(screen.queryByTestId('plan-locked-CHAMPIONSHIP-change')).not.toBeInTheDocument();
+    expect(getChampionshipMock).not.toHaveBeenCalled();
+  });
+
+  it('tells a member the cups are turned off by the commissioners, with no link (issue 2667)', async () => {
+    primeViewer(undefined, undefined, 'MEMBER', featuresWithout(PlanFeature.CUP_STANDINGS, PlanFeature.TROPHY_SHELF), [PlanFeature.CUP_STANDINGS, PlanFeature.TROPHY_SHELF]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
+
+    expect(await screen.findByTestId('plan-locked-CUP_STANDINGS')).toHaveTextContent('This league\'s commissioners turned this off.');
+    expect(screen.queryByTestId('plan-locked-CUP_STANDINGS-settings')).not.toBeInTheDocument();
+    expect(listCupsMock).not.toHaveBeenCalled();
   });
 
   it('offers only the open years without past years, and locks a closed year opened from a link', async () => {

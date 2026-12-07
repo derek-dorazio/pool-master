@@ -10,6 +10,7 @@ import {
   EventEmailDelivery,
   InvitationState,
   InviteType,
+  LeagueFeatureSwitch,
   LeagueIconKey,
   LeagueMembershipStatus,
   LeagueRole,
@@ -102,6 +103,12 @@ export const UpdateLeagueCupSettingsRequestSchema = z.object({
   hallOfLameVisible: z.boolean().describe('Whether the record book shows its Hall of Lame rows, for the whole league.'),
 }).describe('Commissioner request payload for the league\'s championship settings: its name, points profile, which finishes count and whether the Hall of Lame shows, replaced together. A new points or championship profile rescores the open championship year and every cup not yet crowned; a closed year and a crowned cup keep the profiles they were frozen on.');
 export type UpdateLeagueCupSettingsRequest = z.infer<typeof UpdateLeagueCupSettingsRequestSchema>;
+
+const UpdateLeagueFeatureSwitchesRequestSchema = z.object({
+  championshipSwitch: z.enum(LeagueFeatureSwitch).describe('ON to show the league championship, OFF to hide it. Its year still closes while OFF.'),
+  cupsSwitch: z.enum(LeagueFeatureSwitch).describe('ON to show the league\'s cups and trophy shelf, OFF to hide them. Cups are still crowned while OFF.'),
+}).describe('Commissioner request payload for the league\'s championship and cups switches (#2667), both sent every time.');
+export type UpdateLeagueFeatureSwitchesRequest = z.infer<typeof UpdateLeagueFeatureSwitchesRequestSchema>;
 
 export const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
   favoriteSportLeagueIds: z
@@ -201,6 +208,8 @@ export const LeagueDtoSchema = z.object({
   planRenewsAt: z.iso.datetime().describe('The league\'s plan renewal date: six months after signup, unless a root admin extended it. Whether a gift still runs is giftEndsAt, not this date.'),
   giftEndsAt: z.iso.datetime().nullable().describe('When the league\'s gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.'),
   eventEmailDelivery: z.enum(EventEmailDelivery).describe('How the league\'s commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks\' events instead.'),
+  championshipSwitch: z.enum(LeagueFeatureSwitch).describe('Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away.'),
+  cupsSwitch: z.enum(LeagueFeatureSwitch).describe('Whether the league\'s cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away.'),
 }).describe('A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object.');
 export type LeagueDto = z.infer<typeof LeagueDtoSchema>;
 
@@ -427,6 +436,7 @@ registerSchema('DeleteLeagueRequest', DeleteLeagueRequestSchema);
 registerSchema('UpdateLeagueDetailsRequest', UpdateLeagueDetailsRequestSchema);
 registerSchema('UpdateLeagueCupSettingsRequest', UpdateLeagueCupSettingsRequestSchema);
 registerSchema('UpdateLeagueEventEmailSettingsRequest', UpdateLeagueEventEmailSettingsRequestSchema);
+registerSchema('UpdateLeagueFeatureSwitchesRequest', UpdateLeagueFeatureSwitchesRequestSchema);
 registerSchema('LeagueFavoriteSportLeaguesResponse', LeagueFavoriteSportLeaguesResponseSchema);
 registerSchema('SendLeagueInvitationsRequest', SendLeagueInvitationsRequestSchema);
 registerSchema('GenerateInviteLinkRequest', GenerateInviteLinkRequestSchema);

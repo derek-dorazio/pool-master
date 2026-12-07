@@ -751,6 +751,7 @@ const NEW_LEAGUE_GUIDE: LeagueSetupGuideDto = {
   steps: [
     { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'EMAILS_INVITED', count: 3 },
     { step: 'CHOOSE_FAVORITES', isDone: false, doneBy: null, count: null },
+    { step: 'CHOOSE_CHAMPIONSHIPS', isDone: false, doneBy: null, count: null },
     { step: 'REVIEW_SETTINGS', isDone: false, doneBy: null, count: null },
     { step: 'CREATE_CONTEST', isDone: false, doneBy: null, count: null },
   ],
@@ -769,6 +770,8 @@ describe('League Home setup guide (issue 2705)', () => {
     expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS-done')).toHaveTextContent('Done');
     expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin/event-emails/edit');
     expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toHaveTextContent('Pick your favorite sports');
+    expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS')).toHaveTextContent('Turn on your championship and cups');
+    expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin');
     expect(guide.getByTestId('league-setup-step-REVIEW_SETTINGS-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin');
     expect(guide.getByTestId('league-setup-step-CREATE_CONTEST-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/new');
     expect(screen.queryByTestId('league-home-more-contests')).not.toBeInTheDocument();
@@ -813,6 +816,7 @@ describe('League Home setup guide done facts and failures (issue 2705)', () => {
     primeMocks({ role: 'COMMISSIONER', setupGuide: { isShown: true, steps: [
       { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'MEMBERS_JOINED', count: 2 },
       { step: 'CHOOSE_FAVORITES', isDone: true, doneBy: 'FAVORITES_CHOSEN', count: 3 },
+      { step: 'CHOOSE_CHAMPIONSHIPS', isDone: true, doneBy: 'CHAMPIONSHIPS_CHOSEN', count: null },
       { step: 'REVIEW_SETTINGS', isDone: true, doneBy: 'SETTINGS_CONFIRMED', count: null },
       { step: 'CREATE_CONTEST', isDone: true, doneBy: 'CONTEST_SET_UP', count: null },
     ] } });
@@ -822,6 +826,7 @@ describe('League Home setup guide done facts and failures (issue 2705)', () => {
     const guide = within(await screen.findByTestId('league-setup-guide'));
     expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('2 members joined');
     expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toHaveTextContent('3 favorites');
+    expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS')).toHaveTextContent('Championship and cups chosen');
     expect(guide.getByTestId('league-setup-step-REVIEW_SETTINGS')).toHaveTextContent('Settings confirmed');
     expect(guide.getByTestId('league-setup-step-CREATE_CONTEST')).toHaveTextContent('Contest set up');
   });
