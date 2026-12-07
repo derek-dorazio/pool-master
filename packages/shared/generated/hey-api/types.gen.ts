@@ -16979,6 +16979,30 @@ export type ContestOfferingListResponse = {
 };
 
 /**
+ * Names a template's offering on one Season slot.
+ */
+export type GetContestOfferingAtSlotQuery = {
+    /**
+     * The template (ContestConfigTemplateDto.id), as an event page offer names it.
+     */
+    templateId: string;
+    /**
+     * The Season slot the offer is on: the offer's nextSlot.seasonSlotId.
+     */
+    seasonSlotId: string;
+};
+
+/**
+ * The league's contest already on a template's offering on one Season slot (#2693).
+ */
+export type ContestOfferingAtSlotResponse = {
+    /**
+     * The league's current contest (ContestDto.id) of the offering's contest type covering exactly its Season slots, which Start shows instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).
+     */
+    existingContestId: string | null;
+};
+
+/**
  * One inherited event tier and its participant assignments.
  */
 export type EffectiveTierDto = {
@@ -21383,6 +21407,10 @@ export type ContestDto = {
      */
     allEntryCount?: number;
     /**
+     * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
+     */
+    membersPick: boolean;
+    /**
      * Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.
      */
     canEnter?: boolean;
@@ -22541,6 +22569,10 @@ export type ContestResponse = {
          */
         allEntryCount?: number;
         /**
+         * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
+         */
+        membersPick: boolean;
+        /**
          * Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.
          */
         canEnter?: boolean;
@@ -22753,6 +22785,10 @@ export type ContestListResponse = {
          * Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.
          */
         allEntryCount?: number;
+        /**
+         * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
+         */
+        membersPick: boolean;
         /**
          * Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.
          */
@@ -44825,6 +44861,50 @@ export type ListContestOfferingsResponses = {
 };
 
 export type ListContestOfferingsResponse = ListContestOfferingsResponses[keyof ListContestOfferingsResponses];
+
+export type GetContestOfferingAtSlotData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        /**
+         * The template (ContestConfigTemplateDto.id), as an event page offer names it.
+         */
+        templateId: string;
+        /**
+         * The Season slot the offer is on: the offer's nextSlot.seasonSlotId.
+         */
+        seasonSlotId: string;
+    };
+    url: '/api/v1/leagues/{id}/contest-management/offerings/at-slot';
+};
+
+export type GetContestOfferingAtSlotErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+};
+
+export type GetContestOfferingAtSlotError = GetContestOfferingAtSlotErrors[keyof GetContestOfferingAtSlotErrors];
+
+export type GetContestOfferingAtSlotResponses = {
+    /**
+     * The league's contest already on a template's offering on one Season slot (#2693).
+     */
+    200: ContestOfferingAtSlotResponse;
+};
+
+export type GetContestOfferingAtSlotResponse = GetContestOfferingAtSlotResponses[keyof GetContestOfferingAtSlotResponses];
 
 export type GetContestConfigurationData = {
     body?: never;

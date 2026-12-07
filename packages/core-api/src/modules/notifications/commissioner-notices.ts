@@ -26,7 +26,6 @@
  * send fails partway through a league's commissioners, the rest of that league is not told.
  */
 
-import { createHash } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   ContestConfigurationRepository,
@@ -67,6 +66,7 @@ import {
 import type { EventPageService } from '../event-pages/service';
 import { easternDayOf } from './overnight-day';
 import type { ContestOffering } from '../contest-management/offerings';
+import { slotSetKey } from '../contest-management/slot-set';
 import type { ContestOfferingsRead, ContestOfferingsReader } from '../contest-management/offerings-reader';
 import {
   emailRecipientOf,
@@ -171,11 +171,6 @@ interface SlotSetAbout {
   set: SlotSet;
   sportEvent: SportEvent;
   sportLeagueName: string;
-}
-
-/** A slot set as a map key in memory: the same for any order of the same slots, never stored or parsed. */
-function slotSetKey(seasonSlotIds: readonly string[]): string {
-  return createHash('sha256').update([...seasonSlotIds].sort().join(',')).digest('hex');
 }
 
 /**

@@ -1,5 +1,5 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType, isRosterContestType, membersPick } from '@poolmaster/shared/domain';
 import type { ContestConfiguration } from '@poolmaster/shared/domain';
 import { budgetPickSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/budget-pick';
 import { randomDrawSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/random-draw';
@@ -82,6 +82,14 @@ describe('selection engine registry', () => {
   it('serves tiered and budget-pick contests with their own engines', () => {
     expect(getSelectionEngine(ContestType.TIERED)).toBe(tieredSelectionEngine);
     expect(getSelectionEngine(ContestType.BUDGET_PICK)).toBe(budgetPickSelectionEngine);
+  });
+
+  it('has a roster type\'s engine refuse picks as dealt by the draw exactly when membersPick says its members pick nothing, so the two cannot drift', () => {
+    const rosterTypes = Object.values(ContestType).filter(isRosterContestType);
+    const dealtByDraw = rosterTypes.map((contestType) => getSelectionEngine(contestType).refuseUnselect()?.code === SelectionRejectCode.DEALT_BY_DRAW);
+
+    expect(dealtByDraw).toEqual(rosterTypes.map((contestType) => !membersPick(contestType)));
+    expect(dealtByDraw).toContain(true);
   });
 });
 

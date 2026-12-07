@@ -88,6 +88,8 @@ export const QueryKeys = {
   contestOfferings: {
     all: ['poolmaster', 'contest-offerings'] as const,
     byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'contest-offerings', leagueId] as const,
+    /** A template's offering on one Season slot for a league, with the league's contest already on it (#2693). */
+    atSlot: (leagueId: QueryKeyId, templateId: QueryKeyId, seasonSlotId: QueryKeyId) => ['poolmaster', 'contest-offerings', leagueId, 'at-slot', templateId, seasonSlotId] as const,
   },
   contestEntries: {
     all: ['poolmaster', 'contest-entries'] as const,

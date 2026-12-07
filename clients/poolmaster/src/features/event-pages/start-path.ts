@@ -50,12 +50,12 @@ export function parseStartReturnPath(path: string): StartRequest | null {
 }
 
 /**
- * Where a commissioner goes in the league they start in: Create contest on the offer's next slot's event
- * when it is open, else the league's home, which says when it opens.
+ * Where a commissioner goes in the league they start in: Create contest on the offer's next slot
+ * (its event and the slot itself, #2693) when it is open, else the league's home, which says when it opens.
  */
 export function buildStartDestination(leagueCode: string, request: StartRequest, offer: EventPageOfferDto | null): string {
   if (offer?.state === EventPageOfferState.OPEN) {
-    const query = new URLSearchParams({ template: offer.template.id, event: offer.nextSlot.sportEventId });
+    const query = new URLSearchParams({ template: offer.template.id, event: offer.nextSlot.sportEventId, slot: offer.nextSlot.seasonSlotId });
     return `${buildLeagueAdminContestCreatePath(leagueCode)}?${query.toString()}`;
   }
   return offer ? `${buildLeaguePath(leagueCode)}?${startQuery(request)}` : buildLeaguePath(leagueCode);
