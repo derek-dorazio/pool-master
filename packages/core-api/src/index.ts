@@ -43,6 +43,7 @@ import { createYearReviewService } from './modules/history/wiring';
 import { contestManagementModule } from './modules/contest-management/routes';
 import { contestConfigTemplatesModule } from './modules/contest-config-templates/routes';
 import { eventsModule } from './modules/events/routes';
+import { SeasonSlotDatesService } from './modules/events/season-slot-dates-service';
 import { SlotTiebreakerService } from './modules/events/slot-tiebreaker-service';
 import { PrismaSlotTiebreakerRepository } from './adapters/prisma-slot-tiebreaker-repository';
 import { SlotStatusService } from './modules/events/slot-status-service';
@@ -285,6 +286,11 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Each event slot's tiebreaker game (#2048): the rule's job and the Slots tab both write through it.
   // Voids the picks on games postponed or moved away (#2016): the void job's handler.
   const gamePickVoids = createPredictionService(prisma, app.log, { domainEvents });
+  const seasonSlotDates = new SeasonSlotDatesService({
+    seasons: new PrismaSportLeagueSeasonRepository(prisma),
+    domainEvents,
+    logger: app.log,
+  });
   const slotTiebreakers = new SlotTiebreakerService({
     slots: new PrismaSlotTiebreakerRepository(prisma),
     findings: syncFindings,
@@ -638,6 +644,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
       RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(syncFindings),
       REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh(payload.sportEventId),
+      REFRESH_SEASON_SLOT_DATES: (payload) => seasonSlotDates.refreshFromGames(payload.sportEventId),
       RECHECK_EVENT_REMINDERS: recheckEventRemindersJobHandler(new PrismaContestRepository(prisma)),
       RECHECK_ALL_REMINDERS: recheckAllRemindersJobHandler(new PrismaContestRepository(prisma)),
       VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),

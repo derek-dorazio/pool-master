@@ -16,6 +16,7 @@ import type {
   SportLeagueCurrentSeasonFacts,
   SportLeagueSeasonRepository,
   SyncedSlotsRecord,
+  EventSlotKickoffs,
   SyncableSportLeagueSeason,
   FirstGameCompetition,
   TestSeasonSlotCreate,
@@ -28,7 +29,7 @@ import type {
   SeasonProviderIdFacts,
   SeasonProviderIdLookup,
 } from '@poolmaster/shared/db';
-import { ratingWindowSeasonIds, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, type SportLeagueSeason, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { gameKickoffOf, ratingWindowSeasonIds, SportEventStatus, type BackgroundJobRequest, type CompetitionFormat, type SlotNamePattern, type SlotWindow, type SportLeagueSeason, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 import { SEASON_SLOT_SELECT, toSeasonSlot, type SeasonSlotRow } from './season-slot-select';
 import { calendarWeekOf, PLACE_MATCH_TYPES, placeOfMappingRow, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
@@ -50,6 +51,18 @@ function toSlotWithEvent(row: Prisma.SportLeagueSeasonCompetitionSlotGetPayload<
   const { sportLeagueId, sportLeagueSeasonId, eventSlot, ...slot } = row;
   return { slot: toSeasonSlot(slot), sportLeagueId, sportLeagueSeasonId, sportEventId: eventSlot?.sportEventId ?? null };
 }
+
+/**
+ * A Game that dates its slot (#2689): not moved to another Game, with a kickoff (Game 1's is its
+ * match's, `gameKickoffOf`).
+ */
+const DATED_GAME_WHERE = {
+  movedToGameId: null,
+  OR: [
+    { gameNumber: 1, match: { scheduledDate: { not: null } } },
+    { gameNumber: { gt: 1 }, scheduledDate: { not: null } },
+  ],
+} satisfies Prisma.SportEventRoundMatchGameWhereInput;
 
 export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -397,7 +410,8 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         windowEndsAt: true,
         windowStatus: true,
         status: true,
-        eventSlot: { select: { sportEventId: true } },
+        // Whether its event placed a Game with a kickoff in it (#2689): its dates then follow its Games.
+        eventSlot: { select: { sportEventId: true, games: { where: DATED_GAME_WHERE, select: { id: true }, take: 1 } } },
         providerLinks: { where: { sportLeagueProviderMappingId }, select: { providerValue: true } },
         // The games a root admin confirmed on the slot (#2349): a game with no place is placed only so.
         placedGames: { where: { sportLeagueProviderMappingId }, select: { externalId: true } },
@@ -440,6 +454,7 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
         confirmedGameIds: new Set(row.placedGames.map((game) => game.externalId)),
         startsAt: row.startsAt,
         endsAt: row.endsAt,
+        datedByGames: (row.eventSlot?.games.length ?? 0) > 0,
         status: row.status,
         matchFormat: row.definition.matchFormat,
         placedByWindow: byWindow,
@@ -631,6 +646,28 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
       data: { windowStartsAt: window.startsAt, windowEndsAt: window.endsAt, windowStatus: window.status },
       select: { id: true },
     });
+  }
+
+  async findEventSlotKickoffs(sportEventId: string): Promise<EventSlotKickoffs[]> {
+    const rows = await this.prisma.sportEventSlot.findMany({
+      // A test slot's dates are a root admin's (#2689).
+      where: { sportEventId, seasonSlot: { isTestData: false } },
+      select: {
+        seasonSlot: { select: { id: true, startsAt: true, endsAt: true, status: true } },
+        games: {
+          where: { movedToGameId: null },
+          select: { gameNumber: true, scheduledDate: true, match: { select: { scheduledDate: true } } },
+        },
+      },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map(({ seasonSlot, games }) => ({
+      seasonSlotId: seasonSlot.id,
+      startsAt: seasonSlot.startsAt,
+      endsAt: seasonSlot.endsAt,
+      status: seasonSlot.status,
+      kickoffs: games.map((game) => gameKickoffOf(game, game.match)),
+    }));
   }
 
   async recordSyncedSlots(input: SyncedSlotsRecord): Promise<void> {
