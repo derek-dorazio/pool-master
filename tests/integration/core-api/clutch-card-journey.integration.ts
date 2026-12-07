@@ -9,7 +9,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestStatus, ContestType, ParticipantType, ProviderCode, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus, SportStat, TierSetKind } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus, SportStat, TemplateCoverageMode, TierSetKind } from '@poolmaster/shared/domain';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import type { ContestResponse, ContestEntryResponse, LeagueContextResponse } from '@poolmaster/shared/dto';
 import { createPlayerTierSetService } from '../../../packages/core-api/src/modules/events/wiring';
@@ -17,6 +17,8 @@ import { freshEventEdition, eventRoundSlots } from '../../support/event-edition'
 import { expectDefined } from '../../support/expect-defined';
 import { syncLeagueTo } from '../../support/league-sync';
 import { createMatchRow } from '../../support/match-rows';
+import { contestOnEvents } from '../../support/contest-rows';
+import { linkTestSlot } from '../../support/test-slots';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
@@ -66,9 +68,10 @@ beforeEach(() => cleanupTestData());
  * Clutch Card setup covering one of them, picking one player a tier with the best 4 counting.
  * Each team has eight rostered, rated players with a row on the event (as the field sync writes
  * them); a player's rating falls with their index, so the tiers are known. With `offered` false
- * the league names no player tier profile, so it does not offer the Clutch Card.
+ * the league names no player tier profile, so it does not offer the Clutch Card. `coverageMode`
+ * FROM_SLOT makes the setup a whole-playoff card from the starting slot to the final.
  */
-async function clutchPlayoff({ offered = true }: { offered?: boolean } = {}) {
+async function clutchPlayoff({ offered = true, coverageMode = TemplateCoverageMode.ONE_SLOT }: { offered?: boolean; coverageMode?: TemplateCoverageMode } = {}) {
   const prisma = getPrisma();
   const kickoff = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Clutch Journey ${randomUUID().slice(0, 8)}`, championshipYear: YEAR });
@@ -88,7 +91,7 @@ async function clutchPlayoff({ offered = true }: { offered?: boolean } = {}) {
     data: {
       scoringConfigurationId: await newScoringConfigurationId(prisma, { scoringDefinition: ScoringDefinition.COMPOSITE_TOTAL, settings: {} }),
       sportLeagueId: league.id, contestType: ContestType.CLUTCH_CARD, templateKey: COVERING_TEMPLATE_KEY, name: 'Clutch Card',
-      description: 'A test Clutch Card setup.', sortOrder: 1, coverageMode: 'ONE_SLOT', active: true,
+      description: 'A test Clutch Card setup.', sortOrder: 1, coverageMode, active: true,
       rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 4 }),
     },
     select: { id: true },
@@ -146,7 +149,8 @@ async function clutchPlayoff({ offered = true }: { offered?: boolean } = {}) {
     return { participantId: participant.id, name: participant.name, teamId: expectDefined(teams[team]).id, rowId: expectDefined(playerRows.find((row) => row.participantId === participant.id)).id };
   };
   return {
-    league, event, templateId: template.id, games, player,
+    league, event, edition, templateId: template.id, games, player, teamRowOf, position, seasonTeams, kickoff,
+    semifinalSlotId, finalSlotId,
     semifinalSeasonSlotId: seasonSlotOf(semifinalSlotId), finalSeasonSlotId: seasonSlotOf(finalSlotId),
   };
 }
@@ -164,80 +168,237 @@ function createContest(viewer: TestUserResult, leagueId: string, body: Record<st
 
 const errorCode = (response: { json: () => unknown }) => (response.json() as { error: { code: string } }).error.code;
 
+type Playoff = Awaited<ReturnType<typeof clutchPlayoff>>;
+type PlayerRef = ReturnType<Playoff['player']>;
+
+/**
+ * One player from each of the six tiers. Ratings fall across the teams in order (team 0's eight,
+ * then team 1's), so tier n holds the five players ranked 5(n-1)+1 to 5n, and the last tier the
+ * rest: ranks 1, 10, 15, 20, 25 and 32 fall in tiers 1 to 6. Teams 1 and 3 lose their semifinals.
+ */
+const lineupOf = (playoff: Playoff): PlayerRef[] => [playoff.player(0, 0), playoff.player(1, 1), playoff.player(1, 6), playoff.player(2, 3), playoff.player(3, 0), playoff.player(3, 7)];
+
+/** A box score line of receptions and receiving yards, which REDZONE scores as a point a catch and a point per ten yards. */
+const catches = (who: PlayerRef, receptions: number, yards: number) => ({
+  participantId: who.participantId, teamId: who.teamId, stats: [{ stat: SportStat.RECEPTIONS, value: receptions }, { stat: SportStat.RECEIVING_YARDS, value: yards }],
+});
+
+/** The semifinals' box scores: 6+8 = 14, 2+1 = 3, 5+5 = 10, 1+0 = 1, 4+3 = 7, 3+2 = 5 for the lineup in order. */
+const semifinalBoxScores = (playoff: Playoff): [string, ReturnType<typeof catches>[]][] => {
+  const [gameOne, gameTwo] = playoff.games;
+  return [
+    [expectDefined(gameOne).gameId, [catches(playoff.player(0, 0), 6, 80), catches(playoff.player(1, 1), 2, 10), catches(playoff.player(1, 6), 5, 50)]],
+    [expectDefined(gameTwo).gameId, [catches(playoff.player(2, 3), 1, 0), catches(playoff.player(3, 0), 4, 30), catches(playoff.player(3, 7), 3, 20)]],
+  ];
+};
+
+/**
+ * A Clutch Card a commissioner made from the league's setup at `startingSlotId` and opened once the
+ * semifinal's stars are tiered (as a released event's player tier set build does), with one entry
+ * of theirs; and the calls a test makes on it.
+ */
+async function openedCard(playoff: Playoff, startingSlotId = playoff.semifinalSeasonSlotId) {
+  const { commissioner, leagueId } = await commissionerLeague();
+  const rootAdmin = await createTestUser({ isRootAdmin: true });
+  const app = getApp();
+  await createPlayerTierSetService(getAppPrisma()).buildDue(playoff.league.id, null);
+
+  const created = await createContest(commissioner, leagueId, {
+    name: 'Clutch Card', sportEventIds: [playoff.event.id], contestType: ContestType.CLUTCH_CARD, templateId: playoff.templateId, startingSlotId,
+  });
+  expect([created.statusCode, created.body]).toEqual([201, expect.any(String)]);
+  const contestId = created.json<ContestResponse>().contest.id;
+  const opened = await app.inject({ method: 'POST', url: `/api/v1/leagues/${leagueId}/contest-management/contests/${contestId}/open`, headers: withoutJsonBodyHeaders(commissioner.headers) });
+  expect([opened.statusCode, opened.body]).toEqual([200, expect.any(String)]);
+  const entered = await app.inject({ method: 'POST', url: `/api/v1/contests/${contestId}/entries/me`, headers: withoutJsonBodyHeaders(commissioner.headers) });
+  expect([entered.statusCode, entered.body]).toEqual([201, expect.any(String)]);
+  const entryId = entered.json<ContestEntryResponse>().entry.id;
+
+  const pick = (rowId: string) => app.inject({ method: 'PUT', url: `/api/v1/selections/${contestId}/entries/${entryId}/picks/${rowId}`, headers: withoutJsonBodyHeaders(commissioner.headers) });
+  return {
+    commissioner, leagueId, rootAdmin, contestId, entryId, pick,
+    /** Picks each player, one request a pick as the pick room sends them, and submits the entry. */
+    async pickAndSubmit(lineup: readonly PlayerRef[]) {
+      for (const player of lineup) {
+        // poolmaster-allow-query-in-loop: one pick a request, as the pick room sends them
+        const picked = await pick(player.rowId);
+        expect([player.name, picked.statusCode, picked.statusCode === 200 ? '' : picked.body]).toEqual([player.name, 200, '']);
+      }
+      const contestRead = await app.inject({ method: 'GET', url: `/api/v1/contests/${contestId}`, headers: commissioner.headers });
+      const entrySlotId = expectDefined(contestRead.json<ContestResponse>().contest.coveredSlots[0]).entrySlotId;
+      const submitted = await app.inject({ method: 'POST', url: `/api/v1/selections/${contestId}/entries/${entryId}/slots/${entrySlotId}/submit`, headers: withoutJsonBodyHeaders(commissioner.headers) });
+      expect([submitted.statusCode, submitted.body]).toEqual([200, expect.any(String)]);
+    },
+    /** The root admin enters each Game's box score, then the app's jobs run. */
+    async enterBoxScores(boxScores: readonly [string, ReturnType<typeof catches>[]][]) {
+      for (const [gameId, lines] of boxScores) {
+        // poolmaster-allow-query-in-loop: one box score a Game, as the root admin enters them
+        const written = await app.inject({ method: 'PUT', url: `/api/v1/events/${playoff.event.id}/games/${gameId}/box-score`, headers: rootAdmin.headers, payload: { lines } });
+        expect([written.statusCode, written.statusCode === 200 ? '' : written.body]).toEqual([200, '']);
+      }
+      await drainBackgroundJobs();
+    },
+    /** Moves a Season slot of the playoff on, as the feed's slot status would, then the app's jobs run. */
+    async moveSlot(seasonSlotId: string, toStatus: SeasonSlotStatus) {
+      await integrationSlotStatuses().setSlotStatus({ sportEventId: playoff.event.id, seasonSlotId, toStatus, actorUserId: rootAdmin.user.id });
+      await drainBackgroundJobs();
+    },
+    /** The entry's total on the live leaderboard. */
+    async liveTotal() {
+      const live = await app.inject({ method: 'GET', url: `/api/v1/contests/${contestId}/leaderboard`, headers: commissioner.headers });
+      expect(live.statusCode).toBe(200);
+      return expectDefined(live.json<{ entries: { entryId: string; totalScore: number | null }[] }>().entries.find((entry) => entry.entryId === entryId)).totalScore;
+    },
+    /** An entry's frozen total and place: the commissioner's unless another is named. */
+    async frozen(contestEntryId = entryId) {
+      const standing = await getPrisma().contestEntryStanding.findUniqueOrThrow({ where: { contestEntryId }, select: { totalScore: true, displayPosition: true } });
+      return [Number(standing.totalScore), standing.displayPosition];
+    },
+    async status() {
+      const read = await app.inject({ method: 'GET', url: `/api/v1/contests/${contestId}`, headers: commissioner.headers });
+      return read.json<ContestResponse>().contest.status;
+    },
+  };
+}
+
+/**
+ * A second member of the card's pool, with a team of their own (as joining by the league's link
+ * leaves them), whose entry picks `lineup` and is submitted.
+ */
+async function memberEntry(card: Awaited<ReturnType<typeof openedCard>>, lineup: readonly PlayerRef[]) {
+  const prisma = getPrisma();
+  const member = await createTestUser({ displayName: 'Clutch Rival' });
+  await prisma.leagueMembership.create({ data: { leagueId: card.leagueId, userId: member.user.id, role: 'MEMBER', status: 'ACTIVE', joinedAt: new Date() } });
+  const squad = await prisma.squad.create({ data: { leagueId: card.leagueId, createdBy: member.user.id, name: 'Rival Team' }, select: { id: true } });
+  await prisma.squadMembership.create({ data: { leagueId: card.leagueId, squadId: squad.id, userId: member.user.id, status: 'ACTIVE', joinedAt: new Date() } });
+  const app = getApp();
+  const entered = await app.inject({ method: 'POST', url: `/api/v1/contests/${card.contestId}/entries/me`, headers: withoutJsonBodyHeaders(member.headers) });
+  expect([entered.statusCode, entered.body]).toEqual([201, expect.any(String)]);
+  const entryId = entered.json<ContestEntryResponse>().entry.id;
+  for (const player of lineup) {
+    // poolmaster-allow-query-in-loop: one pick a request, as the pick room sends them
+    const picked = await app.inject({ method: 'PUT', url: `/api/v1/selections/${card.contestId}/entries/${entryId}/picks/${player.rowId}`, headers: withoutJsonBodyHeaders(member.headers) });
+    expect([player.name, picked.statusCode, picked.statusCode === 200 ? '' : picked.body]).toEqual([player.name, 200, '']);
+  }
+  const contestRead = await app.inject({ method: 'GET', url: `/api/v1/contests/${card.contestId}`, headers: member.headers });
+  const entrySlotId = expectDefined(contestRead.json<ContestResponse>().contest.coveredSlots[0]).entrySlotId;
+  const submitted = await app.inject({ method: 'POST', url: `/api/v1/selections/${card.contestId}/entries/${entryId}/slots/${entrySlotId}/submit`, headers: withoutJsonBodyHeaders(member.headers) });
+  expect([submitted.statusCode, submitted.body]).toEqual([200, expect.any(String)]);
+  return { member, entryId };
+}
+
 describe('a Clutch Card through the API (#2030)', () => {
   it('is made from the league\'s setup on the semifinal, opened once its stars are tiered, picked one player a tier, scored by each player\'s composite from the box scores with the best 4 counting, and settled when the semifinal completes', async () => {
     const playoff = await clutchPlayoff();
-    const { commissioner, leagueId } = await commissionerLeague();
-    const rootAdmin = await createTestUser({ isRootAdmin: true });
-    const app = getApp();
+    const card = await openedCard(playoff);
 
-    // The semifinal's stars, tiered by rating as a released event's player tier set build does.
-    await createPlayerTierSetService(getAppPrisma()).buildDue(playoff.league.id, null);
-
-    const created = await createContest(commissioner, leagueId, {
-      name: 'Semifinal Clutch Card', sportEventIds: [playoff.event.id], contestType: ContestType.CLUTCH_CARD,
-      templateId: playoff.templateId, startingSlotId: playoff.semifinalSeasonSlotId,
-    });
-    expect([created.statusCode, created.body]).toEqual([201, expect.any(String)]);
-    const contestId = created.json<ContestResponse>().contest.id;
-    const opened = await app.inject({ method: 'POST', url: `/api/v1/leagues/${leagueId}/contest-management/contests/${contestId}/open`, headers: withoutJsonBodyHeaders(commissioner.headers) });
-    expect([opened.statusCode, opened.body]).toEqual([200, expect.any(String)]);
-
-    const entered = await app.inject({ method: 'POST', url: `/api/v1/contests/${contestId}/entries/me`, headers: withoutJsonBodyHeaders(commissioner.headers) });
-    expect([entered.statusCode, entered.body]).toEqual([201, expect.any(String)]);
-    const entryId = entered.json<ContestEntryResponse>().entry.id;
-
-    // One player from each of the six tiers. Ratings fall across the teams in order (team 0's
-    // eight, then team 1's), so tier n holds the five players ranked 5(n-1)+1 to 5n, and the last
-    // tier the rest: ranks 1, 10, 15, 20, 25 and 32 fall in tiers 1 to 6.
     const set = await getPrisma().sportEventSlotParticipantValuation.findMany({
       where: { setKind: TierSetKind.PLAYER, slot: { sportEventId: playoff.event.id } },
       select: { sportEventParticipantId: true, tier: { select: { tierNumber: true } } },
     });
     const tierOf = (rowId: string) => set.find((row) => row.sportEventParticipantId === rowId)?.tier?.tierNumber ?? null;
-    const lineup = [playoff.player(0, 0), playoff.player(1, 1), playoff.player(1, 6), playoff.player(2, 3), playoff.player(3, 0), playoff.player(3, 7)];
+    const lineup = lineupOf(playoff);
     expect(lineup.map((pick) => tierOf(pick.rowId))).toEqual([1, 2, 3, 4, 5, 6]);
-    for (const pick of lineup) {
-      // poolmaster-allow-query-in-loop: one pick a request, as the pick room sends them
-      const picked = await app.inject({ method: 'PUT', url: `/api/v1/selections/${contestId}/entries/${entryId}/picks/${pick.rowId}`, headers: withoutJsonBodyHeaders(commissioner.headers) });
-      expect([pick.name, picked.statusCode, picked.statusCode === 200 ? '' : picked.body]).toEqual([pick.name, 200, '']);
-    }
-    const contestRead = await app.inject({ method: 'GET', url: `/api/v1/contests/${contestId}`, headers: commissioner.headers });
-    const entrySlotId = expectDefined(contestRead.json<ContestResponse>().contest.coveredSlots[0]).entrySlotId;
-    const submitted = await app.inject({ method: 'POST', url: `/api/v1/selections/${contestId}/entries/${entryId}/slots/${entrySlotId}/submit`, headers: withoutJsonBodyHeaders(commissioner.headers) });
-    expect([submitted.statusCode, submitted.body]).toEqual([200, expect.any(String)]);
+    await card.pickAndSubmit(lineup);
 
-    // The semifinals are played. The root admin enters each Game's box score: receptions and
-    // receiving yards, which REDZONE scores as a point a catch and a point per ten yards.
-    const catches = (who: ReturnType<typeof playoff.player>, receptions: number, yards: number) => ({
-      participantId: who.participantId, teamId: who.teamId, stats: [{ stat: SportStat.RECEPTIONS, value: receptions }, { stat: SportStat.RECEIVING_YARDS, value: yards }],
+    // The semifinals are played and their box scores entered. The best 4 count: 14 + 10 + 7 + 5 = 36.
+    await card.enterBoxScores(semifinalBoxScores(playoff));
+    await card.moveSlot(playoff.semifinalSeasonSlotId, SeasonSlotStatus.IN_PROGRESS);
+    expect(await card.liveTotal()).toBe(36);
+
+    await card.moveSlot(playoff.semifinalSeasonSlotId, SeasonSlotStatus.COMPLETED);
+    expect(await card.status()).toBe(ContestStatus.COMPLETED);
+    expect(await card.frozen()).toEqual([36, '1']);
+  });
+
+  it('refuses a pick of a team\'s row, and of a player tiered only in another covered slot\'s set, picking only from its first covered slot\'s player set', async () => {
+    const playoff = await clutchPlayoff();
+    const card = await openedCard(playoff);
+    // A player rostered after the semifinal's set was built, tiered only in the final's player set.
+    const prisma = getPrisma();
+    const late = await prisma.participant.create({ data: { sportLeagueId: playoff.league.id, name: 'Late Signing', participantType: ParticipantType.INDIVIDUAL }, select: { id: true } });
+    const lateRow = await prisma.sportEventParticipant.create({ data: { sportEventId: playoff.event.id, participantId: late.id, teamSportEventParticipantId: playoff.teamRowOf(0) }, select: { id: true } });
+    const finalTier = await prisma.sportEventSlotTier.create({ data: { sportEventSlotId: playoff.finalSlotId, setKind: TierSetKind.PLAYER, tierKey: 'final-1', tierNumber: 1 }, select: { id: true } });
+    await prisma.sportEventSlotParticipantValuation.create({
+      data: { sportEventId: playoff.event.id, sportEventSlotId: playoff.finalSlotId, sportEventParticipantId: lateRow.id, setKind: TierSetKind.PLAYER, sportEventSlotTierId: finalTier.id, tierOrderIndex: 1, tierAssignedSource: 'MANUAL' },
     });
-    const [gameOne, gameTwo] = playoff.games;
-    const boxScores: [string, ReturnType<typeof catches>[]][] = [
-      [expectDefined(gameOne).gameId, [catches(playoff.player(0, 0), 6, 80), catches(playoff.player(1, 1), 2, 10), catches(playoff.player(1, 6), 5, 50)]],
-      [expectDefined(gameTwo).gameId, [catches(playoff.player(2, 3), 1, 0), catches(playoff.player(3, 0), 4, 30), catches(playoff.player(3, 7), 3, 20)]],
-    ];
-    for (const [gameId, lines] of boxScores) {
-      // poolmaster-allow-query-in-loop: one box score a Game, as the root admin enters them
-      const written = await app.inject({ method: 'PUT', url: `/api/v1/events/${playoff.event.id}/games/${gameId}/box-score`, headers: rootAdmin.headers, payload: { lines } });
-      expect([written.statusCode, written.statusCode === 200 ? '' : written.body]).toEqual([200, '']);
-    }
+
+    const team = await card.pick(playoff.teamRowOf(0));
+    const otherSet = await card.pick(lateRow.id);
+
+    expect([team.statusCode, errorCode(team)]).toEqual([400, 'PARTICIPANT_NOT_SELECTABLE']);
+    expect([otherSet.statusCode, errorCode(otherSet)]).toEqual([400, 'TIER_MISSING']);
+    await expect(prisma.contestEntryPick.count({ where: { entryId: card.entryId } })).resolves.toBe(0);
+  });
+
+  it('adds nothing more for a player whose team is out: a whole-playoff card scores the final\'s Games for the winners\' players only, and refuses a final box score line for a beaten team\'s player', async () => {
+    const playoff = await clutchPlayoff({ coverageMode: TemplateCoverageMode.FROM_SLOT });
+    const card = await openedCard(playoff);
+    await card.pickAndSubmit(lineupOf(playoff));
+    await card.enterBoxScores(semifinalBoxScores(playoff));
+    await card.moveSlot(playoff.semifinalSeasonSlotId, SeasonSlotStatus.IN_PROGRESS);
+    await card.moveSlot(playoff.semifinalSeasonSlotId, SeasonSlotStatus.COMPLETED);
+    // Through the semifinals, the best 4 of 14, 3, 10, 1, 7, 5.
+    expect(await card.liveTotal()).toBe(36);
+
+    // The final: team 0 against team 2. Teams 1 and 3 are out.
+    const prisma = getPrisma();
+    const finalRound = await prisma.sportEventRound.create({ data: { sportEventId: playoff.event.id, sportEventSlotId: playoff.finalSlotId, roundNumber: 2, scheduledDate: playoff.kickoff } });
+    const finalMatch = await createMatchRow(prisma, {
+      sportEventId: playoff.event.id, sportEventRoundId: finalRound.id, sportEventSlotId: playoff.finalSlotId, matchNumber: 1,
+      teams: [playoff.teamRowOf(0), playoff.teamRowOf(2)], isNeutralSite: true, scheduledDate: playoff.kickoff, result: { scores: [27, 20], winnerSideNumber: 1 },
+    });
+    const finalGame = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: finalMatch.id }, select: { id: true } });
+
+    const beaten = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${playoff.event.id}/games/${finalGame.id}/box-score`, headers: card.rootAdmin.headers, payload: { lines: [catches(playoff.player(1, 6), 9, 90)] } });
+    expect([beaten.statusCode, errorCode(beaten)]).toEqual([422, 'BOX_SCORE_TEAM_NOT_IN_GAME']);
+
+    // Team 0's player adds 2+2 = 4 (18 in all), team 2's 9+9 = 18 (19 in all). Best 4: 19 + 18 + 10 + 7 = 54.
+    await card.enterBoxScores([[finalGame.id, [catches(playoff.player(0, 0), 2, 20), catches(playoff.player(2, 3), 9, 90)]]]);
+    await card.moveSlot(playoff.finalSeasonSlotId, SeasonSlotStatus.IN_PROGRESS);
+    expect(await card.liveTotal()).toBe(54);
+    await card.moveSlot(playoff.finalSeasonSlotId, SeasonSlotStatus.COMPLETED);
+    expect(await card.status()).toBe(ContestStatus.COMPLETED);
+    expect(await card.frozen()).toEqual([54, '1']);
+  });
+
+  it('raises STATS_CHANGED_AFTER_SETTLEMENT when a settled card\'s box score is corrected, and Re-settle moves its frozen total and places to the corrected scores', async () => {
+    const playoff = await clutchPlayoff();
+    const card = await openedCard(playoff);
+    await card.pickAndSubmit(lineupOf(playoff));
+    // A rival member's entry, one player a tier too: ranks 2, 9, 11, 17, 21 and 26.
+    const rival = await memberEntry(card, [playoff.player(0, 1), playoff.player(1, 0), playoff.player(1, 2), playoff.player(2, 0), playoff.player(2, 4), playoff.player(3, 1)]);
+    // The pool's year stays open while another of its contests, on a later event of the year, still runs.
+    const prisma = getPrisma();
+    const later = await prisma.sportEvent.create({ data: { ...await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: playoff.league.id, championshipYear: YEAR }), name: `Later ${randomUUID().slice(0, 8)}`, startDate: new Date(playoff.kickoff.getTime() + 7 * 24 * 60 * 60 * 1000), status: SportEventStatus.SCHEDULED } });
+    await linkTestSlot(prisma, later);
+    await prisma.contest.create({ data: { leagueId: card.leagueId, ...(await contestOnEvents(prisma, [later.id])), name: 'Later contest', status: ContestStatus.OPEN, contestType: ContestType.TIERED } });
+
+    // The rival's players score 10, 6, 10 and 4: the best 4 make 30.
+    const [gameOne, gameTwo] = semifinalBoxScores(playoff);
+    await card.enterBoxScores([
+      [gameOne[0], [...gameOne[1], catches(playoff.player(1, 0), 5, 50), catches(playoff.player(1, 2), 3, 30)]],
+      [gameTwo[0], [...gameTwo[1], catches(playoff.player(2, 0), 5, 50), catches(playoff.player(3, 1), 2, 20)]],
+    ]);
+    await card.moveSlot(playoff.semifinalSeasonSlotId, SeasonSlotStatus.IN_PROGRESS);
+    await card.moveSlot(playoff.semifinalSeasonSlotId, SeasonSlotStatus.COMPLETED);
+    expect([await card.frozen(), await card.frozen(rival.entryId)]).toEqual([[36, '1'], [30, '2']]);
+
+    // The stat correction: team 0's star had 1 catch for 5 yards, not 6 for 80 (1 point, not 14).
+    await card.enterBoxScores([[gameOne[0], [catches(playoff.player(0, 0), 1, 5)]]]);
+    await expect(getPrisma().providerSyncFinding.findMany({
+      where: { kind: ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT, sportEventId: playoff.event.id },
+      select: { seasonSlotId: true, status: true },
+    })).resolves.toEqual([{ seasonSlotId: playoff.semifinalSeasonSlotId, status: ProviderSyncFindingStatus.OPEN }]);
+    // Settled, the card keeps its frozen board until a root admin re-settles it.
+    expect([await card.frozen(), await card.frozen(rival.entryId)]).toEqual([[36, '1'], [30, '2']]);
+
+    const resettled = await getApp().inject({ method: 'POST', url: `/api/v1/events/${playoff.event.id}/slots/${playoff.semifinalSeasonSlotId}/resettle`, headers: card.rootAdmin.headers, payload: {} });
+    expect([resettled.statusCode, resettled.statusCode === 200 ? '' : resettled.body]).toEqual([200, '']);
     await drainBackgroundJobs();
 
-    // Scores: 6+8 = 14, 2+1 = 3, 5+5 = 10, 1+0 = 1, 4+3 = 7, 3+2 = 5. The best 4 count: 14 + 10 + 7 + 5 = 36.
-    await integrationSlotStatuses().setSlotStatus({ sportEventId: playoff.event.id, seasonSlotId: playoff.semifinalSeasonSlotId, toStatus: SeasonSlotStatus.IN_PROGRESS, actorUserId: rootAdmin.user.id });
-    await drainBackgroundJobs();
-    const live = await app.inject({ method: 'GET', url: `/api/v1/contests/${contestId}/leaderboard`, headers: commissioner.headers });
-    expect(live.statusCode).toBe(200);
-    const liveEntry = expectDefined(live.json<{ entries: { entryId: string; totalScore: number | null }[] }>().entries.find((entry) => entry.entryId === entryId));
-    expect(liveEntry.totalScore).toBe(36);
-
-    await integrationSlotStatuses().setSlotStatus({ sportEventId: playoff.event.id, seasonSlotId: playoff.semifinalSeasonSlotId, toStatus: SeasonSlotStatus.COMPLETED, actorUserId: rootAdmin.user.id });
-    await drainBackgroundJobs();
-    const settled = await app.inject({ method: 'GET', url: `/api/v1/contests/${contestId}`, headers: commissioner.headers });
-    expect(settled.json<ContestResponse>().contest.status).toBe(ContestStatus.COMPLETED);
-    const standing = await getPrisma().contestEntryStanding.findUniqueOrThrow({ where: { contestEntryId: entryId }, select: { totalScore: true, displayPosition: true } });
-    expect([Number(standing.totalScore), standing.displayPosition]).toEqual([36, '1']);
+    // The best 4 now: 10 + 7 + 5 + 3 = 25, behind the rival's 30.
+    expect([await card.frozen(), await card.frozen(rival.entryId)]).toEqual([[25, '2'], [30, '1']]);
   });
 
   it('is refused with 422 CONTEST_CLUTCH_CARD_NOT_OFFERED on a league that names no player tier profile', async () => {
