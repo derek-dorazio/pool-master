@@ -4,12 +4,16 @@
  * the year counts final. The job checks again as it runs: every counted contest final and every
  * cup of the year crowned (#2036). The close freezes the league's profiles (#2035) and writes each
  * squad's final place (LeagueChampionshipYearStanding) in one write, so a closed year's standings
- * are read, never worked out again. Never reopened. A year closed before the close stored its
- * standings has them stored by this job too, queued by the hourly check.
+ * are read, never worked out again, and says the year closed (LEAGUE_CHAMPIONSHIP_YEAR_CLOSED), whose
+ * follow-up, the year in review, lands in the same write. Never reopened. A year closed before the
+ * close stored its standings has them stored by this job too, queued by the hourly check; that is
+ * not a close, so it sends no year in review.
  */
 
 import type { LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
+import { DomainEventType } from '../domain-events/domain-event';
+import type { DomainEvents } from '../domain-events/domain-events';
 import type { CloseLeagueChampionshipYearJobPayload } from './year-close-job-requests';
 import type { ChampionshipService } from './service';
 
@@ -17,6 +21,8 @@ export interface ChampionshipYearCloseServiceDeps {
   years: Pick<LeagueChampionshipYearRepository, 'isClosed' | 'readYearState' | 'close' | 'storeMissingStandings'>;
   /** The year's standings as they stand at the close: the one computation, under the league's profiles the close freezes. */
   standings: Pick<ChampionshipService, 'getYear'>;
+  /** The close's follow-ups (#2666): the year in review. */
+  domainEvents: Pick<DomainEvents, 'collect'>;
   now?: () => Date;
   logger?: Pick<FastifyBaseLogger, 'debug' | 'info'>;
 }
@@ -53,7 +59,9 @@ export class ChampionshipYearCloseService {
       return false;
     }
     const standings = await this.standingsOf(key);
-    const closed = await this.deps.years.close(key, now, standings);
+    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.LEAGUE_CHAMPIONSHIP_YEAR_CLOSED, ...key });
+    const closed = await this.deps.years.close(key, now, standings, followUps.jobs);
+    if (closed) followUps.queued();
     if (closed) this.deps.logger?.info({ action: 'championship.year.closed', data: { ...key, closedAt: now, squadCount: standings.length } }, 'Closed a championship year');
     return closed;
   }

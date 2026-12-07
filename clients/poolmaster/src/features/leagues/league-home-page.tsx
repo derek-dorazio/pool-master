@@ -23,7 +23,6 @@ import { ContestHeroes } from './league-home-heroes';
 import { LeagueIcon } from './league-icon';
 import { buildLeagueTeamPath } from './league-routing';
 import { useLeagueContext } from './use-league-context';
-import { YearReviewBanner } from '@/features/championships/year-review-banner';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { OpensSoonCard } from '@/features/event-pages/opens-soon-card';
 import { LeagueSetupGuideCard } from './league-setup-guide-card';
@@ -103,7 +102,6 @@ export function LeagueHomePage() {
         </Notice>
       ) : null}
       {viewer.isCommissioner ? <OpensSoonCard leagueCode={leagueCode} /> : null}
-      <YearReviewBanner isCommissioner={viewer.isCommissioner} league={league} />
 
       <PageHeader
         description={league.description?.trim() ? (

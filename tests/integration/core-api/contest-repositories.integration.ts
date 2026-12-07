@@ -1,6 +1,6 @@
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, entrySlotIdsOf, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, SportEventStatus, TemplateCoverageMode, SportEventParticipantStatus, type ContestScoring, EmailSubjectKind, emailSlotSet, type EmailSubject } from '@poolmaster/shared/domain';
 import type { ContestCreate, EmailMessageRecord } from '@poolmaster/shared/db';
 import {
   PrismaContestConfigTemplateRepository,
@@ -366,12 +366,49 @@ describe('ContestRepository', () => {
     await getPrisma().contest.update({ where: { id: abandoned.id }, data: { createdAt: new Date('2026-04-01T00:00:00.000Z') } });
 
     const drafts = await repos().contests.findDraftsStartingBy({
-      firstStartsBy: new Date('2026-06-05T00:00:00.000Z'),
+      startsAfter: new Date('2026-06-03T00:00:00.000Z'),
+      startsBy: new Date('2026-06-05T00:00:00.000Z'),
       createdBy: new Date('2026-06-02T00:00:00.000Z'),
-      firstStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
+      slotStatuses: [SeasonSlotStatus.SCHEDULED],
+      eventStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
     });
 
     expect(drafts.filter((contest) => contest.leagueId === league.id).map((contest) => contest.id)).toEqual([soon.id]);
+  });
+
+  it('finds a draft on a synced slot starting by the time asked though its event is already under way, and not one whose synced slot has started or starts later', async () => {
+    const prisma = getPrisma();
+    const { league, event, suffix } = await createLeagueAndEvent();
+    const later = await createLaterEvent(suffix);
+    // Both events are under way: a draft is read by its own slot's start and status, never its event's.
+    await prisma.sportEvent.updateMany({ where: { id: { in: [event.id, later.event.id] } }, data: { status: 'IN_PROGRESS', startDate: new Date('2026-05-01T12:00:00.000Z') } });
+    const due = await createContest(league.id, event.id, 'Due', ContestStatus.DRAFT);
+    const started = await createContest(league.id, later.event.id, 'Started', ContestStatus.DRAFT);
+    const syncSlotOf = async (contestId: string, data: { startsAt: Date; status: SeasonSlotStatus }) => {
+      const rows = await prisma.contestSeasonSlot.findMany({ where: { contestId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+      await prisma.sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: rows.map((row) => row.sportLeagueSeasonCompetitionSlotId) } }, data: { ...data, isTestData: false } });
+    };
+    await syncSlotOf(due.id, { startsAt: new Date('2026-06-04T20:00:00.000Z'), status: SeasonSlotStatus.SCHEDULED });
+    await syncSlotOf(started.id, { startsAt: new Date('2026-06-03T20:00:00.000Z'), status: SeasonSlotStatus.IN_PROGRESS });
+    await prisma.contest.updateMany({ where: { id: { in: [due.id, started.id] } }, data: { createdAt: new Date('2026-06-01T00:00:00.000Z') } });
+
+    const drafts = await repos().contests.findDraftsStartingBy({
+      startsAfter: new Date('2026-06-03T00:00:00.000Z'),
+      startsBy: new Date('2026-06-05T00:00:00.000Z'),
+      createdBy: new Date('2026-06-02T00:00:00.000Z'),
+      slotStatuses: [SeasonSlotStatus.SCHEDULED],
+      eventStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
+    });
+    const notYet = await repos().contests.findDraftsStartingBy({
+      startsAfter: new Date('2026-06-03T00:00:00.000Z'),
+      startsBy: new Date('2026-06-04T00:00:00.000Z'),
+      createdBy: new Date('2026-06-02T00:00:00.000Z'),
+      slotStatuses: [SeasonSlotStatus.SCHEDULED],
+      eventStatuses: [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED],
+    });
+
+    expect(drafts.filter((contest) => contest.leagueId === league.id).map((contest) => contest.id)).toEqual([due.id]);
+    expect(notYet.filter((contest) => contest.leagueId === league.id)).toEqual([]);
   });
 
   it("finds only the league's own contests open for entries, oldest first, by id and name", async () => {

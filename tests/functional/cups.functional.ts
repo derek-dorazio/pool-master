@@ -57,6 +57,7 @@ import {
 } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, inCurrentSeason, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, runYearEnd } from './setup';
+import { awaitSentMailMatching } from './mail';
 import { keyedSlotDefinitionId } from '../support/event-edition';
 import { testSlotIdIn, uniqueTestSlotLabel } from '../support/test-slots';
 import { expectDefined } from '../support/expect-defined';
@@ -421,6 +422,9 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
 
     // Past the settle date the year end runs (#2666), closing the year on the custom points.
     await runYearEnd(league.id, SEASON);
+    // The close sends the year in review by itself (#2666): no commissioner presses Send.
+    const review = expectDefined(await awaitSentMailMatching(member.email, (mail) => mail.subject.endsWith(`${String(SEASON)} in Cup Harriers ${RUN}`)), 'the member\'s year in review');
+    expect(review.text).toContain(`${String(SEASON)} World Marathon Majors (men) Season Cup: 1st of 2, 25 points · Champion`);
 
     // A crowned cup keeps the profile it was crowned on.
     await updateLeagueCupSettings({
