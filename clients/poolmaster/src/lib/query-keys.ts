@@ -159,6 +159,8 @@ export const QueryKeys = {
      */
     contextById: (leagueId: QueryKeyId) => ['poolmaster', 'league-by-id', leagueId] as const,
     members: (leagueId: QueryKeyId) => ['poolmaster', 'league-members', leagueId] as const,
+    /** The league's favorite sport leagues and preferred sport (#2709); commissioners only. */
+    favoriteSportLeagues: (leagueId: QueryKeyId) => ['poolmaster', 'league-favorite-sport-leagues', leagueId] as const,
   },
   /** A league's setup guide for its commissioners (#2705): League Home's card and League settings' step. */
   leagueSetupGuide: {

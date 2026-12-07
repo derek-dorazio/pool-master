@@ -30,8 +30,9 @@ type LeagueFixture = Pick<
   | 'planEntitlements'
   | 'planRenewsAt'
   | 'giftEndsAt'
-  | 'mutedSportLeagueIds'
   | 'eventEmailDelivery'
+  | 'championshipSwitch'
+  | 'cupsSwitch'
 >;
 
 type CurrentUserFixture = Pick<
@@ -138,8 +139,9 @@ const baseLeague: LeagueFixture = {
   planEntitlements: buildPlanEntitlements(),
   planRenewsAt: '2027-04-24T00:00:00.000Z',
   giftEndsAt: '2027-04-24T00:00:00.000Z',
-  mutedSportLeagueIds: [],
   eventEmailDelivery: 'PER_EVENT',
+  championshipSwitch: 'ON',
+  cupsSwitch: 'ON',
 };
 
 const baseSquadMember: LeagueSquadMemberFixture = {

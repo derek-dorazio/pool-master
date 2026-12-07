@@ -174,7 +174,7 @@ async function runVoidJobs() {
 }
 
 describe('picks on a game the provider postpones or moves are voided (#2016)', () => {
-  it('voids a pick\'em pick on the game the provider postpones, with its reason, and sends the week it leaves short back to draft before kickoff', async () => {
+  it('voids a pick\'em pick on the game the provider postpones, with its reason, and keeps the week submitted: the voided game keeps its value in the range', async () => {
     const week = await providerWeek(WEEK_1);
     const [postponed, played] = week.games.map((game) => expectDefined(game));
     const { weekStatus, picksOf } = await enteredContest(ContestType.PICK_EM, [week]);
@@ -188,8 +188,9 @@ describe('picks on a game the provider postpones or moves are voided (#2016)', (
     expect(await runVoidJobs()).toEqual([{ sportEventId: week.event.id }]);
     expect(await picksOf(expectDefined(postponed))).toEqual([{ voidedAt: expect.any(Date), voidReason: PredictionVoidReason.GAME_POSTPONED }]);
     expect(await picksOf(expectDefined(played))).toEqual([{ voidedAt: null, voidReason: null }]);
-    // The one game left takes value 1, but its pick holds 2: the entry fixes it and submits again.
-    expect(await weekStatus(week)).toBe(ContestEntryStatus.DRAFT);
+    // The game left keeps its 2, still within the week's 1 to 2: the postponed game's place stays in
+    // the range, its voided pick keeps its value and scores 0 (#2674).
+    expect(await weekStatus(week)).toBe(ContestEntryStatus.SUBMITTED);
   });
 
   it('voids a survivor pick on the game the provider moves to another week, with its reason and the week it moved to, and frees its team to be picked again', async () => {

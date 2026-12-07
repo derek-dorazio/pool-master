@@ -25,12 +25,11 @@ import { hasPlanFeature, lowestPlanIncluding } from '@/features/plans/plan-featu
 import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
 import { ExtendLeagueGift } from '@/features/plans/extend-league-gift';
 import { useAuth } from '@/features/auth/auth-context';
-import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import {
   EVENT_EMAIL_DELIVERY_COPY,
   EVENT_EMAIL_FEATURES,
-  describeEventEmailSportLeagues,
-  describeEventEmailsSection,
+  describeFavoriteSportLeagues,
+  describeFavoriteSportsSection,
   hasEventEmails,
   hasWeeklyDigest,
 } from './event-emails-view';
@@ -49,15 +48,17 @@ import {
   buildLeagueWebAddress,
 } from './league-routing';
 import { useLeagueContext } from './use-league-context';
+import { LeagueFeatureSwitchesSection } from './league-feature-switches-section';
 import { LeagueSettingsSetupStep } from './league-settings-setup-step';
+import { useLeagueFavoriteSportLeaguesQuery } from './use-league-favorite-sport-leagues-query';
 import { useLeagueMembersQuery } from './use-league-members-query';
 import { EditLeagueDialog } from './edit-league-dialog';
 
 /**
  * League settings, the first page of Commissioner tools: the league's properties with one Edit
- * for all of them, the championship settings with their own Edit, the sport leagues the
- * commissioners hear about (#851) with theirs, the league's plan (#945) with its Change, then the
- * danger zone.
+ * for all of them, the championship settings with their own Edit, the league's favorite sports
+ * (#2709; on a plan with event emails, #851, the ones its commissioners hear about) with theirs,
+ * the league's plan (#945) with its Change, then the danger zone.
  */
 export function LeagueSettingsPage() {
   const displayPreferences = useDisplayPreferences();
@@ -65,7 +66,7 @@ export function LeagueSettingsPage() {
   const { league, viewer } = useLeagueContext(leagueCode);
   const leagueId = league?.id ?? '';
   const { members } = useLeagueMembersQuery(leagueId);
-  const sportLeaguesQuery = useSportLeaguesQuery();
+  const favoritesQuery = useLeagueFavoriteSportLeaguesQuery(leagueId);
   // The points and championship profiles the league is on, named from the profiles the API lists (#2035).
   const currentYear = useChampionshipCalendarQuery(leagueId).data?.currentYear ?? null;
   const profileNames = useLeagueProfileNames(league !== undefined && hasPlanFeature(league, PlanFeature.CUP_SETTINGS) ? league : null, currentYear);
@@ -254,44 +255,46 @@ export function LeagueSettingsPage() {
         </LockedSection>
       )}
 
-      {hasEventEmails(league) ? (
-        <SectionCard
-          trailing={(
-            <LinkButton
-              data-testid="league-settings-event-emails-edit"
-              isDisabled={isInactive}
-              size="sm"
-              to={buildLeagueAdminEventEmailsEditPath(league.leagueCode)}
-              variant="secondary"
-            >
-              {displayString('page.leagues.settingsEdit')}
-            </LinkButton>
-          )}
-          help={describeEventEmailsSection(league)}
-          testId="league-settings-event-emails"
-          title={displayString('page.leagues.editEventEventEmails')}
-        >
-          <SectionRows>
+      <LeagueFeatureSwitchesSection league={league} />
+
+      <SectionCard
+        trailing={(
+          <LinkButton
+            data-testid="league-settings-event-emails-edit"
+            isDisabled={isInactive}
+            size="sm"
+            to={buildLeagueAdminEventEmailsEditPath(league.leagueCode)}
+            variant="secondary"
+          >
+            {displayString('page.leagues.settingsEdit')}
+          </LinkButton>
+        )}
+        help={describeFavoriteSportsSection(league)}
+        testId="league-settings-event-emails"
+        title={displayString('page.leagues.favoriteSportsTitle')}
+      >
+        <SectionRows>
+          <SectionRow
+            layout="setting"
+            name={displayString('page.leagues.favoriteSportsFavorites')}
+            testId="league-settings-event-emails-sport-leagues"
+            value={favoritesQuery.data
+              ? describeFavoriteSportLeagues(favoritesQuery.data.favoriteSportLeagueIds)
+              : <span className="text-muted-foreground">{favoritesQuery.isError ? displayString('page.leagues.settingsUnavailable') : loadingText()}</span>}
+          />
+          {hasWeeklyDigest(league) ? (
             <SectionRow
               layout="setting"
-              name="Sport leagues"
-              testId="league-settings-event-emails-sport-leagues"
-              value={sportLeaguesQuery.data
-                ? describeEventEmailSportLeagues(sportLeaguesQuery.data, league.mutedSportLeagueIds)
-                : <span className="text-muted-foreground">{sportLeaguesQuery.isError ? displayString('page.leagues.settingsUnavailable') : loadingText()}</span>}
+              name="Delivery"
+              testId="league-settings-event-emails-delivery"
+              value={EVENT_EMAIL_DELIVERY_COPY[league.eventEmailDelivery].label}
             />
-            {hasWeeklyDigest(league) ? (
-              <SectionRow
-                layout="setting"
-                name="Delivery"
-                testId="league-settings-event-emails-delivery"
-                value={EVENT_EMAIL_DELIVERY_COPY[league.eventEmailDelivery].label}
-              />
-            ) : null}
-          </SectionRows>
-        </SectionCard>
-      ) : (
-        <LockedSection plansTo={buildLeagueAdminPlanPath(league.leagueCode)} testId="league-settings-event-emails" title={displayString('page.leagues.editEventEventEmails')}>
+          ) : null}
+        </SectionRows>
+      </SectionCard>
+
+      {hasEventEmails(league) ? null : (
+        <LockedSection plansTo={buildLeagueAdminPlanPath(league.leagueCode)} testId="league-settings-event-email-plans" title={displayString('page.leagues.editEventEventEmails')}>
           {includedWith(EVENT_EMAIL_FEATURES)}
         </LockedSection>
       )}

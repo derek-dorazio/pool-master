@@ -22,6 +22,7 @@ import type {
   EmailSuppressionReason,
   EmailTemplateKey,
   EventEmailDelivery,
+  LeagueFeatureSwitch,
   InvitationStatus,
   InviteType,
   LeagueIconKey,
@@ -95,13 +96,12 @@ export interface League extends DomainEntity {
   plan: LeaguePlan;
   /** When the league's gifted plan ends (#986, plans/payments.md §3): six months after signup at creation. */
   planRenewsAt: Date;
-  /**
-   * Sport leagues whose upcoming events the league's commissioners are not emailed about (#851):
-   * "Coming up soon" and "Ready for contests". Empty at creation: every sport league.
-   */
-  mutedSportLeagueIds: string[];
   /** How the commissioners hear about upcoming events (#851): one email per event, or a weekly digest. PER_EVENT at creation. */
   eventEmailDelivery: EventEmailDelivery;
+  /** Whether the league championship shows (#2667). ON at creation; OFF hides it, and the year still closes. */
+  championshipSwitch: LeagueFeatureSwitch;
+  /** Whether the league's cups and trophy shelf show (#2667). ON at creation; OFF hides them, and cups are still crowned. */
+  cupsSwitch: LeagueFeatureSwitch;
 }
 
 /** User membership within a league. */

@@ -9,7 +9,7 @@
  * its own, apart from the rest of the playoffs. One email per league per slot set lists every
  * default setup covering exactly that set; C2 lists those that can open now. They go to every
  * active commissioner of every active league, for the slot sets of every sport league the league
- * hasn't muted (#851); each league sends its own, so a commissioner of two leagues gets one from
+ * favors, or every one while it favors none (#851, #2709); each league sends its own, so a commissioner of two leagues gets one from
  * each. C2 skips a league that already has a contest on that slot set. A set of week slots is told
  * of only when it holds its competition's first week (`firstWeekSlotIds`), not every week. C4 goes
  * to the contest's league's commissioners.
@@ -31,6 +31,7 @@ import type {
   ContestConfigurationRepository,
   ContestEntryStandingRepository,
   ContestRepository,
+  LeagueFavoriteSportLeagueRepository,
   LeagueRepository,
   SportEventRoundMatchRepository,
   SportEventRepository,
@@ -108,6 +109,12 @@ const DIGEST_WEEK_MS = 7 * DAY_MS;
 /** The events a draft contest's C4 is about: not yet started, and not called off or on hold. */
 const UPCOMING_STATUSES: readonly SportEventStatus[] = [SportEventStatus.DRAFT, SportEventStatus.SCHEDULED];
 
+/** Whether a league hears about a sport league's events (#2709): its favorites while it has any, else every one. */
+function hearsAbout(favorites: ReadonlyMap<string, ReadonlySet<string>>, leagueId: string, sportLeagueId: string): boolean {
+  const favored = favorites.get(leagueId);
+  return favored === undefined || favored.has(sportLeagueId);
+}
+
 export interface CommissionerNoticeDeps extends LeagueMemberDeps {
   /** A draft contest's first event's games, for a contest whose picks close at one of them. */
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvents'>;
@@ -118,6 +125,11 @@ export interface CommissionerNoticeDeps extends LeagueMemberDeps {
   /** The leagues' offerings, which C1, C2 and the digest are about: the read Create contest offers from. */
   offerings: Pick<ContestOfferingsReader, 'read'>;
   leagues: Pick<LeagueRepository, 'findByIds' | 'findActive'>;
+  /**
+   * Each league's favorite sport leagues (#2709): a league with any hears about those only, one
+   * with none about every sport league.
+   */
+  favorites: Pick<LeagueFavoriteSportLeagueRepository, 'findByLeagues'>;
   /** C1, C2 and the digest name each slot set's sport league. */
   sportLeagues: Pick<SportLeagueRepository, 'findByIds'>;
   readConfig: () => Pick<EmailConfig, 'weeklyDigestHour'>;
@@ -297,13 +309,14 @@ export class CommissionerNotices implements DueNotifications {
     const leagues = (await this.deps.leagues.findActive())
       .filter((league) => league.eventEmailDelivery === EventEmailDelivery.PER_EVENT);
     if (leagues.length === 0) return;
+    const favorites = await this.deps.favorites.findByLeagues(leagues.map((league) => league.id));
     // Read at the first ready set a league is still to be told of, for every ready set.
     let leagueIdsWithContest: Promise<Map<string, Set<string>>> | undefined;
     const sends: Array<{ set: SlotSet; templateKey: EventNoticeKey; untold: League[] }> = [];
     for (const { set, templateKey } of due) {
       try {
         const told = (templateKey === 'EVENT_COMING_UP' ? toldComingUp : toldReady).get(set.key) ?? new Set<string>();
-        let untold = leagues.filter((league) => !told.has(league.id) && !league.mutedSportLeagueIds.includes(set.sportLeagueId));
+        let untold = leagues.filter((league) => !told.has(league.id) && hearsAbout(favorites, league.id, set.sportLeagueId));
         if (templateKey === 'EVENT_READY_FOR_CONTESTS' && untold.length > 0) {
           leagueIdsWithContest ??= this.deps.contests.findBySportEvents([...new Set(ready.map((readySet) => readySet.sportEventId))]).then(leagueIdsBySlotSet);
           const withContest = (await leagueIdsWithContest).get(set.key);
@@ -369,6 +382,7 @@ export class CommissionerNotices implements DueNotifications {
     const due = (await this.deps.leagues.findActive())
       .filter((league) => league.eventEmailDelivery === EventEmailDelivery.WEEKLY_DIGEST && !told.has(league.id));
     if (due.length === 0) return;
+    const favorites = await this.deps.favorites.findByLeagues(due.map((league) => league.id));
 
     const windowEnd = now.getTime() + DIGEST_WINDOW_MS;
     const upcoming = (await slotSets())
@@ -384,7 +398,7 @@ export class CommissionerNotices implements DueNotifications {
     for (const league of due) {
       try {
         const listed = upcoming
-          .filter((set) => !league.mutedSportLeagueIds.includes(set.sportLeagueId))
+          .filter((set) => hearsAbout(favorites, league.id, set.sportLeagueId))
           .flatMap((set): WeeklyDigestEvent[] => {
             const sportEvent = sportEvents.get(set.sportEventId);
             if (sportEvent === undefined) return [];
