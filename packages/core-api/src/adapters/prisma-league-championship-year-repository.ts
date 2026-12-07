@@ -11,12 +11,12 @@ import type {
   LeagueChampionshipYearRepository,
   LeagueChampionshipYearStandingRow,
 } from '@poolmaster/shared/db';
-import { type ChampionshipCalendarInput, ContestStatus, CupStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
+import { type ChampionshipCalendarInput, ContestStatus, CupStatus, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 
 /** A Season slot still to play: neither finished nor called off. */
-const UNFINISHED_SLOT_STATUSES = [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.IN_PROGRESS];
+const UNFINISHED_SLOT_STATUSES = NOT_OVER_SEASON_SLOT_STATUSES;
 
 /**
  * The Season slots the calendar names as holding a league's championship year open: still to play,
@@ -25,7 +25,7 @@ const UNFINISHED_SLOT_STATUSES = [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.I
  */
 function unfinishedYearSlotsWhere(counted: Prisma.ContestWhereInput, season: Prisma.SportLeagueSeasonWhereInput): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
   return {
-    status: { in: UNFINISHED_SLOT_STATUSES },
+    status: { in: [...UNFINISHED_SLOT_STATUSES] },
     season,
     OR: [{ isTestData: false }, { contestSlots: { some: { contest: counted } } }],
   };
