@@ -45,17 +45,6 @@ export interface BracketSeat {
   teamSetAt: Date | null;
 }
 
-/**
- * The seed group that plays one match no seat and no link gives a group (#2749): a match of a slot
- * after a reseeded one that byes wait out (the NFL's Divisional and Conference Championship
- * matches). `slotId` is keyed as the seats' are.
- */
-export interface MatchSeedGroup {
-  slotId: string;
-  matchNumber: number;
-  seedGroupId: string;
-}
-
 /** What a play-in link's target is: a main-round seat, or a side of another match of its own play-in slot. */
 export const PlayInLinkTargetKind = {
   SEAT: 'SEAT',
@@ -134,11 +123,6 @@ export const BracketShapeProblemKind = {
    * slot's matches (10h.2f.2). The link route refuses each; this is a stored row that went stale.
    */
   PLAY_IN_LINK_INVALID: 'PLAY_IN_LINK_INVALID',
-  /**
-   * A match's seed group row (#2749) that names a group other than the one its seats or links give
-   * it, or a match number the slot does not have: the definition went stale.
-   */
-  MATCH_GROUP_CONFLICT: 'MATCH_GROUP_CONFLICT',
 } as const;
 export type BracketShapeProblemKind = (typeof BracketShapeProblemKind)[keyof typeof BracketShapeProblemKind];
 
@@ -252,12 +236,7 @@ interface MutableMatch {
  * The bracket the seats make, every match from the first round to the final, and every problem
  * with its shape. The first problem in a slot stops the read there: the matches before it stand.
  */
-export function bracketFromSeats(
-  slots: readonly BracketSlot[],
-  seats: readonly BracketSeat[],
-  links: readonly PlayInLink[] = [],
-  matchGroups: readonly MatchSeedGroup[] = [],
-): { matches: SeatedBracketMatch[]; problems: BracketShapeProblem[] } {
+export function bracketFromSeats(slots: readonly BracketSlot[], seats: readonly BracketSeat[], links: readonly PlayInLink[] = []): { matches: SeatedBracketMatch[]; problems: BracketShapeProblem[] } {
   const chain = slots.filter((slot) => isChainRound(slot.slotKind)).sort((left, right) => byKind(left.slotKind, right.slotKind));
   const matches: MutableMatch[] = [];
   const problems: BracketShapeProblem[] = [];
@@ -277,9 +256,7 @@ export function bracketFromSeats(
       loserAdvancesTo: null,
       seedGroupIds: new Set<string>(),
     }));
-    const problem = seatOn(slot, round, here, previous?.slot.pairing === SlotPairing.FIXED)
-      ?? (previous === null ? unfilledFirstRound(slot, round) : linkFrom(previous, slot, round))
-      ?? groupMatches(slot, round, matchGroups);
+    const problem = seatOn(slot, round, here, previous?.slot.pairing === SlotPairing.FIXED) ?? (previous === null ? unfilledFirstRound(slot, round) : linkFrom(previous, slot, round));
     if (problem !== null) {
       problems.push(problem);
       break;
@@ -358,21 +335,6 @@ export function reseededByes(slots: readonly BracketSlot[], seats: readonly Brac
   return seats.flatMap((seat) => (chain.has(seat.slotId) && waitsOutReseed(seat) && seat.participantId !== null
     ? [{ seatId: seat.seatId, slotId: seat.slotId, participantId: seat.participantId, seedGroupId: seat.seedGroupId, seed: seat.seed }]
     : []));
-}
-
-/**
- * Gives each of the slot's matches its seed group row (#2749), for a match no seat or link gave a
- * group; a problem for a row past the slot's matches or naming another group than its seats' or links'.
- */
-function groupMatches(slot: BracketSlot, round: MutableMatch[], matchGroups: readonly MatchSeedGroup[]): BracketShapeProblem | null {
-  for (const row of matchGroups.filter((each) => each.slotId === slot.slotId)) {
-    const match = round.find((each) => each.matchNumber === row.matchNumber);
-    if (match === undefined || (match.seedGroupIds.size > 0 && !match.seedGroupIds.has(row.seedGroupId))) {
-      return { kind: BracketShapeProblemKind.MATCH_GROUP_CONFLICT, slotId: slot.slotId, matchNumber: row.matchNumber };
-    }
-    match.seedGroupIds.add(row.seedGroupId);
-  }
-  return null;
 }
 
 /** Puts each seat with a match on its side; a problem for a seat with no seed line, a match or side the slot lacks, a side taken twice, or a seat that nothing would place. */

@@ -856,9 +856,11 @@ team's next match has a result (409 `SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED`). A 
 placed stands `ACTIVE`. A team seated on a later round of a seated bracket that starts no match there (a 1 seed's bye,
 #2749) is a bye still to come: release counts it as one more team entering that round in its group,
 the proposal pairs it with the round before's winners, and it is never counted twice once a side names
-it. Which conference or region a match of a reseeded round belongs to, when no seat or link says, is
-the slot definition's own row (`SportLeagueCompetitionSlotMatchSeedGroup`, by match number), so the
-proposal never pairs across conferences. A bracket pick'em reads the same byes: an entry's 1 seed
+it. A reseeded round's match that no seat or link reaches has no conference or region of its own:
+it takes its teams'. Each team keeps the group it was seated in (a winner from the match it won, a
+bye from its seat), meets a team of its own group while another enters the round, and only a group's
+last team meets another group's (the Super Bowl). Release also holds a group entering such matches
+with an odd number of teams other than one. A bracket pick'em reads the same byes: an entry's 1 seed
 enters its predicted Divisional game by the same reseeding, and contest create and opening find the
 bracket fillable before Wild Card weekend.
 

@@ -194,7 +194,7 @@ export function seededBracketOf(
   neutralRounds: ReadonlySet<number>,
 ): { bracket: BracketMatchInput[] } | { problems: BracketShapeProblem[] } {
   const slots = data.rounds.map((round) => ({ slotId: round.seasonSlotId, slotKind: round.slotKind, pairing: round.pairing }));
-  const { matches, problems } = bracketFromSeats(slots, seats, data.playInLinks, data.matchGroups);
+  const { matches, problems } = bracketFromSeats(slots, seats, data.playInLinks);
   if (problems.length > 0) return { problems };
   const roundOf = new Map(data.rounds.map((round) => [round.seasonSlotId, round.roundNumber]));
   const rowOf = new Map(field.map((row) => [row.participantId, row.id]));

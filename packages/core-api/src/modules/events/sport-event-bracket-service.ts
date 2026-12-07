@@ -62,7 +62,7 @@ import { roundLabels } from '@poolmaster/shared/display-strings';
 import { SportEventError } from './errors';
 import { combineJobsForWrite, type JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { findReseededPlaceGaps, findRoundMatchupProblems, proposeRoundMatchups, reseededRounds, roundPlacementBlocker, type ReseedBye, type RoundMatchup } from './bracket-reseed';
+import { findReseededPlaceGaps, findRoundMatchupProblems, findUnevenReseedGroups, proposeRoundMatchups, reseededRounds, roundPlacementBlocker, type ReseedBye, type RoundMatchup } from './bracket-reseed';
 import { reseedByesOf } from './seeded-bracket';
 
 /** Where a match's winner moves on to: the next match, by round and number, and the side it fills there. */
@@ -570,11 +570,15 @@ export class SportEventBracketService {
       blockers.push(`${emptySides} bracket place(s) have no ${participant.one} and no earlier match to fill them`);
     }
     const gaps = reseeds ? findReseededPlaceGaps(bracket, byes) : [];
-    if (gaps.length > 0) {
+    const uneven = reseeds ? findUnevenReseedGroups(bracket, byes) : [];
+    if (gaps.length > 0 || uneven.length > 0) {
       const nameOfRound = roundLabels(await this.deps.rounds.findBySportEvent(event.id));
       for (const gap of gaps) {
         const where = gap.seedGroupName === null ? nameOfRound(gap.roundNumber) : `${nameOfRound(gap.roundNumber)} in ${gap.seedGroupName}`;
         blockers.push(`${where} has ${gap.openPlaces} open place(s) for ${gap.winnersToCome} ${nameOfRound(gap.roundNumber - 1)} winner(s) still to come`);
+      }
+      for (const group of uneven) {
+        blockers.push(`${nameOfRound(group.roundNumber)} has ${group.teamsToCome} ${group.seedGroupName ?? 'group'} team(s) to come, but a group's teams meet in pairs until one is left`);
       }
     }
     const missing = field.filter((entry) => entry.status === SportEventParticipantStatus.ACTIVE && !named.has(entry.id)).length;

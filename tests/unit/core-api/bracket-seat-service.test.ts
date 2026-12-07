@@ -45,7 +45,6 @@ function playoff(seats: BracketSeat[], fieldSource: CompetitionFieldSource = Com
     seedGroups: [{ id: 'LEAGUE', name: 'League', conferenceId: null }],
     fieldSource,
     playInLinks: [],
-    matchGroups: [],
   };
 }
 

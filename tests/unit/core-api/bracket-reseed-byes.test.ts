@@ -1,19 +1,18 @@
 import { expect } from '@jest/globals';
 import {
   bracketFromSeats,
-  BracketShapeProblemKind,
   MatchSide,
   MatchStatus,
   SlotKind,
   SlotPairing,
   type BracketSeat,
   type BracketSlot,
-  type MatchSeedGroup,
   type SportEventRoundMatch,
 } from '@poolmaster/shared/domain';
 import type { EventBracketSeats } from '@poolmaster/shared/db';
 import {
   findReseededPlaceGaps,
+  findUnevenReseedGroups,
   findRoundMatchupProblems,
   proposeRoundMatchups,
   type ReseedBye,
@@ -64,22 +63,12 @@ const NFL_SEATS: BracketSeat[] = [
   seat(DIVISIONAL, 'NFC', 1, null, null),
 ];
 
-/** The NFL's match seed group rows: Divisional 1-2 AFC and 3-4 NFC, Conference 1 AFC and 2 NFC, none for the Super Bowl. */
-const NFL_MATCH_GROUPS: MatchSeedGroup[] = [
-  { slotId: DIVISIONAL, matchNumber: 1, seedGroupId: 'AFC' },
-  { slotId: DIVISIONAL, matchNumber: 2, seedGroupId: 'AFC' },
-  { slotId: DIVISIONAL, matchNumber: 3, seedGroupId: 'NFC' },
-  { slotId: DIVISIONAL, matchNumber: 4, seedGroupId: 'NFC' },
-  { slotId: CONFERENCE, matchNumber: 1, seedGroupId: 'AFC' },
-  { slotId: CONFERENCE, matchNumber: 2, seedGroupId: 'NFC' },
-];
-
 /**
  * The event's bracket as the seated load stores it: one row per match, each side its seat's team
  * (side 1 away, side 2 home, as the stored sides are), and its seed group where exactly one reaches it.
  */
-function storedBracket(slots: readonly BracketSlot[], seats: readonly BracketSeat[], matchGroups: readonly MatchSeedGroup[]): SportEventRoundMatch[] {
-  const { matches, problems } = bracketFromSeats(slots, seats, [], matchGroups);
+function storedBracket(slots: readonly BracketSlot[], seats: readonly BracketSeat[]): SportEventRoundMatch[] {
+  const { matches, problems } = bracketFromSeats(slots, seats);
   expect(problems).toEqual([]);
   const roundSlots = bracketRoundSlots(slots.length, { pairing: SlotPairing.RESEEDED });
   const roundOf = new Map(slots.map((slot, index) => [slot.slotId, index + 1]));
@@ -136,48 +125,20 @@ const pair = (matchNumber: number, host: string, visitor: string): RoundMatchup 
 // AFC: the 7 upsets the 2, the 3 and the 5 win; NFC: the better seed wins every game.
 const WILD_CARD_WINNERS = new Map([[1, 'AFC-7'], [2, 'AFC-3'], [3, 'AFC-5'], [4, 'NFC-2'], [5, 'NFC-3'], [6, 'NFC-4']]);
 
-describe('a seated NFL bracket\'s match groups (#2749)', () => {
-  it('gives each Divisional and Conference Championship match its conference from the match seed group rows, and the Super Bowl none', () => {
-    const { matches, problems } = bracketFromSeats(reseededSlots(), NFL_SEATS, [], NFL_MATCH_GROUPS);
+describe('a seated NFL bracket\'s seed groups (#2749)', () => {
+  it('gives each Wild Card match its seats\' conference and every later match none: a reseeded match takes its teams\' group', () => {
+    const { matches, problems } = bracketFromSeats(reseededSlots(), NFL_SEATS);
 
     expect(problems).toEqual([]);
     const groupsOf = (slotId: string) => matches.filter((match) => match.slotId === slotId).map((match) => match.seedGroupIds);
     expect(groupsOf(WILD_CARD)).toEqual([['AFC'], ['AFC'], ['AFC'], ['NFC'], ['NFC'], ['NFC']]);
-    expect(groupsOf(DIVISIONAL)).toEqual([['AFC'], ['AFC'], ['NFC'], ['NFC']]);
-    expect(groupsOf(CONFERENCE)).toEqual([['AFC'], ['NFC']]);
-    expect(groupsOf(SUPER_BOWL)).toEqual([[]]);
-  });
-
-  it('leaves every match after Wild Card weekend with no group without the rows, which is why the event could not release', () => {
-    const { matches } = bracketFromSeats(reseededSlots(), NFL_SEATS);
-
-    expect(matches.filter((match) => match.slotId !== WILD_CARD).every((match) => match.seedGroupIds.length === 0)).toBe(true);
-  });
-
-  it('refuses a row naming another group than the match\'s seats give it', () => {
-    const conflicting = [{ slotId: WILD_CARD, matchNumber: 1, seedGroupId: 'NFC' }];
-
-    expect(bracketFromSeats(reseededSlots(), NFL_SEATS, [], conflicting).problems).toEqual([{ kind: BracketShapeProblemKind.MATCH_GROUP_CONFLICT, slotId: WILD_CARD, matchNumber: 1 }]);
-  });
-
-  it('refuses a row naming another group than a fixed link gives the match', () => {
-    const slots = reseededSlots(2).map((slot) => ({ ...slot, pairing: SlotPairing.FIXED }));
-    const seats = [...firstRound(slots[0].slotId, 'X', [[1, 4], [2, 3]], 1)];
-    const conflicting = [{ slotId: slots[1].slotId, matchNumber: 1, seedGroupId: 'Y' }];
-
-    expect(bracketFromSeats(slots, seats, [], conflicting).problems).toEqual([{ kind: BracketShapeProblemKind.MATCH_GROUP_CONFLICT, slotId: slots[1].slotId, matchNumber: 1 }]);
-  });
-
-  it('refuses a row for a match the slot does not have', () => {
-    const past = [...NFL_MATCH_GROUPS, { slotId: DIVISIONAL, matchNumber: 5, seedGroupId: 'NFC' }];
-
-    expect(bracketFromSeats(reseededSlots(), NFL_SEATS, [], past).problems).toEqual([{ kind: BracketShapeProblemKind.MATCH_GROUP_CONFLICT, slotId: DIVISIONAL, matchNumber: 5 }]);
+    expect([DIVISIONAL, CONFERENCE, SUPER_BOWL].flatMap(groupsOf).every((groups) => groups.length === 0)).toBe(true);
   });
 });
 
 describe('a seated NFL bracket\'s byes in its reseeded rounds (#2749)', () => {
   const slots = reseededSlots();
-  const bracket = storedBracket(slots, NFL_SEATS, NFL_MATCH_GROUPS);
+  const bracket = storedBracket(slots, NFL_SEATS);
   const byes = byesOf(slots, NFL_SEATS);
 
   it('reads each 1 seed as entering the Divisional round on a bye, in its conference', () => {
@@ -187,12 +148,18 @@ describe('a seated NFL bracket\'s byes in its reseeded rounds (#2749)', () => {
     ]);
   });
 
-  it('finds no open place without a team to come once the byes count, and the 1 seed missing in each conference without them', () => {
+  it('finds no open place without a team to come once the byes count, and the two 1 seeds missing without them', () => {
     expect(findReseededPlaceGaps(bracket, byes)).toEqual([]);
+    expect(findUnevenReseedGroups(bracket, byes)).toEqual([]);
     expect(findReseededPlaceGaps(bracket).filter((gap) => gap.roundNumber === 2)).toEqual([
-      { roundNumber: 2, seedGroupId: 'AFC', seedGroupName: 'AFC', openPlaces: 4, winnersToCome: 3 },
-      { roundNumber: 2, seedGroupId: 'NFC', seedGroupName: 'NFC', openPlaces: 4, winnersToCome: 3 },
+      { roundNumber: 2, seedGroupId: null, seedGroupName: null, openPlaces: 8, winnersToCome: 6 },
     ]);
+  });
+
+  it('holds a conference entering the Divisional round with three teams, one of which would meet the other conference', () => {
+    const withoutNfcBye = byes.filter((bye) => bye.sportEventParticipantId !== 'NFC-1');
+
+    expect(findUnevenReseedGroups(bracket, withoutNfcBye)).toEqual([{ roundNumber: 2, seedGroupId: 'NFC', seedGroupName: 'NFC', teamsToCome: 3 }]);
   });
 
   it('proposes the Divisional round within each conference: the 1 seed hosts the worst seed left, the other two winners meet', () => {
@@ -214,8 +181,8 @@ describe('a seated NFL bracket\'s byes in its reseeded rounds (#2749)', () => {
     expect(findRoundMatchupProblems(afterWildCard, 2, matchups, seedOf, byes)).toEqual([]);
     const crossed = [pair(1, 'NFC-1', 'AFC-7'), pair(2, 'AFC-3', 'AFC-5'), pair(3, 'AFC-1', 'NFC-4'), pair(4, 'NFC-2', 'NFC-3')];
     expect(findRoundMatchupProblems(afterWildCard, 2, crossed, seedOf, byes)).toEqual([
-      'match 1 side 2 names a team from NFC, but the match is in AFC',
-      'match 3 side 2 names a team from AFC, but the match is in NFC',
+      'match 1 pairs a team of AFC with a team of NFC, but AFC and NFC each have another team of their own left to meet',
+      'match 3 pairs a team of NFC with a team of AFC, but NFC and AFC each have another team of their own left to meet',
     ]);
   });
 
@@ -226,7 +193,7 @@ describe('a seated NFL bracket\'s byes in its reseeded rounds (#2749)', () => {
 
     expect(proposeRoundMatchups(set, 2, seedOf, byes)).toEqual({ matchups, problems: [] });
     expect(findRoundMatchupProblems(set, 2, matchups, seedOf, byes)).toEqual([]);
-    expect(findReseededPlaceGaps(set, byes).filter((gap) => gap.roundNumber === 2).map((gap) => gap.winnersToCome)).toEqual([3, 3]);
+    expect(findReseededPlaceGaps(set, byes).filter((gap) => gap.roundNumber === 2).map((gap) => gap.winnersToCome)).toEqual([6]);
   });
 
   it('keeps the Conference Championships within each conference, the better seed hosting, and pairs the two champions in the Super Bowl', () => {
@@ -243,22 +210,17 @@ describe('a seated NFL bracket\'s byes in its reseeded rounds (#2749)', () => {
 });
 
 describe('any reseeded bracket with byes, not only the NFL\'s (#2749)', () => {
-  // Two groups of six: seeds 1 and 2 wait out the first round, 3 plays 6 and 4 plays 5. The second
-  // round's matches 1-2 are X's and 3-4 Y's, the third round's 1 X's and 2 Y's, the final league-wide.
+  // Two groups of six: seeds 1 and 2 wait out the first round, 3 plays 6 and 4 plays 5. No later
+  // match has a group of its own: each takes its teams'.
   const slots = reseededSlots();
-  const [first, second, third] = slots.map((slot) => slot.slotId);
+  const [first, second] = slots.map((slot) => slot.slotId);
   const seats = [
     ...firstRound(first, 'X', [[3, 6], [4, 5]], 1),
     ...firstRound(first, 'Y', [[3, 6], [4, 5]], 3),
     seat(second, 'X', 1, null, null), seat(second, 'X', 2, null, null),
     seat(second, 'Y', 1, null, null), seat(second, 'Y', 2, null, null),
   ];
-  const groups: MatchSeedGroup[] = [
-    { slotId: second, matchNumber: 1, seedGroupId: 'X' }, { slotId: second, matchNumber: 2, seedGroupId: 'X' },
-    { slotId: second, matchNumber: 3, seedGroupId: 'Y' }, { slotId: second, matchNumber: 4, seedGroupId: 'Y' },
-    { slotId: third, matchNumber: 1, seedGroupId: 'X' }, { slotId: third, matchNumber: 2, seedGroupId: 'Y' },
-  ];
-  const bracket = storedBracket(slots, seats, groups);
+  const bracket = storedBracket(slots, seats);
   const byes = byesOf(slots, seats);
 
   it('counts two byes in each group, so the release finds no gap', () => {
@@ -277,11 +239,11 @@ describe('any reseeded bracket with byes, not only the NFL\'s (#2749)', () => {
 });
 
 describe('a reseeded bracket with no byes (#2749)', () => {
-  it('reads no byes and proposes as before: the rows and the new parameter change nothing', () => {
+  it('reads no byes and pairs each group\'s two winners: the new parameter changes nothing', () => {
     const slots = reseededSlots(3);
-    const [first, second] = slots.map((slot) => slot.slotId);
+    const [first] = slots.map((slot) => slot.slotId);
     const seats = [...firstRound(first, 'X', [[1, 4], [2, 3]], 1), ...firstRound(first, 'Y', [[1, 4], [2, 3]], 3)];
-    const bracket = storedBracket(slots, seats, [{ slotId: second, matchNumber: 1, seedGroupId: 'X' }, { slotId: second, matchNumber: 2, seedGroupId: 'Y' }]);
+    const bracket = storedBracket(slots, seats);
     const afterFirst = won(bracket, 1, new Map([[1, 'X-1'], [2, 'X-3'], [3, 'Y-4'], [4, 'Y-2']]));
 
     expect(byesOf(slots, seats)).toEqual([]);
@@ -292,7 +254,7 @@ describe('a reseeded bracket with no byes (#2749)', () => {
 
 describe('an NFL bracket pick\'em with byes waiting out Wild Card weekend (#2749)', () => {
   const slots = reseededSlots();
-  const bracket = storedBracket(slots, NFL_SEATS, NFL_MATCH_GROUPS);
+  const bracket = storedBracket(slots, NFL_SEATS);
   const byes = byesOf(slots, NFL_SEATS);
   const pick = (match: string, team: string): BracketPick => ({ sportEventRoundMatchId: match, sportEventParticipantId: team, fedSeasonSeatId: null });
   const teamOn = (sides: ReadonlyMap<number, PickHolder | null> | undefined, sideNumber: number): string | null => {
@@ -339,5 +301,18 @@ describe('an NFL bracket pick\'em with byes waiting out Wild Card weekend (#2749
       expect([teamOn(after.sides.get(`r2m${matchNumber}`), 1), teamOn(after.sides.get(`r2m${matchNumber}`), 2)])
         .toEqual([teamOn(before.sides.get(`r2m${matchNumber}`), 1), teamOn(before.sides.get(`r2m${matchNumber}`), 2)]);
     }
+  });
+});
+
+describe('a reseeded bracket whose byes are already placed on their round\'s sides (#2749)', () => {
+  it('counts a placed 1 seed with its conference\'s winners to come, so no conference is held as uneven, and judges nothing when a placed team\'s group is unknown', () => {
+    const slots = reseededSlots();
+    const bracket = storedBracket(slots, NFL_SEATS);
+    const byes = byesOf(slots, NFL_SEATS);
+    const withByesPlaced = placed(bracket, 2, [pair(1, 'AFC-1', 'AFC-7'), pair(3, 'NFC-1', 'NFC-4')]
+      .map((matchup) => ({ ...matchup, sides: matchup.sides.filter((side) => side.sideNumber === 2) })));
+
+    expect(findUnevenReseedGroups(withByesPlaced, byes)).toEqual([]);
+    expect(findUnevenReseedGroups(withByesPlaced, [])).toEqual([]);
   });
 });

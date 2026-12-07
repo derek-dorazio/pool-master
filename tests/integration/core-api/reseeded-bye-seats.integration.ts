@@ -38,20 +38,19 @@ beforeEach(() => cleanupTestData());
 
 /**
  * The release check's statements: the event's games and field, and one Prisma read of its rounds'
- * seats (no seed groups, and no rounds read while no gap needs naming), with or without the rows.
+ * seats (no seed groups, and no rounds read while no gap needs naming).
  */
-const PINNED_RELEASE_CHECK_STATEMENTS = 24;
+const PINNED_RELEASE_CHECK_STATEMENTS = 23;
 const KICKOFF = new Date('2027-01-09T18:00:00.000Z');
 const CONFERENCES = ['AFC', 'NFC'] as const;
 type Conference = (typeof CONFERENCES)[number];
 
 /**
  * A synced draft NFL-shaped playoff: four reseeded slots, two conferences of seven seeded teams,
- * Wild Card matches 1-3 the AFC's and 4-6 the NFC's, each 1 seed on a match-less Divisional seat,
- * and the match seed group rows a migration writes for the NFL (Divisional 1-2 AFC, 3-4 NFC;
- * Conference 1 AFC, 2 NFC). `matchGroups: false` leaves the rows out, as main had them.
+ * Wild Card matches 1-3 the AFC's and 4-6 the NFC's, each 1 seed on a match-less Divisional seat.
+ * No later match has a conference of its own: each takes its teams'.
  */
-async function nflPlayoff({ matchGroups = true }: { matchGroups?: boolean } = {}) {
+async function nflPlayoff() {
   const prisma = getPrisma();
   const sport = await prisma.sport.upsert({ where: { sport: Sport.FOOTBALL }, create: { sport: Sport.FOOTBALL, ...sportRowKeys(Sport.FOOTBALL) }, update: {} });
   const sportLeague = await prisma.sportLeague.create({
@@ -87,7 +86,7 @@ async function nflPlayoff({ matchGroups = true }: { matchGroups?: boolean } = {}
     return slot;
   });
   await new PrismaSportEventRoundRepository(getAppPrisma()).createMany(slots.map((slot, index) => ({ sportEventId: event.id, seasonSlotId: slot.id, roundNumber: index + 1, scheduledDate: KICKOFF })));
-  const [wildCard, divisional, conferenceRound] = slots;
+  const [wildCard, divisional] = slots;
   const competitionId = wildCard.definition.sportLeagueCompetitionId;
 
   // The groups seed the whole league's teams, as the seats' groups need no conference to read the bracket.
@@ -101,15 +100,6 @@ async function nflPlayoff({ matchGroups = true }: { matchGroups?: boolean } = {}
     groupOf.set(code, seedGroup.id);
   }
   const group = (code: Conference) => groupOf.get(code) ?? '';
-  if (matchGroups) {
-    await prisma.sportLeagueCompetitionSlotMatchSeedGroup.createMany({
-      data: [
-        { slot: divisional, matchNumber: 1, code: 'AFC' as const }, { slot: divisional, matchNumber: 2, code: 'AFC' as const },
-        { slot: divisional, matchNumber: 3, code: 'NFC' as const }, { slot: divisional, matchNumber: 4, code: 'NFC' as const },
-        { slot: conferenceRound, matchNumber: 1, code: 'AFC' as const }, { slot: conferenceRound, matchNumber: 2, code: 'NFC' as const },
-      ].map((row) => ({ sportLeagueCompetitionId: competitionId, sportLeagueCompetitionSlotId: row.slot.sportLeagueCompetitionSlotId, matchNumber: row.matchNumber, seedGroupId: group(row.code) })),
-    });
-  }
 
   // Seeds 2 v 7, 3 v 6, 4 v 5 in each conference, the better seed on side 1; the 1 seed on no match.
   const startOf = (code: Conference, seed: number) => {
@@ -173,7 +163,7 @@ const WILD_CARD_WINNERS: readonly (readonly [number, Conference, number])[] = [[
 const pair = (matchNumber: number, host: string, visitor: string) => ({ matchNumber, sides: [{ sideNumber: 1, sportEventParticipantId: visitor }, { sideNumber: 2, sportEventParticipantId: host }] });
 
 describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)', () => {
-  it('loads its bracket with each Divisional and Conference Championship match in its conference and the Super Bowl league-wide, and has nothing holding its release', async () => {
+  it('loads its bracket with each Wild Card match in its conference and every later match in none, and has nothing holding its release', async () => {
     const { event, externalId, wildCardGames } = await nflPlayoff();
     const { providerGames, bracket } = integrationSportEventServices();
 
@@ -187,28 +177,11 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
     });
     expect(groups.map((match) => [match.sportEventRound.roundNumber, match.seedGroup?.code ?? null])).toEqual([
       [1, 'AFC'], [1, 'AFC'], [1, 'AFC'], [1, 'NFC'], [1, 'NFC'], [1, 'NFC'],
-      [2, 'AFC'], [2, 'AFC'], [2, 'NFC'], [2, 'NFC'],
-      [3, 'AFC'], [3, 'NFC'],
+      [2, null], [2, null], [2, null], [2, null],
+      [3, null], [3, null],
       [4, null],
     ]);
     await expect(bracket.releaseBlockers(event)).resolves.toEqual([]);
-  });
-
-  it('pairs the Divisional round across conferences without the match seed group rows, as nothing then says which conference plays a match', async () => {
-    const { event, externalId, rowOf, wildCardGames } = await nflPlayoff({ matchGroups: false });
-    const { providerGames, bracket } = integrationSportEventServices();
-    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: SYNCED_PROVIDER_ID, externalId, games: wildCardGames });
-    await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
-    for (const [matchNumber, code, seed] of WILD_CARD_WINNERS) {
-      // poolmaster-allow-query-in-loop: six test fixture results
-      await play(event.id, 1, matchNumber, rowOf(code, seed));
-    }
-
-    // Every match league-wide, best seed with worst across the league: the two 1 seeds host the
-    // AFC's 7 and 5, whichever 1 seed takes which, so the NFC's 1 seed hosts an AFC team.
-    const proposal = await bracket.proposeRoundMatchups(event.id, 2);
-    const nfcOneHosts = proposal.find((matchup) => matchup.sides.some((side) => side.sideNumber === 2 && side.sportEventParticipantId === rowOf('NFC', 1)));
-    expect([pair(1, rowOf('NFC', 1), rowOf('AFC', 7)), pair(2, rowOf('NFC', 1), rowOf('AFC', 5))]).toContainEqual(nfcOneHosts);
   });
 
   it('proposes the Divisional round within each conference once Wild Card weekend is played, and saves that proposal', async () => {
@@ -236,19 +209,14 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
     await expect(bracket.proposeRoundMatchups(event.id, 2)).resolves.toEqual(proposal);
   });
 
-  it('reads the release check and the proposal\'s seats and match groups in the same statements whether the rows are there or not', async () => {
-    const withRows = await nflPlayoff();
-    const withoutRows = await nflPlayoff({ matchGroups: false });
+  it('reads the release check\'s games, field and seats in a pinned number of statements', async () => {
+    const { event, externalId, wildCardGames } = await nflPlayoff();
     const { providerGames, bracket } = integrationSportEventServices();
-    for (const fixture of [withRows, withoutRows]) {
-      // poolmaster-allow-query-in-loop: two test fixture bracket loads
-      await providerGames.afterFieldLoad({ sportEventId: fixture.event.id, providerId: SYNCED_PROVIDER_ID, externalId: fixture.externalId, games: fixture.wildCardGames });
-    }
+    await providerGames.afterFieldLoad({ sportEventId: event.id, providerId: SYNCED_PROVIDER_ID, externalId, games: wildCardGames });
 
-    const counted = async (fixture: typeof withRows) => (await recordStatements(() => bracket.releaseBlockers(fixture.event))).statements.length;
-    const [withCount, withoutCount] = [await counted(withRows), await counted(withoutRows)];
-    expect(withCount).toBe(withoutCount);
-    expect(withCount).toBe(PINNED_RELEASE_CHECK_STATEMENTS);
+    const { result, statements } = await recordStatements(() => bracket.releaseBlockers(event));
+    expect(result).toEqual([]);
+    expect(statements).toHaveLength(PINNED_RELEASE_CHECK_STATEMENTS);
   });
 });
 

@@ -66,8 +66,6 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
                         slotKind: true,
                         sportLeagueCompetitionId: true,
                         competition: { select: { fieldSource: true } },
-                        // The groups of its seat-less, link-less matches (#2749): none on most slots.
-                        matchSeedGroups: { orderBy: { matchNumber: 'asc' }, select: { matchNumber: true, seedGroupId: true } },
                       },
                     },
                     bracketSeats: { select: SEAT_SELECT },
@@ -116,7 +114,6 @@ export class PrismaBracketSeatRepository implements BracketSeatRepository {
       // An event never crosses competitions (#2154), so its slots' competitions agree.
       fieldSource: slots.some(({ slot }) => slot.definition.competition.fieldSource === CompetitionFieldSource.SEATS) ? CompetitionFieldSource.SEATS : CompetitionFieldSource.FEED,
       playInLinks: links.map(toPlayInLink),
-      matchGroups: slots.flatMap(({ slot }) => slot.definition.matchSeedGroups.map((row) => ({ slotId: slot.id, matchNumber: row.matchNumber, seedGroupId: row.seedGroupId }))),
     };
   }
 
