@@ -171,7 +171,7 @@ export function offeringsOf(
         return row === undefined ? [] : [row];
       });
       // Judged by the window of the slots it would cover (#2639): a play-in under way leaves the round after it open.
-      const opening = eventOpening(event, template.contestType, now, slotsWindow(event, covered.map((row) => row.slot)));
+      const opening = eventOpening(event, template.contestType, now, slotsWindow(event, covered.map((row) => row.slot), now));
       if (opening.opening === ContestOpening.CLOSED) return [];
       const startRow = slotsById.get(start.id);
       if (startRow === undefined) return [];

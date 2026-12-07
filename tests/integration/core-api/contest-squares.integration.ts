@@ -318,13 +318,15 @@ describe('PrismaSquaresRepository recording the draw', () => {
 describe('PrismaSquaresRepository finding the boards the automatic draw is due on', () => {
   const KICKOFF = new Date('2030-02-03T23:30:00.000Z');
   const justBefore = new Date(KICKOFF.getTime() - 1);
+  /** The sweep's own time, an hour before kickoff: the read finds what kicks off by the later time it is given. */
+  const EARLIER = new Date(KICKOFF.getTime() - 60 * 60 * 1000);
 
   it('finds an undrawn open board once its event\'s start is reached, its game having no time of its own', async () => {
     const fixture = await seedSquaresContest();
     const squares = new PrismaSquaresRepository(getAppPrisma());
 
-    expect(await squares.findDueForAutoDraw(justBefore)).not.toContain(fixture.contestId);
-    expect(await squares.findDueForAutoDraw(KICKOFF)).toContain(fixture.contestId);
+    expect(await squares.findDueForAutoDraw(EARLIER, justBefore)).not.toContain(fixture.contestId);
+    expect(await squares.findDueForAutoDraw(EARLIER, KICKOFF)).toContain(fixture.contestId);
   });
 
   it('follows the game\'s own kickoff over its event\'s start, so a moved game is found at its new time', async () => {
@@ -334,8 +336,30 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: fixture.gameId }, data: { scheduledDate: moved } });
     const squares = new PrismaSquaresRepository(getAppPrisma());
 
-    expect(await squares.findDueForAutoDraw(KICKOFF)).not.toContain(fixture.contestId);
-    expect(await squares.findDueForAutoDraw(moved)).toContain(fixture.contestId);
+    expect(await squares.findDueForAutoDraw(EARLIER, KICKOFF)).not.toContain(fixture.contestId);
+    expect(await squares.findDueForAutoDraw(EARLIER, moved)).toContain(fixture.contestId);
+  });
+
+  it('finds a postponed game\'s board before its kickoff while that kickoff is ahead, and none once it has passed with no new date', async () => {
+    const [ahead, passed] = await Promise.all([seedSquaresContest(), seedSquaresContest()]);
+    const prisma = getPrisma();
+    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: ahead.gameId }, data: { status: 'POSTPONED', scheduledDate: KICKOFF } });
+    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: passed.gameId }, data: { status: 'POSTPONED', scheduledDate: EARLIER } });
+    const squares = new PrismaSquaresRepository(getAppPrisma());
+
+    const due = await squares.findDueForAutoDraw(justBefore, KICKOFF);
+
+    expect(due).toContain(ahead.contestId);
+    expect(due).not.toContain(passed.contestId);
+  });
+
+  it('finds no board on a postponed game with no time of its own once its event\'s start has passed', async () => {
+    const fixture = await seedSquaresContest();
+    await getPrisma().sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: fixture.gameId }, data: { status: 'POSTPONED' } });
+    const squares = new PrismaSquaresRepository(getAppPrisma());
+
+    expect(await squares.findDueForAutoDraw(EARLIER, KICKOFF)).toContain(fixture.contestId);
+    expect(await squares.findDueForAutoDraw(KICKOFF, new Date(KICKOFF.getTime() + 5 * 60 * 1000))).not.toContain(fixture.contestId);
   });
 
   it('finds a board whose game is under way before its time, and none whose game is over or cancelled', async () => {
@@ -346,7 +370,7 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: over.gameId }, data: { status: 'COMPLETED', completedAt: new Date() } });
     await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventRoundMatchId: cancelled.gameId }, data: { status: 'CANCELLED' } });
 
-    const due = await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(KICKOFF);
+    const due = await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(EARLIER, KICKOFF);
 
     expect(due).toContain(underWay.contestId);
     expect(due).not.toContain(over.contestId);
@@ -359,7 +383,7 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     await squares.recordDraw(drawOf(drawn));
     await getPrisma().contest.update({ where: { id: draft.contestId }, data: { status: 'DRAFT' } });
 
-    const due = await squares.findDueForAutoDraw(KICKOFF);
+    const due = await squares.findDueForAutoDraw(EARLIER, KICKOFF);
 
     expect(due).not.toContain(drawn.contestId);
     expect(due).not.toContain(draft.contestId);
@@ -371,7 +395,7 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     await getPrisma().contestEntrySquare.createMany({ data: cells.map((cell) => ({ ...cell, contestId: full.contestId, contestEntryId: full.entryIds[0] })) });
     await getPrisma().contestEntrySquare.createMany({ data: cells.slice(1).map((cell) => ({ ...cell, contestId: oneShort.contestId, contestEntryId: oneShort.entryIds[0] })) });
 
-    const due = await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(justBefore);
+    const due = await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(EARLIER, justBefore);
 
     expect(due).toContain(full.contestId);
     expect(due).not.toContain(oneShort.contestId);
@@ -387,7 +411,7 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     await prisma.contestEntrySquare.createMany({ data: cells.map((cell) => ({ ...cell, contestId: fullOver.contestId, contestEntryId: fullOver.entryIds[0] })) });
     await prisma.sportEventRoundMatchGame.update({ where: { id: fullOver.gameOneId }, data: { status: 'COMPLETED', completedAt: new Date() } });
 
-    const due = await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(KICKOFF);
+    const due = await new PrismaSquaresRepository(getAppPrisma()).findDueForAutoDraw(EARLIER, KICKOFF);
 
     expect(due).not.toContain(scored.contestId);
     expect(due).not.toContain(fullOver.contestId);
@@ -397,7 +421,7 @@ describe('PrismaSquaresRepository finding the boards the automatic draw is due o
     const fixtures = await Promise.all([seedSquaresContest(), seedSquaresContest(), seedSquaresContest()]);
     const squares = new PrismaSquaresRepository(getAppPrisma());
 
-    const { result, statements } = await recordStatements(() => squares.findDueForAutoDraw(KICKOFF));
+    const { result, statements } = await recordStatements(() => squares.findDueForAutoDraw(EARLIER, KICKOFF));
 
     expect(result).toEqual(expect.arrayContaining(fixtures.map((fixture) => fixture.contestId)));
     // One for the boards due by kickoff, one for the full boards.

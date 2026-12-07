@@ -22,7 +22,6 @@ import type {
 import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { MemberJoinedNotices } from '../../../packages/core-api/src/modules/notifications/member-joined-notices';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
-import { asPrismaClient } from '../../support/prisma-double';
 import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
@@ -51,23 +50,9 @@ function recordingMail(options: { failFor?: string } = {}) {
   return { provider, sent };
 }
 
-/** Answers the one Prisma read the join-success email makes: the joining user's team name. */
-function teamNamePrisma(world: InMemoryLeagueWorld) {
-  return asPrismaClient({
-    squadMembership: {
-      findFirst: jest.fn(async ({ where }: { where: { leagueId: string; userId: string } }) => {
-        const membership = world.squadMembershipOf(where.leagueId, where.userId);
-        const squad = membership ? world.tables.squads.get(membership.squadId) : null;
-        return squad ? { squad: { name: squad.name } } : null;
-      }),
-    },
-  });
-}
-
 function setup(options: {
   mail?: MailDeliveryProvider;
   outbox?: InMemoryEmailMessages;
-  withPrisma?: boolean;
   appBaseUrl?: string;
   contests?: Contest[];
   contestsFail?: boolean;
@@ -77,9 +62,10 @@ function setup(options: {
   const league = world.addLeague({ name: 'Office Pool', leagueCode: 'OFFICE' });
   world.addMember({ league, user: commissioner, role: LeagueRole.COMMISSIONER });
   const outbox = options.outbox ?? inMemoryEmailMessages();
-  const email = options.mail ? emailServiceOver(options.mail, outbox) : undefined;
+  // The service always has an email service (#2637); a test about something else gets a quiet one.
+  const email = emailServiceOver(options.mail ?? recordingMail().provider, outbox);
   const appBaseUrl = options.appBaseUrl ?? 'http://localhost:5173';
-  const mailDeps = email ? { email, invitationEmails: world.invitationEmails(outbox) } : { email: undefined };
+
   const service = new InvitationService({
     invitations: world.leagueInvitations,
     memberships: world.memberships,
@@ -94,7 +80,7 @@ function setup(options: {
           .map(({ id, name }) => ({ id, name }));
       },
     },
-    memberJoined: email
+    memberJoined: options.mail
       ? new MemberJoinedNotices({
         memberships: world.memberships,
         leagues: world.leagues,
@@ -105,8 +91,9 @@ function setup(options: {
         appBaseUrl,
       })
       : { tellJoined: async () => undefined },
-    ...mailDeps,
-    ...(options.withPrisma ? { prisma: teamNamePrisma(world) } : {}),
+    email,
+    invitationEmails: world.invitationEmails(outbox),
+    squadMemberships: world.squadMemberships,
     ...(options.appBaseUrl ? { appBaseUrl: options.appBaseUrl } : {}),
   });
   return { world, commissioner, league, service };
@@ -490,7 +477,7 @@ describe('InvitationService — accepting', () => {
 
   it('emails the new member a welcome naming their team and linking to the league home', async () => {
     const mail = recordingMail();
-    const { world, commissioner, league, service } = setup({ mail: mail.provider, withPrisma: true });
+    const { world, commissioner, league, service } = setup({ mail: mail.provider });
     const invitation = seedInvitation(world, league, commissioner, { email: 'nia@example.com' });
     const newcomer = world.addUser({ firstName: 'Nia', lastName: 'New', email: 'nia@example.com' });
 
@@ -507,7 +494,7 @@ describe('InvitationService — accepting', () => {
   it("lists the league's open contests in the welcome, each linking to its page, leaving out drafts, closed contests and other leagues'", async () => {
     const mail = recordingMail();
     const contests: Contest[] = [];
-    const { world, commissioner, league, service } = setup({ mail: mail.provider, withPrisma: true, appBaseUrl: 'https://app.example.test', contests });
+    const { world, commissioner, league, service } = setup({ mail: mail.provider, appBaseUrl: 'https://app.example.test', contests });
     const other = world.addLeague();
     contests.push(
       buildContest({ id: 'masters', leagueId: league.id, name: 'Masters Pick 6', status: ContestStatus.OPEN }),
@@ -535,7 +522,7 @@ describe('InvitationService — accepting', () => {
 
   it('leaves the open contests out of the welcome when the league has none', async () => {
     const mail = recordingMail();
-    const { world, commissioner, league, service } = setup({ mail: mail.provider, withPrisma: true });
+    const { world, commissioner, league, service } = setup({ mail: mail.provider });
     const invitation = seedInvitation(world, league, commissioner, { email: 'nia@example.com' });
     const newcomer = world.addUser({ email: 'nia@example.com' });
 
@@ -547,7 +534,7 @@ describe('InvitationService — accepting', () => {
 
   it('still completes the join when the welcome email fails to send', async () => {
     const mail = recordingMail({ failFor: 'nia@example.com' });
-    const { world, commissioner, league, service } = setup({ mail: mail.provider, withPrisma: true });
+    const { world, commissioner, league, service } = setup({ mail: mail.provider });
     const invitation = seedInvitation(world, league, commissioner, { email: 'nia@example.com' });
     const newcomer = world.addUser({ email: 'nia@example.com' });
 
@@ -559,7 +546,7 @@ describe('InvitationService — accepting', () => {
 
   it('still completes the join, and sends the welcome without open contests, when looking up the contests fails', async () => {
     const mail = recordingMail();
-    const { world, commissioner, league, service } = setup({ mail: mail.provider, withPrisma: true, contestsFail: true });
+    const { world, commissioner, league, service } = setup({ mail: mail.provider, contestsFail: true });
     const invitation = seedInvitation(world, league, commissioner, { email: 'nia@example.com' });
     const newcomer = world.addUser({ email: 'nia@example.com' });
 
