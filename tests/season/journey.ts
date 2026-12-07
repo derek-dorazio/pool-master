@@ -243,7 +243,11 @@ export type RosterLean = 'BEST' | 'WORST';
 export async function pickRoster(member: Member, contestId: string, entryId: string, entrySlotId: string, lean: RosterLean): Promise<void> {
   const state = await must(getSelectionState({ client: member.client, path: { contestId }, query: { entryId } }), `${member.key} reads the pick room`);
   type Row = SelectionGroup['participants'][number];
-  const byLean = (rows: readonly Row[]): Row[] => [...rows].sort((left, right) => ((left.orderIndex ?? 0) - (right.orderIndex ?? 0)) * (lean === 'BEST' ? 1 : -1));
+  const orderOf = (row: Row): number => {
+    if (row.orderIndex === null || row.orderIndex === undefined) throw new Error(`${row.participantId} has no place in the field's order`);
+    return row.orderIndex;
+  };
+  const byLean = (rows: readonly Row[]): Row[] => [...rows].sort((left, right) => (orderOf(left) - orderOf(right)) * (lean === 'BEST' ? 1 : -1));
   const open = (rows: readonly Row[]) => rows.filter((row) => row.isAvailable && row.isSelected !== true);
   const groups = state.selectionGroups ?? [];
   const budget = state.lineupSummary;
@@ -258,6 +262,7 @@ export async function pickRoster(member: Member, contestId: string, entryId: str
     for (const row of byLean(pool)) {
       const left = budget.openSlots - chosen.length - 1;
       if (left < 0) break;
+      // An approximation on purpose: the cheapest rows may include this one, which is enough to stay under the cap here.
       const cheapestRest = prices.filter((_, index) => index < left).reduce((sum, price) => sum + price, 0);
       if ((row.price ?? 0) + cheapestRest > remaining) continue;
       chosen.push(row);

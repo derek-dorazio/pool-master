@@ -61,7 +61,9 @@ test('a synced race weekend\'s roster contests are set up, picked, raced and set
   const results = (await must(listContestResults({ client: members[0].client, path: { id: leagueId }, query: { year } }), 'List the year\'s results')).contests;
   const winners = (contestId: string, all: readonly Member[]) => results.find((each) => each.contestId === contestId)?.winners.map((winner) => all.find((member) => member.squadId === winner.squadId)?.key);
   for (const contest of picked) expect(winners(contest.id, members)).toEqual(['alex']);
-  expect(winners(drawn.id, members)?.length).toBeGreaterThan(0);
+  const drawWinners = winners(drawn.id, members) ?? [];
+  expect(drawWinners.length).toBeGreaterThan(0);
+  for (const winner of drawWinners) expect(['alex', 'blake']).toContain(winner);
   expect(await openFindings(run.admin)).toEqual([]);
   expect(run.vendor.unscripted).toEqual([]);
   expect(run.vendor.violations).toEqual([]);
