@@ -283,7 +283,8 @@ export class MatchResultService {
   /**
    * Enters or changes one match's result: a winner, or a tie (#792) in a game of a week, which
    * forms no bracket (a knockout always has a winner). 404 BRACKET_MATCH_NOT_FOUND; 422
-   * MATCH_SIDES_NOT_SET while a side still waits for its team; 422 MATCH_RESULT_INVALID for one
+   * MATCH_SIDES_NOT_SET while a side still waits for its team; 409 MATCH_CANCELLED for a cancelled
+   * game, which has no score; 422 MATCH_RESULT_INVALID for one
    * score without the other, scores the winner did not win by, a tie that does not fit, a
    * shoot-out that does not fit, or an early ending that does not (`describeScoreProblem`); 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for
    * a new winner once the next match has a result. The feed is its only writer on a synced event (#2074).
@@ -292,6 +293,11 @@ export class MatchResultService {
     const sportEvent = await this.requireReleasedBracketEvent(sportEventId);
     const bracket = await this.deps.matches.findBySportEvent(sportEventId);
     const match = this.requireMatch(sportEventId, bracket, place);
+    // A cancelled game counts for nothing and has no score (#2683): the one rule for every score on it.
+    if (match.status === MatchStatus.CANCELLED) {
+      this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a result for a cancelled game');
+      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
+    }
     if (match.sides.some((side) => side.sportEventParticipantId === null)) {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a result for a match whose teams are not both known');
       throw new SportEventError(

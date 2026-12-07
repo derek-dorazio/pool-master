@@ -874,6 +874,18 @@ describe('MatchResultService period scores', () => {
   });
 });
 
+describe('MatchResultService results — a cancelled game', () => {
+  it('refuses (409 MATCH_CANCELLED) a result for a cancelled game of a week, leaving it cancelled: a cancelled game has no score', async () => {
+    const { service, event } = await week();
+    await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 });
+
+    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 2 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 17 }))
+      .rejects.toMatchObject({ code: 'MATCH_CANCELLED', statusCode: 409 });
+    const games = await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 });
+    expect(games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 2 }))?.status).toBe(MatchStatus.CANCELLED);
+  });
+});
+
 describe('MatchResultService period scores — refusals and clock', () => {
   it('refuses (422 MATCH_PERIOD_INVALID) a period score for a game whose slot keeps none, naming the game', async () => {
     const { service, event } = await setup({ periods: null });
