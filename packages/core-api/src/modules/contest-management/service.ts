@@ -106,6 +106,7 @@ import {
   PlanCap,
   storedContestRules,
   contestRulesProblem,
+  fixedEntryLimitOf,
   hasSportEventStarted,
   tiebreakerKindIsRead,
   contestSetChoice,
@@ -643,8 +644,9 @@ export class ContestManagementService {
     const squaresBoxLimitOnly = contest.contestType === ContestType.SQUARES
       && contest.status === ContestStatus.OPEN
       && contest.drawnAt === undefined;
-    if (squaresBoxLimitOnly && (input.maxEntriesPerSquad !== (configuration.maxEntriesPerSquad ?? null) || (input.name !== undefined && input.name !== contest.name))) {
-      this.logger.warn({ contestId }, 'contest management update configuration refused an entry limit change on an open squares contest');
+    // Its entry limit is fixed (#2629): the rules check below refuses any other.
+    if (squaresBoxLimitOnly && input.name !== undefined && input.name !== contest.name) {
+      this.logger.warn({ contestId }, 'contest management update configuration refused a rename of an open squares contest');
       throw new ContestManagementError(
         'This contest is open to the league, so only its box limit can change, until the numbers are drawn.',
         CONTEST_CONFIGURATION_LOCKED,
@@ -1050,10 +1052,6 @@ export class ContestManagementService {
     return sportLeaguesPerYear === null ? { sportLeaguesPerYear } : { sportLeaguesPerYear, sportLeagueId };
   }
 
-  /**
-   * A squares contest takes one entry per squad (#711, design Q3.3): the box limit is per entry, so
-   * a second entry would double a squad's boxes. Any other entry limit, or none, is refused.
-   */
   /** Refuses rules no event can make valid (#2626), as a template edit refuses them. */
   private assertNoRulesProblem(rules: ContestRules, maxEntriesPerSquad: number | null): void {
     const problem = contestRulesProblem(rules, maxEntriesPerSquad);
@@ -1654,6 +1652,7 @@ function buildContestManagementDetail(
     sportEvents,
     picksByTier: picksByTier(contest.contestType),
     rulesLimits: contestRulesLimits(pollRankCount),
+    fixedEntryLimit: fixedEntryLimitOf(contest.contestType),
     scoring: configuration.scoring,
     scoringBounds: contestScoringBounds(),
     salaryCap,

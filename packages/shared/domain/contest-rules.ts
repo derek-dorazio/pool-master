@@ -236,15 +236,17 @@ export function storedContestRules(rules: ContestRules): ContestRules {
  * from. The checks that need the contest's events (tiers, prices, games) stay with the contest.
  */
 export type ContestRulesProblem =
-  | { kind: 'SQUARES_MORE_THAN_ONE_ENTRY_PER_TEAM' }
+  | { kind: 'ENTRY_LIMIT_NOT_FIXED'; fixedEntryLimit: number }
   | { kind: 'DRAW_COUNTS_MORE_THAN_IT_DEALS'; countedScores: number; picksPerEntry: number }
   | { kind: 'BUDGET_COUNTS_MORE_THAN_ITS_ROSTER'; countedScores: number; rosterSize: number };
 
 /** The first problem with `rules` and their entries-per-team limit (null is unlimited), or null. */
 export function contestRulesProblem(rules: ContestRules, maxEntriesPerSquad: number | null): ContestRulesProblem | null {
-  // A squares entry is the team's boxes on one board (#711).
-  if (rules.contestType === ContestType.SQUARES && maxEntriesPerSquad !== 1) {
-    return { kind: 'SQUARES_MORE_THAN_ONE_ENTRY_PER_TEAM' };
+  // A contest type that fixes its entry limit takes that limit and no other (#2629): the API
+  // refuses a wrong one rather than storing what it was not sent.
+  const fixedEntryLimit = fixedEntryLimitOf(rules.contestType);
+  if (fixedEntryLimit !== null && maxEntriesPerSquad !== fixedEntryLimit) {
+    return { kind: 'ENTRY_LIMIT_NOT_FIXED', fixedEntryLimit };
   }
   if (rules.contestType === ContestType.RANDOM_DRAW && rules.countedScores > rules.picksPerEntry) {
     return { kind: 'DRAW_COUNTS_MORE_THAN_IT_DEALS', countedScores: rules.countedScores, picksPerEntry: rules.picksPerEntry };
@@ -255,8 +257,17 @@ export function contestRulesProblem(rules: ContestRules, maxEntriesPerSquad: num
   return null;
 }
 
+/**
+ * The entries-per-team limit a contest type fixes, or null where the commissioner sets it (#2629).
+ * A squares entry is the team's boxes on one board (#711), so a second entry would double a
+ * team's boxes: a squares contest takes one entry per team.
+ */
+export function fixedEntryLimitOf(contestType: ContestType): number | null {
+  return contestType === ContestType.SQUARES ? 1 : null;
+}
+
 const maxEntriesPerSquadSchema = z.number().int().min(1).nullable()
-  .describe('Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).');
+  .describe('Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.');
 
 const withEntryLimit = { maxEntriesPerSquad: maxEntriesPerSquadSchema };
 

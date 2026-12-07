@@ -28,6 +28,7 @@ function template(templateKey: string, overrides: Partial<ContestConfigTemplateD
     active: true,
     configuration: { contestType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
     rulesLimits: RULES_LIMITS,
+    fixedEntryLimit: null,
     scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     scoringBounds: SCORING_BOUNDS,
     ...overrides,

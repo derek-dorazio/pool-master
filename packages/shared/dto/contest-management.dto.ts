@@ -219,8 +219,8 @@ export const CONTEST_CLUTCH_CARD_NOT_OFFERED = 'CONTEST_CLUTCH_CARD_NOT_OFFERED'
 /** Error code for a squares contest given more than one event: it is played on one game (#711). */
 export const CONTEST_SQUARES_SINGLE_EVENT = 'CONTEST_SQUARES_SINGLE_EVENT';
 
-/** Error code for a squares contest allowing other than one entry per squad (#711, design Q3.3): its box limit is the squad's. */
-export const CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD = 'CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD';
+/** Error code for an entry limit other than the one the contest type fixes (#2629, `fixedEntryLimit`): a squares contest takes one entry per team (#711), since its box limit is the team's. */
+export const CONTEST_ENTRY_LIMIT_FIXED = 'CONTEST_ENTRY_LIMIT_FIXED';
 
 /** Error code for naming an event the contest does not cover (#713). */
 export const CONTEST_EVENT_NOT_IN_CONTEST = 'CONTEST_EVENT_NOT_IN_CONTEST';
@@ -284,6 +284,7 @@ export const ContestConfigTemplateDtoSchema = z.object({
   active: z.boolean().describe('Whether the template is currently selectable.'),
   configuration: ContestRulesWithEntryLimitSchema.describe('The rules and entries-per-team limit a contest made from the template copies.'),
   rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds and defaults of the rules a contest from the template may set (#2107).'),
+  fixedEntryLimit: z.number().int().min(1).nullable().describe('The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team\'s. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.'),
   scoring: ContestScoringDtoSchema.describe('How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.'),
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting a contest from the template may set (#2018).'),
   tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The tiebreaker a contest made from the template copies (#368): what an entry guesses and the range a save takes. Null when it has none.'),
@@ -377,6 +378,7 @@ export const ContestManagementDetailDtoSchema = z.object({
   ]),
   configuration: ContestConfigurationDtoSchema.describe('Current commissioner-managed contest configuration.'),
   rulesLimits: ContestRulesLimitsDtoSchema.describe('The bounds and defaults of the rules the commissioner may set on the contest (#2107).'),
+  fixedEntryLimit: z.number().int().min(1).nullable().describe('The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team\'s. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.'),
   scoring: ContestScoringDtoSchema.describe('How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.'),
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting the commissioner may set on the contest (#2018).'),
   salaryCap: z.number().int().nullable().describe("A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet."),
