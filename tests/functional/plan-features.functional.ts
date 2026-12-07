@@ -5,7 +5,6 @@ import {
   getSquadHistory,
   getSquadRecurringContests,
   getSquadYear,
-  getYearReview,
   listChampionshipYears,
   listContestResults,
   listCupSeasons,
@@ -13,7 +12,6 @@ import {
   listLeagueSquads,
   listPerpetualTrophies,
   listRecords,
-  sendYearReview,
   updateLeagueCupSettings,
   updateLeaguePlan,
 } from '@poolmaster/shared/generated/hey-api';
@@ -85,7 +83,6 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       squadRecurringContests: outcome(await getSquadRecurringContests({ client: as, path: { id: league.id, squadId } })),
       summary: outcome(await getHistorySummary({ client: as, path })),
       records: outcome(await listRecords({ client: as, path })),
-      yearReview: outcome(await getYearReview({ client: as, path })),
       contestResults: outcome(await listContestResults({ client: as, path, query: { year: YEAR } })),
     });
 
@@ -104,10 +101,8 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       squadRecurringContests: locked(PlanFeature.TROPHY_SHELF),
       summary: locked(PlanFeature.ALL_TIME_SUMMARY),
       records: locked(PlanFeature.RECORD_BOOK),
-      yearReview: locked(PlanFeature.EMAIL_YEAR_IN_REVIEW),
       contestResults: { status: 200 },
     });
-    expect(outcome(await sendYearReview({ client, path: { id: league.id, year: YEAR - 1 } }))).toEqual(locked(PlanFeature.EMAIL_YEAR_IN_REVIEW));
     expect(outcome(await cupSettings(true))).toEqual(locked(PlanFeature.CUP_SETTINGS));
     // The squad page keeps its contests; its championship and cup rows are hidden, not refused.
     const freeSquadYear = await getSquadYear({ client, path: { id: league.id, squadId }, query: { year: YEAR } });
@@ -135,7 +130,6 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       squadRecurringContests: { status: 200 },
       summary: locked(PlanFeature.ALL_TIME_SUMMARY),
       records: locked(PlanFeature.RECORD_BOOK),
-      yearReview: { status: 200 },
       contestResults: { status: 200 },
     });
     // Championship settings save, but the Hall of Lame switch belongs to the record book.

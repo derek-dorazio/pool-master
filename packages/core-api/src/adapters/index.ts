@@ -1,6 +1,8 @@
 export { PrismaUserRepository } from './prisma-user-repository';
 export { PrismaLeagueRepository } from './prisma-league-repository';
 export { PrismaLeagueSetupGuideRepository } from './prisma-league-setup-guide-repository';
+export { PrismaLeagueFavoriteSportLeagueRepository } from './prisma-league-favorite-sport-league-repository';
+export { PrismaLeagueFeatureSwitchRepository } from './prisma-league-feature-switch-repository';
 export { PrismaLeagueMembershipRepository } from './prisma-league-membership-repository';
 export { PrismaLeagueInvitationRepository } from './prisma-league-invitation-repository';
 export { PrismaSquadRepository } from './prisma-squad-repository';
@@ -58,7 +60,6 @@ export { PrismaPollRankReader } from './prisma-poll-rank-reader';
 export { PrismaPlatformScoringProfileRepository } from './prisma-platform-scoring-profile-repository';
 export { PrismaChampionshipRepository } from './prisma-championship-repository';
 export { PrismaEventPageRepository } from './prisma-event-page-repository';
-export { PrismaLeagueYearReviewRepository } from './prisma-league-year-review-repository';
 export { PrismaLeagueChampionshipYearRepository } from './prisma-league-championship-year-repository';
 export { PrismaChampionshipYearRepository } from './prisma-championship-year-repository';
 export { PrismaContestExpansionRepository } from './prisma-contest-expansion-repository';

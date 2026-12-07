@@ -25,7 +25,6 @@ import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 const getCurrentUserMock = vi.fn();
 const getContestLeaderboardMock = vi.fn();
 const getLeagueByCodeMock = vi.fn();
-const getYearReviewMock = vi.fn();
 const listMyContestEntriesMock = vi.fn();
 const listContestsMock = vi.fn();
 const listCupsMock = vi.fn();
@@ -43,7 +42,6 @@ bindApiMocks({
   getUser: getCurrentUserMock,
   getContestLeaderboard: getContestLeaderboardMock,
   getLeagueByCode: getLeagueByCodeMock,
-  getYearReview: getYearReviewMock,
   listMyContestEntries: listMyContestEntriesMock,
   listContests: listContestsMock,
   listCups: listCupsMock,
@@ -233,7 +231,6 @@ function primeMocks({
   // The finals belong to the calendar's current year; its newest closed year has none lately.
   const { currentYear } = buildChampionshipCalendar();
   listContestResultsMock.mockImplementation(({ query }: { query: { year: number } }) => apiSuccess({ contests: query.year === currentYear ? finals : [] }));
-  getYearReviewMock.mockResolvedValue(apiSuccess({ yearReview: { year: 2025, status: 'READY', sentAt: null, sentByName: null } }));
   // The viewer's team's entries across the league's current contests, in one read (#1197).
   listMyContestEntriesMock.mockResolvedValue(apiSuccess({ entries: Object.values(entriesByContest).flat(), places }));
   getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: setupGuide }));
@@ -247,7 +244,7 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   for (const mock of [
-    getCurrentUserMock, getContestLeaderboardMock, getLeagueByCodeMock, getYearReviewMock,
+    getCurrentUserMock, getContestLeaderboardMock, getLeagueByCodeMock,
     listMyContestEntriesMock, listContestsMock, listCupsMock, getLeagueSquadMock, refreshTokenMock,
     listContestResultsMock, getEventBracketMock, getChampionshipCalendarMock, getLeagueSetupGuideMock, dismissLeagueSetupGuideMock,
   ]) {
@@ -256,20 +253,6 @@ afterEach(() => {
 });
 
 describe('League Home', () => {
-  it('tells the commissioner last year\'s year in review is ready to send, and never asks for it for a member', async () => {
-    primeMocks({ role: 'COMMISSIONER' });
-    const { unmount } = renderLeagueHome();
-    expect(await screen.findByTestId('year-review-ready')).toHaveTextContent('Your 2025 year in review is ready to send');
-    unmount();
-
-    getYearReviewMock.mockClear();
-    primeMocks();
-    renderLeagueHome();
-    expect(await screen.findByTestId('league-home-identity')).toBeInTheDocument();
-    expect(getYearReviewMock).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('year-review-ready')).not.toBeInTheDocument();
-  });
-
   it('shows the league once, compactly: name and counts, with no league code members could not use', async () => {
     primeMocks();
 
@@ -661,16 +644,6 @@ describe('League Home', () => {
     expect(screen.queryByTestId('league-home-cups')).not.toBeInTheDocument();
   });
 
-  it('offers the commissioner no year in review on a plan without its email', async () => {
-    primeMocks({ role: 'COMMISSIONER', features: Object.values(PlanFeature).filter((feature) => feature !== PlanFeature.EMAIL_YEAR_IN_REVIEW) });
-
-    renderLeagueHome();
-
-    await screen.findByTestId('league-home-identity');
-    expect(getYearReviewMock).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('year-review-ready')).not.toBeInTheDocument();
-  });
-
   it('shows no cups card before the league has a contest in the year', async () => {
     primeMocks();
 
@@ -750,6 +723,8 @@ const NEW_LEAGUE_GUIDE: LeagueSetupGuideDto = {
   isShown: true,
   steps: [
     { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'EMAILS_INVITED', count: 3 },
+    { step: 'CHOOSE_FAVORITES', isDone: false, doneBy: null, count: null },
+    { step: 'CHOOSE_CHAMPIONSHIPS', isDone: false, doneBy: null, count: null },
     { step: 'REVIEW_SETTINGS', isDone: false, doneBy: null, count: null },
     { step: 'CREATE_CONTEST', isDone: false, doneBy: null, count: null },
   ],
@@ -766,6 +741,10 @@ describe('League Home setup guide (issue 2705)', () => {
     expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('Invite your members');
     expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('3 invitations sent');
     expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS-done')).toHaveTextContent('Done');
+    expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin/event-emails/edit');
+    expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toHaveTextContent('Pick your favorite sports');
+    expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS')).toHaveTextContent('Turn on your championship and cups');
+    expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin');
     expect(guide.getByTestId('league-setup-step-REVIEW_SETTINGS-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin');
     expect(guide.getByTestId('league-setup-step-CREATE_CONTEST-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/new');
     expect(screen.queryByTestId('league-home-more-contests')).not.toBeInTheDocument();
@@ -806,9 +785,11 @@ describe('League Home setup guide (issue 2705)', () => {
 });
 
 describe('League Home setup guide done facts and failures (issue 2705)', () => {
-  it('names what made each step done as the API says: members joined with their count, a join link, confirmed settings and a contest set up', async () => {
+  it('names what made each step done as the API says: members joined and favorites with their counts, confirmed settings and a contest set up', async () => {
     primeMocks({ role: 'COMMISSIONER', setupGuide: { isShown: true, steps: [
       { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'MEMBERS_JOINED', count: 2 },
+      { step: 'CHOOSE_FAVORITES', isDone: true, doneBy: 'FAVORITES_CHOSEN', count: 3 },
+      { step: 'CHOOSE_CHAMPIONSHIPS', isDone: true, doneBy: 'CHAMPIONSHIPS_CHOSEN', count: null },
       { step: 'REVIEW_SETTINGS', isDone: true, doneBy: 'SETTINGS_CONFIRMED', count: null },
       { step: 'CREATE_CONTEST', isDone: true, doneBy: 'CONTEST_SET_UP', count: null },
     ] } });
@@ -817,6 +798,8 @@ describe('League Home setup guide done facts and failures (issue 2705)', () => {
 
     const guide = within(await screen.findByTestId('league-setup-guide'));
     expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('2 members joined');
+    expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toHaveTextContent('3 favorites');
+    expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS')).toHaveTextContent('Championship and cups chosen');
     expect(guide.getByTestId('league-setup-step-REVIEW_SETTINGS')).toHaveTextContent('Settings confirmed');
     expect(guide.getByTestId('league-setup-step-CREATE_CONTEST')).toHaveTextContent('Contest set up');
   });

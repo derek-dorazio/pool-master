@@ -733,17 +733,26 @@ export interface YearInReviewPlace {
   trophy: CupTrophy | null;
 }
 
-/** One squad's year, sent to each of its owners by the commissioner once the year is over (#872). */
+/** A squad's championship section of its year in review (#872). */
+export interface YearInReviewChampionship {
+  /** Its place in the league championship; null when no championship contest counted for it that year. */
+  place: YearInReviewPlace | null;
+  /**
+   * Its medals over its counted contests that year (`medalsOf`), and every one it placed in; null
+   * when the league's cups are switched off (#2667), which takes the trophy shelf with them.
+   */
+  medals: (Medals & { played: number }) | null;
+}
+
+/** One squad's year, sent to each of its owners once the league's year closes (#872, #2666). */
 export interface YearInReviewEmailData {
   userName: string;
   leagueName: string;
   squadName: string;
   year: number;
-  /** Null when no championship contest counted for the squad that year. */
-  championship: YearInReviewPlace | null;
-  /** Its medals over its counted contests that year (`medalsOf`), and every one it placed in. */
-  medals: Medals & { played: number };
-  /** The cups it placed in, by sports league. */
+  /** Null when the league's championship is off (#2667): the email has no championship section. */
+  championship: YearInReviewChampionship | null;
+  /** The cups it placed in, by sports league; none when the league's cups are off. */
   cups: YearInReviewPlace[];
   /** Its squad page for that year. */
   squadYearUrl: string;
@@ -2693,15 +2702,19 @@ function renderYearInReviewEmail(
   const { language } = context;
   const year = String(data.year);
   const lead = displayString('email.yearInReview.lead', { team: data.squadName, league: data.leagueName, year }, language);
-  const championshipLine = data.championship === null
-    ? displayString('email.yearInReview.noChampionship', { team: data.squadName, year }, language)
-    : yearInReviewPlaceLine(data.championship, context);
-  const medals: Array<[string, string]> = [
-    [displayString('email.yearInReview.firsts', undefined, language), String(data.medals.firsts)],
-    [displayString('email.yearInReview.seconds', undefined, language), String(data.medals.seconds)],
-    [displayString('email.yearInReview.thirds', undefined, language), String(data.medals.thirds)],
-    [displayString('email.yearInReview.topTens', undefined, language), String(data.medals.topTens)],
-    [displayString('email.yearInReview.played', undefined, language), String(data.medals.played)],
+  const section = data.championship;
+  const championshipLine = section === null
+    ? null
+    : section.place === null
+      ? displayString('email.yearInReview.noChampionship', { team: data.squadName, year }, language)
+      : yearInReviewPlaceLine(section.place, context);
+  const counts = section?.medals ?? null;
+  const medals: Array<[string, string]> = counts === null ? [] : [
+    [displayString('email.yearInReview.firsts', undefined, language), String(counts.firsts)],
+    [displayString('email.yearInReview.seconds', undefined, language), String(counts.seconds)],
+    [displayString('email.yearInReview.thirds', undefined, language), String(counts.thirds)],
+    [displayString('email.yearInReview.topTens', undefined, language), String(counts.topTens)],
+    [displayString('email.yearInReview.played', undefined, language), String(counts.played)],
   ];
   const cupLines = data.cups.map((cup) => yearInReviewPlaceLine(cup, context));
   const buttonLabel = displayString('email.yearInReview.seeYear', { year }, language);
@@ -2716,9 +2729,8 @@ function renderYearInReviewEmail(
     bodyBlocks: [
       paragraph(greeting(data.userName, language, escapeHtml)),
       paragraph(escapeHtml(lead)),
-      sectionTitle(championship),
-      paragraph(escapeHtml(championshipLine)),
-      detailList(medals),
+      ...(championshipLine === null ? [] : [sectionTitle(championship), paragraph(escapeHtml(championshipLine))]),
+      ...(medals.length > 0 ? [detailList(medals)] : []),
       ...(cupLines.length > 0 ? [sectionTitle(cups), ...cupLines.map((line) => paragraph(escapeHtml(line)))] : []),
       button(buttonLabel, data.squadYearUrl),
     ].join(''),
@@ -2727,8 +2739,7 @@ function renderYearInReviewEmail(
       '',
       lead,
       '',
-      `${championship}:`,
-      championshipLine,
+      ...(championshipLine === null ? [] : [`${championship}:`, championshipLine]),
       ...medals.map(([label, value]) => `${label}: ${value}`),
       ...(cupLines.length > 0 ? ['', `${cups}:`, ...cupLines] : []),
       '',

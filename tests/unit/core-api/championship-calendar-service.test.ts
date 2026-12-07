@@ -17,13 +17,24 @@ describe('championship calendar service', () => {
       unfinishedSlots: [],
       currentSeasonYears: [2027],
     });
-    const service = new ChampionshipCalendarService({ years: { readCalendarInput }, now: () => now });
+    // The open year's one Season ends with a race on the 20th, its league correcting stats for 48 hours.
+    const readSettleSeasons = jest.fn().mockResolvedValue(new Map([
+      [2026, [{ sportLeagueId: 'nba', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2026-12-20T03:00:00.000Z'), statCorrectionHours: 48 }]],
+    ]));
+    const service = new ChampionshipCalendarService({ years: { readCalendarInput }, settleSeasons: { readSettleSeasons }, now: () => now });
 
     const calendar = await service.getCalendar('league-1');
 
     expect(readCalendarInput).toHaveBeenCalledWith('league-1', now);
     expect(calendar.currentYear).toBe(2026);
-    expect(calendar.years.map((year) => [year.championshipYear, year.isClosed])).toEqual([[2026, false], [2025, true]]);
+    expect(calendar.years.map((year) => [year.championshipYear, year.isClosed, year.settlesAt])).toEqual([
+      [2026, false, new Date('2026-12-22T03:00:00.000Z')],
+      // A closed year has settled, so only an open one still waits for its date.
+      [2025, true, null],
+    ]);
+    // One read for every open year, so the calendar's cost does not grow with the years.
+    expect(readSettleSeasons).toHaveBeenCalledTimes(1);
+    expect(readSettleSeasons).toHaveBeenCalledWith([2026]);
   });
 });
 
@@ -38,6 +49,7 @@ describe('championship calendar response', () => {
       years: [{
         championshipYear: 2025,
         isClosed: false,
+        settlesAt: new Date('2026-02-11T03:30:00.000Z'),
         closesAfter: [
           { ...slot, name: 'Super Bowl', startsAt: new Date('2026-02-08T23:30:00.000Z'), endsAt: new Date('2026-02-09T03:30:00.000Z') },
           { ...slot, sportLeagueId: 'qa', name: null, isTestData: true, label: 'QA final', startsAt: null, endsAt: null },
@@ -51,6 +63,7 @@ describe('championship calendar response', () => {
       years: [{
         championshipYear: 2025,
         isClosed: false,
+        settlesAt: '2026-02-11T03:30:00.000Z',
         closesAfter: [
           { sportLeagueId: 'nfl', sportLeagueName: 'NFL', key: 'FINAL', name: 'Super Bowl', slotKind: SlotKind.FINAL, weekNumber: null, startsAt: '2026-02-08T23:30:00.000Z', endsAt: '2026-02-09T03:30:00.000Z' },
           { sportLeagueId: 'qa', sportLeagueName: 'NFL', key: 'FINAL', name: 'Final (QA final)', slotKind: SlotKind.FINAL, weekNumber: null, startsAt: null, endsAt: null },
@@ -67,7 +80,7 @@ describe('championship calendar service defaults', () => {
     const readCalendarInput = jest.fn().mockResolvedValue({ contestYears: [], unfinishedContests: [], closedYears: [], unfinishedSlots: [], currentSeasonYears: [] });
     const debug = jest.fn();
 
-    await expect(new ChampionshipCalendarService({ years: { readCalendarInput }, logger: { debug } }).getCalendar('league-1')).resolves.toEqual({ currentYear: null, years: [] });
+    await expect(new ChampionshipCalendarService({ years: { readCalendarInput }, settleSeasons: { readSettleSeasons: jest.fn().mockResolvedValue(new Map()) }, logger: { debug } }).getCalendar('league-1')).resolves.toEqual({ currentYear: null, years: [] });
     const [, at] = readCalendarInput.mock.calls[0] as [string, Date];
     expect(at.getTime()).toBeGreaterThanOrEqual(before);
     expect(debug).toHaveBeenCalledWith(expect.objectContaining({ action: 'championship.calendar', data: { leagueId: 'league-1', currentYear: null, yearCount: 0 } }), expect.any(String));

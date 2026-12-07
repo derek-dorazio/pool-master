@@ -235,6 +235,8 @@ export class LeagueEventsSync {
       await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
       // Each event whose start this run did not move again within the gap stops flapping (#1735).
       await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.EVENT_START_FLAPPING, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
+      // A tournament no Season's slate sends with an unscored format any more (#2683).
+      await this.options.findings.resolveOfSource(providerId, { kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
     }
     const counts = countsOf(synced);
     await this.options.runLedger.completeRun(run, startedAt, {
@@ -388,7 +390,7 @@ export class LeagueEventsSync {
     await this.checkRoundsListed(sportLeagueId, providerId, providerEvents, imported.skipped);
     await this.checkEventsNamed(sportLeagueId, providerId, season, imported.unnamedSlots);
     // Only a feed that names formats has them judged (#2430); any other league reads nothing more.
-    await this.checkFormatsScored(sportLeagueId, providerId, imported.unscoredFormats);
+    await this.checkFormatsScored(sportLeagueId, providerId, providerEvents, imported.unscoredFormats);
     await this.checkSlotDates(sportLeagueId, providerId, season, imported.slotsNeedingDates);
     await this.checkConferenceTeams(sportLeagueId, providerId, season, imported.slotsWithoutConferenceTeams);
     const updated = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerId, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
@@ -528,12 +530,14 @@ export class LeagueEventsSync {
    * One EVENT_FORMAT_NOT_SCORED per provider event of a format its provider does not score
    * (#2430): INFO for one the import left alone, ERROR for one already made whose feed now names
    * such a format, since it may be released with contests on it.
-   * The league's others against the Provider resolve in one statement on every run, a slate that
-   * names no format included: those the feed no longer sends with an unscored format. Each names
+   * The others of this Season's slate resolve in one statement, a slate that names no format
+   * included: those the feed now sends with a scored format or none. Another Season's are left to
+   * its own slate (#2683), and a tournament the feed no longer sends at all resolves at the end of a
+   * full run, not raised again by any of its Seasons. Each names
    * the event and the format it was sent with, so an admin tells a team event from one the
    * provider sends with no format or one we do not read (both `OTHER`).
    */
-  private async checkFormatsScored(sportLeagueId: string, providerId: string, unscored: ProviderSeasonImport['unscoredFormats']): Promise<void> {
+  private async checkFormatsScored(sportLeagueId: string, providerId: string, slate: readonly { externalId: string }[], unscored: ProviderSeasonImport['unscoredFormats']): Promise<void> {
     if (unscored.length > 0) await this.options.findings.raiseOfSource(providerId, unscored.map((row) => ({
       kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED,
       // One of our events already (it may be released, with contests on it) is a root admin's to act on now.
@@ -543,10 +547,11 @@ export class LeagueEventsSync {
       providerValue: row.externalId,
       providerValueName: row.name === null ? enumLabel('CompetitionFormat', row.format) : `${row.name}: ${enumLabel('CompetitionFormat', row.format)}`,
     })));
+    const unscoredIds = new Set(unscored.map((row) => row.externalId));
     await this.options.findings.resolveOfSource(providerId, {
       kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED,
       sportLeagueId,
-      exceptProviderValues: unscored.map((row) => row.externalId),
+      providerValues: slate.flatMap((event) => (unscoredIds.has(event.externalId) ? [] : [event.externalId])),
     });
   }
 

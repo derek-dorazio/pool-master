@@ -144,6 +144,7 @@ export type SharedEnums = {
   EmailSkipReason: Enums.EmailSkipReason;
   EmailSuppressionReason: Enums.EmailSuppressionReason;
   EventEmailDelivery: Enums.EventEmailDelivery;
+  LeagueFeatureSwitch: Enums.LeagueFeatureSwitch;
   LeagueSetupStep: Enums.LeagueSetupStep;
   LeagueSetupStepDoneBy: Enums.LeagueSetupStepDoneBy;
   PointsProfileKind: Enums.PointsProfileKind;
@@ -159,7 +160,6 @@ export type SharedEnums = {
   SummaryTile: Enums.SummaryTile;
   RecordType: Enums.RecordType;
   TrophyKind: Enums.TrophyKind;
-  YearReviewStatus: Enums.YearReviewStatus;
   PlatformTierProfileLastTier: Enums.PlatformTierProfileLastTier;
   TierSpread: Enums.TierSpread;
   SportStat: Enums.SportStat;

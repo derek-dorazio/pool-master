@@ -252,6 +252,7 @@ enum PrismaBackgroundJobType {
   REFRESH_SEASON_COMPETITION_STATUS
   REFRESH_SEASON_PHASE_STATUS
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR
+  YEAR_IN_REVIEW_EMAILS
   REOPEN_EVENT_CONTESTS
   SCORE_GAME_PLAYERS
   SYNC_EVENT_BOX_SCORES
@@ -577,6 +578,12 @@ enum PrismaEventEmailDelivery {
   WEEKLY_DIGEST
 }
 
+/// Whether a commissioner has a league part on or off (#2667). Mirrors the domain `LeagueFeatureSwitch`.
+enum PrismaLeagueFeatureSwitch {
+  ON
+  OFF
+}
+
 /// How a points profile scores a place (#2035). Mirrors the domain `PointsProfileKind`.
 enum PrismaPointsProfileKind {
   /// Each place's points from the profile's place rows, then `pointsAfterTable` for every place after them.
@@ -894,7 +901,6 @@ model User {
   squadOwnerInvitationsAccepted SquadOwnerInvitation[] @relation("SquadOwnerAcceptedBy")
 
   contestDraws             ContestDraw[]
-  yearReviewsSent          LeagueYearReview[]
   squaresClaimed           ContestEntrySquare[]
   squaresDrawn             ContestSquaresDraw[]
   refreshTokens            RefreshToken[]
@@ -1015,58 +1021,67 @@ model EmailChangeUndoToken {
 /// A PoolMaster league (an office pool): its members play contests together. Not a sport league.
 /// Definitive for: a pool league, its settings and its plan.
 model League {
-  id                            String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                              String                    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// The league's short code, unique, typed by its creator; invite links and addresses use it.
   /// Source: MEMBER (league creation). Write: ONCE.
-  leagueCode                    String                   @unique @map("league_code") @db.VarChar(16)
+  leagueCode                      String                    @unique @map("league_code") @db.VarChar(16)
   /// Source: MEMBER (commissioner). Write: UPDATED.
-  name                          String
+  name                            String
   /// Source: MEMBER (commissioner). Write: UPDATED.
-  description                   String?
+  description                     String?
   /// False once a commissioner inactivates it, the step before a permanent delete.
   /// Source: MEMBER (commissioner) | ADMIN. Write: UPDATED.
-  isActive                      Boolean                  @default(true) @map("is_active")
+  isActive                        Boolean                   @default(true) @map("is_active")
   /// Source: MEMBER (commissioner). Write: UPDATED.
-  iconKey                       PrismaLeagueIconKey      @default(TROPHY) @map("icon_key")
+  iconKey                         PrismaLeagueIconKey       @default(TROPHY) @map("icon_key")
   /// The points profile every open cup and the open championship year score with (#2035): a
   /// platform profile or one of the league's own (`ownerLeagueId`), the service's one guard. The
   /// default is the platform's Standard profile, seeded with this id by migration 046300.
   /// Source: SYSTEM (Standard at creation) | MEMBER (commissioner, championship settings). Write: UPDATED.
-  platformPointsProfileId       String                   @default(dbgenerated("'a0000000-0000-4000-8000-000000000001'::uuid")) @map("platform_points_profile_id") @db.Uuid
+  platformPointsProfileId         String                    @default(dbgenerated("'a0000000-0000-4000-8000-000000000001'::uuid")) @map("platform_points_profile_id") @db.Uuid
   /// Which finishes the open championship year counts (#2035). The default is All contests,
   /// seeded with this id by migration 046300.
   /// Source: SYSTEM (All contests at creation) | MEMBER (commissioner, championship settings). Write: UPDATED.
-  platformChampionshipProfileId String                   @default(dbgenerated("'b0000000-0000-4000-8000-000000000001'::uuid")) @map("platform_championship_profile_id") @db.Uuid
+  platformChampionshipProfileId   String                    @default(dbgenerated("'b0000000-0000-4000-8000-000000000001'::uuid")) @map("platform_championship_profile_id") @db.Uuid
   /// The league championship's name (#863), shown after its year: "2026 Derek's Pool Cup". Set to "<league name> Cup" at creation.
   /// Source: SYSTEM (at creation) | MEMBER (commissioner, championship settings). Write: UPDATED.
-  cupName                       String                   @map("cup_name")
+  cupName                         String                    @map("cup_name")
   /// Whether the record book shows its Hall of Lame rows (#873): most 2nds, 4ths and last places, the longest drought.
   /// Source: MEMBER (commissioner, championship settings). Write: UPDATED.
-  hallOfLameVisible             Boolean                  @default(true) @map("hall_of_lame_visible")
+  hallOfLameVisible               Boolean                   @default(true) @map("hall_of_lame_visible")
   /// What the league may do (#943): its caps and features come from PLAN_CONFIG. Premium at signup, a gift until `planRenewsAt` (plans/payments.md §3).
   /// Source: MEMBER (commissioner picks a plan) | ADMIN (any plan, or restoring an ended gift) | SYSTEM (`LeaguePlanService.moveEndedToFree` when `planRenewsAt` passes). Write: UPDATED.
-  plan                          PrismaLeaguePlan         @default(PREMIUM)
+  plan                            PrismaLeaguePlan          @default(PREMIUM)
   /// When the league's gifted plan ends (#986): six months after signup. Extending the gift moves it out.
   /// Source: SYSTEM (at creation) | ADMIN (extend one league, or every running preview). Write: UPDATED.
-  planRenewsAt                  DateTime                 @default(dbgenerated("(now() + '6 mons'::interval)")) @map("plan_renews_at") @db.Timestamptz
-  /// Sport leagues whose upcoming events this league's commissioners are not emailed about (#851):
-  /// "Coming up soon" and "Ready for contests". Empty, the default: every sport league. A business
-  /// list of sport league ids, checked when set, not a foreign key.
-  /// Source: MEMBER (commissioner, event email settings). Write: UPDATED.
-  mutedSportLeagueIds           String[]                 @default([]) @map("muted_sport_league_ids") @db.Uuid
+  planRenewsAt                    DateTime                  @default(dbgenerated("(now() + '6 mons'::interval)")) @map("plan_renews_at") @db.Timestamptz
   /// How the commissioners hear about upcoming events (#851). Mirrors the domain `EventEmailDelivery`.
   /// Source: MEMBER (commissioner, event email settings). Write: UPDATED.
-  eventEmailDelivery            PrismaEventEmailDelivery @default(PER_EVENT) @map("event_email_delivery")
+  eventEmailDelivery              PrismaEventEmailDelivery  @default(PER_EVENT) @map("event_email_delivery")
   /// When a commissioner confirmed the league's settings in the setup guide (#2705); null until then.
   /// Nothing reopens the guide, so nothing clears it.
   /// Source: MEMBER (commissioner, setup guide). Write: ONCE.
-  setupGuideReviewedAt          DateTime?                @map("setup_guide_reviewed_at") @db.Timestamptz
+  setupGuideReviewedAt            DateTime?                 @map("setup_guide_reviewed_at") @db.Timestamptz
   /// When a commissioner dismissed the setup guide (#2705); null while it shows. League-wide: one
   /// commissioner dismissing hides it for every commissioner. Nothing reopens the guide.
   /// Source: MEMBER (commissioner, setup guide) | MIGRATION (20271219003100: set for every league that already had a contest). Write: ONCE.
-  setupGuideDismissedAt         DateTime?                @map("setup_guide_dismissed_at") @db.Timestamptz
-  createdAt                     DateTime                 @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt                     DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
+  setupGuideDismissedAt           DateTime?                 @map("setup_guide_dismissed_at") @db.Timestamptz
+  /// Whether the league championship shows (#2667): OFF hides its standings and sends no year in
+  /// review; the year still closes, so turning it back on loses nothing.
+  /// Definitive for: whether the league shows its championship.
+  /// Source: MEMBER (commissioner, championship and cups switches). Write: UPDATED.
+  championshipSwitch              PrismaLeagueFeatureSwitch @default(ON) @map("championship_switch")
+  /// Whether the league's cups and trophy shelf show (#2667): OFF hides them; cups are still made
+  /// and crowned, so turning it back on loses nothing.
+  /// Definitive for: whether the league shows its cups, Clutch Cups and trophy shelf.
+  /// Source: MEMBER (commissioner, championship and cups switches). Write: UPDATED.
+  cupsSwitch                      PrismaLeagueFeatureSwitch @default(ON) @map("cups_switch")
+  /// When a commissioner first saved the championship and cups switches (#2667), the setup guide's
+  /// step; null until then. Nothing reopens the guide, so nothing clears it.
+  /// Source: MEMBER (commissioner, championship and cups switches). Write: ONCE.
+  setupGuideChampionshipsChosenAt DateTime?                 @map("setup_guide_championships_chosen_at") @db.Timestamptz
+  createdAt                       DateTime                  @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                       DateTime                  @updatedAt @map("updated_at") @db.Timestamptz
 
   // A league's points and championship profiles are picked, never deleted out from under it.
   platformPointsProfile       PlatformPointsProfile       @relation("LeaguePointsProfile", fields: [platformPointsProfileId], references: [id], onDelete: NoAction)
@@ -1075,12 +1090,12 @@ model League {
   memberships                 LeagueMembership[]
   cups                        Cup[]
   squadFinishes               ContestSquadFinish[]
-  yearReviews                 LeagueYearReview[]
   closedYears                 LeagueChampionshipYear[]
   squads                      Squad[]
   squadMemberships            SquadMembership[]
   contests                    Contest[]
   invitations                 LeagueInvitation[]
+  favoriteSportLeagues        LeagueFavoriteSportLeague[]
   squadOwnerInvitations       SquadOwnerInvitation[]
   emailMessages               EmailMessage[]
   planChanges                 LeaguePlanChange[]
@@ -1339,6 +1354,31 @@ model SquadMembership {
   @@index([squadId, status])
   @@index([userId])
   @@map("squad_memberships")
+}
+
+/// A sport league a league plays most (#2709), its commissioners' "favorite sports". Favorites never
+/// restrict anything: they come first where the league picks a sport or an event (Create contest's
+/// sport chips and event list, #2722), the first one's sport is where Create contest opens, and the
+/// commissioners' event emails ("Coming up soon", "Ready for contests", the weekly digest) go for
+/// favorites only while the league has any; a league with none hears about every sport league.
+/// Not the plan's sport league cap, which counts the sport leagues the league's contests use.
+/// Definitive for: which sport leagues a league favors.
+model LeagueFavoriteSportLeague {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (League). Write: ONCE.
+  leagueId      String   @map("league_id") @db.Uuid
+  /// A deleted sport league stops being anyone's favorite.
+  /// Source: FK (SportLeague). Write: ONCE.
+  sportLeagueId String   @map("sport_league_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  league      League      @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  sportLeague SportLeague @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
+
+  @@unique([leagueId, sportLeagueId])
+  /// Serves the sport league's cascade delete.
+  @@index([sportLeagueId])
+  @@map("league_favorite_sport_leagues")
 }
 
 /// An invitation to join a league: by email to one address, or a link with a use count.
@@ -2464,6 +2504,7 @@ model SportLeague {
   currentSeason               SportLeagueSeason?           @relation("CurrentSportLeagueSeason", fields: [id, currentSeasonId], references: [sportLeagueId, id], onDelete: NoAction, onUpdate: NoAction, map: "sport_leagues_current_season_fkey")
   syncFindings                ProviderSyncFinding[]
   syncRuns                    ProviderSyncRun[]
+  favoredBy                   LeagueFavoriteSportLeague[]
   positions                   SportLeaguePosition[]
   conferences                 SportLeagueConference[]
   /// The composite key keeps the selected mapping one of the league's own.
@@ -3341,30 +3382,6 @@ model ContestSquadFinish {
   @@index([leagueId, championshipYear])
   @@index([squadId, leagueId])
   @@map("contest_squad_finishes")
-}
-
-/// A league's year in review (#872): its commissioner sent every squad its year's email. One per
-/// league and year; the unique key is what stops two presses sending twice, and its existence
-/// clears the "ready to send" banner.
-/// Definitive for: that a league's year in review was sent.
-model LeagueYearReview {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: FK (League). Write: ONCE.
-  leagueId         String   @map("league_id") @db.Uuid
-  /// The championship year reviewed (#2021): one the league has closed.
-  /// Source: MEMBER (commissioner sends the review). Write: ONCE.
-  championshipYear Int      @map("championship_year")
-  /// Source: FK (User). Write: ONCE.
-  sentByUserId     String?  @map("sent_by_user_id") @db.Uuid
-  /// Source: SYSTEM. Write: ONCE.
-  sentAt           DateTime @default(now()) @map("sent_at") @db.Timestamptz
-
-  league League @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  sentBy User?  @relation(fields: [sentByUserId], references: [id], onDelete: SetNull)
-
-  @@unique([leagueId, championshipYear])
-  @@index([sentByUserId])
-  @@map("league_year_reviews")
 }
 
 /// One championship year (#2666): the year a Season, and so every contest of it, counts for, and
@@ -5327,48 +5344,48 @@ model Provider {
 /// links a sport league to one.
 /// Definitive for: one of a provider's own leagues and how its feed behaves.
 model ProviderLeague {
-  id                  String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                       String                        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (Provider). Write: ONCE.
-  providerId          String                        @map("provider_id") @db.Uuid
+  providerId               String                        @map("provider_id") @db.Uuid
   /// The provider's own code for the league, as its API names it.
   /// Source: MIGRATION. Write: ONCE.
-  code                String                        @db.VarChar(50)
+  code                     String                        @db.VarChar(50)
   /// The provider's own name for the league, shown beside its code.
   /// Source: MIGRATION. Write: ONCE.
-  name                String                        @db.VarChar(100)
+  name                     String                        @db.VarChar(100)
   /// Source: FK (Sport). Write: ONCE.
-  sportId             String                        @map("sport_id") @db.Uuid
+  sportId                  String                        @map("sport_id") @db.Uuid
   /// Source: MIGRATION. Write: ONCE.
-  webhookEventSet     PrismaProviderWebhookEventSet @map("webhook_event_set")
+  webhookEventSet          PrismaProviderWebhookEventSet @map("webhook_event_set")
   /// How long a game may go between two of the league's notifications in normal play, in
   /// minutes, with room for overtime and breaks: past it, the webhook may have stopped.
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
-  quietAfterMinutes   Int                           @map("quiet_after_minutes")
+  quietAfterMinutes        Int                           @map("quiet_after_minutes")
   /// How long one of its games usually takes from its scheduled start, in minutes: a Game's start
   /// plus this is when it should have ended (GAME_OVERDUE, #2013).
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
-  typicalGameMinutes  Int                           @map("typical_game_minutes")
+  typicalGameMinutes       Int                           @map("typical_game_minutes")
   /// How long after a contest picking players settles its Games' box scores are still read, in
   /// hours, so a stat the provider corrects late is seen (STATS_CHANGED_AFTER_SETTLEMENT, #2026).
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
-  statCorrectionHours Int                           @map("stat_correction_hours")
+  statCorrectionHours      Int                           @map("stat_correction_hours")
   /// How long a contest picking players waits after one of its Games is final for that Game's
   /// first box score read after the final, in minutes (#2670): past it, FINAL_BOX_SCORE_MISSING
   /// tells a root admin, and the contest keeps waiting, never settling on unseen stats.
   /// Source: MIGRATION. Write: UPDATED.
-  finalBoxScoreWaitMinutes Int                      @default(120) @map("final_box_score_wait_minutes")
+  finalBoxScoreWaitMinutes Int                           @default(120) @map("final_box_score_wait_minutes")
   /// Whether the provider sends this league's playoff seeds, which a root admin then loads (#2182).
   /// Source: MIGRATION. Write: ONCE.
-  playoffSeeds        PrismaProviderPlayoffSeeds    @map("playoff_seeds")
+  playoffSeeds             PrismaProviderPlayoffSeeds    @map("playoff_seeds")
   /// How many teams the provider's weekly poll ranks for this league (the AP Top 25: 25); null when
   /// it sends no poll (#2165). A ranked pick'em is offered only where it is set, and its
   /// `rankedTopN` is at most this.
   /// Source: MIGRATION. Write: ONCE.
-  pollRankCount       Int?                          @map("poll_rank_count")
+  pollRankCount            Int?                          @map("poll_rank_count")
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
-  isEnabled           Boolean                       @default(true) @map("is_enabled")
-  createdAt           DateTime                      @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt           DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
+  isEnabled                Boolean                       @default(true) @map("is_enabled")
+  createdAt                DateTime                      @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                DateTime                      @updatedAt @map("updated_at") @db.Timestamptz
 
   provider     Provider                     @relation(fields: [providerId], references: [id], onDelete: Restrict)
   sport        Sport                        @relation(fields: [sportId], references: [id], onDelete: Restrict)

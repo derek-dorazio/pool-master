@@ -3008,3 +3008,65 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
     expect(await service.areEntriesOpen(squares)).toBe(false);
   });
 });
+
+describe('ContestService.sendEntrySubmittedEmails — when picks can change until', () => {
+  it('tells a lineup entrant on a later slot of an event under way that picks change until that slot\'s first game, not the event\'s past start', async () => {
+    // The playoffs event started on January 1; the contest covers only the championship slot, on January 25.
+    const championshipStart = new Date('2026-01-25T20:00:00.000Z');
+    const contest = buildContest({
+      id: 'contest-1',
+      leagueId: 'league-1',
+      sportEventIds: ['event-1'],
+      name: 'Championship Clutch Card',
+      status: ContestStatus.OPEN,
+      coveredSlots: [buildCoveredSlot({ seasonSlotId: 'championship', sportEventId: 'event-1', startsAt: championshipStart })],
+    });
+    const sendMany = jest.fn(async (..._args: unknown[]) => undefined);
+    const service = buildService({
+      leagues: fakeLeagueRepo({
+        findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
+      }),
+      users: fakeUserRepo({ findByIds: jest.fn().mockResolvedValue([RECEIPT_USER]) }),
+      email: { sendMany } as unknown as ContestServiceDeps['email'],
+      appBaseUrl: 'https://app.primetimecommissioner.com',
+    });
+
+    await service.sendEntrySubmittedEmails(receiptInput(contest, { configuration: GOLF_TIEBREAKER_CONFIGURATION }));
+
+    const [, sends] = sendMany.mock.calls[0] as [string, Array<{ data: { receipt: { changeUntil: Date | null } } }>];
+    expect(expectDefined(sends[0]).data.receipt.changeUntil).toEqual(championshipStart);
+  });
+
+  it('tells an entrant on a later round of a test event under way that picks change until that round\'s first game, read from the event\'s games', async () => {
+    const round2Kickoff = new Date('2026-04-12T18:00:00.000Z');
+    const contest = buildContest({
+      id: 'contest-1',
+      leagueId: 'league-1',
+      sportEventIds: [STARTED_EVENT.id],
+      name: 'Round 2 Clutch Card',
+      status: ContestStatus.OPEN,
+      coveredSlots: [buildCoveredSlot({ seasonSlotId: slotOfRound(2).seasonSlotId, sportEventId: STARTED_EVENT.id, startsAt: null, isTestData: true })],
+    });
+    const sendMany = jest.fn(async (..._args: unknown[]) => undefined);
+    const service = buildService({
+      leagues: fakeLeagueRepo({
+        findById: jest.fn().mockResolvedValue({ id: 'league-1', name: 'Mathworks', leagueCode: 'MATHWORKS', plan: LeaguePlan.PLATINUM }),
+      }),
+      users: fakeUserRepo({ findByIds: jest.fn().mockResolvedValue([RECEIPT_USER]) }),
+      matches: {
+        findBySportEvent: jest.fn().mockResolvedValue([
+          legacyMatch({ id: 'game-1', sportEventId: STARTED_EVENT.id, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.COMPLETED, scheduledDate: new Date('2026-04-10T18:00:00.000Z') }),
+          legacyMatch({ id: 'game-2', sportEventId: STARTED_EVENT.id, roundNumber: 2, slot: slotOfRound(2), status: MatchStatus.SCHEDULED, scheduledDate: round2Kickoff }),
+        ]),
+        findBySportEvents: jest.fn().mockResolvedValue([]),
+      },
+      email: { sendMany } as unknown as ContestServiceDeps['email'],
+      appBaseUrl: 'https://app.primetimecommissioner.com',
+    });
+
+    await service.sendEntrySubmittedEmails(receiptInput(contest, { configuration: GOLF_TIEBREAKER_CONFIGURATION }));
+
+    const [, sends] = sendMany.mock.calls[0] as [string, Array<{ data: { receipt: { changeUntil: Date | null } } }>];
+    expect(expectDefined(sends[0]).data.receipt.changeUntil).toEqual(round2Kickoff);
+  });
+});

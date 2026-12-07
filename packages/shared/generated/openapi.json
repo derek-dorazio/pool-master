@@ -3115,6 +3115,34 @@
             },
             "description": "Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted."
           },
+          "switchedOff": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "EMAIL_CONTEST_OPENED",
+                "EMAIL_CONTEST_ENTRY_COMPLETED",
+                "EMAIL_CONTEST_RESULTS",
+                "EMAIL_CONTEST_EVENT_CHANGED",
+                "EMAIL_CONTEST_STARTED_SUMMARY",
+                "EMAIL_CONTEST_ENTRY_REMINDER",
+                "EMAIL_CONTEST_STANDINGS",
+                "EMAIL_EVENT_COMING_UP",
+                "EMAIL_EVENT_READY_FOR_CONTESTS",
+                "EMAIL_CONTEST_NOT_OPEN",
+                "EMAIL_YEAR_IN_REVIEW",
+                "EMAIL_LEAGUE_MEMBER_JOINED",
+                "CUP_STANDINGS",
+                "CHAMPIONSHIP",
+                "TROPHY_SHELF",
+                "CUP_SETTINGS",
+                "PAST_YEARS",
+                "ALL_TIME_SUMMARY",
+                "RECORD_BOOK"
+              ]
+            },
+            "description": "The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own."
+          },
           "commissionerSelectable": {
             "type": "boolean",
             "description": "Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set."
@@ -3124,6 +3152,7 @@
           "plan",
           "caps",
           "features",
+          "switchedOff",
           "commissionerSelectable"
         ],
         "additionalProperties": false,
@@ -3252,6 +3281,34 @@
                   },
                   "description": "Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted."
                 },
+                "switchedOff": {
+                  "type": "array",
+                  "items": {
+                    "type": "string",
+                    "enum": [
+                      "EMAIL_CONTEST_OPENED",
+                      "EMAIL_CONTEST_ENTRY_COMPLETED",
+                      "EMAIL_CONTEST_RESULTS",
+                      "EMAIL_CONTEST_EVENT_CHANGED",
+                      "EMAIL_CONTEST_STARTED_SUMMARY",
+                      "EMAIL_CONTEST_ENTRY_REMINDER",
+                      "EMAIL_CONTEST_STANDINGS",
+                      "EMAIL_EVENT_COMING_UP",
+                      "EMAIL_EVENT_READY_FOR_CONTESTS",
+                      "EMAIL_CONTEST_NOT_OPEN",
+                      "EMAIL_YEAR_IN_REVIEW",
+                      "EMAIL_LEAGUE_MEMBER_JOINED",
+                      "CUP_STANDINGS",
+                      "CHAMPIONSHIP",
+                      "TROPHY_SHELF",
+                      "CUP_SETTINGS",
+                      "PAST_YEARS",
+                      "ALL_TIME_SUMMARY",
+                      "RECORD_BOOK"
+                    ]
+                  },
+                  "description": "The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own."
+                },
                 "commissionerSelectable": {
                   "type": "boolean",
                   "description": "Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set."
@@ -3261,6 +3318,7 @@
                 "plan",
                 "caps",
                 "features",
+                "switchedOff",
                 "commissionerSelectable"
               ],
               "additionalProperties": false,
@@ -7541,6 +7599,14 @@
             "type": "boolean",
             "description": "True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens."
           },
+          "settlesAt": {
+            "description": "When an open year settles (#2666): its last real game's end plus that league's stat correction window. Null once the league closed it, and while a game of the year has no date yet. The year closes at the first hourly check past it with its contests all final.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "closesAfter": {
             "type": "array",
             "items": {
@@ -7649,6 +7715,7 @@
         "required": [
           "championshipYear",
           "isClosed",
+          "settlesAt",
           "closesAfter",
           "unfinishedContests"
         ],
@@ -7681,6 +7748,14 @@
                 "isClosed": {
                   "type": "boolean",
                   "description": "True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens."
+                },
+                "settlesAt": {
+                  "description": "When an open year settles (#2666): its last real game's end plus that league's stat correction window. Null once the league closed it, and while a game of the year has no date yet. The year closes at the first hourly check past it with its contests all final.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
                 },
                 "closesAfter": {
                   "type": "array",
@@ -7790,6 +7865,7 @@
               "required": [
                 "championshipYear",
                 "isClosed",
+                "settlesAt",
                 "closesAfter",
                 "unfinishedContests"
               ],
@@ -7976,14 +8052,14 @@
       "UpdateLeagueEventEmailSettingsRequest": {
         "type": "object",
         "properties": {
-          "mutedSportLeagueIds": {
+          "favoriteSportLeagueIds": {
             "maxItems": 200,
             "type": "array",
             "items": {
               "type": "string",
               "format": "uuid"
             },
-            "description": "The sport leagues whose upcoming events the league's commissioners are not emailed about; [] for every sport league. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league."
+            "description": "The league's favorite sport leagues (#2709), replaced whole: its commissioners are emailed about favorites only, and [] (no favorites) hears about every sport league. Favorites never restrict what the league can do. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league."
           },
           "eventEmailDelivery": {
             "type": "string",
@@ -7995,11 +8071,78 @@
           }
         },
         "required": [
-          "mutedSportLeagueIds",
+          "favoriteSportLeagueIds",
           "eventEmailDelivery"
         ],
         "additionalProperties": false,
-        "description": "Commissioner request payload for how the league's commissioners hear about upcoming events (#851): which sport leagues, and one email per event or a weekly digest, replaced together."
+        "description": "Commissioner request payload for the league's favorite sports and how its commissioners hear about upcoming events (#851, #2709): which sport leagues, and one email per event or a weekly digest, replaced together."
+      },
+      "UpdateLeagueFeatureSwitchesRequest": {
+        "type": "object",
+        "properties": {
+          "championshipSwitch": {
+            "type": "string",
+            "enum": [
+              "ON",
+              "OFF"
+            ],
+            "description": "ON to show the league championship, OFF to hide it. Its year still closes while OFF."
+          },
+          "cupsSwitch": {
+            "type": "string",
+            "enum": [
+              "ON",
+              "OFF"
+            ],
+            "description": "ON to show the league's cups and trophy shelf, OFF to hide them. Cups are still crowned while OFF."
+          }
+        },
+        "required": [
+          "championshipSwitch",
+          "cupsSwitch"
+        ],
+        "additionalProperties": false,
+        "description": "Commissioner request payload for the league's championship and cups switches (#2667), both sent every time."
+      },
+      "LeagueFavoriteSportLeaguesResponse": {
+        "type": "object",
+        "properties": {
+          "favoriteSportLeagueIds": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "description": "The league's favorite sport leagues (#2709), in the platform's sport league order (its sport's place, then name). Empty: no favorites, and the commissioners hear about every sport league."
+          },
+          "preferredSport": {
+            "description": "The sport of the league's first favorite: Create contest opens on it while it is on offer. Null with no favorites.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "GOLF",
+              "HORSE_RACING",
+              "AUTO_RACING",
+              "CYCLING",
+              "RUNNING",
+              "BASKETBALL",
+              "FOOTBALL",
+              "HOCKEY",
+              "BASEBALL",
+              "SOCCER",
+              "TENNIS",
+              null
+            ]
+          }
+        },
+        "required": [
+          "favoriteSportLeagueIds",
+          "preferredSport"
+        ],
+        "additionalProperties": false,
+        "description": "A league's favorite sport leagues (#2709). Favorites never restrict anything."
       },
       "SendLeagueInvitationsRequest": {
         "type": "object",
@@ -8330,6 +8473,34 @@
                 },
                 "description": "Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted."
               },
+              "switchedOff": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "enum": [
+                    "EMAIL_CONTEST_OPENED",
+                    "EMAIL_CONTEST_ENTRY_COMPLETED",
+                    "EMAIL_CONTEST_RESULTS",
+                    "EMAIL_CONTEST_EVENT_CHANGED",
+                    "EMAIL_CONTEST_STARTED_SUMMARY",
+                    "EMAIL_CONTEST_ENTRY_REMINDER",
+                    "EMAIL_CONTEST_STANDINGS",
+                    "EMAIL_EVENT_COMING_UP",
+                    "EMAIL_EVENT_READY_FOR_CONTESTS",
+                    "EMAIL_CONTEST_NOT_OPEN",
+                    "EMAIL_YEAR_IN_REVIEW",
+                    "EMAIL_LEAGUE_MEMBER_JOINED",
+                    "CUP_STANDINGS",
+                    "CHAMPIONSHIP",
+                    "TROPHY_SHELF",
+                    "CUP_SETTINGS",
+                    "PAST_YEARS",
+                    "ALL_TIME_SUMMARY",
+                    "RECORD_BOOK"
+                  ]
+                },
+                "description": "The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own."
+              },
               "commissionerSelectable": {
                 "type": "boolean",
                 "description": "Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set."
@@ -8339,6 +8510,7 @@
               "plan",
               "caps",
               "features",
+              "switchedOff",
               "commissionerSelectable"
             ],
             "additionalProperties": false,
@@ -8357,14 +8529,6 @@
             ],
             "format": "date-time"
           },
-          "mutedSportLeagueIds": {
-            "type": "array",
-            "items": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "description": "Sport leagues whose upcoming events the league's commissioners are not emailed about (\"Coming up soon\", \"Ready for contests\"). Empty, the default: every sport league."
-          },
           "eventEmailDelivery": {
             "type": "string",
             "enum": [
@@ -8372,6 +8536,22 @@
               "WEEKLY_DIGEST"
             ],
             "description": "How the league's commissioners hear about upcoming events: PER_EVENT, a \"Coming up soon\" and a \"Ready for contests\" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead."
+          },
+          "championshipSwitch": {
+            "type": "string",
+            "enum": [
+              "ON",
+              "OFF"
+            ],
+            "description": "Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away."
+          },
+          "cupsSwitch": {
+            "type": "string",
+            "enum": [
+              "ON",
+              "OFF"
+            ],
+            "description": "Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away."
           }
         },
         "required": [
@@ -8389,8 +8569,9 @@
           "planEntitlements",
           "planRenewsAt",
           "giftEndsAt",
-          "mutedSportLeagueIds",
-          "eventEmailDelivery"
+          "eventEmailDelivery",
+          "championshipSwitch",
+          "cupsSwitch"
         ],
         "additionalProperties": false,
         "description": "A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object."
@@ -8871,6 +9052,34 @@
                     },
                     "description": "Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted."
                   },
+                  "switchedOff": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "EMAIL_CONTEST_OPENED",
+                        "EMAIL_CONTEST_ENTRY_COMPLETED",
+                        "EMAIL_CONTEST_RESULTS",
+                        "EMAIL_CONTEST_EVENT_CHANGED",
+                        "EMAIL_CONTEST_STARTED_SUMMARY",
+                        "EMAIL_CONTEST_ENTRY_REMINDER",
+                        "EMAIL_CONTEST_STANDINGS",
+                        "EMAIL_EVENT_COMING_UP",
+                        "EMAIL_EVENT_READY_FOR_CONTESTS",
+                        "EMAIL_CONTEST_NOT_OPEN",
+                        "EMAIL_YEAR_IN_REVIEW",
+                        "EMAIL_LEAGUE_MEMBER_JOINED",
+                        "CUP_STANDINGS",
+                        "CHAMPIONSHIP",
+                        "TROPHY_SHELF",
+                        "CUP_SETTINGS",
+                        "PAST_YEARS",
+                        "ALL_TIME_SUMMARY",
+                        "RECORD_BOOK"
+                      ]
+                    },
+                    "description": "The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own."
+                  },
                   "commissionerSelectable": {
                     "type": "boolean",
                     "description": "Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set."
@@ -8880,6 +9089,7 @@
                   "plan",
                   "caps",
                   "features",
+                  "switchedOff",
                   "commissionerSelectable"
                 ],
                 "additionalProperties": false,
@@ -8898,14 +9108,6 @@
                 ],
                 "format": "date-time"
               },
-              "mutedSportLeagueIds": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "description": "Sport leagues whose upcoming events the league's commissioners are not emailed about (\"Coming up soon\", \"Ready for contests\"). Empty, the default: every sport league."
-              },
               "eventEmailDelivery": {
                 "type": "string",
                 "enum": [
@@ -8913,6 +9115,22 @@
                   "WEEKLY_DIGEST"
                 ],
                 "description": "How the league's commissioners hear about upcoming events: PER_EVENT, a \"Coming up soon\" and a \"Ready for contests\" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead."
+              },
+              "championshipSwitch": {
+                "type": "string",
+                "enum": [
+                  "ON",
+                  "OFF"
+                ],
+                "description": "Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away."
+              },
+              "cupsSwitch": {
+                "type": "string",
+                "enum": [
+                  "ON",
+                  "OFF"
+                ],
+                "description": "Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away."
               }
             },
             "required": [
@@ -8930,8 +9148,9 @@
               "planEntitlements",
               "planRenewsAt",
               "giftEndsAt",
-              "mutedSportLeagueIds",
-              "eventEmailDelivery"
+              "eventEmailDelivery",
+              "championshipSwitch",
+              "cupsSwitch"
             ],
             "additionalProperties": false,
             "description": "A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object."
@@ -9099,6 +9318,34 @@
                     },
                     "description": "Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted."
                   },
+                  "switchedOff": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "EMAIL_CONTEST_OPENED",
+                        "EMAIL_CONTEST_ENTRY_COMPLETED",
+                        "EMAIL_CONTEST_RESULTS",
+                        "EMAIL_CONTEST_EVENT_CHANGED",
+                        "EMAIL_CONTEST_STARTED_SUMMARY",
+                        "EMAIL_CONTEST_ENTRY_REMINDER",
+                        "EMAIL_CONTEST_STANDINGS",
+                        "EMAIL_EVENT_COMING_UP",
+                        "EMAIL_EVENT_READY_FOR_CONTESTS",
+                        "EMAIL_CONTEST_NOT_OPEN",
+                        "EMAIL_YEAR_IN_REVIEW",
+                        "EMAIL_LEAGUE_MEMBER_JOINED",
+                        "CUP_STANDINGS",
+                        "CHAMPIONSHIP",
+                        "TROPHY_SHELF",
+                        "CUP_SETTINGS",
+                        "PAST_YEARS",
+                        "ALL_TIME_SUMMARY",
+                        "RECORD_BOOK"
+                      ]
+                    },
+                    "description": "The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own."
+                  },
                   "commissionerSelectable": {
                     "type": "boolean",
                     "description": "Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set."
@@ -9108,6 +9355,7 @@
                   "plan",
                   "caps",
                   "features",
+                  "switchedOff",
                   "commissionerSelectable"
                 ],
                 "additionalProperties": false,
@@ -9126,14 +9374,6 @@
                 ],
                 "format": "date-time"
               },
-              "mutedSportLeagueIds": {
-                "type": "array",
-                "items": {
-                  "type": "string",
-                  "format": "uuid"
-                },
-                "description": "Sport leagues whose upcoming events the league's commissioners are not emailed about (\"Coming up soon\", \"Ready for contests\"). Empty, the default: every sport league."
-              },
               "eventEmailDelivery": {
                 "type": "string",
                 "enum": [
@@ -9141,6 +9381,22 @@
                   "WEEKLY_DIGEST"
                 ],
                 "description": "How the league's commissioners hear about upcoming events: PER_EVENT, a \"Coming up soon\" and a \"Ready for contests\" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead."
+              },
+              "championshipSwitch": {
+                "type": "string",
+                "enum": [
+                  "ON",
+                  "OFF"
+                ],
+                "description": "Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away."
+              },
+              "cupsSwitch": {
+                "type": "string",
+                "enum": [
+                  "ON",
+                  "OFF"
+                ],
+                "description": "Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away."
               }
             },
             "required": [
@@ -9158,8 +9414,9 @@
               "planEntitlements",
               "planRenewsAt",
               "giftEndsAt",
-              "mutedSportLeagueIds",
-              "eventEmailDelivery"
+              "eventEmailDelivery",
+              "championshipSwitch",
+              "cupsSwitch"
             ],
             "additionalProperties": false,
             "description": "A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object."
@@ -9508,6 +9765,34 @@
                       },
                       "description": "Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted."
                     },
+                    "switchedOff": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "enum": [
+                          "EMAIL_CONTEST_OPENED",
+                          "EMAIL_CONTEST_ENTRY_COMPLETED",
+                          "EMAIL_CONTEST_RESULTS",
+                          "EMAIL_CONTEST_EVENT_CHANGED",
+                          "EMAIL_CONTEST_STARTED_SUMMARY",
+                          "EMAIL_CONTEST_ENTRY_REMINDER",
+                          "EMAIL_CONTEST_STANDINGS",
+                          "EMAIL_EVENT_COMING_UP",
+                          "EMAIL_EVENT_READY_FOR_CONTESTS",
+                          "EMAIL_CONTEST_NOT_OPEN",
+                          "EMAIL_YEAR_IN_REVIEW",
+                          "EMAIL_LEAGUE_MEMBER_JOINED",
+                          "CUP_STANDINGS",
+                          "CHAMPIONSHIP",
+                          "TROPHY_SHELF",
+                          "CUP_SETTINGS",
+                          "PAST_YEARS",
+                          "ALL_TIME_SUMMARY",
+                          "RECORD_BOOK"
+                        ]
+                      },
+                      "description": "The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own."
+                    },
                     "commissionerSelectable": {
                       "type": "boolean",
                       "description": "Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set."
@@ -9517,6 +9802,7 @@
                     "plan",
                     "caps",
                     "features",
+                    "switchedOff",
                     "commissionerSelectable"
                   ],
                   "additionalProperties": false,
@@ -9535,14 +9821,6 @@
                   ],
                   "format": "date-time"
                 },
-                "mutedSportLeagueIds": {
-                  "type": "array",
-                  "items": {
-                    "type": "string",
-                    "format": "uuid"
-                  },
-                  "description": "Sport leagues whose upcoming events the league's commissioners are not emailed about (\"Coming up soon\", \"Ready for contests\"). Empty, the default: every sport league."
-                },
                 "eventEmailDelivery": {
                   "type": "string",
                   "enum": [
@@ -9550,6 +9828,22 @@
                     "WEEKLY_DIGEST"
                   ],
                   "description": "How the league's commissioners hear about upcoming events: PER_EVENT, a \"Coming up soon\" and a \"Ready for contests\" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead."
+                },
+                "championshipSwitch": {
+                  "type": "string",
+                  "enum": [
+                    "ON",
+                    "OFF"
+                  ],
+                  "description": "Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away."
+                },
+                "cupsSwitch": {
+                  "type": "string",
+                  "enum": [
+                    "ON",
+                    "OFF"
+                  ],
+                  "description": "Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away."
                 }
               },
               "required": [
@@ -9567,8 +9861,9 @@
                 "planEntitlements",
                 "planRenewsAt",
                 "giftEndsAt",
-                "mutedSportLeagueIds",
-                "eventEmailDelivery"
+                "eventEmailDelivery",
+                "championshipSwitch",
+                "cupsSwitch"
               ],
               "additionalProperties": false,
               "description": "A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object."
@@ -10030,6 +10325,8 @@
             "type": "string",
             "enum": [
               "INVITE_MEMBERS",
+              "CHOOSE_FAVORITES",
+              "CHOOSE_CHAMPIONSHIPS",
               "REVIEW_SETTINGS",
               "CREATE_CONTEST"
             ],
@@ -10049,6 +10346,8 @@
               "MEMBERS_JOINED",
               "EMAILS_INVITED",
               "JOIN_LINK_READY",
+              "FAVORITES_CHOSEN",
+              "CHAMPIONSHIPS_CHOSEN",
               "SETTINGS_CONFIRMED",
               "CONTEST_SET_UP",
               null
@@ -10089,6 +10388,8 @@
                   "type": "string",
                   "enum": [
                     "INVITE_MEMBERS",
+                    "CHOOSE_FAVORITES",
+                    "CHOOSE_CHAMPIONSHIPS",
                     "REVIEW_SETTINGS",
                     "CREATE_CONTEST"
                   ],
@@ -10108,6 +10409,8 @@
                     "MEMBERS_JOINED",
                     "EMAILS_INVITED",
                     "JOIN_LINK_READY",
+                    "FAVORITES_CHOSEN",
+                    "CHAMPIONSHIPS_CHOSEN",
                     "SETTINGS_CONFIRMED",
                     "CONTEST_SET_UP",
                     null
@@ -10161,6 +10464,8 @@
                       "type": "string",
                       "enum": [
                         "INVITE_MEMBERS",
+                        "CHOOSE_FAVORITES",
+                        "CHOOSE_CHAMPIONSHIPS",
                         "REVIEW_SETTINGS",
                         "CREATE_CONTEST"
                       ],
@@ -10180,6 +10485,8 @@
                         "MEMBERS_JOINED",
                         "EMAILS_INVITED",
                         "JOIN_LINK_READY",
+                        "FAVORITES_CHOSEN",
+                        "CHAMPIONSHIPS_CHOSEN",
                         "SETTINGS_CONFIRMED",
                         "CONTEST_SET_UP",
                         null
@@ -38849,12 +39156,33 @@
               "additionalProperties": false,
               "description": "An event the offerings are made on, as its card reads it."
             },
-            "description": "Each event the offerings are made on, once, in the offerings' order, with its next slot still to start."
+            "description": "Each event the offerings are made on, once, with its next slot still to start: the league's favorite sport leagues' events first (#2722), then the rest, each group in the offerings' order. Create contest lists events in this order."
+          },
+          "sports": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "enum": [
+                "GOLF",
+                "HORSE_RACING",
+                "AUTO_RACING",
+                "CYCLING",
+                "RUNNING",
+                "BASKETBALL",
+                "FOOTBALL",
+                "HOCKEY",
+                "BASEBALL",
+                "SOCCER",
+                "TENNIS"
+              ]
+            },
+            "description": "Every sport in the order Create contest lists its sport chips (#2722): the league's favorites' sports first, then the rest in display order. Whether a sport is offered is the sport league list's isOffered."
           }
         },
         "required": [
           "offerings",
-          "events"
+          "events",
+          "sports"
         ],
         "additionalProperties": false,
         "description": "What a commissioner can make a contest of (#2020)."
@@ -40093,13 +40421,15 @@
             "maximum": 9007199254740991
           },
           "openBlockedBy": {
-            "description": "Why \"Open to league\" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.",
+            "description": "Why \"Open to league\" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest's cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.",
             "type": [
               "string",
               "null"
             ],
             "enum": [
               "EVENT_STARTED",
+              "EVENT_NOT_RELEASED",
+              "FIELD_NOT_LOADED",
               "FIELD_NOT_DECIDED",
               "PICKS_NOT_TIERED",
               null
@@ -42303,13 +42633,15 @@
                 "maximum": 9007199254740991
               },
               "openBlockedBy": {
-                "description": "Why \"Open to league\" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.",
+                "description": "Why \"Open to league\" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest's cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.",
                 "type": [
                   "string",
                   "null"
                 ],
                 "enum": [
                   "EVENT_STARTED",
+                  "EVENT_NOT_RELEASED",
+                  "FIELD_NOT_LOADED",
                   "FIELD_NOT_DECIDED",
                   "PICKS_NOT_TIERED",
                   null
@@ -54946,6 +55278,15 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "confidenceCount": {
+            "description": "A confidence pool's values run 1 to this (#2674): the week's games and its covered games postponed or moved away, whose voided picks keep their values and score 0. Null outside a confidence pool.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "confidenceValues": {
             "type": "array",
             "items": {
@@ -54953,7 +55294,7 @@
               "minimum": 1,
               "maximum": 9007199254740991
             },
-            "description": "The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own."
+            "description": "The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once, without the values the entry's voided picks keep (#2674). Empty where picks carry none. A client offers these and holds no range of its own."
           },
           "tiebreakerMatchId": {
             "description": "The game whose total points the tiebreaker guesses: a bracket's final, a pick'em week's last game by kickoff. Null while there is none.",
@@ -55581,6 +55922,7 @@
           "canEdit",
           "pickedCount",
           "gameCount",
+          "confidenceCount",
           "confidenceValues",
           "tiebreakerMatchId",
           "tiebreakerValue",
@@ -56116,6 +56458,15 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "confidenceCount": {
+            "description": "A confidence setup's values run 1 to this (#2674): the week's covered games, a postponed one included. Null outside a confidence pool.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
           "confidenceValues": {
             "type": "array",
             "items": {
@@ -56123,7 +56474,7 @@
               "minimum": 1,
               "maximum": 9007199254740991
             },
-            "description": "The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own."
+            "description": "The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own."
           },
           "tiebreakerMatchId": {
             "description": "The game an entry's tiebreaker would guess the total points of: a bracket's final, a pick'em week's last game. Null where there is none.",
@@ -56553,6 +56904,7 @@
           "slate",
           "pickedCount",
           "gameCount",
+          "confidenceCount",
           "confidenceValues",
           "tiebreakerMatchId",
           "games"
@@ -90235,108 +90587,6 @@
         "additionalProperties": false,
         "description": "A squad's whole history in the league."
       },
-      "YearReviewDto": {
-        "type": "object",
-        "properties": {
-          "year": {
-            "description": "The league's latest closed championship year: the only year whose review can be sent. Null while the league has closed none.",
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "NOTHING_TO_SEND",
-              "READY",
-              "SENT"
-            ],
-            "description": "NOTHING_TO_SEND: no year closed yet, or no championship contest counted in it. READY: the commissioner can send it. SENT: it was sent."
-          },
-          "sentAt": {
-            "description": "When it was sent; null until then.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "sentByName": {
-            "description": "Who sent it; null until then, or once their account is gone.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "year",
-          "status",
-          "sentAt",
-          "sentByName"
-        ],
-        "additionalProperties": false,
-        "description": "Where the year in review of the league's latest closed championship year stands."
-      },
-      "YearReviewResponse": {
-        "type": "object",
-        "properties": {
-          "yearReview": {
-            "type": "object",
-            "properties": {
-              "year": {
-                "description": "The league's latest closed championship year: the only year whose review can be sent. Null while the league has closed none.",
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "NOTHING_TO_SEND",
-                  "READY",
-                  "SENT"
-                ],
-                "description": "NOTHING_TO_SEND: no year closed yet, or no championship contest counted in it. READY: the commissioner can send it. SENT: it was sent."
-              },
-              "sentAt": {
-                "description": "When it was sent; null until then.",
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "date-time"
-              },
-              "sentByName": {
-                "description": "Who sent it; null until then, or once their account is gone.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "year",
-              "status",
-              "sentAt",
-              "sentByName"
-            ],
-            "additionalProperties": false,
-            "description": "Where the year in review of the league's latest closed championship year stands."
-          }
-        },
-        "required": [
-          "yearReview"
-        ],
-        "additionalProperties": false,
-        "description": "Where the year in review of the league's latest closed championship year stands."
-      },
       "RecordHolderDto": {
         "type": "object",
         "properties": {
@@ -94647,6 +94897,7 @@
               "REFRESH_SEASON_COMPETITION_STATUS",
               "REFRESH_SEASON_PHASE_STATUS",
               "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
+              "YEAR_IN_REVIEW_EMAILS",
               "REOPEN_EVENT_CONTESTS",
               "SCORE_GAME_PLAYERS",
               "SYNC_EVENT_BOX_SCORES",
@@ -95013,6 +95264,7 @@
                     "REFRESH_SEASON_COMPETITION_STATUS",
                     "REFRESH_SEASON_PHASE_STATUS",
                     "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
+                    "YEAR_IN_REVIEW_EMAILS",
                     "REOPEN_EVENT_CONTESTS",
                     "SCORE_GAME_PLAYERS",
                     "SYNC_EVENT_BOX_SCORES",
@@ -95338,6 +95590,7 @@
                   "REFRESH_SEASON_COMPETITION_STATUS",
                   "REFRESH_SEASON_PHASE_STATUS",
                   "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
+                  "YEAR_IN_REVIEW_EMAILS",
                   "REOPEN_EVENT_CONTESTS",
                   "SCORE_GAME_PLAYERS",
                   "SYNC_EVENT_BOX_SCORES",
@@ -98646,20 +98899,164 @@
         }
       }
     },
-    "/api/v1/leagues/{id}/event-email-settings": {
-      "put": {
-        "operationId": "updateLeagueEventEmailSettings",
-        "summary": "Choose which sport leagues' upcoming events the commissioners are emailed about",
+    "/api/v1/leagues/{id}/favorite-sport-leagues": {
+      "get": {
+        "operationId": "getLeagueFavoriteSportLeagues",
+        "summary": "Read a league's favorite sports",
         "tags": [
           "Leagues"
         ],
-        "description": "Allows a commissioner to set which sport leagues an active league's commissioners are not emailed about (#851): \"Coming up soon\" about 10 days before an event, and \"Ready for contests\" once it is released. The list is replaced whole; [] hears about every sport league, the default. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.",
+        "description": "The league's favorite sport leagues (#2709), in the platform's sport league order, and the sport of the first, which Create contest opens on. Favorites never restrict anything: they come first and aim the commissioners' event emails. Set with updateLeagueEventEmailSettings. Commissioners only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A league's favorite sport leagues (#2709). Favorites never restrict anything.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueFavoriteSportLeaguesResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leagues/{id}/event-email-settings": {
+      "put": {
+        "operationId": "updateLeagueEventEmailSettings",
+        "summary": "Choose the league's favorite sports and how its commissioners hear about upcoming events",
+        "tags": [
+          "Leagues"
+        ],
+        "description": "Allows a commissioner to set an active league's favorite sport leagues (#2709) and how its commissioners hear about upcoming events (#851): \"Coming up soon\" about 10 days before an event and \"Ready for contests\" once it is released, or a weekly digest. Emails go for favorites only while the league has any; [] (no favorites, the default) hears about every sport league. Favorites never restrict what the league can do. The list is replaced whole. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.",
         "requestBody": {
           "required": true,
           "content": {
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/UpdateLeagueEventEmailSettingsRequest"
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Single-league response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leagues/{id}/feature-switches": {
+      "put": {
+        "operationId": "updateLeagueFeatureSwitches",
+        "summary": "Turn the league championship and the league's cups on or off",
+        "tags": [
+          "Leagues"
+        ],
+        "description": "Allows a commissioner to turn an active league's championship and its cups and trophy shelf on or off (#2667), both sent every time; both start ON. OFF hides the part: its features leave `planEntitlements.features` and are listed in `planEntitlements.switchedOff`, and its routes answer 403 LEAGUE_FEATURE_SWITCHED_OFF. The work behind it keeps running (cups are still crowned, the year still closes), so turning it on again loses nothing. The first save also completes the setup guide's CHOOSE_CHAMPIONSHIPS step. Any plan may save the switches; a part the plan leaves out stays out. LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateLeagueFeatureSwitchesRequest"
               }
             }
           }
@@ -101679,7 +102076,7 @@
         "tags": [
           "Contest Management"
         ],
-        "description": "Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Five reads, however many templates, slots and events.",
+        "description": "Every active template, of one sport league or all, with the Season slots of its league's current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card: the league's favorite sport leagues' events first (#2722). And every sport in the order Create contest lists its chips, the league's favorites' sports first. Create contest sends an offering's templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Seven reads, however many templates, slots, events and favorites: the five of the offerings, the league's favorites and the sports.",
         "parameters": [
           {
             "schema": {
@@ -102023,7 +102420,7 @@
         "tags": [
           "Contest Management"
         ],
-        "description": "Moves a DRAFT contest to OPEN so league members can see and enter it, and returns it as getContestConfiguration does. Commissioner only. There is no undo: from here its name, configuration and existence are locked. The event's field need not be ready; entries wait on it.",
+        "description": "Moves a DRAFT contest to OPEN so league members can see and enter it, and returns it as getContestConfiguration does. Commissioner only. There is no undo: from here its name, configuration and existence are locked. Whether a draft can open now is the managed contest's openBlockedBy, the same rule as the event, field and first-slot refusals below: a client shows it and works out no reason of its own.",
         "parameters": [
           {
             "schema": {
@@ -102094,7 +102491,7 @@
             }
           },
           "409": {
-            "description": "CONTEST_NOT_DRAFT — the contest is already open, or past it. CONTEST_EVENT_ALREADY_STARTED — the event's start time has passed or it is IN_PROGRESS, COMPLETED or CANCELLED; the draft stays a draft. CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the event's active field can no longer fill under its salary cap, for example after withdrawals; edit the draft first.",
+            "description": "CONTEST_NOT_DRAFT — the contest is already open, or past it. CONTEST_EVENT_ALREADY_STARTED — the event's start time has passed or it is IN_PROGRESS, COMPLETED or CANCELLED; the draft stays a draft. SPORT_EVENT_NOT_RELEASED — one of its events is still a draft. SPORT_EVENT_FIELD_NOT_LOADED — one of its events has no field loaded yet. CONTEST_FIELD_NOT_DECIDED — it picks from its first slot's teams and a game feeding that slot has not finished. CONTEST_PICKS_NOT_TIERED — it picks players and its first slot's player tier set is not built yet. CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the event's active field can no longer fill under its salary cap, for example after withdrawals; edit the draft first.",
             "content": {
               "application/json": {
                 "schema": {
@@ -103592,132 +103989,6 @@
             }
           },
           "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/leagues/{id}/history/year-review": {
-      "get": {
-        "operationId": "getYearReview",
-        "summary": "Get the latest closed year's year in review",
-        "tags": [
-          "History"
-        ],
-        "description": "Where the year in review of the league's latest closed championship year (#2021: every contest in it final and every Season slot of it finished) stands: NOTHING_TO_SEND, with a null year, before any year has closed, or when no championship contest counted in it; READY from when it closes until the commissioner sends it; then SENT with when and by whom. The \"ready to send\" banner and the Send button read it. Active commissioners only (root admins bypass). 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has EMAIL_YEAR_IN_REVIEW (root admins too).",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Where the year in review of the league's latest closed championship year stands.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/YearReviewResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/leagues/{id}/history/year-review/{year}/send": {
-      "post": {
-        "operationId": "sendYearReview",
-        "summary": "Send the year in review",
-        "tags": [
-          "History"
-        ],
-        "description": "Allows a commissioner to send the year in review of the league's latest closed championship year: each active owner of an active squad that placed that year gets an email with their squad's year (championship place and points, contest 1sts, 2nds and 3rds, the cups it placed in, its trophies) and a link to its squad page for that year. Owners who turned off Results email are skipped. Sent once per league and year. 409 YEAR_REVIEW_NOT_OPEN for any year but the latest closed one; 409 YEAR_REVIEW_NOTHING_TO_SEND when no championship contest counted that year; 409 YEAR_REVIEW_ALREADY_SENT once it is sent. Active commissioners only (root admins bypass). 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has EMAIL_YEAR_IN_REVIEW (root admins too).",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 2000,
-              "maximum": 9999
-            },
-            "in": "path",
-            "name": "year",
-            "required": true,
-            "description": "The year whose review to send, such as 2026: only the league's latest closed championship year can be sent."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Where the year in review of the league's latest closed championship year stands.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/YearReviewResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {
@@ -109003,7 +109274,7 @@
         "tags": [
           "Events"
         ],
-        "description": "Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Completes the match with its winner and scores, puts the winner on the side of the match it advances to, and rewrites every team's event standing from the bracket (the champion 1, a team that lost ELIMINATED). A week of games that forms no bracket ranks no team: a team is COMPLETE once its game is played or cancelled. A game of such a week can end in a tie (#792): a null winnerSideNumber with each side's score level. Re-sending a match's result changes it. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND. 422 MATCH_SIDES_NOT_SET while a side waits for an earlier winner. A bracket match level after extra time, in a sport settled by shoot-out, takes both shoot-out scores and the winner's is the higher; they are kept apart from the match score. A match that ended early says how (ending): after a RETIREMENT or DEFAULT the winner's score may be the lower, and a WALKOVER has no scores; its winner wins in full. 422 MATCH_RESULT_INVALID for one score without the other, a winner without the higher score in a match played to its end, a tie without level scores, a tie in a bracket match, shoot-out scores on a match that is not a level bracket match of such a sport, a tie or shoot-out that ended early, or a walkover with scores or period scores. 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED once the match its winner advanced to has a result or a period score. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "description": "Test events only (#2074): an event that covers no test slot takes its results from the feed alone, 409 SPORT_EVENT_NOT_TEST_DATA. Completes the match with its winner and scores, puts the winner on the side of the match it advances to, and rewrites every team's event standing from the bracket (the champion 1, a team that lost ELIMINATED). A week of games that forms no bracket ranks no team: a team is COMPLETE once its game is played or cancelled. A game of such a week can end in a tie (#792): a null winnerSideNumber with each side's score level. Re-sending a match's result changes it. 409 SPORT_EVENT_NOT_RELEASED for a draft. 404 BRACKET_MATCH_NOT_FOUND. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_SIDES_NOT_SET while a side waits for an earlier winner. A bracket match level after extra time, in a sport settled by shoot-out, takes both shoot-out scores and the winner's is the higher; they are kept apart from the match score. A match that ended early says how (ending): after a RETIREMENT or DEFAULT the winner's score may be the lower, and a WALKOVER has no scores; its winner wins in full. 422 MATCH_RESULT_INVALID for one score without the other, a winner without the higher score in a match played to its end, a tie without level scores, a tie in a bracket match, shoot-out scores on a match that is not a level bracket match of such a sport, a tie or shoot-out that ended early, or a walkover with scores or period scores. 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED once the match its winner advanced to has a result or a period score. 422 SPORT_EVENT_NOT_BRACKET when the event's sport is not played as a bracket. Returns the bracket. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
         "requestBody": {
           "required": true,
           "content": {
@@ -110019,7 +110290,7 @@
         "tags": [
           "Sport leagues"
         ],
-        "description": "Deletes a sport league nothing uses any more and takes it out of every league's muted sport leagues. 409 SPORT_LEAGUE_IN_USE, naming what still uses it, while it has an event in any year, a contest setup, an event page offer, a league's cup or a participant: delete its events first; the others are reference data or league history, and the sport league stays. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "description": "Deletes a sport league nothing uses any more and takes it out of every league's favorite sport leagues. 409 SPORT_LEAGUE_IN_USE, naming what still uses it, while it has an event in any year, a contest setup, an event page offer, a league's cup or a participant: delete its events first; the others are reference data or league history, and the sport league stays. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
         "parameters": [
           {
             "schema": {

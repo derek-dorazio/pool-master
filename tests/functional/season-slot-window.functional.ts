@@ -14,7 +14,8 @@ import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalErro
 // A root admin sets a Season slot's date window over HTTP (#2149), from the published schedule: on a
 // slot its provider places by date window the three parts are written together and answered; a
 // slot placed by confirmed games takes none, a window that does not end after it starts is
-// refused, and a completed slot's window is locked. Through the SDK.
+// refused, as is one overlapping another window of the competition, and a completed slot's window is
+// locked. Through the SDK.
 
 const createdSportLeagueIds: string[] = [];
 
@@ -26,6 +27,9 @@ afterEach(async () => {
 afterAll(async () => {
   await disconnectFunctionalPrisma();
 });
+
+/** The window of the competition's other date-window slot: early January. */
+const NEIGHBOUR_WINDOW = { startsAt: new Date('2028-01-01T10:00:00.000Z'), endsAt: new Date('2028-01-03T12:00:00.000Z'), status: 'CONFIRMED' as const };
 
 /** A college football league synced from BALLDONTLIE with one date-window slot and one confirmed-games slot in its 2027 Season. */
 async function windowedLeague() {
@@ -39,11 +43,15 @@ async function windowedLeague() {
   const [seasonId] = await syncSeasonsTo(database, league.id, sportLeagueProviderMappingId, [2027]);
   const [windowed] = await syncSlotsFor(database, { sportLeagueId: league.id, sportLeagueProviderMappingId, place: null, seasonIds: [seasonId], covered: false, competitionCode: 'CFP' });
   const [bowls] = await syncSlotsFor(database, { sportLeagueId: league.id, sportLeagueProviderMappingId, place: null, restOfPhase: true, seasonIds: [seasonId], covered: false, competitionCode: 'BOWLS' });
-  return { windowed, bowls };
+  // A second date-window slot of the same competition, its window already set.
+  const [neighbour] = await syncSlotsFor(database, {
+    sportLeagueId: league.id, sportLeagueProviderMappingId, place: null, seasonIds: [seasonId], covered: false, competitionCode: 'CFP', window: NEIGHBOUR_WINDOW,
+  });
+  return { windowed, bowls, neighbour };
 }
 
 describe('SDK Functional: a Season slot\'s date window', () => {
-  it('sets a date-window slot\'s window and answers it; refuses a confirmed-games slot (409), a backwards window (422), an unknown slot (404), a member (403) and a completed slot (409)', async () => {
+  it('sets a date-window slot\'s window and answers it; refuses a confirmed-games slot (409), a backwards window (422), one overlapping another window of its competition (422), an unknown slot (404), a member (403) and a completed slot (409)', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Window Root Admin' });
     await promoteToRootAdmin(admin);
     const member = await buildRegisteredUser({ displayName: 'Window Member' });
@@ -60,6 +68,11 @@ describe('SDK Functional: a Season slot\'s date window', () => {
     expectFunctionalError(await setSeasonSlotWindow({ client: admin.client, path: { seasonSlotId: windowed }, body: { ...body, endsAt: body.startsAt } }), { status: 422, code: 'SEASON_SLOT_WINDOW_INVALID' });
     expectFunctionalError(await setSeasonSlotWindow({ client: admin.client, path: { seasonSlotId: randomUUID() }, body }), { status: 404, code: 'SEASON_SLOT_NOT_FOUND' });
     expectFunctionalError(await setSeasonSlotWindow({ client: member.client, path: { seasonSlotId: windowed }, body }), { status: 403, code: 'ROOT_ADMIN_ACCESS_REQUIRED' });
+
+    // The sync places a game in the first window holding it, so the competition's windows never overlap.
+    expectFunctionalError(await setSeasonSlotWindow({ client: admin.client, path: { seasonSlotId: windowed }, body: { ...body, endsAt: '2028-01-02T00:00:00.000Z' } }), { status: 422, code: 'SEASON_SLOT_WINDOW_OVERLAPS' });
+    const kept = await getFunctionalPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: windowed }, select: { windowEndsAt: true } });
+    expect(kept.windowEndsAt).toEqual(new Date(body.endsAt));
 
     // Once the slot has completed its window is locked, since the sync would re-place its played games.
     await getFunctionalPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: windowed }, data: { status: 'COMPLETED' } });

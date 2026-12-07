@@ -49,6 +49,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
     slate: null,
     pickedCount: withPick ? 1 : 0,
     gameCount: 1,
+    confidenceCount: null,
     confidenceValues: [],
     tiebreakerMatchId: GAME,
     games: [{
@@ -60,7 +61,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
       ],
       locked: false,
       inSlate: true,
-      pick: withPick ? { sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null } : null,
+            pick: withPick ? { sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null } : null,
     }],
   };
 }

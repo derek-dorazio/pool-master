@@ -22,6 +22,7 @@ import {
   PickEmContestRulesSchema,
   ContestType,
   SlotKind,
+  Sport,
   SurvivorContestRulesSchema,
   SquaresContestRulesSchema,
   TemplateCoverageMode,
@@ -382,7 +383,7 @@ export const ContestManagementDetailDtoSchema = z.object({
   scoring: ContestScoringDtoSchema.describe('How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.'),
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting the commissioner may set on the contest (#2018).'),
   salaryCap: z.number().int().nullable().describe("A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet."),
-  openBlockedBy: z.enum([ContestOpeningReason.EVENT_STARTED, ContestOpeningReason.FIELD_NOT_DECIDED, ContestOpeningReason.PICKS_NOT_TIERED]).nullable().describe('Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest\'s cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot\'s player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.'),
+  openBlockedBy: z.enum([ContestOpeningReason.EVENT_STARTED, ContestOpeningReason.EVENT_NOT_RELEASED, ContestOpeningReason.FIELD_NOT_LOADED, ContestOpeningReason.FIELD_NOT_DECIDED, ContestOpeningReason.PICKS_NOT_TIERED]).nullable().describe('Why "Open to league" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest\'s cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot\'s player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.'),
   canChangeCoverage: z.boolean().describe('Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies.'),
   canChangeBoxLimit: z.boolean().describe('Whether the box limit alone may change now (#711, #2695): true for an Open squares contest whose digits are not drawn. updateContestConfiguration then takes the rules with a new maxSquaresPerEntry and refuses any other change. False in Set up, where every setting changes, and once drawn.'),
   createdAt: z.iso.datetime().describe('When the contest was created.'),
@@ -437,7 +438,8 @@ export type ListContestOfferingsQuery = z.infer<typeof ListContestOfferingsQuery
 
 export const ContestOfferingListResponseSchema = z.object({
   offerings: z.array(ContestOfferingDtoSchema).describe('Every offering that can open now or later, soonest first, then in each league\'s template order.'),
-  events: z.array(ContestOfferingEventDtoSchema).describe('Each event the offerings are made on, once, in the offerings\' order, with its next slot still to start.'),
+  events: z.array(ContestOfferingEventDtoSchema).describe('Each event the offerings are made on, once, with its next slot still to start: the league\'s favorite sport leagues\' events first (#2722), then the rest, each group in the offerings\' order. Create contest lists events in this order.'),
+  sports: z.array(z.enum(Sport)).describe('Every sport in the order Create contest lists its sport chips (#2722): the league\'s favorites\' sports first, then the rest in display order. Whether a sport is offered is the sport league list\'s isOffered.'),
 }).describe('What a commissioner can make a contest of (#2020).');
 export type ContestOfferingListResponse = z.infer<typeof ContestOfferingListResponseSchema>;
 

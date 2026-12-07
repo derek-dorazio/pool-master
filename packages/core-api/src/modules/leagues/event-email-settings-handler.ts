@@ -1,20 +1,28 @@
-/** The route handler for a league's event email settings (#851). */
+/** The route handlers for a league's favorite sports and event email settings (#851, #2709). */
 
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { UpdateLeagueEventEmailSettingsRequest } from '@poolmaster/shared/dto';
-import { toLeagueDto } from '../../mappers/leagues.mapper';
+import { toLeagueDto, toLeagueFavoriteSportLeaguesDto } from '../../mappers/leagues.mapper';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { leagueGiftEndsAt } from '../plans/league-plan-service';
 import type { LeagueEventEmailSettingsService } from './event-email-settings-service';
 import { type LeagueService } from './service';
 
-/** The league event email settings route handler; it calls its service. */
-export function createLeagueEventEmailSettingsHandler(
+/** The league event email settings route handlers: the favorites read and the settings update, each calling its service. */
+export function createLeagueEventEmailSettingsHandlers(
   settings: LeagueEventEmailSettingsService,
   planEntitlements: PlanEntitlementsService,
   leagues: Pick<LeagueService, 'countActivityFor'>,
 ) {
-  return async function updateLeagueEventEmailSettings(
+  async function getLeagueFavoriteSportLeagues(
+    request: FastifyRequest<{ Params: { id: string } }>,
+    reply: FastifyReply,
+  ): Promise<void> {
+    const favorites = await settings.favoritesOf(request.params.id);
+    return reply.send(toLeagueFavoriteSportLeaguesDto(favorites));
+  }
+
+  async function updateLeagueEventEmailSettings(
     request: FastifyRequest<{
       Params: { id: string };
       Body: UpdateLeagueEventEmailSettingsRequest;
@@ -23,6 +31,8 @@ export function createLeagueEventEmailSettingsHandler(
   ): Promise<void> {
     const league = await settings.update(request.params.id, request.body);
     const counts = await leagues.countActivityFor(league.id);
-    return reply.send({ league: toLeagueDto(league, planEntitlements.forPlan(league.plan), counts, leagueGiftEndsAt(league, new Date())) });
-  };
+    return reply.send({ league: toLeagueDto(league, planEntitlements.forLeagueRow(league), counts, leagueGiftEndsAt(league, new Date())) });
+  }
+
+  return { getLeagueFavoriteSportLeagues, updateLeagueEventEmailSettings };
 }

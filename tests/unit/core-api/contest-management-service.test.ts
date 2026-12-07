@@ -981,6 +981,17 @@ describe('ContestManagementService', () => {
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ openBlockedBy: 'EVENT_STARTED' });
     });
 
+    it.each([
+      ['an event not released yet', { status: SportEventStatus.DRAFT }, 'EVENT_NOT_RELEASED', 'SPORT_EVENT_NOT_RELEASED'],
+      ['an event with no field loaded', { participantCount: 0 }, 'FIELD_NOT_LOADED', 'SPORT_EVENT_FIELD_NOT_LOADED'],
+    ] as const)('tells the manage page a draft on %s cannot open, with its reason as openBlockedBy, and Open refuses it with 409 and that reason\'s code', async (_case, event, reason, code) => {
+      const { service, contestCoreRepo } = buildService({ reader: createSportEventReader(event) });
+
+      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ openBlockedBy: reason });
+      await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code, statusCode: 409 });
+      expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+    });
+
     it('tells the manage page a field draft waits for the games feeding its first slot, with openBlockedBy FIELD_NOT_DECIDED, as Open refuses it (#2015)', async () => {
       const { service } = buildService({
         reader: createSportEventReader({ slotFieldDecided: false, playsMatches: true, slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS }),

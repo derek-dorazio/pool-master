@@ -8,12 +8,13 @@
  * With the viewer context gone, the only remaining inputs are the league row and its two
  * counts, so the options bag went with them.
  */
-import type { LeagueDto, LeagueSetupGuideDto } from '@poolmaster/shared/dto';
-import type { League } from '@poolmaster/shared/domain';
+import type { LeagueDto, LeagueFavoriteSportLeaguesResponse, LeagueSetupGuideDto } from '@poolmaster/shared/dto';
+import type { League, Sport } from '@poolmaster/shared/domain';
 import type { PlanEntitlements } from '../modules/plans/plan-entitlements-service';
 import type { LeagueActivityCounts } from '../modules/leagues/service';
 import type { LeagueSetupGuide } from '../modules/leagues/setup-guide-service';
 import { toPlanEntitlementsDto } from './plans.mapper';
+import { favoriteSportsOf } from '../modules/leagues/favorite-sports';
 
 /** `entitlements` is what the league's plan allows now, from the plan entitlements service (#945). */
 export function toLeagueDto(
@@ -41,8 +42,9 @@ export function toLeagueDto(
     planEntitlements: toPlanEntitlementsDto(entitlements),
     planRenewsAt: league.planRenewsAt.toISOString(),
     giftEndsAt: giftEndsAt?.toISOString() ?? null,
-    mutedSportLeagueIds: league.mutedSportLeagueIds,
     eventEmailDelivery: league.eventEmailDelivery,
+    championshipSwitch: league.championshipSwitch,
+    cupsSwitch: league.cupsSwitch,
   };
 }
 
@@ -51,5 +53,13 @@ export function toLeagueSetupGuideDto(guide: LeagueSetupGuide): LeagueSetupGuide
   return {
     isShown: guide.isShown,
     steps: guide.steps.map((step) => ({ step: step.step, isDone: step.isDone, doneBy: step.doneBy, count: step.count })),
+  };
+}
+
+/** A league's favorite sport leagues (#2709), in order, and the sport of the first. */
+export function toLeagueFavoriteSportLeaguesDto(favorites: readonly { sportLeagueId: string; sport: Sport }[]): LeagueFavoriteSportLeaguesResponse {
+  return {
+    favoriteSportLeagueIds: favorites.map((favorite) => favorite.sportLeagueId),
+    preferredSport: favoriteSportsOf(favorites).at(0) ?? null,
   };
 }
