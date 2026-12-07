@@ -854,7 +854,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     await settle(context, context.week1.id, later(WEEK_1, 96));
 
     const frozen = await context.world.slotStandingRepo().findByContest(context.contest.id);
-    expect(new Set(frozen.map((standing) => standing.settledAt.getTime()))).toEqual(new Set([later(WEEK_1, 48).getTime()]));
+    expect(new Set(frozen.map((standing) => standing.asOf?.getTime()))).toEqual(new Set([later(WEEK_1, 48).getTime()]));
   });
 
   it('re-freezes every later settled week when an earlier week is re-settled, dropping the row of an entry the corrected result puts out before that week', async () => {

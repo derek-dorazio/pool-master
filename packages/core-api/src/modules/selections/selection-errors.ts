@@ -11,6 +11,7 @@
 
 import type { ContestStatus, ContestType } from '@poolmaster/shared/domain';
 import type { LineupShortfall } from './types';
+import { LEAGUE_READ_ONLY } from '../leagues/league-read-only';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
 export class SelectionError extends Error {
@@ -330,6 +331,10 @@ export const selectionErrors = {
       'PREDICTION_GAME_STARTED',
       409,
     ),
+
+  /** An inactive league is read-only (#2692): its contests take no pick changes. */
+  leagueReadOnly: () =>
+    new SelectionError(LEAGUE_READ_ONLY.message, LEAGUE_READ_ONLY.code, LEAGUE_READ_ONLY.statusCode),
 
   /** A week of games is picked while the contest takes picks (#716). */
   weekLocked: (contestId: string, status: string) =>

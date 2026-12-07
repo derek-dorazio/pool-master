@@ -8,6 +8,8 @@ import {
   CHAMPIONSHIP_MATRIX_PLACES,
   ChampionshipCounting,
   ChampionshipTile,
+  ChampionshipYearStatus,
+  ContestStatus,
   CUSTOM_POINTS_MAX,
   CUSTOM_POINTS_MAX_PLACES,
   PointsProfileKind,
@@ -105,6 +107,28 @@ const ChampionshipCalendarYearDtoSchema = z.object({
   unfinishedContests: z.array(ChampionshipCalendarContestDtoSchema).describe('The year\'s counted contests not yet final, oldest first; empty once closed.'),
 }).describe('One championship year of the league, open or closed.');
 
+const ChampionshipYearWaitingContestDtoSchema = z.object({
+  contestId: z.uuid(),
+  name: z.string().describe('The contest\'s name.'),
+  status: z.enum(ContestStatus).describe('Where it stands: not yet COMPLETED.'),
+  leagueId: z.uuid(),
+  leagueName: z.string().describe('The league it is in.'),
+}).describe('A counted contest of the year not yet final, which holds an open year past its settle date.');
+
+const ChampionshipYearAdminDtoSchema = z.object({
+  year: z.number().int().describe('The championship year, such as 2026.'),
+  status: z.enum(ChampionshipYearStatus).describe('OPEN until the hourly year check settles it; SETTLED once every league with a final contest in it has closed it.'),
+  settlesAt: z.iso.datetime().nullable().describe('When it settles (#2666): its latest real slot end plus that league\'s stat correction window. Null while a real slot of it has no end date, and for a year with no Season.'),
+  settledAt: z.iso.datetime().nullable().describe('When the year check settled it; null while OPEN.'),
+  waitingOn: z.array(ChampionshipYearWaitingContestDtoSchema).describe('An open year\'s counted contests not yet final, oldest first, drafts that can never open left out; empty once SETTLED. Past the settle date these hold it open.'),
+}).describe('One global championship year, as the root admin reads it.');
+
+const ChampionshipYearAdminListResponseSchema = z.object({
+  championshipYears: z.array(ChampionshipYearAdminDtoSchema).describe('Every championship year, newest first.'),
+}).describe('The global championship years (#2666).');
+export type ChampionshipYearAdminListResponse = z.infer<typeof ChampionshipYearAdminListResponseSchema>;
+export type ChampionshipYearAdminDto = z.infer<typeof ChampionshipYearAdminDtoSchema>;
+
 const ChampionshipCalendarResponseSchema = z.object({
   currentYear: z.number().int().nullable().describe('The year the league is in now, which Championships opens on: the earliest open year with a live contest, else its earliest open year, else the earliest current Season year of an active sport league that it has not closed. Never the calendar year. Null only when there is none.'),
   years: z.array(ChampionshipCalendarYearDtoSchema).describe('Every year the league has a counted contest in, every closed year and the current year, newest first.'),
@@ -156,6 +180,9 @@ registerSchema('ChampionshipResponse', ChampionshipResponseSchema);
 registerSchema('ChampionshipYearDto', ChampionshipYearDtoSchema);
 registerSchema('ChampionshipYearListResponse', ChampionshipYearListResponseSchema);
 registerSchema('ChampionshipClosingSlotDto', ChampionshipClosingSlotDtoSchema);
+registerSchema('ChampionshipYearWaitingContestDto', ChampionshipYearWaitingContestDtoSchema);
+registerSchema('ChampionshipYearAdminDto', ChampionshipYearAdminDtoSchema);
+registerSchema('ChampionshipYearAdminListResponse', ChampionshipYearAdminListResponseSchema);
 registerSchema('ChampionshipCalendarContestDto', ChampionshipCalendarContestDtoSchema);
 registerSchema('ChampionshipCalendarYearDto', ChampionshipCalendarYearDtoSchema);
 registerSchema('ChampionshipCalendarResponse', ChampionshipCalendarResponseSchema);

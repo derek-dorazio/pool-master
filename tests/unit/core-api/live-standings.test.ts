@@ -744,6 +744,24 @@ describe('LiveStandings.queueDue', () => {
     return { ...board, weeks: board.weeks.map(move), entries: board.entries.map((entry) => ({ ...entry, weeks: entry.weeks.map(move) })) };
   }
 
+  it('sends a week\'s results from when its settle ran, so a week settled two hours after it finished still tells the league, and a Re-settle in the hour after sends no second email (#2690)', async () => {
+    const ranAt = new Date('2026-09-15T06:00:00.000Z');
+    const { league, contest, week1, week2, week3 } = await liveWeeks(ContestType.PICK_EM, ranAt);
+    const ana = member(league.id, 'Ana');
+    pickEmBoards.set(contest.id, pickEmBoard(contest.id, [week1.id, week2.id, week3.id], [
+      { entryId: 'e1', squad: ana.squad, position: 1, total: 12, week1: { position: 1, points: 12 } },
+    ]));
+
+    await standings().queueDue(after(ranAt, 31));
+    expect(emailsTo(ana.user.id).map((email) => email.subject)).toEqual(['After Week 1: NFL Pick\'em']);
+
+    const sent = outbox.rows.length;
+    const resettledAt = after(ranAt, 40);
+    await settle(contest.id, week1.id, 'e1', resettledAt);
+    await standings().queueDue(after(resettledAt, 31));
+    expect(outbox.rows).toHaveLength(sent);
+  });
+
   it('tells a survivor entry knocked out in the first round of a playoff played as one event, though the playoff is the contest\'s last event, naming the round', async () => {
     const { league, sportEvent, contest, slotIds } = oneEventOfThreeSlots(ContestType.SURVIVOR, ['Wild Card Round', 'Divisional Round', 'Conference Championships']);
     const ana = member(league.id, 'Ana');

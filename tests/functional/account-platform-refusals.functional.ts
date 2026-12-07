@@ -1,0 +1,181 @@
+import {
+  createPlatformPricingProfile,
+  createPlatformTierProfile,
+  createTestSlot,
+  deleteEvent,
+  getContestExpansion,
+  expandContest,
+  getSettingsGroup,
+  updateLeagueCupSettings,
+  updateProviderSettings,
+  updateSettingsGroup,
+  updateSportLeague,
+  updateUserPreferences,
+} from '@poolmaster/shared/generated/hey-api';
+import { ContestType, ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { randomUUID } from 'node:crypto';
+import { addRunSportLeague, attachContestEvent, buildLeagueWithCommissioner, buildRegisteredUser, createTestEvent, promoteToRootAdmin, seedContestFixture, type RegisteredUserContext } from './builders';
+import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
+import { expectDefined } from '../support/expect-defined';
+import { deleteTestSportLeagues } from '../support/test-slots';
+import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
+
+// Account, billing and platform refusals no API test asserted (#2687): each request is refused
+// with its own code and changes nothing. Every test names the rule it proves.
+
+const RUN = `platform-refusals-${Date.now()}`;
+const created = { sportLeagueIds: new Set<string>(), sportEventIds: new Set<string>() };
+
+afterAll(async () => {
+  const db = getFunctionalPrisma();
+  if (created.sportEventIds.size) {
+    const eventIds = [...created.sportEventIds];
+    await unlinkContestsFromSportEvents(db, eventIds);
+    await db.sportEventRound.deleteMany({ where: { sportEventId: { in: eventIds } } });
+    await db.sportEvent.deleteMany({ where: { id: { in: eventIds } } });
+  }
+  await cleanupFunctionalData();
+  if (created.sportLeagueIds.size) await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
+  await disconnectFunctionalPrisma();
+});
+
+async function rootAdmin(): Promise<RegisteredUserContext> {
+  const admin = await buildRegisteredUser({ displayName: 'Platform Refusal Admin' });
+  await promoteToRootAdmin(admin);
+  return admin;
+}
+
+async function runLeague(sport: Sport, name: string): Promise<string> {
+  const id = await addRunSportLeague(sport, `${name} ${RUN}`);
+  created.sportLeagueIds.add(id);
+  return id;
+}
+
+describe('Account refusals (#2687)', () => {
+  it('refuses a display language the site does not have with 400 LOCALE_UNKNOWN, keeping the old one', async () => {
+    const user = await buildRegisteredUser();
+    const before = await getFunctionalPrisma().user.findUniqueOrThrow({ where: { id: user.userId }, select: { locale: true } });
+
+    const saved = await updateUserPreferences({ client: user.client, path: { userId: user.userId }, body: { locale: 'not a locale!' } });
+
+    expectFunctionalError(saved, { status: 400, code: 'LOCALE_UNKNOWN' });
+    expect(await getFunctionalPrisma().user.findUniqueOrThrow({ where: { id: user.userId }, select: { locale: true } })).toEqual(before);
+  });
+});
+
+describe('Billing refusals (#2687)', () => {
+  it('refuses expanding a contest that no longer takes entries with 409 CONTEST_EXPANSION_CLOSED, offering no band', async () => {
+    const { league, commissioner } = await buildLeagueWithCommissioner();
+    const { contestId } = await seedContestFixture(league.id, { name: `Live ${RUN}`, contestType: ContestType.TIERED, status: 'OPEN' });
+    await getFunctionalPrisma().contest.update({ where: { id: contestId }, data: { status: 'ACTIVE' } });
+    const path = { id: league.id, contestId };
+
+    const state = expectDefined((await getContestExpansion({ client: commissioner.client, path })).data);
+    const expanded = await expandContest({ client: commissioner.client, path, body: { entriesPerContest: 50 } });
+
+    expect(state).toMatchObject({ expandable: false, offers: [] });
+    expectFunctionalError(expanded, { status: 409, code: 'CONTEST_EXPANSION_CLOSED' });
+  });
+});
+
+describe('League settings refusals (#2687)', () => {
+  it('refuses a cup on a championship profile that does not exist with 422 CHAMPIONSHIP_PROFILE_NOT_FOUND', async () => {
+    const { league, commissioner } = await buildLeagueWithCommissioner();
+
+    const saved = await updateLeagueCupSettings({
+      client: commissioner.client,
+      path: { id: league.id },
+      body: { cupName: 'No Such Cup', platformPointsProfileId: null, customPoints: [{ place: 1, points: 10 }], platformChampionshipProfileId: randomUUID(), hallOfLameVisible: true },
+    });
+
+    expectFunctionalError(saved, { status: 422, code: 'CHAMPIONSHIP_PROFILE_NOT_FOUND' });
+  });
+});
+
+describe('Root admin platform refusals (#2687)', () => {
+  it('refuses a tier profile and a pricing profile whose code another profile holds, with PLATFORM_TIER_PROFILE_CODE_TAKEN and PLATFORM_PRICING_PROFILE_CODE_TAKEN', async () => {
+    const admin = await rootAdmin();
+    const db = getFunctionalPrisma();
+    const tier = await db.platformTierProfile.findFirstOrThrow({ select: { code: true } });
+    const pricing = await db.platformPricingProfile.findFirstOrThrow({ select: { code: true } });
+    const name = `Copy ${randomUUID().slice(0, 8)}`;
+
+    const tierCopy = await createPlatformTierProfile({
+      client: admin.client,
+      body: { type: 'EQUAL_GROUPS', tierCount: 4, tierSize: 5, lastTier: 'ALL_REMAINING', lastTierMax: null, code: tier.code, name, description: 'A copy of a taken code.', sources: ['ODDS'] },
+    });
+    const pricingCopy = await createPlatformPricingProfile({
+      client: admin.client,
+      body: { salaryCap: 50_000, unit: 100, topSharePercent: 30, floorSharePercent: 5, steepness: 1, code: pricing.code, name, description: 'A copy of a taken code.', sources: ['ODDS'] },
+    });
+
+    expectFunctionalError(tierCopy, { status: 409, code: 'PLATFORM_TIER_PROFILE_CODE_TAKEN' });
+    expectFunctionalError(pricingCopy, { status: 409, code: 'PLATFORM_PRICING_PROFILE_CODE_TAKEN' });
+    expect(await db.platformTierProfile.count({ where: { name } })).toBe(0);
+  });
+
+  it('refuses a player tier profile that does not order by rating first with 422 PLAYER_TIER_PROFILE_NOT_BY_RATING, and a provider league of another sport with 422 PROVIDER_SPORT_MISMATCH', async () => {
+    const admin = await rootAdmin();
+    const db = getFunctionalPrisma();
+    const sportLeagueId = await runLeague(Sport.FOOTBALL, 'Mismatch League');
+    const notByRating = await db.platformTierProfile.findFirstOrThrow({ where: { sources: { some: { orderIndex: 0, basis: { not: 'RATING' } } } }, select: { id: true } });
+    const golfFeed = await db.providerLeague.findFirstOrThrow({ where: { provider: { code: ProviderCode.BALLDONTLIE }, sport: { sport: Sport.GOLF } }, select: { id: true } });
+
+    const tiers = await updateSportLeague({ client: admin.client, path: { sportLeagueId }, body: { playerPlatformTierProfileId: notByRating.id } });
+    const feed = await updateSportLeague({ client: admin.client, path: { sportLeagueId }, body: { syncProviderLeagueId: golfFeed.id } });
+
+    expectFunctionalError(tiers, { status: 422, code: 'PLAYER_TIER_PROFILE_NOT_BY_RATING' });
+    expectFunctionalError(feed, { status: 422, code: 'PROVIDER_SPORT_MISMATCH' });
+    expect(await db.sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId }, select: { playerPlatformTierProfileId: true, selectedProviderMappingId: true } }))
+      .toEqual({ playerPlatformTierProfileId: null, selectedProviderMappingId: null });
+  });
+
+  it('refuses a test slot in a league with no current Season with 422 SPORT_LEAGUE_HAS_NO_SEASON', async () => {
+    const admin = await rootAdmin();
+    const sportLeagueId = await runLeague(Sport.GOLF, 'Seasonless League');
+    await getFunctionalPrisma().sportLeague.update({ where: { id: sportLeagueId }, data: { currentSeasonId: null } });
+
+    const slot = await createTestSlot({
+      client: admin.client,
+      path: { sportLeagueId },
+      body: { slotDefinitionId: randomUUID(), label: 'No Season', startsAt: '2099-03-01T12:00:00.000Z' },
+    });
+
+    expectFunctionalError(slot, { status: 422, code: 'SPORT_LEAGUE_HAS_NO_SEASON' });
+  });
+
+  it('refuses deleting an event a contest runs on with 409 EVENT_HAS_CONTESTS, keeping the event', async () => {
+    const admin = await rootAdmin();
+    const sportLeagueId = await runLeague(Sport.GOLF, 'Contested League');
+    const made = await createTestEvent({ client: admin.client, body: { sportLeagueId, championshipYear: 2026, name: `Contested ${RUN}`, startDate: '2026-12-28T12:00:00.000Z' } });
+    const eventId = expectDefined(made.data).event.id;
+    created.sportEventIds.add(eventId);
+    const { league } = await buildLeagueWithCommissioner();
+    const { contestId } = await seedContestFixture(league.id, { name: `On the event ${RUN}`, contestType: ContestType.TIERED, status: 'OPEN' });
+    await attachContestEvent(contestId, eventId);
+
+    const deleted = await deleteEvent({ client: admin.client, path: { eventId } });
+
+    expectFunctionalError(deleted, { status: 409, code: 'EVENT_HAS_CONTESTS' });
+    expect(await getFunctionalPrisma().sportEvent.count({ where: { id: eventId } })).toBe(1);
+  });
+
+  it('refuses a settings save whose body names another group than its path with 400 SETTINGS_KEY_MISMATCH', async () => {
+    const admin = await rootAdmin();
+    const plans = expectDefined((await getSettingsGroup({ client: admin.client, path: { key: 'PLAN_CONFIG' } })).data);
+
+    const saved = await updateSettingsGroup({ client: admin.client, path: { key: 'INGESTION_SCHEDULE_CONFIG' }, body: { key: 'PLAN_CONFIG', value: plans.value, expectedUpdatedAt: plans.updatedAt } as never });
+
+    expectFunctionalError(saved, { status: 400, code: 'SETTINGS_KEY_MISMATCH' });
+  });
+
+  it('refuses switching a provider\'s webhooks on while its signing secret is not set here with 422 PROVIDER_WEBHOOK_SECRET_MISSING', async () => {
+    const admin = await rootAdmin();
+    const provider = await getFunctionalPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true, webhooksEnabled: true } });
+
+    const saved = await updateProviderSettings({ client: admin.client, path: { providerId: provider.id }, body: { webhooksEnabled: true } });
+
+    expectFunctionalError(saved, { status: 422, code: 'PROVIDER_WEBHOOK_SECRET_MISSING' });
+    expect(await getFunctionalPrisma().provider.findUniqueOrThrow({ where: { id: provider.id }, select: { webhooksEnabled: true } })).toEqual({ webhooksEnabled: provider.webhooksEnabled });
+  });
+});

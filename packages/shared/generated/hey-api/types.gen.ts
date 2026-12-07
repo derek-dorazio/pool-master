@@ -3285,6 +3285,113 @@ export type ChampionshipClosingSlotDto = {
 };
 
 /**
+ * A counted contest of the year not yet final, which holds an open year past its settle date.
+ */
+export type ChampionshipYearWaitingContestDto = {
+    contestId: string;
+    /**
+     * The contest's name.
+     */
+    name: string;
+    /**
+     * Where it stands: not yet COMPLETED.
+     */
+    status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+    leagueId: string;
+    /**
+     * The league it is in.
+     */
+    leagueName: string;
+};
+
+/**
+ * One global championship year, as the root admin reads it.
+ */
+export type ChampionshipYearAdminDto = {
+    /**
+     * The championship year, such as 2026.
+     */
+    year: number;
+    /**
+     * OPEN until the hourly year check settles it; SETTLED once every league with a final contest in it has closed it.
+     */
+    status: 'OPEN' | 'SETTLED';
+    /**
+     * When it settles (#2666): its latest real slot end plus that league's stat correction window. Null while a real slot of it has no end date, and for a year with no Season.
+     */
+    settlesAt: string | null;
+    /**
+     * When the year check settled it; null while OPEN.
+     */
+    settledAt: string | null;
+    /**
+     * An open year's counted contests not yet final, oldest first, drafts that can never open left out; empty once SETTLED. Past the settle date these hold it open.
+     */
+    waitingOn: Array<{
+        contestId: string;
+        /**
+         * The contest's name.
+         */
+        name: string;
+        /**
+         * Where it stands: not yet COMPLETED.
+         */
+        status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+        leagueId: string;
+        /**
+         * The league it is in.
+         */
+        leagueName: string;
+    }>;
+};
+
+/**
+ * The global championship years (#2666).
+ */
+export type ChampionshipYearAdminListResponse = {
+    /**
+     * Every championship year, newest first.
+     */
+    championshipYears: Array<{
+        /**
+         * The championship year, such as 2026.
+         */
+        year: number;
+        /**
+         * OPEN until the hourly year check settles it; SETTLED once every league with a final contest in it has closed it.
+         */
+        status: 'OPEN' | 'SETTLED';
+        /**
+         * When it settles (#2666): its latest real slot end plus that league's stat correction window. Null while a real slot of it has no end date, and for a year with no Season.
+         */
+        settlesAt: string | null;
+        /**
+         * When the year check settled it; null while OPEN.
+         */
+        settledAt: string | null;
+        /**
+         * An open year's counted contests not yet final, oldest first, drafts that can never open left out; empty once SETTLED. Past the settle date these hold it open.
+         */
+        waitingOn: Array<{
+            contestId: string;
+            /**
+             * The contest's name.
+             */
+            name: string;
+            /**
+             * Where it stands: not yet COMPLETED.
+             */
+            status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+            leagueId: string;
+            /**
+             * The league it is in.
+             */
+            leagueName: string;
+        }>;
+    }>;
+};
+
+/**
  * A contest of the year not yet final.
  */
 export type ChampionshipCalendarContestDto = {
@@ -49767,6 +49874,39 @@ export type ListPlatformPointsProfilesResponses = {
 };
 
 export type ListPlatformPointsProfilesResponse = ListPlatformPointsProfilesResponses[keyof ListPlatformPointsProfilesResponses];
+
+export type ListPlatformChampionshipYearsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/championship-years/';
+};
+
+export type ListPlatformChampionshipYearsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListPlatformChampionshipYearsError = ListPlatformChampionshipYearsErrors[keyof ListPlatformChampionshipYearsErrors];
+
+export type ListPlatformChampionshipYearsResponses = {
+    /**
+     * The global championship years (#2666).
+     */
+    200: ChampionshipYearAdminListResponse;
+};
+
+export type ListPlatformChampionshipYearsResponse = ListPlatformChampionshipYearsResponses[keyof ListPlatformChampionshipYearsResponses];
 
 export type ListPlatformChampionshipProfilesData = {
     body?: never;

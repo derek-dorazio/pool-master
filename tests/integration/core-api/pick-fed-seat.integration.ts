@@ -2,8 +2,10 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, PredictionVoidReason, entrySlotIdsOf } from '@poolmaster/shared/domain';
 import { PrismaContestEntryRepository, PrismaContestEntryRoundMatchPredictionRepository, PrismaContestRepository } from '../../../packages/core-api/src/adapters';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { createContestRow } from '../../support/contest-rows';
+import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationSportEventServices, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { createContestRow, fixtureTemplateId } from '../../support/contest-rows';
+import { templateRulesConfigurationId } from '../../support/rules-configuration';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { expectDefined } from '../../support/expect-defined';
 import { SYNCED_PROVIDER_ID } from '../../support/league-sync';
 import { KICKOFF, playInPlayoff, toSeat } from '../play-in-playoff';
@@ -44,7 +46,7 @@ async function seatPickBracket() {
     select: { id: true, sides: { where: { sideNumber: 2 }, select: { id: true } } },
   });
   const fedSideId = expectDefined(semifinal.sides.at(0)).id;
-  return { fixture, seats, entryId: created.entry.id, semifinalId: semifinal.id, fedSideId };
+  return { fixture, seats, owner, leagueId: league.id, squadId: squad.id, contestId: contest.id, entryId: created.entry.id, semifinalId: semifinal.id, fedSideId };
 }
 
 /** A pick row as the repository's save leaves one, written straight to the table. */
@@ -90,5 +92,31 @@ describe('a bracket pick of a play-in-fed seat (10h.2f.2)', () => {
     // The two play-ins swap seats: the 4 seat is now fed by other teams, so its pick is void.
     await seats.setPlayInLinks(fixture.playIn.id, [toSeat(1, fixture.seedSeat[3]), toSeat(2, fixture.seedSeat[4])], 'root-admin');
     expect(await voidOf()).toEqual({ voidedAt: expect.any(Date), voidReason: PredictionVoidReason.PLAY_IN_LINK_CHANGED });
+  });
+
+  it('refuses a pick naming the team that came through a play-in for the side it feeds with 422 PICK_FED_SIDE_BY_SEAT, and saves nothing', async () => {
+    const place = await seatPickBracket();
+    const { fixture, owner, leagueId, squadId, contestId, entryId, semifinalId, fedSideId } = place;
+    const prisma = getPrisma();
+    // The bracket is still ahead, and play-in 1's winner already holds the 4 seat's side.
+    const ahead = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+    await prisma.sportEvent.update({ where: { id: fixture.event.id }, data: { startDate: ahead, status: 'SCHEDULED' } });
+    await prisma.sportEventRound.updateMany({ where: { sportEventId: fixture.event.id }, data: { scheduledDate: ahead } });
+    await prisma.sportEventRoundMatch.updateMany({ where: { sportEventId: fixture.event.id }, data: { scheduledDate: ahead } });
+    await prisma.sportEventRoundMatchGame.updateMany({ where: { sportEventId: fixture.event.id }, data: { scheduledDate: ahead } });
+    await prisma.sportEventRoundMatchSide.update({ where: { id: fedSideId }, data: { sportEventParticipantId: fixture.playInTeams[0].rowId } });
+    await prisma.leagueMembership.create({ data: { leagueId, userId: owner.user.id } });
+    await prisma.squadMembership.create({ data: { leagueId, squadId, userId: owner.user.id } });
+    // Every contest is made with its configuration (#2014): the seeded bracket contest type's.
+    const templateId = await fixtureTemplateId(prisma, { sportLeagueId: fixture.event.sportLeagueId, contestType: ContestType.BRACKET });
+    await prisma.contestConfiguration.create({ data: { contestId, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId), rulesConfigurationId: await templateRulesConfigurationId(prisma, templateId) } });
+    const contestSeasonSlotId = expectDefined((await prisma.contestSeasonSlot.findFirstOrThrow({ where: { contestId }, select: { id: true } }))).id;
+
+    const refused = await getApp().inject({
+      method: 'PUT', url: `/api/v1/selections/${contestId}/entries/${entryId}/slots/${contestSeasonSlotId}/game-picks`, headers: owner.headers,
+      payload: { picks: [{ sportEventRoundMatchId: semifinalId, sportEventParticipantId: fixture.playInTeams[0].rowId }] },
+    });
+    expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([422, 'PICK_FED_SIDE_BY_SEAT']);
+    expect(await prisma.contestEntryRoundMatchPrediction.count({ where: { contestEntryId: entryId } })).toBe(0);
   });
 });
