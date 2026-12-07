@@ -25,7 +25,9 @@ import {
   PrismaUserRepository,
   PrismaLeagueCupSettingsTransaction,
   PrismaLeagueJoinTransaction,
+  PrismaLeagueFeatureSwitchRepository,
   PrismaLeagueSetupGuideRepository,
+  PrismaLeagueFavoriteSportLeagueRepository,
 } from '../../adapters';
 import { LeagueService } from './service';
 import { InvitationService } from './invitation-service';
@@ -39,10 +41,12 @@ import {
   requireMemberOfLeague,
 } from './permissions';
 import { createLeagueHandlers } from './handler';
-import { createLeagueEventEmailSettingsHandler } from './event-email-settings-handler';
+import { createLeagueEventEmailSettingsHandlers } from './event-email-settings-handler';
 import { LeagueEventEmailSettingsService } from './event-email-settings-service';
 import { createInvitationHandlers } from './invitation-handler';
 import { createMemberHandlers } from './member-handler';
+import { createLeagueFeatureSwitchHandler } from './feature-switch-handler';
+import { LeagueFeatureSwitchService } from './feature-switch-service';
 import { createLeagueSetupGuideHandlers } from './setup-guide-handler';
 import { LeagueSetupGuideService } from './setup-guide-service';
 import { createBulkHandlers } from './bulk-handler';
@@ -110,9 +114,15 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
   const league = createLeagueHandlers(
     leagueService, squadRepo, squadMembershipRepo, userRepo, opts.planEntitlements, leaguePlanService,
   );
-  const updateLeagueEventEmailSettings = createLeagueEventEmailSettingsHandler(new LeagueEventEmailSettingsService({
+  const eventEmailSettings = createLeagueEventEmailSettingsHandlers(new LeagueEventEmailSettingsService({
     leagues: leagueRepo,
+    favorites: new PrismaLeagueFavoriteSportLeagueRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
+    logger: fastify.log,
+  }), opts.planEntitlements, leagueService);
+  const updateLeagueFeatureSwitches = createLeagueFeatureSwitchHandler(new LeagueFeatureSwitchService({
+    leagues: leagueRepo,
+    switches: new PrismaLeagueFeatureSwitchRepository(prisma),
     logger: fastify.log,
   }), opts.planEntitlements, leagueService);
   const invitation = createInvitationHandlers(invitationService, userRepo);
@@ -293,12 +303,30 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     handler: league.extendLeaguePlanRenewal,
   });
 
+  fastify.get('/:id/favorite-sport-leagues', {
+    schema: {
+      tags: ['Leagues'],
+      summary: 'Read a league\'s favorite sports',
+      description:
+        'The league\'s favorite sport leagues (#2709), in the platform\'s sport league order, and the sport of the first, which Create contest opens on. Favorites never restrict anything: they come first and aim the commissioners\' event emails. Set with updateLeagueEventEmailSettings. Commissioners only.',
+      operationId: 'getLeagueFavoriteSportLeagues',
+      response: {
+        200: schemaRef('LeagueFavoriteSportLeaguesResponse'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    preHandler: requireCommissioner(membershipRepo),
+    handler: eventEmailSettings.getLeagueFavoriteSportLeagues,
+  });
+
   fastify.put('/:id/event-email-settings', {
     schema: {
       tags: ['Leagues'],
-      summary: 'Choose which sport leagues\' upcoming events the commissioners are emailed about',
+      summary: 'Choose the league\'s favorite sports and how its commissioners hear about upcoming events',
       description:
-        'Allows a commissioner to set which sport leagues an active league\'s commissioners are not emailed about (#851): "Coming up soon" about 10 days before an event, and "Ready for contests" once it is released. The list is replaced whole; [] hears about every sport league, the default. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
+        'Allows a commissioner to set an active league\'s favorite sport leagues (#2709) and how its commissioners hear about upcoming events (#851): "Coming up soon" about 10 days before an event and "Ready for contests" once it is released, or a weekly digest. Emails go for favorites only while the league has any; [] (no favorites, the default) hears about every sport league. Favorites never restrict what the league can do. The list is replaced whole. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'updateLeagueEventEmailSettings',
       body: schemaRef('UpdateLeagueEventEmailSettingsRequest'),
       response: {
@@ -310,7 +338,27 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
       },
     },
     preHandler: requireCommissioner(membershipRepo),
-    handler: updateLeagueEventEmailSettings,
+    handler: eventEmailSettings.updateLeagueEventEmailSettings,
+  });
+
+  fastify.put('/:id/feature-switches', {
+    schema: {
+      tags: ['Leagues'],
+      summary: 'Turn the league championship and the league\'s cups on or off',
+      description:
+        'Allows a commissioner to turn an active league\'s championship and its cups and trophy shelf on or off (#2667), both sent every time; both start ON. OFF hides the part: its features leave `planEntitlements.features` and are listed in `planEntitlements.switchedOff`, and its routes answer 403 LEAGUE_FEATURE_SWITCHED_OFF. The work behind it keeps running (cups are still crowned, the year still closes), so turning it on again loses nothing. The first save also completes the setup guide\'s CHOOSE_CHAMPIONSHIPS step. Any plan may save the switches; a part the plan leaves out stays out. LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
+      operationId: 'updateLeagueFeatureSwitches',
+      body: schemaRef('UpdateLeagueFeatureSwitchesRequest'),
+      response: {
+        200: schemaRef('LeagueResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    preHandler: requireCommissioner(membershipRepo),
+    handler: updateLeagueFeatureSwitches,
   });
 
   // --- Setup guide (#2705) ---

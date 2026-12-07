@@ -139,6 +139,7 @@ import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/module
 import { ProviderRemapService } from '../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
 import { PrismaProviderRemapRepository } from '../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import { createSportEventServices } from '../../packages/core-api/src/modules/events/wiring';
+import { releaseSportEventJobHandler } from '../../packages/core-api/src/modules/events/release-sport-event-job';
 import { activityModule } from '../../packages/core-api/src/modules/activity/routes';
 import { syncFindingsModule } from '../../packages/core-api/src/modules/ingestion/findings/routes';
 import { CupCrowningService } from '../../packages/core-api/src/modules/cups/cup-crowning-service';
@@ -485,6 +486,8 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     jobs: backgroundJobs.queue,
     findings: integrationSyncFindings(prisma, providerSettings),
   });
+  // The app's event services, as index.ts wires them: the event sync's, and the automatic release job's (#1823).
+  const appSportEvents = createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), integrationEmailConfig, providers).sportEvents;
   const ingestionConfigService = new IngestionConfigService(settings);
   const platformSettingsService = new PlatformSettingsService({
     settings,
@@ -516,7 +519,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     }),
     ratingWindow: new PlayerRatingService({ ratings: new PrismaPlayerRatingRepository(prisma), domainEvents, findings: integrationSyncFindings(prisma, providerSettings) }),
     slotStatuses: integrationSlotStatuses(prisma),
-    sportEvents: createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), integrationEmailConfig, providers).sportEvents,
+    sportEvents: appSportEvents,
     findings: integrationSyncFindings(prisma, providerSettings),
     seasonTeams: integrationSeasonTeams(prisma, integrationSyncFindings(prisma, providerSettings)),
     runLedger: providerSyncRunLedger,
@@ -552,6 +555,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     SETTLE_SLOT_CONTESTS: (payload) => eventLifecycleService.settleSlotContests(payload),
     SETTLE_CONTEST: settleContestJobHandler(contestSettlement),
     ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
+    RELEASE_SPORT_EVENT: releaseSportEventJobHandler(appSportEvents),
     SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
     REBUILD_LEADERBOARDS: async (payload) => ({ changedCount: await leaderboardRebuilder.rebuildLeaderboardSnapshots(leaderboardChangesOf(payload)) }),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(integrationSyncFindings(prisma)),

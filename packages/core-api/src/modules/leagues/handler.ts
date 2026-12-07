@@ -37,7 +37,7 @@ export function createLeagueHandlers(
 ) {
   /** A league as the API returns it, with what its plan allows under the current plan settings. */
   const leagueDto = (league: League, counts: LeagueActivityCounts) =>
-    toLeagueDto(league, planEntitlements.forPlan(league.plan), counts, leagueGiftEndsAt(league, new Date()));
+    toLeagueDto(league, planEntitlements.forLeagueRow(league), counts, leagueGiftEndsAt(league, new Date()));
   /** A league a write just changed, with its counts read back rather than left at zero (#1208). */
   const changedLeagueDto = async (league: League) =>
     leagueDto(league, await leagueService.countActivityFor(league.id));

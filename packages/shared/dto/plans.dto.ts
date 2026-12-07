@@ -24,6 +24,9 @@ export const PlanEntitlementsDtoSchema = z.object({
   features: z.array(z.enum(PlanFeature)).describe(
     'Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted.',
   ),
+  switchedOff: z.array(z.enum(PlanFeature)).describe(
+    'The plan\'s features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.',
+  ),
   commissionerSelectable: z.boolean().describe(
     'Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.',
   ),

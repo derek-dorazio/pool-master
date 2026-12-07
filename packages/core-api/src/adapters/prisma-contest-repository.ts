@@ -328,20 +328,29 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map(mapToContest);
   }
 
-  async findDraftsStartingBy({ firstStartsBy, createdBy, firstStatuses }: {
-    firstStartsBy: Date;
+  async findDraftsStartingBy({ startsAfter, startsBy, createdBy, slotStatuses, eventStatuses }: {
+    startsAfter: Date;
+    startsBy: Date;
     createdBy: Date;
-    firstStatuses: readonly SportEventStatus[];
+    slotStatuses: readonly SeasonSlotStatus[];
+    eventStatuses: readonly SportEventStatus[];
   }): Promise<Contest[]> {
     const rows = await this.prisma.contest.findMany({
       where: {
         status: ContestStatus.DRAFT,
         createdAt: { lte: createdBy },
-        // A covered event starts by then and is still upcoming, and none starting by then has
-        // moved on: so the first event is upcoming. The sweep reads which event that is.
+        // A covered slot starts by then (#2694): a synced one by its own start, never its event's,
+        // so a draft on a later slot of an event under way is read; a test slot, which the sync
+        // never schedules, by its event's. The sweep works out the draft's own close.
         seasonSlots: {
-          some: { seasonSlot: { eventSlot: { sportEvent: { startDate: { lte: firstStartsBy }, status: { in: [...firstStatuses] } } } } },
-          none: { seasonSlot: { eventSlot: { sportEvent: { startDate: { lte: firstStartsBy }, status: { notIn: [...firstStatuses] } } } } },
+          some: {
+            seasonSlot: {
+              OR: [
+                { isTestData: false, startsAt: { gt: startsAfter, lte: startsBy }, status: { in: [...slotStatuses] } },
+                { isTestData: true, eventSlot: { sportEvent: { startDate: { lte: startsBy }, status: { in: [...eventStatuses] } } } },
+              ],
+            },
+          },
         },
       },
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],

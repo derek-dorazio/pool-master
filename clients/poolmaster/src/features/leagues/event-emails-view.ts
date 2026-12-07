@@ -47,17 +47,26 @@ function eventEmailsInPlan(league: Pick<LeagueDto, 'planEntitlements'>) {
 }
 
 /** League settings' line on the emails the plan sends, so it never promises one the league won't get. */
-export function describeEventEmailsSection(league: Pick<LeagueDto, 'planEntitlements'>): string {
+function describeEventEmailsSection(league: Pick<LeagueDto, 'planEntitlements'>): string {
   const { comingUp, ready } = eventEmailsInPlan(league);
   if (comingUp && ready) return displayString('page.leagues.eventEmailsSectionBoth');
   return comingUp ? displayString('page.leagues.eventEmailsSectionComingUp') : displayString('page.leagues.eventEmailsSectionReady');
 }
 
-/** The edit page's line on the emails the plan sends. */
-export function describeEventEmailsPage(league: Pick<LeagueDto, 'planEntitlements'>): string {
+/**
+ * The Favorite sports page's line (#2709): what favorites do, and on a plan with event emails
+ * which emails go for them, so it never promises one the league won't get.
+ */
+export function describeFavoriteSportsPage(league: Pick<LeagueDto, 'planEntitlements'>): string {
+  if (!hasEventEmails(league)) return displayString('page.leagues.favoriteSportsPageNoEmails');
   const { comingUp, ready } = eventEmailsInPlan(league);
   if (comingUp && ready) return displayString('page.leagues.eventEmailsPageBoth');
   return comingUp ? displayString('page.leagues.eventEmailsPageComingUp') : displayString('page.leagues.eventEmailsPageReady');
+}
+
+/** League settings' line on the Favorite sports card: what favorites do, and the emails the plan sends for them. */
+export function describeFavoriteSportsSection(league: Pick<LeagueDto, 'planEntitlements'>): string {
+  return hasEventEmails(league) ? describeEventEmailsSection(league) : displayString('page.leagues.favoriteSportsSectionNoEmails');
 }
 
 export interface EventEmailSport {
@@ -84,16 +93,13 @@ export function groupEventEmailSportLeagues(sportLeagues: readonly SportLeagueDt
   return [...groups.values()];
 }
 
-/** What League settings says the league hears about: every one, none, or how many of them. */
-export function describeEventEmailSportLeagues(sportLeagues: readonly SportLeagueDto[], mutedSportLeagueIds: readonly string[]): string {
-  const muted = new Set(mutedSportLeagueIds);
-  const active = sportLeagues.filter((sportLeague) => sportLeague.isActive);
-  const heard = active.filter((sportLeague) => !muted.has(sportLeague.id)).length;
-  if (heard === active.length) {
-    return displayString('page.leagues.eventEmailsEverySportLeague');
+/**
+ * What League settings says of the league's favorites (#2709): none (every sport league comes
+ * first alike and is emailed about) or how many.
+ */
+export function describeFavoriteSportLeagues(favoriteSportLeagueIds: readonly string[]): string {
+  if (favoriteSportLeagueIds.length === 0) {
+    return displayString('page.leagues.favoriteSportsNone');
   }
-  if (heard === 0) {
-    return displayString('page.leagues.eventEmailsNone');
-  }
-  return displayString('page.leagues.eventEmailsSomeSportLeagues', { heard, count: active.length });
+  return displayString('page.leagues.favoriteSportsSome', { count: favoriteSportLeagueIds.length });
 }

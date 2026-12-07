@@ -526,11 +526,13 @@ export class InMemoryContestWorld {
         [...this.contests.values()].filter((contest) => contest.sportEventIds.some((sportEventId) => sportEventIds.includes(sportEventId))),
       findByStatuses: async (statuses) =>
         [...this.contests.values()].filter((contest) => statuses.includes(contest.status)),
-      findDraftsStartingBy: async ({ firstStartsBy, createdBy, firstStatuses }) => [...this.contests.values()].filter((contest) => {
-        const first = this.sportEvents.get(contest.sportEventIds[0] ?? '');
-        return contest.status === ContestStatus.DRAFT && contest.createdAt <= createdBy
-          && first !== undefined && first.startDate <= firstStartsBy && firstStatuses.includes(first.status);
-      }),
+      findDraftsStartingBy: async ({ startsAfter, startsBy, createdBy, slotStatuses, eventStatuses }) => [...this.contests.values()].filter((contest) =>
+        contest.status === ContestStatus.DRAFT && contest.createdAt <= createdBy
+        && contest.coveredSlots.some((slot) => {
+          if (!slot.isTestData) return slot.startsAt !== null && slot.startsAt > startsAfter && slot.startsAt <= startsBy && slotStatuses.includes(slot.status);
+          const event = this.sportEvents.get(slot.sportEventId ?? '');
+          return event !== undefined && event.startDate <= startsBy && eventStatuses.includes(event.status);
+        })),
       findReminderChecksDue: async (now) => [...this.reminderChecks]
         .flatMap(([contestId, at]) => (at !== null && at <= now ? [{ contestId, at }] : []))
         .sort((left, right) => left.at.getTime() - right.at.getTime())

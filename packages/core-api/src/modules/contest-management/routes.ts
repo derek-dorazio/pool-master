@@ -3,7 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { PrismaLeagueMembershipRepository, PrismaLeagueRepository } from '../../adapters';
+import { PrismaLeagueFavoriteSportLeagueRepository, PrismaLeagueMembershipRepository, PrismaLeagueRepository, PrismaSportRepository } from '../../adapters';
+import { LeaguePickerOrderReader } from './picker-order';
 import { leagueFromPath, requireCommissioner, requireWritableLeague } from '../leagues/permissions';
 import { createContestManagementHandlers } from './handler';
 import { createContestManagementService } from './wiring';
@@ -31,14 +32,17 @@ export function contestManagementModule(
       logger: fastify.log,
     }),
   });
-  const handlers = createContestManagementHandlers(contestManagementService);
+  const handlers = createContestManagementHandlers(contestManagementService, new LeaguePickerOrderReader({
+    favorites: new PrismaLeagueFavoriteSportLeagueRepository(prisma),
+    sports: new PrismaSportRepository(prisma),
+  }));
 
   fastify.get('/offerings', {
     schema: {
       tags: ['Contest Management'],
       summary: 'List what a contest can be made of now',
       description:
-        'Every active template, of one sport league or all, with the Season slots of its league\'s current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots\' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card. Create contest sends an offering\'s templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Five reads, however many templates, slots and events.',
+        'Every active template, of one sport league or all, with the Season slots of its league\'s current Season a contest made from it would cover now (#2020): its label, suggested name, dates, the teams seated in its slots\' games, whether it can open now, and its default scoring; and each of their events once, with the name of its next slot still to start, for its card: the league\'s favorite sport leagues\' events first (#2722). And every sport in the order Create contest lists its chips, the league\'s favorites\' sports first. Create contest sends an offering\'s templateId, contestType, sportEventId and startingSlotId, and starts from its suggested name. An offering that can no longer open is left out. Commissioner only. Seven reads, however many templates, slots, events and favorites: the five of the offerings, the league\'s favorites and the sports.',
       operationId: 'listContestOfferings',
       querystring: schemaRef('ListContestOfferingsQuery'),
       response: {

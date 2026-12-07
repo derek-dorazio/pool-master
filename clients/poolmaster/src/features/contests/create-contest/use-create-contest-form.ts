@@ -17,6 +17,7 @@ import { QueryKeys } from '@/lib/query-keys';
 import { useAuth } from '@/features/auth/auth-context';
 import { useSportContestTypesQuery, useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { useSportLeaguesUsed } from '@/features/plans/use-sport-leagues-used';
+import { useLeagueFavoriteSportLeaguesQuery } from '@/features/leagues/use-league-favorite-sport-leagues-query';
 import {
   EMPTY_CONTEST_RULES,
   defaultCountedScoresFor,
@@ -104,16 +105,22 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // sport whose every league is switched off (#1812) is not offered; its events are not either.
   const sportLeaguesQuery = useSportLeaguesQuery();
   const sportsQuery = useSportContestTypesQuery();
-  const offeredSports = useMemo(
-    () => (sportsQuery.data ?? []).filter((entry) => entry.isOffered).map((entry) => entry.sport),
-    [sportsQuery.data],
-  );
-  // The chosen sport, else the first on offer; null while none is.
-  const sport = chosenSport ?? offeredSports.at(0) ?? null;
-  const eventsQuery = useQuery(sportEventsQueryOptions(sport, auth.isAuthenticated));
   // What the league can make a contest of (#2020): the API's offerings, each a template plus the
-  // Season slots it would cover. Only those on the chosen sport's events that can open now are offered.
+  // Season slots it would cover, and the order its pickers list sports and events in (#2722).
   const offeringsQuery = useContestOfferingsQuery(league?.id);
+  // The chips: the offered sports, in the order the API lists them for the league, its favorites' sports first (#2722).
+  const offeredSports = useMemo(() => {
+    const offered = new Set((sportsQuery.data ?? []).filter((entry) => entry.isOffered).map((entry) => entry.sport));
+    return (offeringsQuery.data?.sports ?? []).filter((entry) => offered.has(entry));
+  }, [sportsQuery.data, offeringsQuery.data]);
+  // The league's preferred sport (#2709), the sport of its first favorite as the API says; never
+  // a restriction, only where the form opens.
+  const favoritesQuery = useLeagueFavoriteSportLeaguesQuery(league?.id ?? '');
+  const preferredSport = favoritesQuery.data?.preferredSport ?? null;
+  // The chosen sport, else the preferred one while it is on offer, else the first on offer; null while none is.
+  const sport = chosenSport ?? (preferredSport !== null && offeredSports.includes(preferredSport) ? preferredSport : null) ?? offeredSports.at(0) ?? null;
+  const eventsQuery = useQuery(sportEventsQueryOptions(sport, auth.isAuthenticated));
+  // Only the offerings on the chosen sport's events that can open now are offered.
   const openOfferings = useMemo(() => {
     const sportEventIds = new Set((eventsQuery.data ?? []).map((event) => event.id));
     return (offeringsQuery.data?.offerings ?? []).filter((offering) => offering.opening === ContestOpening.OPEN
@@ -140,11 +147,15 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // poolmaster-allow-list-lookup: the sport leagues, reference data the sport picker lists anyway
   const requestedTemplateSport = sportLeaguesQuery.data?.find((sportLeague) => sportLeague.id === requestedTemplate?.sportLeagueId)?.sport ?? null;
 
-  // The events with an offering that can open now, soonest first as the event list gives them.
-  const contestEvents = useMemo(
-    () => (eventsQuery.data ?? []).filter((event) => eventFormats.has(event.id)),
-    [eventsQuery.data, eventFormats],
-  );
+  // The events with an offering that can open now, in the offerings' event order: the league's
+  // favorite sport leagues' first (#2722), as the API lists them.
+  const contestEvents = useMemo(() => {
+    const eventsById = new Map((eventsQuery.data ?? []).map((event) => [event.id, event]));
+    return (offeringsQuery.data?.events ?? []).flatMap((offered) => {
+      const event = eventsById.get(offered.sportEventId);
+      return event !== undefined && eventFormats.has(event.id) ? [event] : [];
+    });
+  }, [eventsQuery.data, offeringsQuery.data, eventFormats]);
   // The plan's sports leagues a year (#947): the API says which offered sports leagues a new
   // contest in each championship year would put over the cap, and those events are locked.
   const sportLeagueCap = league?.planEntitlements.caps[PlanCap.SPORTS_LEAGUES_PER_YEAR] ?? null;

@@ -15,6 +15,7 @@ import {
   ContestType,
   SlotKind,
   Sport,
+  SeasonSlotStatus,
   SportEventStatus,
   TemplateCoverageMode,
   type ContestConfigTemplate,
@@ -63,6 +64,8 @@ describe('CommissionerNotices', () => {
   let eventPages: Map<string, EventPage>;
   let eventPageReads: number;
   let sportLeagueReads: number;
+  /** Each league's favorite sport leagues (#2709); a league left out favors none. */
+  let favorites: Map<string, Set<string>>;
   /** Each week slot definition's week number, as a weekly league's definitions carry it. */
   let weekNumbers: Map<string, number>;
   /** A slot definition's own name, where an event plays more than one; else its slot takes the event's. */
@@ -73,6 +76,7 @@ describe('CommissionerNotices', () => {
     outbox = inMemoryEmailMessages();
     weekNumbers = new Map();
     slotNames = new Map();
+    favorites = new Map();
     // Each sport league's default setups: a golf tour's on its tournaments, the NFL's on its weeks.
     templates = [
       template({ id: 'pick-6', name: 'Tiered: Pick 6' }),
@@ -104,6 +108,7 @@ describe('CommissionerNotices', () => {
       matches: { findBySportEvents: async () => [] },
       offerings: { read: () => Promise.resolve(offeringsRead()) },
       leagues: world.leagueRepo(),
+      favorites: { findByLeagues: async (ids) => new Map(ids.flatMap((id) => { const favored = favorites.get(id); return favored ? [[id, favored] as const] : []; })) },
       readConfig: () => config,
       sportLeagues: {
         findByIds: async (ids) => {
@@ -445,11 +450,13 @@ describe('CommissionerNotices', () => {
       expect(eventPageReads).toBe(1);
     });
 
-    it("tells no commissioner of a league that muted the event's sport league, coming up or ready, while a league that muted another one is told", async () => {
-      const muted = world.addLeague({ name: 'No Golf League', mutedSportLeagueIds: ['pga-tour'] });
-      const other = world.addLeague({ name: 'No Racing League', mutedSportLeagueIds: ['nascar'] });
-      person(muted.id, 'Casey');
-      const riley = person(other.id, 'Riley');
+    it("tells a league with favorite sports only of its favorites, coming up or ready, so a league favoring racing hears nothing of golf while one favoring golf is told", async () => {
+      const racing = world.addLeague({ name: 'Racing League' });
+      const golf = world.addLeague({ name: 'Golf League' });
+      favorites.set(racing.id, new Set(['nascar']));
+      favorites.set(golf.id, new Set(['pga-tour', 'nascar']));
+      person(racing.id, 'Casey');
+      const riley = person(golf.id, 'Riley');
       event({ name: 'The Masters', startDate: inDays(9.5) });
       event({ name: 'The Open', startDate: inDays(6) });
 
@@ -712,8 +719,9 @@ describe('CommissionerNotices', () => {
       expect(digests()).toHaveLength(9);
     });
 
-    it("leaves out muted sport leagues and a football season's later weeks, and sends nothing when no event is coming up", async () => {
-      const league = world.addLeague({ eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST, mutedSportLeagueIds: ['lpga'] });
+    it("leaves out sport leagues a league with favorites does not favor, and a football season's later weeks, and sends nothing when no event is coming up", async () => {
+      const league = world.addLeague({ eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });
+      favorites.set(league.id, new Set(['pga-tour', 'nfl']));
       const casey = person(league.id, 'Casey');
       event({ name: 'LPGA Open', sportLeagueId: 'lpga', startDate: mondayPlus(3) });
       await notices().queueDue(MONDAY);
@@ -800,6 +808,21 @@ describe('CommissionerNotices', () => {
 
       expect(sent('CONTEST_NOT_OPEN')).toHaveLength(1);
       expect([leagueReads.mock.calls.length, memberReads.mock.calls.length]).toEqual([0, 0]);
+    });
+
+    it('tells the commissioners of a draft on a later slot of an event already under way, 48 hours before that slot\'s first game', async () => {
+      const office = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
+      const casey = person(office.id, 'Casey');
+      // The playoffs started three weeks ago; the draft covers only their last slot, which starts in 46 hours.
+      const playoffs = event({ name: 'NFL Playoffs', status: SportEventStatus.IN_PROGRESS, startDate: inDays(-21) });
+      const finalSlot = world.addSeasonSlot(playoffs.id, { startsAt: inDays(1.9), status: SeasonSlotStatus.SCHEDULED });
+      const contest = world.addContest(office.id, { name: 'Final Squares', status: ContestStatus.DRAFT, coveredSeasonSlotIds: [finalSlot] });
+      world.addConfiguration(contest.id);
+
+      await notices().queueDue(NOW);
+
+      expect(sent('CONTEST_NOT_OPEN').map(({ userId }) => userId)).toEqual([casey.id]);
+      expect(textTo('CONTEST_NOT_OPEN', casey.id, office)).toContain('Final Squares is still a draft, and its picks close Apr 4, 2026, 5:36 AM EDT.');
     });
 
     it('sends nothing for a contest whose picks close more than 48 hours out or have closed, one that is open, or one created in the last 6 hours', async () => {
