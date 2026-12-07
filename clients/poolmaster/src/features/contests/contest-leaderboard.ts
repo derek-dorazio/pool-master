@@ -80,11 +80,8 @@ export function buildLeaderboardView(
   response: ContestLeaderboardResponse,
   context?: LeaderboardContext,
   {
-    isLive = false,
     roundName = numberedRound,
   }: {
-    /** The contest is live (ACTIVE): only then does an unscored board stand level at 0. */
-    isLive?: boolean;
     /** What the shown event's rounds are called, by their slots (#2006); numbered until they load. */
     roundName?: RoundName;
   } = {},
@@ -95,19 +92,17 @@ export function buildLeaderboardView(
     response.participants.map((participant) => [participant.id, participant]),
   );
 
-  // #1768 — live before the first score, every entry stands level at 0 rather than unplaced. A
-  // final board with nothing scored (every event cancelled) keeps its entries unplaced instead,
-  // so it never crowns everyone tied for 1st.
-  const isUnscored = isLive && response.entries.length > 0 && response.entries.every((entry) => entry.totalScore === null);
-  const unscoredPlace = response.entries.length > 1 ? 'T1' : '1';
+  // #1768, #2632 — live before the first score the API places every entry level, sharing 1st
+  // at the level score; the board reads its places as they come.
+  const isUnscored = response.standsLevel;
   const entries = response.entries.map((entry) => ({
     entryId: entry.entryId,
     entryName: entry.entryName,
     squadId: entry.squadId,
     squadName: entry.squadName,
-    position: isUnscored ? 1 : entry.position,
-    displayPosition: isUnscored ? unscoredPlace : entry.displayPosition,
-    total: isUnscored ? response.levelScoreText : entry.totalScoreText,
+    position: entry.position,
+    displayPosition: entry.displayPosition,
+    total: entry.totalScoreText,
     events: entry.events.map((event) => ({
       sportEventId: event.sportEventId,
       position: event.position,

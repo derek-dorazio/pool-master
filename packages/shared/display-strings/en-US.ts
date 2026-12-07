@@ -1247,7 +1247,6 @@ export const enUS = {
     LEAGUE_CODE_RESERVED: 'That league code is reserved. Choose another.',
     LEAGUE_DELETE_CONFIRMATION_MISMATCH: 'League code confirmation must match exactly before permanent delete.',
     LEAGUE_DELETE_REQUIRES_INACTIVE: 'League must be inactive before it can be permanently deleted.',
-    LEAGUE_DELETE_UNAVAILABLE: 'Deleting a league is not available right now.',
     LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE: 'Inactive leagues are read-only outside lifecycle actions.',
     LEAGUE_ID_REQUIRED: 'League id is required.',
     LEAGUE_INACTIVE: 'This league is inactive. Reactivate it before inviting or adding members.',
@@ -4090,7 +4089,6 @@ export const enUS = {
       pickEmBoardPlayingNow: 'Playing now',
       pickEmBoardTimeToBeSet: 'Time to be set',
       pickEmBoardToBeDecided: 'To be decided',
-      pickEmBoardTiedPlace: 'T{{place}}',
       // An entry's status line.
       statusChangeUntil: 'change until {{closes}}',
       statusHidden: 'Hidden until the event starts',

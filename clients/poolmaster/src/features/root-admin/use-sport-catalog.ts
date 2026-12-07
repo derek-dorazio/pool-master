@@ -31,7 +31,7 @@ export function useSportsQuery() {
 }
 
 /** A sport's leagues; waits while no sport is given. */
-export function useSportLeaguesQuery(sport: Sport | undefined) {
+export function useSportLeaguesOfSportQuery(sport: Sport | undefined) {
   return useQuery({
     queryKey: QueryKeys.rootAdmin.manageSport.sportLeagues(sport),
     queryFn: async (): Promise<SportLeagueDto[]> => {
@@ -52,7 +52,7 @@ export function useSportLeaguesQuery(sport: Sport | undefined) {
  * leagues load, or when no sport league is in view yet.
  */
 export function useSportLeagueNoun(sport: Sport, sportLeagueId: string | undefined): SportNoun {
-  const leaguesQuery = useSportLeaguesQuery(sport);
+  const leaguesQuery = useSportLeaguesOfSportQuery(sport);
   // poolmaster-allow-list-lookup: sport leagues are reference data, a few dozen rows that do not grow with history
   const league = leaguesQuery.data?.find((candidate) => candidate.id === sportLeagueId);
   return sportLeagueNounOf(sport, league?.noun ?? null);

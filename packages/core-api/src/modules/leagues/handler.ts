@@ -18,7 +18,6 @@ import { mapLeagueMembershipToDto } from '../../mappers/leagues-extra.mapper';
 import { toSquadMembershipDto } from '../../mappers/squads.mapper';
 import { sendError } from '../../core/error-handler';
 import type { CreateLeagueInput, LeagueActivityCounts, LeagueForViewer, LeagueService, UpdateLeagueCupSettingsInput, UpdateLeagueDetailsInput } from './service';
-import { LeagueNotFoundError, LeagueOperationError } from './service';
 import { LeagueMembershipStatus } from '@poolmaster/shared/domain';
 import type { League, LeagueMembership } from '@poolmaster/shared/domain';
 import type {
@@ -339,32 +338,14 @@ export function createLeagueHandlers(
       action: 'leagueRoute.inactivate.enter',
       data: { leagueId: request.params.id },
     }, 'Handling inactivate league request');
-    try {
-      const league = await leagueService.inactivateLeague(request.params.id);
-      logger.info({
-        action: 'leagueRoute.inactivate.success',
-        data: { leagueId: request.params.id },
-      }, 'Inactivated league');
-      return reply.send({
-        league: await changedLeagueDto(league),
-      });
-    } catch (err) {
-      if (err instanceof LeagueNotFoundError) {
-        logger.warn({
-          action: 'leagueRoute.inactivate.notFound',
-          data: { leagueId: request.params.id, errorName: err.name },
-        }, 'Cannot inactivate missing league');
-        return sendError(reply, 404, 'LEAGUE_NOT_FOUND', err.message);
-      }
-      if (err instanceof LeagueOperationError) {
-        logger.warn({
-          action: 'leagueRoute.inactivate.invalid',
-          data: { leagueId: request.params.id, errorCode: err.code },
-        }, 'Rejected league inactivation');
-        return sendError(reply, err.statusCode, err.code, err.message);
-      }
-      throw err;
-    }
+    const league = await leagueService.inactivateLeague(request.params.id);
+    logger.info({
+      action: 'leagueRoute.inactivate.success',
+      data: { leagueId: request.params.id },
+    }, 'Inactivated league');
+    return reply.send({
+      league: await changedLeagueDto(league),
+    });
   }
 
   async function activateLeague(
@@ -376,32 +357,14 @@ export function createLeagueHandlers(
       action: 'leagueRoute.activate.enter',
       data: { leagueId: request.params.id },
     }, 'Handling activate league request');
-    try {
-      const league = await leagueService.activateLeague(request.params.id);
-      logger.info({
-        action: 'leagueRoute.activate.success',
-        data: { leagueId: request.params.id },
-      }, 'Activated league');
-      return reply.send({
-        league: await changedLeagueDto(league),
-      });
-    } catch (err) {
-      if (err instanceof LeagueNotFoundError) {
-        logger.warn({
-          action: 'leagueRoute.activate.notFound',
-          data: { leagueId: request.params.id, errorName: err.name },
-        }, 'Cannot activate missing league');
-        return sendError(reply, 404, 'LEAGUE_NOT_FOUND', err.message);
-      }
-      if (err instanceof LeagueOperationError) {
-        logger.warn({
-          action: 'leagueRoute.activate.invalid',
-          data: { leagueId: request.params.id, errorCode: err.code },
-        }, 'Rejected league activation');
-        return sendError(reply, err.statusCode, err.code, err.message);
-      }
-      throw err;
-    }
+    const league = await leagueService.activateLeague(request.params.id);
+    logger.info({
+      action: 'leagueRoute.activate.success',
+      data: { leagueId: request.params.id },
+    }, 'Activated league');
+    return reply.send({
+      league: await changedLeagueDto(league),
+    });
   }
 
   async function updateLeagueDetails(
@@ -416,32 +379,14 @@ export function createLeagueHandlers(
       action: 'leagueRoute.updateDetails.enter',
       data: { leagueId: request.params.id, hasDescription: request.body.description !== undefined },
     }, 'Handling update league details request');
-    try {
-      const league = await leagueService.updateLeagueDetails(request.params.id, request.body);
-      logger.info({
-        action: 'leagueRoute.updateDetails.success',
-        data: { leagueId: request.params.id },
-      }, 'Updated league details');
-      return reply.send({
-        league: await changedLeagueDto(league),
-      });
-    } catch (err) {
-      if (err instanceof LeagueNotFoundError) {
-        logger.warn({
-          action: 'leagueRoute.updateDetails.notFound',
-          data: { leagueId: request.params.id },
-        }, 'Cannot update details for missing league');
-        return sendError(reply, 404, 'LEAGUE_NOT_FOUND', err.message);
-      }
-      if (err instanceof LeagueOperationError) {
-        logger.warn({
-          action: 'leagueRoute.updateDetails.invalid',
-          data: { leagueId: request.params.id, errorCode: err.code },
-        }, 'Rejected league detail update');
-        return sendError(reply, err.statusCode, err.code, err.message);
-      }
-      throw err;
-    }
+    const league = await leagueService.updateLeagueDetails(request.params.id, request.body);
+    logger.info({
+      action: 'leagueRoute.updateDetails.success',
+      data: { leagueId: request.params.id },
+    }, 'Updated league details');
+    return reply.send({
+      league: await changedLeagueDto(league),
+    });
   }
 
   async function updateLeagueCupSettings(
@@ -465,22 +410,8 @@ export function createLeagueHandlers(
       }, 'Updated league cup settings');
       return reply.send({ league: await changedLeagueDto(league) });
     } catch (err) {
-      if (err instanceof LeagueNotFoundError) {
-        logger.warn({
-          action: 'leagueRoute.updateCupSettings.notFound',
-          data: { leagueId: request.params.id },
-        }, 'Cannot update cup settings for missing league');
-        return sendError(reply, 404, 'LEAGUE_NOT_FOUND', err.message);
-      }
       if (err instanceof PlanFeatureNotIncludedError) {
         return sendPlanFeatureNotIncluded(reply, err);
-      }
-      if (err instanceof LeagueOperationError) {
-        logger.warn({
-          action: 'leagueRoute.updateCupSettings.invalid',
-          data: { leagueId: request.params.id, errorCode: err.code },
-        }, 'Rejected league cup settings update');
-        return sendError(reply, err.statusCode, err.code, err.message);
       }
       throw err;
     }
@@ -503,33 +434,15 @@ export function createLeagueHandlers(
       logger.warn({ action: 'leagueRoute.updatePlan.unauthenticated' }, 'Rejected league plan change without authenticated session');
       return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
     }
-    try {
-      const league = await leaguePlanService.changePlan(request.params.id, request.body.plan, {
-        userId,
-        isRootAdmin: request.authUser?.isRootAdmin === true,
-      });
-      logger.info({
-        action: 'leagueRoute.updatePlan.success',
-        data: { leagueId: request.params.id, plan: league.plan },
-      }, 'Updated league plan');
-      return reply.send({ league: await changedLeagueDto(league) });
-    } catch (err) {
-      if (err instanceof LeagueNotFoundError) {
-        logger.warn({
-          action: 'leagueRoute.updatePlan.notFound',
-          data: { leagueId: request.params.id },
-        }, 'Cannot change the plan of a missing league');
-        return sendError(reply, 404, 'LEAGUE_NOT_FOUND', err.message);
-      }
-      if (err instanceof LeagueOperationError) {
-        logger.warn({
-          action: 'leagueRoute.updatePlan.invalid',
-          data: { leagueId: request.params.id, errorCode: err.code },
-        }, 'Rejected league plan change');
-        return sendError(reply, err.statusCode, err.code, err.message);
-      }
-      throw err;
-    }
+    const league = await leaguePlanService.changePlan(request.params.id, request.body.plan, {
+      userId,
+      isRootAdmin: request.authUser?.isRootAdmin === true,
+    });
+    logger.info({
+      action: 'leagueRoute.updatePlan.success',
+      data: { leagueId: request.params.id, plan: league.plan },
+    }, 'Updated league plan');
+    return reply.send({ league: await changedLeagueDto(league) });
   }
 
   /** Root admin only: the route's `onRequest: requireRootAdmin` refuses everyone else (#986). */
@@ -550,19 +463,8 @@ export function createLeagueHandlers(
       logger.warn({ action: 'leagueRoute.extendPlanRenewal.unauthenticated' }, 'Rejected plan renewal extension without authenticated session');
       return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
     }
-    try {
-      const league = await leaguePlanService.extendRenewal(request.params.id, request.body.months, userId);
-      return reply.send({ league: await changedLeagueDto(league) });
-    } catch (err) {
-      if (err instanceof LeagueNotFoundError) {
-        logger.warn({
-          action: 'leagueRoute.extendPlanRenewal.notFound',
-          data: { leagueId: request.params.id },
-        }, 'Cannot extend the plan of a missing league');
-        return sendError(reply, 404, 'LEAGUE_NOT_FOUND', err.message);
-      }
-      throw err;
-    }
+    const league = await leaguePlanService.extendRenewal(request.params.id, request.body.months, userId);
+    return reply.send({ league: await changedLeagueDto(league) });
   }
 
   /** Root admin only, like `extendLeaguePlanRenewal`. */
@@ -597,32 +499,14 @@ export function createLeagueHandlers(
       action: 'leagueRoute.delete.enter',
       data: { leagueId: request.params.id, confirmationLeagueCode: request.body.leagueCode },
     }, 'Handling delete league request');
-    try {
-      await leagueService.deleteInactiveLeague(
-        request.params.id,
-        request.body.leagueCode,
-      );
-      logger.info({
-        action: 'leagueRoute.delete.success',
-        data: { leagueId: request.params.id },
-      }, 'Deleted league');
-      return reply.send({ success: true as const });
-    } catch (err) {
-      if (err instanceof LeagueNotFoundError) {
-        logger.warn({
-          action: 'leagueRoute.delete.notFound',
-          data: { leagueId: request.params.id },
-        }, 'Cannot delete missing league');
-        return sendError(reply, 404, 'LEAGUE_NOT_FOUND', err.message);
-      }
-      if (err instanceof LeagueOperationError) {
-        logger.warn({
-          action: 'leagueRoute.delete.invalid',
-          data: { leagueId: request.params.id, errorCode: err.code },
-        }, 'Rejected league delete request');
-        return sendError(reply, err.statusCode, err.code, err.message);
-      }
-      throw err;
-    }
+    await leagueService.deleteInactiveLeague(
+      request.params.id,
+      request.body.leagueCode,
+    );
+    logger.info({
+      action: 'leagueRoute.delete.success',
+      data: { leagueId: request.params.id },
+    }, 'Deleted league');
+    return reply.send({ success: true as const });
   }
 }

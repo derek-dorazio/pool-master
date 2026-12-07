@@ -1,4 +1,4 @@
-import { TrophyKind, isHallOfLameRecord, formatPersonName } from '@poolmaster/shared/domain';
+import { TrophyKind, isHallOfLameRecord, formatPersonName, scoreRankOf } from '@poolmaster/shared/domain';
 import type { ContestResultSummaryDto, HistorySummaryDto, PerpetualTrophyDto, RecordDto, RecordStandDto, RecurringSportLeagueDto, SquadHistoryDto, SquadYearDto, YearReviewDto } from '@poolmaster/shared/dto';
 import type { ContestResultView, HistorySummaryView, PerpetualTrophyView, RecordStandView, RecordView, RecurringSportLeagueView, SquadHistoryView, SquadYearView } from '../modules/history/service';
 import type { YearReviewView } from '../modules/history/year-review-service';
@@ -18,7 +18,7 @@ export function toContestResultSummaryDto(view: ContestResultView): ContestResul
     squadFinish: view.squadFinish === null ? null : {
       place: view.squadFinish.place,
       tied: view.squadFinish.tied,
-      displayPlace: view.squadFinish.tied ? `T${view.squadFinish.place}` : String(view.squadFinish.place),
+      displayPlace: scoreRankOf(view.squadFinish.place, view.squadFinish.tied).displayPosition,
       points: view.squadFinish.points,
     },
     squadEntered: view.squadEntered,

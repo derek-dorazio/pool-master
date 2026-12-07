@@ -97,7 +97,7 @@ export interface LeagueServiceDeps {
   championshipProfiles: Pick<ChampionshipProfileRepository, 'findByIds'>;
   /** Makes the league's own custom points profile with the league row naming it (#2035). */
   cupSettings: LeagueCupSettingsTransaction;
-  prisma?: PrismaClient;
+  prisma: PrismaClient;
   logger?: FastifyBaseLogger;
 }
 
@@ -259,16 +259,14 @@ export class LeagueService {
     const [memberCounts, contestRows] = await Promise.all([
       this.deps.memberships.countActiveByLeagues(leagueIds),
       // SLICE 3 — replace with a ContestRepository count once that cluster has ports.
-      this.deps.prisma
-        ? this.deps.prisma.contest.groupBy({
-          by: ['leagueId'],
-          where: {
-            leagueId: { in: leagueIds },
-            status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
-          },
-          _count: { _all: true },
-        })
-        : Promise.resolve([]),
+      this.deps.prisma.contest.groupBy({
+        by: ['leagueId'],
+        where: {
+          leagueId: { in: leagueIds },
+          status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
+        },
+        _count: { _all: true },
+      }),
     ]);
 
     return {
@@ -534,18 +532,6 @@ export class LeagueService {
       throw new LeagueOperationError(
         'League code confirmation must match exactly before permanent delete',
         'LEAGUE_DELETE_CONFIRMATION_MISMATCH',
-      );
-    }
-
-    if (!this.deps.prisma) {
-      this.logger?.error({
-        action: 'league.delete.prismaUnavailable',
-        data: { leagueId },
-      }, 'League deletion requires Prisma access');
-      throw new LeagueOperationError(
-        'League deletion is not configured correctly',
-        'LEAGUE_DELETE_UNAVAILABLE',
-        500,
       );
     }
 

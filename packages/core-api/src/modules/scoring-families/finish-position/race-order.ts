@@ -2,7 +2,7 @@
  * The shape of a finishing order (#622), read from the places alone. The server checks it and
  * never repairs it: the admin enters every place.
  */
-import { ParticipantStandingStatus, GameSideStatus, assertNever } from '@poolmaster/shared/domain';
+import { ParticipantStandingStatus, GameSideStatus, assertNever, scoreRankOf } from '@poolmaster/shared/domain';
 
 /**
  * Whether finishing places form a finishing order: they run 1, 2, 3 ... and a dead heat repeats a
@@ -18,7 +18,7 @@ export function placesFormFinishingOrder(places: readonly number[]): boolean {
 /** A place as shown on a standing: "T2" for runners in a dead heat, else the place itself. */
 export function displayPlace(place: number, places: readonly number[]): string {
   const sharing = places.filter((candidate) => candidate === place).length;
-  return sharing > 1 ? `T${place}` : String(place);
+  return scoreRankOf(place, sharing > 1).displayPosition;
 }
 
 /**

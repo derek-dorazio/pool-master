@@ -237,14 +237,14 @@ describe('league write handlers', () => {
     const { method, request } = writes[handler];
     const handlers = handlersOver(leagueService({ [method]: () => Promise.reject(new LeagueNotFoundError('league-1')) }));
 
-    expect(await callHandler(handlers[handler], request())).toMatchObject({ statusCode: 404, body: { error: { code: 'LEAGUE_NOT_FOUND' } } });
+    await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ statusCode: 404, code: 'LEAGUE_NOT_FOUND' });
   });
 
   it.each(writeNames)('%s answers a refused change with the error\'s own status and code', async (handler) => {
     const { method, request } = writes[handler];
     const handlers = handlersOver(leagueService({ [method]: () => Promise.reject(new LeagueOperationError('Still active', 'LEAGUE_OPERATION_INVALID', 409)) }));
 
-    expect(await callHandler(handlers[handler], request())).toMatchObject({ statusCode: 409, body: { error: { code: 'LEAGUE_OPERATION_INVALID' } } });
+    await expect(callHandler(handlers[handler], request())).rejects.toMatchObject({ statusCode: 409, code: 'LEAGUE_OPERATION_INVALID' });
   });
 
   it.each(writeNames)('%s passes an unexpected failure on to the global error handler', async (handler) => {
@@ -286,7 +286,7 @@ describe('league plan handlers', () => {
   ])('answers a plan change for %s', async (_label, error, status, code) => {
     const handlers = handlersOver(leagueService(), planService({ changePlan: () => Promise.reject(error) }));
 
-    expect(await callHandler(handlers.updateLeaguePlan, planChange())).toMatchObject({ statusCode: status, body: { error: { code } } });
+    await expect(callHandler(handlers.updateLeaguePlan, planChange())).rejects.toMatchObject({ statusCode: status, code });
   });
 
   it('extends a league\'s plan renewal as the root admin, and every running renewal at once', async () => {
@@ -305,7 +305,7 @@ describe('league plan handlers', () => {
   it('answers a renewal extension for a missing league with 404 LEAGUE_NOT_FOUND', async () => {
     const handlers = handlersOver(leagueService(), planService({ extendRenewal: () => Promise.reject(new LeagueNotFoundError('league-1')) }));
 
-    expect(await callHandler(handlers.extendLeaguePlanRenewal, renewal())).toMatchObject({ statusCode: 404, body: { error: { code: 'LEAGUE_NOT_FOUND' } } });
+    await expect(callHandler(handlers.extendLeaguePlanRenewal, renewal())).rejects.toMatchObject({ statusCode: 404, code: 'LEAGUE_NOT_FOUND' });
   });
 
   it('passes an unexpected plan failure on to the global error handler', async () => {
