@@ -2758,6 +2758,7 @@ export const enUS = {
       homeHeroesEntriesCloseIn: 'Entries close in',
       homeHeroesAddEntry: 'Add entry',
       homeHeroesMakeYourPicks: 'Make your picks',
+      homeHeroesJoinTheDraw: 'Join the draw',
       homeYouReIn: "You're in the league, but we couldn't save your team's name and icon. You can set them now.",
       homeSetUpYour: 'Set up your team',
       homeYouCanStill: 'You can still see standings and history. Entries and changes are closed while the league is inactive.',
@@ -3671,6 +3672,7 @@ export const enUS = {
       listEntriesCloseIn: 'Entries close in',
       listUntilEntriesClose: 'until entries close',
       listMakeYourPicks: 'Make your picks',
+      listJoinTheDraw: 'Join the draw',
       listNoEntriesYet: 'No entries yet',
       listCountOfCap: '{{entered}} of {{cap}}',
       listManageContest: 'Manage contest',
@@ -4085,6 +4087,7 @@ export const enUS = {
       viewRegions: 'Bracket regions',
       // The league's current contests list.
       currentMakePicks: 'Make your picks',
+      currentJoinTheDraw: 'Join the draw',
       currentAddEntry: 'Add entry',
       currentFull: 'Full',
       currentExpand: 'Expand',
