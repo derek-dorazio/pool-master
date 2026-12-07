@@ -314,7 +314,8 @@ export function ContestEntryListPage() {
   const entryCount = contest.allEntryCount ?? entries.length;
   const entryCap = contest.entriesPerContest;
   const isFull = isContestFull(contest, entryCount);
-  const canCreateEntry = entriesOpen && Boolean(myTeamId) && !isFull;
+  // The API decides who can start an entry (#2633): it knows the team's entry limit as well as the cap.
+  const canCreateEntry = contest.canEnter === true;
   const hasMine = myEntryIds.length > 0;
   const expandableIds = opensToPicks(contest) ? myEntryIds : [];
   const linkedMineId = myEntryIds.find((entryId) => entryId === linkedEntry.entryId) ?? null;

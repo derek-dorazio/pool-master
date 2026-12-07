@@ -15,7 +15,7 @@ import type {
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, type ContestEntry, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, squadHasEntryRoom, type ContestEntry, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
 import { lockContestRow } from './contest-row-lock';
 
 /** Every entry read carries its row for each covered slot it has one for (#2016). */
@@ -166,7 +166,7 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
         _count: { _all: true },
         _max: { entryNumber: true },
       });
-      if (limits.entriesPerSquad !== null && own._count._all >= limits.entriesPerSquad) {
+      if (limits.entriesPerSquad !== null && !squadHasEntryRoom(own._count._all, limits.entriesPerSquad)) {
         return { status: 'squadLimitReached', entriesPerSquad: limits.entriesPerSquad };
       }
       const entryNumber = (own._max.entryNumber ?? 0) + 1;
