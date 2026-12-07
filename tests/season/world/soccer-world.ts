@@ -42,7 +42,8 @@ export class SoccerWorld {
   readonly matches: SoccerMatchRow[] = [];
   private nextMatchId = 950_001;
 
-  constructor(private readonly prefix: string, teamCount: number) {
+  /** `statsMatchParam` is how the league's player stats endpoint takes match ids: `match_ids` or `match_ids[]`. */
+  constructor(private readonly prefix: string, private readonly statsMatchParam: string, teamCount: number) {
     this.teams = Array.from({ length: teamCount }, (_, index) => ({
       id: 8001 + index,
       name: `Season Town ${String(index + 1)} FC`,
@@ -81,7 +82,7 @@ export class SoccerWorld {
       },
       // Player stats for the box-score sync: nobody plays in a row that picks no players.
       [`${this.prefix}/player_match_stats`]: (request) => {
-        onlyFilters(request, ['match_ids', 'match_ids[]', 'per_page', 'cursor']);
+        onlyFilters(request, [this.statsMatchParam, 'per_page', 'cursor']);
         return { body: { data: [], meta: { per_page: Number(request.query.get('per_page') ?? '25') } } };
       },
     };

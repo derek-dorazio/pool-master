@@ -4,10 +4,9 @@
  * matches played through the sync and the contests settled. See `season.season.ts` for what the
  * suite proves and `README.md` for how a run is built.
  */
-import { getContest, listContestResults } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { listContestResults } from '@poolmaster/shared/generated/hey-api';
 import { must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, enter, leagueWithMembers, openFindings, pickSlot, seasonSlots, syncAndRelease, syncScores, type Member } from './journey';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, leagueWithMembers, openFindings, pickSlot, seasonSlots, syncAndRelease, syncScores, type Member } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { SoccerWorld } from './world/soccer-world';
@@ -22,17 +21,19 @@ afterAll(async () => {
   await run?.stop();
 });
 
-async function coveredSlots(client: Client, contestId: string) {
-  return (await must(getContest({ client, path: { contestId } }), 'Read the contest')).contest.coveredSlots;
-}
-
-function unexpected(findings: Awaited<ReturnType<typeof openFindings>>) {
-  return findings.filter((finding) => !EXPECTED_WARNINGS.includes(`${finding.kind} ${finding.severity}`))
-    .map((finding) => ({ kind: finding.kind, severity: finding.severity, syncKind: finding.syncKind, value: finding.providerValue, event: finding.sportEvent?.id }));
+/**
+ * The run's open findings, as kind and severity: the one expected warning only on this league's own
+ * events, any other finding as it is.
+ */
+async function findingsOf(admin: SeasonRun['admin'], eventIds: ReadonlySet<string>) {
+  return (await openFindings(admin)).map((finding) => {
+    const kind = `${finding.kind} ${finding.severity}`;
+    return EXPECTED_WARNINGS.includes(kind) && eventIds.has(finding.sportEvent?.id ?? '') ? kind : { kind, syncKind: finding.syncKind, value: finding.providerValue, event: finding.sportEvent?.id };
+  });
 }
 
 test('a synced soccer season\'s matchweek pick\'em and survivor are set up, picked, played and settled through the API', async () => {
-  const world = new SoccerWorld('/epl/v2', 4);
+  const world = new SoccerWorld('/epl/v2', 'match_ids', 4);
   run = await SeasonRun.start(['epl'], () => world.routes());
   const year = await championshipYearOfItsOwn(run.admin);
   const league = await addSyncedSeason(run, 'epl', 'epl', year);
@@ -46,7 +47,11 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up, pick
   });
 
   const events = await syncAndRelease(run, league, runAutoReleaseSweep);
-  expect(unexpected(await openFindings(run.admin))).toEqual([]);
+  const eventIds = new Set(events.map((event) => event.id));
+  // The warning is raised on this league's events, and nothing else is.
+  const raised = await findingsOf(run.admin, eventIds);
+  expect(raised.length).toBeGreaterThan(0);
+  expect(raised.filter((each) => each !== EXPECTED_WARNINGS[0])).toEqual([]);
   const released = events.filter((event) => event.status !== 'DRAFT');
   const slots = await seasonSlots(run.admin, league);
   const eventOfSlot = (key: string) => {
@@ -82,7 +87,7 @@ test('a synced soccer season\'s matchweek pick\'em and survivor are set up, pick
   expect(run.vendor.unscripted).toEqual([]);
   expect(run.vendor.violations).toEqual([]);
   expect(run.vendor.failures).toEqual([]);
-  expect(unexpected(await openFindings(run.admin))).toEqual([]);
+  expect((await findingsOf(run.admin, eventIds)).filter((each) => each !== EXPECTED_WARNINGS[0])).toEqual([]);
   const results = (await must(listContestResults({ client: alex.client, path: { id: leagueId }, query: { year } }), 'List the year\'s results')).contests;
   const winners = (contestId: string) => results.find((each) => each.contestId === contestId)?.winners.map((winner) => members.find((member: Member) => member.squadId === winner.squadId)?.key);
   expect(winners(pickEm.id)).toEqual(['alex']);
