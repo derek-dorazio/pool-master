@@ -6,6 +6,8 @@
  */
 
 import type {
+  ContestConfigurationWrite,
+  ContestTiebreaker,
   ProviderCode,
   BackgroundJobRequest,
   Contest,
@@ -719,6 +721,11 @@ export type ContestCreate = Pick<
   seasonSlotIds: readonly string[];
   /** A squares contest's Game (#2050), one of a covered slot's. */
   squaresGameId?: string;
+  /**
+   * Its configuration, with its own scoring and rules rows and its template's tiebreaker copied
+   * (#2018), written with the contest in one transaction: a contest never exists without one.
+   */
+  configuration: Omit<ContestConfigurationWrite, 'contestId'> & { tiebreaker: ContestTiebreaker | null };
 };
 
 /**
@@ -757,7 +764,12 @@ export interface DeletedDraftContest {
  * A new entry; it is born a DRAFT in each covered slot it has a row for (`entrySlotIdsOf`, #2016).
  * A roster contest's tiebreaker, when given, is kept on its one row.
  */
-export interface ContestEntryCreate extends Pick<ContestEntry, 'contestId' | 'squadId' | 'entryNumber' | 'name'> {
+export interface ContestEntryCreate extends Pick<ContestEntry, 'contestId' | 'squadId'> {
+  /**
+   * The entry's name from its number, which the adapter gives it under the contest's lock: past
+   * the highest the team holds in the contest, so two entries pressed at once never share one.
+   */
+  nameOf: (entryNumber: number) => string;
   /** The covered slots to give the entry a row for: `entrySlotIdsOf` its contest. */
   contestSeasonSlotIds: readonly string[];
   tiebreakerValue?: number | null;
@@ -785,7 +797,9 @@ export type ContestEntryCreateResult =
   | { status: 'created'; entry: ContestEntry }
   | { status: 'contestDrawn' }
   /** The contest already holds its most entries (#947), drafts included: the cap that applied. */
-  | { status: 'contestFull'; entriesPerContest: number };
+  | { status: 'contestFull'; entriesPerContest: number }
+  /** The team already holds the most entries the contest allows a team, drafts included. */
+  | { status: 'squadLimitReached'; entriesPerSquad: number };
 
 /** What an entry write is checked against besides the draw: the contest's entry cap (#947, #980). */
 export interface ContestEntryCreateLimits {
@@ -795,6 +809,8 @@ export interface ContestEntryCreateLimits {
    * under the contest's lock and asks this, so an expansion landing meanwhile is never missed.
    */
   entriesPerContest: (expandedTo: number | null) => number | null;
+  /** The most entries one team may hold in the contest (its configuration's), or null for no limit; counted under the contest's lock. */
+  entriesPerSquad: number | null;
 }
 /** A contest's entries counted (#1197). */
 export interface ContestEntryTotals {

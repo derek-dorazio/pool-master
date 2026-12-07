@@ -14,7 +14,6 @@ import {
   listSportLeagues,
   openContest,
   updateContestEntry,
-  updateContest,
   selectContestPick,
 } from '@poolmaster/shared/generated/hey-api';
 import {
@@ -568,20 +567,6 @@ describe('SDK Functional: Contests and Entries', () => {
     expect(detailResponse.data?.contest.status).toBe('DRAFT');
     expect(detailResponse.data?.contest.leagueId).toBe(league.id);
     expect(detailResponse.data?.contest.contestType).toBe('BUDGET_PICK');
-
-    const updateResponse = await updateContest({
-      client: commissioner.client,
-      path: {
-        contestId,
-      },
-      body: {
-        name: 'Functional Contest Updated',
-      },
-    });
-
-    expect(updateResponse.data).toBeDefined();
-    expect(updateResponse.data?.contest.id).toBe(contestId);
-    expect(updateResponse.data?.contest.name).toBe('Functional Contest Updated');
 
     const deleteResponse = await deleteContest({
       client: commissioner.client,

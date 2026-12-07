@@ -1016,6 +1016,8 @@ export class SelectionService {
       if (tier) pickIndexByEntryTier.set(tierKey, tierPickIndex);
 
       return {
+        // A draw's pick carries its place in the deal; a member's has none, and the picks come
+        // in the order they were made (#2630).
         pickNumber: pick.pickSequence ?? index + 1,
         round: input.engine.historyRound({ tierNumber: tier?.tierNumber, entryPickIndex }),
         pickInRound: pick.lineupSlot ?? tierPickIndex,

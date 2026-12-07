@@ -37,7 +37,8 @@ import { EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { contestStartedEmailsJob, createContestEmailJobs, createContestNotices, createEntryReminders } from '../../../packages/core-api/src/modules/notifications';
 import { recheckAllRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { fakeLogger } from '../../support/fake-logger';
-import { contestTemplateId, coverageOfEvents, createContestRow, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
+import { contestTemplateId, coverageOfEvents, createContestRow, fixtureTemplateId, writeFixtureConfiguration, standingSlotOfEventRow, entrySlotOfEventInFixture } from '../../support/contest-rows';
+import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { participantLeagueId } from '../../support/participant-league';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
@@ -174,9 +175,13 @@ async function entrySlotOf(contestId: string, sportEventId: string): Promise<str
 
 /** An entry made through the port, so it carries a DRAFT status row on each of its contest's entry slots, as production's do. */
 async function createEntry(contestId: string, squadId: string, entryNumber: number, name: string) {
-  const result = await repos().entries.create({ contestId, squadId, entryNumber, name, contestSeasonSlotIds: await entrySlotIdsOfContest(contestId) }, { entriesPerContest: () => null });
+  const result = await repos().entries.create({ contestId, squadId, nameOf: () => name, contestSeasonSlotIds: await entrySlotIdsOfContest(contestId) }, { entriesPerContest: () => null, entriesPerSquad: null });
   if (result.status !== 'created') throw new Error(`seed: entry ${name} refused (${result.status})`);
-  return result.entry;
+  // The port numbers the entry past the team's highest. Ordering tests seed entries out of
+  // number order, so the fixture sets the number it names afterwards.
+  if (result.entry.entryNumber === entryNumber) return result.entry;
+  await getPrisma().contestEntry.update({ where: { id: result.entry.id }, data: { entryNumber } });
+  return { ...result.entry, entryNumber };
 }
 
 /** Submits one event of an entry on the event's entry slot, as a submit writes it: SUBMITTED, stamped `at`. */
@@ -773,9 +778,18 @@ async function createSecondTourEvent(fixtureTourId: string, suffix: string) {
 /** A new draft contest covering `sportEventId`, as Create contest asks the port for one. */
 async function draftOn(leagueId: string, sportEventId: string, name: string): Promise<ContestCreate> {
   const coverage = await coverageOfEvents(getPrisma(), [sportEventId]);
+  const { sportLeagueId } = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } });
   return {
     leagueId, ...coverage, name,
     status: ContestStatus.DRAFT, contestType: ContestType.TIERED,
+    // Written with the contest, all or none (#2626).
+    configuration: {
+      templateId: await fixtureTemplateId(getPrisma(), { sportLeagueId, contestType: ContestType.TIERED }),
+      rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 3 },
+      maxEntriesPerSquad: null,
+      scoring: TEST_SCORING,
+      tiebreaker: null,
+    },
   };
 }
 
@@ -920,7 +934,7 @@ describe('ContestConfigurationRepository scoring (#2018)', () => {
     const { contest, templateId } = await draftContest('Typed scoring');
     const repository = new PrismaContestConfigurationRepository(getAppPrisma());
 
-    const created = await repository.create({
+    const created = await writeFixtureConfiguration(getAppPrisma(), {
       contestId: contest.id,
       templateId,
       rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 3 },
@@ -937,7 +951,7 @@ describe('ContestConfigurationRepository scoring (#2018)', () => {
   it('replaces the settings rows when a configuration\'s scoring changes, leaving none of the old definition\'s behind', async () => {
     const { contest, templateId } = await draftContest('Replaced scoring');
     const repository = new PrismaContestConfigurationRepository(getAppPrisma());
-    const created = await repository.create({
+    const created = await writeFixtureConfiguration(getAppPrisma(), {
       contestId: contest.id,
       templateId,
       rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 3 },
@@ -959,7 +973,7 @@ describe('ContestConfigurationRepository scoring (#2018)', () => {
 
   it('refuses a settings row of another definition than its configuration\'s, so a row cannot score a configuration it does not describe', async () => {
     const { contest, templateId } = await draftContest('Mismatched settings');
-    const created = await new PrismaContestConfigurationRepository(getAppPrisma()).create({
+    const created = await writeFixtureConfiguration(getAppPrisma(), {
       contestId: contest.id,
       templateId,
       rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 3 },
@@ -1159,12 +1173,41 @@ describe('ContestEntryRepository', () => {
     await createEntry(contest.id, squads[0].id, 1, 'Only Draft');
 
     const result = await repos().entries.create(
-      { contestId: contest.id, squadId: squads[1].id, entryNumber: 1, name: 'One Too Many', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id) },
-      { entriesPerContest: () => 1 },
+      { contestId: contest.id, squadId: squads[1].id, nameOf: () => 'One Too Many', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id) },
+      { entriesPerContest: () => 1, entriesPerSquad: null },
     );
 
     expect(result).toEqual({ status: 'contestFull', entriesPerContest: 1 });
     expect(await getPrisma().contestEntry.count({ where: { contestId: contest.id } })).toBe(1);
+  });
+
+  it('lets only one of a team\'s two entries pressed at once in when the contest allows one a team, the other refused squadLimitReached, never a server error', async () => {
+    const { league, squads, event } = await createLeagueAndEvent();
+    const contest = await createContest(league.id, event.id, 'Double Press', ContestStatus.OPEN);
+
+    const contestSeasonSlotIds = await entrySlotIdsOfContest(contest.id);
+    const results = await Promise.all([1, 2].map(() => repos().entries.create(
+      { contestId: contest.id, squadId: squads[0].id, nameOf: (entryNumber) => `Press ${String(entryNumber)}`, contestSeasonSlotIds },
+      { entriesPerContest: () => null, entriesPerSquad: 1 },
+    )));
+
+    expect(results.map((result) => result.status).sort()).toEqual(['created', 'squadLimitReached']);
+    await expect(getPrisma().contestEntry.findMany({ where: { contestId: contest.id }, select: { entryNumber: true, name: true } })).resolves.toEqual([{ entryNumber: 1, name: 'Press 1' }]);
+  });
+
+  it('numbers a team\'s next entry past the highest it holds, so a number freed by a deleted entry is not taken again', async () => {
+    const { league, squads, event } = await createLeagueAndEvent();
+    const contest = await createContest(league.id, event.id, 'Numbering', ContestStatus.OPEN);
+    const contestSeasonSlotIds = await entrySlotIdsOfContest(contest.id);
+    const make = () => repos().entries.create({ contestId: contest.id, squadId: squads[0].id, nameOf: (entryNumber) => `Entry ${String(entryNumber)}`, contestSeasonSlotIds }, { entriesPerContest: () => null, entriesPerSquad: null });
+    const first = await make();
+    await make();
+    if (first.status !== 'created') throw new Error('seed: first entry refused');
+    await getPrisma().contestEntry.delete({ where: { id: first.entry.id } });
+
+    const third = await make();
+
+    expect(third.status === 'created' && [third.entry.entryNumber, third.entry.name]).toEqual([3, 'Entry 3']);
   });
 
   it('lets only one of two entries racing for a contest\'s last place in, the other refused contestFull (#947)', async () => {
@@ -1173,8 +1216,8 @@ describe('ContestEntryRepository', () => {
 
     const contestSeasonSlotIds = await entrySlotIdsOfContest(contest.id);
     const results = await Promise.all(squads.map((squad, index) => repos().entries.create(
-      { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: `Racer ${index + 1}`, contestSeasonSlotIds },
-      { entriesPerContest: () => 1 },
+      { contestId: contest.id, squadId: squad.id, nameOf: () => `Racer ${index + 1}`, contestSeasonSlotIds },
+      { entriesPerContest: () => 1, entriesPerSquad: null },
     )));
 
     expect(results.map((result) => result.status).sort()).toEqual(['contestFull', 'created']);
@@ -1194,12 +1237,12 @@ describe('ContestEntryRepository', () => {
     };
 
     const second = await repos().entries.create(
-      { contestId: contest.id, squadId: squads[1].id, entryNumber: 1, name: 'Second In', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id) },
-      { entriesPerContest: cap },
+      { contestId: contest.id, squadId: squads[1].id, nameOf: () => 'Second In', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id) },
+      { entriesPerContest: cap, entriesPerSquad: null },
     );
     const third = await repos().entries.create(
-      { contestId: contest.id, squadId: squads[0].id, entryNumber: 2, name: 'One Too Many', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id) },
-      { entriesPerContest: cap },
+      { contestId: contest.id, squadId: squads[0].id, nameOf: () => 'One Too Many', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id) },
+      { entriesPerContest: cap, entriesPerSquad: null },
     );
 
     expect([second.status, third]).toEqual(['created', { status: 'contestFull', entriesPerContest: 2 }]);
@@ -1212,8 +1255,8 @@ describe('ContestEntryRepository', () => {
     const seen: Array<number | null> = [];
 
     await repos().entries.create(
-      { contestId: contest.id, squadId: squads[0].id, entryNumber: 1, name: 'Plain', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id) },
-      { entriesPerContest: (expandedTo) => { seen.push(expandedTo); return null; } },
+      { contestId: contest.id, squadId: squads[0].id, nameOf: () => 'Plain', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id) },
+      { entriesPerContest: (expandedTo) => { seen.push(expandedTo); return null; }, entriesPerSquad: null },
     );
 
     expect(seen).toEqual([null]);
@@ -1348,8 +1391,8 @@ describe('ContestEntryRepository', () => {
     const { league, squads, event } = await createLeagueAndEvent();
     const contest = await createContest(league.id, event.id, 'Entry Update');
     const created = await repos().entries.create({
-      contestId: contest.id, squadId: squads[0].id, entryNumber: 1, name: 'Original', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id), tiebreakerValue: 270,
-    }, { entriesPerContest: () => null });
+      contestId: contest.id, squadId: squads[0].id, nameOf: () => 'Original', contestSeasonSlotIds: await entrySlotIdsOfContest(contest.id), tiebreakerValue: 270,
+    }, { entriesPerContest: () => null, entriesPerSquad: null });
     const entry = created.status === 'created' ? created.entry : null;
     const stored = expectDefined(entry);
     await submitEntryEvent(stored.id, event.id, new Date());

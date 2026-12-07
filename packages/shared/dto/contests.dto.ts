@@ -50,12 +50,6 @@ export const CreateContestRequestSchema = z.object({
 ).describe('Request payload for creating a contest.');
 export type CreateContestRequest = z.infer<typeof CreateContestRequestSchema>;
 
-export const UpdateContestRequestSchema = z.object({
-  name: z.string().min(1).max(100).optional(),
-  endsAt: z.iso.datetime().optional(),
-}).describe('Patch payload for updating editable contest metadata.');
-export type UpdateContestRequest = z.infer<typeof UpdateContestRequestSchema>;
-
 export const UpdateContestEntryRequestSchema = z.object({
   name: z.string().trim().min(1).max(100).optional().describe('Unique entry name shown anywhere the team entry is listed.'),
   tiebreakerValue: z.number().int().nullable().optional().describe('Optional tiebreaker prediction saved on the contest entry. Refused with 400 CONTEST_FORMAT_MISMATCH on a prediction contest, whose tiebreaker is saved with its game picks (#721).'),
@@ -374,7 +368,6 @@ export type ContestEntryDeletionResponse = z.infer<typeof ContestEntryDeletionRe
 // Each name becomes `components.schemas.<name>` and an importable generated type.
 // The frontend imports these; it must not re-derive a shape from a response map.
 registerSchema('CreateContestRequest', CreateContestRequestSchema);
-registerSchema('UpdateContestRequest', UpdateContestRequestSchema);
 registerSchema('UpdateContestEntryRequest', UpdateContestEntryRequestSchema);
 registerSchema('ContestSportEventDto', ContestSportEventDtoSchema);
 registerSchema('SetContestCoverageRequest', SetContestCoverageRequestSchema);

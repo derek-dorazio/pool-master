@@ -16,7 +16,6 @@ import {
   type LeaguePlanUsageResponse,
 } from '@poolmaster/shared/dto';
 import type { z } from 'zod';
-import { z as zod } from 'zod';
 import {
   toContestFinishedYearsResponse,
   toContestListResponse,
@@ -45,11 +44,6 @@ import {
   ContestOperationError,
 } from './service';
 
-const UpdateContestBodySchema = zod.object({
-  name: zod.string().min(1).max(100).optional(),
-  endsAt: zod.iso.datetime().optional(),
-});
-
 /** The signed-in reader of a contest read. Both reads sit behind a membership gate, so there is one. */
 function readContestViewer(request: FastifyRequest): ContestViewer {
   return {
@@ -74,7 +68,6 @@ export function createContestHandlers(contestService: ContestService) {
     createMyEntry,
     deleteMyEntry,
     updateEntry,
-    updateContest,
     deleteContest,
   };
 
@@ -457,44 +450,6 @@ export function createContestHandlers(contestService: ContestService) {
         return sendError(reply, err.code === 'CONTEST_TIEBREAKER_OUT_OF_RANGE' ? 422 : 400, err.code, err.message);
       }
       logger.error({ contestId: request.params.contestId, entryId: request.params.entryId, userId, err }, 'contest update entry route failed');
-      throw err;
-    }
-  }
-
-  async function updateContest(
-    request: FastifyRequest<{
-      Params: { contestId: string };
-      Body: z.infer<typeof UpdateContestBodySchema>;
-    }>,
-    reply: FastifyReply,
-  ): Promise<void> {
-    const logger = createRequestContextLogger(request);
-    logger.debug({ contestId: request.params.contestId }, 'contest update route start');
-    try {
-      const body = UpdateContestBodySchema.parse(request.body);
-      const contest = await contestService.updateContest(
-        request.params.contestId,
-        {
-          name: body.name,
-          endsAt: body.endsAt ? new Date(body.endsAt) : undefined,
-        },
-      );
-      logger.info({ contestId: request.params.contestId }, 'contest update route completed');
-      const [eventsById, entryCaps] = await Promise.all([
-        contestService.findEventsForContests([contest]),
-        contestService.findEntryCaps([contest]),
-      ]);
-      return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId: contestService.findCurrentSlotIds([contest], eventsById).get(contest.id) ?? null, startsAt: (await contestService.findContestStarts([contest], eventsById)).get(contest.id) ?? null }));
-    } catch (err) {
-      if (err instanceof ContestNotFoundError) {
-        logger.warn({ contestId: request.params.contestId }, 'contest update route missing contest');
-        return sendError(reply, 404, 'CONTEST_NOT_FOUND', err.message);
-      }
-      if (err instanceof ContestOperationError) {
-        logger.warn({ contestId: request.params.contestId, code: err.code }, 'contest update route rejected');
-        return sendError(reply, 400, err.code, err.message);
-      }
-      logger.error({ contestId: request.params.contestId, err }, 'contest update route failed');
       throw err;
     }
   }

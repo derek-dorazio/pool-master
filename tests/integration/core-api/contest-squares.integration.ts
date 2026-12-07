@@ -310,8 +310,8 @@ describe('PrismaSquaresRepository recording the draw', () => {
     const entry = await prisma.contestEntry.findUniqueOrThrow({ where: { id: fixture.entryIds[0] } });
 
     expect(await new PrismaContestEntryRepository(getAppPrisma()).create({
-      contestId: fixture.contestId, squadId: entry.squadId, entryNumber: 2, name: 'Late Entry', contestSeasonSlotIds: await entrySlotIdsOfRow(prisma, fixture.contestId),
-    }, { entriesPerContest: () => null })).toEqual({ status: 'contestDrawn' });
+      contestId: fixture.contestId, squadId: entry.squadId, nameOf: () => 'Late Entry', contestSeasonSlotIds: await entrySlotIdsOfRow(prisma, fixture.contestId),
+    }, { entriesPerContest: () => null, entriesPerSquad: null })).toEqual({ status: 'contestDrawn' });
   });
 });
 

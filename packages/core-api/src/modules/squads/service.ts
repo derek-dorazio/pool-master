@@ -128,20 +128,24 @@ export class SquadService {
         user.lastName,
       );
     }
-    const squad = await this.squadRepo.create({
-      leagueId,
-      createdBy: userId,
-      name,
-      iconKey: input.iconKey ?? TeamIconKey.CAPTAIN_SMILE_FIELD,
-      isActive: true,
-    });
-
-    await this.squadMembershipRepo.create({
-      squadId: squad.id,
-      leagueId,
-      userId,
-      status: SquadMembershipStatus.ACTIVE,
-      joinedAt: new Date(),
+    // One transaction (#2628): a failed owner write, such as a double submit's second insert,
+    // leaves no team behind with no owner holding its name.
+    const squad = await this.membershipTransaction.run(async (repos) => {
+      const created = await repos.squads.create({
+        leagueId,
+        createdBy: userId,
+        name,
+        iconKey: input.iconKey ?? TeamIconKey.CAPTAIN_SMILE_FIELD,
+        isActive: true,
+      });
+      await repos.squadMemberships.create({
+        squadId: created.id,
+        leagueId,
+        userId,
+        status: SquadMembershipStatus.ACTIVE,
+        joinedAt: new Date(),
+      });
+      return created;
     });
 
     const squadDto = await this.getSquadDetails(leagueId, squad.id);

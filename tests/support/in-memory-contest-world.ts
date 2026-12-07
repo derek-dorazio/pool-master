@@ -554,8 +554,13 @@ export class InMemoryContestWorld {
       findDrawReceiptsPending: async () => [],
       clearDrawReceiptsPending: async () => undefined,
       recordDrawReceiptsFailed: async () => undefined,
-      create: async ({ seasonSlotIds, ...input }, limits) => this.yearFull(input.leagueId, input.championshipYear, limits)
-        ?? { status: 'created', contest: this.addContest(input.leagueId, { ...input, coveredSeasonSlotIds: [...seasonSlotIds] }) },
+      create: async ({ seasonSlotIds, configuration, ...input }, limits) => {
+        const full = this.yearFull(input.leagueId, input.championshipYear, limits);
+        if (full) return full;
+        const contest = this.addContest(input.leagueId, { ...input, coveredSeasonSlotIds: [...seasonSlotIds] });
+        this.addConfiguration(contest.id, configuration);
+        return { status: 'created', contest };
+      },
       update: async (id, updates) => {
         const existing = this.contests.get(id);
         if (!existing) throw new Error(`Record to update not found: contest ${id}`);
@@ -615,7 +620,6 @@ export class InMemoryContestWorld {
         [...this.configurations.values()].find((row) => row.contestId === contestId) ?? null,
       findByContests: async (contestIds) =>
         [...this.configurations.values()].filter((row) => contestIds.includes(row.contestId)),
-      create: async (input, tiebreaker) => this.addConfiguration(input.contestId, { ...input, tiebreaker }),
       update: async (id, updates) => {
         const existing = this.configurations.get(id);
         if (!existing) throw new Error(`Record to update not found: configuration ${id}`);
@@ -717,18 +721,18 @@ export class InMemoryContestWorld {
           && [...this.entries.values()].filter((entry) => entry.contestId === input.contestId).length >= entriesPerContest) {
           return { status: 'contestFull', entriesPerContest };
         }
-        // @@unique([contestId, squadId, entryNumber]) on contest_entries.
-        const clash = [...this.entries.values()].some((entry) =>
-          entry.contestId === input.contestId
-          && entry.squadId === input.squadId
-          && entry.entryNumber === input.entryNumber);
-        if (clash) {
-          throw new UniqueConstraintViolation('contest_entries(contest_id, squad_id, entry_number)');
+        // The team's own entries, as the adapter reads them under the contest's lock.
+        const own = [...this.entries.values()].filter((entry) => entry.contestId === input.contestId && entry.squadId === input.squadId);
+        if (limits.entriesPerSquad !== null && own.length >= limits.entriesPerSquad) {
+          return { status: 'squadLimitReached', entriesPerSquad: limits.entriesPerSquad };
         }
+        const entryNumber = own.reduce((highest, entry) => Math.max(highest, entry.entryNumber), 0) + 1;
         const now = this.tick();
-        const { contestSeasonSlotIds, tiebreakerValue, ...fields } = input;
+        const { contestSeasonSlotIds, tiebreakerValue, nameOf, ...fields } = input;
         const entry: ContestEntry = {
           ...fields,
+          entryNumber,
+          name: nameOf(entryNumber),
           // The adapter gives a new entry a DRAFT row on each slot it is given, the tiebreaker on each.
           slots: contestSeasonSlotIds.map((contestSeasonSlotId) => ({
             contestSeasonSlotId,

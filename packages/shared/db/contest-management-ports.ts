@@ -5,7 +5,6 @@ import type {
   ContestConfigurationWrite,
   ContestEntryPick,
   ContestTemplateSlot,
-  ContestTiebreaker,
   ContestType,
   SportEventParticipantStatus,
 } from '../domain';
@@ -14,12 +13,13 @@ export interface ContestConfigurationRepository {
   findByContest(contestId: string): Promise<ContestConfiguration | null>;
   /** Several contests' configurations in one read; a contest with none is left out. */
   findByContests(contestIds: readonly string[]): Promise<ContestConfiguration[]>;
-  /** Writes a contest's configuration with its own scoring rows; `tiebreaker` is the template's, copied (#2018). */
-  create(configuration: ContestConfigurationWrite, tiebreaker: ContestTiebreaker | null): Promise<ContestConfiguration>;
-  /** A `scoring` replaces the contest's scoring settings in the same transaction (#2018). */
+  /**
+   * A `scoring` replaces the contest's scoring settings in the same transaction (#2018); a
+   * `contestName` renames the configuration's contest in it too (#2626), so Edit contest is one write.
+   */
   update(
     id: string,
-    updates: Partial<ContestConfigurationWrite>,
+    updates: Partial<ContestConfigurationWrite> & { contestName?: string },
   ): Promise<ContestConfiguration>;
 }
 

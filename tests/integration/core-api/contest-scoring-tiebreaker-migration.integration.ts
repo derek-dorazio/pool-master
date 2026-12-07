@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { ContestType, ScoringFamily, TiebreakerKind, tiebreakerKindIsRead } from '@poolmaster/shared/domain';
 import { PrismaContestConfigurationRepository } from '../../../packages/core-api/src/adapters';
 import { cleanupTestData, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
+import { contestOnEvents, contestTemplateId, writeFixtureConfiguration } from '../../support/contest-rows';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { testRules } from '../../support/rules-configuration';
@@ -76,7 +76,7 @@ describe('the contest tiebreaker migration', () => {
     const repository = new PrismaContestConfigurationRepository(getAppPrisma());
     const tiebreaker = { kind: TiebreakerKind.GAME_TOTAL_POINTS, min: 0, max: 999 };
 
-    const created = await repository.create({ contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rules: testRules(ContestType.PICK_EM), scoring: TEST_SCORING }, tiebreaker);
+    const created = await writeFixtureConfiguration(getAppPrisma(), { contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rules: testRules(ContestType.PICK_EM), scoring: TEST_SCORING }, tiebreaker);
 
     expect(created.tiebreaker).toEqual(tiebreaker);
     await expect(repository.findByContest(contest.id)).resolves.toMatchObject({ tiebreaker });
