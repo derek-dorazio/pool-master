@@ -2804,6 +2804,8 @@ export const enUS = {
       loadErrorNoAccessTitle: 'You do not have access to this league.',
       loadErrorNoAccessBody: 'Open one of your active leagues from the header selector or return to your welcome page to continue.',
       loadErrorTitle: "We couldn't load this league.",
+      loadErrorNotFoundTitle: "We can't find this league.",
+      loadErrorNotFoundBody: 'Check the link, or open one of your leagues from the header selector or your welcome page.',
       loadErrorBody: 'Use the league selector in the header to switch to one of your active leagues, or return to your welcome page.',
       menuHome: 'Home',
       menuChampionships: 'Championships',
@@ -3919,6 +3921,9 @@ export const enUS = {
       tierNoneSaved: 'No {{participant}} was saved from this tier.',
       // A contest page while it loads.
       pendingLoadFailed: "We couldn't load this contest.",
+      // A member's link to a contest still in Set up reads the same as one to no contest at all.
+      pendingNotFound: "This contest isn't open yet, or it doesn't exist.",
+      pendingBackToLeague: 'Back to the league',
       pendingLoading: 'Loading contest...',
       // An entry page while it loads.
       entryLoadFailed: "We couldn't load this contest entry.",

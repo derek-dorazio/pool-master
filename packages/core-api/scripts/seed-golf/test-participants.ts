@@ -44,7 +44,7 @@ import {
 } from '@poolmaster/shared/generated/hey-api';
 import { LoadAction, LoadMode, LoadSubject, type LoadRow } from './load-report';
 import type { SportDataFile } from './sport-data-file';
-import { chooseContestTemplate, choosePicks, testLeagueCode, testLeagueName } from './test-participants-data';
+import { chooseContestTemplate, choosePicks, openWaitsForField, testLeagueCode, testLeagueName } from './test-participants-data';
 
 export { refuseUnlessTestTarget } from './test-participants-data';
 
@@ -111,6 +111,9 @@ async function must<T>(call: Promise<SdkResult<T>>, what: string): Promise<T> {
 function playerName(player: TestPlayer): string {
   return `${player.firstName} ${player.lastName}`;
 }
+
+/** Why a test contest is left in Set up: its bracket's play-in games have not decided its field. */
+const WAITS_FOR_FIELD = 'left in Set up until the games before its first round decide every team';
 
 class ParticipantLoader {
   readonly rows: LoadRow[] = [];
@@ -215,8 +218,12 @@ class ParticipantLoader {
       if (contest && contest.status !== ContestStatus.DRAFT) {
         row(LoadSubject.CONTEST, LoadAction.SKIP, contestName);
       } else if (contest) {
+        if (this.apply && leagueId !== null && !await this.open(client, leagueId, contest.id, contestName)) {
+          row(LoadSubject.CONTEST, LoadAction.SKIP, contestName, WAITS_FOR_FIELD);
+          this.log(`${sportLeagueName}: ${contestName} ${WAITS_FOR_FIELD}.`);
+          continue;
+        }
         row(LoadSubject.CONTEST, LoadAction.UPDATE, contestName, 'opened');
-        if (this.apply && leagueId !== null) contestId = await this.open(client, leagueId, contest.id, contestName);
       } else {
         const template = await this.template(client, event);
         if (!template) {
@@ -225,8 +232,14 @@ class ParticipantLoader {
           row(LoadSubject.CONTEST, LoadAction.SKIP, contestName, 'no tiered or budget contest is offered on it');
           continue;
         }
+        if (this.apply && leagueId !== null) {
+          contestId = await this.create(client, leagueId, event, template, contestName);
+          if (!await this.open(client, leagueId, contestId, contestName)) {
+            row(LoadSubject.CONTEST, LoadAction.ADD, contestName, `created from the default template, ${WAITS_FOR_FIELD}`);
+            continue;
+          }
+        }
         row(LoadSubject.CONTEST, LoadAction.ADD, contestName, 'created from the default template and opened');
-        if (this.apply && leagueId !== null) contestId = await this.createAndOpen(client, leagueId, event, template, contestName);
       }
       await this.loadEntries(sportLeagueName, leagueId, contestId, event.id, contestName);
     }
@@ -255,20 +268,24 @@ class ParticipantLoader {
     return chooseContestTemplate(templates);
   }
 
-  /** Creates the contest from the template, then opens it; returns its id. */
-  private async createAndOpen(client: Client, leagueId: string, event: StoredEvent, template: Template, contestName: string): Promise<string> {
-    const contestId = (await must(createContest({
+  /** Creates the contest from the template; returns its id. */
+  private async create(client: Client, leagueId: string, event: StoredEvent, template: Template, contestName: string): Promise<string> {
+    return (await must(createContest({
       client,
       path: { id: leagueId },
       body: { name: contestName, sportEventIds: [event.id], contestType: template.contestType, templateId: template.id },
     }), `Create ${contestName}`)).contest.id;
-    return this.open(client, leagueId, contestId, contestName);
   }
 
-  /** Opens a draft contest; returns its id. */
-  private async open(client: Client, leagueId: string, contestId: string, contestName: string): Promise<string> {
-    await must(openContest({ client, path: { id: leagueId, contestId } }), `Open ${contestName}`);
-    return contestId;
+  /**
+   * Opens a draft contest; false, leaving it in Set up with no entries, when it waits for the games
+   * before its first round to decide its field (#2696). A later run opens it then.
+   */
+  private async open(client: Client, leagueId: string, contestId: string, contestName: string): Promise<boolean> {
+    const result = await openContest({ client, path: { id: leagueId, contestId } });
+    if (result.error !== undefined && openWaitsForField(result.error)) return false;
+    await must(Promise.resolve(result), `Open ${contestName}`);
+    return true;
   }
 
   /** One entry from each player's squad, submitted for the contest's event. */
