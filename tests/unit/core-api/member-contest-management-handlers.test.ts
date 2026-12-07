@@ -7,7 +7,7 @@ import { expect } from '@jest/globals';
 import type { UserRepository } from '@poolmaster/shared/db';
 import { type ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import { createContestManagementHandlers } from '../../../packages/core-api/src/modules/contest-management/handler';
-import type { LeaguePickerOrder } from '../../../packages/core-api/src/modules/contest-management/picker-order';
+import { LeaguePickerOrderReader, type LeaguePickerOrder } from '../../../packages/core-api/src/modules/contest-management/picker-order';
 import { Sport } from '@poolmaster/shared/domain';
 import type { MemberDirectoryService } from '../../../packages/core-api/src/modules/leagues/member-directory-service';
 import { createMemberHandlers } from '../../../packages/core-api/src/modules/leagues/member-handler';
@@ -17,8 +17,17 @@ import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { refusal } from '../../support/refusal';
 
 const boom = new Error('database down');
+/** The picker order a reader answers for a league with these favorites, sports in this display order. */
+function pickerOrderFor(favorites: { sportLeagueId: string; sport: Sport }[], displayOrder: Sport[]): Promise<LeaguePickerOrder> {
+  const at = new Date('2026-12-07T09:00:00Z');
+  return new LeaguePickerOrderReader({
+    favorites: { findByLeague: async () => favorites },
+    sports: { findAll: async () => displayOrder.map((sport, order) => ({ id: `sport-${sport}`, sport, urlSegment: sport.toLowerCase(), displayOrder: order, createdAt: at, updatedAt: at })) },
+  }).read('league-1');
+}
+
 /** A league with no favorites: sports in display order. */
-const noFavorites = { read: (_leagueId: string): Promise<LeaguePickerOrder> => Promise.resolve({ favoriteSportLeagueIds: new Set(), sports: [Sport.FOOTBALL, Sport.GOLF] }) };
+const noFavorites = { read: (_leagueId: string): Promise<LeaguePickerOrder> => pickerOrderFor([], [Sport.FOOTBALL, Sport.GOLF]) };
 
 describe('league member handlers', () => {
   const member = buildUser({ id: 'user-2' });
@@ -171,7 +180,7 @@ describe('contest management handlers', () => {
       ],
       events: [{ sportEventId: 'nfl-e', nextSlotName: null }, { sportEventId: 'pga-e', nextSlotName: null }],
     }));
-    const read = jest.fn((_leagueId: string): Promise<LeaguePickerOrder> => Promise.resolve({ favoriteSportLeagueIds: new Set(['pga']), sports: [Sport.GOLF, Sport.FOOTBALL] }));
+    const read = jest.fn((_leagueId: string): Promise<LeaguePickerOrder> => pickerOrderFor([{ sportLeagueId: 'pga', sport: Sport.GOLF }], [Sport.FOOTBALL, Sport.GOLF]));
     const handlers = createContestManagementHandlers({ listOfferings } as unknown as ContestManagementService, { read });
 
     const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: {} }));

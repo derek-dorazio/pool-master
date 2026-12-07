@@ -71,3 +71,28 @@ describe('LeaguePickerOrderReader (#2722)', () => {
     expect(order.sports).toEqual([Sport.GOLF, Sport.FOOTBALL, Sport.BASKETBALL, Sport.HOCKEY]);
   });
 });
+
+function pickerOrderFor(favorites: { sportLeagueId: string; sport: Sport }[]) {
+  return new LeaguePickerOrderReader({
+    favorites: { findByLeague: async () => favorites },
+    sports: { findAll: async () => DISPLAY_ORDER.map((sport, displayOrder) => ({ id: `sport-${sport}`, sport, urlSegment: sport.toLowerCase(), displayOrder, createdAt: NOW, updatedAt: NOW })) },
+  }).read('league-1');
+}
+
+describe('eventsInPickerOrder (#2722)', () => {
+  const offerings = [
+    { sportEventId: 'nfl-1', sportLeagueId: 'nfl' },
+    { sportEventId: 'pga-1', sportLeagueId: 'pga' },
+  ];
+  const events = [{ sportEventId: 'nfl-1' }, { sportEventId: 'pga-1' }, { sportEventId: 'unoffered' }];
+
+  it('lists the events of the favorite sport leagues first, each event by its offerings\' sport league', async () => {
+    expect((await pickerOrderFor([{ sportLeagueId: 'pga', sport: Sport.GOLF }])).eventsInPickerOrder({ offerings, events }).map((event) => event.sportEventId))
+      .toEqual(['pga-1', 'nfl-1', 'unoffered']);
+  });
+
+  it('keeps the listing\'s event order for a league with no favorites', async () => {
+    expect((await pickerOrderFor([])).eventsInPickerOrder({ offerings, events }).map((event) => event.sportEventId))
+      .toEqual(['nfl-1', 'pga-1', 'unoffered']);
+  });
+});
