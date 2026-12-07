@@ -2,7 +2,7 @@
  * Sync findings routes (#1999, league model 2), mounted at /api/v1/ingestion/sync-findings: the
  * root admin's Findings list, one finding, and the actions on one. Root admin only.
  */
-import type { FastifyInstance, FastifyReply } from 'fastify';
+import type { FastifyInstance } from 'fastify';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
 // Registers the named components these routes $ref.
@@ -10,12 +10,10 @@ import '@poolmaster/shared/dto/sync-findings.dto';
 import type { ChangeProviderSyncFindingStatusRequest, LinkProviderSyncFindingSlotRequest, MapProviderSyncFindingParticipantRequest } from '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { restrictToRootAdmin } from '../../../core/root-admin-guard';
-import { sendError } from '../../../core/error-handler';
 import { toProviderSyncFindingDto, toProviderSyncFindingSlotChoiceDto } from '../../../mappers/sync-findings.mapper';
 import { requireAuthUser } from '../../../plugins/auth-guard';
 import { schemaComponentsPlugin } from '../../../plugins/schema-components';
-import { ParticipantNotFoundError } from '../../participants/service';
-import { ProviderSyncFindingError, type ProviderSyncFindingService } from './provider-sync-finding-service';
+import { type ProviderSyncFindingService } from './provider-sync-finding-service';
 
 export interface SyncFindingsModuleOptions {
   syncFindings: ProviderSyncFindingService;
@@ -35,13 +33,6 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
   const envelope = schemaRef('ErrorEnvelope');
   const errors = (...statuses: number[]) =>
     Object.fromEntries([401, 403, 429, ...statuses].map((status) => [status, envelope]));
-
-  /** A finding error answers with its own status and code; anything else is the global handler's. */
-  function sendFindingError(reply: FastifyReply, err: unknown) {
-    if (err instanceof ProviderSyncFindingError) return sendError(reply, err.statusCode, err.code, err.message);
-    if (err instanceof ParticipantNotFoundError) return sendError(reply, err.statusCode, err.code, err.message);
-    throw err;
-  }
 
   fastify.get('/', {
     schema: {
@@ -67,11 +58,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
       response: { 200: schemaRef('ProviderSyncFindingResponse'), ...errors(404) },
     },
   }, async (request, reply) => {
-    try {
-      return reply.send({ finding: toProviderSyncFindingDto(await opts.syncFindings.get(request.params.findingId)) });
-    } catch (err) {
-      return sendFindingError(reply, err);
-    }
+    return reply.send({ finding: toProviderSyncFindingDto(await opts.syncFindings.get(request.params.findingId)) });
   });
 
   fastify.post<{ Params: { findingId: string }; Body: ChangeProviderSyncFindingStatusRequest }>('/:findingId/status', {
@@ -86,16 +73,12 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
       response: { 200: schemaRef('ProviderSyncFindingResponse'), ...errors(400, 404, 409, 422) },
     },
   }, async (request, reply) => {
-    try {
-      const finding = await opts.syncFindings.changeStatus(request.params.findingId, {
-        action: request.body.action,
-        waiveNote: request.body.waiveNote ?? null,
-        userId: requireAuthUser(request).userId,
-      });
-      return reply.send({ finding: toProviderSyncFindingDto(finding) });
-    } catch (err) {
-      return sendFindingError(reply, err);
-    }
+    const finding = await opts.syncFindings.changeStatus(request.params.findingId, {
+      action: request.body.action,
+      waiveNote: request.body.waiveNote ?? null,
+      userId: requireAuthUser(request).userId,
+    });
+    return reply.send({ finding: toProviderSyncFindingDto(finding) });
   });
 
   fastify.post<{ Params: { findingId: string }; Body: MapProviderSyncFindingParticipantRequest }>('/:findingId/participant-mapping', {
@@ -110,15 +93,11 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
       response: { 200: schemaRef('ProviderSyncFindingResponse'), ...errors(400, 404, 409, 422) },
     },
   }, async (request, reply) => {
-    try {
-      const finding = await opts.syncFindings.mapParticipant(request.params.findingId, {
-        participantId: request.body.participantId,
-        userId: requireAuthUser(request).userId,
-      });
-      return reply.send({ finding: toProviderSyncFindingDto(finding) });
-    } catch (err) {
-      return sendFindingError(reply, err);
-    }
+    const finding = await opts.syncFindings.mapParticipant(request.params.findingId, {
+      participantId: request.body.participantId,
+      userId: requireAuthUser(request).userId,
+    });
+    return reply.send({ finding: toProviderSyncFindingDto(finding) });
   });
 
   fastify.get<{ Params: { findingId: string } }>('/:findingId/slot-choices', {
@@ -132,12 +111,8 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
       response: { 200: schemaRef('ProviderSyncFindingSlotChoiceListResponse'), ...errors(404, 409) },
     },
   }, async (request, reply) => {
-    try {
-      const slots = await opts.syncFindings.slotLinkChoices(request.params.findingId);
-      return reply.send({ slots: slots.map(toProviderSyncFindingSlotChoiceDto) });
-    } catch (err) {
-      return sendFindingError(reply, err);
-    }
+    const slots = await opts.syncFindings.slotLinkChoices(request.params.findingId);
+    return reply.send({ slots: slots.map(toProviderSyncFindingSlotChoiceDto) });
   });
 
   fastify.post<{ Params: { findingId: string } }>('/:findingId/rerun-ratings', {
@@ -151,12 +126,8 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
       response: { 200: schemaRef('ProviderSyncFindingResponse'), ...errors(404, 409) },
     },
   }, async (request, reply) => {
-    try {
-      const finding = await opts.syncFindings.rerunRatings(request.params.findingId, { userId: requireAuthUser(request).userId });
-      return reply.send({ finding: toProviderSyncFindingDto(finding) });
-    } catch (err) {
-      return sendFindingError(reply, err);
-    }
+    const finding = await opts.syncFindings.rerunRatings(request.params.findingId, { userId: requireAuthUser(request).userId });
+    return reply.send({ finding: toProviderSyncFindingDto(finding) });
   });
 
   fastify.post<{ Params: { findingId: string }; Body: LinkProviderSyncFindingSlotRequest }>('/:findingId/slot-link', {
@@ -171,14 +142,10 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
       response: { 200: schemaRef('ProviderSyncFindingResponse'), ...errors(400, 404, 409) },
     },
   }, async (request, reply) => {
-    try {
-      const finding = await opts.syncFindings.linkSlot(request.params.findingId, {
-        slotDefinitionId: request.body.slotDefinitionId,
-        userId: requireAuthUser(request).userId,
-      });
-      return reply.send({ finding: toProviderSyncFindingDto(finding) });
-    } catch (err) {
-      return sendFindingError(reply, err);
-    }
+    const finding = await opts.syncFindings.linkSlot(request.params.findingId, {
+      slotDefinitionId: request.body.slotDefinitionId,
+      userId: requireAuthUser(request).userId,
+    });
+    return reply.send({ finding: toProviderSyncFindingDto(finding) });
   });
 }

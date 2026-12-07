@@ -8,7 +8,6 @@ import { expect } from '@jest/globals';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../../packages/core-api/src/core/sliding-window-rate-limiter';
 import {
-  PasswordResetError,
   PasswordResetService,
 } from '../../../packages/core-api/src/modules/auth/password-reset-service';
 import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
@@ -165,7 +164,7 @@ describe('PasswordResetService address limits', () => {
     const { service } = buildService({ now: () => new Date('2026-10-22T12:00:00.000Z') });
     for (let attempt = 0; attempt < 10; attempt += 1) service.assertConfirmAllowed('203.0.113.7');
 
-    expect(() => service.assertConfirmAllowed('203.0.113.7')).toThrow(PasswordResetError);
+    expect(() => service.assertConfirmAllowed('203.0.113.7')).toThrow(expect.objectContaining({ statusCode: 429 }));
   });
 });
 
@@ -364,7 +363,6 @@ describe('PASSWORD_RESET email', () => {
     expect(message.html).not.toContain('<b>Riley</b>');
   });
 });
-
 
 describe('PASSWORD_CHANGED email', () => {
   it('says when the password changed and links to reset it again', () => {

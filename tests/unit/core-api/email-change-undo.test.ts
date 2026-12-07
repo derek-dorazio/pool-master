@@ -91,14 +91,11 @@ describe('undo link rate limit', () => {
 
     await handlers.undoEmailChange(request() as never, reply());
     await handlers.undoEmailChange(request() as never, reply());
-    const third = reply();
-    await handlers.undoEmailChange(request() as never, third);
 
-    expect(undo).toHaveBeenCalledTimes(2);
-    expect(third.status).toHaveBeenCalledWith(429);
-    expect(third.send).toHaveBeenCalledWith({
-      error: { code: 'EMAIL_CHANGE_UNDO_RATE_LIMITED', message: 'Too many tries. Wait a minute and try again.' },
+    await expect(handlers.undoEmailChange(request() as never, reply())).rejects.toMatchObject({
+      statusCode: 429, code: 'EMAIL_CHANGE_UNDO_RATE_LIMITED', message: 'Too many tries. Wait a minute and try again.',
     });
+    expect(undo).toHaveBeenCalledTimes(2);
   });
 });
 

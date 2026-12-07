@@ -1,12 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { SquadOwnerInvitationService } from './owner-invitation-service';
-import {
-  SquadOwnerInvitationNotFoundError,
-  SquadOwnerInvitationOperationError,
-} from './owner-invitation-service';
 import type { AuthService } from '../auth/auth-service';
 import type { SignInRateLimit } from '../auth/sign-in-rate-limit';
-import { AuthError } from '../auth/auth-service';
 import { toAuthResponse } from '../../mappers/auth.mapper';
 import { createSessionCookieHeaders } from '../../core/session-cookies';
 import { sendError } from '../../core/error-handler';
@@ -37,12 +32,8 @@ export function createSquadOwnerInvitationHandlers(
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    try {
-      const invitations = await service.listInvitationsForViewer(request.params.id, requireSquadActor(request));
-      return reply.send({ invitations });
-    } catch (error) {
-      return handleOwnerInvitationError(reply, error);
-    }
+    const invitations = await service.listInvitationsForViewer(request.params.id, requireSquadActor(request));
+    return reply.send({ invitations });
   }
 
   async function inviteOwner(
@@ -52,17 +43,13 @@ export function createSquadOwnerInvitationHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    try {
-      const invitation = await service.inviteOwner({
-        leagueId: request.params.id,
-        squadId: request.params.squadId,
-        actor: requireSquadActor(request),
-        email: request.body.email,
-      });
-      return reply.code(201).send({ invitation });
-    } catch (error) {
-      return handleOwnerInvitationError(reply, error);
-    }
+    const invitation = await service.inviteOwner({
+      leagueId: request.params.id,
+      squadId: request.params.squadId,
+      actor: requireSquadActor(request),
+      email: request.body.email,
+    });
+    return reply.code(201).send({ invitation });
   }
 
   async function replaceOwner(
@@ -72,44 +59,32 @@ export function createSquadOwnerInvitationHandlers(
     }>,
     reply: FastifyReply,
   ): Promise<void> {
-    try {
-      const invitation = await service.replaceOwner({
-        leagueId: request.params.id,
-        squadId: request.params.squadId,
-        targetUserId: request.params.userId,
-        actor: requireSquadActor(request),
-        email: request.body.email,
-      });
-      return reply.code(201).send({ invitation });
-    } catch (error) {
-      return handleOwnerInvitationError(reply, error);
-    }
+    const invitation = await service.replaceOwner({
+      leagueId: request.params.id,
+      squadId: request.params.squadId,
+      targetUserId: request.params.userId,
+      actor: requireSquadActor(request),
+      email: request.body.email,
+    });
+    return reply.code(201).send({ invitation });
   }
 
   async function revokeOwnerInvitation(
     request: FastifyRequest<{ Params: { id: string; invitationId: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    try {
-      // The gate admitted the actor to the invitation's team; the service needs no more of them.
-      requireSquadActor(request);
-      const invitation = await service.revokeInvitation(request.params.id, request.params.invitationId);
-      return reply.send({ invitation });
-    } catch (error) {
-      return handleOwnerInvitationError(reply, error);
-    }
+    // The gate admitted the actor to the invitation's team; the service needs no more of them.
+    requireSquadActor(request);
+    const invitation = await service.revokeInvitation(request.params.id, request.params.invitationId);
+    return reply.send({ invitation });
   }
 
   async function getInvitationPreview(
     request: FastifyRequest<{ Params: { inviteCode: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    try {
-      const invitation = await service.getInvitationPreview(request.params.inviteCode);
-      return reply.send({ invitation });
-    } catch (error) {
-      return handleOwnerInvitationError(reply, error);
-    }
+    const invitation = await service.getInvitationPreview(request.params.inviteCode);
+    return reply.send({ invitation });
   }
 
   /**
@@ -158,56 +133,35 @@ export function createSquadOwnerInvitationHandlers(
     }
 
     const { inviteCode, username, password, firstName, lastName, timezone, locale } = request.body;
+    registration.signInRateLimit.assertSignUpAllowed(request.ip);
+    const { email } = await service.requireInvitationForRegistration(inviteCode);
+
+    const registered = await registration.authService.register(username, email, password, firstName, lastName, { timezone, locale });
     try {
-      registration.signInRateLimit.assertSignUpAllowed(request.ip);
-      const { email } = await service.requireInvitationForRegistration(inviteCode);
-
-      const registered = await registration.authService.register(username, email, password, firstName, lastName, { timezone, locale });
-      try {
-        await service.acceptInvitation(inviteCode, registered.user.id);
-      } catch (error) {
-        logger.error({
-          action: 'squadOwnerInvitationRoute.registerAndAccept.provisioningFailed',
-          data: { userId: registered.user.id, inviteCode },
-          err: error instanceof Error ? error : undefined,
-        }, 'Registered the invitee but could not join them to the league and squad');
-        throw error;
-      }
-
-      logger.info({
-        action: 'squadOwnerInvitationRoute.registerAndAccept.success',
-        data: { userId: registered.user.id },
-      }, 'Registered an invited co-owner and joined them to the league and squad');
-      reply.header('Set-Cookie', createSessionCookieHeaders(registered.tokens));
-      return reply.status(201).send(toAuthResponse(registered.user, registered.tokens));
+      await service.acceptInvitation(inviteCode, registered.user.id);
     } catch (error) {
-      if (error instanceof AuthError) {
-        return sendError(reply, error.statusCode, error.code, error.message);
-      }
-      return handleOwnerInvitationError(reply, error);
+      logger.error({
+        action: 'squadOwnerInvitationRoute.registerAndAccept.provisioningFailed',
+        data: { userId: registered.user.id, inviteCode },
+        err: error instanceof Error ? error : undefined,
+      }, 'Registered the invitee but could not join them to the league and squad');
+      throw error;
     }
+
+    logger.info({
+      action: 'squadOwnerInvitationRoute.registerAndAccept.success',
+      data: { userId: registered.user.id },
+    }, 'Registered an invited co-owner and joined them to the league and squad');
+    reply.header('Set-Cookie', createSessionCookieHeaders(registered.tokens));
+    return reply.status(201).send(toAuthResponse(registered.user, registered.tokens));
   }
 
   async function acceptInvitation(
     request: FastifyRequest<{ Body: { inviteCode: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    try {
-      const userId = requireAuthUser(request).userId;
-      const invitation = await service.acceptInvitation(request.body.inviteCode, userId);
-      return reply.code(201).send({ invitation });
-    } catch (error) {
-      return handleOwnerInvitationError(reply, error);
-    }
+    const userId = requireAuthUser(request).userId;
+    const invitation = await service.acceptInvitation(request.body.inviteCode, userId);
+    return reply.code(201).send({ invitation });
   }
-}
-
-function handleOwnerInvitationError(reply: FastifyReply, error: unknown) {
-  if (error instanceof SquadOwnerInvitationNotFoundError) {
-    return sendError(reply, 404, 'SQUAD_OWNER_INVITATION_NOT_FOUND', error.message);
-  }
-  if (error instanceof SquadOwnerInvitationOperationError) {
-    return sendError(reply, 400, error.code, error.message);
-  }
-  throw error;
 }
