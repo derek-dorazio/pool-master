@@ -8,7 +8,8 @@
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, SeasonSlotStatus, isSlotStatusSettled, type BackgroundJobOutcome, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, SeasonSlotStatus, isSlotStatusSettled, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
@@ -73,11 +74,15 @@ export const settleFinishedSlotContestsHandler: DomainEventHandler<typeof Domain
 
 /**
  * The SETTLE_CONTEST job's handler: settles one contest as its covered slots then stand. It
- * reports the slots it froze, and the contest itself when it completed.
+ * reports the slots it froze, and the contest itself when it completed; a contest still waiting on
+ * its Games' final box scores runs again later (#2670).
  */
 export function settleContestJobHandler(settlement: Pick<ContestSettlementService, 'settleContest'>) {
-  return async (payload: SettleContestJobPayload): Promise<BackgroundJobOutcome> => {
+  return async (payload: SettleContestJobPayload): Promise<BackgroundJobAnswer> => {
     const settled = await settlement.settleContest(payload.contestId, { settleAt: new Date(payload.settleAt) });
+    // A contest picking players waits on its Games' final box scores (#2670): the job looks again,
+    // and never gives up, since it must not settle on unseen stats; a root admin is told meanwhile.
+    if (settled.recheckAt !== null) return new RunAgainLater(settled.recheckAt, `contest ${payload.contestId} waits on final box scores`);
     return { changedCount: settled.slotsSettled + (settled.completed ? 1 : 0) };
   };
 }

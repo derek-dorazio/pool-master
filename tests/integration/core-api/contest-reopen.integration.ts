@@ -11,7 +11,7 @@ import { DomainEvents } from '../../../packages/core-api/src/modules/domain-even
 import { createContestNotices } from '../../../packages/core-api/src/modules/notifications/wiring';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { fakeLogger } from '../../support/fake-logger';
-import { cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { integrationSettlementWiring, cleanupTestData, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, HOUR, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents } from '../../support/contest-rows';
@@ -32,7 +32,7 @@ function lifecycle() {
   return createEventLifecycleService(prisma, {
     domainEvents,
     logger,
-    contestSettlement: createContestSettlementService(prisma, logger, { domainEvents }),
+    contestSettlement: createContestSettlementService(prisma, logger, { domainEvents, ...integrationSettlementWiring() }),
     jobs: jobs.queue,
     findings: integrationSyncFindings(prisma),
   });

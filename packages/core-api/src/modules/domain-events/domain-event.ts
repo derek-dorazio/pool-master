@@ -327,8 +327,12 @@ export interface SeasonSlotFoundUnplayed {
 export interface GamePlayerStatsChanged {
   type: typeof DomainEventType.GAME_PLAYER_STATS_CHANGED;
   sportLeagueId: string;
-  /** Each event with the Games of it whose rows changed. */
-  events: readonly { sportEventId: string; sportEventRoundMatchGameIds: readonly string[] }[];
+  /**
+   * Each event with the Games of it whose rows changed, and those of its Games read for the first
+   * time since they were final (#2670), changed or not: their players are scored and the Games
+   * marked as having their final box score.
+   */
+  events: readonly { sportEventId: string; sportEventRoundMatchGameIds: readonly string[]; finalBoxScoreGameIds: readonly string[] }[];
 }
 
 /** Games whose player scores were written (#2028). */
@@ -370,6 +374,11 @@ export interface PlayerRatingsWritten {
    * none. The slot right after it is due its player set from them (#2030).
    */
   asOfSeasonSlotId: string | null;
+  /**
+   * When the run rated them (#2688): a set is built only from ratings run after the slot's
+   * Games' final box scores were scored.
+   */
+  ratedAt: Date;
 }
 
 /** A Re-settle settled one contest again (18.B). */
