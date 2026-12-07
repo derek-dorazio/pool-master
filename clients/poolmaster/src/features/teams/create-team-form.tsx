@@ -3,16 +3,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { TeamIconKey } from '@poolmaster/shared/domain';
 import { useForm } from 'react-hook-form';
 import { createLeagueSquad } from '@/lib/api';
-import { useAuth } from '@/features/auth/auth-context';
 import { buildLeaguePath } from '@/features/leagues/league-routing';
 import { FormPage } from '@/features/shared/ui';
 import { throwApiError } from '@/lib/errors';
 import { formPageSave } from '@/lib/form-page-save';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
-import { buildDefaultTeamName } from './team-defaults';
 import { TeamFormFields } from './team-form-fields';
-import { teamFormSchema, type TeamFormValues } from './team-form-schema';
+import { createTeamFormSchema, type TeamFormValues } from './team-form-schema';
 
 /**
  * Create team: for a member who has no team yet in this league (a commissioner who just created
@@ -28,11 +26,11 @@ export function CreateTeamForm({
   leagueCode: string;
   leagueId: string;
 }) {
-  const auth = useAuth();
   const form = useForm<TeamFormValues>({
-    resolver: zodResolver(teamFormSchema),
+    resolver: zodResolver(createTeamFormSchema),
     defaultValues: {
-      name: buildDefaultTeamName(auth.user?.firstName, auth.user?.lastName),
+      // Blank: the API names the team after the member, made unique in the league.
+      name: '',
       iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD,
     },
   });
@@ -41,7 +39,7 @@ export function CreateTeamForm({
     mutationFn: async (values: TeamFormValues) => {
       const response = await createLeagueSquad({
         path: { id: leagueId },
-        body: { name: values.name, iconKey: values.iconKey },
+        body: { ...(values.name === '' ? {} : { name: values.name }), iconKey: values.iconKey },
       });
       if (!response.data?.squad) {
         throwApiError(response.error, 'Team creation response is missing data.');
@@ -68,6 +66,7 @@ export function CreateTeamForm({
         form={form}
         idPrefix="create-team"
         isViewerOwn
+        nameHelperText={displayString('page.teams.createTeamNameBlank')}
       />
     </FormPage>
   );

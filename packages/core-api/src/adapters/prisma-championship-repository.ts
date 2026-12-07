@@ -4,7 +4,7 @@
 
 import type { PrismaClient } from '@prisma/client';
 import type { ChampionshipRepository, FinalContest, FinalContestFilter, TrophyContest } from '@poolmaster/shared/db';
-import { compareCoveredSlots, contestCountsInCup, ContestStatus, type ContestSquadFinish, type SettledContestSquadFinish } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, contestCountsInCup, ContestStatus, type ContestSquadFinish, type SettledContestSquadFinish, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 import { eventNameIn, eventNamesOf } from './event-names';
 
@@ -118,7 +118,7 @@ export class PrismaChampionshipRepository implements ChampionshipRepository {
       by: ['championshipYear'],
       where: {
         leagueId,
-        status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] },
+        status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
       },
       _count: { _all: true },
       orderBy: { championshipYear: 'asc' },

@@ -19,7 +19,7 @@
  * change an entry, or the deal would no longer be the one every entry was given.
  */
 import type { Contest, ContestCoveredSlot, ContestRules, ContestSquaresGame, SportEventRoundMatch, SportEventRoundMatchGame, SportEventSlotDefinition } from '@poolmaster/shared/domain';
-import { ContestStatus, isMatchUnplayed, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSeasonSlotStatusStarted, isSportEventStatusFinished, isSportEventStatusStarted, hasPeriodScores } from '@poolmaster/shared/domain';
+import { ContestStatus, isMatchUnplayed, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSeasonSlotStatusStarted, isSportEventStatusFinished, isSportEventStatusStarted, hasPeriodScores, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 
 /**
  * The timing a check runs on: an event's, or a contest's window on it. A window has no start yet
@@ -235,7 +235,7 @@ export const PickWindow = {
 export type PickWindow = (typeof PickWindow)[keyof typeof PickWindow];
 
 /** Contest statuses whose events take picks: OPEN, and ACTIVE while a later event is still to start. */
-const PICKING_STATUSES: readonly ContestStatus[] = [ContestStatus.OPEN, ContestStatus.ACTIVE];
+const PICKING_STATUSES = ACTIVE_LEAGUE_CONTEST_STATUSES;
 
 /** Whether entries can be created, renamed or left: the contest is OPEN, undrawn, and none of its events has started. */
 export function areContestEntriesOpen(
