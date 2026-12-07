@@ -67,10 +67,12 @@ test('a synced season is set up, picked, scored, settled, corrected, re-settled 
   const firstKickoff = Date.now() + KICKOFF_LEAD_MS;
   const gamesBySlot = new Map<string, NflGameRow[]>();
   league.slots.forEach((slot, index) => {
+    const feedPlace = slot.place;
+    if (feedPlace === null) throw new Error(`The NFL's slot ${slot.key} has no feed place`);
     const at = (offset: number) => new Date(firstKickoff + index * 1000 + offset);
     const team = (shift: number) => world.teams[(index + shift) % world.teams.length];
-    const place = { postseason: slot.place.seasonType !== 'REGULAR_SEASON', week: slot.place.place ?? Number.NaN };
-    gamesBySlot.set(slot.key, slot.place.seasonType === 'REGULAR_SEASON'
+    const place = { postseason: feedPlace.seasonType !== 'REGULAR_SEASON', week: feedPlace.place ?? Number.NaN };
+    gamesBySlot.set(slot.key, feedPlace.seasonType === 'REGULAR_SEASON'
       ? [world.schedule(year, place, team(0), team(1), at(0)), world.schedule(year, place, team(2), team(3), at(500))]
       : [world.schedule(year, place, team(0), team(1), at(0))]);
   });
@@ -89,7 +91,7 @@ test('a synced season is set up, picked, scored, settled, corrected, re-settled 
     if (!event) throw new Error(`Slot ${key} has no released event (${JSON.stringify(events.map((each) => [each.name, each.status]))})`);
     return event.id;
   };
-  const weekKeys = league.slots.filter((slot) => slot.place.seasonType === 'REGULAR_SEASON').map((slot) => slot.key);
+  const weekKeys = league.slots.filter((slot) => slot.place?.seasonType === 'REGULAR_SEASON').map((slot) => slot.key);
   const pickEmWeek = weekKeys[2];
   const survivorWeeks = weekKeys.slice(-3);
 
