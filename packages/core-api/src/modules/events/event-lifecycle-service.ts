@@ -40,7 +40,7 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import { settleContestJob, type SettleSlotContestsJobPayload } from '../contests/settle-slot-job-requests';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
-import type { SettleGameContestsJobPayload } from '../contests/settle-game-job-requests';
+import { settleGameContestJob, type SettleGameContestJobPayload, type SettleGameContestsJobPayload } from '../contests/settle-game-job-requests';
 import type { JobsForWrite } from '../background-jobs';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import { DomainEventType, type DomainEvents } from '../domain-events';
@@ -49,15 +49,10 @@ import type { EventContestsJobPayload } from './event-contests-job-requests';
 export interface FinishedSportEventSettlement {
   /** The contests a finished slot settles (18.A): every one covering it still to complete, squares aside. */
   contestIdsToSettleOnSlot(seasonSlotId: string): Promise<string[]>;
-  /**
-   * Settles the squares contests on one Game once it has a result or is cancelled (#711, #2019);
-   * answers how many it completed.
-   */
-  settleFinishedGame(
-    sportEventId: string,
-    sportEventRoundMatchGameId: string,
-    input?: { completedAt?: Date },
-  ): Promise<number>;
+  /** The squares contests a decided Game settles (#711, #2019, #2691), by id; none once it is no longer decided. */
+  squaresContestIdsToSettleOnGame(sportEventRoundMatchGameId: string): Promise<string[]>;
+  /** Settles one squares contest on its decided Game (#2691); answers whether it completed. */
+  settleGameContest(input: { contestId: string; sportEventId: string; sportEventRoundMatchGameId: string; completedAt: Date }): Promise<boolean>;
 }
 
 /**
@@ -272,10 +267,20 @@ export class EventLifecycleService {
    * failure part way settles only the rest.
    */
   async settleFinishedGameContests(payload: SettleGameContestsJobPayload): Promise<BackgroundJobOutcome> {
-    const completed = await this.settlement.contestSettlement.settleFinishedGame(payload.sportEventId, payload.sportEventRoundMatchGameId, {
-      completedAt: new Date(payload.completedAt),
-    });
-    return { changedCount: completed };
+    const contestIds = await this.settlement.contestSettlement.squaresContestIdsToSettleOnGame(payload.sportEventRoundMatchGameId);
+    // poolmaster-allow-direct-job: a decided Game's job fans out one settle job per squares contest on it (#2691)
+    const queued = await this.settlement.jobs.enqueueAll(contestIds.map((contestId) => settleGameContestJob(this.settlement.jobs, { ...payload, contestId })));
+    this.logger?.info(
+      { action: 'events.settleGameContests.queued', data: { sportEventId: payload.sportEventId, sportEventRoundMatchGameId: payload.sportEventRoundMatchGameId, contests: contestIds.length, queued } },
+      'Queued a settle job for each squares contest on a decided Game',
+    );
+    return { changedCount: queued };
+  }
+
+  /** The SETTLE_GAME_CONTEST job (#2691): one squares contest settles on its decided Game. */
+  async settleGameContest(payload: SettleGameContestJobPayload): Promise<BackgroundJobOutcome> {
+    const completed = await this.settlement.contestSettlement.settleGameContest({ ...payload, completedAt: new Date(payload.completedAt) });
+    return { changedCount: completed ? 1 : 0 };
   }
 
   /**

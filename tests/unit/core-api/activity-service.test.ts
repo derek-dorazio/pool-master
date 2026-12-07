@@ -67,7 +67,7 @@ describe('ActivityService', () => {
     await service.list({ kind: BackgroundJobKind.SETTLEMENT, status: BackgroundJobStatus.FAILED, from, to });
 
     expect(findActivity).toHaveBeenCalledWith({
-      types: [BackgroundJobType.SETTLE_SLOT_CONTESTS, BackgroundJobType.SETTLE_CONTEST, BackgroundJobType.RESETTLE_SLOT_CONTESTS, BackgroundJobType.RESETTLE_CONTEST, BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS, BackgroundJobType.SETTLE_GAME_CONTESTS],
+      types: [BackgroundJobType.SETTLE_SLOT_CONTESTS, BackgroundJobType.SETTLE_CONTEST, BackgroundJobType.RESETTLE_SLOT_CONTESTS, BackgroundJobType.RESETTLE_CONTEST, BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS, BackgroundJobType.SETTLE_GAME_CONTESTS, BackgroundJobType.SETTLE_GAME_CONTEST],
       status: BackgroundJobStatus.FAILED,
       sportLeagueId: undefined,
       sportEventId: undefined,

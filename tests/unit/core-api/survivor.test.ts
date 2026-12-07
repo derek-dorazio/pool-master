@@ -186,7 +186,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   // status change queues the void job (#2016), run here as the job runner would.
   const postpone = async (game: SportEventRoundMatch) => {
     games.putMatches([{ ...expectDefined(games.matches.get(game.id)), status: MatchStatus.POSTPONED }]);
-    await predictions.voidUnplayedGamePicks(game.sportEventId);
+    await predictions.voidUnplayedGamePicks(game.sportEventId, { renewLease: async () => true });
   };
   /** Moves a week's event, and its slot with it, as the slot refresh does (18.A). */
   const setEventStatus = (sportEventId: string, status: SportEventStatus) => world.setEventStatus(sportEventId, status);
@@ -616,7 +616,7 @@ describe('PredictionService — a survivor week', () => {
     const { g5 } = context.gamesByNumber;
     await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Raiders')] });
 
-    expect(await context.predictions.voidUnplayedGamePicks(context.week3.id)).toEqual({ voidedCount: 0, reopenedCount: 0 });
+    expect(await context.predictions.voidUnplayedGamePicks(context.week3.id, { renewLease: async () => true })).toEqual({ voidedCount: 0, reopenedCount: 0 });
   });
 
   it('hides the teams an entry has used from another team\'s members, as they could show picks not yet revealed', async () => {
