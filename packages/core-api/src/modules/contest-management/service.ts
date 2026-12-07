@@ -930,13 +930,11 @@ export class ContestManagementService {
   }
 
   /**
-   * Refuses opening a contest past its cutoff on any of its events: the event's start, or a
-   * squares contest's game's kickoff.
-   */
-  /**
    * Why "Open to league" would be refused for this draft now, or null when it would open (#2015):
    * one rule for the Open action and for the manage page's readiness, so the page never offers an
-   * Open the server refuses. EVENT_STARTED: the contest's cutoff on one of its events has passed.
+   * Open the server refuses (#2672). EVENT_STARTED: the contest's cutoff on one of its events has
+   * passed (the event's start, or a squares contest's game's kickoff). EVENT_NOT_RELEASED and
+   * FIELD_NOT_LOADED: an event still waits on its release or its field, by `eventOpening`.
    * FIELD_NOT_DECIDED: a contest picking from the field starts at a slot with a team the games
    * feeding it have still to decide; its field is that slot's teams. Its covered slots are in play
    * order, so the first is where it starts.
