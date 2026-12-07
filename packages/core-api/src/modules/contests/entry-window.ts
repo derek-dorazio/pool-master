@@ -20,6 +20,7 @@
  */
 import type { Contest, ContestCoveredSlot, ContestRules, ContestSquaresGame, SportEventRoundMatch, SportEventRoundMatchGame, SportEventSlotDefinition } from '@poolmaster/shared/domain';
 import { ContestStatus, isMatchUnplayed, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSeasonSlotStatusStarted, isSportEventStatusFinished, isSportEventStatusStarted, hasPeriodScores, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 /**
  * The timing a check runs on: an event's, or a contest's window on it. A window has no start yet
@@ -237,13 +238,18 @@ export type PickWindow = (typeof PickWindow)[keyof typeof PickWindow];
 /** Contest statuses whose events take picks: OPEN, and ACTIVE while a later event is still to start. */
 const PICKING_STATUSES = ACTIVE_LEAGUE_CONTEST_STATUSES;
 
+/** Whether the contest's league is inactive, so it takes no entries or pick changes (#2692, `isLeagueReadOnly`). */
+function isContestLeagueReadOnly(contest: Pick<Contest, 'leagueIsActive'>): boolean {
+  return isLeagueReadOnly({ isActive: contest.leagueIsActive });
+}
+
 /** Whether entries can be created, renamed or left: the contest is OPEN, undrawn, and none of its events has started. */
 export function areContestEntriesOpen(
-  contest: Pick<Contest, 'status' | 'drawnAt'>,
+  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueIsActive'>,
   sportEvents: readonly EventTiming[],
   now: Date,
 ): boolean {
-  if (contest.status !== ContestStatus.OPEN || contest.drawnAt !== undefined) {
+  if (contest.status !== ContestStatus.OPEN || contest.drawnAt !== undefined || isContestLeagueReadOnly(contest)) {
     return false;
   }
   return !sportEvents.some((sportEvent) => hasSportEventStarted(sportEvent, now));
@@ -251,11 +257,11 @@ export function areContestEntriesOpen(
 
 /** Whether one event's picks can change, and its lineup be submitted: the contest takes picks, is undrawn, and the event has not started. */
 export function areEventPicksOpen(
-  contest: Pick<Contest, 'status' | 'drawnAt'>,
+  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueIsActive'>,
   sportEvent: EventTiming,
   now: Date,
 ): boolean {
-  if (!PICKING_STATUSES.includes(contest.status) || contest.drawnAt !== undefined) {
+  if (!PICKING_STATUSES.includes(contest.status) || contest.drawnAt !== undefined || isContestLeagueReadOnly(contest)) {
     return false;
   }
   return !hasSportEventStarted(sportEvent, now);
@@ -316,7 +322,7 @@ export function openingRoundNumber(games: readonly Pick<RoundMatchTiming, 'round
  */
 export function areMatchPicksOpen(
   pickWindow: PickWindow,
-  contest: Pick<Contest, 'status' | 'drawnAt'>,
+  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueIsActive'>,
   sportEvent: EventTiming,
   match: RoundMatchTiming,
   openingRound: number,
@@ -326,7 +332,7 @@ export function areMatchPicksOpen(
     case PickWindow.UNTIL_EVENT_START:
       return areEventPicksOpen(contest, sportEvent, now);
     case PickWindow.UNTIL_MATCH_START:
-      if (!PICKING_STATUSES.includes(contest.status) || contest.drawnAt !== undefined) {
+      if (!PICKING_STATUSES.includes(contest.status) || contest.drawnAt !== undefined || isContestLeagueReadOnly(contest)) {
         return false;
       }
       return !isSportEventStatusFinished(sportEvent.status) && !hasRoundMatchStarted(match, sportEvent, openingRound, now);
@@ -385,7 +391,7 @@ export type PickWindowScope = (typeof PickWindowScope)[keyof typeof PickWindowSc
  * `CONTEST` scope the caller passes the contest's first covered slot, whose window every slot shares.
  */
 export function slotPickWindow(
-  contest: Pick<Contest, 'status' | 'drawnAt'>,
+  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueIsActive'>,
   cutoff: ContestCutoff,
   slot: CoveredSlotTiming & { seasonSlotId: string; slotDefinitionId: string },
   sportEvent: (EventTiming & { id: string; slotDefinitions: readonly Pick<SportEventSlotDefinition, 'id' | 'matchFormat'>[] }) | undefined,

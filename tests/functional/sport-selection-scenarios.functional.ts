@@ -59,8 +59,9 @@ import { deleteRunParticipants } from './season-seats';
 // its own copy of the event, tagged with this run and the contest type, so the rows never share
 // a field or a contest. League presets are each checked on their own by the preset invariant in
 // contest-template-reference-data.integration; this suite proves one preset per sport and type
-// end to end. The prediction types run on the playoff seeds in prediction-scenarios (bracket and
-// survivor on every playoff league), squares in squares, and pick'em on the NFL weeks seed in prediction-scenarios too.
+// end to end. The prediction types run on the playoff seeds in prediction-bracket-scenarios and
+// prediction-survivor-scenarios (every playoff league), squares in squares, and pick'em on the NFL
+// weeks seed in prediction-week-scenarios.
 
 const RUN = `scenario-${Date.now()}`;
 const CONTEST_TYPES = [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW] as const;

@@ -116,13 +116,13 @@ export class LeaguePlanService {
     return updated;
   }
 
-  /** Moves every running gift's renewal date out to `months` from now, where it ends sooner. Root admin only. */
+  /** Moves every running gift's renewal date out to `months` from now, where it ends sooner: leagues still on the gift plan only (#2679). Root admin only. */
   async extendRunningRenewals(months: number, changedById: string): Promise<{ extendedCount: number; renewsAt: Date }> {
     const { leagues, logger } = this.deps;
     const now = this.now();
     const renewsAt = addMonths(now, months);
     logger?.debug({ action: 'leaguePlan.extendAll.enter', data: { months } }, 'Extending every running plan renewal');
-    const extendedCount = await leagues.extendRunningPlanRenewals({ renewsAt, now, changedById });
+    const extendedCount = await leagues.extendRunningPlanRenewals({ renewsAt, now, changedById, giftPlan: PREVIEW_PLAN });
     logger?.info({
       action: 'leaguePlan.extendAll.success',
       data: { extendedCount, renewsAt: renewsAt.toISOString(), changedById },

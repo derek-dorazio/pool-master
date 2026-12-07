@@ -116,7 +116,7 @@ export class ChampionshipYearSettleScheduler {
     const seasons = readSeasons ?? (await this.options.years.readSettleSeasons([year])).get(year) ?? [];
     const settlesAt = championshipYearSettlesAt(seasons);
     if (settlesAt === null || now.getTime() < settlesAt.getTime()) return YearCheckOutcome.NOT_DUE;
-    const unfinished = await this.options.years.findUnfinishedContests(year, now);
+    const unfinished = await this.options.years.findUnfinishedContests([year], now);
     const holding = new Set(unfinished.map((contest) => contest.sportLeagueId));
     // A sport league whose contests are all final no longer holds the year, whatever another's do.
     for (const sportLeagueId of new Set(seasons.map((season) => season.sportLeagueId))) {

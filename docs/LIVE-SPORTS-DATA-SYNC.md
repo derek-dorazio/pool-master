@@ -767,9 +767,9 @@ event types with a 200, and hands the rest to `ProviderNotificationService.recei
 one `SYNC_EVENT_SCORES` per in-progress event the notification is about, 60 seconds out, deduped
 on `SYNC_EVENT_SCORES:SYNC:<sportEventId>` so a burst coalesces (the tick's job for the event waits
 under the same key). A game notification is
-routed by its game id alone (#2007): the one Game whose provider mapping
-(`sport_event_round_match_game_provider_mappings`) holds that id, and the in-progress event that
-Game is in. There is no prefix match and no fan-out to a league's other events. An id no Game is
+routed by its game id within the provider league the event type names (#2007, #2678): the one
+Game whose provider mapping (`sport_event_round_match_game_provider_mappings`) holds that id under
+a league mapping of that provider league, and the in-progress event that Game is in. There is no prefix match and no fan-out to a league's other events. An id no Game is
 mapped to queues nothing and raises a `GAME_UNKNOWN` finding (WARNING) on each league synced from
 the provider league its event type names (`nfl.game.ended`); the sync maps Games as it loads the
 event's slate, so the next sync usually closes it. The notification time goes on the Game
@@ -906,7 +906,11 @@ The family is the event's sport league's (`scoringFamilyForEvent`).
 
 **Games** (#2007). Every match has its Games: a single game has Game 1, and a best-of series is
 one match whose Games are numbered in the order they start. A provider's game id lives on the
-Game's provider mapping, never on the match.
+Game's provider mapping, never on the match. The mapping is kept under its league's mapping of the
+provider (`sport_league_provider_mapping_id`), and an id is unique only within that mapping
+(#2678): two leagues of one provider may each hold the same game id, and a scores sync reads only
+the ids of its own event's league. A provider switch within one provider copies each Game's id to
+the new mapping.
 
 **Sides** (#2046). A match has two numbered sides. The sync that creates a match puts the
 provider's away team on side 1 and its home team on side 2, and a side keeps its team from then

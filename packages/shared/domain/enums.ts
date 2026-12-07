@@ -3002,6 +3002,8 @@ export const BackgroundJobType = {
   REFRESH_SLOT_TIEBREAKERS: 'REFRESH_SLOT_TIEBREAKERS',
   /** Looks again at the entry reminders of one event's open and live contests, after a write that may have opened a slot's pick window (18.C). */
   RECHECK_EVENT_REMINDERS: 'RECHECK_EVENT_REMINDERS',
+  /** Dates each Season slot of one event from its placed Games' kickoffs, after a write to its games (#2689). */
+  REFRESH_SEASON_SLOT_DATES: 'REFRESH_SEASON_SLOT_DATES',
   /** Syncs one sport league's roster for its current Season from its provider: queued by the sync tick (#2025). */
   SYNC_LEAGUE_ROSTER: 'SYNC_LEAGUE_ROSTER',
   /** Recomputes the Season slot status of each slot of one event from its Matches after one of them moved (#2013). */

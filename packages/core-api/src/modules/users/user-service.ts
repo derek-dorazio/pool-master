@@ -84,7 +84,7 @@ export class UserService {
     private readonly users: UserRepository,
     private readonly prisma: PrismaClient,
     private readonly passwordChanged: PasswordChangedNotifier,
-    private readonly emailChanged: Pick<EmailChangeUndoService, 'tellOldAddress'>,
+    private readonly emailChanged: Pick<EmailChangeUndoService, 'changeEmail'>,
     private readonly resetLinks: Pick<PasswordResetService, 'sendResetLink'>,
     private readonly logger?: FastifyBaseLogger,
   ) {}
@@ -115,24 +115,20 @@ export class UserService {
     const email = updates.email.trim().toLowerCase();
     await this.assertIdentifierAvailable(email, user.id, 'ACCOUNT_EMAIL_TAKEN');
 
-    const updated = await this.users.update(user.id, {
-      email,
-      firstName: updates.firstName.trim(),
-      lastName: updates.lastName.trim(),
-    });
+    const profile = { email, firstName: updates.firstName.trim(), lastName: updates.lastName.trim() };
+    // A new address is written with its undo link and the notice to the old one, or not at all (#2680).
+    const updated = email === user.email
+      ? await this.users.update(user.id, profile)
+      : await this.emailChanged.changeEmail({
+        user,
+        updates: profile,
+        changedBy: actor.userId === user.id ? EmailChangedBy.ACCOUNT_OWNER : EmailChangedBy.ROOT_ADMIN,
+        changedAt: new Date(),
+      });
     this.logger?.info({
       action: 'userService.updateProfile.success',
       data: { userId: updated.id, actorUserId: actor.userId },
     }, 'Updated user profile');
-    if (updated.email !== user.email) {
-      // After the write, so a send failure can never undo the change.
-      await this.emailChanged.tellOldAddress({
-        user: updated,
-        oldEmail: user.email,
-        changedBy: actor.userId === user.id ? EmailChangedBy.ACCOUNT_OWNER : EmailChangedBy.ROOT_ADMIN,
-        changedAt: new Date(),
-      });
-    }
     return updated;
   }
 

@@ -192,7 +192,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
         status: true,
         scheduledDate: true,
         eventSlot: { select: { sportEvent: { select: { sportLeagueId: true } } } },
-        providerMappings: { select: { externalId: true, provider: { select: { code: true } } }, orderBy: { providerId: 'asc' } },
+        providerMappings: { select: { externalId: true, sportLeagueProviderMapping: { select: { providerLeague: { select: { provider: { select: { code: true } } } } } } }, orderBy: { sportLeagueProviderMappingId: 'asc' } },
       },
       orderBy: [{ sportEventId: 'asc' }, { id: 'asc' }],
     });
@@ -201,7 +201,7 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       sportLeagueId: game.eventSlot.sportEvent.sportLeagueId,
       status: game.status,
       scheduledDate: game.scheduledDate,
-      providerGameIds: game.providerMappings.map((mapping) => ({ providerCode: mapping.provider.code, externalId: mapping.externalId })),
+      providerGameIds: game.providerMappings.map((mapping) => ({ providerCode: mapping.sportLeagueProviderMapping.providerLeague.provider.code, externalId: mapping.externalId })),
     }));
   }
 }

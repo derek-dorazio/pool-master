@@ -55,6 +55,9 @@ export function buildSportLeaguePath(sportUrlSegment: string, sportLeagueId: str
 /** The platform's tier and pricing profiles (#1849), the Sports page's second tab. */
 export const PROFILES_PATH = `${SPORTS_PATH}/profiles`;
 
+/** The global championship years (#2666), the Sports page's third tab. */
+export const CHAMPIONSHIP_YEARS_PATH = `${SPORTS_PATH}/championship-years`;
+
 /** Every system email and the email settings (#1872). */
 export const NOTIFICATIONS_PATH = '/manage/notifications';
 
@@ -151,6 +154,7 @@ const STATIC_BREADCRUMB_LABELS: Record<string, string> = {
   edit: 'Edit details',
   schedule: 'Schedule',
   profiles: 'Profiles',
+  'championship-years': 'Championship years',
 };
 
 /** A sport's two lists, labelled in the sport's own words: "Tournaments", "Golfers". */

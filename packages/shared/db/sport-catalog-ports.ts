@@ -1147,6 +1147,12 @@ export interface SportLeagueSeasonRepository {
    */
   recordSyncedSlots(input: SyncedSlotsRecord): Promise<void>;
   /**
+   * Each synced Season slot one event plays, with its dates and status and its placed Games'
+   * kickoffs (`gameKickoffOf`), a Game moved to another left out (#2689). A test slot is left out:
+   * its dates are a root admin's. One read.
+   */
+  findEventSlotKickoffs(sportEventId: string): Promise<EventSlotKickoffs[]>;
+  /**
    * What a root admin confirms a Season slot's games from (#2349), in a fixed number of reads: the
    * slot, whether its league's selected provider mapping places it by confirmation, the provider's id
    * for its Season, the games confirmed on the Season's slots and the Season's teams' feed ids. Null
@@ -1250,13 +1256,22 @@ export interface SeasonSlotGameChoices {
   teamNames: ReadonlyMap<string, string>;
 }
 
+/** A synced Season slot of one event with its placed Games' kickoffs, for `findEventSlotKickoffs`. */
+export interface EventSlotKickoffs {
+  seasonSlotId: string;
+  startsAt: Date | null;
+  endsAt: Date | null;
+  status: SeasonSlotStatus;
+  kickoffs: readonly (Date | null)[];
+}
+
 /** The slots synced events now play, and slot dates from their games, for `recordSyncedSlots`. */
 export interface SyncedSlotsRecord {
   eventSlots: ReadonlyArray<{ sportEventId: string; sportLeagueSeasonId: string; seasonSlotId: string }>;
   slotDates: ReadonlyArray<{ seasonSlotId: string; startsAt: Date; endsAt: Date }>;
   /** Season slots whose TENTATIVE window the feed has now placed a game in: they become CONFIRMED (#2012). */
   confirmedWindows: readonly string[];
-  /** The jobs the write carries (#2015): a slot moved later reopens its live contests. */
+  /** The jobs the write carries (#2015, #2689): a slot's new dates recheck reminders and tiebreakers, and a later start reopens live contests. */
   jobs?: readonly BackgroundJobRequest[];
 }
 

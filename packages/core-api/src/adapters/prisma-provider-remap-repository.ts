@@ -109,15 +109,15 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
           match: { sportEvent: { sportLeagueId } },
           movedToGameId: null,
           AND: [
-            { providerMappings: { some: { providerId: from.providerRowId } } },
-            { providerMappings: { none: { providerId: to.providerRowId } } },
+            { providerMappings: { some: { sportLeagueProviderMappingId: from.id } } },
+            { providerMappings: { none: { sportLeagueProviderMappingId: to.id } } },
           ],
         },
         select: {
           id: true,
           sportEventId: true,
           scheduledDate: true,
-          providerMappings: { where: { providerId: from.providerRowId }, select: { externalId: true } },
+          providerMappings: { where: { sportLeagueProviderMappingId: from.id }, select: { externalId: true } },
           match: {
             select: {
               sportEvent: { select: { sportLeagueSeasonId: true, providerMappings: { where: { providerId: to.providerRowId }, select: { externalId: true } } } },
@@ -233,8 +233,8 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
     ]);
     const sameProvider = from.providerRowId === to.providerRowId;
     const games = sameProvider || confirmed.length === 0 ? [] : await this.prisma.sportEventRoundMatchGameProviderMapping.findMany({
-      where: { providerId: from.providerRowId, externalId: { in: confirmed.map((row) => row.externalId) }, game: { match: { sportEvent: { sportLeagueId } } } },
-      select: { externalId: true, game: { select: { providerMappings: { where: { providerId: to.providerRowId }, select: { externalId: true } } } } },
+      where: { sportLeagueProviderMappingId: from.id, externalId: { in: confirmed.map((row) => row.externalId) } },
+      select: { externalId: true, game: { select: { providerMappings: { where: { sportLeagueProviderMappingId: to.id }, select: { externalId: true } } } } },
     });
     const idThere = new Map(games.map((row) => [row.externalId, row.game.providerMappings[0]?.externalId ?? null]));
     const alreadyThere = new Set(confirmedAtTarget.map((row) => row.externalId));
@@ -257,7 +257,7 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
   async writeGameMappings(to: RemapProviderMapping, write: RemapGameMappingWrite): Promise<void> {
     await this.prisma.$transaction([
       this.prisma.sportEventRoundMatchGameProviderMapping.createMany({
-        data: write.games.map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, providerId: to.providerRowId, externalId: game.externalId })),
+        data: write.games.map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, sportLeagueId: to.sportLeagueId, sportLeagueProviderMappingId: to.id, externalId: game.externalId })),
         skipDuplicates: true,
       }),
       this.prisma.sportEventProviderMapping.createMany({

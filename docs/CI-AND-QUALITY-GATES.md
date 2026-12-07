@@ -963,13 +963,13 @@ the migrate job loudly, and the reset above is the answer.
 
 ## Test suites
 
-Six distinct test suites cover the codebase. Each has its own runner,
+Seven distinct test suites cover the codebase. Each has its own runner,
 configuration, scope, and CI mapping. The suites are layered: unit
 tests cover service logic in isolation, integration tests exercise
 real database interactions, functional API tests verify the full
 backend stack through the generated SDK, webapp unit tests cover React
 components and hooks, browser E2E tests verify the deployed
-release, and the mock contest feed provider has its own suite.
+release, the mock contest feed provider has its own suite, and the full-season suite plays a whole season through the API nightly.
 
 ### 1. Backend unit (`tests/unit/**/*.test.ts`)
 
@@ -1084,6 +1084,15 @@ release, and the mock contest feed provider has its own suite.
 - **Local command:** `npm test --workspace @poolmaster/mock-contest-feed-provider`
 - **CI job:** `service-mock-provider-build`, after the package's lint, typecheck and build (#392).
 - **Coverage policy:** none collected.
+
+### 7. Full season (`tests/season/**/*.season.ts`)
+
+- **Runner:** Jest with `ts-jest`. **Config:** [`tests/season/jest.config.js`](../tests/season/jest.config.js).
+- **Environment:** its own fresh database (`SEASON_DATABASE_URL`, default `poolmaster_season_test`; it refuses any but a local `*_test` one), the real app in a child process, a fake provider vendor over TLS that checks every request and reply against the vendored vendor documents, and an SMTP sink. How it works is [`tests/season/README.md`](../tests/season/README.md).
+- **Scope:** a whole season per contest type, through the API: league, email invites, contests from setups, picks, results through the sync, settlement, a correction's re-settle and the championship year's close. Wiring only; the cases stay in unit suites (`rules/testing-rules.md` §2).
+- **Local command:** `npm run test:season` (builds `@poolmaster/shared` first). Takes several minutes of real time: kickoffs and pick locks run on the clock.
+- **CI:** not a PR gate. The **Full-season suite** workflow (`.github/workflows/season.yml`) runs nightly at 07:30 UTC (about 2:30 AM Eastern) and by hand (`workflow_dispatch`); the daily CI check reads its result.
+- **Coverage:** none.
 
 ### Shards split by recorded duration (#2441)
 

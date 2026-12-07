@@ -253,6 +253,17 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     expectFunctionalError(await getSelectionState({ client: commissioner, path: { contestId: eventless } }), { status: 409, code: 'CONTEST_EVENT_REQUIRED' });
   });
 
+  it('answers 404 CONTEST_ENTRY_NOT_FOUND for another contest\'s entry, read or picked for, and saves no pick on either', async () => {
+    const contestId = await openedContest(commissioner, leagueId, tieredOn(races.first, 'Entry here'));
+    const otherId = await openedContest(commissioner, leagueId, tieredOn(races.first, 'Entry there'));
+    const other = expectDefined((await enterContest({ client: carol.client, path: { contestId: otherId } })).data).entry;
+    const rows = await driverRowsOf(races.first);
+
+    expectFunctionalError(await getContestEntry({ client: carol.client, path: { contestId, entryId: other.id } }), { status: 404, code: 'CONTEST_ENTRY_NOT_FOUND' });
+    expectFunctionalError(await selectContestPick({ client: carol.client, path: { contestId, entryId: other.id, sportEventParticipantId: expectDefined(rows[0]) } }), { status: 404, code: 'CONTEST_ENTRY_NOT_FOUND' });
+    expect(await getFunctionalPrisma().contestEntryPick.count({ where: { entryId: other.id } })).toBe(0);
+  });
+
   it('refuses a draw on a contest that is not a random draw, on a draft, and on an open draw nobody has entered', async () => {
     const tiered = await openedContest(commissioner, leagueId, tieredOn(races.first, 'Not a draw'));
     expectFunctionalError(await runContestDraw({ client: commissioner, path: { contestId: tiered } }), { status: 409, code: 'CONTEST_NOT_RANDOM_DRAW' });

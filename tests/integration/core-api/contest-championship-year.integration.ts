@@ -2,15 +2,16 @@
  * A contest's championship year (#2021) in real Postgres: the year close and the championship
  * calendar's reads, and the key that holds a contest's year to its Season's. No mocks.
  */
-import { expect } from '@jest/globals';
+import { beforeEach, expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
+import type { ChampionshipYearAdminListResponse } from '@poolmaster/shared/dto';
 import { PrismaChampionshipYearRepository, PrismaLeagueChampionshipYearRepository } from '../../../packages/core-api/src/adapters';
 import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/modules/championship/year-settle-service';
 import { ChampionshipYearCloseService } from '../../../packages/core-api/src/modules/championship/year-close-service';
 import { createChampionshipService } from '../../../packages/core-api/src/modules/championship/wiring';
 import { SeasonCompetitionRefreshOf } from '../../../packages/core-api/src/modules/events/season-competition-status-job-requests';
-import { cleanupTestData, createTestUser, ensureSeasonCupDefinition, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSeasonCompetitionStatuses, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, createTestUser, ensureSeasonCupDefinition, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, integrationSeasonCompetitionStatuses, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { fixtureSeasonId } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { sportPlay } from '../../support/sport-play';
@@ -222,6 +223,11 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
   const SUPER_BOWL_ENDS = new Date('2088-02-09T03:30:00.000Z');
   const AFTER_SETTLE = new Date('2088-02-12T00:00:00.000Z');
 
+  // The years are global rows no test cleanup removes, so a run settled earlier must not leave this one's years settled.
+  beforeEach(async () => {
+    await getPrisma().championshipYear.updateMany({ where: { id: { in: [YEAR - 1, YEAR, YEAR + 1] } }, data: { status: 'OPEN', settledAt: null } });
+  });
+
   const check = (now: Date) => {
     const jobs = integrationBackgroundJobs(getAppPrisma());
     return new ChampionshipYearSettleScheduler({
@@ -280,6 +286,19 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
 
     await expect(check(AFTER_SETTLE).checkYear(YEAR)).resolves.toBe('WAITING_ON_CONTESTS');
     expect(await waitingFindings()).toEqual([{ status: 'OPEN' }]);
+    // The root admin's Championship years page names the live contest holding the year, never the draft that can never open.
+    const rootAdmin = await createTestUser({ displayName: `Year Reader ${randomUUID().slice(0, 8)}`, isRootAdmin: true });
+    const listed = (await getApp().inject({ method: 'GET', url: '/api/v1/championship-years/', headers: rootAdmin.headers })).json<ChampionshipYearAdminListResponse>();
+    const league = await getPrisma().league.findUniqueOrThrow({ where: { id: year.league.id }, select: { name: true } });
+    expect(listed.championshipYears.find((row) => row.year === YEAR)).toEqual({
+      year: YEAR,
+      status: 'OPEN',
+      settlesAt: expect.any(String),
+      settledAt: null,
+      waitingOn: [{ contestId: live.id, name: live.name, status: 'ACTIVE', leagueId: year.league.id, leagueName: league.name }],
+    });
+    const member = await createTestUser({ displayName: `Year Non Admin ${randomUUID().slice(0, 8)}` });
+    expect((await getApp().inject({ method: 'GET', url: '/api/v1/championship-years/', headers: member.headers })).statusCode).toBe(403);
 
     await getPrisma().contest.update({ where: { id: live.id }, data: { status: 'COMPLETED' } });
     await expect(check(AFTER_SETTLE).checkYear(YEAR)).resolves.toBe('CLOSING_LEAGUES');

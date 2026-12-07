@@ -1,0 +1,219 @@
+/**
+ * The season suite's harness (test code): a fresh database, the season server child, the fake
+ * BALLDONTLIE it reads over https, the mail the app sends, and SDK clients. Everything a journey
+ * does goes through the generated SDK; the only other ways in are the sweeps `sweeps.ts` runs while
+ * the server is stopped, and `moveSeasonToNow`.
+ */
+import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { createClient, createConfig, type Client } from '@poolmaster/shared/generated/hey-api/client';
+import { listActivity, loginUser } from '@poolmaster/shared/generated/hey-api';
+import { PrismaClient } from '@prisma/client';
+import { startSmtpSinkServer, type CapturedMail, type SmtpSinkServer } from '../support/smtp-sink';
+
+const ROOT = path.resolve(__dirname, '..', '..');
+const CORE_API = path.join(ROOT, 'packages', 'core-api');
+
+/** The suite's own database: emptied and migrated at the start of every run. */
+export const SEASON_DATABASE_URL = process.env['SEASON_DATABASE_URL'] ?? 'postgresql://postgres:postgres@localhost:5432/poolmaster_season_test';
+
+/** The root admin the run creates, as the QA rebuild creates one (`bootstrap-users.mjs`). */
+export const ROOT_ADMIN = { email: 'season-admin@season.test', username: 'season-admin', password: 'season-admin-password', firstName: 'Season', lastName: 'Admin', isRootAdmin: true };
+
+/** The key the fake vendor takes; the adapter sends it as BALLDONTLIE_API_KEY. */
+export const FAKE_VENDOR_API_KEY = 'season-suite-key';
+
+const SERVER_START_BUDGET_MS = 120_000;
+
+function run(command: string, args: string[], env: NodeJS.ProcessEnv, input?: string): void {
+  const result = spawnSync(command, args, { cwd: CORE_API, env: { ...process.env, ...env }, input, encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`${command} ${args.join(' ')} failed (${String(result.status)}):\n${result.stdout}\n${result.stderr}`);
+}
+
+/**
+ * Empties the suite's database and applies every migration, exactly what a new environment gets:
+ * the baseline schema and its reference data. Then creates the root admin.
+ */
+export function freshDatabase(): void {
+  const url = new URL(SEASON_DATABASE_URL);
+  const name = url.pathname.replace(/^\//, '');
+  if (!name.endsWith('_test') || !['localhost', '127.0.0.1'].includes(url.hostname)) {
+    throw new Error(`The season suite only empties a local *_test database, not ${name} on ${url.hostname}`);
+  }
+  const server = new URL(SEASON_DATABASE_URL);
+  server.pathname = '/postgres';
+  // A database that is already there is emptied below.
+  spawnSync('npx', ['prisma', 'db', 'execute', '--stdin', '--url', server.href], { cwd: CORE_API, input: `CREATE DATABASE ${name};`, encoding: 'utf8' });
+  run('npx', ['prisma', 'db', 'execute', '--stdin', '--schema', 'prisma/schema.prisma'], { DATABASE_URL: SEASON_DATABASE_URL }, 'DROP SCHEMA IF EXISTS public CASCADE; CREATE SCHEMA public;');
+  run('npx', ['prisma', 'migrate', 'deploy', '--schema', 'prisma/schema.prisma'], { DATABASE_URL: SEASON_DATABASE_URL });
+  run('node', ['scripts/bootstrap-users.mjs'], { DATABASE_URL: SEASON_DATABASE_URL, FIXTURE_JSON: JSON.stringify([ROOT_ADMIN]) });
+}
+
+/** A self-signed certificate for 127.0.0.1, which the fake vendor serves and the server child trusts. */
+export interface TestCertificate { key: string; cert: string; certPath: string }
+
+export function makeCertificate(): TestCertificate {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'season-tls-'));
+  const keyPath = path.join(dir, 'key.pem');
+  const certPath = path.join(dir, 'cert.pem');
+  const result = spawnSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days', '2', '-subj', '/CN=localhost',
+    '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1', '-keyout', keyPath, '-out', certPath], { encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(`openssl failed: ${result.stderr}`);
+  return { key: fs.readFileSync(keyPath, 'utf8'), cert: fs.readFileSync(certPath, 'utf8'), certPath };
+}
+
+export interface SeasonServer {
+  baseUrl: string;
+  stop(): Promise<void>;
+}
+
+/**
+ * Starts the season server child. Without `apiKey` the BALLDONTLIE adapter is not built, so
+ * nothing calls a vendor: the first boot, before the Provider row points at the fake.
+ */
+export async function startSeasonServer(options: { apiKey?: string; certPath: string; smtpPort: number; port?: number }): Promise<SeasonServer> {
+  const stateFile = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'season-server-')), 'state.json');
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    DATABASE_URL: SEASON_DATABASE_URL,
+    SEASON_SERVER_STATE_FILE: stateFile,
+    NODE_EXTRA_CA_CERTS: options.certPath,
+    JWT_SECRET: 'season-suite-jwt-secret',
+    POOLMASTER_ENVIRONMENT: 'test',
+    POOLMASTER_DISABLE_AUTO_START: 'true',
+    // Jobs a sweep queues from the test process wake no runner: the poll finds them.
+    BACKGROUND_JOB_POLL_MS: '500',
+    OPENAPI_EXPORT: 'false',
+    LOG_LEVEL: process.env['SEASON_LOG_LEVEL'] ?? 'warn',
+    APP_BASE_URL: 'http://app.season.test',
+    EMAIL_PROVIDER: 'smtp',
+    SMTP_HOST: '127.0.0.1',
+    SMTP_PORT: String(options.smtpPort),
+    SEASON_SERVER_PORT: String(options.port ?? 0),
+    SMTP_SECURE: 'false',
+    SMTP_FROM: 'noreply@season.test',
+    SIGN_IN_PER_ADDRESS_PER_MIN: '10000',
+    SIGN_IN_PER_IDENTIFIER_PER_MIN: '10000',
+    SIGN_UP_PER_ADDRESS_PER_MIN: '10000',
+    TS_NODE_PROJECT: path.join(ROOT, 'tests', 'tsconfig.json'),
+  };
+  delete env['BALLDONTLIE_API_KEY'];
+  if (options.apiKey !== undefined) env['BALLDONTLIE_API_KEY'] = options.apiKey;
+  const child: ChildProcess = spawn(process.execPath, ['-r', 'ts-node/register/transpile-only', path.join(__dirname, 'server.ts')], { cwd: ROOT, env, stdio: 'inherit' });
+  const exited = new Promise<number | null>((resolve) => child.once('exit', resolve));
+
+  const started = Date.now();
+  while (Date.now() - started < SERVER_START_BUDGET_MS) {
+    if (child.exitCode !== null) throw new Error(`The season server exited with ${String(child.exitCode)}`);
+    if (fs.existsSync(stateFile)) {
+      const state = JSON.parse(fs.readFileSync(stateFile, 'utf8')) as { baseUrl: string };
+      return {
+        ...state,
+        async stop() {
+          if (child.exitCode === null) child.kill('SIGTERM');
+          await exited;
+        },
+      };
+    }
+    await sleep(250);
+  }
+  child.kill('SIGKILL');
+  throw new Error('The season server did not start in time');
+}
+
+export function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** An SDK client on the server, signed in to nothing. */
+export function sdkClient(baseUrl: string): Client {
+  return createClient(createConfig({ baseUrl }));
+}
+
+/** Throws with the response's error envelope unless the call answered with data. */
+export async function must<T>(call: Promise<{ data?: T; error?: unknown; response?: Response }>, what: string): Promise<T> {
+  const result = await call;
+  if (result.data === undefined) {
+    throw new Error(`${what} failed (${String(result.response?.status)}): ${JSON.stringify(result.error)}`);
+  }
+  return result.data;
+}
+
+/** How long a sign-in's access token is used before signing in again: under the app's token lifetime. */
+const SESSION_REFRESH_MS = 10 * 60 * 1000;
+
+/**
+ * A client signed in as `identifier`. A run outlasts an access token, so the client signs in again
+ * before its token gets old, as a person whose session lapsed would.
+ */
+export async function signIn(baseUrl: string, identifier: string, password: string): Promise<{ client: Client; userId: string }> {
+  const login = () => must(loginUser({ client: sdkClient(baseUrl), body: { identifier, password } }), `Sign in as ${identifier}`);
+  let session = await login();
+  let signedInAt = Date.now();
+  const client = createClient(createConfig({ baseUrl }));
+  client.interceptors.request.use(async (request: Request) => {
+    if (Date.now() - signedInAt > SESSION_REFRESH_MS) {
+      session = await login();
+      signedInAt = Date.now();
+    }
+    request.headers.set('Authorization', `Bearer ${session.tokens.accessToken}`);
+    return request;
+  });
+  return { client, userId: session.user.id };
+}
+
+/** The mail the app sends, kept across server restarts. */
+export async function startMailSink(): Promise<SmtpSinkServer> {
+  return startSmtpSinkServer();
+}
+
+export function mailTo(sink: SmtpSinkServer, address: string): CapturedMail[] {
+  return sink.messages.filter((mail) => mail.to.some((to) => to.toLowerCase() === address.toLowerCase()));
+}
+
+/** The first email to `address` that `matches`, waiting for the outbox to send it; undefined after a minute. */
+export async function awaitMail(sink: SmtpSinkServer, address: string, matches: (mail: CapturedMail) => boolean): Promise<CapturedMail | undefined> {
+  const deadline = Date.now() + 60_000;
+  for (;;) {
+    const found = mailTo(sink, address).find(matches);
+    if (found !== undefined || Date.now() >= deadline) return found;
+    await sleep(250);
+  }
+}
+
+/**
+ * Waits until no background job is queued to run now or running, reading Activity as a root
+ * admin. Fails, naming them, when a job queued since `since` failed, or when work is still
+ * waiting after `timeoutMs`.
+ */
+export async function awaitJobsIdle(admin: Client, since: Date, timeoutMs = 300_000): Promise<void> {
+  const started = Date.now();
+  for (;;) {
+    const { jobs } = await must(listActivity({ client: admin, query: { from: since.toISOString() } }), 'Read Activity');
+    const failed = jobs.filter((job) => job.status === 'FAILED');
+    if (failed.length > 0) throw new Error(`Background jobs failed: ${failed.map((job) => `${job.type} ${job.id}`).join(', ')}`);
+    const now = Date.now();
+    const waiting = jobs.filter((job) => job.status === 'RUNNING' || (job.status === 'QUEUED' && new Date(job.runAt).getTime() <= now));
+    if (waiting.length === 0) return;
+    if (now - started > timeoutMs) throw new Error(`Background jobs still waiting: ${waiting.map((job) => `${job.type} (${job.status})`).join(', ')}`);
+    await sleep(500);
+  }
+}
+
+/**
+ * The suite's one write past the API: it moves a Season it added to the dates around now, as if
+ * its year were happening today. A root admin can only add a Season after the league's latest
+ * (SEASON_NOT_AFTER_LATEST), and the sync places only games inside a Season's dates
+ * (SLOT_OUTSIDE_SEASON), so a Season the suite can play on real time cannot be entered through the
+ * API. Everything the Season holds is still written by the app.
+ */
+export async function moveSeasonToNow(sportLeagueSeasonId: string, startsAt: Date, endsAt: Date): Promise<void> {
+  const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
+  try {
+    await prisma.sportLeagueSeason.update({ where: { id: sportLeagueSeasonId }, data: { startsAt, endsAt } });
+  } finally {
+    await prisma.$disconnect();
+  }
+}
