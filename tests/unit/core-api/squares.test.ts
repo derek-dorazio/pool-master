@@ -960,7 +960,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
   });
 
-  it('reads the event\'s games once, hands the championship finish writer the final places read once, and writes the results email, board rebuild and championship year close jobs with the move (#1355, #1387, #1973, #2021)', async () => {
+  it('reads the event\'s games once, hands the championship finish writer the final places read once, and writes the results email, board rebuild and cup crowning jobs with the move (#1355, #1387, #1973, #2036; the year closes after its settle date, #2666)', async () => {
     const context = setup({ status: ContestStatus.ACTIVE });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
     context.squares.addBox(context.contest.id, context.bob.id, 3, 4);
@@ -1015,12 +1015,6 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       runAt: undefined,
       start: TEST_JOB_START,
       dedupeKey: `CROWN_DUE_CUPS:CONTEST:${context.contest.id}`,
-    }, {
-      type: BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR,
-      payload: { contestId: context.contest.id },
-      runAt: undefined,
-      start: TEST_JOB_START,
-      dedupeKey: `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:${context.contest.id}`,
     }]);
     expect(queued).toHaveBeenCalledTimes(1);
   });

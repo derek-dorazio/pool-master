@@ -135,7 +135,6 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'tell-league-contest-settled',
         'rebuild-moved-contest-leaderboards',
         'crown-contest-cups',
-        'close-league-championship-year',
       ],
       SPORT_EVENT_FIELD_SYNCED: ['sync-games-then-tier-field'],
       PARTICIPANT_PROVIDER_MAPPED: ['resolve-mapped-participant-findings'],
@@ -146,14 +145,12 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       SEASON_SLOTS_RESCHEDULED: ['reopen-rescheduled-slot-contests'],
       SEASON_SLOT_FOUND_UNPLAYED: ['refresh-unplayed-slot-competition'],
       SEASON_COMPETITION_STATUS_CHANGED: ['refresh-season-phase-status'],
-      SEASON_PHASE_STATUS_CHANGED: ['close-season-championship-years'],
       SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: ['catch-up-event-status'],
       GAME_PLAYER_STATS_CHANGED: ['score-changed-game-players'],
       GAME_PLAYER_SCORES_WRITTEN: ['rate-league-on-scores-written'],
       PLAYER_FIELD_ROWS_WRITTEN: ['rate-league-on-player-field-rows'],
       PLAYER_RATINGS_WRITTEN: ['score-unscored-rating-games', 'backfill-rating-box-scores', 'build-player-tier-sets-on-ratings'],
       CONTEST_RESULTS_CORRECTED: ['rebuild-corrected-contest-leaderboards', 'tell-commissioners-results-corrected', 'flag-crowned-cup-correction'],
-      CUP_CROWNED: ['close-crowned-cup-year'],
       SPORT_LEAGUE_SEASON_CREATED: ['sync-created-season'],
       ENTRY_REMINDER_HOURS_CHANGED: ['recheck-all-reminders'],
     });
@@ -594,44 +591,9 @@ describe('Season competition and phase status handlers (#2158)', () => {
   });
 });
 
-describe('Championship year close handlers (#2021)', () => {
-  const closeLeagueYear = expectDefined(DOMAIN_EVENT_HANDLERS.CONTEST_STATUS_CHANGED.find((handler) => handler.key === 'close-league-championship-year'), 'handler');
-  const closeSeasonYears = expectDefined(DOMAIN_EVENT_HANDLERS.SEASON_PHASE_STATUS_CHANGED.find((handler) => handler.key === 'close-season-championship-years'), 'handler');
-  const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
-
-  it('a contest gone final queues one close of its league\'s championship year, held to one waiting per contest, and any other move queues none', async () => {
-    const settled = { type: DomainEventType.CONTEST_STATUS_CHANGED, contest: { id: 'contest-1' }, from: [ContestStatus.ACTIVE], to: ContestStatus.COMPLETED } as const;
-    const started = { type: DomainEventType.CONTEST_STATUS_CHANGED, contest: { id: 'contest-1' }, from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE } as const;
-
-    expect(closeLeagueYear.when?.(settled)).toBe(true);
-    expect(await closeLeagueYear.jobs(settled, context())).toEqual([expect.objectContaining({
-      type: BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR,
-      payload: { contestId: 'contest-1' },
-      dedupeKey: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:contest-1',
-    })]);
-    expect(closeLeagueYear.when?.(started)).toBe(false);
-  });
-
-  it('a Season phase completed queues one close of the championship years its Season reaches, held to one waiting per Season, and a phase starting or reopening queues none', async () => {
-    const moved = { type: DomainEventType.SEASON_PHASE_STATUS_CHANGED, sportLeagueId: 'league-1', seasonPhaseId: 'phase-1', sportLeagueSeasonId: 'season-1', from: SeasonCompetitionStatus.IN_PROGRESS, to: SeasonCompetitionStatus.COMPLETED } as const;
-    const event = (from: SeasonCompetitionStatus, to: SeasonCompetitionStatus) => ({ ...moved, from, to });
-    expect(closeSeasonYears.when?.(moved)).toBe(true);
-    expect(closeSeasonYears.when?.(event(SeasonCompetitionStatus.SCHEDULED, SeasonCompetitionStatus.IN_PROGRESS))).toBe(false);
-    expect(closeSeasonYears.when?.(event(SeasonCompetitionStatus.COMPLETED, SeasonCompetitionStatus.IN_PROGRESS))).toBe(false);
-
-    expect(await closeSeasonYears.jobs(moved, context())).toEqual([expect.objectContaining({
-      type: BackgroundJobType.CLOSE_SEASON_CHAMPIONSHIP_YEARS,
-      payload: { sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' },
-      dedupeKey: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS:season-1',
-      sportLeagueId: 'league-1',
-    })]);
-  });
-});
-
 describe('Cup crowning handlers (#2036)', () => {
   const crownContestCups = expectDefined(DOMAIN_EVENT_HANDLERS.CONTEST_STATUS_CHANGED.find((handler) => handler.key === 'crown-contest-cups'), 'handler');
   const crownSlotCups = expectDefined(DOMAIN_EVENT_HANDLERS.SEASON_SLOT_STATUS_CHANGED.find((handler) => handler.key === 'crown-slot-cups'), 'handler');
-  const [closeCrownedCupYear] = DOMAIN_EVENT_HANDLERS.CUP_CROWNED;
   const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
   const slotMoved = (to: SeasonSlotStatus, isTestSlot = false) => ({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', isTestSlot, from: SeasonSlotStatus.IN_PROGRESS, to, changedAt: SETTLE_AT } as const);
 
@@ -658,15 +620,6 @@ describe('Cup crowning handlers (#2036)', () => {
     expect(crownSlotCups.when?.(slotMoved(SeasonSlotStatus.IN_PROGRESS))).toBe(false);
   });
 
-  it('a cup crowned queues one close of its league\'s championship year, held to one waiting per league year', async () => {
-    const crowned = { type: DomainEventType.CUP_CROWNED, cupId: 'cup-1', leagueId: 'league-1', championshipYear: 2026 } as const;
-
-    expect(await expectDefined(closeCrownedCupYear, 'handler').jobs(crowned, context())).toEqual([expect.objectContaining({
-      type: BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR,
-      payload: { leagueId: 'league-1', championshipYear: 2026 },
-      dedupeKey: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:league-1:2026',
-    })]);
-  });
 });
 
 describe('SPORT_EVENT_RESCHEDULED handlers', () => {
@@ -874,7 +827,7 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
     const rebuild = 'rebuild-moved-contest-leaderboards';
     expect(told(contestChanged([ContestStatus.OPEN], ContestStatus.ACTIVE))).toEqual(['tell-league-contest-started', rebuild]);
     expect(told(contestChanged([ContestStatus.ACTIVE], ContestStatus.OPEN, { startsAt: START }))).toEqual(['tell-league-contest-reopened', rebuild]);
-    expect(told(contestChanged([ContestStatus.ACTIVE], ContestStatus.COMPLETED))).toEqual(['tell-league-contest-settled', rebuild, 'crown-contest-cups', 'close-league-championship-year']);
+    expect(told(contestChanged([ContestStatus.ACTIVE], ContestStatus.COMPLETED))).toEqual(['tell-league-contest-settled', rebuild, 'crown-contest-cups']);
     expect(told(contestChanged([ContestStatus.DRAFT], ContestStatus.ACTIVE))).toEqual([rebuild]);
   });
 
@@ -1005,7 +958,6 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-settled` | `CONTEST_SETTLED_EMAILS` |',
       '| `CONTEST_STATUS_CHANGED` | `rebuild-moved-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `CONTEST_STATUS_CHANGED` | `crown-contest-cups` | `CROWN_DUE_CUPS` |',
-      '| `CONTEST_STATUS_CHANGED` | `close-league-championship-year` | `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR` |',
       '| `SPORT_EVENT_FIELD_SYNCED` | `sync-games-then-tier-field` | `SYNC_EVENT_GAMES_AND_TIERS` |',
       '| `PARTICIPANT_PROVIDER_MAPPED` | `resolve-mapped-participant-findings` | `RESOLVE_MAPPED_PARTICIPANT_FINDINGS` |',
       '| `MATCH_STATUS_CHANGED` | `refresh-slot-status` | `REFRESH_SLOT_STATUS` |',
@@ -1019,7 +971,6 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SEASON_SLOT_STATUS_CHANGED` | `rate-league-on-slot-completed` | `RATE_LEAGUE_PLAYERS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `crown-slot-cups` | `CROWN_DUE_CUPS` |',
       '| `SEASON_COMPETITION_STATUS_CHANGED` | `refresh-season-phase-status` | `REFRESH_SEASON_PHASE_STATUS` |',
-      '| `SEASON_PHASE_STATUS_CHANGED` | `close-season-championship-years` | `CLOSE_SEASON_CHAMPIONSHIP_YEARS` |',
       '| `SEASON_SLOTS_RESCHEDULED` | `reopen-rescheduled-slot-contests` | `REOPEN_EVENT_CONTESTS` |',
       '| `SEASON_SLOT_FOUND_UNPLAYED` | `refresh-unplayed-slot-competition` | `REFRESH_SEASON_COMPETITION_STATUS` |',
       '| `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON` | `catch-up-event-status` | `REFRESH_SLOT_STATUS`, `REFRESH_EVENT_STATUS` |',
@@ -1032,7 +983,6 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_RESULTS_CORRECTED` | `rebuild-corrected-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `flag-crowned-cup-correction` | `FLAG_CROWNED_CUP_CORRECTION` |',
-      '| `CUP_CROWNED` | `close-crowned-cup-year` | `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR` |',
       '| `SPORT_LEAGUE_SEASON_CREATED` | `sync-created-season` | `SYNC_LEAGUE_EVENTS` |',
       '| `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_ALL_REMINDERS` |',
       DOMAIN_EVENT_TABLE_END,
@@ -1040,7 +990,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SEASON_PHASE_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], CUP_CROWNED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });

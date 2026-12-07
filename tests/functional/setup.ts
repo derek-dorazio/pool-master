@@ -161,9 +161,8 @@ async function awaitEventContestJobs(sportEventId: string, since: Date): Promise
   });
   // A finished slot's job queues one settle job per contest covering it (18.A), which names no event.
   await awaitJobs(`Event ${sportEventId}'s contest settle jobs`, { type: 'SETTLE_CONTEST', createdAt: { gte: since } });
-  // A contest gone final or a slot finished can crown its cups (#2036), and a crowned cup can close its year.
+  // A contest gone final or a slot finished can crown its cups (#2036). No event closes a championship year (#2666).
   await awaitJobs(`Event ${sportEventId}'s cup crowning jobs`, { type: 'CROWN_DUE_CUPS', createdAt: { gte: since } });
-  await awaitJobs(`Event ${sportEventId}'s championship year jobs`, { type: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR', createdAt: { gte: since } });
 }
 
 /**

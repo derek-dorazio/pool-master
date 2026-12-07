@@ -129,6 +129,7 @@ import {
 import { PrismaPlayerRatingRepository } from '../../packages/core-api/src/adapters/prisma-player-rating-repository';
 import { PlayerRatingService } from '../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { ChampionshipYearCloseService } from '../../packages/core-api/src/modules/championship/year-close-service';
+import { createChampionshipService } from '../../packages/core-api/src/modules/championship/wiring';
 import { SeasonFirstGameRead } from '../../packages/core-api/src/modules/events/season-first-game-read';
 import { LeagueEventsSync } from '../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -518,13 +519,12 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     runLedger: providerSyncRunLedger,
     jobs: backgroundJobs.queue,
   });
-  // The championship year close (#2021), as index.ts wires it.
-  const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), logger: testApp.log });
+  // The year-end job (#2021, #2666), as index.ts wires it.
+  const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), standings: createChampionshipService(prisma, testApp.log), logger: testApp.log });
   // Cups crowning on their own (#2036), and a correction to a crowned cup's contest raising a finding, as index.ts wires them.
   const cupCrowning = new CupCrowningService({
     cups: new PrismaCupRepository(prisma),
     standings: createCupService(prisma, testApp.log, planEntitlements),
-    domainEvents,
     findings: integrationSyncFindings(prisma, providerSettings),
     logger: testApp.log,
   });
@@ -555,7 +555,6 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
     REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
     REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
-    CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.sportLeagueSeasonId),
   }, providerSyncRunLedger);
   backgroundJobRunner = runner;
   backgroundJobs.queue.wakes({ wake: () => { if (!backgroundJobsHeld) runner.wake(); } });

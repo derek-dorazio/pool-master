@@ -429,6 +429,7 @@ export const enUS = {
       REMAP_GAME_UNMATCHED: 'Game not matched at the new provider',
       REMAP_PLAYER_UNMATCHED: 'Player not matched at the new provider',
       EVENT_START_FLAPPING: 'Event start keeps moving',
+      CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST: 'Championship year waiting on a contest',
     },
     ProviderSyncFindingAction: {
       MAP_PARTICIPANT: 'Map participant',
@@ -901,7 +902,6 @@ export const enUS = {
       REFRESH_SEASON_COMPETITION_STATUS: 'Season competition status',
       REFRESH_SEASON_PHASE_STATUS: 'Season phase status',
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'Championship year close',
-      CLOSE_SEASON_CHAMPIONSHIP_YEARS: 'Season championship year close',
       REOPEN_EVENT_CONTESTS: 'Contests reopen for a later start',
       VOID_UNPLAYED_GAME_PICKS: 'Picks on postponed or moved games voided',
       SCORE_GAME_PLAYERS: 'Players scored from box scores',
@@ -999,6 +999,10 @@ export const enUS = {
     CupStatus: {
       OPEN: 'Open',
       CROWNED: 'Crowned',
+    },
+    ChampionshipYearStatus: {
+      OPEN: 'In progress',
+      SETTLED: 'Final',
     },
     CupCoverage: {
       ALL_SLOTS: 'Every event',
