@@ -35,6 +35,7 @@ import { createContestRow } from '../../support/contest-rows';
 import { playerPickTemplate } from '../../support/player-pick-template';
 import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
 import { ensureChampionshipYears } from '../../support/championship-years';
+import { mapGameAtProvider } from '../../support/game-provider-mappings';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -413,8 +414,8 @@ const startEnding = (endedAgoMs: number) => at(-endedAgoMs - TYPICAL_GAME_MINUTE
 
 /** The Game's id at BALLDONTLIE. */
 async function mapGame(gameId: string, externalId: string): Promise<void> {
-  const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true } });
-  await getPrisma().sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: gameId, providerId: provider.id, externalId } });
+  const game = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: gameId }, select: { id: true, sportEventId: true } });
+  await mapGameAtProvider(getPrisma(), game, externalId);
 }
 
 describe('the Games that may be overdue (#2013)', () => {

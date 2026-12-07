@@ -167,7 +167,9 @@ jobs:
   service-lint-typecheck:
     name: service-lint-typecheck
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    # 15 since 2026-12-07: green runs on main took 5.7 to 9 min, and one at 10 was cancelled
+    # mid-typecheck with nothing wrong.
+    timeout-minutes: 15
     needs: [all-contract-gates, changes]
     # #300 — see docs/CI-AND-QUALITY-GATES.md. A documentation-only change cannot break lint or typecheck.
     # `!cancelled()` is load-bearing, not decoration (#350). A job whose `needs:` did not
@@ -487,6 +489,8 @@ jobs:
   # 5.6 for shard 2. With three they land apart, and the slowest shard ties integration.
   # Since #2441 the shards split by recorded file duration, like integration's, so the two
   # heavy files never share a shard: about 7 min of tests each instead of 4 / 7 / 12.
+  # 2026-12-07: prediction-scenarios had grown to over 10 min alone, longer than any shard could
+  # be, so it is split into bracket, survivor and week files: about 9.4 min of tests each.
   service-functional-api-test-shards:
     name: service-functional-api-tests (${{ matrix.shard }}/3)
     runs-on: ubuntu-latest

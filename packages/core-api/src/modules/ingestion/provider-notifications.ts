@@ -134,7 +134,8 @@ export class ProviderNotificationService {
       await this.deps.games.recordEventNotification([...new Set(events.map((event) => event.sportEventId))], now);
       return events;
     }
-    const games = await this.deps.games.findByProviderExternalIds(requireProviderCodeOfSourceId(providerId), [notification.gameId]);
+    // A game id is one league mapping's (#2678): the notification's provider league names which.
+    const games = await this.deps.games.findByProviderExternalIds(requireProviderCodeOfSourceId(providerId), { providerLeagueCode: notification.providerLeagueCode }, [notification.gameId]);
     if (games.length === 0) {
       await this.raiseUnknownGame(notification);
       return [];

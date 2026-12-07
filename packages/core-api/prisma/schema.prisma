@@ -271,6 +271,7 @@ enum PrismaBackgroundJobType {
   REMAP_PROVIDER
   DRAW_SQUARES_BOARD
   RECHECK_ALL_REMINDERS
+  REFRESH_SEASON_SLOT_DATES
 }
 
 enum PrismaBackgroundJobStatus {
@@ -4984,27 +4985,37 @@ model SportEventRoundMatchGame {
 }
 
 /// A provider's own id for one Game (#2007). Webhooks and score syncs find a game by it.
+/// A game id is unique within one league's provider mapping, never assumed across leagues (#2678):
+/// two leagues synced from one provider may reuse an id, and each maps its own Game.
 /// Definitive for: none, a provider mapping of SportEventRoundMatchGame.
 model SportEventRoundMatchGameProviderMapping {
-  id                         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Moves to the new Game when the provider moves the game.
   /// Source: FK (SportEventRoundMatchGame). Write: UPDATED.
-  sportEventRoundMatchGameId String   @map("sport_event_round_match_game_id") @db.Uuid
-  /// The Provider row whose id this is (a uuid, never the adapter's source id).
-  /// Source: FK (Provider). Write: ONCE.
-  providerId                 String   @map("provider_id") @db.Uuid
+  sportEventRoundMatchGameId   String   @map("sport_event_round_match_game_id") @db.Uuid
+  /// The Game's sport league: its event's. Held only for the composite FK to the league's own
+  /// mapping (sportLeagueId, id), so an id is never written at another league's mapping.
+  /// Source: FK (SportLeague). Write: ONCE.
+  sportLeagueId                String   @map("sport_league_id") @db.Uuid
+  /// The league's provider mapping whose feed sent the id (#2678): its selected one when the sync
+  /// wrote it, or the switched-to one a same-provider re-map copied it to. Read only at the
+  /// league's selected mapping (or its one mapping of the provider while it selects none).
+  /// Source: FK (SportLeagueProviderMapping). Write: ONCE.
+  sportLeagueProviderMappingId String   @map("sport_league_provider_mapping_id") @db.Uuid
   /// The provider's own id for the game, as it sends it.
   /// Source: FEED (the provider's game id). Write: ONCE.
-  externalId                 String   @map("external_id") @db.VarChar(255)
-  createdAt                  DateTime @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt                  DateTime @updatedAt @map("updated_at") @db.Timestamptz
+  externalId                   String   @map("external_id") @db.VarChar(255)
+  createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                    DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
-  game     SportEventRoundMatchGame @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Cascade)
-  provider Provider                 @relation(fields: [providerId], references: [id], onDelete: Restrict)
+  game                       SportEventRoundMatchGame   @relation(fields: [sportEventRoundMatchGameId], references: [id], onDelete: Cascade)
+  sportLeagueProviderMapping SportLeagueProviderMapping @relation(fields: [sportLeagueId, sportLeagueProviderMappingId], references: [sportLeagueId, id], onDelete: Cascade, map: "game_provider_mappings_mapping_fkey")
 
-  @@unique([providerId, externalId])
-  /// A game has one id per provider.
-  @@unique([sportEventRoundMatchGameId, providerId])
+  /// A game id is one league mapping's (#2678), as a Season slot's placed game is.
+  @@unique([sportLeagueProviderMappingId, externalId], map: "game_provider_mappings_game_key")
+  /// A game has one id per league mapping.
+  @@unique([sportEventRoundMatchGameId, sportLeagueProviderMappingId], map: "game_provider_mappings_game_mapping_key")
+  @@index([sportLeagueId, sportLeagueProviderMappingId], map: "game_provider_mappings_mapping_idx")
   @@map("sport_event_round_match_game_provider_mappings")
 }
 
@@ -5339,7 +5350,6 @@ model Provider {
   backgroundJobs      BackgroundJob[]
   syncFindings        ProviderSyncFinding[]
   eventMappings       SportEventProviderMapping[]
-  gameMappings        SportEventRoundMatchGameProviderMapping[]
 
   @@map("providers")
 }
@@ -5426,6 +5436,7 @@ model SportLeagueProviderMapping {
   eventMappings   SportEventProviderMapping[]
   seasonSlotLinks SportLeagueSeasonCompetitionSlotProviderMapping[]
   placedGames     SportLeagueSeasonCompetitionSlotGameProviderMapping[]
+  gameMappings    SportEventRoundMatchGameProviderMapping[]
   scoredFormats   SportLeagueProviderMappingScoredFormat[]
   seedGroupValues SportLeagueCompetitionSeedGroupProviderMapping[]
 
@@ -6420,10 +6431,13 @@ model SportLeagueSeasonCompetitionSlot {
   sportLeagueSeasonCompetitionId String                  @map("sport_league_season_competition_id") @db.Uuid
   /// Source: FK (SportLeagueCompetitionSlot). Write: ONCE.
   sportLeagueCompetitionSlotId   String                  @map("sport_league_competition_slot_id") @db.Uuid
-  /// The earliest start and latest end of the slot's Games; null until the sync has matched one.
-  /// Source: COMPUTED (the events sync, from its placed Games) | ADMIN (a test slot's dates). Write: SYNCED.
+  /// The earliest and latest kickoff of the slot's Games: every covering contest's cutoff. Null
+  /// until a Game is matched. Once its event has placed a Game with a kickoff in it, its placed
+  /// Games are its one source, dated again after every write to them (#2689); before that the
+  /// events sync dates it from the provider's games for it.
+  /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates). Write: SYNCED.
   startsAt                       DateTime?               @map("starts_at") @db.Timestamptz
-  /// Source: COMPUTED (the events sync, from its placed Games) | ADMIN (a test slot's dates). Write: SYNCED.
+  /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates). Write: SYNCED.
   endsAt                         DateTime?               @map("ends_at") @db.Timestamptz
   /// The dates a DATE_WINDOW slot's games are placed by (#2012): the schedule's own published dates
   /// for this Season, set by migration or by a root admin from the published schedule (#2149), kept

@@ -50,12 +50,16 @@ export const activateSlotContestsHandler: DomainEventHandler<typeof DomainEventT
 
 /**
  * Slots moved to a later start reopen the live contests whose cutoff moved back past now (#2015):
- * one job per event playing them, which reads the event and its contests as they then stand.
+ * one job per event with a slot moved later, which reads the event and its contests as they then
+ * stand. A slot dated for the first time or moved earlier reopens nothing.
  */
 export const reopenRescheduledSlotContestsHandler: DomainEventHandler<typeof DomainEventType.SEASON_SLOTS_RESCHEDULED> = {
   key: 'reopen-rescheduled-slot-contests',
   queues: [BackgroundJobType.REOPEN_EVENT_CONTESTS],
-  jobs: (event, { queue }) => event.sportEventIds.map((sportEventId) => eventContestsJob(queue, BackgroundJobType.REOPEN_EVENT_CONTESTS, sportEventId)),
+  when: (event) => event.events.some((each) => each.movedLater),
+  jobs: (event, { queue }) => event.events
+    .filter((each) => each.movedLater)
+    .map(({ sportEventId }) => eventContestsJob(queue, BackgroundJobType.REOPEN_EVENT_CONTESTS, sportEventId)),
 };
 
 /**

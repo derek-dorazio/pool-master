@@ -1,6 +1,7 @@
 import type { PrismaClient } from '@prisma/client';
 import type { MatchResultWrite } from '@poolmaster/shared/db';
-import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, gameNumbered } from '@poolmaster/shared/domain';
+import { HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, gameNumbered, type ProviderCode } from '@poolmaster/shared/domain';
+import { mapGameAtProvider } from './game-provider-mappings';
 import type { SportEventRoundMatch } from '@poolmaster/shared/domain';
 
 // Matches written straight to the database (#2046), for seeds below the repositories: each with
@@ -29,7 +30,8 @@ export interface MatchRowCreate {
   /** Game 1's periods of play in order, each side 1's then side 2's own points. */
   periods?: readonly (readonly [number, number])[];
   /** Created on Game 1 with it: a provider's id for the game. */
-  providerMapping?: { providerId: string; externalId: string };
+  /** The Game's id at a provider, under its league's mapping of the provider (#2678). */
+  providerMapping?: { providerCode: ProviderCode; externalId: string };
 }
 
 /** A match row with its two sides, by side number, as a raw seed reads it. */
@@ -91,9 +93,9 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
       isNeutralSite,
       status,
       completedAt,
-      ...(providerMapping ? { providerMappings: { create: providerMapping } } : {}),
     },
   });
+  if (providerMapping) await mapGameAtProvider(prisma, game, providerMapping.externalId, providerMapping.providerCode);
   const sideResults = await prisma.sportEventRoundMatchGameSideResult.createManyAndReturn({
     data: sides.map((side) => ({
       sportEventRoundMatchId: match.id,

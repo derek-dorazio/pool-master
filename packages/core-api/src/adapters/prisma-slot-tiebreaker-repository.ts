@@ -6,7 +6,7 @@
 
 import type { PrismaClient } from '@prisma/client';
 import type { SlotTiebreakerGame, SlotTiebreakerRepository, SlotTiebreakerState, SlotTiebreakerWrite } from '@poolmaster/shared/db';
-import { MatchStatus, SlotKind, SlotPollStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { gameKickoffOf, MatchStatus, SlotKind, SlotPollStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 
 export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository {
@@ -58,7 +58,7 @@ export class PrismaSlotTiebreakerRepository implements SlotTiebreakerRepository 
       // when its match does, and a cancelled match cancels its Games.
       const candidate: SlotTiebreakerGame = {
         ...game,
-        scheduledDate: game.gameNumber === 1 ? match.scheduledDate : game.scheduledDate,
+        scheduledDate: gameKickoffOf(game, match),
         status: match.status === MatchStatus.CANCELLED ? MatchStatus.CANCELLED : game.status,
         moved: movedToGameId !== null,
         roundNumber: match.sportEventRound.roundNumber,
