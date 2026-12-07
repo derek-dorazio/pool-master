@@ -1,6 +1,6 @@
 import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, HomeAway, MatchSide, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, type BackgroundJobRequest, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { MatchStatusWrite, ProviderMappedGame, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
+import type { GameIdScope, MatchStatusWrite, ProviderMappedGame, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { writeGameScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { bracketMatches } from '../../support/bracket-fixtures';
@@ -96,7 +96,7 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
   const statusJobs: BackgroundJobRequest[][] = [];
   const games = {
     findBySportEvent: jest.fn(async (): Promise<ProviderMappedGame[]> => matches.flatMap((match) => match.games.map((each) => ({ game: each, externalId: each.gameNumber === 1 ? LINKS.get(match.id) ?? null : null })))),
-    findByProviderExternalIds: jest.fn(async (_code: string, ids: readonly string[]) => elsewhere.filter((each) => each.externalId !== null && ids.includes(each.externalId))),
+    findByProviderExternalIds: jest.fn(async (_code: string, _scope: GameIdScope, ids: readonly string[]) => elsewhere.filter((each) => each.externalId !== null && ids.includes(each.externalId))),
     applySync,
   };
   const deps = {
@@ -334,6 +334,8 @@ describe('writeGameScores', () => {
     expect(mappedOf(applySync)).toEqual([['m1-g1', 'p-1']]);
     expect(applySync.mock.calls[0]?.[0].moved).toEqual([{ id: 'week-11-g1', movedToGameId: 'm1-g1' }]);
     expect(result.gameFindings).toEqual([{ kind: 'GAME_MOVED', providerValue: 'p-1' }]);
+    // Looked up only among the ids of this event's league's mapping (#2678).
+    expect(deps.games.findByProviderExternalIds).toHaveBeenCalledWith('BALLDONTLIE', { sportEventId: EVENT_ID }, ['p-1']);
   });
 
   it('writes the jobs running the tiebreaker rule of the event a game moved out of and voiding the picks on it there, with the move, and none for a sync that moves nothing', async () => {

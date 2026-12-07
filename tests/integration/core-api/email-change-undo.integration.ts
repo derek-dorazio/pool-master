@@ -11,14 +11,15 @@ import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
 import { getApp, getAppPrisma, setupIntegrationTests, teardownIntegrationTests, getPrisma, createTestUser } from '../helpers';
 import { expectDefined } from '../../support/expect-defined';
-import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
-import { inMemoryEmailMessages } from '../../support/in-memory-email-messages';
+import { deliverQueuedEmail, emailServiceInto, emailServiceOver } from '../../support/email-service';
+import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto';
 import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import { hashResetToken, PasswordResetService } from '../../../packages/core-api/src/modules/auth/password-reset-service';
-import { PrismaUserRepository } from '../../../packages/core-api/src/adapters';
+import type { EmailChangeTransaction } from '@poolmaster/shared/db';
+import { PrismaEmailChangeTransaction, PrismaUserRepository } from '../../../packages/core-api/src/adapters';
 import type {
   MailDeliveryMessage,
   MailDeliveryProvider,
@@ -51,13 +52,30 @@ function tokenFrom(message: MailDeliveryMessage | undefined): string {
   return match[1];
 }
 
-function build(options: { now?: () => Date } = {}) {
+/** An outbox whose writes all fail, as when the email table cannot be written. */
+function failingWrites(outbox: InMemoryEmailMessages): InMemoryEmailMessages {
+  return Object.assign(outbox, {
+    record: () => Promise.reject(new Error('outbox write failed')),
+    recordMany: () => Promise.reject(new Error('outbox write failed')),
+  });
+}
+
+/**
+ * The real transaction for the address and its undo link, with the notice recorded in `outbox`,
+ * whose sender these tests deliver from. A failed outbox write still rolls the change back.
+ */
+function emailChangesInto(outbox: InMemoryEmailMessages): EmailChangeTransaction {
+  const transaction = new PrismaEmailChangeTransaction(getAppPrisma());
+  return { run: (work) => transaction.run((repos) => work({ ...repos, emails: { recordMany: (records) => outbox.recordMany(records) } })) };
+}
+
+function build(options: { now?: () => Date; outboxFails?: boolean } = {}) {
   const prisma = getAppPrisma();
   const users = new PrismaUserRepository(getAppPrisma());
   const mail = new RecordingMailDelivery();
-  const outbox = inMemoryEmailMessages();
+  const outbox = options.outboxFails ? failingWrites(inMemoryEmailMessages()) : inMemoryEmailMessages();
   const email = emailServiceOver(mail, outbox);
-  const undo = new EmailChangeUndoService({ users, prisma, email, appBaseUrl: APP_BASE_URL, now: options.now });
+  const undo = new EmailChangeUndoService({ users, prisma, emailChanges: emailChangesInto(outbox), email, appBaseUrl: APP_BASE_URL, now: options.now });
   const resets = new PasswordResetService({ users, prisma, email, appBaseUrl: APP_BASE_URL });
   const userService = new UserService(users, prisma, new PasswordChangedNotifier(users, email, APP_BASE_URL), undo, resets);
   return { undo, userService, resets, mail, outbox };
@@ -79,6 +97,43 @@ beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
 
 describe('the email-changed email (#903 A5)', () => {
+  it('changes the address, stores its undo link and queues the notice to the old address together, or none of them when the notice cannot be written', async () => {
+    const failing = build({ outboxFails: true });
+    const { user } = await createTestUser();
+    const newEmail = freshEmail('new');
+
+    await expect(failing.userService.updateProfile({ userId: user.id, isRootAdmin: false }, user.id, { firstName: 'Riley', lastName: 'Owner', email: newEmail }))
+      .rejects.toThrow('outbox write failed');
+    expect(await emailOf(user.id)).toBe(user.email);
+    expect(await getPrisma().emailChangeUndoToken.count({ where: { userId: user.id } })).toBe(0);
+
+    const { userService, outbox } = build();
+    await userService.updateProfile({ userId: user.id, isRootAdmin: false }, user.id, { firstName: 'Riley', lastName: 'Owner', email: newEmail });
+    expect(await emailOf(user.id)).toBe(newEmail);
+    const [token] = await getPrisma().emailChangeUndoToken.findMany({ where: { userId: user.id }, select: { id: true } });
+    // Queued for the old address; the test sender may already have sent it.
+    expect(outbox.rows.filter((row) => row.templateKey === 'EMAIL_CHANGED').map((row) => row.recipientEmail)).toEqual([user.email]);
+    expect([...outbox.abouts.values()]).toContainEqual(expect.objectContaining({ emailChangeUndoTokenId: expectDefined(token).id }));
+  });
+
+  it('writes the notice to the old address in the outbox table in the same transaction as the change, about its undo link', async () => {
+    const users = new PrismaUserRepository(getAppPrisma());
+    const undo = new EmailChangeUndoService({
+      users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email: emailServiceInto(), appBaseUrl: APP_BASE_URL,
+    });
+    const userService = new UserService(users, getAppPrisma(), new PasswordChangedNotifier(users, emailServiceInto(), APP_BASE_URL), undo,
+      new PasswordResetService({ users, prisma: getAppPrisma(), email: emailServiceInto(), appBaseUrl: APP_BASE_URL }));
+    const { user } = await createTestUser();
+    const newEmail = freshEmail('new');
+
+    await userService.updateProfile({ userId: user.id, isRootAdmin: false }, user.id, { firstName: 'Riley', lastName: 'Owner', email: newEmail });
+
+    const token = expectDefined((await getPrisma().emailChangeUndoToken.findMany({ where: { userId: user.id } }))[0]);
+    const subjects = await getPrisma().emailSubjectEmailChangeUndoToken.findMany({ where: { emailChangeUndoTokenId: token.id }, include: { emailMessage: true } });
+    expect(subjects.map((subject) => [subject.emailMessage.recipientEmail, subject.emailMessage.templateKey])).toEqual([[user.email, 'EMAIL_CHANGED']]);
+    expect(await emailOf(user.id)).toBe(newEmail);
+  });
+
   it('emails the old address, not the new one, with the new address and a link stored only as its SHA-256, live for 7 days', async () => {
     const changedAt = Date.now();
     const { userService, mail } = build();

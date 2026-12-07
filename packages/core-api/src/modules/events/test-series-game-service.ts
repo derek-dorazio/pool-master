@@ -75,6 +75,7 @@ export class TestSeriesGameService {
         : []),
     ]));
     await this.deps.games.applySync({
+      sportEventId,
       providerCode: null,
       created,
       mapped: [],

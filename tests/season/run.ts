@@ -1,0 +1,92 @@
+/**
+ * One season run (test code): the fresh database, the fake vendor, the season server and the root
+ * admin, set up as a new environment is (two boots: the first moves the provider to the fake with
+ * no key, so nothing reaches a real host; the second runs the adapter), and the steps that need the
+ * server stopped.
+ */
+import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { listProviders, updateProviderLeague, updateProviderSettings } from '@poolmaster/shared/generated/hey-api';
+import type { FakeRoute } from '../support/balldontlie-fake-api';
+import type { SmtpSinkServer } from '../support/smtp-sink';
+import { FAKE_VENDOR_API_KEY, freshDatabase, makeCertificate, must, ROOT_ADMIN, signIn, startMailSink, startSeasonServer, type SeasonServer, type TestCertificate } from './harness';
+import { startFakeVendor, type FakeVendor } from './fake-vendor';
+
+/** How long after a game ends its stats may still be corrected: the shortest the API takes. */
+const STAT_CORRECTION_HOURS = 1;
+/** The fake vendor's plan: the highest request rate a Provider row holds. */
+const FAKE_VENDOR_REQUESTS_PER_MINUTE = 6000;
+
+function portOf(baseUrl: string): number {
+  return Number(new URL(baseUrl).port);
+}
+
+export class SeasonRun {
+  private constructor(
+    private readonly certificate: TestCertificate,
+    readonly mail: SmtpSinkServer,
+    readonly vendor: FakeVendor,
+    private server: SeasonServer,
+    admin: Client,
+    readonly providerId: string,
+    readonly providerLeagueIds: ReadonlyMap<string, string>,
+  ) {
+    this.adminClient = admin;
+  }
+
+  private adminClient: Client;
+
+  /** The root admin's client on the server as it runs now. */
+  get admin(): Client {
+    return this.adminClient;
+  }
+
+  get baseUrl(): string {
+    return this.server.baseUrl;
+  }
+
+  /**
+   * A new environment playing the vendor `leagues` (their vendored document names) from `routes`,
+   * with the provider's stat correction window at its shortest for each.
+   */
+  static async start(leagues: readonly string[], routes: () => Readonly<Partial<Record<string, FakeRoute>>>): Promise<SeasonRun> {
+    freshDatabase();
+    const certificate = makeCertificate();
+    const mail = await startMailSink();
+    const vendor = await startFakeVendor({ certificate, apiKey: FAKE_VENDOR_API_KEY, leagues, routes });
+
+    // First boot, no key: the adapter is not built, so nothing calls the vendor the reference data names.
+    let server = await startSeasonServer({ certPath: certificate.certPath, smtpPort: mail.port });
+    let admin = (await signIn(server.baseUrl, ROOT_ADMIN.username, ROOT_ADMIN.password)).client;
+    const provider = (await must(listProviders({ client: admin }), 'List the providers')).providers.at(0)?.settings;
+    if (!provider) throw new Error('The reference data has no provider');
+    // The fake plays a plan with player stats, as production's paid plan is, and with the highest
+    // request rate the API takes: the reference data's is the free plan's five a minute.
+    await must(updateProviderSettings({ client: admin, path: { providerId: provider.id }, body: { baseUrl: vendor.url, webhooksEnabled: false, hasPlayerStats: true, requestsPerMinute: FAKE_VENDOR_REQUESTS_PER_MINUTE } }), 'Point the provider at the fake vendor');
+    const providerLeagueIds = new Map(provider.leagues.map((league) => [league.code, league.id] as const));
+    for (const code of leagues) {
+      const providerLeagueId = providerLeagueIds.get(code);
+      if (providerLeagueId === undefined) throw new Error(`The provider has no ${code} league`);
+      await must(updateProviderLeague({ client: admin, path: { providerId: provider.id, providerLeagueId }, body: { statCorrectionHours: STAT_CORRECTION_HOURS } }), `Shorten ${code}'s stat correction window`);
+    }
+    await server.stop();
+
+    // Second boot, with the key: the adapter reads the fake.
+    server = await startSeasonServer({ apiKey: FAKE_VENDOR_API_KEY, certPath: certificate.certPath, smtpPort: mail.port, port: portOf(server.baseUrl) });
+    admin = (await signIn(server.baseUrl, ROOT_ADMIN.username, ROOT_ADMIN.password)).client;
+    return new SeasonRun(certificate, mail, vendor, server, admin, provider.id, providerLeagueIds);
+  }
+
+  /** Stops the server, runs `work` (a sweep that needs its lock free), and starts it again. */
+  async whileStopped(work: () => Promise<void>): Promise<void> {
+    await this.server.stop();
+    await work();
+    this.server = await startSeasonServer({ apiKey: FAKE_VENDOR_API_KEY, certPath: this.certificate.certPath, smtpPort: this.mail.port, port: portOf(this.server.baseUrl) });
+    this.adminClient = (await signIn(this.server.baseUrl, ROOT_ADMIN.username, ROOT_ADMIN.password)).client;
+  }
+
+  async stop(): Promise<void> {
+    await this.server.stop();
+    await this.vendor.close();
+    await this.mail.close();
+  }
+}
