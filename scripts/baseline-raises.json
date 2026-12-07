@@ -2873,6 +2873,12 @@
       "key": "closeLeagueChampionshipYearHandler",
       "now": 0,
       "reason": "retired by #2666"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/leagues.dto.ts",
+      "now": 27,
+      "reason": "#2705: LeagueSetupGuideResponseSchema is exported for the setup guide's contract, functional and query-scaling tests, as the file's other response schemas are"
     }
   ]
 }

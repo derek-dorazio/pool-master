@@ -26,6 +26,8 @@ import { useLeagueContext } from './use-league-context';
 import { YearReviewBanner } from '@/features/championships/year-review-banner';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { OpensSoonCard } from '@/features/event-pages/opens-soon-card';
+import { LeagueSetupGuideCard } from './league-setup-guide-card';
+import { useLeagueSetupGuideQuery } from './use-league-setup-guide';
 
 /**
  * League Home: the league's identity once, then its contests (#1763): up to three hero tiles for
@@ -33,6 +35,7 @@ import { OpensSoonCard } from '@/features/event-pages/opens-soon-card';
  * other current contest with the viewer's next step on its row and those gone final in the last
  * few days, and the year's cups. Older finished contests are on My team's Past contests.
  * `?focus={contestId}` tints and scrolls to the contest a contest page's breadcrumb came from.
+ * A new league's commissioners see its setup guide above the contests until it is done (#2705).
  */
 export function LeagueHomePage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
@@ -67,6 +70,8 @@ export function LeagueHomePage() {
     }
   }, [leagueCode, leagueQuery.error, leagueQuery.isError, logger]);
 
+  // The setup guide is a commissioner's alone (#2705); a member's Home keeps its own empty state.
+  const setupGuideShown = useLeagueSetupGuideQuery(leagueId, { enabled: viewer.isCommissioner }).data?.isShown === true;
   const myEntries = useMyContestEntries(leagueId, viewer.mySquadId !== null);
   const finals = useRecentlyFinalContests(leagueId, viewer.mySquadId, now);
   // The cups card reads the league's current championship year (#2021), never the clock's.
@@ -120,6 +125,7 @@ export function LeagueHomePage() {
         <ErrorState body={displayString('page.leagues.homeWeCouldnT')} onRetry={() => void contestsQuery.refetch()} />
       ) : (
         <div className="space-y-5">
+          {setupGuideShown ? <LeagueSetupGuideCard leagueCode={leagueCode} leagueId={leagueId} /> : null}
           {heroes.length ? (
             <ContestHeroes
               contests={heroes}
@@ -132,7 +138,8 @@ export function LeagueHomePage() {
             />
           ) : null}
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-            {more.length || finals.length || !heroes.length ? (
+            {/* The guide replaces the empty contests line while it shows; with contests, both show. */}
+            {more.length || finals.length || (!heroes.length && !setupGuideShown) ? (
               <MoreContestsCard
                 canExpand={viewer.isCommissioner}
                 contests={more}

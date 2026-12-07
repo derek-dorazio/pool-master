@@ -476,7 +476,7 @@ describe('Commissioner tools › Invites: invite people', () => {
     listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [] } });
     renderInvitations();
     fireEvent.change(await screen.findByRole('textbox', { name: 'Invite by email' }), { target: { value: email } });
-    fireEvent.click(screen.getByRole('button', { name: 'Send invite' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send invites' }));
   }
 
   it('shows the invite form on the page itself, with no dialog to open first', async () => {
@@ -534,14 +534,29 @@ describe('Commissioner tools › Invites: invite people', () => {
     )).toBeInTheDocument();
   });
 
-  it('sends the invite when the commissioner presses Enter in the email field', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [] } });
-    sendLeagueInvitationsMock.mockResolvedValue({ data: { sent: [emailInvite()], skippedMembers: [], skippedDuplicates: [] } });
+  it('sends a pasted list of emails, split on commas and new lines, in one request, and counts the invites sent', async () => {
+    sendLeagueInvitationsMock.mockResolvedValue({
+      data: { sent: [emailInvite({ email: 'a@example.com' }), emailInvite({ id: 'email-2', email: 'b@example.com' })], skippedMembers: [], skippedDuplicates: [] },
+    });
 
-    renderInvitations();
-    await userEvent.type(await screen.findByRole('textbox', { name: 'Invite by email' }), 'friend@example.com{Enter}');
+    await sendInviteTo('a@example.com,\nb@example.com');
 
-    await waitFor(() => expect(sendLeagueInvitationsMock).toHaveBeenCalledTimes(1));
+    await waitFor(() =>
+      expect(sendLeagueInvitationsMock).toHaveBeenCalledWith({ path: { id: 'league-1' }, body: { emails: ['a@example.com', 'b@example.com'] } }),
+    );
+    expect(sendLeagueInvitationsMock).toHaveBeenCalledTimes(1);
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Invitations sent to 2 people');
+  });
+
+  it('shows the API\'s refusal of a list it will not take, such as one too long, and keeps the pasted list', async () => {
+    sendLeagueInvitationsMock.mockResolvedValue({
+      error: { error: { code: 'VALIDATION_ERROR', message: 'body/emails must NOT have more than 50 items' } },
+    });
+
+    await sendInviteTo('a@example.com b@example.com');
+
+    expect(await screen.findByTestId('league-invite-error')).toBeVisible();
+    expect(screen.getByRole('textbox', { name: 'Invite by email' })).toHaveValue('a@example.com b@example.com');
   });
 
   it('tells the commissioner an email already belongs to a member instead of implying it was sent', async () => {
@@ -582,6 +597,8 @@ describe('Commissioner tools › Invites: invite people', () => {
       expect(screen.getByRole('textbox', { name: 'Join link' })).toHaveValue(`${window.location.origin}/invite/link-code`),
     );
     expect(screen.getByText('Anyone with the link can join. 2 people have used it.')).toBeInTheDocument();
+    // The invite code beside the link, so a commissioner can read it out for the Join box on Welcome (#2705).
+    expect(screen.getByTestId('league-join-code')).toHaveTextContent('link-code');
     expect(screen.getByTestId('league-create-join-url')).toHaveTextContent('New link');
   });
 

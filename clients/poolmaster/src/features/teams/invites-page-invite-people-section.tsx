@@ -12,10 +12,12 @@ import {
   SectionStack,
   showToast,
   Text,
+  Textarea,
 } from '@/features/shared/ui';
 import { extractErrorMessage, throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { buildInviteUrl, describeInviteResult, joinedCount } from './invites-page-helpers';
+import { QueryKeys } from '@/lib/query-keys';
+import { buildInviteUrl, describeInviteResults, joinedCount, splitEmailList } from './invites-page-helpers';
 
 type InvitesPageInvitePeopleSectionProps = {
   invitationsKey: QueryKey;
@@ -24,16 +26,19 @@ type InvitesPageInvitePeopleSectionProps = {
   leagueId: string;
 };
 
-/** Invite by email, and the league's join link with Copy. */
+/**
+ * Invite by email, a pasted list sent in one request (#2705), and the league's join link with Copy
+ * and its invite code, which a commissioner can read out for the Join box on Welcome.
+ */
 export function InvitesPageInvitePeopleSection({ invitationsKey, isInactiveLeague, joinLink, leagueId }: InvitesPageInvitePeopleSectionProps) {
-  const [inviteEmail, setInviteEmail] = useState('');
+  const [inviteEmails, setInviteEmails] = useState('');
   const joinUrl = joinLink ? buildInviteUrl(joinLink.inviteCode) : '';
 
   const sendInviteMutation = useInvalidatingMutation({
-    mutationFn: async (email: string) => {
+    mutationFn: async (emails: string[]) => {
       const response = await sendLeagueInvitations({
         path: { id: leagueId },
-        body: { emails: [email] },
+        body: { emails },
       });
       if (!response.data) {
         throwApiError(response.error, 'Invitation send response is missing data.');
@@ -41,12 +46,12 @@ export function InvitesPageInvitePeopleSection({ invitationsKey, isInactiveLeagu
       return response.data;
     },
     onSuccess: (result) => {
-      const outcome = describeInviteResult(result);
-      if (outcome?.kind === 'sent') {
-        showToast({ title: outcome.message, tone: 'success' });
+      const { toast } = describeInviteResults(result);
+      if (toast) {
+        showToast({ title: toast, tone: 'success' });
       }
     },
-    invalidates: [invitationsKey],
+    invalidates: [invitationsKey, QueryKeys.leagueSetupGuide.byLeague(leagueId)],
   });
 
   const inviteLinkMutation = useInvalidatingMutation({
@@ -57,53 +62,54 @@ export function InvitesPageInvitePeopleSection({ invitationsKey, isInactiveLeagu
       }
       return response.data.invitation;
     },
-    invalidates: [invitationsKey],
+    invalidates: [invitationsKey, QueryKeys.leagueSetupGuide.byLeague(leagueId)],
   });
 
   async function handleSendInvite(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
-    const email = inviteEmail.trim();
-    if (!email || isInactiveLeague) {
+    const emails = splitEmailList(inviteEmails);
+    if (emails.length === 0 || isInactiveLeague) {
       return;
     }
     try {
-      await sendInviteMutation.mutateAsync(email);
-      setInviteEmail('');
+      await sendInviteMutation.mutateAsync(emails);
+      setInviteEmails('');
     } catch {
-      // Error state is rendered from the mutation; the typed email stays for a retry.
+      // Error state is rendered from the mutation; the pasted list stays for a retry.
     }
   }
 
-  const inviteResult = sendInviteMutation.data ? describeInviteResult(sendInviteMutation.data) : null;
+  const inviteNotices = sendInviteMutation.data ? describeInviteResults(sendInviteMutation.data).notices : [];
 
   return (
     <SectionCard testId="league-invite-people" title={displayString('page.teams.invitePeopleInvitePeople')}>
       <SectionStack>
         <form className="space-y-3 px-4 py-4" onSubmit={(event) => void handleSendInvite(event)}>
-          <FormField helperText={displayString('page.teams.invitePeopleTheyGetTheir')} label={displayString('page.teams.invitePeopleInviteByEmail')}>
-            <div className="flex flex-wrap gap-3">
-              <Input
+          <FormField helperText={displayString('page.teams.invitePeoplePasteEmails')} label={displayString('page.teams.invitePeopleInviteByEmail')}>
+            <div className="flex flex-wrap items-start gap-3">
+              <Textarea
                 aria-label={displayString('page.teams.invitePeopleInviteByEmail')}
                 className="min-w-0 flex-[1_1_16rem]"
                 data-testid="league-invite-email"
                 disabled={isInactiveLeague}
-                onChange={(event) => setInviteEmail(event.target.value)}
-                placeholder={displayString('page.teams.invitePeopleMemberExampleCom')}
-                type="email"
-                value={inviteEmail}
+                onChange={(event) => setInviteEmails(event.target.value)}
+                placeholder={displayString('page.teams.invitePeopleEmailListPlaceholder')}
+                value={inviteEmails}
               />
               <Button
                 data-testid="league-send-invite"
-                disabled={sendInviteMutation.isPending || !inviteEmail.trim() || isInactiveLeague}
+                disabled={sendInviteMutation.isPending || splitEmailList(inviteEmails).length === 0 || isInactiveLeague}
                 type="submit"
               >
-                {sendInviteMutation.isPending ? displayString('page.teams.invitePeopleSending') : displayString('page.teams.invitePeopleSendInvite')}
+                {sendInviteMutation.isPending ? displayString('page.teams.invitePeopleSending') : displayString('page.teams.invitePeopleSendInvites')}
               </Button>
             </div>
           </FormField>
-          {inviteResult?.kind === 'notice' ? <Notice tone={inviteResult.tone}>{inviteResult.message}</Notice> : null}
+          {inviteNotices.map((notice) => (
+            <Notice data-testid="league-invite-notice" key={notice.message} tone={notice.tone}>{notice.message}</Notice>
+          ))}
           {sendInviteMutation.isError ? (
-            <Notice tone="danger">
+            <Notice data-testid="league-invite-error" tone="danger">
               {extractErrorMessage(sendInviteMutation.error, { fallback: displayString('page.teams.invitePeopleWeCouldNot') })}
             </Notice>
           ) : null}
@@ -148,6 +154,11 @@ export function InvitesPageInvitePeopleSection({ invitationsKey, isInactiveLeagu
               </div>
             </div>
           </FormField>
+          {joinLink ? (
+            <Text as="p" data-testid="league-join-code" variant="meta">
+              {displayString('page.teams.invitePeopleInviteCode', { code: joinLink.inviteCode })}
+            </Text>
+          ) : null}
           {inviteLinkMutation.isError ? (
             <Notice tone="danger">
               {extractErrorMessage(inviteLinkMutation.error, { fallback: displayString('page.teams.invitePeopleWeCouldNot2') })}
