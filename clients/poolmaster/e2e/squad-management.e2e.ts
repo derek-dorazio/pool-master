@@ -119,6 +119,8 @@ test('an owner renames their squad, changes its icon and adds a co-owner by invi
       await registerFreshUser(commissioner, run.commissioner);
       await expect(commissioner.getByTestId('authenticated-landing')).toBeVisible();
 
+      await commissioner.getByTestId('welcome-choice-start').click();
+
       await commissioner.getByTestId('welcome-create-league').click();
       // Code before name, as in the journey: a typed code is never replaced by the suggestion
       // the name field makes when it loses focus.

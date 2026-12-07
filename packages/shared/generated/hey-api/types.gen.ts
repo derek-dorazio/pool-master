@@ -4557,6 +4557,95 @@ export type SendLeagueInvitationsResponse = {
 };
 
 /**
+ * One step of a league's setup guide (#2705).
+ */
+export type LeagueSetupGuideStepDto = {
+    /**
+     * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
+     */
+    step: 'INVITE_MEMBERS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+    /**
+     * Whether the step is done, worked out by the API from the league's rows.
+     */
+    isDone: boolean;
+    /**
+     * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
+     */
+    doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+    /**
+     * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
+     */
+    count: number | null;
+};
+
+/**
+ * A new league's setup guide for its commissioners (#2705).
+ */
+export type LeagueSetupGuideDto = {
+    /**
+     * Whether League Home shows the guide to its commissioners: false once every step is done, once a commissioner dismissed it, or while the league is inactive. The web shows exactly this.
+     */
+    isShown: boolean;
+    /**
+     * The guide's steps, in the order it lists them. Any step may be done first.
+     */
+    steps: Array<{
+        /**
+         * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
+         */
+        step: 'INVITE_MEMBERS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+        /**
+         * Whether the step is done, worked out by the API from the league's rows.
+         */
+        isDone: boolean;
+        /**
+         * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
+         */
+        doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+        /**
+         * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
+         */
+        count: number | null;
+    }>;
+};
+
+/**
+ * League setup guide response.
+ */
+export type LeagueSetupGuideResponse = {
+    /**
+     * A new league's setup guide for its commissioners (#2705).
+     */
+    guide: {
+        /**
+         * Whether League Home shows the guide to its commissioners: false once every step is done, once a commissioner dismissed it, or while the league is inactive. The web shows exactly this.
+         */
+        isShown: boolean;
+        /**
+         * The guide's steps, in the order it lists them. Any step may be done first.
+         */
+        steps: Array<{
+            /**
+             * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
+             */
+            step: 'INVITE_MEMBERS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+            /**
+             * Whether the step is done, worked out by the API from the league's rows.
+             */
+            isDone: boolean;
+            /**
+             * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
+             */
+            doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+            /**
+             * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
+             */
+            count: number | null;
+        }>;
+    };
+};
+
+/**
  * Generated invite-link response.
  */
 export type GenerateInviteLinkResponse = {
@@ -43119,6 +43208,119 @@ export type UpdateLeagueEventEmailSettingsResponses = {
 };
 
 export type UpdateLeagueEventEmailSettingsResponse = UpdateLeagueEventEmailSettingsResponses[keyof UpdateLeagueEventEmailSettingsResponses];
+
+export type GetLeagueSetupGuideData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/setup-guide';
+};
+
+export type GetLeagueSetupGuideErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type GetLeagueSetupGuideError = GetLeagueSetupGuideErrors[keyof GetLeagueSetupGuideErrors];
+
+export type GetLeagueSetupGuideResponses = {
+    /**
+     * League setup guide response.
+     */
+    200: LeagueSetupGuideResponse;
+};
+
+export type GetLeagueSetupGuideResponse = GetLeagueSetupGuideResponses[keyof GetLeagueSetupGuideResponses];
+
+export type ConfirmLeagueSetupSettingsData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/setup-guide/settings-confirmed';
+};
+
+export type ConfirmLeagueSetupSettingsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type ConfirmLeagueSetupSettingsError = ConfirmLeagueSetupSettingsErrors[keyof ConfirmLeagueSetupSettingsErrors];
+
+export type ConfirmLeagueSetupSettingsResponses = {
+    /**
+     * League setup guide response.
+     */
+    200: LeagueSetupGuideResponse;
+};
+
+export type ConfirmLeagueSetupSettingsResponse = ConfirmLeagueSetupSettingsResponses[keyof ConfirmLeagueSetupSettingsResponses];
+
+export type DismissLeagueSetupGuideData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/setup-guide/dismiss';
+};
+
+export type DismissLeagueSetupGuideErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type DismissLeagueSetupGuideError = DismissLeagueSetupGuideErrors[keyof DismissLeagueSetupGuideErrors];
+
+export type DismissLeagueSetupGuideResponses = {
+    /**
+     * League setup guide response.
+     */
+    200: LeagueSetupGuideResponse;
+};
+
+export type DismissLeagueSetupGuideResponse = DismissLeagueSetupGuideResponses[keyof DismissLeagueSetupGuideResponses];
 
 export type InactivateLeagueData = {
     body?: never;
