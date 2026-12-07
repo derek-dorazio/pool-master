@@ -150,4 +150,22 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
       return true;
     });
   }
+
+  async storeMissingStandings({ leagueId, championshipYear }: LeagueChampionshipYearKey, standings: readonly LeagueChampionshipYearStandingRow[]): Promise<boolean> {
+    if (standings.length === 0) return false;
+    // Only a closed year with none stored takes them, so a second run, or a race with another,
+    // never adds a place; the unique key holds one row per squad either way.
+    return this.prisma.$transaction(async (tx) => {
+      const closed = await tx.leagueChampionshipYear.findUnique({
+        where: { leagueId_championshipYear: { leagueId, championshipYear } },
+        select: { id: true, _count: { select: { standings: true } } },
+      });
+      if (closed === null || closed._count.standings > 0) return false;
+      const { count } = await tx.leagueChampionshipYearStanding.createMany({
+        data: standings.map((row) => ({ leagueChampionshipYearId: closed.id, ...row })),
+        skipDuplicates: true,
+      });
+      return count > 0;
+    });
+  }
 }

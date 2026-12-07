@@ -4,7 +4,7 @@
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { ChampionshipYearRepository, ChampionshipYearUnfinishedContest } from '@poolmaster/shared/db';
+import type { ChampionshipYearRepository, ChampionshipYearUnfinishedContest, LeagueChampionshipYearKey } from '@poolmaster/shared/db';
 import { ChampionshipYearStatus, type ChampionshipYearSeasonSlots, ContestStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 
@@ -53,6 +53,15 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
       });
     }
     return byYear;
+  }
+
+  async findClosedYearsWithoutStandings(): Promise<LeagueChampionshipYearKey[]> {
+    // A league with no squad closes with no standings and has none to store.
+    return this.prisma.leagueChampionshipYear.findMany({
+      where: { standings: { none: {} }, league: { squads: { some: {} } } },
+      select: { leagueId: true, championshipYear: true },
+      orderBy: [{ championshipYear: 'asc' }, { leagueId: 'asc' }],
+    });
   }
 
   async findUnfinishedContests(year: number, now: Date): Promise<ChampionshipYearUnfinishedContest[]> {

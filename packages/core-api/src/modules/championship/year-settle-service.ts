@@ -10,6 +10,8 @@
  * - else one year-end job (CLOSE_LEAGUE_CHAMPIONSHIP_YEAR) per league with contests in the year
  *   not yet closed, in one insert; each job's dedupe key keeps one waiting per league and year;
  * - else, every league closed, the year is SETTLED.
+ * Each run also queues the year-end job of any league year closed before the close stored its
+ * standings, which stores them under the year's frozen profiles; once stored, it finds none.
  * Hourly, not daily: a restart starts the timer over, and a run past nothing due costs a read of
  * the OPEN years. Every server task runs it; the run is on the task holding its job lock (#1159).
  */
@@ -85,6 +87,7 @@ export class ChampionshipYearSettleScheduler {
   /** Checks every OPEN year, oldest first, and answers what each check did. */
   async checkYears(): Promise<Map<number, YearCheckOutcome>> {
     const outcomes = new Map<number, YearCheckOutcome>();
+    await this.queueMissingStandings();
     const open = await this.options.years.findOpenYears();
     // The Seasons of every open year in one read; a year past its settle date then reads its own.
     const seasonsByYear = await this.options.years.readSettleSeasons(open);
@@ -93,6 +96,15 @@ export class ChampionshipYearSettleScheduler {
     }
     this.options.logger?.info({ action: 'championship.yearCheck.ran', data: { outcomes: Object.fromEntries(outcomes) } }, 'Championship year check finished');
     return outcomes;
+  }
+
+  /** Queues the year-end job of each league year closed with no standings stored, which stores them. */
+  private async queueMissingStandings(): Promise<void> {
+    const keys = await this.options.years.findClosedYearsWithoutStandings();
+    if (keys.length === 0) return;
+    // poolmaster-allow-direct-job: the championship year check's timer stores closed years' missing standings
+    await this.options.jobs.enqueueAll(keys.map((key) => closeLeagueChampionshipYearJob(this.options.jobs, key)));
+    this.options.logger?.info({ action: 'championship.year.storingStandings', data: { leagueYearCount: keys.length } }, 'Queued the year end of each closed league year with no standings stored');
   }
 
   /**
