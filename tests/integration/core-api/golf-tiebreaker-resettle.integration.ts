@@ -5,11 +5,12 @@
  * their guess came (`tiebreakerDistance`), sharing a place at equal distance. A guess outside the
  * contest's range, or on a contest with no tiebreaker, is refused. A result corrected after
  * settlement is applied by a root admin's Re-settle: places move and the squads' finishes are
- * written again. Only fixture rows (league, field, tiers, contest, picks) are inserted; the
+ * written again, so an open cup that counts the contest reads its teams' new points through the cup
+ * routes. Only fixture rows (league, field, tiers, contest, picks) are inserted; the
  * guesses, the slot moves and the Re-settle go through the routes.
  */
 import { expect } from '@jest/globals';
-import { ContestEntryStatus, ContestStatus, ContestType, CupStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, TiebreakerKind } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, CupStatus, LeaguePlan, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, TiebreakerKind } from '@poolmaster/shared/domain';
 import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
 import { STANDARD_PROFILE } from '../../support/points-profiles';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
@@ -207,6 +208,44 @@ describe('a root admin re-settles a golf contest whose result changed (#2682, 18
     const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: golf.contest.id }, select: { status: true, resettledAt: true } });
     expect(contest.status).toBe(ContestStatus.COMPLETED);
     expect(contest.resettledAt).toBeInstanceOf(Date);
+  });
+
+  it('moves the open cup\'s points for each team with the replaced finishes, read through the cup routes', async () => {
+    const golf = await golfContest({ countsInCups: true });
+    const prisma = getPrisma();
+    // A plan with cup standings, so the league's members can read the cup.
+    await prisma.league.update({ where: { id: golf.contest.leagueId }, data: { plan: LeaguePlan.PREMIUM } });
+    await golf.moveSlot(SeasonSlotStatus.IN_PROGRESS);
+    // Golfers 0 and 3 total -9; golfers 2 and 1 total -6. The first and third teams share first.
+    await golf.scoreField([-10, -4, -2, 1]);
+    await golf.moveSlot(SeasonSlotStatus.COMPLETED);
+    const { sportLeagueId } = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: golf.contest.sportLeagueSeasonId }, select: { sportLeagueId: true } });
+    const cup = await new PrismaCupRepository(prisma).ensure({
+      leagueId: golf.contest.leagueId, championshipYear: golf.contest.championshipYear, sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma),
+    });
+    /** Each team's place in the contest and points in the open cup, from the squad points route, in entry order. */
+    const cupPoints = async () => Promise.all(golf.entries.map(async ({ squad, headers }) => {
+      const answer = await getApp().inject({ method: 'GET', url: `/api/v1/leagues/${golf.contest.leagueId}/cups/${cup.id}/squads/${squad.id}`, headers });
+      expect([answer.statusCode, answer.statusCode === 200 ? '' : answer.body]).toEqual([200, '']);
+      const { squadPoints } = answer.json<{ squadPoints: { points: number; contests: { contestId: string; displayPlace: string | null; points: number }[] } }>();
+      const counted = expectDefined(squadPoints.contests.find((row) => row.contestId === golf.contest.id));
+      expect(squadPoints.points).toBe(counted.points);
+      return { displayPlace: counted.displayPlace, points: counted.points };
+    }));
+    const before = await cupPoints();
+    expect(before.map((row) => row.displayPlace)).toEqual(['T1', '3', 'T1']);
+    expect(expectDefined(before[0]).points).toBeGreaterThan(expectDefined(before[1]).points);
+
+    // The feed corrects golfer 3 to +9 after settlement: the second team now wins alone.
+    await golf.scoreField([-10, -4, -2, 9]);
+    await golf.resettle();
+
+    const after = await cupPoints();
+    expect(after.map((row) => row.displayPlace)).toEqual(['T2', '1', 'T2']);
+    expect(expectDefined(after[1]).points).toBeGreaterThan(expectDefined(before[1]).points);
+    expect(expectDefined(after[0]).points).toBeLessThan(expectDefined(before[0]).points);
+    expect(expectDefined(after[1]).points).toBeGreaterThan(expectDefined(after[0]).points);
+    await expect(prisma.cup.findUniqueOrThrow({ where: { id: cup.id }, select: { status: true } })).resolves.toEqual({ status: CupStatus.OPEN });
   });
 
   it('leaves a crowned cup that counts the contest as crowned, and raises one CUP_CHANGED_AFTER_CROWNING warning for the cup and slot', async () => {
