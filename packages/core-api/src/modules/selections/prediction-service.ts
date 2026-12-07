@@ -1120,7 +1120,7 @@ export class PredictionService {
       againstTheSpread: pickBasis === GamePickBasis.AGAINST_THE_SPREAD,
       sportEvent,
       // The week's own covered slots close it (#2016, 18.A0): a later week of an event under way is still open.
-      window: cutoffTiming(contestCutoff(rules, { coveredSlots }), sportEvent, matches),
+      window: cutoffTiming(contestCutoff(rules, { coveredSlots }), sportEvent, matches, this.now()),
       openingRound: openingRoundNumber(matches),
       field,
       seedOf: knockoutSeeds(field),

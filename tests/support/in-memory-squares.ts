@@ -15,7 +15,6 @@ import type {
 import {
   ContestEntryStatus,
   ContestStatus,
-  isMatchUnplayed,
   MatchStatus,
   PeriodKind,
   ContestType,
@@ -60,7 +59,7 @@ export class InMemorySquares {
       clear: (box) => Promise.resolve(this.clear(box)),
       findDraw: (contestId) => Promise.resolve(this.draws.get(contestId) ?? null),
       recordDraw: (draw) => Promise.resolve(this.recordDraw(draw)),
-      findDueForAutoDraw: (kickoffBy) => Promise.resolve(this.findDueForAutoDraw(kickoffBy)),
+      findDueForAutoDraw: (now, kickoffBy) => Promise.resolve(this.findDueForAutoDraw(now, kickoffBy)),
       findWinners: (contestId) => Promise.resolve([...(this.winners.get(contestId) ?? [])]),
       replaceWinners: (contestId, winners) => {
         this.winners.set(contestId, [...winners]);
@@ -69,8 +68,8 @@ export class InMemorySquares {
     };
   }
 
-  /** As the Prisma read: open or live squares contests with no digits whose game is under way or kicks off by `kickoffBy`, or whose board is full, while the draw is open (game not over or cancelled, first period not scored). */
-  private findDueForAutoDraw(kickoffBy: Date): string[] {
+  /** As the Prisma read: open or live squares contests with no digits whose game is under way or kicks off by `kickoffBy` (a postponed game only while its kickoff is after `now`), or whose board is full, while the draw is open (game not over or cancelled, first period not scored). */
+  private findDueForAutoDraw(now: Date, kickoffBy: Date): string[] {
     return [...this.world.contests.values()]
       .filter((contest) => contest.contestType === ContestType.SQUARES
         && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)
@@ -84,7 +83,9 @@ export class InMemorySquares {
         if (game.sideResults.some((side) => side.periodScores.some((period) => period.kind === PeriodKind.REGULAR && period.periodNumber === 1))) return false;
         if (game.status === MatchStatus.IN_PROGRESS || this.boxesOf(contest.id).length === 100) return true;
         const kickoff = game.scheduledDate ?? this.world.sportEvents.get(match.sportEventId)?.startDate;
-        return isMatchUnplayed(game.status) && kickoff !== undefined && kickoff <= kickoffBy;
+        if (kickoff === undefined || kickoff > kickoffBy) return false;
+        // A postponed game counts only while its kickoff is ahead (#2701).
+        return game.status === MatchStatus.SCHEDULED || kickoff > now;
       })
       .map((contest) => contest.id);
   }
