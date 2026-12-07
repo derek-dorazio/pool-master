@@ -12,6 +12,7 @@ import {
   ParticipantType,
   ProviderCode,
   ProviderSyncFindingKind,
+  ProviderSyncFindingReason,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
   Sport,
@@ -152,7 +153,7 @@ async function providerLookup(): Promise<SportDataProviderLookup> {
 function openFindings(sportLeagueId: string) {
   return getPrisma().providerSyncFinding.findMany({
     where: { sportLeagueId, status: ProviderSyncFindingStatus.OPEN },
-    select: { kind: true, severity: true, providerValue: true, providerValueName: true, participantId: true, seasonSlotId: true },
+    select: { kind: true, severity: true, providerValue: true, providerValueName: true, reason: true, participantId: true, seasonSlotId: true },
     orderBy: [{ kind: 'asc' }, { providerValue: 'asc' }],
   });
 }
@@ -169,7 +170,8 @@ describe('Provider switch (#2032)', () => {
       kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING,
       severity: ProviderSyncFindingSeverity.ERROR,
       providerValue: 'K',
-      providerValueName: 'Position K: none at BALLDONTLIE ncaaf',
+      providerValueName: null,
+      reason: ProviderSyncFindingReason.POSITION_NOT_AT_TARGET,
     })]);
     const settings = buildSportLeagueService(getPrisma(), undefined, await providerLookup());
     await expect(settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId }))
@@ -245,7 +247,8 @@ describe('Provider switch (#2032)', () => {
       kind: ProviderSyncFindingKind.REMAP_MAPPING_MISSING,
       severity: ProviderSyncFindingSeverity.ERROR,
       providerValue: '2027',
-      providerValueName: 'Season 2027: none at BALLDONTLIE ncaaf',
+      providerValueName: null,
+      reason: ProviderSyncFindingReason.SEASON_NOT_AT_TARGET,
     })]);
     const settings = buildSportLeagueService(prisma, undefined, await providerLookup());
     await expect(settings.updateSportLeague(league.id, { syncProviderLeagueId: league.nextProviderLeagueId }))

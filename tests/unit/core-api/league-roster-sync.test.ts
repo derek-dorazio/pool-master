@@ -183,7 +183,7 @@ describe('LeagueRosterSync', () => {
     expect(outcome.result).toMatchObject({ listed: 4, rostered: 1, notEligible: 3 });
   });
 
-  it('leaves off a player on no team, and one whose team is mapped to no team of the league with an unmapped participant finding named for the team as the feed names it', async () => {
+  it('leaves off a player on no team, and one whose team is mapped to no team of the league with an unmapped participant finding named for the team as the feed names it, or with no name where the feed sends none', async () => {
     const { run, writes, findings, league } = build({
       roster: [
         player('39', { teamExternalId: null }),
@@ -198,7 +198,7 @@ describe('LeagueRosterSync', () => {
     expect(findings.raiseUnmappedParticipants).toHaveBeenCalledWith({
       sportLeagueId: league.id,
       providerSourceId: league.selectedProviderMapping?.providerId,
-      participants: [{ externalId: '99', name: 'Buffalo Bills' }, { externalId: '98', name: 'Sam Roe\'s team' }],
+      participants: [{ externalId: '99', name: 'Buffalo Bills' }, { externalId: '98', name: null }],
     });
     expect(outcome.result).toMatchObject({ listed: 3, rostered: 0, notEligible: 1, teamUnmapped: 2 });
   });

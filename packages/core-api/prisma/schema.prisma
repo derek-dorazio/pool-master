@@ -702,6 +702,27 @@ enum PrismaProviderSyncFindingSeverity {
   INFO
 }
 
+/// Why a sync found what a finding says (#2677), kept apart from the feed's own name.
+enum PrismaProviderSyncFindingReason {
+  POSITION_NOT_AT_TARGET
+  CONFERENCE_NOT_AT_TARGET
+  DIVISION_NOT_AT_TARGET
+  SEASON_NOT_AT_TARGET
+  SLOT_NOT_AT_TARGET
+  SEED_GROUP_NOT_AT_TARGET
+  SCORED_FORMAT_NOT_AT_TARGET
+  SESSION_TYPE_NOT_AT_TARGET
+  TEAM_NOT_AT_TARGET
+  EVENT_NOT_AT_TARGET
+  PLAYER_NOT_AT_TARGET
+  GAME_TEAM_ID_MISSING
+  GAME_DATE_MISSING
+  GAME_SHARED
+  GAME_NONE_ON_DAY
+  GAME_AMBIGUOUS_ON_DAY
+  SLOT_GAME_NOT_MATCHED
+}
+
 /// Where a sync finding stands (#1999).
 enum PrismaProviderSyncFindingStatus {
   OPEN
@@ -6891,9 +6912,17 @@ model ProviderSyncFinding {
   /// seasonSlotId.
   /// Source: FEED (the unmapped value as sent). Write: ONCE.
   providerValue         String?                           @map("provider_value") @db.VarChar(255)
-  /// The feed's own name for that value, when it sent one. Not part of the subject.
+  /// The feed's own name for that value, when it sent one; never a sentence of ours (#2677). Not
+  /// part of the subject.
   /// Source: FEED (the provider's name for the value). Write: ONCE.
   providerValueName     String?                           @map("provider_value_name") @db.VarChar(255)
+  /// Why the sync raised it, where its kind alone does not say (#2677): a typed reason, never a
+  /// sentence in `providerValueName`. Not part of the subject; null for kinds that need none.
+  /// Source: SYSTEM (the sync that raises it, again on each raise that gives one). Write: UPDATED.
+  reason                PrismaProviderSyncFindingReason?  @map("reason")
+  /// How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games found); null otherwise.
+  /// Source: SYSTEM (with `reason`). Write: UPDATED.
+  reasonCount           Int?                              @map("reason_count")
   /// The season type of the place the feed put games in, where the finding is about a place no
   /// slot mapping names or one dated outside its Season (SLOT_VALUE_UNMAPPED, SLOT_OUTSIDE_SEASON,
   /// #2442): typed, as SEASON_PLACE mappings hold it, never a code in `providerValue`. Part of the

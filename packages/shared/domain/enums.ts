@@ -1313,6 +1313,68 @@ export const ProviderSyncFindingSeverityOrder = explicitOrder<ProviderSyncFindin
 });
 
 /**
+ * Why a sync found what a finding says (#2677), kept apart from what the feed sent: a typed
+ * reason, never a sentence in `providerValueName`. Null on a finding whose kind says it all.
+ */
+export const ProviderSyncFindingReason = {
+  /** A position the provider league being switched to has no code for (a re-map). */
+  POSITION_NOT_AT_TARGET: 'POSITION_NOT_AT_TARGET',
+  /** A conference the provider league being switched to has no code for (a re-map). */
+  CONFERENCE_NOT_AT_TARGET: 'CONFERENCE_NOT_AT_TARGET',
+  /** A division the provider league being switched to has no code for (a re-map). */
+  DIVISION_NOT_AT_TARGET: 'DIVISION_NOT_AT_TARGET',
+  /** A Season the provider league being switched to has no id for (a re-map). */
+  SEASON_NOT_AT_TARGET: 'SEASON_NOT_AT_TARGET',
+  /** A slot the provider league being switched to does not place (a re-map). */
+  SLOT_NOT_AT_TARGET: 'SLOT_NOT_AT_TARGET',
+  /** A seed group the provider league being switched to has no value for (a re-map). */
+  SEED_GROUP_NOT_AT_TARGET: 'SEED_GROUP_NOT_AT_TARGET',
+  /** A scored format the provider league being switched to does not score (a re-map). */
+  SCORED_FORMAT_NOT_AT_TARGET: 'SCORED_FORMAT_NOT_AT_TARGET',
+  /** A session type the provider league being switched to has none of (a re-map). */
+  SESSION_TYPE_NOT_AT_TARGET: 'SESSION_TYPE_NOT_AT_TARGET',
+  /** A team the provider league being switched to has no id for (a re-map). */
+  TEAM_NOT_AT_TARGET: 'TEAM_NOT_AT_TARGET',
+  /** An event the provider league being switched to has no id for (a re-map). */
+  EVENT_NOT_AT_TARGET: 'EVENT_NOT_AT_TARGET',
+  /** A player the provider league being switched to has no id for (a re-map). */
+  PLAYER_NOT_AT_TARGET: 'PLAYER_NOT_AT_TARGET',
+  /** A re-map's Game has a team with no id at the provider league switched to. */
+  GAME_TEAM_ID_MISSING: 'GAME_TEAM_ID_MISSING',
+  /** A re-map's Game has no date to find it by. */
+  GAME_DATE_MISSING: 'GAME_DATE_MISSING',
+  /** A re-map's Game's one game there is also another Game's. */
+  GAME_SHARED: 'GAME_SHARED',
+  /** No game of a re-map's Game's two teams on its day there. */
+  GAME_NONE_ON_DAY: 'GAME_NONE_ON_DAY',
+  /** More than one game of its two teams on its day there; the finding's `reasonCount` says how many. */
+  GAME_AMBIGUOUS_ON_DAY: 'GAME_AMBIGUOUS_ON_DAY',
+  /** A game a root admin confirmed on a slot whose Game the re-map did not match. */
+  SLOT_GAME_NOT_MATCHED: 'SLOT_GAME_NOT_MATCHED',
+} as const;
+export type ProviderSyncFindingReason = (typeof ProviderSyncFindingReason)[keyof typeof ProviderSyncFindingReason];
+/** The order the reasons are listed in. */
+export const ProviderSyncFindingReasonOrder = explicitOrder<ProviderSyncFindingReason>({
+  [ProviderSyncFindingReason.POSITION_NOT_AT_TARGET]: 0,
+  [ProviderSyncFindingReason.CONFERENCE_NOT_AT_TARGET]: 1,
+  [ProviderSyncFindingReason.DIVISION_NOT_AT_TARGET]: 2,
+  [ProviderSyncFindingReason.SEASON_NOT_AT_TARGET]: 3,
+  [ProviderSyncFindingReason.SLOT_NOT_AT_TARGET]: 4,
+  [ProviderSyncFindingReason.SEED_GROUP_NOT_AT_TARGET]: 5,
+  [ProviderSyncFindingReason.SCORED_FORMAT_NOT_AT_TARGET]: 6,
+  [ProviderSyncFindingReason.SESSION_TYPE_NOT_AT_TARGET]: 7,
+  [ProviderSyncFindingReason.TEAM_NOT_AT_TARGET]: 8,
+  [ProviderSyncFindingReason.EVENT_NOT_AT_TARGET]: 9,
+  [ProviderSyncFindingReason.PLAYER_NOT_AT_TARGET]: 10,
+  [ProviderSyncFindingReason.GAME_TEAM_ID_MISSING]: 11,
+  [ProviderSyncFindingReason.GAME_DATE_MISSING]: 12,
+  [ProviderSyncFindingReason.GAME_SHARED]: 13,
+  [ProviderSyncFindingReason.GAME_NONE_ON_DAY]: 14,
+  [ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY]: 15,
+  [ProviderSyncFindingReason.SLOT_GAME_NOT_MATCHED]: 16,
+});
+
+/**
  * Where a sync finding stands (#1999). The sync raises it OPEN; it is RESOLVED when the sync
  * stops seeing it or an admin fixes it, and WAIVED when an admin accepts it, with a note. A
  * waived finding stays waived when the sync sees it again; a resolved one opens again.

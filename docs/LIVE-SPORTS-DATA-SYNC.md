@@ -1073,6 +1073,12 @@ the switch waits on it.
    - confirms each game a root admin **confirmed on a slot** for the new provider league, as the
      same Game found above. One whose Game is not matched is a `REMAP_GAME_UNMATCHED` ERROR naming
      the slot, to confirm again.
+   Each re-map finding carries a typed **reason** (#2677): what kind of data row is missing
+   (`POSITION_NOT_AT_TARGET`, `SEASON_NOT_AT_TARGET`, `TEAM_NOT_AT_TARGET`, `EVENT_NOT_AT_TARGET`,
+   `PLAYER_NOT_AT_TARGET`...), or why a Game was not matched (`GAME_NONE_ON_DAY`,
+   `GAME_AMBIGUOUS_ON_DAY` with its candidate count in `reasonCount`, `GAME_SHARED`...). The feed's
+   own name for the value stays in `providerValueName`, never a sentence of ours; Findings shows the
+   reason's code and words beside it.
    Within one vendor the game, event and player ids are the same, so only the data rows and the
    confirmed slot games are re-mapped. The same Participants are kept; the old provider's rows stay.
 3. **Fix and run again** until no ERROR is left. Each run raises what it still finds and resolves
