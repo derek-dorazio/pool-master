@@ -262,21 +262,21 @@ describe('survivorRun', () => {
   const winning = { games: [won], pick: { sportEventRoundMatchId: 'w', sportEventParticipantId: 'w-home', void: null } };
   const losing = { games: [lost], pick: { sportEventRoundMatchId: 'l', sportEventParticipantId: 'l-home', void: null } };
 
-  it('counts the weeks survived, puts the entry out at its first loss, and plays no week after it', () => {
+  it('counts the weeks survived, puts the entry out at its first loss, naming the slot it went out in, and plays no week after it', () => {
     const run = survivorRun([
       survivorWeek({ sportEventId: 'w1', ...winning, pickedParticipantId: 'bills' }),
       survivorWeek({ sportEventId: 'w2', ...losing, pickedParticipantId: 'jets' }),
       survivorWeek({ sportEventId: 'w3', ...winning, pickedParticipantId: 'chiefs' }),
     ], 1);
     expect(run.weeks.map((week) => week.outcome)).toEqual([SurvivorWeekOutcome.SURVIVED, SurvivorWeekOutcome.ELIMINATED, null]);
-    expect(run).toMatchObject({ eliminatedAt: 1, weeksSurvived: 1 });
+    expect(run).toMatchObject({ eliminatedAt: 1, eliminatedInSlotId: 'slot-w2', weeksSurvived: 1 });
     expect([...run.usedParticipantIds]).toEqual(['bills', 'jets']);
   });
 
   it('puts the entry out in a started week it did not submit, but not in one not yet started', () => {
     expect(survivorRun([survivorWeek({ sportEventId: 'w1', ...winning, submitted: false })], 1).eliminatedAt).toBe(0);
     const ahead = survivorRun([survivorWeek({ sportEventId: 'w1', started: false, submitted: false, pick: null })], 1);
-    expect(ahead).toMatchObject({ eliminatedAt: null, weeksSurvived: 0 });
+    expect(ahead).toMatchObject({ eliminatedAt: null, eliminatedInSlotId: null, weeksSurvived: 0 });
     expect(ahead.weeks[0]?.outcome).toBeNull();
   });
 

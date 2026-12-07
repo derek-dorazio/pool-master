@@ -1658,7 +1658,7 @@ export class ContestService {
         squadId: entry.squadId,
         squadName: entry.squadName,
         alive,
-        eliminatedInSlotId: run.eliminatedAt === null ? null : run.weeks.at(run.eliminatedAt)?.contestSeasonSlotId ?? null,
+        eliminatedInSlotId: run.eliminatedInSlotId,
         weeksSurvived: run.weeksSurvived,
         livesLeft: run.livesLeft,
         livesLost: run.livesLost,

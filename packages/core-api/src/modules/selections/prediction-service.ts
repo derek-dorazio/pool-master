@@ -383,7 +383,7 @@ function seasonOf(frame: SeasonFrame, entry: Pick<ContestEntry, 'id' | 'slots'>,
       return week === undefined ? [] : [[participantId, week.contestSeasonSlotId] as const];
     })),
     eliminatedInWeek: run.eliminatedAt === null ? null : run.eliminatedAt + 1,
-    eliminatedInSlotId: run.eliminatedAt === null ? null : run.weeks.at(run.eliminatedAt)?.contestSeasonSlotId ?? null,
+    eliminatedInSlotId: run.eliminatedInSlotId,
     participantIdOf: new Map(field.map((row) => [row.id, row.participantId])),
     slotOfGame: new Map(ownWeeks.flatMap((week) => week.games.map((game) => [game.id, week.contestSeasonSlotId] as const))),
     firstSlotId: first?.contestSeasonSlotId ?? null,
