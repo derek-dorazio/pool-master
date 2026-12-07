@@ -15,6 +15,7 @@ import {
   LeagueRole,
   LeagueSetupStep,
   LeagueSetupStepDoneBy,
+  Sport,
 } from '../domain/enums';
 import { DateTimeSchema, EmailInputSchema } from './common.dto';
 import { SquadMembershipDtoSchema } from './squads.dto';
@@ -103,13 +104,19 @@ export const UpdateLeagueCupSettingsRequestSchema = z.object({
 export type UpdateLeagueCupSettingsRequest = z.infer<typeof UpdateLeagueCupSettingsRequestSchema>;
 
 export const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
-  mutedSportLeagueIds: z
+  favoriteSportLeagueIds: z
     .array(z.uuid())
     .max(200)
-    .describe('The sport leagues whose upcoming events the league\'s commissioners are not emailed about; [] for every sport league. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league.'),
+    .describe('The league\'s favorite sport leagues (#2709), replaced whole: its commissioners are emailed about favorites only, and [] (no favorites) hears about every sport league. Favorites never restrict what the league can do. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league.'),
   eventEmailDelivery: z.enum(EventEmailDelivery).describe('PER_EVENT for a "Coming up soon" and a "Ready for contests" email about each event; WEEKLY_DIGEST for one Monday email listing the next two weeks\' events instead.'),
-}).describe('Commissioner request payload for how the league\'s commissioners hear about upcoming events (#851): which sport leagues, and one email per event or a weekly digest, replaced together.');
+}).describe('Commissioner request payload for the league\'s favorite sports and how its commissioners hear about upcoming events (#851, #2709): which sport leagues, and one email per event or a weekly digest, replaced together.');
 export type UpdateLeagueEventEmailSettingsRequest = z.infer<typeof UpdateLeagueEventEmailSettingsRequestSchema>;
+
+export const LeagueFavoriteSportLeaguesResponseSchema = z.object({
+  favoriteSportLeagueIds: z.array(z.uuid()).describe('The league\'s favorite sport leagues (#2709), in the platform\'s sport league order (its sport\'s place, then name). Empty: no favorites, and the commissioners hear about every sport league.'),
+  preferredSport: z.enum(Sport).nullable().describe('The sport of the league\'s first favorite: Create contest opens on it while it is on offer. Null with no favorites.'),
+}).describe('A league\'s favorite sport leagues (#2709). Favorites never restrict anything.');
+export type LeagueFavoriteSportLeaguesResponse = z.infer<typeof LeagueFavoriteSportLeaguesResponseSchema>;
 
 export const SendLeagueInvitationsRequestSchema = z.object({
   emails: z.array(EmailInputSchema).min(1).max(50).describe('Email recipients to invite into the league.'),
@@ -193,7 +200,6 @@ export const LeagueDtoSchema = z.object({
   ),
   planRenewsAt: z.iso.datetime().describe('The league\'s plan renewal date: six months after signup, unless a root admin extended it. Whether a gift still runs is giftEndsAt, not this date.'),
   giftEndsAt: z.iso.datetime().nullable().describe('When the league\'s gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.'),
-  mutedSportLeagueIds: z.array(z.uuid()).describe('Sport leagues whose upcoming events the league\'s commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league.'),
   eventEmailDelivery: z.enum(EventEmailDelivery).describe('How the league\'s commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks\' events instead.'),
 }).describe('A league. Returned wherever a league is read — the selector, league home, and root-admin management rows are the same object.');
 export type LeagueDto = z.infer<typeof LeagueDtoSchema>;
@@ -421,6 +427,7 @@ registerSchema('DeleteLeagueRequest', DeleteLeagueRequestSchema);
 registerSchema('UpdateLeagueDetailsRequest', UpdateLeagueDetailsRequestSchema);
 registerSchema('UpdateLeagueCupSettingsRequest', UpdateLeagueCupSettingsRequestSchema);
 registerSchema('UpdateLeagueEventEmailSettingsRequest', UpdateLeagueEventEmailSettingsRequestSchema);
+registerSchema('LeagueFavoriteSportLeaguesResponse', LeagueFavoriteSportLeaguesResponseSchema);
 registerSchema('SendLeagueInvitationsRequest', SendLeagueInvitationsRequestSchema);
 registerSchema('GenerateInviteLinkRequest', GenerateInviteLinkRequestSchema);
 registerSchema('ChangeLeagueMemberRoleRequest', ChangeLeagueMemberRoleRequestSchema);

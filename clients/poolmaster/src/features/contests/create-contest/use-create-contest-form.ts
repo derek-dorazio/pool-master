@@ -17,6 +17,7 @@ import { QueryKeys } from '@/lib/query-keys';
 import { useAuth } from '@/features/auth/auth-context';
 import { useSportContestTypesQuery, useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { useSportLeaguesUsed } from '@/features/plans/use-sport-leagues-used';
+import { useLeagueFavoriteSportLeaguesQuery } from '@/features/leagues/use-league-favorite-sport-leagues-query';
 import {
   EMPTY_CONTEST_RULES,
   defaultCountedScoresFor,
@@ -108,8 +109,12 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     () => (sportsQuery.data ?? []).filter((entry) => entry.isOffered).map((entry) => entry.sport),
     [sportsQuery.data],
   );
-  // The chosen sport, else the first on offer; null while none is.
-  const sport = chosenSport ?? offeredSports.at(0) ?? null;
+  // The league's preferred sport (#2709), the sport of its first favorite as the API says; never
+  // a restriction, only where the form opens.
+  const favoritesQuery = useLeagueFavoriteSportLeaguesQuery(league?.id ?? '');
+  const preferredSport = favoritesQuery.data?.preferredSport ?? null;
+  // The chosen sport, else the preferred one while it is on offer, else the first on offer; null while none is.
+  const sport = chosenSport ?? (preferredSport !== null && offeredSports.includes(preferredSport) ? preferredSport : null) ?? offeredSports.at(0) ?? null;
   const eventsQuery = useQuery(sportEventsQueryOptions(sport, auth.isAuthenticated));
   // What the league can make a contest of (#2020): the API's offerings, each a template plus the
   // Season slots it would cover. Only those on the chosen sport's events that can open now are offered.

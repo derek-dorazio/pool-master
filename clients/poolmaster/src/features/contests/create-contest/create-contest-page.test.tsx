@@ -54,6 +54,7 @@ const {
   listEventsMock,
   listSportLeaguesMock,
   listSportLeaguesUsedMock,
+  getLeagueFavoriteSportLeaguesMock,
   mockLogger,
 } = vi.hoisted(() => {
   const logger = {
@@ -80,6 +81,7 @@ const {
     listEventsMock: vi.fn(),
     listSportLeaguesMock: vi.fn(),
     listSportLeaguesUsedMock: vi.fn(),
+    getLeagueFavoriteSportLeaguesMock: vi.fn(),
     mockLogger: logger,
   };
 });
@@ -88,6 +90,7 @@ bindApiMocks({
   createContest: createContestMock,
   getEventBracket: getEventBracketMock,
   getLeagueByCode: getLeagueByCodeMock,
+  getLeagueFavoriteSportLeagues: getLeagueFavoriteSportLeaguesMock,
   getSportLeague: getSportLeagueMock,
   listContestConfigTemplates: listContestConfigTemplatesMock,
   listContestOfferings: listContestOfferingsMock,
@@ -173,6 +176,7 @@ function renderCreateContestPage(path = '/league/BIGDAWGS/admin/contests/new') {
 
 /** The golf reads, for a league on a plan with no limit unless `sportLeaguesPerYear` is given. */
 function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?: number | null } = {}) {
+  getLeagueFavoriteSportLeaguesMock.mockResolvedValue({ data: { favoriteSportLeagueIds: [], preferredSport: null } });
   getLeagueByCodeMock.mockResolvedValue({
     data: {
       league: {
@@ -751,6 +755,26 @@ describe('Commissioner tools › Contests › Create contest', () => {
     const sportsAsked = () => (listEventsMock.mock.calls as Array<[{ query: { sport: string } }]>).map(([options]) => options.query.sport);
     await waitFor(() => expect(sportsAsked()).toContain('FOOTBALL'));
     expect(sportsAsked()).not.toContain('GOLF');
+  });
+
+  it('starts on the league\'s preferred sport, the sport of its first favorite as the API says, instead of the first sport on offer', async () => {
+    primeCommonMocks();
+    getLeagueFavoriteSportLeaguesMock.mockResolvedValue({ data: { favoriteSportLeagueIds: ['FOOTBALL-league'], preferredSport: 'FOOTBALL' } });
+    listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: ACTIVE_LEAGUE_IN_EVERY_SPORT, sports: everySportContestTypes() } });
+    renderCreateContestPage();
+
+    await waitFor(() => expect(screen.getByTestId('contest-sport-FOOTBALL')).toBeChecked());
+    expect(getLeagueFavoriteSportLeaguesMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
+  });
+
+  it('ignores a preferred sport that is not on offer and starts on the first sport on offer', async () => {
+    primeCommonMocks();
+    getLeagueFavoriteSportLeaguesMock.mockResolvedValue({ data: { favoriteSportLeagueIds: ['uci'], preferredSport: 'CYCLING' } });
+    listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: ACTIVE_LEAGUE_IN_EVERY_SPORT, sports: everySportContestTypes().map((entry) => (entry.sport === 'CYCLING' ? { ...entry, contestTypes: [], isOffered: false } : entry)) } });
+    renderCreateContestPage();
+
+    const first = everySportContestTypes().find((entry) => entry.sport !== 'CYCLING')?.sport ?? '';
+    await waitFor(() => expect(screen.getByTestId(`contest-sport-${first}`)).toBeChecked());
   });
 
   it('offers only the formats the chosen event\'s own league offers, never one only another league of the sport offers', async () => {

@@ -14,6 +14,7 @@ const NEW_LEAGUE: LeagueSetupFacts = {
   emailInvitationCount: 0,
   hasJoinLink: false,
   hasContest: false,
+  favoriteCount: 0,
   settingsReviewedAt: null,
   dismissedAt: null,
 };
@@ -38,13 +39,14 @@ function setup(initial: Partial<LeagueSetupFacts> | null = {}) {
 }
 
 describe('LeagueSetupGuideService', () => {
-  it('shows a brand-new league its three steps in order, none done', async () => {
+  it('shows a brand-new league its four steps in order, none done', async () => {
     const { service } = setup();
     const guide = await service.read('league-1');
     expect(guide).toEqual({
       isShown: true,
       steps: [
         { step: LeagueSetupStep.INVITE_MEMBERS, isDone: false, doneBy: null, count: null },
+        { step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: false, doneBy: null, count: null },
         { step: LeagueSetupStep.REVIEW_SETTINGS, isDone: false, doneBy: null, count: null },
         { step: LeagueSetupStep.CREATE_CONTEST, isDone: false, doneBy: null, count: null },
       ],
@@ -60,22 +62,27 @@ describe('LeagueSetupGuideService', () => {
     expect(linked.steps[0]).toEqual({ step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.JOIN_LINK_READY, count: null });
   });
 
+  it('marks the favorites step done once the league has a favorite sport league, with how many', async () => {
+    const guide = await setup({ favoriteCount: 2 }).service.read('league-1');
+    expect(guide.steps[1]).toEqual({ step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: true, doneBy: LeagueSetupStepDoneBy.FAVORITES_CHOSEN, count: 2 });
+  });
+
   it('marks the contest step done by any contest in the league, a Set up draft included', async () => {
     const guide = await setup({ hasContest: true }).service.read('league-1');
-    expect(guide.steps[2]).toEqual({ step: LeagueSetupStep.CREATE_CONTEST, isDone: true, doneBy: LeagueSetupStepDoneBy.CONTEST_SET_UP, count: null });
+    expect(guide.steps[3]).toEqual({ step: LeagueSetupStep.CREATE_CONTEST, isDone: true, doneBy: LeagueSetupStepDoneBy.CONTEST_SET_UP, count: null });
   });
 
   it('records the settings confirmation once, keeping the first time when a second commissioner confirms again', async () => {
     const { rows, service, tick } = setup();
     const guide = await service.confirmSettings('league-1');
-    expect(guide.steps[1]).toEqual({ step: LeagueSetupStep.REVIEW_SETTINGS, isDone: true, doneBy: LeagueSetupStepDoneBy.SETTINGS_CONFIRMED, count: null });
+    expect(guide.steps[2]).toEqual({ step: LeagueSetupStep.REVIEW_SETTINGS, isDone: true, doneBy: LeagueSetupStepDoneBy.SETTINGS_CONFIRMED, count: null });
     tick('2026-12-08T03:00:00Z');
     await service.confirmSettings('league-1');
     expect(rows.get('league-1')?.settingsReviewedAt).toEqual(new Date('2026-12-07T03:00:00Z'));
   });
 
   it('stops showing the guide once every step is done', async () => {
-    const guide = await setup({ hasJoinLink: true, hasContest: true, settingsReviewedAt: new Date() }).service.read('league-1');
+    const guide = await setup({ hasJoinLink: true, hasContest: true, favoriteCount: 1, settingsReviewedAt: new Date() }).service.read('league-1');
     expect(guide.isShown).toBe(false);
     expect(guide.steps.every((step) => step.isDone)).toBe(true);
   });

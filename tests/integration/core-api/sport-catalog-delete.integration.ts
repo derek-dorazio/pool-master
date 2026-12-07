@@ -102,7 +102,7 @@ function remove(url: string, admin: TestUserResult) {
 }
 
 describe('deleting a sport league or a participant costs fixed statements (#1400)', () => {
-  it(`DELETE a sport league: the same 14 statements with ${SMALL} unplayed slot definitions as with ${LARGE}, and every one is gone`, async () => {
+  it(`DELETE a sport league: the same 13 statements with ${SMALL} unplayed slot definitions as with ${LARGE}, and every one is gone`, async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const small = await tourWithEmptySlots(SMALL);
     const large = await tourWithEmptySlots(LARGE);
@@ -196,26 +196,27 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     expect(await prisma.sportLeague.count({ where: { id: sportLeagueId } })).toBe(1);
   });
 
-  it('removes the deleted sport league from every league that muted it, and leaves their other muted sport leagues', async () => {
+  it('removes the deleted sport league from every league that favors it, and leaves their other favorites', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const prisma = getPrisma();
     const sportId = await golfSportId();
     const doomed = await tour(sportId);
     const kept = await tour(sportId);
     const suffix = randomUUID().slice(0, 8).toUpperCase();
-    const muting = await prisma.league.create({
-      data: { name: `Muting League ${suffix}`, leagueCode: `MUTEA${suffix}`, cupName: 'Muting Cup', mutedSportLeagueIds: [doomed, kept] },
+    const favoring = await prisma.league.create({
+      data: { name: `Favoring League ${suffix}`, leagueCode: `FAVA${suffix}`, cupName: 'Favoring Cup', favoriteSportLeagues: { create: [{ sportLeagueId: doomed }, { sportLeagueId: kept }] } },
     });
     const other = await prisma.league.create({
-      data: { name: `Other League ${suffix}`, leagueCode: `MUTEB${suffix}`, cupName: 'Other Cup', mutedSportLeagueIds: [kept] },
+      data: { name: `Other League ${suffix}`, leagueCode: `FAVB${suffix}`, cupName: 'Other Cup', favoriteSportLeagues: { create: [{ sportLeagueId: kept }] } },
     });
-    made.leagueIds.add(muting.id);
+    made.leagueIds.add(favoring.id);
     made.leagueIds.add(other.id);
 
     expect((await remove(`/api/v1/sport-leagues/${doomed}`, admin)).statusCode).toBe(204);
 
-    expect((await prisma.league.findUniqueOrThrow({ where: { id: muting.id } })).mutedSportLeagueIds).toEqual([kept]);
-    expect((await prisma.league.findUniqueOrThrow({ where: { id: other.id } })).mutedSportLeagueIds).toEqual([kept]);
+    const favoritesOf = async (leagueId: string) => (await prisma.leagueFavoriteSportLeague.findMany({ where: { leagueId } })).map((row) => row.sportLeagueId);
+    expect(await favoritesOf(favoring.id)).toEqual([kept]);
+    expect(await favoritesOf(other.id)).toEqual([kept]);
   });
 });
 
@@ -223,9 +224,9 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
  * Find; then one transaction: begin, lock the sport league, its five uses (events, contest setups,
  * event page offers, cups, participants: one count each), its Seasons' slots, competitions and
  * phases (#2004, #2153: a Season's phases, competitions and slots restrict their definitions'
- * delete), the leagues that muted it, the sport league, commit. Its competitions and slot
- * definitions go with it by cascade (#2010: no series left to lock).
+ * delete), the sport league, commit. Its competitions, slot
+ * definitions and every league's favorite of it go with it by cascade (#2010, #2709).
  */
-const SPORT_LEAGUE_DELETE_STATEMENTS = 14;
+const SPORT_LEAGUE_DELETE_STATEMENTS = 13;
 /** One transaction: begin, lock the participant, count their field rows, provider identities, the participant, commit. */
 const PARTICIPANT_DELETE_STATEMENTS = 6;

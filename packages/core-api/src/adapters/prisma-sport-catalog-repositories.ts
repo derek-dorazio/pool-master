@@ -250,10 +250,7 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
       await tx.sportLeagueSeasonCompetitionSlot.deleteMany({ where: { sportLeagueId: id } });
       await tx.sportLeagueSeasonCompetition.deleteMany({ where: { sportLeagueId: id } });
       await tx.sportLeagueSeasonPhase.deleteMany({ where: { sportLeagueId: id } });
-      // A muted list is checked when set, not a foreign key, and a league saves its whole list
-      // back: an id left in it would make that save fail. Prisma cannot remove an array element.
-      // poolmaster-allow-raw-sql: a set-based array update (array_remove across rows): Prisma can't remove one element from an array column in one statement
-      await tx.$executeRaw`UPDATE "leagues" SET muted_sport_league_ids = array_remove(muted_sport_league_ids, ${id}::uuid) WHERE ${id}::uuid = ANY(muted_sport_league_ids)`;
+      // Every league's favorite of it goes with it, by the favorites' cascade (#2709).
       await tx.sportLeague.delete({ where: { id } });
       return uses;
     }));

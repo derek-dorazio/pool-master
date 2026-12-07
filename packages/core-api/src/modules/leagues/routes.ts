@@ -26,6 +26,7 @@ import {
   PrismaLeagueCupSettingsTransaction,
   PrismaLeagueJoinTransaction,
   PrismaLeagueSetupGuideRepository,
+  PrismaLeagueFavoriteSportLeagueRepository,
 } from '../../adapters';
 import { LeagueService } from './service';
 import { InvitationService } from './invitation-service';
@@ -39,7 +40,7 @@ import {
   requireMemberOfLeague,
 } from './permissions';
 import { createLeagueHandlers } from './handler';
-import { createLeagueEventEmailSettingsHandler } from './event-email-settings-handler';
+import { createLeagueEventEmailSettingsHandlers } from './event-email-settings-handler';
 import { LeagueEventEmailSettingsService } from './event-email-settings-service';
 import { createInvitationHandlers } from './invitation-handler';
 import { createMemberHandlers } from './member-handler';
@@ -110,8 +111,9 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
   const league = createLeagueHandlers(
     leagueService, squadRepo, squadMembershipRepo, userRepo, opts.planEntitlements, leaguePlanService,
   );
-  const updateLeagueEventEmailSettings = createLeagueEventEmailSettingsHandler(new LeagueEventEmailSettingsService({
+  const eventEmailSettings = createLeagueEventEmailSettingsHandlers(new LeagueEventEmailSettingsService({
     leagues: leagueRepo,
+    favorites: new PrismaLeagueFavoriteSportLeagueRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     logger: fastify.log,
   }), opts.planEntitlements, leagueService);
@@ -293,12 +295,30 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     handler: league.extendLeaguePlanRenewal,
   });
 
+  fastify.get('/:id/favorite-sport-leagues', {
+    schema: {
+      tags: ['Leagues'],
+      summary: 'Read a league\'s favorite sports',
+      description:
+        'The league\'s favorite sport leagues (#2709), in the platform\'s sport league order, and the sport of the first, which Create contest opens on. Favorites never restrict anything: they come first and aim the commissioners\' event emails. Set with updateLeagueEventEmailSettings. Commissioners only.',
+      operationId: 'getLeagueFavoriteSportLeagues',
+      response: {
+        200: schemaRef('LeagueFavoriteSportLeaguesResponse'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    preHandler: requireCommissioner(membershipRepo),
+    handler: eventEmailSettings.getLeagueFavoriteSportLeagues,
+  });
+
   fastify.put('/:id/event-email-settings', {
     schema: {
       tags: ['Leagues'],
-      summary: 'Choose which sport leagues\' upcoming events the commissioners are emailed about',
+      summary: 'Choose the league\'s favorite sports and how its commissioners hear about upcoming events',
       description:
-        'Allows a commissioner to set which sport leagues an active league\'s commissioners are not emailed about (#851): "Coming up soon" about 10 days before an event, and "Ready for contests" once it is released. The list is replaced whole; [] hears about every sport league, the default. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
+        'Allows a commissioner to set an active league\'s favorite sport leagues (#2709) and how its commissioners hear about upcoming events (#851): "Coming up soon" about 10 days before an event and "Ready for contests" once it is released, or a weekly digest. Emails go for favorites only while the league has any; [] (no favorites, the default) hears about every sport league. Favorites never restrict what the league can do. The list is replaced whole. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
       operationId: 'updateLeagueEventEmailSettings',
       body: schemaRef('UpdateLeagueEventEmailSettingsRequest'),
       response: {
@@ -310,7 +330,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
       },
     },
     preHandler: requireCommissioner(membershipRepo),
-    handler: updateLeagueEventEmailSettings,
+    handler: eventEmailSettings.updateLeagueEventEmailSettings,
   });
 
   // --- Setup guide (#2705) ---
