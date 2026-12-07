@@ -1,7 +1,8 @@
 /**
  * The season suite's harness (test code): a fresh database, the season server child, the fake
  * BALLDONTLIE it reads over https, the mail the app sends, and SDK clients. Everything a journey
- * does goes through the generated SDK; the only other way in is the control server's sweeps.
+ * does goes through the generated SDK; the only other ways in are the sweeps `sweeps.ts` runs while
+ * the server is stopped, and `moveSeasonToNow`.
  */
 import { spawn, spawnSync, type ChildProcess } from 'node:child_process';
 import fs from 'node:fs';
