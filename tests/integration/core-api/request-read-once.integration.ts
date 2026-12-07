@@ -412,7 +412,8 @@ describe('Opening a contest (#1355)', () => {
       ['SELECT contest_squares_games', 2],
       ['SELECT contests', 2],
       ['SELECT league_memberships', 1], // the commissioner's own membership is kept from creating the contest (#1438)
-      ['SELECT leagues', 1],
+      // The league once, and the contest's league with each of its two reads (#2692).
+      ['SELECT leagues', 3],
       ['SELECT sport_event_participants', 3],
       ['SELECT sport_event_provider_mappings', 1],
       // The event read counts its Round rows (#2008). A contest read no longer reads its covered
@@ -840,6 +841,8 @@ const PINNED_CANCEL_COUNTS: Array<[string, number]> = [
   ['SELECT contest_squares_draws', 1],
   ['SELECT contest_squares_games', 1],
   ['SELECT contests', 1],
+  // The contests' league, read with them: an inactive league's contests take no changes (#2692).
+  ['SELECT leagues', 1],
   // The answer's field count, and its tier set's (#2044): the event plays the slot its contests cover.
   ['SELECT sport_event_participants', 3],
   // Each read of an event takes its provider ids, Round rows, slots and Season: the event twice, and
