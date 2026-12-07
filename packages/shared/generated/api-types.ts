@@ -15982,7 +15982,7 @@ export interface components {
             picksPerTier: number;
             /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
             countedScores: number;
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16046,7 +16046,7 @@ export interface components {
             rosterSize: number;
             /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
             countedScores: number;
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16110,7 +16110,7 @@ export interface components {
             picksPerEntry: number;
             /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
             countedScores: number;
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16174,7 +16174,7 @@ export interface components {
             picksPerTier: number;
             /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
             countedScores: number;
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16241,7 +16241,7 @@ export interface components {
             mode: "STRAIGHT_UP" | "CONFIDENCE";
             /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
             rankedTopN?: number | null;
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16303,7 +16303,7 @@ export interface components {
             contestType: "SQUARES";
             /** @description How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away. */
             maxSquaresPerEntry: number;
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16367,7 +16367,7 @@ export interface components {
             lives?: number;
             /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
             reuseTeamsOnceAllUsed?: boolean;
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16427,7 +16427,7 @@ export interface components {
         } | {
             /** @enum {string} */
             contestType: "BRACKET";
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16493,7 +16493,7 @@ export interface components {
             picksPerTier: number;
             /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
             countedScores: number;
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16559,7 +16559,7 @@ export interface components {
             rosterSize: number;
             /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
             countedScores: number;
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16625,7 +16625,7 @@ export interface components {
             picksPerEntry: number;
             /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
             countedScores: number;
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16691,7 +16691,7 @@ export interface components {
             picksPerTier: number;
             /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
             countedScores: number;
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16760,7 +16760,7 @@ export interface components {
             mode: "STRAIGHT_UP" | "CONFIDENCE";
             /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
             rankedTopN?: number | null;
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16824,7 +16824,7 @@ export interface components {
             contestType: "SQUARES";
             /** @description How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away. */
             maxSquaresPerEntry: number;
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16890,7 +16890,7 @@ export interface components {
             lives?: number;
             /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
             reuseTeamsOnceAllUsed?: boolean;
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -16952,7 +16952,7 @@ export interface components {
         } | {
             /** @enum {string} */
             contestType: "BRACKET";
-            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
             maxEntriesPerSquad: number | null;
             /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
             scoring?: {
@@ -17519,7 +17519,7 @@ export interface components {
                 /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                 rankedTopNMax: number | null;
             };
-            /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set, and the API stores it whatever is sent. Null: the commissioner sets the limit. */
+            /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
             fixedEntryLimit: number | null;
             /** @description How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft. */
             scoring: ({
@@ -17789,7 +17789,7 @@ export interface components {
                 picksPerTier: number;
                 /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                 countedScores: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
             } | {
                 /** @enum {string} */
@@ -17798,7 +17798,7 @@ export interface components {
                 rosterSize: number;
                 /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                 countedScores: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
             } | {
                 /** @enum {string} */
@@ -17807,7 +17807,7 @@ export interface components {
                 picksPerEntry: number;
                 /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                 countedScores: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
             } | {
                 /** @enum {string} */
@@ -17816,7 +17816,7 @@ export interface components {
                 picksPerTier: number;
                 /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
                 countedScores: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
             } | {
                 /** @enum {string} */
@@ -17828,14 +17828,14 @@ export interface components {
                 mode: "STRAIGHT_UP" | "CONFIDENCE";
                 /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
                 rankedTopN?: number | null;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
             } | {
                 /** @enum {string} */
                 contestType: "SQUARES";
                 /** @description How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away. */
                 maxSquaresPerEntry: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
             } | {
                 /** @enum {string} */
@@ -17844,12 +17844,12 @@ export interface components {
                 lives?: number;
                 /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
                 reuseTeamsOnceAllUsed?: boolean;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
             } | {
                 /** @enum {string} */
                 contestType: "BRACKET";
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
             };
             /** @description The bounds and defaults of the rules a contest from the template may set (#2107). */
@@ -17867,7 +17867,7 @@ export interface components {
                 /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                 rankedTopNMax: number | null;
             };
-            /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set, and the API stores it whatever is sent. Null: the commissioner sets the limit. */
+            /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
             fixedEntryLimit: number | null;
             /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
             scoring: ({
@@ -18156,7 +18156,7 @@ export interface components {
                     /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                     rankedTopNMax: number | null;
                 };
-                /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set, and the API stores it whatever is sent. Null: the commissioner sets the limit. */
+                /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                 fixedEntryLimit: number | null;
                 /** @description How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft. */
                 scoring: ({
@@ -18402,7 +18402,7 @@ export interface components {
                     picksPerTier: number;
                     /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                     countedScores: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -18411,7 +18411,7 @@ export interface components {
                     rosterSize: number;
                     /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                     countedScores: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -18420,7 +18420,7 @@ export interface components {
                     picksPerEntry: number;
                     /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                     countedScores: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -18429,7 +18429,7 @@ export interface components {
                     picksPerTier: number;
                     /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
                     countedScores: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -18441,14 +18441,14 @@ export interface components {
                     mode: "STRAIGHT_UP" | "CONFIDENCE";
                     /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
                     rankedTopN?: number | null;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
                     contestType: "SQUARES";
                     /** @description How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away. */
                     maxSquaresPerEntry: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -18457,12 +18457,12 @@ export interface components {
                     lives?: number;
                     /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
                     reuseTeamsOnceAllUsed?: boolean;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
                     contestType: "BRACKET";
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 };
                 /** @description The bounds and defaults of the rules a contest from the template may set (#2107). */
@@ -18480,7 +18480,7 @@ export interface components {
                     /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                     rankedTopNMax: number | null;
                 };
-                /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set, and the API stores it whatever is sent. Null: the commissioner sets the limit. */
+                /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                 fixedEntryLimit: number | null;
                 /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
                 scoring: ({
@@ -18626,7 +18626,7 @@ export interface components {
                 picksPerTier: number;
                 /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                 countedScores: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -18690,7 +18690,7 @@ export interface components {
                 rosterSize: number;
                 /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                 countedScores: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -18754,7 +18754,7 @@ export interface components {
                 picksPerEntry: number;
                 /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                 countedScores: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -18818,7 +18818,7 @@ export interface components {
                 picksPerTier: number;
                 /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
                 countedScores: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -18885,7 +18885,7 @@ export interface components {
                 mode: "STRAIGHT_UP" | "CONFIDENCE";
                 /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
                 rankedTopN?: number | null;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -18947,7 +18947,7 @@ export interface components {
                 contestType: "SQUARES";
                 /** @description How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away. */
                 maxSquaresPerEntry: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -19011,7 +19011,7 @@ export interface components {
                 lives?: number;
                 /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
                 reuseTeamsOnceAllUsed?: boolean;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -19071,7 +19071,7 @@ export interface components {
             } | {
                 /** @enum {string} */
                 contestType: "BRACKET";
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -19224,7 +19224,7 @@ export interface components {
                     picksPerTier: number;
                     /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                     countedScores: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -19233,7 +19233,7 @@ export interface components {
                     rosterSize: number;
                     /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                     countedScores: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -19242,7 +19242,7 @@ export interface components {
                     picksPerEntry: number;
                     /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                     countedScores: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -19251,7 +19251,7 @@ export interface components {
                     picksPerTier: number;
                     /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
                     countedScores: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -19263,14 +19263,14 @@ export interface components {
                     mode: "STRAIGHT_UP" | "CONFIDENCE";
                     /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
                     rankedTopN?: number | null;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
                     contestType: "SQUARES";
                     /** @description How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away. */
                     maxSquaresPerEntry: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -19279,12 +19279,12 @@ export interface components {
                     lives?: number;
                     /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
                     reuseTeamsOnceAllUsed?: boolean;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
                     contestType: "BRACKET";
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 };
                 /** @description The bounds and defaults of the rules a contest from the template may set (#2107). */
@@ -19302,7 +19302,7 @@ export interface components {
                     /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                     rankedTopNMax: number | null;
                 };
-                /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set, and the API stores it whatever is sent. Null: the commissioner sets the limit. */
+                /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                 fixedEntryLimit: number | null;
                 /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
                 scoring: ({
@@ -19452,7 +19452,7 @@ export interface components {
                 picksPerTier: number;
                 /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                 countedScores: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -19516,7 +19516,7 @@ export interface components {
                 rosterSize: number;
                 /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                 countedScores: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -19580,7 +19580,7 @@ export interface components {
                 picksPerEntry: number;
                 /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                 countedScores: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -19644,7 +19644,7 @@ export interface components {
                 picksPerTier: number;
                 /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
                 countedScores: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -19711,7 +19711,7 @@ export interface components {
                 mode: "STRAIGHT_UP" | "CONFIDENCE";
                 /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
                 rankedTopN?: number | null;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -19773,7 +19773,7 @@ export interface components {
                 contestType: "SQUARES";
                 /** @description How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away. */
                 maxSquaresPerEntry: number;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -19837,7 +19837,7 @@ export interface components {
                 lives?: number;
                 /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
                 reuseTeamsOnceAllUsed?: boolean;
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -19897,7 +19897,7 @@ export interface components {
             } | {
                 /** @enum {string} */
                 contestType: "BRACKET";
-                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                 maxEntriesPerSquad: number | null;
                 /** @description The contest's scoring definition and its settings (a finish-position contest's place points, a golf contest's unplayed-round score, a knockout's points per win, a pick'em's points and pick basis). Its definition must be the one the contest's setup scores by (422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED). Omitted on create, the setup's settings apply; omitted on a rules change, the contest keeps its scoring. Survivor and squares take none. */
                 scoring?: {
@@ -30220,7 +30220,7 @@ export interface components {
                     picksPerTier: number;
                     /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                     countedScores: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -30229,7 +30229,7 @@ export interface components {
                     rosterSize: number;
                     /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                     countedScores: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -30238,7 +30238,7 @@ export interface components {
                     picksPerEntry: number;
                     /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                     countedScores: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -30247,7 +30247,7 @@ export interface components {
                     picksPerTier: number;
                     /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
                     countedScores: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -30259,14 +30259,14 @@ export interface components {
                     mode: "STRAIGHT_UP" | "CONFIDENCE";
                     /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
                     rankedTopN?: number | null;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
                     contestType: "SQUARES";
                     /** @description How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away. */
                     maxSquaresPerEntry: number;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
@@ -30275,12 +30275,12 @@ export interface components {
                     lives?: number;
                     /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
                     reuseTeamsOnceAllUsed?: boolean;
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 } | {
                     /** @enum {string} */
                     contestType: "BRACKET";
-                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                    /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                     maxEntriesPerSquad: number | null;
                 };
                 /** @description The bounds and defaults of the rules a contest from the template may set (#2107). */
@@ -30298,7 +30298,7 @@ export interface components {
                     /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                     rankedTopNMax: number | null;
                 };
-                /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set, and the API stores it whatever is sent. Null: the commissioner sets the limit. */
+                /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                 fixedEntryLimit: number | null;
                 /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
                 scoring: ({
@@ -30638,7 +30638,7 @@ export interface components {
                         picksPerTier: number;
                         /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                         countedScores: number;
-                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
                     } | {
                         /** @enum {string} */
@@ -30647,7 +30647,7 @@ export interface components {
                         rosterSize: number;
                         /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                         countedScores: number;
-                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
                     } | {
                         /** @enum {string} */
@@ -30656,7 +30656,7 @@ export interface components {
                         picksPerEntry: number;
                         /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                         countedScores: number;
-                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
                     } | {
                         /** @enum {string} */
@@ -30665,7 +30665,7 @@ export interface components {
                         picksPerTier: number;
                         /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
                         countedScores: number;
-                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
                     } | {
                         /** @enum {string} */
@@ -30677,14 +30677,14 @@ export interface components {
                         mode: "STRAIGHT_UP" | "CONFIDENCE";
                         /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
                         rankedTopN?: number | null;
-                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
                     } | {
                         /** @enum {string} */
                         contestType: "SQUARES";
                         /** @description How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away. */
                         maxSquaresPerEntry: number;
-                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
                     } | {
                         /** @enum {string} */
@@ -30693,12 +30693,12 @@ export interface components {
                         lives?: number;
                         /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
                         reuseTeamsOnceAllUsed?: boolean;
-                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
                     } | {
                         /** @enum {string} */
                         contestType: "BRACKET";
-                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                        /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                         maxEntriesPerSquad: number | null;
                     };
                     /** @description The bounds and defaults of the rules a contest from the template may set (#2107). */
@@ -30716,7 +30716,7 @@ export interface components {
                         /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                         rankedTopNMax: number | null;
                     };
-                    /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set, and the API stores it whatever is sent. Null: the commissioner sets the limit. */
+                    /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                     fixedEntryLimit: number | null;
                     /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
                     scoring: ({
@@ -31059,7 +31059,7 @@ export interface components {
                             picksPerTier: number;
                             /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                             countedScores: number;
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
                             /** @enum {string} */
@@ -31068,7 +31068,7 @@ export interface components {
                             rosterSize: number;
                             /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                             countedScores: number;
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
                             /** @enum {string} */
@@ -31077,7 +31077,7 @@ export interface components {
                             picksPerEntry: number;
                             /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                             countedScores: number;
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
                             /** @enum {string} */
@@ -31086,7 +31086,7 @@ export interface components {
                             picksPerTier: number;
                             /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
                             countedScores: number;
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
                             /** @enum {string} */
@@ -31098,14 +31098,14 @@ export interface components {
                             mode: "STRAIGHT_UP" | "CONFIDENCE";
                             /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
                             rankedTopN?: number | null;
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
                             /** @enum {string} */
                             contestType: "SQUARES";
                             /** @description How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away. */
                             maxSquaresPerEntry: number;
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
                             /** @enum {string} */
@@ -31114,12 +31114,12 @@ export interface components {
                             lives?: number;
                             /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
                             reuseTeamsOnceAllUsed?: boolean;
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
                             /** @enum {string} */
                             contestType: "BRACKET";
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         };
                         /** @description The bounds and defaults of the rules a contest from the template may set (#2107). */
@@ -31137,7 +31137,7 @@ export interface components {
                             /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                             rankedTopNMax: number | null;
                         };
-                        /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set, and the API stores it whatever is sent. Null: the commissioner sets the limit. */
+                        /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                         fixedEntryLimit: number | null;
                         /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
                         scoring: ({
@@ -31496,7 +31496,7 @@ export interface components {
                             picksPerTier: number;
                             /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                             countedScores: number;
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
                             /** @enum {string} */
@@ -31505,7 +31505,7 @@ export interface components {
                             rosterSize: number;
                             /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                             countedScores: number;
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
                             /** @enum {string} */
@@ -31514,7 +31514,7 @@ export interface components {
                             picksPerEntry: number;
                             /** @description How many golfer scores count toward the entry total, best first. At most the roster size. */
                             countedScores: number;
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
                             /** @enum {string} */
@@ -31523,7 +31523,7 @@ export interface components {
                             picksPerTier: number;
                             /** @description How many player scores count toward the entry total, best first. At most the entry's total picks. */
                             countedScores: number;
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
                             /** @enum {string} */
@@ -31535,14 +31535,14 @@ export interface components {
                             mode: "STRAIGHT_UP" | "CONFIDENCE";
                             /** @description A ranked pick'em (#2165): only the week's games with a team ranked this or better in the week's poll are picked, scored and given confidence values, and the slate is set when the poll arrives. Offered only on a league whose feed sends a weekly poll, and at most the number of teams it ranks (422 PICK_EM_RANKED_TOP_N_UNAVAILABLE otherwise). Left out or null: every game of the week. */
                             rankedTopN?: number | null;
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
                             /** @enum {string} */
                             contestType: "SQUARES";
                             /** @description How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away. */
                             maxSquaresPerEntry: number;
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
                             /** @enum {string} */
@@ -31551,12 +31551,12 @@ export interface components {
                             lives?: number;
                             /** @description Whether teams can be picked again once every team is used (#787). Each entry has its own cycle: once it has picked every team in the contest's weeks, each is usable once more. It matters only in a contest with more weeks than the league has teams. Left out, yes. */
                             reuseTeamsOnceAllUsed?: boolean;
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         } | {
                             /** @enum {string} */
                             contestType: "BRACKET";
-                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type's is stored. */
+                            /** @description Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit. */
                             maxEntriesPerSquad: number | null;
                         };
                         /** @description The bounds and defaults of the rules a contest from the template may set (#2107). */
@@ -31574,7 +31574,7 @@ export interface components {
                             /** @description The most a ranked pick'em's top N may be (PickEmContestRules.rankedTopN, #2165): how many teams the league's weekly poll ranks. Null where the league's feed sends no poll: the setting is not offered. */
                             rankedTopNMax: number | null;
                         };
-                        /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set, and the API stores it whatever is sent. Null: the commissioner sets the limit. */
+                        /** @description The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit. */
                         fixedEntryLimit: number | null;
                         /** @description How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition. */
                         scoring: ({

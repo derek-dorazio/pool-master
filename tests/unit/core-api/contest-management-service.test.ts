@@ -36,6 +36,7 @@ import {
   CONTEST_EVENTS_LOCKED,
   CONTEST_BUDGET_UNFILLABLE,
   CONTEST_DRAW_FIELD_OUT_OF_RANGE,
+  CONTEST_ENTRY_LIMIT_FIXED,
   CONTEST_RULES_CONTEST_TYPE_MISMATCH,
   CONTEST_CONFIGURATION_LOCKED,
   CONTEST_CONFIGURATION_REQUIRED,
@@ -3329,17 +3330,16 @@ describe('ContestManagementService squares rules (#711)', () => {
   it.each([
     { name: 'two entries per squad', maxEntriesPerSquad: 2 },
     { name: 'no entry limit', maxEntriesPerSquad: null },
-  ])('stores one entry per squad for a squares contest sent $name, since squares fixes the limit and the web sends none', async ({ maxEntriesPerSquad }) => {
+  ])('refuses a squares contest sent $name with 422 CONTEST_ENTRY_LIMIT_FIXED, since squares fixes one entry per squad, writing nothing', async ({ maxEntriesPerSquad }) => {
     const { contestCoreRepo, service } = squaresService();
 
-    await service.createContest({ leagueId: 'league-1' }, squaresRequest({
+    await expect(service.createContest({ leagueId: 'league-1' }, squaresRequest({
       configuration: { contestType: ContestType.SQUARES, maxEntriesPerSquad, maxSquaresPerEntry: 10 },
-    }));
-
-    expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({ configuration: expect.objectContaining({ maxEntriesPerSquad: 1 }) }), PLATINUM_SEASON_LIMIT);
+    }))).rejects.toMatchObject({ code: CONTEST_ENTRY_LIMIT_FIXED, statusCode: 422 });
+    expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
 
-  it('stores one entry per squad when a draft squares contest\'s settings send another limit, so the limit never leaves one', async () => {
+  it('refuses a draft squares contest\'s settings sent another entry limit with 422 CONTEST_ENTRY_LIMIT_FIXED, storing nothing', async () => {
     const { contestCoreRepo, contestConfigurationRepo, service } = squaresService();
     await service.createContest({ leagueId: 'league-1' }, squaresRequest());
     (contestCoreRepo.findById as jest.Mock).mockResolvedValue({
@@ -3348,9 +3348,9 @@ describe('ContestManagementService squares rules (#711)', () => {
       squaresGame: squaresGameOf(GAME_ID),
     });
 
-    await service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxEntriesPerSquad: 2, maxSquaresPerEntry: 10 });
-
-    expect(contestConfigurationRepo.update).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ maxEntriesPerSquad: 1 }));
+    await expect(service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxEntriesPerSquad: 2, maxSquaresPerEntry: 10 }))
+      .rejects.toMatchObject({ code: CONTEST_ENTRY_LIMIT_FIXED, statusCode: 422 });
+    expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
   });
 
   describe('an open squares contest before its draw', () => {
@@ -3366,11 +3366,14 @@ describe('ContestManagementService squares rules (#711)', () => {
       return built;
     }
 
-    it('takes a box limit change sent with no entry limit, as the web sends it, and keeps one entry per squad (#2629)', async () => {
+    it('takes a box limit change sent with the fixed entry limit, as the web sends it, and refuses one sent unlimited with 422 CONTEST_ENTRY_LIMIT_FIXED (#2629)', async () => {
       const { contestConfigurationRepo, service } = await openSquares();
 
-      await service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: null });
+      await expect(service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: null }))
+        .rejects.toMatchObject({ code: CONTEST_ENTRY_LIMIT_FIXED, statusCode: 422 });
+      expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
 
+      await service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: 1 });
       expect(contestConfigurationRepo.update).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ maxEntriesPerSquad: 1, rules: expect.objectContaining({ maxSquaresPerEntry: 5 }) }));
     });
   });

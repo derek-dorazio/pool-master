@@ -1833,7 +1833,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
       contestType: 'SQUARES',
       sportEventRoundMatchGameId: 'game-afc-g1',
       templateId: NFL_SQUARES_TEMPLATE.id,
-      configuration: { contestType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: null },
+      configuration: { contestType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 },
     });
   });
 

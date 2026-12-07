@@ -1210,6 +1210,7 @@ export const enUS = {
     CONTEST_SQUARES_GAME_REQUIRED: 'Choose the game for squares.',
     CONTEST_SQUARES_GAME_STARTED: 'That game has already kicked off, so squares can no longer be played on it.',
     CONTEST_SQUARES_SINGLE_EVENT: 'A squares contest covers exactly one event.',
+    CONTEST_ENTRY_LIMIT_FIXED: 'This kind of contest has a set number of entries per team.',
     CONTEST_TIER_FIELD_OUT_OF_RANGE: 'A tier setting is out of range for this event.',
     CUP_CROWNED: 'This cup has been crowned, so it can no longer change.',
     CUP_CUSTOM_POINTS_INVALID: 'The custom points are not valid.',
@@ -2633,6 +2634,7 @@ export const enUS = {
       profileUsername: 'Username',
     },
     leagues: {
+      nameRequired: 'League name is required',
       nameTooLong: 'League name must be {{max}} characters or fewer',
       descriptionTooLong: 'Description must be {{max}} characters or fewer',
       commissionerToolsCommissionerTools: 'Commissioner tools',

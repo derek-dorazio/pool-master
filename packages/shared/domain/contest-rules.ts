@@ -236,11 +236,18 @@ export function storedContestRules(rules: ContestRules): ContestRules {
  * from. The checks that need the contest's events (tiers, prices, games) stay with the contest.
  */
 export type ContestRulesProblem =
+  | { kind: 'ENTRY_LIMIT_NOT_FIXED'; fixedEntryLimit: number }
   | { kind: 'DRAW_COUNTS_MORE_THAN_IT_DEALS'; countedScores: number; picksPerEntry: number }
   | { kind: 'BUDGET_COUNTS_MORE_THAN_ITS_ROSTER'; countedScores: number; rosterSize: number };
 
-/** The first problem with `rules`, or null. */
-export function contestRulesProblem(rules: ContestRules): ContestRulesProblem | null {
+/** The first problem with `rules` and their entries-per-team limit (null is unlimited), or null. */
+export function contestRulesProblem(rules: ContestRules, maxEntriesPerSquad: number | null): ContestRulesProblem | null {
+  // A contest type that fixes its entry limit takes that limit and no other (#2629): the API
+  // refuses a wrong one rather than storing what it was not sent.
+  const fixedEntryLimit = fixedEntryLimitOf(rules.contestType);
+  if (fixedEntryLimit !== null && maxEntriesPerSquad !== fixedEntryLimit) {
+    return { kind: 'ENTRY_LIMIT_NOT_FIXED', fixedEntryLimit };
+  }
   if (rules.contestType === ContestType.RANDOM_DRAW && rules.countedScores > rules.picksPerEntry) {
     return { kind: 'DRAW_COUNTS_MORE_THAN_IT_DEALS', countedScores: rules.countedScores, picksPerEntry: rules.picksPerEntry };
   }
@@ -259,16 +266,8 @@ export function fixedEntryLimitOf(contestType: ContestType): number | null {
   return contestType === ContestType.SQUARES ? 1 : null;
 }
 
-/**
- * The entries-per-team limit stored for a contest or template (#2629): its type's fixed one,
- * whatever was sent, else the one sent (null is unlimited).
- */
-export function storedEntryLimit(contestType: ContestType, sent: number | null): number | null {
-  return fixedEntryLimitOf(contestType) ?? sent;
-}
-
 const maxEntriesPerSquadSchema = z.number().int().min(1).nullable()
-  .describe('Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Ignored where the contest type fixes the limit (`fixedEntryLimit`, #2629): the type\'s is stored.');
+  .describe('Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.');
 
 const withEntryLimit = { maxEntriesPerSquad: maxEntriesPerSquadSchema };
 

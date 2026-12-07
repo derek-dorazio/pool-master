@@ -26,7 +26,7 @@ const LEAGUE_NAME_MAX = UpdateLeagueDetailsRequestSchema.shape.name.maxLength ??
 const LEAGUE_DESCRIPTION_MAX = UpdateLeagueDetailsRequestSchema.shape.description.unwrap().maxLength ?? Infinity;
 
 const editLeagueFormSchema = z.object({
-  name: z.string().trim().min(1, 'League name is required').max(LEAGUE_NAME_MAX, displayString('page.leagues.nameTooLong', { max: LEAGUE_NAME_MAX })),
+  name: z.string().trim().min(1, displayString('page.leagues.nameRequired')).max(LEAGUE_NAME_MAX, displayString('page.leagues.nameTooLong', { max: LEAGUE_NAME_MAX })),
   description: z.string().trim().max(LEAGUE_DESCRIPTION_MAX, displayString('page.leagues.descriptionTooLong', { max: LEAGUE_DESCRIPTION_MAX })),
   iconKey: z.enum(LeagueIconKey),
 });

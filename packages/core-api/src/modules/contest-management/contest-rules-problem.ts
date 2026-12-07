@@ -2,6 +2,7 @@ import type { ContestRulesProblem } from '@poolmaster/shared/domain';
 import {
   CONTEST_BUDGET_FIELD_OUT_OF_RANGE,
   CONTEST_DRAW_FIELD_OUT_OF_RANGE,
+  CONTEST_ENTRY_LIMIT_FIXED,
 } from '@poolmaster/shared/dto';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
@@ -11,6 +12,8 @@ import type { ApiErrorCode } from '@poolmaster/shared/dto';
  */
 export function contestRulesProblemRefusal(problem: ContestRulesProblem): { code: ApiErrorCode; message: string } {
   switch (problem.kind) {
+    case 'ENTRY_LIMIT_NOT_FIXED':
+      return { code: CONTEST_ENTRY_LIMIT_FIXED, message: `This contest type takes ${problem.fixedEntryLimit} entry per team (fixedEntryLimit): send that limit.` };
     case 'DRAW_COUNTS_MORE_THAN_IT_DEALS':
       return {
         code: CONTEST_DRAW_FIELD_OUT_OF_RANGE,

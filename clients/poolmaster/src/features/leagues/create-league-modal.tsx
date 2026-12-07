@@ -30,7 +30,7 @@ const createLeagueFormSchema = z.object({
   name: z
     .string()
     .trim()
-    .min(1, "League name is required")
+    .min(1, displayString('page.leagues.nameRequired'))
     .max(LEAGUE_NAME_MAX, displayString('page.leagues.nameTooLong', { max: LEAGUE_NAME_MAX })),
   leagueCode: z
     .string()

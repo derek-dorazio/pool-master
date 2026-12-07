@@ -107,7 +107,6 @@ import {
   storedContestRules,
   contestRulesProblem,
   fixedEntryLimitOf,
-  storedEntryLimit,
   hasSportEventStarted,
   tiebreakerKindIsRead,
   contestSetChoice,
@@ -471,7 +470,7 @@ export class ContestManagementService {
     }
     const { contestType } = input;
     assertRulesMatchContestType(resolvedConfiguration.configuration, contestType);
-    this.assertNoRulesProblem(resolvedConfiguration.configuration);
+    this.assertNoRulesProblem(resolvedConfiguration.configuration, resolvedConfiguration.configuration.maxEntriesPerSquad);
     this.assertEventCountFitsContestType(contestType, sportEvents.length);
     const { rules, scoring } = await this.resolveContestRules(
       sportEvents,
@@ -516,7 +515,7 @@ export class ContestManagementService {
       configuration: {
         templateId: template.id,
         rules,
-        maxEntriesPerSquad: storedEntryLimit(contestType, resolvedConfiguration.configuration.maxEntriesPerSquad),
+        maxEntriesPerSquad: resolvedConfiguration.configuration.maxEntriesPerSquad,
         scoring,
         tiebreaker: template.tiebreaker,
       },
@@ -639,7 +638,7 @@ export class ContestManagementService {
     const squaresBoxLimitOnly = contest.contestType === ContestType.SQUARES
       && contest.status === ContestStatus.OPEN
       && contest.drawnAt === undefined;
-    // Its entry limit is fixed (#2629), so whatever is sent for it changes nothing.
+    // Its entry limit is fixed (#2629): the rules check below refuses any other.
     if (squaresBoxLimitOnly && input.name !== undefined && input.name !== contest.name) {
       this.logger.warn({ contestId }, 'contest management update configuration refused a rename of an open squares contest');
       throw new ContestManagementError(
@@ -657,17 +656,17 @@ export class ContestManagementService {
       );
     }
     assertRulesMatchContestType(input, contest.contestType);
-    this.assertNoRulesProblem(input);
+    this.assertNoRulesProblem(input, input.maxEntriesPerSquad);
     // A rules change that does not send scoring keeps the contest's (its place points, say).
     const { rules, scoring } = await this.resolveContestRules(await this.findContestSportEvents(contest), input, () => this.templateOf(contestId, configuration), {
       requested: input.scoring,
       base: configuration.scoring,
     }, contestRoundCoverage(contest));
 
-    // One write (#2626): the rules, the entry limit as sent (null is unlimited) or as the type fixes it (#2629), and the name.
+    // One write (#2626): the rules, the entry limit as sent (null is unlimited) and the name.
     const refreshedConfiguration = await this.contestConfigurationRepo.update(configuration.id, {
       rules,
-      maxEntriesPerSquad: storedEntryLimit(contest.contestType, input.maxEntriesPerSquad),
+      maxEntriesPerSquad: input.maxEntriesPerSquad,
       ...(input.scoring !== undefined && { scoring }),
       ...(input.name !== undefined && { contestName: input.name }),
     });
@@ -1048,8 +1047,8 @@ export class ContestManagementService {
   }
 
   /** Refuses rules no event can make valid (#2626), as a template edit refuses them. */
-  private assertNoRulesProblem(rules: ContestRules): void {
-    const problem = contestRulesProblem(rules);
+  private assertNoRulesProblem(rules: ContestRules, maxEntriesPerSquad: number | null): void {
+    const problem = contestRulesProblem(rules, maxEntriesPerSquad);
     if (problem === null) return;
     this.logger.warn({ contestType: rules.contestType, problem: problem.kind }, 'contest management refused rules no event can make valid');
     const { code, message } = contestRulesProblemRefusal(problem);

@@ -12,7 +12,7 @@ import type { ContestRulesLimitsDto, TieredRosterChoiceDto } from '@/lib/api';
  */
 export type ContestRulesBounds = {
   limits: ContestRulesLimitsDto | null;
-  /** The entries-per-team limit the contest type fixes (#2629): the form shows no entry limit fields and sends none. Null: the commissioner sets it. */
+  /** The entries-per-team limit the contest type fixes (#2629): the form shows no entry limit fields and sends that limit. Null: the commissioner sets it. */
   fixedEntryLimit: number | null;
   tieredRosterChoices: readonly TieredRosterChoiceDto[];
 };
@@ -83,7 +83,7 @@ type RulesResult =
 
 /**
  * Entries per member, the part of the rules every format shares: null sends unlimited (#2626).
- * Where the contest type fixes the limit (#2629) the form sends none, and the API stores its own.
+ * Where the contest type fixes the limit (#2629) the form sends that limit, the API's.
  */
 function withEntryLimit<T extends object>(values: ContestRulesValues, rules: T):
   | { configuration: T & { maxEntriesPerSquad: number | null }; error: null }
@@ -185,7 +185,7 @@ function parseSurvivorRules(values: ContestRulesValues): RulesResult {
 
 /**
  * The squares rules (#711): how many boxes an entry may claim. Its entry limit is the one the
- * contest type fixes (#2629), sent as none.
+ * contest type fixes (#2629), as the API answers it.
  */
 function parseSquaresRules(values: ContestRulesValues, limits: ContestRulesLimitsDto | null): RulesResult {
   const maxSquaresPerEntry = parseWholeNumber(values.maxSquaresPerEntry);
@@ -205,8 +205,10 @@ export function parseContestRules(
   bounds: ContestRulesBounds,
   participant: SportNoun,
 ): RulesResult {
-  // A contest type that fixes its entry limit (#2629) sends none: the API stores its own.
-  const values = bounds.fixedEntryLimit === null ? formValues : { ...formValues, unlimitedEntries: true };
+  // A contest type that fixes its entry limit (#2629) sends the API's fixed limit, whatever the hidden fields hold.
+  const values = bounds.fixedEntryLimit === null
+    ? formValues
+    : { ...formValues, unlimitedEntries: false, maxEntriesPerTeam: String(bounds.fixedEntryLimit) };
   switch (contestType) {
     case ContestType.TIERED:
       return parseTieredRules(values, bounds.tieredRosterChoices, participant, ContestType.TIERED);
