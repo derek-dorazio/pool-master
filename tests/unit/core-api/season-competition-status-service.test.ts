@@ -34,7 +34,7 @@ function competition(overrides: Partial<SeasonCompetitionStatusState> = {}): Sea
 /** Competitions and phases in memory, with guarded writes that can be told another writer moved a row first. */
 function store(competitions: SeasonCompetitionStatusState[], phases: SeasonPhaseStatusState[] = []) {
   const competitionMoves: Array<{ id: string; move: SeasonCompetitionMove; jobs: BackgroundJobRequest[] }> = [];
-  const phaseMoves: Array<{ id: string; to: SeasonCompetitionStatus; jobs: BackgroundJobRequest[] }> = [];
+  const phaseMoves: Array<{ id: string; to: SeasonCompetitionStatus }> = [];
   const movedElsewhere = new Set<string>();
   const repo: SeasonCompetitionStatusRepository = {
     findCompetition: async (id) => {
@@ -54,11 +54,11 @@ function store(competitions: SeasonCompetitionStatusState[], phases: SeasonPhase
       const row = phases.find((each) => each.seasonPhaseId === id);
       return row === undefined ? null : { ...row };
     },
-    movePhase: async (id, { from, to }, jobs) => {
+    movePhase: async (id, { from, to }) => {
       const row = phases.find((each) => each.seasonPhaseId === id);
       if (row === undefined || movedElsewhere.has(id) || row.status !== from) return false;
       row.status = to;
-      phaseMoves.push({ id, to, jobs: [...jobs] });
+      phaseMoves.push({ id, to });
       return true;
     },
   };
@@ -167,17 +167,14 @@ describe('SeasonCompetitionStatusService.refreshPhase', () => {
     playedCompetitionStatuses: [SeasonCompetitionStatus.COMPLETED], ...overrides,
   });
 
-  it('completes a phase whose played competitions have, with the year close in the same write, and writes nothing when nothing moved or the phase is gone', async () => {
+  it('completes a phase whose played competitions have, with nothing to follow (#2666: the year closes after its settle date), and writes nothing when nothing moved or the phase is gone', async () => {
     const { statuses, phaseMoves } = service([], [phase()]);
 
     await expect(statuses.refreshPhase('postseason')).resolves.toEqual({ changedCount: 1 });
     await expect(statuses.refreshPhase('postseason')).resolves.toEqual({ changedCount: 0 });
     await expect(statuses.refreshPhase('gone')).resolves.toEqual({ changedCount: 0 });
 
-    expect(phaseMoves).toEqual([{
-      id: 'postseason', to: SeasonCompetitionStatus.COMPLETED,
-      jobs: [expect.objectContaining({ type: BackgroundJobType.CLOSE_SEASON_CHAMPIONSHIP_YEARS, payload: { sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' } })],
-    }]);
+    expect(phaseMoves).toEqual([{ id: 'postseason', to: SeasonCompetitionStatus.COMPLETED }]);
   });
 
   it('writes nothing when another writer moved the phase first', async () => {

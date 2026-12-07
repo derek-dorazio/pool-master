@@ -2,8 +2,7 @@
  * Cup crowning (#2036, plan §9c *Cup crowning*): the jobs `cup-crowning-job-requests.ts` queues.
  * A cup crowns on its own once it is due (`CupService.crowningOf`): every slot it covers has
  * finished and every contest it counts is final. The crowning freezes its standings and the
- * points profile they were scored on, guarded on OPEN so it happens once, and collects the
- * follow-ups of CUP_CROWNED in the same write. A root admin's correction to a contest a crowned
+ * points profile they were scored on, guarded on OPEN so it happens once. A root admin's correction to a contest a crowned
  * cup counts moves nothing and raises CUP_CHANGED_AFTER_CROWNING for them. A cup whose slots have
  * all finished but whose contest never goes final would hold its year open unseen, so the slot's
  * job waits out a grace period and then raises CUP_WAITING_ON_CONTEST.
@@ -13,8 +12,6 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { CupRepository } from '@poolmaster/shared/db';
 import { CupStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type Cup } from '@poolmaster/shared/domain';
 import { RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
-import { DomainEventType } from '../domain-events/domain-event';
-import type { DomainEvents } from '../domain-events/domain-events';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { CUP_CROWNING_GRACE_MS, CrownDueCupsOf, type CrownDueCupsJobPayload, type FlagCrownedCupCorrectionJobPayload } from './cup-crowning-job-requests';
 import type { CupService } from './service';
@@ -23,7 +20,6 @@ import type { CupService } from './service';
 export interface CupCrowningServiceDeps {
   cups: Pick<CupRepository, 'crown'>;
   standings: Pick<CupService, 'ensureCups' | 'crowningOf' | 'crowningHoldOf' | 'cupsCountingContest' | 'openCupsCoveringSlot'>;
-  domainEvents: Pick<DomainEvents, 'collect'>;
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfCup'>;
   now?: () => Date;
   logger?: Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn'>;
@@ -101,10 +97,8 @@ export class CupCrowningService {
       this.deps.logger?.debug({ action: 'cup.crown.notDue', data: { cupId: cup.id } }, 'Cup not due to crown');
       return false;
     }
-    const followUps = await this.deps.domainEvents.collect({ type: DomainEventType.CUP_CROWNED, cupId: cup.id, leagueId: cup.leagueId, championshipYear: cup.championshipYear });
-    const crowned = await this.deps.cups.crown(cup.id, { crownedAt: this.now(), ...crowning }, followUps.jobs);
+    const crowned = await this.deps.cups.crown(cup.id, { crownedAt: this.now(), ...crowning });
     if (crowned === null) return false;
-    followUps.queued();
     await this.deps.findings.resolveOfCup({ kind: ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST, cupId: cup.id });
     this.deps.logger?.info({ action: 'cup.crown', data: { leagueId: cup.leagueId, cupId: cup.id, squadCount: crowning.standings.length } }, 'Crowned a cup');
     return true;

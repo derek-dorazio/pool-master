@@ -80,6 +80,7 @@ are covered by the `sports/` row, not one row each.
 | The league championship tally | `championship.ts` | `tallyChampionship` |
 | Medals (1sts, 2nds, 3rds, top tens) over any finishes | `championship.ts` | `medalsOf`; the tally, the squad page and the year review all read it (#2022) |
 | A league's championship years | `championship-calendar.ts` | `championshipCalendar`; never the clock |
+| When a championship year settles | `championship-year-settle.ts` | `championshipYearSettlesAt`; latest real slot end + its provider league's `statCorrectionHours`, never stored |
 | League plan limits | `league-plans.ts` | `findFallingPlanLimit` |
 | Providers, their adapters and synced events | `providers.ts` | `isProviderSyncedEvent`, `eventSyncKindsOf` |
 | Provider settings ranges | `provider-settings.ts` | |

@@ -14,6 +14,12 @@ export interface TableScanAllowance {
 
 export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
   {
+    table: 'championship_years',
+    sqlIncludes: 'FROM "public"."championship_years" WHERE "public"."championship_years"."status" = ',
+    reason: 'The hourly championship year check reads the OPEN years (#2666). The table holds one row per calendar year a Season names, a handful '
+      + 'that grows by one a year, so a whole read is the cheapest plan and an index on status would never be used.',
+  },
+  {
     table: 'sport_league_competition_play_in_links',
     sqlIncludes: 'WHERE ("public"."sport_league_competition_play_in_links"."slot_id" IN (',
     reason: "Copying a league's play-in links into a Season (#2369) reads the links from or into any of the slots being made. Adding a whole Season (#1995) names "

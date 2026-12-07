@@ -51,11 +51,14 @@ import { SeasonCompetitionStatusService } from './modules/events/season-competit
 import { PrismaContestResettleRepository } from './adapters/prisma-contest-resettle-repository';
 import { SlotResettleService } from './modules/events/slot-resettle-service';
 import { ChampionshipYearCloseService } from './modules/championship/year-close-service';
+import { ChampionshipYearSettleScheduler } from './modules/championship/year-settle-service';
 import { CupCrowningService } from './modules/cups/cup-crowning-service';
 import { ProviderRemapService } from './modules/ingestion/remap/provider-remap-service';
 import { PrismaProviderRemapRepository } from './adapters/prisma-provider-remap-repository';
 import { createCupService } from './modules/cups/wiring';
 import { PrismaLeagueChampionshipYearRepository } from './adapters/prisma-league-championship-year-repository';
+import { PrismaChampionshipYearRepository } from './adapters/prisma-championship-year-repository';
+import { createChampionshipService } from './modules/championship/wiring';
 import { sportsModule } from './modules/sports/routes';
 import { sportLeaguesModule } from './modules/sport-leagues/routes';
 import { platformChampionshipProfilesModule, platformPointsProfilesModule, platformPricingProfilesModule, platformRatingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from './modules/profiles/routes';
@@ -329,12 +332,11 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // A league's championship year closes once nothing in it is unfinished (#2021), on the close jobs' handlers.
-  const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), logger: app.log });
+  const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), standings: createChampionshipService(prisma, app.log), logger: app.log });
   // Cups crown on their own (#2036), and a correction to a crowned cup's contest is a finding.
   const cupCrowning = new CupCrowningService({
     cups: new PrismaCupRepository(prisma),
     standings: createCupService(prisma, app.log, planEntitlements),
-    domainEvents,
     findings: syncFindings,
     logger: app.log,
   });
@@ -466,6 +468,14 @@ export function buildApp(options: BuildAppOptions = {}) {
   const sportEventAutoReleaseScheduler = new SportEventAutoReleaseScheduler({
     sportEvents: new PrismaSportEventRepository(prisma),
     jobs: backgroundJobs,
+    jobLock,
+    logger: app.log,
+  });
+  // Each championship year settles once past its settle date (#2666): the check queues each league's year end.
+  const championshipYearSettleScheduler = new ChampionshipYearSettleScheduler({
+    years: new PrismaChampionshipYearRepository(prisma),
+    jobs: backgroundJobs,
+    findings: syncFindings,
     jobLock,
     logger: app.log,
   });
@@ -639,7 +649,6 @@ export function buildApp(options: BuildAppOptions = {}) {
       FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
       REMAP_PROVIDER: (payload) => providerRemap.run(payload),
       DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
-      CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.sportLeagueSeasonId),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {
         const counts = await gamePlayerScores.scoreGames(payload);
@@ -829,6 +838,7 @@ export function buildApp(options: BuildAppOptions = {}) {
 
     // The automatic event release always runs, like the lifecycle sweep: each league's window turns it on or off.
     sportEventAutoReleaseScheduler.start();
+    championshipYearSettleScheduler.start();
 
     // The clock-driven emails always run, each on its own timer, as the lifecycle sweep does.
     for (const scheduler of dueNotificationsSchedulers) scheduler.start();
@@ -850,6 +860,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     eventLifecycleScheduler.stop();
     squaresAutoDrawScheduler.stop();
     sportEventAutoReleaseScheduler.stop();
+    championshipYearSettleScheduler.stop();
     for (const scheduler of dueNotificationsSchedulers) scheduler.stop();
     emailSender.stop();
     nightlyCleanupScheduler.stop();

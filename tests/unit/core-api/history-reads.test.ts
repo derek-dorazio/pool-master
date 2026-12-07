@@ -134,7 +134,7 @@ async function leagueWithSeasons(seasonCount: number) {
     if (championshipYear < 2026 && pgaCup !== undefined) {
       const crowning = await cupService.crowningOf(pgaCup);
       if (crowning === null) throw new Error('The past season\'s PGA Tour cup is due to crown');
-      await cups.crown(pgaCup.id, { crownedAt: NOW, ...crowning }, []);
+      await cups.crown(pgaCup.id, { crownedAt: NOW, ...crowning });
     }
   }
   const quietYear = 2026 - seasonCount;

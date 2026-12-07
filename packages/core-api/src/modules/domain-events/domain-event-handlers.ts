@@ -47,7 +47,6 @@ import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, reche
 import { voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
 import { refreshFinalChampionHandler, refreshSeasonCompetitionStatusHandler, refreshSeasonPhaseStatusHandler, refreshUnplayedSlotCompetitionHandler } from '../events/season-competition-status-job-requests';
 import { catchUpEventStatusHandler, refreshEventStatusHandler, refreshSlotStatusHandler, releasedEventStatusHandler } from '../events/status-refresh-job-requests';
-import { closeCrownedCupYearHandler, closeLeagueChampionshipYearHandler, closeSeasonChampionshipYearsHandler } from '../championship/year-close-job-requests';
 import { crownContestCupsHandler, crownSlotCupsHandler, flagCrownedCupCorrectionHandler } from '../cups/cup-crowning-job-requests';
 import { scoreChangedGamePlayersHandler, scoreUnscoredRatingGamesHandler } from '../player-scores/score-game-players-job';
 import { backfillRatingBoxScoresHandler } from '../player-ratings/rating-box-score-backfill-job';
@@ -80,7 +79,6 @@ export const DOMAIN_EVENT_HANDLERS = {
     tellLeagueContestSettledHandler,
     rebuildMovedContestLeaderboardsHandler,
     crownContestCupsHandler,
-    closeLeagueChampionshipYearHandler,
   ],
   [DomainEventType.SPORT_EVENT_FIELD_SYNCED]: [syncGamesThenTierFieldHandler],
   [DomainEventType.PARTICIPANT_PROVIDER_MAPPED]: [resolveMappedParticipantFindingsHandler],
@@ -93,11 +91,10 @@ export const DOMAIN_EVENT_HANDLERS = {
   // A completed slot's Games join the rating windows (#2028). A finished slot settles the contests
   // covering it (18.A), after they go live, so each is told it went live before it is told it finished.
   // A slot that moved refreshes its Season competition, which refreshes its phase (#2158); a
-  // completed phase can close its Season's championship years. A finished slot can crown the cups
-  // that cover it (#2036).
+  // A finished slot can crown the cups that cover it (#2036). A championship year closes after its
+  // settle date, by the hourly year check (#2666), never on an event.
   [DomainEventType.SEASON_SLOT_STATUS_CHANGED]: [refreshEventStatusHandler, activateSlotContestsHandler, settleFinishedSlotContestsHandler, refreshSeasonCompetitionStatusHandler, rateLeagueOnSlotCompletedHandler, crownSlotCupsHandler],
   [DomainEventType.SEASON_COMPETITION_STATUS_CHANGED]: [refreshSeasonPhaseStatusHandler],
-  [DomainEventType.SEASON_PHASE_STATUS_CHANGED]: [closeSeasonChampionshipYearsHandler],
   // A slot moved later reopens the live contests whose cutoff moved back past now (#2015).
   [DomainEventType.SEASON_SLOTS_RESCHEDULED]: [reopenRescheduledSlotContestsHandler],
   // An eventless, uncovered week the feed lists no game in is cancelled (26.4c): its competition follows.
@@ -115,8 +112,6 @@ export const DOMAIN_EVENT_HANDLERS = {
   // Each contest a root admin's Re-settle settles again (18.B) rebuilds its boards and tells its
   // league's commissioners; a crowned cup that counts it stays as crowned and raises a finding (#2036).
   [DomainEventType.CONTEST_RESULTS_CORRECTED]: [rebuildCorrectedContestLeaderboardsHandler, tellCommissionersResultsCorrectedHandler, flagCrownedCupCorrectionHandler],
-  // A crowned cup can be the last thing its league's year waits on (#2036).
-  [DomainEventType.CUP_CROWNED]: [closeCrownedCupYearHandler],
   // A root admin's new Season has its slate read at once (#1995).
   [DomainEventType.SPORT_LEAGUE_SEASON_CREATED]: [syncCreatedSeasonHandler],
   // New reminder hours have every open and live contest's next reminder worked out again (#1366).

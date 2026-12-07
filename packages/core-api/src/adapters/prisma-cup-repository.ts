@@ -4,8 +4,7 @@
 
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { CupContest, CupContestFinish, CupKey, CupRepository, CupSeasonSlot, LeagueCupContest } from '@poolmaster/shared/db';
-import { ContestStatus, CupCoverage, CupStatus, type BackgroundJobRequest, type Cup, type CupDefinition, type CupStanding } from '@poolmaster/shared/domain';
-import { insertBackgroundJobs } from './prisma-background-job-repository';
+import { ContestStatus, CupCoverage, CupStatus, type Cup, type CupDefinition, type CupStanding } from '@poolmaster/shared/domain';
 import { COVERED_SLOT_ORDER } from './prisma-contest-repository';
 import { eventNameIn, eventNamesOf } from './event-names';
 
@@ -287,7 +286,6 @@ export class PrismaCupRepository implements CupRepository {
   async crown(
     cupId: string,
     crowning: { crownedAt: Date; pointsProfileId: string; standings: readonly CupStanding[] },
-    jobs: readonly BackgroundJobRequest[],
   ): Promise<Cup | null> {
     return this.prisma.$transaction(async (tx) => {
       // Guarded on OPEN, so of two crownings racing only one writes.
@@ -303,7 +301,6 @@ export class PrismaCupRepository implements CupRepository {
         return null;
       }
       await tx.cupStanding.createMany({ data: crowning.standings.map((standing) => ({ ...standing, cupId })) });
-      await insertBackgroundJobs(tx, jobs);
       return toCup(await tx.cup.findUniqueOrThrow({ where: { id: cupId }, select: CUP_SELECT }));
     });
   }
