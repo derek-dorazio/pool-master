@@ -196,7 +196,9 @@ interface PickChange {
  * found a field too small to deal every entry, with the event, for the job's finding.
  */
 export type SweepstakesAutoDrawOutcome =
-  | { outcome: 'drawn' | 'alreadyDrawn' | 'closed' | 'notDue' | 'noEntries' }
+  | { outcome: 'alreadyDrawn' | 'closed' | 'notDue' | 'noEntries' }
+  /** Drawn: the event is named so a SWEEPSTAKES_CANNOT_DRAW raised by an earlier sweep resolves. */
+  | { outcome: 'drawn'; sportEvent: SportEvent }
   | { outcome: 'fieldTooSmall'; sportEvent: SportEvent; fieldSize: number; entryCount: number; picksPerEntry: number };
 
 export interface RunDrawInput {
@@ -702,7 +704,7 @@ export class SelectionService {
     if (dealt.outcome === 'fieldTooSmall') {
       return { outcome: 'fieldTooSmall', sportEvent: context.sportEvent, fieldSize: dealt.fieldSize, entryCount: context.entries.length, picksPerEntry: dealt.picksPerEntry };
     }
-    return { outcome: dealt.outcome };
+    return dealt.outcome === 'drawn' ? { outcome: 'drawn', sportEvent: context.sportEvent } : { outcome: dealt.outcome };
   }
 
   /**

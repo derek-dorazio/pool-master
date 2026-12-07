@@ -12,15 +12,19 @@ import type { DrawSweepstakesJobPayload } from './sweepstakes-draw-job';
 import type { SelectionService, SweepstakesAutoDrawOutcome } from './service';
 
 /**
- * The job's handler. A draw changed the one contest. One drawn already, closed, not yet due or with
+ * The job's handler. A draw changed the one contest, and resolves its event's SWEEPSTAKES_CANNOT_DRAW
+ * an earlier sweep raised when the field was short (if another Sweepstakes on the event still
+ * cannot be dealt, its own job raises it again on the next sweep). One drawn already, closed, not yet due or with
  * no entry leaves no row: nothing happened. One the field cannot deal raises a
  * SWEEPSTAKES_CANNOT_DRAW error for its event and keeps its row, since its entries were dealt
- * nothing. A draw that throws fails its job for good, with no runner retry: the sweep is the retry,
+ * nothing; the sweep queues a fresh job each minute it stays due (up to the five minutes of
+ * AUTO_DRAW_LEAD_MS), in case the field fills in, so the contest can leave a few such rows. A
+ * draw that throws fails its job for good, with no runner retry: the sweep is the retry,
  * queueing a fresh job a minute later while the contest is still due.
  */
 export function drawSweepstakesJobHandler(
   selections: Pick<SelectionService, 'drawWhenDue'>,
-  findings: Pick<ProviderSyncFindingService, 'raise'>,
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>,
   logger?: FastifyBaseLogger,
 ) {
   return async ({ contestId }: DrawSweepstakesJobPayload): Promise<BackgroundJobAnswer> => {
@@ -32,6 +36,7 @@ export function drawSweepstakesJobHandler(
     }
     switch (drawn.outcome) {
       case 'drawn':
+        await findings.resolveOfEvent({ kind: ProviderSyncFindingKind.SWEEPSTAKES_CANNOT_DRAW, sportLeagueId: drawn.sportEvent.sportLeagueId, sportEventId: drawn.sportEvent.id });
         return { changedCount: 1, result: { outcome: drawn.outcome } };
       case 'alreadyDrawn':
       case 'closed':
@@ -53,7 +58,7 @@ export function drawSweepstakesJobHandler(
           providerValue: null,
           providerValueName: null,
         }]);
-        return { changedCount: 0, heldBack: JobErrorType.CHECK_FAILED, result: { outcome: drawn.outcome, fieldSize, entryCount, picksPerEntry } };
+        return { changedCount: 0, heldBack: JobErrorType.CHECK_FAILED, result: { outcome: drawn.outcome, contestId, fieldSize, entryCount, picksPerEntry } };
       }
     }
   };

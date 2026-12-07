@@ -1795,7 +1795,10 @@ export const ProviderSyncFindingKind = {
    * A Sweepstakes reached its automatic draw at cutoff (#2700) and the draw cannot deal it: its
    * event's available field is smaller than its entries times the picks each is dealt. ERROR,
    * since the contest goes live with nobody placed. Subject: the league and the event; raised by
-   * the draw job each time it tries, until the cutoff passes. A root admin tells the league.
+   * the draw job each time it tries, until the cutoff passes; resolved when a later sweep draws the
+   * contest (the field filled in). The held-back draw job's result names the contest. One still
+   * open after the cutoff is the record of why that contest went Live undealt: its entries score
+   * nothing, so a root admin tells the league and closes the finding (waived) once it is told.
    */
   SWEEPSTAKES_CANNOT_DRAW: 'SWEEPSTAKES_CANNOT_DRAW',
 } as const;

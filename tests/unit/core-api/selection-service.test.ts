@@ -1501,7 +1501,8 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
   it('deals every entry its picks, with no one as its drawer, once its cutoff is within five minutes', async () => {
     const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: startingIn(3) });
 
-    expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome: 'drawn' });
+    const drawn = await service.drawWhenDue(CONTEST_ID);
+    expect([drawn.outcome, 'sportEvent' in drawn ? drawn.sportEvent.id : null]).toEqual(['drawn', startingIn(3).id]);
 
     const [[recorded]] = recordDraw.mock.calls;
     expect(recorded.drawnByUserId).toBeNull();

@@ -19,6 +19,7 @@ function autoDraws(due: string[], drawWhenDue: (contestId: string) => Promise<Sw
   const jobRows = inMemoryBackgroundJobs();
   const findSweepstakesDueForDraw = jest.fn().mockResolvedValue(due);
   const raise = jest.fn().mockResolvedValue(undefined);
+  const resolveOfEvent = jest.fn().mockResolvedValue(0);
   const scheduler = new SweepstakesAutoDrawScheduler({
     contests: { findSweepstakesDueForDraw },
     jobs: new BackgroundJobQueue({ jobs: jobRows, currentStart: testCurrentJobStart }),
@@ -27,16 +28,16 @@ function autoDraws(due: string[], drawWhenDue: (contestId: string) => Promise<Sw
   });
   const runner = new BackgroundJobRunner({
     jobs: jobRows,
-    handlers: jobHandlers({ DRAW_SWEEPSTAKES: drawSweepstakesJobHandler({ drawWhenDue }, { raise }, fakeLogger()) }),
+    handlers: jobHandlers({ DRAW_SWEEPSTAKES: drawSweepstakesJobHandler({ drawWhenDue }, { raise, resolveOfEvent }, fakeLogger()) }),
     logger: fakeLogger(),
   });
   const drawJobs = () => jobRows.rows.filter((row) => row.type === BackgroundJobType.DRAW_SWEEPSTAKES);
-  return { scheduler, findSweepstakesDueForDraw, raise, drawJobs, runJobs: () => runner.drain() };
+  return { scheduler, findSweepstakesDueForDraw, raise, resolveOfEvent, drawJobs, runJobs: () => runner.drain() };
 }
 
 describe('SweepstakesAutoDrawScheduler', () => {
   it('asks for the Sweepstakes whose covered slot, still to start, starts within five minutes, and queues one job each, none more while they wait', async () => {
-    const draws = autoDraws(['contest-1', 'contest-2'], async () => ({ outcome: 'drawn' }));
+    const draws = autoDraws(['contest-1', 'contest-2'], async () => ({ outcome: 'drawn', sportEvent: EVENT }));
 
     await draws.scheduler.runSweep();
     await draws.scheduler.runSweep();
@@ -88,7 +89,7 @@ describe('SweepstakesAutoDrawScheduler', () => {
   });
 
   it('queues nothing when no Sweepstakes is due', async () => {
-    const draws = autoDraws([], async () => ({ outcome: 'drawn' }));
+    const draws = autoDraws([], async () => ({ outcome: 'drawn', sportEvent: EVENT }));
 
     await draws.scheduler.runSweep();
 
@@ -97,8 +98,8 @@ describe('SweepstakesAutoDrawScheduler', () => {
 });
 
 describe('the DRAW_SWEEPSTAKES job', () => {
-  it('keeps a row for a contest it drew, counting one change', async () => {
-    const drawWhenDue = jest.fn(async () => ({ outcome: 'drawn' as const }));
+  it('keeps a row for a contest it drew, counting one change, and resolves the event\'s SWEEPSTAKES_CANNOT_DRAW from an earlier sweep', async () => {
+    const drawWhenDue = jest.fn(async () => ({ outcome: 'drawn' as const, sportEvent: EVENT }));
     const draws = autoDraws(['contest-1'], drawWhenDue);
 
     await draws.scheduler.runSweep();
@@ -106,6 +107,7 @@ describe('the DRAW_SWEEPSTAKES job', () => {
 
     expect(drawWhenDue).toHaveBeenCalledWith('contest-1');
     expect(draws.drawJobs()).toEqual([expect.objectContaining({ status: BackgroundJobStatus.SUCCEEDED, changedCount: 1 })]);
+    expect(draws.resolveOfEvent).toHaveBeenCalledWith({ kind: ProviderSyncFindingKind.SWEEPSTAKES_CANNOT_DRAW, sportLeagueId: 'pga-tour', sportEventId: 'masters-2027' });
   });
 
   it.each(['alreadyDrawn', 'closed', 'notDue', 'noEntries'] as const)('leaves no row when the contest was %s, since nothing happened', async (outcome) => {
@@ -118,7 +120,7 @@ describe('the DRAW_SWEEPSTAKES job', () => {
     expect(draws.raise).not.toHaveBeenCalled();
   });
 
-  it('raises a SWEEPSTAKES_CANNOT_DRAW error for the event when the field cannot deal every entry, keeping the row held back', async () => {
+  it('raises a SWEEPSTAKES_CANNOT_DRAW error for the event when the field cannot deal every entry, keeping the row held back with the contest in its result', async () => {
     const draws = autoDraws(['contest-1'], async () => ({ outcome: 'fieldTooSmall', sportEvent: EVENT, fieldSize: 4, entryCount: 3, picksPerEntry: 2 }));
 
     await draws.scheduler.runSweep();
@@ -134,6 +136,8 @@ describe('the DRAW_SWEEPSTAKES job', () => {
       providerValueName: null,
     }]);
     expect(draws.drawJobs()).toEqual([expect.objectContaining({ status: BackgroundJobStatus.SUCCEEDED, changedCount: 0, errorType: JobErrorType.CHECK_FAILED })]);
+    expect(draws.drawJobs().map((row) => row.result)).toEqual([{ outcome: 'fieldTooSmall', contestId: 'contest-1', fieldSize: 4, entryCount: 3, picksPerEntry: 2 }]);
+    expect(draws.resolveOfEvent).not.toHaveBeenCalled();
   });
 
   it('fails the job for good when the draw throws, leaving the retry to the next sweep', async () => {
