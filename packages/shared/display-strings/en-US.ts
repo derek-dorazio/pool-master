@@ -2775,6 +2775,7 @@ export const enUS = {
       settingsPlan: 'Plan',
       leaguesLoadingYourLeagues: 'Loading your leagues...',
       leaguesWeCouldnT: "We couldn't load your leagues.",
+      leaguesYourLeagues: 'Your leagues',
       leaveLeagueLeaveLeague: 'Leave league',
       leaveLeagueLeaving: 'Leaving...',
       createLeagueThenSetUp: "Then you'll set up {{nextStep}}.",
