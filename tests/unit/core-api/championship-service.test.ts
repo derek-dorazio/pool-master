@@ -167,6 +167,25 @@ describe('ChampionshipService (#863)', () => {
     expect(open.standings.at(0)).toMatchObject({ squad: BIRDIES, points: 100 });
   });
 
+  it('reads a closed year\'s places and points as its close wrote them, so a contest re-settled after the close never moves them, and leaves out a squad made after', async () => {
+    const { finishes, service, settle } = build();
+    await settle('masters', [['eagles', 1], ['birdies', 2]], new Date('2025-04-13T22:00:00.000Z'));
+    finishes.closedYears.add(2025);
+    // The close placed Eagles and Birdies level; a later re-settle gave Eagles the win outright.
+    finishes.closedYearStandings.set(2025, [
+      { squadId: 'birdies', position: 1, displayPosition: 'T1', points: 150 },
+      { squadId: 'eagles', position: 1, displayPosition: 'T1', points: 150 },
+    ]);
+
+    const closed = await service.getYear(LEAGUE, 2025);
+
+    expect(closed.standings.map((row) => [row.squad.name, row.position, row.tied, row.displayPosition, row.points, row.played])).toEqual([
+      ['Birdies', 1, true, 'T1', 150, 1],
+      ['Eagles', 1, true, 'T1', 150, 1],
+    ]);
+    expect((await service.listYears(LEAGUE)).map((row) => [row.year, row.leaders.map((leader) => leader.name)])).toEqual([[2025, ['Birdies', 'Eagles']]]);
+  });
+
   it('counts only the contests that count in a cup when the league\'s championship is on Cup contests', async () => {
     const { cups, finishes, service, settle } = build();
     cups.addLeague(LEAGUE, STANDARD_PROFILE, 'Derek\'s Pool Cup', CUP_CONTESTS_PROFILE);

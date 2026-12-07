@@ -37,7 +37,13 @@ export class PrismaLeagueChampionshipYearRepository implements LeagueChampionshi
   async findClosedYears(leagueId: string): Promise<ClosedChampionshipYear[]> {
     return this.prisma.leagueChampionshipYear.findMany({
       where: { leagueId },
-      select: { championshipYear: true, closedAt: true, platformPointsProfileId: true, platformChampionshipProfileId: true },
+      select: {
+        championshipYear: true,
+        closedAt: true,
+        platformPointsProfileId: true,
+        platformChampionshipProfileId: true,
+        standings: { select: { squadId: true, position: true, displayPosition: true, points: true }, orderBy: [{ position: 'asc' }, { squadId: 'asc' }] },
+      },
       orderBy: { championshipYear: 'desc' },
     });
   }

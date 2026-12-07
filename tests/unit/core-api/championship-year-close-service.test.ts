@@ -43,7 +43,7 @@ class InMemoryChampionshipYears implements Omit<LeagueChampionshipYearRepository
   async close(key: LeagueChampionshipYearKey, closedAt: Date, standings: readonly LeagueChampionshipYearStandingRow[]): Promise<boolean> {
     if (this.closed.has(this.keyOf(key))) return false;
     this.standings.set(this.keyOf(key), standings);
-    this.closed.set(this.keyOf(key), { championshipYear: key.championshipYear, closedAt, platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id });
+    this.closed.set(this.keyOf(key), { championshipYear: key.championshipYear, closedAt, platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, standings: [...standings] });
     return true;
   }
 }

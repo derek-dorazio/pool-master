@@ -6745,6 +6745,11 @@ export interface components {
             championshipYear: number;
             /** @description True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens. */
             isClosed: boolean;
+            /**
+             * Format: date-time
+             * @description When an open year settles (#2666): its last real game's end plus that league's stat correction window. Null once the league closed it, and while a game of the year has no date yet. The year closes at the first hourly check past it with its contests all final.
+             */
+            settlesAt: string | null;
             /** @description What holds an open year open: each sport league's last slot of the year still to finish, earliest first and an undated one last. Empty once closed, and when only contests hold it. */
             closesAfter: {
                 /** Format: uuid */
@@ -6791,6 +6796,11 @@ export interface components {
                 championshipYear: number;
                 /** @description True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens. */
                 isClosed: boolean;
+                /**
+                 * Format: date-time
+                 * @description When an open year settles (#2666): its last real game's end plus that league's stat correction window. Null once the league closed it, and while a game of the year has no date yet. The year closes at the first hourly check past it with its contests all final.
+                 */
+                settlesAt: string | null;
                 /** @description What holds an open year open: each sport league's last slot of the year still to finish, earliest first and an undated one last. Empty once closed, and when only contests hold it. */
                 closesAfter: {
                     /** Format: uuid */

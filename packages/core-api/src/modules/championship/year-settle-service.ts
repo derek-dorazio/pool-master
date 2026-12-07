@@ -38,6 +38,9 @@ export interface ChampionshipYearSettleSchedulerOptions {
   now?: () => Date;
 }
 
+/** One championship year's Seasons, as the repository groups them for the settle date. */
+type ChampionshipYearSeasons = Awaited<ReturnType<ChampionshipYearRepository['readSettleSeasons']>> extends Map<number, infer T> ? T : never;
+
 /** What one year's check did. */
 const YearCheckOutcome = {
   NOT_DUE: 'NOT_DUE',
@@ -82,17 +85,23 @@ export class ChampionshipYearSettleScheduler {
   /** Checks every OPEN year, oldest first, and answers what each check did. */
   async checkYears(): Promise<Map<number, YearCheckOutcome>> {
     const outcomes = new Map<number, YearCheckOutcome>();
-    for (const year of await this.options.years.findOpenYears()) {
-      outcomes.set(year, await this.checkYear(year));
+    const open = await this.options.years.findOpenYears();
+    // The Seasons of every open year in one read; a year past its settle date then reads its own.
+    const seasonsByYear = await this.options.years.readSettleSeasons(open);
+    for (const year of open) {
+      outcomes.set(year, await this.checkYear(year, seasonsByYear.get(year)));
     }
     this.options.logger?.info({ action: 'championship.yearCheck.ran', data: { outcomes: Object.fromEntries(outcomes) } }, 'Championship year check finished');
     return outcomes;
   }
 
-  /** Checks one OPEN year: not due yet, waiting on contests, closing its leagues, or settled. */
-  async checkYear(year: number): Promise<YearCheckOutcome> {
+  /**
+   * Checks one OPEN year: not due yet, waiting on contests, closing its leagues, or settled. The
+   * year's Seasons come from the run that reads every open year's at once, or are read here.
+   */
+  async checkYear(year: number, readSeasons?: ChampionshipYearSeasons): Promise<YearCheckOutcome> {
     const now = this.now();
-    const seasons = await this.options.years.readSettleSeasons(year);
+    const seasons = readSeasons ?? (await this.options.years.readSettleSeasons([year])).get(year) ?? [];
     const settlesAt = championshipYearSettlesAt(seasons);
     if (settlesAt === null || now.getTime() < settlesAt.getTime()) return YearCheckOutcome.NOT_DUE;
     const unfinished = await this.options.years.findUnfinishedContests(year, now);

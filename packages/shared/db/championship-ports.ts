@@ -107,6 +107,8 @@ export interface ClosedChampionshipYear {
   platformPointsProfileId: string;
   /** Which finishes the year was closed counting (#2035). */
   platformChampionshipProfileId: string;
+  /** Each squad's final place, written with the close (#2666): what the closed year reads. */
+  standings: LeagueChampionshipYearStandingRow[];
 }
 
 /** What still holds a league's championship year open (#2021), as the year close reads it. */
@@ -164,12 +166,15 @@ export interface ChampionshipYearUnfinishedContest {
   sportLeagueId: string;
 }
 
-/** The global championship years (#2666): what the daily year check reads and settles. */
+/** The global championship years (#2666): what the hourly year check reads and settles. */
 export interface ChampionshipYearRepository {
   /** The OPEN years, oldest first. */
   findOpenYears(): Promise<number[]>;
-  /** Each Season of the year, with its real slots grouped, for `championshipYearSettlesAt`. */
-  readSettleSeasons(year: number): Promise<Array<ChampionshipYearSeasonSlots & { sportLeagueId: string }>>;
+  /**
+   * Each Season of each year, with its real slots grouped, for `championshipYearSettlesAt`: one
+   * read however many years are asked, keyed by year.
+   */
+  readSettleSeasons(years: readonly number[]): Promise<Map<number, Array<ChampionshipYearSeasonSlots & { sportLeagueId: string }>>>;
   /** The year's counted contests (drafts that can never open aside) not yet final, in every league. */
   findUnfinishedContests(year: number, now: Date): Promise<ChampionshipYearUnfinishedContest[]>;
   /** The leagues with a final contest in the year whose year has not closed yet; asked once none is unfinished. */
