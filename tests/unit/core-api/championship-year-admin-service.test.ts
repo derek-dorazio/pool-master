@@ -49,4 +49,20 @@ describe('ChampionshipYearAdminService (#2666)', () => {
     // One read of each kind, the contests asked for the open years only.
     expect(asked).toEqual({ seasons: [[2027, 2026, 2025]], unfinished: [[2027, 2026]] });
   });
+
+  it('asks for the contests not final as of the current time when no clock is given', async () => {
+    let askedAt: Date | null = null;
+    const before = Date.now();
+    const service = new ChampionshipYearAdminService({
+      years: {
+        findAll: async () => [{ year: 2026, status: ChampionshipYearStatus.OPEN, settledAt: null }],
+        readSettleSeasons: async () => new Map(),
+        findUnfinishedContests: async (_years, now) => { askedAt = now; return []; },
+      },
+    });
+
+    await expect(service.listYears()).resolves.toEqual([{ year: 2026, status: ChampionshipYearStatus.OPEN, settledAt: null, settlesAt: null, waitingOn: [] }]);
+    expect(askedAt).not.toBeNull();
+    expect((askedAt as Date | null)?.getTime()).toBeGreaterThanOrEqual(before);
+  });
 });

@@ -20,6 +20,7 @@ import {
 } from '@poolmaster/shared/domain';
 import {
   toChampionshipDto,
+  toChampionshipYearAdminDto,
   toChampionshipYearDto,
 } from '../../../packages/core-api/src/mappers/championship.mapper';
 import {
@@ -148,6 +149,29 @@ describe('championship mappers', () => {
       year: 2025,
       isOver: true,
       leaders: [{ squadId: 'squad-birdies', squadName: 'Birdies', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }],
+    });
+  });
+});
+
+describe('championship year admin mapper (#2666)', () => {
+  it('sends a settled year\'s settle and settled times as ISO strings, and an undated open year\'s as null, with each waiting contest by id, name, status and league', () => {
+    const settlesAt = new Date('2027-02-17T04:00:00.000Z');
+    const settledAt = new Date('2027-02-17T05:00:00.000Z');
+    expect(toChampionshipYearAdminDto({ year: 2026, status: 'SETTLED', settlesAt, settledAt, waitingOn: [] })).toEqual({
+      year: 2026, status: 'SETTLED', settlesAt: '2027-02-17T04:00:00.000Z', settledAt: '2027-02-17T05:00:00.000Z', waitingOn: [],
+    });
+    expect(toChampionshipYearAdminDto({
+      year: 2027,
+      status: 'OPEN',
+      settlesAt: null,
+      settledAt: null,
+      waitingOn: [{ id: 'pool-1', championshipYear: 2027, name: 'Finals pool', status: 'ACTIVE', leagueId: 'league-1', leagueName: 'Office League', sportLeagueId: 'nba' }],
+    })).toEqual({
+      year: 2027,
+      status: 'OPEN',
+      settlesAt: null,
+      settledAt: null,
+      waitingOn: [{ contestId: 'pool-1', name: 'Finals pool', status: 'ACTIVE', leagueId: 'league-1', leagueName: 'Office League' }],
     });
   });
 });
