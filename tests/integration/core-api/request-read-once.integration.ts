@@ -589,8 +589,8 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
     const { statements: jobStatements } = await recordStatements(() => drainBackgroundJobs());
 
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId } })).status).toBe(ContestStatus.COMPLETED);
-    // The job reads the event's games once, as the result left them.
-    expect(statementsOn(jobStatements, StatementVerb.SELECT, 'sport_event_round_matches')).toHaveLength(1);
+    // The game's job reads the decided game once to find its contests, and the contest's own job (#2691) once to settle it.
+    expect(statementsOn(jobStatements, StatementVerb.SELECT, 'sport_event_round_matches')).toHaveLength(2);
     // Once by settlement for its championship finishes, and once by the results email job it queued.
     expect(finalPlaceReads(jobStatements, contestId)).toBe(2);
     await expect(contestEmails(contestId)).resolves.toEqual([{ templateKey: 'CONTEST_RESULTS', recipientUserId: commissionerId }]);
@@ -617,7 +617,7 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
     expect(statuses.map(({ status }) => status)).toEqual(Array(4).fill(ContestStatus.COMPLETED));
   });
 
-  it('leaves no squares contest half settled when the game\'s job fails part way: the retry completes the rest once', async () => {
+  it('settles each squares contest in its own job (#2691): one contest failing leaves the other Final, and its retry completes it once', async () => {
     const { admin, eventId, contestIds } = await squaresContestUnderWay({ gameFinished: false, contests: 2 });
     const [first, second] = contestIds;
     const failing = failSecondContestCompletionOnce(second);
@@ -626,12 +626,16 @@ describe('Settling a squares contest with its game (#1355, #1460)', () => {
       await measureRequest({ method: 'PUT', url: `/api/v1/events/${eventId}/bracket/rounds/1/matches/1/result`, headers: admin.headers, payload: resultBody({ winnerSide: MatchSide.AWAY, homeScore: 27, awayScore: 31 }) });
       await drainBackgroundJobs();
 
-      await expect(getPrisma().backgroundJob.findFirst({ where: { type: 'SETTLE_GAME_CONTESTS' }, select: { status: true, attempts: true, lastError: true } }))
-        .resolves.toEqual({ status: 'QUEUED', attempts: 1, lastError: expect.stringContaining('connection lost') });
+      await expect(getPrisma().backgroundJob.findFirst({ where: { type: 'SETTLE_GAME_CONTESTS' }, select: { status: true } })).resolves.toEqual({ status: 'SUCCEEDED' });
+      const contestJobs = await getPrisma().backgroundJob.findMany({ where: { type: 'SETTLE_GAME_CONTEST' }, select: { status: true, attempts: true, lastError: true, payload: true } });
+      expect(Object.fromEntries(contestJobs.map(({ payload, ...job }) => [(payload as { contestId: string }).contestId, job]))).toEqual({
+        [first]: { status: 'SUCCEEDED', attempts: 1, lastError: null },
+        [second]: { status: 'QUEUED', attempts: 1, lastError: expect.stringContaining('connection lost') },
+      });
       await expect(contestStatuses(contestIds)).resolves.toEqual([[first, ContestStatus.COMPLETED], [second, ContestStatus.ACTIVE]]);
 
       // The retry, made due now rather than after its backoff.
-      await getPrisma().backgroundJob.updateMany({ where: { type: 'SETTLE_GAME_CONTESTS' }, data: { runAt: new Date() } });
+      await getPrisma().backgroundJob.updateMany({ where: { type: 'SETTLE_GAME_CONTEST', status: 'QUEUED' }, data: { runAt: new Date() } });
       await drainBackgroundJobs();
 
       await expect(contestStatuses(contestIds)).resolves.toEqual([[first, ContestStatus.COMPLETED], [second, ContestStatus.COMPLETED]]);
