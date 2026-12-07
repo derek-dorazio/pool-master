@@ -13,15 +13,16 @@
  * a later change can't undo the undo; a link from an earlier change still works, so changing the
  * address twice can't shut the first owner out.
  *
- * The email is queued after the change has committed. A failure is logged and never undoes the
- * change or reaches the caller.
+ * The change, its undo link and the queued email to the old address are one transaction (#2680):
+ * when any of them cannot be written, none is, and the caller gets the error with the old address
+ * still in place. An address that never told its old owner would defeat the guard.
  */
 
 import bcrypt from 'bcryptjs';
-import { randomBytes } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
-import type { UserRepository } from '@poolmaster/shared/db';
+import type { EmailChangeTransaction, UserRepository } from '@poolmaster/shared/db';
 import { EMAIL_CHANGE_UNDO_LINK_DAYS, type ApiErrorCode } from '@poolmaster/shared/dto';
 import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, type User } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailChangedBy, type EmailService } from '../email';
@@ -52,9 +53,10 @@ class EmailChangeUndoError extends Error {
 }
 
 export interface EmailChange {
-  /** The account after the change. */
+  /** The account before the change. */
   user: User;
-  oldEmail: string;
+  /** What the account's profile becomes, its new address included, already normalised. */
+  updates: { email: string; firstName: string; lastName: string };
   changedBy: EmailChangedBy;
   changedAt: Date;
 }
@@ -62,7 +64,9 @@ export interface EmailChange {
 export interface EmailChangeUndoServiceDeps {
   users: Pick<UserRepository, 'findHolderOtherThan'>;
   prisma: PrismaClient;
-  email: Pick<EmailService, 'send'>;
+  /** The change, its undo link and its notice's outbox write, in one transaction (#2680). */
+  emailChanges: EmailChangeTransaction;
+  email: Pick<EmailService, 'sendMany'>;
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
   now?: () => Date;
@@ -83,57 +87,58 @@ export class EmailChangeUndoService {
     );
   }
 
-  /** Issues an undo link for `change` and emails it to the old address. Never throws. */
-  async tellOldAddress(change: EmailChange): Promise<void> {
-    const { user, oldEmail, changedBy, changedAt } = change;
-    try {
-      const token = randomBytes(32).toString('base64url');
-      const issued = await this.deps.prisma.$transaction(async (tx) => {
-        await tx.emailChangeUndoToken.deleteMany({
-          where: { userId: user.id, createdAt: { lt: new Date(changedAt.getTime() - UNDO_ROW_RETENTION_DAYS * DAY_MS) } },
-        });
-        return tx.emailChangeUndoToken.create({
-          select: { id: true },
-          data: {
-            userId: user.id,
-            tokenHash: hashResetToken(token),
-            oldEmail,
-            expiresAt: new Date(changedAt.getTime() + EMAIL_CHANGE_UNDO_LINK_DAYS * DAY_MS),
-            createdAt: changedAt,
-          },
-        });
+  /**
+   * Changes the account's profile to `change.updates`, issues an undo link and queues it to the old
+   * address, all in one transaction (#2680). A failed write throws, and nothing is changed.
+   * Answers the account after the change.
+   */
+  async changeEmail(change: EmailChange): Promise<User> {
+    const { user, updates, changedBy, changedAt } = change;
+    const oldEmail = user.email;
+    const token = randomBytes(32).toString('base64url');
+    // Chosen here, so the email can be about the link before the link is written.
+    const undoTokenId = randomUUID();
+    let updated: User | undefined;
+    const [email] = await this.deps.email.sendMany(EmailTemplateKey.EMAIL_CHANGED, [{
+      to: { ...emailRecipientOf(user), email: oldEmail },
+      about: { kind: EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN, emailChangeUndoTokenId: undoTokenId },
+      data: {
+        firstName: updates.firstName,
+        username: user.username,
+        newEmail: updates.email,
+        changedAt,
+        changedBy,
+        undoUrl: buildUndoUrl(this.deps.appBaseUrl, token),
+        undoDays: EMAIL_CHANGE_UNDO_LINK_DAYS,
+      },
+    }], (records) => this.deps.emailChanges.run(async ({ users, undoTokens, emails }) => {
+      updated = await users.update(user.id, updates);
+      await undoTokens.issue({
+        id: undoTokenId,
+        userId: user.id,
+        tokenHash: hashResetToken(token),
+        oldEmail,
+        expiresAt: new Date(changedAt.getTime() + EMAIL_CHANGE_UNDO_LINK_DAYS * DAY_MS),
+        createdAt: changedAt,
+        pruneBefore: new Date(changedAt.getTime() - UNDO_ROW_RETENTION_DAYS * DAY_MS),
       });
-      const email = await this.deps.email.send(EmailTemplateKey.EMAIL_CHANGED, {
-        to: { ...emailRecipientOf(user), email: oldEmail },
-        about: { kind: EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN, emailChangeUndoTokenId: issued.id },
-        data: {
-          firstName: user.firstName,
-          username: user.username,
-          newEmail: user.email,
-          changedAt,
-          changedBy,
-          undoUrl: buildUndoUrl(this.deps.appBaseUrl, token),
-          undoDays: EMAIL_CHANGE_UNDO_LINK_DAYS,
-        },
-      });
-      if (email.status === EmailMessageStatus.SKIPPED) {
-        this.deps.logger?.warn({
-          action: 'userService.emailChanged.emailSkipped',
-          data: { userId: user.id, reason: email.skipReason },
-        }, 'Email changed email skipped by email settings or the allow list');
-        return;
-      }
+      return emails.recordMany(records);
+    }));
+    // sendMany writes through its record step whenever it has an email to record; if it ever
+    // returned early instead, the address would be unchanged with no error, so that fails here.
+    if (updated === undefined) throw new Error(`Recorded no email change for user ${user.id}`);
+    if (email.status === EmailMessageStatus.SKIPPED) {
+      this.deps.logger?.warn({
+        action: 'userService.emailChanged.emailSkipped',
+        data: { userId: user.id, reason: email.skipReason },
+      }, 'Email changed email skipped by email settings or the allow list');
+    } else {
       this.deps.logger?.info({
         action: 'userService.emailChanged.emailQueued',
         data: { userId: user.id, changedBy },
       }, 'Queued email changed email to the old address');
-    } catch (err) {
-      this.deps.logger?.error({
-        action: 'userService.emailChanged.emailFailed',
-        data: { userId: user.id },
-        err,
-      }, 'Email changed email failed; the email change stands');
     }
+    return updated;
   }
 
   /** Throws `EMAIL_CHANGE_UNDO_RATE_LIMITED` when this address has tried too many links. */

@@ -101,6 +101,7 @@ function contest(overrides: Partial<Contest> = {}): Contest {
   return {
     id: CONTEST_ID,
     leagueId: LEAGUE_ID,
+    leagueIsActive: true,
     sportEventIds: [EVENT_ID],
     coveredSlotDefinitionIds: ['def-tournament'],
     coveredSeasonSlotIds: ['season-slot-tournament'],

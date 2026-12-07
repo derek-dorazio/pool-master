@@ -169,9 +169,10 @@ describe('LeaguePlanService', () => {
     await expect(service.extendRenewal('missing-league', 3, rootAdmin.userId)).rejects.toBeInstanceOf(LeagueNotFoundError);
   });
 
-  it('extends every gift that still runs and ends sooner, leaving ended gifts and later ones alone', async () => {
+  it('extends every gift that still runs and ends sooner, leaving ended gifts, later ones and leagues moved off the gift plan alone', async () => {
     const { world, service, rootAdmin } = setup();
-    const soon = world.addLeague({ planRenewsAt: new Date('2026-11-01T00:00:00.000Z') });
+    const soon = world.addLeague({ plan: LeaguePlan.PREMIUM, planRenewsAt: new Date('2026-11-01T00:00:00.000Z') });
+    const leftGift = world.addLeague({ plan: LeaguePlan.PRO, planRenewsAt: new Date('2026-11-01T00:00:00.000Z') });
     const ended = world.addLeague({ planRenewsAt: new Date('2026-10-01T00:00:00.000Z') });
     const later = world.addLeague({ planRenewsAt: new Date('2027-12-01T00:00:00.000Z') });
 
@@ -181,6 +182,7 @@ describe('LeaguePlanService', () => {
     expect((await world.leagues.findById(soon.id))?.planRenewsAt).toEqual(new Date('2027-01-24T15:00:00.000Z'));
     expect((await world.leagues.findById(ended.id))?.planRenewsAt).toEqual(new Date('2026-10-01T00:00:00.000Z'));
     expect((await world.leagues.findById(later.id))?.planRenewsAt).toEqual(new Date('2027-12-01T00:00:00.000Z'));
+    expect((await world.leagues.findById(leftGift.id))?.planRenewsAt).toEqual(new Date('2026-11-01T00:00:00.000Z'));
     expect(world.planRenewalChanges.map((change) => change.leagueId)).toEqual([soon.id]);
   });
 

@@ -35,7 +35,6 @@ type RunDrawRequest = FastifyRequest<{ Params: ContestParams }>;
 type EntrySlotParams = ContestParams & { entryId: string; contestSeasonSlotId: string };
 type GamePicksRequest = FastifyRequest<{ Params: EntrySlotParams }>;
 type SaveGamePicksHttpRequest = FastifyRequest<{ Params: EntrySlotParams; Body: SaveGamePicksRequest }>;
-type ClearGamePickRequest = FastifyRequest<{ Params: EntrySlotParams & { sportEventRoundMatchId: string } }>;
 
 /**
  * Function-typed properties rather than method shorthand: the route passes each of these to
@@ -50,7 +49,6 @@ export interface SelectionHandlers {
   runContestDraw: (request: RunDrawRequest) => Promise<SelectionStateResponse>;
   getGamePicks: (request: GamePicksRequest) => Promise<GamePicksResponse>;
   saveGamePicks: (request: SaveGamePicksHttpRequest) => Promise<GamePicksResponse>;
-  clearGamePick: (request: ClearGamePickRequest) => Promise<GamePicksResponse>;
   submitGamePicks: (request: GamePicksRequest) => Promise<GamePicksResponse>;
 }
 
@@ -132,14 +130,6 @@ export function createSelectionHandlers(service: SelectionService, predictions: 
     return toGamePicksResponse(view);
   }
 
-  async function clearGamePick(request: ClearGamePickRequest): Promise<GamePicksResponse> {
-    const view = await predictions.clearGamePick({
-      ...gamePicksInput(request),
-      sportEventRoundMatchId: request.params.sportEventRoundMatchId,
-    });
-    return toGamePicksResponse(view);
-  }
-
   async function submitGamePicks(request: GamePicksRequest): Promise<GamePicksResponse> {
     return toGamePicksResponse(await predictions.submitGamePicks(gamePicksInput(request)));
   }
@@ -152,7 +142,6 @@ export function createSelectionHandlers(service: SelectionService, predictions: 
     runContestDraw,
     getGamePicks,
     saveGamePicks,
-    clearGamePick,
     submitGamePicks,
   };
 }

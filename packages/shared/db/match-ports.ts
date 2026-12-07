@@ -218,6 +218,8 @@ export interface SportEventRoundMatchGameScoreWrite {
  * provider), the Games it marks moved and each Game's score.
  */
 export interface SportEventRoundMatchGameSync {
+  /** The event whose Games these are: its league's mapping of the provider holds the ids `mapped` writes (#2678). */
+  sportEventId: string;
   /** The provider whose ids `mapped` writes; null for a root admin's test Game (#2031), which maps none. */
   providerCode: ProviderCode | null;
   created: readonly SportEventRoundMatchGameCreate[];
@@ -231,12 +233,22 @@ export interface SportEventRoundMatchGameSync {
   periods: readonly GamePeriodScoresWrite[];
 }
 
+/**
+ * Where a provider's game ids are looked up (#2678): the mapping of the provider by an event's
+ * league, in any of that league's events, or every league mapping of one provider league, as a
+ * webhook names it.
+ */
+export type GameIdScope = { sportEventId: string } | { providerLeagueCode: string };
+
 /** Repository port for the Games of an event's matches (#2007) and their provider ids. */
 export interface SportEventRoundMatchGameRepository {
   /** Every Game of the event's matches, with the provider's id for each, by match and game number. */
   findBySportEvent(sportEventId: string, providerCode: ProviderCode): Promise<ProviderMappedGame[]>;
-  /** The Games the provider's game ids are mapped to, in any event: one per id at most. */
-  findByProviderExternalIds(providerCode: ProviderCode, externalIds: readonly string[]): Promise<ProviderMappedGame[]>;
+  /**
+   * The Games the provider's game ids are mapped to within `scope` (#2678): a game id is one
+   * league mapping's, never assumed across leagues. One per id and league mapping at most.
+   */
+  findByProviderExternalIds(providerCode: ProviderCode, scope: GameIdScope, externalIds: readonly string[]): Promise<ProviderMappedGame[]>;
   /** The provider ids a Game is mapped to, at every Provider (#2476): one read. */
   findProviderIdsOfGame(gameId: string): Promise<{ providerId: string; externalId: string }[]>;
   /** One score sync's writes, all or none, with the jobs that follow them. */

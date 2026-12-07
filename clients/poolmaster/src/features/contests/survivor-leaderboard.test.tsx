@@ -201,7 +201,7 @@ describe('Survivor contest leaderboard', () => {
   it('lists an opened entry\'s latest six weeks and opens its earlier weeks from one line', async () => {
     const weeks = Array.from({ length: 8 }, (_, index) => ({
       contestSeasonSlotId: `slot-week-${index + 1}`, sportEventId: `week-${index + 1}`, weekNumber: index + 1, name: `Week ${index + 1}`, roundOfEvent: false,
-      startDate: '2026-09-10T00:00:00.000Z', status: 'COMPLETED' as const, started: true, aliveCount: 1,
+      startDate: '2026-09-10T00:00:00.000Z', status: 'COMPLETED' as const, started: true, decided: true, aliveCount: 1,
     }));
     const board = survivorLeaderboardFixture();
     const [morgan] = board.entries;
@@ -222,11 +222,25 @@ describe('Survivor contest leaderboard', () => {
     expect(screen.getByTestId('survivor-leaderboard-earlier-entry-1')).toHaveTextContent('Week 1 – Week 2 ›');
   });
 
+  it('marks live the week the API names as current and live, and no other: the board works out neither itself', async () => {
+    primeMocks(survivorLeaderboardFixture({ currentWeekId: 'slot-week-1', currentWeekLive: true }));
+    renderLeaderboard();
+
+    expect(await headers()).toEqual(['Entry', 'Status', 'Weeks', 'Week 2', 'Week 1Live']);
+  });
+
+  it('marks no round live when the API says the current round is decided, though the playoffs event is still in progress', async () => {
+    primeMocks(playoffSurvivorLeaderboardFixture(), playoffSurvivorContestFixture());
+    renderLeaderboard();
+
+    expect(await headers()).not.toContain('Conference ChampionshipLive');
+  });
+
   it('heads a playoff survivor pool by its round names and says the round an entry went out in', async () => {
     primeMocks(playoffSurvivorLeaderboardFixture(), playoffSurvivorContestFixture());
     renderLeaderboard();
 
-    expect(await headers()).toEqual(['Entry', 'Status', 'Weeks', 'Super Bowl', 'Conference ChampionshipLive']);
+    expect(await headers()).toEqual(['Entry', 'Status', 'Weeks', 'Super Bowl', 'Conference Championship']);
     expect(screen.getByTestId('survivor-leaderboard-standing-entry-2')).toHaveTextContent('Out · Conference Championship');
     expect(screen.getByTestId('survivor-leaderboard-week-slot-round-1-entry-1')).toHaveTextContent('Bills');
   });
@@ -235,7 +249,7 @@ describe('Survivor contest leaderboard', () => {
     primeMocks(playoffSurvivorLeaderboardFixture(), playoffSurvivorContestFixture());
     renderLeaderboard();
 
-    expect(await headers()).toEqual(['Entry', 'Status', 'Weeks', 'Super Bowl', 'Conference ChampionshipLive']);
+    expect(await headers()).toEqual(['Entry', 'Status', 'Weeks', 'Super Bowl', 'Conference Championship']);
     expect(screen.queryByText('Round 1')).not.toBeInTheDocument();
     expect(listEventRoundsMock).not.toHaveBeenCalled();
   });

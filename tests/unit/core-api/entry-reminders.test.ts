@@ -214,6 +214,21 @@ describe('EntryReminders.queueDue', () => {
     expect(outbox.rows.every((row) => row.templateKey === 'CONTEST_ENTRY_REMINDER' && row.fromName === 'Office League')).toBe(true);
   });
 
+  it('reminds nobody in an inactive league, which is read-only, and reminds again at the next time once the league is active', async () => {
+    const league = world.addLeague({ isActive: false });
+    const event = world.addSportEvent({ startDate: CLOSES_AT });
+    const contest = contestWithRules(league.id, { sportEventIds: [event.id] });
+    const nora = member(league.id, 'Nora');
+    const service = reminders();
+
+    await service.queueDue(before(CLOSES_AT, 48, 3));
+    expect(outbox.rows).toEqual([]);
+
+    world.contests.set(contest.id, { ...contest, leagueIsActive: true });
+    await service.queueDue(before(CLOSES_AT, 24, 3));
+    expect(remindedUserIds()).toEqual([nora.user.id]);
+  });
+
   it('queues each reminder once however many sweeps run in its hour, then the next one at its own time', async () => {
     const league = world.addLeague();
     const event = world.addSportEvent({ startDate: CLOSES_AT });

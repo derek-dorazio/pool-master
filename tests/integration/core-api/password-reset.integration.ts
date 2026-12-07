@@ -28,6 +28,7 @@ import { UserService } from '../../../packages/core-api/src/modules/users/user-s
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import {
+  PrismaEmailChangeTransaction,
   PrismaEmailMessageRepository,
   PrismaEmailOptOutRepository,
   PrismaEmailSuppressionRepository,
@@ -73,7 +74,7 @@ function buildUserService(mail: MailDeliveryProvider): UserService {
     users,
     getAppPrisma(),
     new PasswordChangedNotifier(users, email, APP_BASE_URL),
-    new EmailChangeUndoService({ users, prisma: getAppPrisma(), email, appBaseUrl: APP_BASE_URL }),
+    new EmailChangeUndoService({ users, prisma: getAppPrisma(), emailChanges: new PrismaEmailChangeTransaction(getAppPrisma()), email, appBaseUrl: APP_BASE_URL }),
     new PasswordResetService({ users, prisma: getAppPrisma(), email, appBaseUrl: APP_BASE_URL }),
   );
 }

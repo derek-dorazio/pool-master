@@ -22,6 +22,7 @@ export function contestManagementModule(
 
   const prisma = getAppPrisma(fastify);
   const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.
   const contestManagementService = createContestManagementService(prisma, fastify.log, opts.planEntitlements, {
     domainEvents: opts.domainEvents,
     contestOpened: createContestNotices(prisma, {

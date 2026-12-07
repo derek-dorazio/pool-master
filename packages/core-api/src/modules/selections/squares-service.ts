@@ -63,6 +63,7 @@ import { seededShuffle } from './selection-engines/random-draw';
 import { SelectionError, selectionErrors } from './selection-errors';
 import { isCommissionerRole } from './selection-rules';
 import type { SquaresDrawnNotice } from '../notifications/entry-receipts';
+import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 const SQUARES_BOX_COUNT = SQUARES_GRID_SIZE * SQUARES_GRID_SIZE;
 
@@ -457,7 +458,9 @@ export class SquaresService {
 
   private areClaimsOpen(context: SquaresContext): boolean {
     const now = this.now();
+    // An inactive league's board takes no claims (#2692).
     return context.contest.status === ContestStatus.OPEN
+      && !isLeagueReadOnly({ isActive: context.contest.leagueIsActive })
       && context.draw === null
       // A postponed game waiting for its new date keeps claims open (#2701).
       && !hasSportEventStarted(gameWindow(context.game, context.sportEvent, now), now);

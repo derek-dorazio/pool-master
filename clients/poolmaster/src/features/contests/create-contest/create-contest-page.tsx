@@ -102,7 +102,7 @@ export function CreateContestPage() {
       // and, with a preset, replaces the preset's (#245).
       const body: CreateContestRequest = {
         name: submitted.contestName.trim(),
-        // A contest starts on one event; the commissioner adds more from its Events page (#713).
+        // The offering's event; the slots the contest covers are the offering's own (startingSlotId below).
         sportEventIds: [event.id],
         contestType: submitted.contestType,
         ...(submitted.contestType === ContestType.SQUARES ? { sportEventRoundMatchGameId: submitted.sportEventRoundMatchGameId } : {}),

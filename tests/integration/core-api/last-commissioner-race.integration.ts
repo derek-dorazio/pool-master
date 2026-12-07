@@ -55,12 +55,12 @@ describe('a league keeps an active commissioner', () => {
     await expect(getPrisma().leagueMembership.count({ where: { leagueId, role: 'COMMISSIONER', status: 'ACTIVE' } })).resolves.toBe(1);
   });
 
-  it('lets one of two commissioners removing each other at the same moment through, and refuses the other', async () => {
+  it('lets one of two commissioners leaving at the same moment go, and refuses the other', async () => {
     const { leagueId, first, second } = await leagueOfTwoCommissioners();
-    const remove = (headers: Record<string, string>, userId: string) =>
-      getApp().inject({ method: 'DELETE', url: API_ROUTES.leagues.removeMember(leagueId, userId), headers: withoutJsonBodyHeaders(headers) });
+    const leave = (headers: Record<string, string>) =>
+      getApp().inject({ method: 'DELETE', url: API_ROUTES.leagues.leave(leagueId), headers: withoutJsonBodyHeaders(headers) });
 
-    const answers = await Promise.all([remove(first.headers, second.user.id), remove(second.headers, first.user.id)]);
+    const answers = await Promise.all([leave(first.headers), leave(second.headers)]);
 
     expect(answers.map((answer) => answer.statusCode).sort((a, b) => a - b)).toEqual([200, 400]);
     expect(answers.find((answer) => answer.statusCode === 400)?.json<ErrorEnvelope>().error.code).toBe('LEAGUE_LAST_COMMISSIONER_REQUIRED');

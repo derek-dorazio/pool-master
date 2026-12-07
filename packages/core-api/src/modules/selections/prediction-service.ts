@@ -112,6 +112,7 @@ import { loadSurvivorWeeks, survivorPicksByEntry, survivorWeeksOf } from '../con
 import { survivorRun, survivorTeamsUsedInCycle } from '../scoring-families/head-to-head/survivor';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
+import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 export interface PredictionServiceDeps {
   contests: Pick<ContestRepository, 'findById'>;
@@ -150,10 +151,6 @@ export interface SaveGamePicksInput extends GamePicksInput {
   picks: readonly ContestEntryRoundMatchPredictionWrite[];
   /** The week's tiebreaker, its tiebreaker game's total points; undefined leaves it as it is. */
   tiebreakerValue?: number | null;
-}
-
-export interface ClearGamePickInput extends GamePicksInput {
-  sportEventRoundMatchId: string;
 }
 
 export interface GamePickTeam {
@@ -354,7 +351,7 @@ function standingAndVoided(predictions: readonly ContestEntryRoundMatchPredictio
  * The contest a preview's games lock as: open, and not drawn, which is how its entries will pick
  * once it opens.
  */
-const OPENED_CONTEST = { status: ContestStatus.OPEN, drawnAt: undefined } as const;
+const OPENED_CONTEST = { status: ContestStatus.OPEN, drawnAt: undefined, leagueIsActive: true } as const;
 
 /** A change to a week's picks, with the picks that stand after it, which its status is judged on. */
 interface WeekChange {
@@ -514,7 +511,7 @@ function withPickedSide(pick: ContestEntryRoundMatchPredictionWrite, sides: Read
  */
 function gameRow(
   setup: Pick<WeekSetup, 'engine' | 'openingRound' | 'sportEvent' | 'window' | 'games' | 'fedSeats' | 'slate'>,
-  contest: Pick<Contest, 'status' | 'drawnAt'>,
+  contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueIsActive'>,
   teams: TeamLookup,
   match: SportEventRoundMatch,
   sides: PredictedSides | undefined,
@@ -649,39 +646,6 @@ export class PredictionService {
       { action: 'prediction.save', data: { contestId: context.contest.id, entryId: context.entry.id, sportEventId: context.sportEvent.id, pickCount: input.picks.length, clearedCount: written?.clearedMatchIds.length ?? 0 } },
       'Saved game picks for one event of a contest entry',
     );
-    return this.buildView(after);
-  }
-
-  /** Removes the entry's pick on one game. Refused once the game has started, and in a submitted week after its first kickoff. */
-  async clearGamePick(input: ClearGamePickInput): Promise<GamePicksView> {
-    const context = await this.loadWeek(input);
-    this.assertCanChange(context, input.actorUserId);
-
-    const game = context.games.find((candidate) => candidate.id === input.sportEventRoundMatchId);
-    if (!game) throw this.gameNotPickedError(context, input.sportEventRoundMatchId);
-    this.assertGameOpen(context, game);
-    this.assertNotEliminated(context, game.id);
-
-    // Judged against the picks as they stand under the entry's lock (#1268): a game with no pick
-    // there has nothing to clear.
-    const { after, written } = await this.writeWeek(context, (current) => {
-      if (!current.predictions.some((prediction) => prediction.sportEventRoundMatchId === game.id)) return null;
-      if (hasSportEventStarted(current.window, current.now)) {
-        throw selectionErrors.clearAfterFirstKickoff(game.id);
-      }
-      const resolved = this.resolvePicks(current, current.predictions.filter((prediction) => prediction.sportEventRoundMatchId !== game.id));
-      return {
-        after: resolved.kept,
-        saves: [],
-        clearedMatchIds: [game.id, ...resolved.stranded.map((pick) => pick.sportEventRoundMatchId)],
-      };
-    });
-    if (written) {
-      this.deps.logger?.info(
-        { action: 'prediction.clear', data: { contestId: context.contest.id, entryId: context.entry.id, sportEventRoundMatchId: game.id, clearedCount: written.clearedMatchIds.length } },
-        'Cleared a game pick of a contest entry',
-      );
-    }
     return this.buildView(after);
   }
 
@@ -1012,6 +976,7 @@ export class PredictionService {
   private weekChangeRefusal(context: WeekContext): SelectionError | null {
     const { contest } = context;
     if (!context.ownEntry) return selectionErrors.entryAccessDenied();
+    if (isLeagueReadOnly({ isActive: contest.leagueIsActive })) return selectionErrors.leagueReadOnly();
     if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) {
       return selectionErrors.weekLocked(contest.id, contest.status);
     }

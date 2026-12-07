@@ -127,6 +127,7 @@ function createContestRepo(): ContestRepository {
     findById: jest.fn().mockResolvedValue({
       id: 'contest-1',
       leagueId: 'league-1',
+      leagueIsActive: true,
       sportEventIds: ['11111111-1111-1111-1111-111111111111'],
       coveredSlotDefinitionIds: [EVENT_SLOT_DEFINITION_ID],
       coveredSeasonSlotIds: [`season-slot-${EVENT_SLOT_DEFINITION_ID}`],
@@ -146,6 +147,7 @@ function createContestRepo(): ContestRepository {
       contest: {
         id: 'contest-1',
         ...contest,
+        leagueIsActive: true,
         contestFormat: contestFormatForContestType(contest.contestType),
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
         coveredSeasonSlotIds: [...seasonSlotIds],
@@ -767,12 +769,14 @@ describe('ContestManagementService', () => {
       contestType?: ContestType;
       coveredSlots?: Array<Pick<ContestCoveredSlot, 'seasonSlotId' | 'slotDefinitionId' | 'sportEventId' | 'status' | 'startsAt' | 'isTestData'>>;
       seasonPollRankCount?: number;
+      leagueIsActive?: boolean;
     }) {
       const contestCoreRepo = createContestRepo();
       const draft = {
         templateId: templateIdFor('TIERED'),
         id: 'contest-1',
         leagueId: options?.leagueId ?? 'league-1',
+        leagueIsActive: options?.leagueIsActive ?? true,
         sportEventIds: options?.sportEventIds ?? ['11111111-1111-1111-1111-111111111111'],
         name: 'Contest 1',
         status: options?.status ?? ContestStatus.DRAFT,
@@ -812,6 +816,13 @@ describe('ContestManagementService', () => {
 
     /** The playoffs' slots in play order: the wild-card round's games decide the divisional round's teams. */
     const PLAYOFF_SLOT_DEFINITIONS = ['wild-card', 'divisional', 'conference'];
+
+    it('refuses to open a contest in an inactive league, which is read-only, opening nothing', async () => {
+      const { service, contestCoreRepo } = buildService({ leagueIsActive: false });
+
+      await expect(service.openContest('league-1', 'contest-1')).rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', statusCode: 400 });
+      expect(contestCoreRepo.transitionStatus).not.toHaveBeenCalled();
+    });
 
     it('refuses to open a field contest while a team of the slot it starts at waits for the game feeding it, with 409 CONTEST_FIELD_NOT_DECIDED (#2015)', async () => {
       const reader = createSportEventReader({ slotFieldDecided: false, playsMatches: true, slotDefinitionIds: PLAYOFF_SLOT_DEFINITIONS });
@@ -954,6 +965,11 @@ describe('ContestManagementService', () => {
       await expect(buildService().service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeCoverage: true });
       await expect(buildService({ status: ContestStatus.OPEN }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeCoverage: false });
       await expect(buildService({ contestType: ContestType.SQUARES }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeCoverage: false });
+    });
+
+    it('offers no box limit change on a contest in Set up, where Edit contest changes every setting, nor on a contest that is not squares', async () => {
+      await expect(buildService({ contestType: ContestType.SQUARES }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeBoxLimit: false });
+      await expect(buildService({ status: ContestStatus.OPEN }).service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeBoxLimit: false });
     });
 
     it('tells the manage page a draft opens now, with openBlockedBy null, when Open would succeed (#2015)', async () => {
@@ -2026,6 +2042,7 @@ describe('ContestManagementService budget rules (#93)', () => {
     (contestCoreRepo.findById as jest.Mock).mockResolvedValue({
       id: 'contest-1',
       leagueId: 'league-1',
+      leagueIsActive: true,
       sportEventIds: [BUDGET_EVENT_ID],
       name: 'Masters Budget',
       status: ContestStatus.DRAFT,
@@ -2116,6 +2133,7 @@ describe('ContestManagementService budget rules (#93)', () => {
     (contestCoreRepo.findById as jest.Mock).mockResolvedValue({
       id: 'contest-1',
       leagueId: 'league-1',
+      leagueIsActive: true,
       sportEventIds: ['11111111-1111-1111-1111-111111111111'],
       name: 'Masters Budget',
       status: ContestStatus.DRAFT,
@@ -2508,6 +2526,7 @@ describe('ContestManagementService — a contest of several events', () => {
       const contest = {
         id: 'contest-1',
         leagueId: 'league-1',
+        leagueIsActive: true,
         sportEventIds: [MASTERS],
         name: 'Majors Pool',
         status: ContestStatus.DRAFT,
@@ -3392,6 +3411,14 @@ describe('ContestManagementService squares rules (#711)', () => {
       });
       return built;
     }
+
+    it('tells the manage page the box limit can change until the draw, by the rule the configuration update applies, and not once the digits are drawn', async () => {
+      const { contestCoreRepo, service } = await openSquares();
+      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeBoxLimit: true });
+
+      (contestCoreRepo.findById as jest.Mock).mockResolvedValue({ ...(await contestCoreRepo.findById('contest-1')), drawnAt: new Date('2026-12-01T00:00:00Z') });
+      await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ canChangeBoxLimit: false });
+    });
 
     it('takes a box limit change sent with the fixed entry limit, as the web sends it, and refuses one sent unlimited with 422 CONTEST_ENTRY_LIMIT_FIXED (#2629)', async () => {
       const { contestConfigurationRepo, service } = await openSquares();

@@ -6,7 +6,7 @@
  * Scaffolding only: no assertions and no route reads here.
  */
 import { randomUUID } from 'crypto';
-import { Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ProviderCode, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import type { Response } from 'light-my-request';
 import type { z } from 'zod';
 import { createTestUser, getApp, getPrisma, type TestUserResult } from './helpers';
@@ -143,7 +143,6 @@ export async function seedFootballWeek({ games, startDate, status, played = 0 }:
   });
   const round = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId: await oneEventSlotId(prisma, event.id), roundNumber: 1, scheduledDate: startDate } });
   const matches = [];
-  const provider = await prisma.provider.findUniqueOrThrow({ where: { code: 'BALLDONTLIE' }, select: { id: true } });
   for (let matchNumber = 1; matchNumber <= games; matchNumber += 1) {
     const team = async (side: string) => {
       const participant = await prisma.participant.create({ data: { sportLeagueId: sportLeague.id, name: `${side} ${suffix} ${matchNumber}`, participantType: 'TEAM' } });
@@ -161,7 +160,7 @@ export async function seedFootballWeek({ games, startDate, status, played = 0 }:
       isNeutralSite: false,
       scheduledDate: new Date(startDate.getTime() + (matchNumber - 1) * HOUR),
       ...(final ? { result: { winnerSideNumber: 2, scores: [17, 20] } } : {}),
-      providerMapping: { providerId: provider.id, externalId: `${suffix}-${String(matchNumber)}` },
+      providerMapping: { providerCode: ProviderCode.BALLDONTLIE, externalId: `${suffix}-${String(matchNumber)}` },
     });
     matches.push(match);
   }

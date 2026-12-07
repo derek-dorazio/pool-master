@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
+import { isLeagueReadOnly, LEAGUE_READ_ONLY } from '../leagues/league-read-only';
 import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
@@ -668,14 +669,13 @@ export class ContestManagementService {
       this.logger.warn({ leagueId, contestId }, 'contest management update configuration missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
+    this.assertLeagueWritable(contest);
     const configuration = await this.configurationOf(contestId);
     // Only a draft's configuration can change (#117). Once the contest is open to the league,
     // members enter against these rules, so they are locked for good: nothing returns a contest
     // to DRAFT. The one exception is squares' box limit, which changes until the digits are drawn
     // (#711, design Q3.3): it limits claims still to come, and takes no box away.
-    const squaresBoxLimitOnly = contest.contestType === ContestType.SQUARES
-      && contest.status === ContestStatus.OPEN
-      && contest.drawnAt === undefined;
+    const squaresBoxLimitOnly = canChangeBoxLimitOnly(contest);
     // Its entry limit is fixed (#2629): the rules check below refuses any other.
     if (squaresBoxLimitOnly && input.name !== undefined && input.name !== contest.name) {
       this.logger.warn({ contestId }, 'contest management update configuration refused a rename of an open squares contest');
@@ -731,6 +731,16 @@ export class ContestManagementService {
    * first slot's teams or player tiers not ready), or when its stored configuration no longer
    * fits the event's tiers.
    */
+  /**
+   * An inactive league is read-only (#2692): a contest's setup changes nothing there. Read from the
+   * contest as loaded (`leagueIsActive`), so the check costs no query.
+   */
+  private assertLeagueWritable(contest: Pick<Contest, 'id' | 'leagueId' | 'leagueIsActive'>): void {
+    if (!isLeagueReadOnly({ isActive: contest.leagueIsActive })) return;
+    this.logger.warn({ leagueId: contest.leagueId, contestId: contest.id }, 'contest management refused a change in an inactive league');
+    throw new ContestManagementError(LEAGUE_READ_ONLY.message, LEAGUE_READ_ONLY.code, LEAGUE_READ_ONLY.statusCode);
+  }
+
   async openContest(leagueId: string, contestId: string): Promise<ContestManagementDetailDto> {
     this.logger.debug({ leagueId, contestId }, 'contest management open contest start');
     const contest = await this.contestRepo.findById(contestId);
@@ -740,6 +750,7 @@ export class ContestManagementService {
       this.logger.warn({ leagueId, contestId }, 'contest management open contest missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
+    this.assertLeagueWritable(contest);
     if (contest.status !== ContestStatus.DRAFT) {
       this.logger.warn({ contestId, status: contest.status }, 'contest management open contest refused for a contest that is not a draft');
       throw contestNotDraftError();
@@ -805,6 +816,7 @@ export class ContestManagementService {
       this.logger.warn({ leagueId, contestId }, 'contest management set coverage missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
+    this.assertLeagueWritable(contest);
     const refusal = coverageChangeRefusal(contest);
     if (refusal === CoverageChangeRefusal.NOT_SET_UP) {
       this.logger.warn({ contestId, status: contest.status }, 'contest management set coverage refused outside Set up');
@@ -1565,6 +1577,17 @@ const CoverageChangeRefusal = {
 type CoverageChangeRefusal = (typeof CoverageChangeRefusal)[keyof typeof CoverageChangeRefusal];
 
 /**
+ * Whether a contest past Set up may still change its box limit, and only that: an Open squares
+ * contest whose digits are not drawn (#711, design Q3.3). The one rule the configuration update
+ * applies and the managed-contest read reports as `canChangeBoxLimit` (#2695).
+ */
+function canChangeBoxLimitOnly(contest: { status: ContestStatus; contestType: ContestType; drawnAt?: Date }): boolean {
+  return contest.contestType === ContestType.SQUARES
+    && contest.status === ContestStatus.OPEN
+    && contest.drawnAt === undefined;
+}
+
+/**
  * Why Change event would be refused now, or null when it would succeed: the one rule
  * `setContestCoverage` applies and the managed-contest read reports as `canChangeCoverage` (#2634).
  */
@@ -1667,6 +1690,7 @@ function buildContestManagementDetail(
     name: string;
     contestType: ContestType;
     status: ContestManagementDetailDto['status'];
+    drawnAt?: Date;
     createdAt: Date;
     updatedAt: Date;
   },
@@ -1697,6 +1721,7 @@ function buildContestManagementDetail(
     salaryCap,
     openBlockedBy,
     canChangeCoverage: coverageChangeRefusal(contest) === null,
+    canChangeBoxLimit: canChangeBoxLimitOnly(contest),
     name: contest.name,
     status: contest.status,
     createdAt: contest.createdAt.toISOString(),

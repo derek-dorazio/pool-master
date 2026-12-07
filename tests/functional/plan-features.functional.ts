@@ -1,6 +1,5 @@
 import {
   getChampionship,
-  getCup,
   getCupSquadPoints,
   getHistorySummary,
   getSquadHistory,
@@ -75,7 +74,6 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       cupSeasons: outcome(await listCupSeasons({ client: as, path })),
       cups: outcome(await listCups({ client: as, path, query: { championshipYear: YEAR } })),
       lastYearsCups: outcome(await listCups({ client: as, path, query: { championshipYear: YEAR - 1 } })),
-      cup: outcome(await getCup({ client: as, path: { id: league.id, cupId: UNKNOWN_CUP } })),
       // A squad's points in a cup take the cup's gates: CUP_STANDINGS, then PAST_YEARS for a cup of
       // a closed year (#961, read from the cup's own Season). Past the gates, a cup the league does
       // not have answers 404.
@@ -97,7 +95,6 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       cupSeasons: locked(PlanFeature.CUP_STANDINGS),
       cups: locked(PlanFeature.CUP_STANDINGS),
       lastYearsCups: locked(PlanFeature.CUP_STANDINGS),
-      cup: locked(PlanFeature.CUP_STANDINGS),
       squadPoints: locked(PlanFeature.CUP_STANDINGS),
       trophies: locked(PlanFeature.TROPHY_SHELF),
       squadHistory: locked(PlanFeature.TROPHY_SHELF),
@@ -127,7 +124,6 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       cupSeasons: { status: 200 },
       cups: { status: 200 },
       lastYearsCups: { status: 200 },
-      cup: { status: 404 },
       squadPoints: { status: 404 },
       trophies: { status: 200 },
       squadHistory: { status: 200 },

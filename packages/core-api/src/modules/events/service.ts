@@ -526,7 +526,8 @@ export class SportEventService {
     const unmatched: Array<ProviderSeasonImport['unmatched'][number]> = [];
     const eventSlots: SyncedSlotsRecord['eventSlots'][number][] = [];
     const slotDates: SyncedSlotsRecord['slotDates'][number][] = [];
-    const rescheduledEventIds = new Set<string>();
+    /** Each event playing a slot the plays dated, and whether one already dated starts later (#2015, #2689). */
+    const rescheduledEvents = new Map<string, boolean>();
     /** By Season slot, so a slot two provider events reach is reported once. */
     const changedAfterCompleted = new Map<string, ProviderSeasonImport['changedAfterCompleted'][number]>();
     const confirmedWindows = new Set<string>();
@@ -566,10 +567,14 @@ export class SportEventService {
         const change = slotDatesChange(slot, play);
         // A COMPLETED slot keeps its dates (#2351): its event's root admin hears of the late game instead.
         if (change?.kind === 'CHANGED_AFTER_COMPLETED' && slot.sportEventId !== null) changedAfterCompleted.set(slot.seasonSlotId, { sportEventId: slot.sportEventId, seasonSlotId: slot.seasonSlotId });
-        if (change?.kind === 'MOVE') {
+        // A slot with a placed Game is dated from its Games alone (#2689, `SeasonSlotDatesService`).
+        if (change?.kind === 'MOVE' && !slot.datedByGames) {
           slotDates.push({ seasonSlotId: slot.seasonSlotId, startsAt: change.startsAt, endsAt: change.endsAt });
           // A played slot the feed moved later may move live contests' cutoffs back past now (#2015).
-          if (slot.sportEventId !== null && slot.startsAt !== null && change.startsAt > slot.startsAt) rescheduledEventIds.add(slot.sportEventId);
+          if (slot.sportEventId !== null) {
+            const later = slot.startsAt !== null && change.startsAt > slot.startsAt;
+            rescheduledEvents.set(slot.sportEventId, (rescheduledEvents.get(slot.sportEventId) ?? false) || later);
+          }
         }
         // The feed placed the event's own game in a best-guess window: the window is now the feed's.
         if (slot.window?.status === SlotWindowStatus.TENTATIVE) confirmedWindows.add(slot.seasonSlotId);
@@ -647,8 +652,11 @@ export class SportEventService {
       }
     }
     const written = await this.createEditions(sportLeague, editions);
-    const rescheduled = rescheduledEventIds.size === 0 ? NO_JOBS_FOR_WRITE
-      : await this.deps.domainEvents.collect({ type: DomainEventType.SEASON_SLOTS_RESCHEDULED, sportEventIds: [...rescheduledEventIds] });
+    const rescheduled = rescheduledEvents.size === 0 ? NO_JOBS_FOR_WRITE
+      : await this.deps.domainEvents.collect({
+        type: DomainEventType.SEASON_SLOTS_RESCHEDULED,
+        events: [...rescheduledEvents].map(([sportEventId, movedLater]) => ({ sportEventId, movedLater })),
+      });
     await this.deps.seasons.recordSyncedSlots({
       jobs: rescheduled.jobs,
       eventSlots,

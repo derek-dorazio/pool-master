@@ -482,6 +482,7 @@ Do not set a count as a goal in either direction. Let it fall out, then explain 
 | Data Integration | persistence-layer behavior through real DB queries, repositories, and lower-level route/service reads/writes | yes | persistence-layer unit proof: CRUD, query correctness, filtering, sorting, joins, aggregations, fallback queries, and integrity constraints |
 | Contract Verification | live response/request shape vs DTO schema on representative endpoints | yes | thin API-boundary schema-alignment gate; implemented as integration-style suites |
 | Functional API (FAPI) | full service-stack verification through the generated SDK and real HTTP | yes | emulates real web/mobile SDK consumers and proves API-exposed flows, not exhaustive branch/query permutations |
+| Full season (`tests/season`) | a whole season's journey from a fresh database: league, email invites, contests from setups, picks, results through the sync from a fake provider vendor, settlement, re-settle, the championship year's close | yes (its own) | proves the wiring across modules, jobs and sweeps, one row per contest type; never a branch's cases, which stay in unit suites. Not a PR gate: nightly and on demand (`.github/workflows/season.yml`, `npm run test:season`), because kickoffs and pick locks run on real time. See `tests/season/README.md` |
 
 ### Frontend
 

@@ -709,9 +709,9 @@ export const ContestType = {
    */
   SQUARES: 'SQUARES',
   /**
-   * Pick players of the teams still playing in the covered slots (#2030). Inert until #2030 makes
-   * it offered: no sport offers it and it can't be created. A league with an active Clutch Card
-   * template builds player field rows (#2025).
+   * Pick players of the teams still playing in the covered slots (#2030): a Clutch Card, tiered
+   * only and playoffs only, created from its league's Clutch Card templates. A league with an
+   * active Clutch Card template builds player field rows (#2025).
    */
   CLUTCH_CARD: 'CLUTCH_CARD',
 } as const;
@@ -2947,6 +2947,8 @@ export const BackgroundJobType = {
   REFRESH_SLOT_TIEBREAKERS: 'REFRESH_SLOT_TIEBREAKERS',
   /** Looks again at the entry reminders of one event's open and live contests, after a write that may have opened a slot's pick window (18.C). */
   RECHECK_EVENT_REMINDERS: 'RECHECK_EVENT_REMINDERS',
+  /** Dates each Season slot of one event from its placed Games' kickoffs, after a write to its games (#2689). */
+  REFRESH_SEASON_SLOT_DATES: 'REFRESH_SEASON_SLOT_DATES',
   /** Syncs one sport league's roster for its current Season from its provider: queued by the sync tick (#2025). */
   SYNC_LEAGUE_ROSTER: 'SYNC_LEAGUE_ROSTER',
   /** Recomputes the Season slot status of each slot of one event from its Matches after one of them moved (#2013). */

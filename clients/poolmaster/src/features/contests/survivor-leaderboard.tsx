@@ -12,7 +12,6 @@ import { SeasonWeeksGrid, type SeasonWeeksDetail } from './season-weeks-grid';
 import {
   SURVIVOR_SHOWN_WEEKS,
   survivorCellView,
-  survivorCurrentWeek,
   survivorDetailWeeks,
   survivorEarlierLabel,
   survivorGameLine,
@@ -163,9 +162,10 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
   const board = leaderboardQuery.data;
   // The API names each week, a playoff's rounds by their slots (#785, #2016).
   const weekName: SurvivorWeekName = (week) => week.name;
-  const current = survivorCurrentWeek(board?.weeks ?? []);
+  // The API names the week the board is on and whether it is being played (#2695).
+  const currentWeek = board?.weeks.find((week) => week.contestSeasonSlotId === board.currentWeekId) ?? null;
   const ownEntryIds = (board?.entries ?? []).filter(isMySquadsEntry(mySquadId)).map((entry) => entry.entryId);
-  const ownTeams = useOwnWeekTeams(contest, current.week && current.week.status !== SportEventStatus.COMPLETED ? ownEntryIds : [], current.week);
+  const ownTeams = useOwnWeekTeams(contest, currentWeek && !currentWeek.decided ? ownEntryIds : [], currentWeek);
   const fallback = useLeaderboardFallback(
     {
       data: leaderboardQuery.data,
@@ -184,7 +184,7 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
   const stillIn = board.entries.filter((entry) => entry.alive).length;
   const isUnderWay = board.weeks.some((week) => week.started);
   const ownTeamIn = (entry: SurvivorRow, week: SurvivorWeek) =>
-    (current.week && week.contestSeasonSlotId === current.week.contestSeasonSlotId ? ownTeams.get(entry.entryId) ?? null : null);
+    (currentWeek && week.contestSeasonSlotId === currentWeek.contestSeasonSlotId ? ownTeams.get(entry.entryId) ?? null : null);
 
   const details = (entry: SurvivorRow): SeasonWeeksDetail[] => {
     const played = survivorDetailWeeks(entry, board.weeks);
@@ -247,7 +247,7 @@ export function SurvivorLeaderboard({ contest }: { contest: ContestDto }) {
     >
       <SeasonWeeksGrid
         board={{ contestId, leagueCode, leagueId: contest.leagueId, mySquadId }}
-        currentWeek={{ id: current.week ? current.week.contestSeasonSlotId : null, isLive: current.isLive }}
+        currentWeek={{ id: board.currentWeekId, isLive: board.currentWeekLive }}
         data={board.entries}
         details={details}
         emptyMessage={displayString('page.contests.lbNoWeekSubmitted')}
