@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/shared/display-strings';
 import { useParams } from 'react-router';
 import { buildLeaguePath } from '@/features/leagues/league-routing';
 import { ErrorState, LinkButton, LoadingState, PendingPage } from '@/features/shared/ui';
-import { ApiError } from '@/lib/errors';
+import { hasErrorCode } from '@/lib/errors';
 
 /**
  * A contest page's frame while its contest loads (#1739): one copy for the page and the entry list
@@ -13,7 +13,7 @@ import { ApiError } from '@/lib/errors';
  */
 export function ContestPagePending({ error, onRetry }: { error: Error | null; onRetry: () => void }) {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
-  if (error instanceof ApiError && error.code === 'CONTEST_NOT_FOUND') {
+  if (hasErrorCode(error, 'CONTEST_NOT_FOUND')) {
     return (
       <ErrorState
         action={<LinkButton to={buildLeaguePath(leagueCode)} variant="subtle">{displayString('page.contests.pendingBackToLeague')}</LinkButton>}

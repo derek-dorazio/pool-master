@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { isApiErrorCode, type ApiErrorCode } from '@poolmaster/shared/dto';
-import { ApiError } from '@/lib/errors';
+import { ApiError, hasErrorCode } from '@/lib/errors';
 
 const LEAGUE_ACCESS_ERROR_CODES: ReadonlySet<ApiErrorCode> = new Set<ApiErrorCode>([
   'LEAGUE_MEMBERSHIP_REQUIRED',
@@ -15,7 +15,7 @@ function isLeagueAccessError(error: Error | null | undefined) {
 }
 
 function isLeagueNotFoundError(error: Error | null | undefined) {
-  return error instanceof ApiError && error.code === 'LEAGUE_NOT_FOUND';
+  return hasErrorCode(error, 'LEAGUE_NOT_FOUND');
 }
 
 /** Whether reading the league again cannot help: it does not exist, or the viewer may not open it. */
