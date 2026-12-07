@@ -13,6 +13,8 @@ import {
   LeagueIconKey,
   LeagueMembershipStatus,
   LeagueRole,
+  LeagueSetupStep,
+  LeagueSetupStepDoneBy,
 } from '../domain/enums';
 import { DateTimeSchema, EmailInputSchema } from './common.dto';
 import { SquadMembershipDtoSchema } from './squads.dto';
@@ -365,6 +367,25 @@ export const SendLeagueInvitationsResponseSchema = z.object({
 }).describe('League invitation-send response.');
 export type SendLeagueInvitationsResponse = z.infer<typeof SendLeagueInvitationsResponseSchema>;
 
+export const LeagueSetupGuideStepDtoSchema = z.object({
+  step: z.enum(LeagueSetupStep).describe('The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.'),
+  isDone: z.boolean().describe('Whether the step is done, worked out by the API from the league\'s rows.'),
+  doneBy: z.enum(LeagueSetupStepDoneBy).nullable().describe('The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.'),
+  count: z.number().int().nonnegative().nullable().describe('How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league\'s first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.'),
+}).describe('One step of a league\'s setup guide (#2705).');
+export type LeagueSetupGuideStepDto = z.infer<typeof LeagueSetupGuideStepDtoSchema>;
+
+export const LeagueSetupGuideDtoSchema = z.object({
+  isShown: z.boolean().describe('Whether League Home shows the guide to its commissioners: false once every step is done, once a commissioner dismissed it, or while the league is inactive. The web shows exactly this.'),
+  steps: z.array(LeagueSetupGuideStepDtoSchema).describe('The guide\'s steps, in the order it lists them. Any step may be done first.'),
+}).describe('A new league\'s setup guide for its commissioners (#2705).');
+export type LeagueSetupGuideDto = z.infer<typeof LeagueSetupGuideDtoSchema>;
+
+export const LeagueSetupGuideResponseSchema = z.object({
+  guide: LeagueSetupGuideDtoSchema,
+}).describe('League setup guide response.');
+export type LeagueSetupGuideResponse = z.infer<typeof LeagueSetupGuideResponseSchema>;
+
 export const GenerateInviteLinkResponseSchema = z.object({
   invitation: LeagueInvitationDtoSchema,
 }).describe('Generated invite-link response.');
@@ -422,6 +443,9 @@ registerSchema('LeagueListResponse', LeagueListResponseSchema);
 registerSchema('LeagueMembersResponse', LeagueMembersResponseSchema);
 registerSchema('LeagueMembershipResponse', LeagueMembershipResponseSchema);
 registerSchema('SendLeagueInvitationsResponse', SendLeagueInvitationsResponseSchema);
+registerSchema('LeagueSetupGuideStepDto', LeagueSetupGuideStepDtoSchema);
+registerSchema('LeagueSetupGuideDto', LeagueSetupGuideDtoSchema);
+registerSchema('LeagueSetupGuideResponse', LeagueSetupGuideResponseSchema);
 registerSchema('GenerateInviteLinkResponse', GenerateInviteLinkResponseSchema);
 registerSchema('ListLeagueInvitationsResponse', ListLeagueInvitationsResponseSchema);
 registerSchema('ResendLeagueInvitationResponse', ResendLeagueInvitationResponseSchema);

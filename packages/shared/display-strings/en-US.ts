@@ -976,6 +976,18 @@ export const enUS = {
       PER_EVENT: 'An email for each event',
       WEEKLY_DIGEST: 'Weekly digest',
     },
+    LeagueSetupStep: {
+      INVITE_MEMBERS: 'Invite your members',
+      REVIEW_SETTINGS: 'Review your league settings',
+      CREATE_CONTEST: 'Set up your first contest',
+    },
+    LeagueSetupStepDoneBy: {
+      MEMBERS_JOINED: 'Members joined',
+      EMAILS_INVITED: 'Invitations sent',
+      JOIN_LINK_READY: 'Join link ready',
+      SETTINGS_CONFIRMED: 'Settings confirmed',
+      CONTEST_SET_UP: 'Contest set up',
+    },
     PointsProfileKind: {
       TABLE: 'Points by place',
       FIELD_BEATEN: 'Field beaten',

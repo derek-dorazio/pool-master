@@ -1050,6 +1050,13 @@ model League {
   /// How the commissioners hear about upcoming events (#851). Mirrors the domain `EventEmailDelivery`.
   /// Source: MEMBER (commissioner, event email settings). Write: UPDATED.
   eventEmailDelivery            PrismaEventEmailDelivery @default(PER_EVENT) @map("event_email_delivery")
+  /// When a commissioner confirmed the league's settings in the setup guide (#2705); null until then.
+  /// Source: MEMBER (commissioner, setup guide). Write: ONCE (nothing reopens the guide).
+  setupGuideReviewedAt          DateTime?                @map("setup_guide_reviewed_at") @db.Timestamptz
+  /// When a commissioner dismissed the setup guide (#2705); null while it shows. League-wide: one
+  /// commissioner dismissing hides it for every commissioner.
+  /// Source: MEMBER (commissioner, setup guide). Write: ONCE (nothing reopens the guide).
+  setupGuideDismissedAt         DateTime?                @map("setup_guide_dismissed_at") @db.Timestamptz
   createdAt                     DateTime                 @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                     DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
 
