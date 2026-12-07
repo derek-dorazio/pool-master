@@ -129,7 +129,7 @@ import {
   type LeaderboardRebuilds,
 } from './leaderboard-snapshots';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, pickEmWeekGames, type PickEmWeekGames } from './pick-em-standings';
-import { contestWeeksOf } from './contest-weeks';
+import { boardCurrentWeek, contestWeeksOf } from './contest-weeks';
 import { scoreGamePicks, weeklySeasonTeamPicks, type TeamPick } from '../scoring-families/head-to-head/game-picks';
 import { currentRoundOfField } from '../scoring-families/stroke-play/scored-rounds';
 import { unplayedRoundToParOf } from '../scoring-families/stroke-play/unplayed-rounds';
@@ -1480,8 +1480,7 @@ export class ContestService {
     }));
     const teamLabelOf = new Map((await this.deps.participants.findByIds([...missedParticipantIds]))
       .map((participant) => [participant.id, participant.shortName ?? participant.name]));
-    // The week the board opens on: the latest that has started, else the first.
-    const currentWeek = [...weeks].reverse().find((week) => week.started) ?? weeks.at(0);
+    const currentWeek = boardCurrentWeek(weeks);
 
     const totals = new Map(rankContestTotals(
       counted,
@@ -1687,8 +1686,7 @@ export class ContestService {
     // the playoffs play on (#2695).
     const decidedOf = (week: (typeof season.weeks)[number]) =>
       week.cancelled || (week.games.length > 0 && week.games.every((game) => isMatchDecided(game.status)));
-    // The week the board opens on, by the pick'em board's rule: the latest that has started, else the first.
-    const currentWeek = [...season.weeks].reverse().find((week) => week.started) ?? season.weeks.at(0);
+    const currentWeek = boardCurrentWeek(season.weeks);
     const leaderboard: SurvivorLeaderboardModel = {
       contestId,
       currentWeekId: currentWeek?.contestSeasonSlotId ?? null,
