@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestStatus, HomeAway, Sport } from '@poolmaster/shared/domain';
+import { ContestStatus, ContestType, entrySlotIdsOf, HomeAway, PickEmMode, Sport } from '@poolmaster/shared/domain';
 import {
   PrismaPollRankReader,
   PrismaSportEventParticipantRepository,
@@ -15,6 +15,12 @@ import { expectDefined } from '../../support/expect-defined';
 import { fixtureSeasonId, keyedSlotDefinitionId, putEventInSlot } from '../../support/event-edition';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createPickEmContestRow } from '../../support/ranked-pick-em-contests';
+import { contestOnEvents, fixtureTemplateId } from '../../support/contest-rows';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { templateScoringConfigurationId } from '../../support/scoring-configuration';
+import { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
+import { seedLeagueWithTeams } from '../list-route-seeds';
+import { predictionService } from '../season-of-two-weeks';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
@@ -191,5 +197,55 @@ describe('a polled week\'s tiebreaker game', () => {
     await tiebreakers().refresh(event.id);
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
+  });
+});
+
+describe('a ranked pick\'em\'s picks against its week\'s stored poll (#2685)', () => {
+  /** An open top-25 pick'em on the polled week, with one team's entry and its owner. */
+  async function rankedPool() {
+    const prisma = getPrisma();
+    const fixture = await week({ polled: true });
+    const seeded = await seedLeagueWithTeams(1);
+    const squad = expectDefined(seeded.squads[0]);
+    const created = await prisma.contest.create({
+      data: { leagueId: seeded.league.id, ...(await contestOnEvents(prisma, [fixture.event.id])), name: 'Top 25', status: ContestStatus.OPEN, contestType: ContestType.PICK_EM },
+    });
+    const templateId = await fixtureTemplateId(prisma, { sportLeagueId: fixture.sportLeague.id, contestType: ContestType.PICK_EM });
+    await prisma.contestConfiguration.create({
+      data: {
+        contestId: created.id, templateId, scoringConfigurationId: await templateScoringConfigurationId(prisma, templateId),
+        rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: 25 }),
+      },
+    });
+    const contest = expectDefined(await new PrismaContestRepository(getAppPrisma()).findById(created.id));
+    const entry = await prisma.contestEntry.create({
+      data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: entrySlotIdsOf(contest).map((contestSeasonSlotId) => ({ contestSeasonSlotId })) } },
+    });
+    const owner = await prisma.squadMembership.findFirstOrThrow({ where: { squadId: squad.id } });
+    const matchOf = async (index: number) => (await prisma.sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: fixture.gameOf(index) }, select: { sportEventRoundMatchId: true } })).sportEventRoundMatchId;
+    /** Saves a pick of `team` (by its index: A, B, C, D) to win game `index` (0: A v B, 1: C v D). */
+    const pick = async (index: number, team: number) => predictionService().saveGamePicks({
+      contestId: contest.id, entryId: entry.id, contestSeasonSlotId: expectDefined(contest.coveredSlots[0]).contestSeasonSlotId, actorUserId: owner.userId,
+      picks: [{ sportEventRoundMatchId: await matchOf(index), sportEventParticipantId: fixture.fieldRow(team), fedSeasonSeatId: null, confidence: null }],
+    });
+    const savedPicks = () => prisma.contestEntryRoundMatchPrediction.count({ where: { contestEntryId: entry.id } });
+    return { ...fixture, pick, savedPicks };
+  }
+
+  it('refuses every pick with 422 PREDICTION_SLATE_NOT_SET while the week\'s poll is awaited, and saves none', async () => {
+    const pool = await rankedPool();
+
+    await expect(pool.pick(0, 0)).rejects.toMatchObject({ code: 'PREDICTION_SLATE_NOT_SET', statusCode: 422 });
+    expect(await pool.savedPicks()).toBe(0);
+  });
+
+  it('takes a pick on a game with a ranked team once the poll is in, and refuses one on a game with none with 422 PREDICTION_GAME_NOT_IN_SLATE', async () => {
+    const pool = await rankedPool();
+    // Team A is ranked 5th; neither C nor D is ranked.
+    await pool.storePoll([[0, 5]]);
+
+    await expect(pool.pick(0, 0)).resolves.toBeDefined();
+    await expect(pool.pick(1, 2)).rejects.toMatchObject({ code: 'PREDICTION_GAME_NOT_IN_SLATE', statusCode: 422 });
+    expect(await pool.savedPicks()).toBe(1);
   });
 });
