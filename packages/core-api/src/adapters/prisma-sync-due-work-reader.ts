@@ -6,7 +6,7 @@
 
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotWithoutGamesView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from '@poolmaster/shared/db';
-import { ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, overdueStartCutoff, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot } from '@poolmaster/shared/domain';
+import { ContestStatus, MatchFormat, MatchStatus, overdueStartCutoff, PLAYER_PICK_CONTEST_TYPES, ProviderSyncKind, ProviderSyncRunStatus, type FieldWindowSlot, ACTIVE_LEAGUE_CONTEST_STATUSES, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { gameInPlayWhere } from './prisma-game-in-play';
 import { NOT_TEST_EVENT, eventOfSyncedLeagues } from './prisma-synced-event';
 
@@ -26,7 +26,7 @@ function boxScoreReadingContest(correctionsSince: Date): Prisma.ContestWhereInpu
   return {
     contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] },
     OR: [
-      { status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] } },
+      { status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] } },
       { status: ContestStatus.COMPLETED, endsAt: { gte: correctionsSince } },
     ],
   };
@@ -78,9 +78,9 @@ export class PrismaSyncDueWorkReader implements SyncDueWorkReader {
       where: {
         sportLeagueId: { in: input.leagues.map((league) => league.sportLeagueId) },
         isTestData: false,
-        status: { in: [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.IN_PROGRESS] },
+        status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] },
         endsAt: { lt: input.now },
-        contestSlots: { some: { contest: { status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] } } } },
+        contestSlots: { some: { contest: { status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] } } } },
         // No event covers it yet, or its event has placed no Game in it.
         OR: [{ eventSlot: null }, { eventSlot: { games: { none: {} } } }],
       },

@@ -17,7 +17,7 @@ import type {
   DrawOwingReceipts,
   ReminderCheck,
 } from '@poolmaster/shared/db';
-import { compareCoveredSlots, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type ContestType, type SeasonSlotStatus, type SlotKind, type SportEventStatus, type SportLeagueSlotDefinition } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type ContestType, type SeasonSlotStatus, type SlotKind, type SportEventStatus, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
@@ -169,7 +169,7 @@ export class PrismaContestRepository implements ContestRepository {
     const rows = await this.prisma.contest.findMany({
       where: {
         leagueId,
-        status: { in: [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE] },
+        status: { in: [...UNFINISHED_CONTEST_STATUSES] },
         // A draft that can never open is left out (`neverOpeningDraft`).
         NOT: neverOpeningDraft(now, leagueId),
       },
@@ -238,6 +238,7 @@ export class PrismaContestRepository implements ContestRepository {
           contestType: contest.contestType,
           sportLeagueSeasonId: contest.sportLeagueSeasonId,
           championshipYear: contest.championshipYear,
+          platformScoringProfileId: contest.platformScoringProfileId ?? null,
           // The covered slots are written once, here (#2014): no later write adds one.
           seasonSlots: { create: contest.seasonSlotIds.map((sportLeagueSeasonCompetitionSlotId) => ({ sportLeagueSeasonCompetitionSlotId })) },
           ...(contest.squaresGameId !== undefined && {
@@ -378,7 +379,7 @@ export class PrismaContestRepository implements ContestRepository {
     if ('contestIds' in scope && scope.contestIds.length === 0) return;
     await this.prisma.contest.updateMany({
       where: {
-        status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] },
+        status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
         ...('contestIds' in scope && { id: { in: [...scope.contestIds] } }),
         ...('sportEventId' in scope && coversEventWhere(scope.sportEventId)),
       },

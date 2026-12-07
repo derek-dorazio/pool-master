@@ -115,7 +115,7 @@ export class ContestConfigTemplateService {
   constructor(
     private readonly repository: ContestConfigTemplateRepository,
     /** Which leagues offer the Clutch Card (#2030): a player-pick template of any other is not listed. */
-    private readonly clutchCardOffering: ClutchCardOfferingReader,
+    private readonly clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>,
     /** How many teams each league's weekly poll ranks (#2165): a ranked pick'em's top N is bounded by it. */
     private readonly polls: Pick<PollRankReader, 'findPollRankCounts'>,
     private readonly logger: Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'> = createNoopLogger(),

@@ -3,15 +3,14 @@
  * (EMAIL_CONFIG.weeklyDigestHour, 3am by default) goes out in, so it follows daylight saving.
  */
 
-import { DEFAULT_DISPLAY_TIME_ZONE } from '@poolmaster/shared/domain';
+import { DEFAULT_DISPLAY_TIME_ZONE, wallClock, wallClockDate } from '@poolmaster/shared/domain';
 
 /** `instant`'s date in US Eastern time, as YYYY-MM-DD. */
 export function easternDateOf(instant: Date): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: DEFAULT_DISPLAY_TIME_ZONE, year: 'numeric', month: '2-digit', day: '2-digit' }).format(instant);
+  return wallClockDate(instant, DEFAULT_DISPLAY_TIME_ZONE);
 }
 
 /** Today's date in US Eastern time, as YYYY-MM-DD, once `hour` has come there; otherwise null. */
 export function easternDayOf(now: Date, hour: number): string | null {
-  const easternHour = Number(new Intl.DateTimeFormat('en-US', { timeZone: DEFAULT_DISPLAY_TIME_ZONE, hour: '2-digit', hourCycle: 'h23' }).format(now));
-  return easternHour < hour ? null : easternDateOf(now);
+  return wallClock(now, DEFAULT_DISPLAY_TIME_ZONE).hour < hour ? null : easternDateOf(now);
 }

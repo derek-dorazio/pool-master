@@ -18,6 +18,7 @@ import {
   type CoverableSeasonSlot,
   type SportLeagueSeasonSlot,
   slotToStartNext,
+  NOT_OVER_SEASON_SLOT_STATUSES,
 } from '@poolmaster/shared/domain';
 import type { SeasonSlotTeam } from '@poolmaster/shared/db';
 import { displayString, slotLabel } from '@poolmaster/shared/display-strings';
@@ -76,8 +77,8 @@ export interface OfferingEvent {
 
 /** The slots an offering can start at: not finished, and for FROM_SLOT not started. */
 const START_STATUSES: Readonly<Record<TemplateCoverageMode, readonly SeasonSlotStatus[]>> = {
-  [TemplateCoverageMode.ONE_SLOT]: [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.IN_PROGRESS],
-  [TemplateCoverageMode.ALL_LISTED]: [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.IN_PROGRESS],
+  [TemplateCoverageMode.ONE_SLOT]: NOT_OVER_SEASON_SLOT_STATUSES,
+  [TemplateCoverageMode.ALL_LISTED]: NOT_OVER_SEASON_SLOT_STATUSES,
   [TemplateCoverageMode.FROM_SLOT]: [SeasonSlotStatus.SCHEDULED],
 };
 
