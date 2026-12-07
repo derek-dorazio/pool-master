@@ -122,6 +122,13 @@ export async function syncAndRelease(run: SeasonRun, league: SyncedLeague, runRe
   return (await must(listEvents({ client: run.admin, query: { sportLeagueId: league.id } }), `List ${league.name}'s events`)).events;
 }
 
+/** Sync every Season of the league now for its events (dates and status), waiting for what follows. */
+export async function syncEvents(run: SeasonRun, league: SyncedLeague): Promise<void> {
+  const since = new Date();
+  await must(syncLeagueEvents({ client: run.admin, path: { sportLeagueId: league.id }, body: {} }), `Sync ${league.name}'s events`);
+  await awaitJobsIdle(run.admin, since);
+}
+
 /** Sync now for the events' scores, waiting for what follows them. */
 export async function syncScores(run: SeasonRun, eventIds: readonly string[]): Promise<void> {
   const since = new Date();

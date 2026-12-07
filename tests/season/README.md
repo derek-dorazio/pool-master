@@ -51,6 +51,9 @@ It is not a pull request gate.
 |---|---|---|
 | `season.season.ts` | NFL (`world/nfl-world.ts`) | Pick'em and survivor over a regular season, a stat correction and its re-settle, the championship year's close and its year-in-review email |
 | `race.season.ts` | Formula 1 (`world/f1-world.ts`) | One race weekend's tiered and budget rosters (one member picks the best of the field, one the worst) and a random draw run by the commissioner, settled from the race result |
+| `golf.season.ts` | PGA TOUR (`world/golf-world.ts`) | The same three roster contests on one stroke-play tournament, settled from its results |
 
-Golf is not a row yet: its feed dates a tournament by day only, so a tournament starts at
-midnight UTC and cannot be brought a few minutes ahead the way a game or a race session can.
+The golf feed dates a tournament by day only, so a tournament starts at midnight UTC and cannot be
+scheduled a few minutes ahead the way a game or a race session can. The golf row schedules it for
+tomorrow, picks, then has the vendor move it to today and play it, as a real tournament brought
+forward would be: the move reaches the app through the sync, like every other result.
