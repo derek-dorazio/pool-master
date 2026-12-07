@@ -18,7 +18,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import { useSportContestTypesQuery, useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { useSportLeaguesUsed } from '@/features/plans/use-sport-leagues-used';
 import {
-  DEFAULT_CONTEST_RULES,
+  EMPTY_CONTEST_RULES,
   defaultCountedScoresFor,
   parseContestRules,
   toContestRulesValues,
@@ -62,7 +62,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       sportEventId: '',
       sportEventRoundMatchGameId: '',
       startingSlotId: '',
-      ...DEFAULT_CONTEST_RULES,
+      ...EMPTY_CONTEST_RULES,
       ...EMPTY_SCORING_SETTINGS_VALUES,
     },
   });
@@ -245,7 +245,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // The API's bounds on the rules (#2107): the chosen setup's limits and the event's tiers' choices.
   const tieredRosterChoices = pickSet?.tieredRosterChoices;
   const rulesBounds: ContestRulesBounds = useMemo(
-    () => ({ limits: selectedTemplate?.rulesLimits ?? null, tieredRosterChoices: tieredRosterChoices ?? [] }),
+    () => ({ limits: selectedTemplate?.rulesLimits ?? null, fixedEntryLimit: selectedTemplate?.fixedEntryLimit ?? null, tieredRosterChoices: tieredRosterChoices ?? [] }),
     [selectedTemplate, tieredRosterChoices],
   );
   const parsedRules = parseContestRules(values, contestType, rulesBounds, participant);

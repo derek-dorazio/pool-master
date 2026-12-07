@@ -243,6 +243,8 @@ export interface GamePicksView {
   canEdit: boolean;
   pickedCount: number;
   gameCount: number;
+  /** The confidence values a pick may carry, largest first; empty where picks carry none (#2629). */
+  confidenceValues: number[];
   /** The game the tiebreaker guesses the total points of: a bracket's final, a week's last game; null while there is none. */
   tiebreakerMatchId: string | null;
   /** The entry's tiebreaker for the event; null when not given, or hidden until its game is revealed. */
@@ -312,6 +314,8 @@ export interface GamesPreview {
   slate: GamePicksSlate | null;
   pickedCount: number;
   gameCount: number;
+  /** The confidence values a pick may carry, largest first; empty where picks carry none (#2629). */
+  confidenceValues: number[];
   tiebreakerMatchId: string | null;
   games: GamePreview[];
 }
@@ -1257,6 +1261,7 @@ export class PredictionService {
       canEdit,
       pickedCount: viewGames.filter((game) => game.pick !== null).length,
       gameCount: games.length,
+      confidenceValues: engine.confidenceValues({ configuration: context.configuration?.rules, gameCount: games.length }),
       tiebreaker: context.configuration?.tiebreaker ?? null,
       tiebreakerMatchId: context.tiebreakerGame?.id ?? null,
       tiebreakerValue: ownEntry || this.isTiebreakerRevealed(context) ? contestEntrySlotTiebreaker(entry, context.entrySlotId) : null,
@@ -1320,6 +1325,7 @@ export class PredictionService {
       slate: slateView(setup.slate),
       pickedCount: pickByMatchId.size,
       gameCount: games.length,
+      confidenceValues: engine.confidenceValues({ configuration: rules, gameCount: games.length }),
       tiebreakerMatchId: setup.tiebreakerGame?.id ?? null,
       games: weekGames.map((match) => ({
         ...gameRow(setup, OPENED_CONTEST, teams, match, resolved.sides.get(match.id), now),

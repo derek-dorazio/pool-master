@@ -61,13 +61,12 @@ export const pickEmPredictionEngine: PredictionEngine = {
   },
 
   acceptsConfidence({ configuration, confidence, gameCount }) {
-    if (confidence === null) {
-      return true;
-    }
-    return pickEmMode(configuration) === PickEmMode.CONFIDENCE
-      && Number.isInteger(confidence)
-      && confidence >= 1
-      && confidence <= gameCount;
+    return confidence === null || this.confidenceValues({ configuration, gameCount }).includes(confidence);
+  },
+
+  // A confidence pool ranks its week's games 1 to the game count, each value once (#717).
+  confidenceValues({ configuration, gameCount }) {
+    return pickEmMode(configuration) === PickEmMode.CONFIDENCE ? Array.from({ length: gameCount }, (_, index) => gameCount - index) : [];
   },
 
   findWeekIssues({ configuration, gameMatchIds, predictions }) {

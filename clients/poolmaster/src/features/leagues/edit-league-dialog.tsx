@@ -4,6 +4,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { LeagueIconKey } from '@poolmaster/shared/domain';
+import { UpdateLeagueDetailsRequestSchema } from '@poolmaster/shared/dto';
+import { requestMaxLength } from '@/features/shared/ui/request-bounds';
 import { updateLeagueDetails, type LeagueDto } from '@/lib/api';
 import {
   FormField,
@@ -20,9 +22,13 @@ import { syncLeagueCaches } from './league-cache';
 import { LEAGUE_ICON_OPTIONS } from './league-icon-catalog';
 import { LeagueIcon } from './league-icon';
 
+// The lengths the API takes (#2629): its request schema's, never the form's own.
+const LEAGUE_NAME_MAX = requestMaxLength(UpdateLeagueDetailsRequestSchema.shape.name);
+const LEAGUE_DESCRIPTION_MAX = requestMaxLength(UpdateLeagueDetailsRequestSchema.shape.description.unwrap());
+
 const editLeagueFormSchema = z.object({
-  name: z.string().trim().min(1, 'League name is required').max(100, 'League name must be 100 characters or fewer'),
-  description: z.string().trim().max(500, 'Description must be 500 characters or fewer'),
+  name: z.string().trim().min(1, displayString('page.leagues.nameRequired')).max(LEAGUE_NAME_MAX, displayString('page.leagues.nameTooLong', { max: LEAGUE_NAME_MAX })),
+  description: z.string().trim().max(LEAGUE_DESCRIPTION_MAX, displayString('page.leagues.descriptionTooLong', { max: LEAGUE_DESCRIPTION_MAX })),
   iconKey: z.enum(LeagueIconKey),
 });
 
