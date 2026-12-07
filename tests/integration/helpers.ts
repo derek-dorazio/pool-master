@@ -94,7 +94,7 @@ import { DomainEvents } from '../../packages/core-api/src/modules/domain-events'
 import { testDomainEvents } from '../support/domain-events';
 import { createContestService, createContestSettlementService } from '../../packages/core-api/src/modules/contests/wiring';
 import { settleContestJobHandler } from '../../packages/core-api/src/modules/contests/settle-slot-job-requests';
-import { leaderboardChangesOf } from '../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
+import { rebuildLeaderboardsJobHandler } from '../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import { IngestionService } from '../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { EventSyncJobs } from '../../packages/core-api/src/modules/ingestion/event-sync-jobs';
 import { submittedSyncRunIdsOf } from '../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
@@ -125,6 +125,7 @@ import {
   PrismaSportEventRoundMatchGameRepository,
   PrismaSportLeagueRepository,
   PrismaUserRepository,
+  PrismaContestLeaderboardSnapshotRepository,
 } from '../../packages/core-api/src/adapters';
 import { PrismaPlayerRatingRepository } from '../../packages/core-api/src/adapters/prisma-player-rating-repository';
 import { PrismaGamePlayerScoreRepository } from '../../packages/core-api/src/adapters/prisma-game-player-score-repository';
@@ -557,7 +558,8 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
     RELEASE_SPORT_EVENT: releaseSportEventJobHandler(appSportEvents),
     SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
-    REBUILD_LEADERBOARDS: async (payload) => ({ changedCount: await leaderboardRebuilder.rebuildLeaderboardSnapshots(leaderboardChangesOf(payload)) }),
+    SETTLE_GAME_CONTEST: (payload) => eventLifecycleService.settleGameContest(payload),
+    REBUILD_LEADERBOARDS: rebuildLeaderboardsJobHandler({ snapshots: new PrismaContestLeaderboardSnapshotRepository(prisma), jobs: backgroundJobs.queue, rebuilder: leaderboardRebuilder }),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(integrationSyncFindings(prisma)),
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
     CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),

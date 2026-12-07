@@ -558,6 +558,12 @@ function slateView(slate: WeekSetup['slate']): GamePicksSlate | null {
 }
 
 /** Owns a prediction entry's game picks: reading the week, saving, clearing and submitting. */
+/**
+ * How many voided weeks the void job looks at between renewals of its lease (#2691): each is about
+ * four reads and a locked write, so 50 take well under the five-minute lease.
+ */
+const REOPENS_PER_LEASE = 50;
+
 export class PredictionService {
   constructor(private readonly deps: PredictionServiceDeps) {}
 
@@ -747,8 +753,10 @@ export class PredictionService {
    * while its picks are open, so its reminders ask for a new one. After the week's first kickoff
    * a void leaves the week as it is: a voided survivor pick survives it, and uses up no team. The
    * void job's handler: a pick already voided is left alone, so running it again changes nothing.
+   * The voids are one write; the weeks are reopened one by one across every league, so the job
+   * renews its lease every `REOPENS_PER_LEASE` of them (#2691), and stops if another try took it.
    */
-  async voidUnplayedGamePicks(sportEventId: string): Promise<{ voidedCount: number; reopenedCount: number }> {
+  async voidUnplayedGamePicks(sportEventId: string, lease: { renewLease: () => Promise<boolean> }): Promise<{ voidedCount: number; reopenedCount: number }> {
     const matches = await this.deps.matches.findBySportEvent(sportEventId);
     const voids = matches.flatMap((match) => {
       const reason = gamePickVoidReasonOf(match);
@@ -767,8 +775,13 @@ export class PredictionService {
       if (seasonSlotId !== undefined) slotsByEntry.set(pick.contestEntryId, (slotsByEntry.get(pick.contestEntryId) ?? new Set<string>()).add(seasonSlotId));
     }
     let reopenedCount = 0;
+    let looked = 0;
     for (const [contestEntryId, seasonSlotIds] of slotsByEntry) {
       for (const seasonSlotId of seasonSlotIds) {
+        if (looked > 0 && looked % REOPENS_PER_LEASE === 0 && !await lease.renewLease()) {
+          throw new Error(`Another try took over voiding event ${sportEventId}'s unplayed game picks`);
+        }
+        looked += 1;
         if (await this.reopenVoidedWeek(contestEntryId, seasonSlotId)) reopenedCount += 1;
       }
     }

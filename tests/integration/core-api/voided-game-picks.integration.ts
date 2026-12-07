@@ -167,7 +167,7 @@ async function runVoidJobs() {
   const others = await getPrisma().backgroundJob.findMany({ where: { type: { not: BackgroundJobType.VOID_UNPLAYED_GAME_PICKS } }, select: { type: true } });
   const runner = integrationBackgroundJobs().runWith({
     ...Object.fromEntries(others.map(({ type }) => [type, async () => ({ changedCount: 0 })])),
-    VOID_UNPLAYED_GAME_PICKS: async (payload) => ({ changedCount: (await predictions.voidUnplayedGamePicks(payload.sportEventId)).voidedCount }),
+    VOID_UNPLAYED_GAME_PICKS: async (payload, context) => ({ changedCount: (await predictions.voidUnplayedGamePicks(payload.sportEventId, context)).voidedCount }),
   });
   await runner.drain();
   return queued.map(({ payload }) => payload);

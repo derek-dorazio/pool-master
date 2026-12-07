@@ -4,11 +4,13 @@
  * board of the contests on it) or a contest (its own boards), and its dedupe key holds one such job
  * waiting per subject. A burst of writes to one event therefore queues one rebuild; a write while
  * that rebuild runs queues one more, since claiming the job released its key. Its handler is
- * ContestService.rebuildLeaderboardSnapshots.
+ * `rebuildLeaderboardsJobHandler`: an event's job queues one contest job per contest on it (#2691),
+ * and a contest's runs ContestService.rebuildLeaderboardSnapshots.
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, type BackgroundJobOutcome, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import type { ContestLeaderboardSnapshotRepository } from '@poolmaster/shared/db';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
@@ -40,11 +42,28 @@ export function rebuildLeaderboardsJob(
   });
 }
 
-/** What a rebuild job asks the contest service to rebuild. */
-export function leaderboardChangesOf(payload: RebuildLeaderboardsJobPayload): LeaderboardChanges {
-  return payload.subject === LeaderboardRebuildSubject.EVENT
-    ? { sportEventIds: [payload.id], contestIds: [] }
-    : { sportEventIds: [], contestIds: [payload.id] };
+/**
+ * The REBUILD_LEADERBOARDS job's handler (#2691). An event's job rebuilds nothing itself: it reads
+ * which contests on the event have stored boards (one read) and queues one contest rebuild each,
+ * so an NFL week's thousands of boards never run in one job past its lease. A contest's job
+ * rebuilds that contest's boards. Run again, an event's job queues nothing still waiting (each
+ * contest's dedupe key), and a contest's rebuilds the same boards from the same reads.
+ */
+export function rebuildLeaderboardsJobHandler(deps: {
+  snapshots: Pick<ContestLeaderboardSnapshotRepository<unknown>, 'findKeysByContestsOrEvents'>;
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  rebuilder: { rebuildLeaderboardSnapshots(changes: LeaderboardChanges): Promise<number> };
+}) {
+  return async (payload: RebuildLeaderboardsJobPayload): Promise<BackgroundJobOutcome> => {
+    if (payload.subject === LeaderboardRebuildSubject.CONTEST) {
+      return { changedCount: await deps.rebuilder.rebuildLeaderboardSnapshots({ sportEventIds: [], contestIds: [payload.id] }) };
+    }
+    const keys = await deps.snapshots.findKeysByContestsOrEvents([], [payload.id]);
+    const contestIds = [...new Set(keys.map((key) => key.contestId))];
+    // poolmaster-allow-direct-job: an event's rebuild fans out one rebuild job per contest with boards on it (#2691)
+    const queued = await deps.jobs.enqueueAll(contestIds.map((contestId) => rebuildLeaderboardsJob(deps.jobs, LeaderboardRebuildSubject.CONTEST, contestId)));
+    return { changedCount: queued };
+  };
 }
 
 /** A sport event's status shows on its contests' boards, so they are rebuilt by a job written with it (#1466). */

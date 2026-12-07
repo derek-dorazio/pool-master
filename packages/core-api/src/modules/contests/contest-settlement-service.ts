@@ -217,7 +217,7 @@ export class ContestSettlementService {
 
   /**
    * The contests a finished Season slot settles (18.A), by id, in one read: every one covering it
-   * still to settle. Squares settle on their one Game instead (`settleFinishedGame`), and
+   * still to settle. Squares settle on their one Game instead (`settleGameContest`), and
    * `settleContest` leaves them alone, so the slot's job may queue them without harm.
    */
   async contestIdsToSettleOnSlot(seasonSlotId: string): Promise<string[]> {
@@ -285,7 +285,7 @@ export class ContestSettlementService {
   private async settle(contest: Contest, input: { settleAt: Date; resettleSeasonSlotId: string | null }): Promise<ContestSettlementSummary> {
     const contestId = contest.id;
     const none = { contestId, ...NOTHING_SETTLED };
-    // Squares settle on their Game (`settleFinishedGame`, `resettleSquares`), never by slot.
+    // Squares settle on their Game (`settleGameContest`, `resettleSquares`), never by slot.
     const { contestType } = contest;
     if (contestType === ContestType.SQUARES) return none;
     const finished = contest.coveredSlots.filter((slot) => isSlotStatusSettled(slot.status));
@@ -334,7 +334,7 @@ export class ContestSettlementService {
     return { contestId, ...settled, recheckAt: settled.recheckAt ?? null };
   }
 
-  /** Settles by the contest's type: every type but squares, which settle on their Game (`settleFinishedGame`). */
+  /** Settles by the contest's type: every type but squares, which settle on their Game (`settleGameContest`). */
   private async settleByType(run: ContestSettlementRun, contestType: Exclude<ContestType, typeof ContestType.SQUARES>): Promise<SlotSettlement> {
     switch (contestType) {
       case ContestType.PICK_EM:
@@ -377,30 +377,39 @@ export class ContestSettlementService {
   }
 
   /**
-   * Settles the squares contests played on one Game (#711, #2019) once it is decided: its result is
-   * in, or it was cancelled. They settle with their Game, not with its slot or event, which may
-   * run on for days or weeks (a Saturday Wild Card game ends before Monday's; the Super Bowl is the
-   * last game of the NFL playoffs). It runs in the SETTLE_GAME_CONTESTS job, which reads the Game
-   * as it stands then: one read of the event, one of the Game, one of its contests, however many.
-   * A contest already COMPLETED is left as it is: a later correction raises a finding (18.B) for a
-   * root admin's Re-settle. Answers how many it completed.
+   * The squares contests a decided Game settles (#711, #2019, #2691), by id: every one played on it
+   * still to settle, each then settled in a SETTLE_GAME_CONTEST job of its own, so a Super Bowl's
+   * thousands of boards never run in one job. They settle with their Game, not with its slot or
+   * event, which may run on for days or weeks. Two reads, however many contests. The job runs after
+   * the write that decided the Game, and the result may have been cleared since: a Game no longer
+   * decided settles nothing, and its next result queues a job of its own.
    */
-  async settleFinishedGame(sportEventId: string, sportEventRoundMatchGameId: string, input?: { completedAt?: Date }): Promise<number> {
-    const [sportEvent, played] = await Promise.all([this.deps.sportEvents.findById(sportEventId), this.squaresGameOf(sportEventRoundMatchGameId)]);
-    if (!sportEvent) return 0;
-    // The job runs after the write that decided the Game, and the result may have been cleared
-    // since: a Game no longer decided settles nothing, and its next result queues a job of its own.
+  async squaresContestIdsToSettleOnGame(sportEventRoundMatchGameId: string): Promise<string[]> {
+    const played = await this.squaresGameOf(sportEventRoundMatchGameId);
     if (played === null || !isMatchDecided(played.game.status)) {
-      this.logger.info({ sportEventId, sportEventRoundMatchGameId, status: played?.game.status ?? null }, 'Skipped settling a Game\'s squares contests because the Game is no longer decided');
-      return 0;
+      this.logger.info({ sportEventRoundMatchGameId, status: played?.game.status ?? null }, 'Skipped settling a Game\'s squares contests because the Game is no longer decided');
+      return [];
     }
     const contests = await this.deps.contests.findSquaresOnGames([sportEventRoundMatchGameId], { excludeStatuses: NOT_SETTLED });
-    let completed = 0;
-    for (const contest of contests) {
-      const settled = await this.settleSquaresContest(contest, sportEvent, played, input?.completedAt ?? new Date());
-      if (settled.completed) completed++;
-    }
-    return completed;
+    return contests.map((contest) => contest.id);
+  }
+
+  /**
+   * Settles one squares contest on its decided Game (#2691), reading the event, the Game and the
+   * contest as they stand when its job runs. A contest already COMPLETED is left as it is: a later
+   * correction raises a finding (18.B) for a root admin's Re-settle. Answers whether it completed;
+   * run again, it completes nothing more.
+   */
+  async settleGameContest(input: { contestId: string; sportEventId: string; sportEventRoundMatchGameId: string; completedAt: Date }): Promise<boolean> {
+    const [sportEvent, played, contest] = await Promise.all([
+      this.deps.sportEvents.findById(input.sportEventId),
+      this.squaresGameOf(input.sportEventRoundMatchGameId),
+      this.deps.contests.findById(input.contestId),
+    ]);
+    if (sportEvent === null || played === null || !isMatchDecided(played.game.status)) return false;
+    if (contest === null || contest.contestType !== ContestType.SQUARES || NOT_SETTLED.includes(contest.status)) return false;
+    const settled = await this.settleSquaresContest(contest, sportEvent, played, input.completedAt);
+    return settled.completed;
   }
 
   /**

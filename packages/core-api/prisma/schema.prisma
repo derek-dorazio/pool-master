@@ -270,6 +270,7 @@ enum PrismaBackgroundJobType {
   REMAP_PROVIDER
   DRAW_SQUARES_BOARD
   RECHECK_ALL_REMINDERS
+  SETTLE_GAME_CONTEST
 }
 
 enum PrismaBackgroundJobStatus {

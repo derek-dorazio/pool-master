@@ -1,7 +1,7 @@
 import { describe, expect, it, jest } from '@jest/globals';
 import { BackgroundJobStatus, BackgroundJobType, ContestType } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
-import { JobLeaderboardRebuilds, leaderboardChangesOf, LeaderboardRebuildSubject } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
+import { JobLeaderboardRebuilds, LeaderboardRebuildSubject, rebuildLeaderboardsJobHandler } from '../../../packages/core-api/src/modules/contests/leaderboard-rebuild-job-requests';
 import {
   LEADERBOARD_BOARD_FORMAT,
   LEADERBOARD_SNAPSHOT_MAX_AGE_MS,
@@ -73,10 +73,46 @@ describe('JobLeaderboardRebuilds', () => {
   });
 });
 
-describe('leaderboardChangesOf', () => {
-  it('rebuilds every board on the job\'s event, or the boards of the job\'s contest', () => {
-    expect(leaderboardChangesOf({ subject: LeaderboardRebuildSubject.EVENT, id: 'event-1' })).toEqual({ sportEventIds: ['event-1'], contestIds: [] });
-    expect(leaderboardChangesOf({ subject: LeaderboardRebuildSubject.CONTEST, id: 'contest-9' })).toEqual({ sportEventIds: [], contestIds: ['contest-9'] });
+describe('rebuildLeaderboardsJobHandler (#2691)', () => {
+  function handler() {
+    const { jobs, queue } = setup();
+    const findKeysByContestsOrEvents = jest.fn(async (_contestIds: readonly string[], _sportEventIds: readonly string[]) => [
+      { contestId: 'contest-1', contestSeasonSlotId: null },
+      { contestId: 'contest-1', contestSeasonSlotId: 'slot-1' },
+      { contestId: 'contest-2', contestSeasonSlotId: null },
+    ]);
+    const rebuildLeaderboardSnapshots = jest.fn(async (_changes: { sportEventIds: readonly string[]; contestIds: readonly string[] }) => 3);
+    const run = rebuildLeaderboardsJobHandler({ snapshots: { findKeysByContestsOrEvents }, jobs: queue, rebuilder: { rebuildLeaderboardSnapshots } });
+    return { jobs, run, findKeysByContestsOrEvents, rebuildLeaderboardSnapshots };
+  }
+
+  it('turns an event\'s rebuild into one rebuild job per contest with boards on it, building none itself, with one read however many contests', async () => {
+    const { jobs, run, findKeysByContestsOrEvents, rebuildLeaderboardSnapshots } = handler();
+
+    await expect(run({ subject: LeaderboardRebuildSubject.EVENT, id: 'event-1' })).resolves.toEqual({ changedCount: 2 });
+
+    expect(findKeysByContestsOrEvents.mock.calls).toEqual([[[], ['event-1']]]);
+    expect(rebuildLeaderboardSnapshots).not.toHaveBeenCalled();
+    expect(waiting(jobs)).toEqual([
+      { type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: { subject: 'CONTEST', id: 'contest-1' } },
+      { type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: { subject: 'CONTEST', id: 'contest-2' } },
+    ]);
+  });
+
+  it('queues no second job for a contest still waiting when the event\'s job runs again', async () => {
+    const { jobs, run } = handler();
+
+    await run({ subject: LeaderboardRebuildSubject.EVENT, id: 'event-1' });
+    await run({ subject: LeaderboardRebuildSubject.EVENT, id: 'event-1' });
+
+    expect(waiting(jobs)).toHaveLength(2);
+  });
+
+  it('rebuilds a contest\'s own boards in its job', async () => {
+    const { run, rebuildLeaderboardSnapshots } = handler();
+
+    await expect(run({ subject: LeaderboardRebuildSubject.CONTEST, id: 'contest-9' })).resolves.toEqual({ changedCount: 3 });
+    expect(rebuildLeaderboardSnapshots).toHaveBeenCalledWith({ sportEventIds: [], contestIds: ['contest-9'] });
   });
 });
 

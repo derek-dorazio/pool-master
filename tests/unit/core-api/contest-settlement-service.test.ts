@@ -626,11 +626,13 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
   });
 });
 
-describe('ContestSettlementService.settleFinishedGame', () => {
-  it('settles nothing for a game whose event is not found, or a game it cannot find on the event', async () => {
+describe('ContestSettlementService.settleGameContest (#2691)', () => {
+  it('settles nothing for a game whose event is not found, a game it cannot find, or a contest that is not squares', async () => {
     const w = world();
+    const at = new Date('2026-04-13T01:00:00.000Z');
 
-    await expect(w.service.settleFinishedGame('no-such-event', 'match-1')).resolves.toBe(0);
-    await expect(w.service.settleFinishedGame(MASTERS, 'no-such-match')).resolves.toBe(0);
+    await expect(w.service.settleGameContest({ contestId: 'majors', sportEventId: 'no-such-event', sportEventRoundMatchGameId: 'match-1', completedAt: at })).resolves.toBe(false);
+    await expect(w.service.settleGameContest({ contestId: 'majors', sportEventId: MASTERS, sportEventRoundMatchGameId: 'no-such-match', completedAt: at })).resolves.toBe(false);
+    await expect(w.service.squaresContestIdsToSettleOnGame('no-such-match')).resolves.toEqual([]);
   });
 });
