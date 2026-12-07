@@ -35,7 +35,8 @@ beforeEach(() => cleanupTestData());
 function lifecycleCountingSettlements() {
   const settlement: FinishedSportEventSettlement = {
     contestIdsToSettleOnSlot: async () => [],
-    settleFinishedGame: async () => 0,
+    squaresContestIdsToSettleOnGame: async () => [],
+    settleGameContest: async () => false,
   };
   const { queue } = integrationBackgroundJobs();
   const service = new EventLifecycleService(

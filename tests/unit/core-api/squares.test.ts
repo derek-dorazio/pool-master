@@ -52,6 +52,18 @@ const HOUR = 60 * 60 * 1000;
 const T0 = new Date('2027-01-20T00:00:00.000Z');
 const KICKOFF = new Date('2027-02-07T23:30:00.000Z');
 const later = (when: Date, hours: number) => new Date(when.getTime() + hours * HOUR);
+
+/**
+ * A decided Game's settlement as its jobs run it (#2691): the game job's contest ids, then each
+ * contest's own job. Answers how many contests completed.
+ */
+async function settleGame(settlement: ContestSettlementService, sportEventId: string, sportEventRoundMatchGameId: string, { completedAt }: { completedAt: Date }): Promise<number> {
+  let completed = 0;
+  for (const contestId of await settlement.squaresContestIdsToSettleOnGame(sportEventRoundMatchGameId)) {
+    if (await settlement.settleGameContest({ contestId, sportEventId, sportEventRoundMatchGameId, completedAt })) completed += 1;
+  }
+  return completed;
+}
 /** The digits 0 to 9 in order: row and column positions then equal the digits, which keeps the arithmetic readable. */
 const IN_ORDER = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
 
@@ -935,7 +947,7 @@ describe('The board and settlement read the contest\'s chosen Game by its id, ne
   it('settles with Game 3 once it is over, while the series plays on, and leaves the pool on Game 4 open', async () => {
     const context = onGameThree({ status: MatchStatus.COMPLETED, periods: gameThreeQuarters });
 
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameThreeId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(1);
+    await expect(settleGame(context.settlement, context.superBowl.id, context.gameThreeId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(1);
 
     expect(context.squares.winners.get(context.contest.id)?.map(({ periodNumber, isFinal, rowIndex, columnIndex, contestEntryId }) => [periodNumber, isFinal, rowIndex, columnIndex, contestEntryId])).toEqual([
       [1, false, 3, 0, context.alice.id], [2, false, 3, 3, context.alice.id], [3, false, 6, 3, context.alice.id], [4, true, 9, 3, context.alice.id],
@@ -947,7 +959,7 @@ describe('The board and settlement read the contest\'s chosen Game by its id, ne
   it('settles nothing for a Game not yet decided', async () => {
     const context = onGameThree({ status: MatchStatus.IN_PROGRESS, periods: gameThreeQuarters.slice(0, 3) });
 
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameThreeId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
+    await expect(settleGame(context.settlement, context.superBowl.id, context.gameThreeId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
   });
 });
@@ -969,7 +981,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     // The final's box is row 0 (away 20), column 7 (home 27): Alice's.
     const completedAt = later(KICKOFF, 4);
 
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt })).resolves.toBe(1);
+    await expect(settleGame(context.settlement, context.superBowl.id, context.gameId, { completedAt })).resolves.toBe(1);
 
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
     const frozen = context.squares.winners.get(context.contest.id) ?? [];
@@ -980,6 +992,19 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     expect(standings).toEqual(expect.arrayContaining([[context.alice.id, '1', 2], [context.bob.id, '2', 1]]));
   });
 
+  it('completes nothing when a contest\'s settle job runs again after the contest went Final, or names a contest that no longer exists', async () => {
+    const context = setup({ status: ContestStatus.ACTIVE });
+    context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
+    context.drawInOrder();
+    context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)] });
+    const job = { contestId: context.contest.id, sportEventId: context.superBowl.id, sportEventRoundMatchGameId: context.gameId, completedAt: later(KICKOFF, 4) };
+    await expect(context.settlement.settleGameContest(job)).resolves.toBe(true);
+
+    await expect(context.settlement.settleGameContest(job)).resolves.toBe(false);
+    await expect(context.settlement.settleGameContest({ ...job, contestId: 'no-such-contest' })).resolves.toBe(false);
+    expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
+  });
+
   it('fails the settle of a squares contest that covers no slot to keep its standings on, leaving it ACTIVE', async () => {
     const context = setup({ status: ContestStatus.ACTIVE });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
@@ -987,7 +1012,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)] });
     context.world.contests.set(context.contest.id, { ...expectDefined(context.world.contests.get(context.contest.id)), coveredSlots: [] });
 
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) }))
+    await expect(settleGame(context.settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) }))
       .rejects.toThrow('has no one entry slot to keep its settled standings on');
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
   });
@@ -1020,9 +1045,10 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     });
     const completedAt = later(KICKOFF, 4);
 
-    await settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt });
+    await settleGame(settlement, context.superBowl.id, context.gameId, { completedAt });
 
-    expect(gameReads).toHaveBeenCalledTimes(1);
+    // Once by the Game's job finding its contests, once by the contest's own job (#2691).
+    expect(gameReads).toHaveBeenCalledTimes(2);
     expect(standingReads).toHaveBeenCalledTimes(1);
     // Alice holds the final's box and the first quarter's, Bob the second's.
     expect(recordContestFinishes).toHaveBeenCalledWith(expect.objectContaining({ id: context.contest.id }), [
@@ -1069,7 +1095,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       championship: { recordContestFinishes },
       domainEvents: testDomainEvents(),
     });
-    await settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
+    await settleGame(settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
 
     // The final was 24-13, not 27-20: Bob's box (home 4, away 3) now holds it as well as the second quarter's.
@@ -1119,12 +1145,12 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.drawInOrder();
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3)] });
 
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
+    await expect(settleGame(context.settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
     expect(context.squares.winners.has(context.contest.id)).toBe(false);
 
     context.updateGame({ periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13)] });
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 5) })).resolves.toBe(1);
+    await expect(settleGame(context.settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 5) })).resolves.toBe(1);
 
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
     expect((context.squares.winners.get(context.contest.id) ?? []).map((winner) => winner.periodNumber)).toEqual([1, 2, 3, 4]);
@@ -1138,18 +1164,18 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20,
       periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)],
     });
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(1);
+    await expect(settleGame(context.settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(1);
     const frozen = context.squares.winners.get(context.contest.id);
 
     // The feed corrects the first quarter: the box that won it is no longer under the score.
     context.updateGame({ periodScores: [period(1, 3, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)] });
 
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 6) })).resolves.toBe(0);
+    await expect(settleGame(context.settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 6) })).resolves.toBe(0);
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
     expect(context.squares.winners.get(context.contest.id)).toEqual(frozen);
   });
 
-  it('reads the Game once and its event once for every squares contest on the Game, and settles each of them', async () => {
+  it('reads the Game once to find its squares contests and once more in each contest\'s own job, and settles each of them (#2691)', async () => {
     const context = setup({ status: ContestStatus.ACTIVE });
     const second = context.world.addContest(context.world.addLeague().id, {
       name: 'Second squares',
@@ -1192,9 +1218,9 @@ describe('ContestSettlementService settling a squares contest with its game', ()
       championship: { recordContestFinishes: async () => 0 },
     });
 
-    await expect(settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(2);
+    await expect(settleGame(settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(2);
 
-    expect(reads).toEqual([context.gameId]);
+    expect(reads).toEqual([context.gameId, context.gameId, context.gameId]);
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
     expect(expectDefined(context.world.contests.get(second.id)).status).toBe(ContestStatus.COMPLETED);
   });
@@ -1205,7 +1231,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.squares.addBox(context.contest.id, context.bob.id, 0, 0);
     context.drawInOrder();
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 20, awayScore: 0, periodScores: [period(1, 7, 0), period(2, 10, 0), period(3, 17, 0)] });
-    await context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
+    await settleGame(context.settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
     const positions = [...context.world.standings.values()].map((standing) => standing.displayPosition);
     expect(positions).toEqual(['T1', 'T1']);
   });
@@ -1214,7 +1240,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     const context = setup({ status: ContestStatus.ACTIVE });
     context.squares.addBox(context.contest.id, context.alice.id, 0, 0);
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 10, awayScore: 0 });
-    await context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
+    await settleGame(context.settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
     expect(context.squares.winners.has(context.contest.id)).toBe(false);
     expect(context.world.standings.size).toBe(0);
@@ -1225,7 +1251,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.squares.addBox(context.contest.id, context.alice.id, 0, 0);
     context.drawInOrder();
     context.updateGame({ status: MatchStatus.CANCELLED });
-    await context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
+    await settleGame(context.settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) });
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
     expect(context.world.standings.size).toBe(0);
   });
@@ -1235,30 +1261,17 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.drawInOrder();
     context.updateGame({ status: MatchStatus.SCHEDULED, homeScore: null, awayScore: null });
 
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
+    await expect(settleGame(context.settlement, context.superBowl.id, context.gameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
 
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
     expect(context.world.standings.size).toBe(0);
-  });
-
-  it('stamps the winners with the current time when the game is settled without a completion time', async () => {
-    const context = setup({ status: ContestStatus.ACTIVE });
-    context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
-    context.drawInOrder();
-    context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 7, awayScore: 0, periodScores: [period(1, 7, 0), period(2, 7, 0), period(3, 7, 0), period(4, 7, 0)] });
-    const before = Date.now();
-
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, context.gameId)).resolves.toBe(1);
-
-    const [first] = context.squares.winners.get(context.contest.id) ?? [];
-    expect(expectDefined(first).settledAt.getTime()).toBeGreaterThanOrEqual(before);
   });
 
   it('leaves squares contests on other games of the event unsettled', async () => {
     const context = setup({ status: ContestStatus.ACTIVE });
     const other = context.games.addGame(context.superBowl.id, 2, KICKOFF);
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 10, awayScore: 0 });
-    await expect(context.settlement.settleFinishedGame(context.superBowl.id, squaresGameOf(other.id).sportEventRoundMatchGameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
+    await expect(settleGame(context.settlement, context.superBowl.id, squaresGameOf(other.id).sportEventRoundMatchGameId, { completedAt: later(KICKOFF, 4) })).resolves.toBe(0);
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
   });
 });

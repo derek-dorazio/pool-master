@@ -234,6 +234,13 @@ export class InMemoryGamePicks {
         if (voided.length > 0) this.writtenJobs.push(...jobs);
         return voided;
       },
+      // Mirrors the adapter: voided picks only, whenever voided, of entries in contests of the given types.
+      findVoidedOnMatches: async (sportEventRoundMatchIds, contestTypes) => [...this.predictions.values()].flatMap((row) => {
+        const contestId = this.world.entries.get(row.contestEntryId)?.contestId;
+        const contestType = contestId === undefined ? undefined : this.world.contests.get(contestId)?.contestType;
+        if (row.void === null || !sportEventRoundMatchIds.includes(row.sportEventRoundMatchId) || contestType === undefined || !contestTypes.some((type) => type === contestType)) return [];
+        return [{ contestEntryId: row.contestEntryId, sportEventRoundMatchId: row.sportEventRoundMatchId }];
+      }),
       save: async ({ contestEntryId, sportEventId, contestSeasonSlotId, seasonSportEventIds, at: when, decide }) => {
         // Mirrors the adapter: the season, when asked for, is read once under the lock (#1326).
         const season = seasonSportEventIds === undefined ? null : {

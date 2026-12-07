@@ -112,6 +112,7 @@ import {
   PrismaSportLeagueRepository,
   PrismaSquaresRepository,
   PrismaCupRepository,
+  PrismaContestLeaderboardSnapshotRepository,
 } from './adapters';
 import { clientLogsModule } from './modules/client-logs/routes';
 import { versionModule } from './modules/version/routes';
@@ -176,7 +177,7 @@ import { PrismaProviderSyncFindingRepository } from './adapters/prisma-provider-
 import { ParticipantService } from './modules/participants/service';
 import { registerConfiguredProviders, type SportDataProviderFactory } from './modules/ingestion/core/provider-bindings';
 import { createContestService, createContestSettlementService } from './modules/contests/wiring';
-import { leaderboardChangesOf } from './modules/contests/leaderboard-rebuild-job-requests';
+import { rebuildLeaderboardsJobHandler } from './modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from './modules/contests/settle-slot-job-requests';
 import { buildPlayerTierSetsJobHandler } from './modules/events/player-tier-sets-job';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from './modules/notifications/recheck-reminders-job';
@@ -639,7 +640,8 @@ export function buildApp(options: BuildAppOptions = {}) {
       RESETTLE_CONTEST: (payload, context) => slotResettles.resettleContest(payload, context),
       CLOSE_RESETTLED_SLOT_FINDINGS: (payload) => slotResettles.closeResettledSlotFindings(payload),
       SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
-      REBUILD_LEADERBOARDS: async (payload) => ({ changedCount: await leaderboardRebuilder.rebuildLeaderboardSnapshots(leaderboardChangesOf(payload)) }),
+      SETTLE_GAME_CONTEST: (payload) => eventLifecycleService.settleGameContest(payload),
+      REBUILD_LEADERBOARDS: rebuildLeaderboardsJobHandler({ snapshots: new PrismaContestLeaderboardSnapshotRepository(prisma), jobs: backgroundJobs, rebuilder: leaderboardRebuilder }),
       SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
       RELEASE_SPORT_EVENT: releaseSportEventJobHandler(sportEventServices.sportEvents),
       SYNC_EVENT_GAMES_AND_TIERS: (payload) => syncedFieldFollowUps.run(payload),

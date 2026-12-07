@@ -272,6 +272,7 @@ enum PrismaBackgroundJobType {
   DRAW_SQUARES_BOARD
   RECHECK_ALL_REMINDERS
   REFRESH_SEASON_SLOT_DATES
+  SETTLE_GAME_CONTEST
 }
 
 enum PrismaBackgroundJobStatus {

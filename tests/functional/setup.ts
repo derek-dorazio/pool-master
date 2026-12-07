@@ -186,7 +186,7 @@ export async function runYearEnd(leagueId: string, championshipYear: number): Pr
  */
 async function awaitEventContestJobs(sportEventId: string, since: Date): Promise<void> {
   await awaitJobs(`Event ${sportEventId}'s contest jobs`, {
-    type: { in: ['ACTIVATE_EVENT_CONTESTS', 'SETTLE_SLOT_CONTESTS', 'SETTLE_GAME_CONTESTS', 'REFRESH_SLOT_TIEBREAKERS'] },
+    type: { in: ['ACTIVATE_EVENT_CONTESTS', 'SETTLE_SLOT_CONTESTS', 'SETTLE_GAME_CONTESTS', 'SETTLE_GAME_CONTEST', 'REFRESH_SLOT_TIEBREAKERS'] },
     payload: { path: ['sportEventId'], equals: sportEventId },
     createdAt: { gte: since },
   });
