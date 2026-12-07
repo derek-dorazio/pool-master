@@ -15,7 +15,7 @@ import {
   ContestStartedEmailsJobPayloadSchema,
 } from '../notifications/contest-email-job-requests';
 import { SettleContestJobPayloadSchema, SettleSlotContestsJobPayloadSchema } from '../contests/settle-slot-job-requests';
-import { SettleGameContestsJobPayloadSchema } from '../contests/settle-game-job-requests';
+import { SettleGameContestJobPayloadSchema, SettleGameContestsJobPayloadSchema } from '../contests/settle-game-job-requests';
 import { CloseResettledSlotFindingsJobPayloadSchema, ResettleContestJobPayloadSchema, ResettleSlotContestsJobPayloadSchema } from '../events/slot-resettle-job-requests';
 import { LeaderboardRebuildSubject, RebuildLeaderboardsJobPayloadSchema } from '../contests/leaderboard-rebuild-job-requests';
 import { ReleaseSportEventJobPayloadSchema } from '../events/release-sport-event-job';
@@ -39,6 +39,7 @@ import { YearInReviewEmailsJobPayloadSchema } from '../history/year-review-job-r
 import { CrownDueCupsJobPayloadSchema, CrownDueCupsOf, FlagCrownedCupCorrectionJobPayloadSchema } from '../cups/cup-crowning-job-requests';
 import { RemapProviderJobPayloadSchema } from '../ingestion/remap/provider-remap-job-requests';
 import { DrawSquaresBoardJobPayloadSchema } from '../selections/squares-draw-job';
+import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
 
 export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.SYNC_EVENT_FIELD]: EventSyncJobPayloadSchema,
@@ -54,6 +55,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]: CloseResettledSlotFindingsJobPayloadSchema,
   [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS]: ContestResultsCorrectedEmailsJobPayloadSchema,
   [BackgroundJobType.SETTLE_GAME_CONTESTS]: SettleGameContestsJobPayloadSchema,
+  [BackgroundJobType.SETTLE_GAME_CONTEST]: SettleGameContestJobPayloadSchema,
   [BackgroundJobType.REBUILD_LEADERBOARDS]: RebuildLeaderboardsJobPayloadSchema,
   [BackgroundJobType.SYNC_LEAGUE_EVENTS]: SyncLeagueEventsJobPayloadSchema,
   [BackgroundJobType.RELEASE_SPORT_EVENT]: ReleaseSportEventJobPayloadSchema,
@@ -82,6 +84,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: FlagCrownedCupCorrectionJobPayloadSchema,
   [BackgroundJobType.REMAP_PROVIDER]: RemapProviderJobPayloadSchema,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: DrawSquaresBoardJobPayloadSchema,
+  [BackgroundJobType.DRAW_SWEEPSTAKES]: DrawSweepstakesJobPayloadSchema,
 } as const satisfies Record<BackgroundJobType, z.ZodType>;
 
 /** What a job of type `T` carries. */
@@ -111,6 +114,7 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS]: () => ({}),
   [BackgroundJobType.SETTLE_GAME_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
+  [BackgroundJobType.SETTLE_GAME_CONTEST]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.REBUILD_LEADERBOARDS]: ({ subject, id }) => (subject === LeaderboardRebuildSubject.EVENT ? { sportEventId: id } : {}),
   [BackgroundJobType.RELEASE_SPORT_EVENT]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SYNC_LEAGUE_EVENTS]: ({ sportLeagueId }) => ({ sportLeagueId }),
@@ -144,4 +148,6 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.REMAP_PROVIDER]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // The sweep reads only the board's contest, so the job names no event.
   [BackgroundJobType.DRAW_SQUARES_BOARD]: () => ({}),
+  // The sweep reads only the contest, so the job names no event.
+  [BackgroundJobType.DRAW_SWEEPSTAKES]: () => ({}),
 };

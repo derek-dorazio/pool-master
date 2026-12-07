@@ -112,6 +112,7 @@ import {
   PrismaSportLeagueRepository,
   PrismaSquaresRepository,
   PrismaCupRepository,
+  PrismaContestLeaderboardSnapshotRepository,
 } from './adapters';
 import { clientLogsModule } from './modules/client-logs/routes';
 import { versionModule } from './modules/version/routes';
@@ -119,7 +120,7 @@ import { versionModule } from './modules/version/routes';
 // Draft module
 import { selectionsModule } from './modules/selections/routes';
 import { pickPreviewModule } from './modules/selections/preview-routes';
-import { createDrawReceipts, createPredictionService, createSquaresService } from './modules/selections/wiring';
+import { createDrawReceipts, createPredictionService, createSelectionService, createSquaresService } from './modules/selections/wiring';
 
 // Ingestion module
 import { ProviderRegistry, EventFeedSync, publishLiveScoreUpdate } from './modules/ingestion/core';
@@ -131,6 +132,8 @@ import { DomainEvents } from './modules/domain-events';
 import { EventLifecycleScheduler } from './modules/events/event-lifecycle-scheduler';
 import { SquaresAutoDrawScheduler } from './modules/selections/squares-auto-draw-scheduler';
 import { drawSquaresBoardJobHandler } from './modules/selections/squares-draw-job-handler';
+import { SweepstakesAutoDrawScheduler } from './modules/selections/sweepstakes-auto-draw-scheduler';
+import { drawSweepstakesJobHandler } from './modules/selections/sweepstakes-draw-job-handler';
 import { SportEventAutoReleaseScheduler } from './modules/events/sport-event-auto-release-scheduler';
 import { releaseSportEventJobHandler } from './modules/events/release-sport-event-job';
 import { voidUnplayedGamePicksJobHandler } from './modules/selections/void-game-picks-job';
@@ -176,7 +179,7 @@ import { PrismaProviderSyncFindingRepository } from './adapters/prisma-provider-
 import { ParticipantService } from './modules/participants/service';
 import { registerConfiguredProviders, type SportDataProviderFactory } from './modules/ingestion/core/provider-bindings';
 import { createContestService, createContestSettlementService } from './modules/contests/wiring';
-import { leaderboardChangesOf } from './modules/contests/leaderboard-rebuild-job-requests';
+import { rebuildLeaderboardsJobHandler } from './modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from './modules/contests/settle-slot-job-requests';
 import { buildPlayerTierSetsJobHandler } from './modules/events/player-tier-sets-job';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from './modules/notifications/recheck-reminders-job';
@@ -368,6 +371,14 @@ export function buildApp(options: BuildAppOptions = {}) {
   const squaresAutoDraws = createSquaresService(prisma, app.log.child({ module: 'squares.autoDraw' }), { email, appBaseUrl });
   const squaresAutoDrawScheduler = new SquaresAutoDrawScheduler({
     squares: new PrismaSquaresRepository(prisma),
+    jobs: backgroundJobs,
+    jobLock,
+    logger: app.log,
+  });
+  // A Sweepstakes nobody has drawn is dealt five minutes before its cutoff (#2700), in a job of its own.
+  const sweepstakesAutoDraws = createSelectionService(prisma, app.log.child({ module: 'sweepstakes.autoDraw' }), { planEntitlements, domainEvents, email, appBaseUrl });
+  const sweepstakesAutoDrawScheduler = new SweepstakesAutoDrawScheduler({
+    contests: new PrismaContestRepository(prisma),
     jobs: backgroundJobs,
     jobLock,
     logger: app.log,
@@ -639,7 +650,8 @@ export function buildApp(options: BuildAppOptions = {}) {
       RESETTLE_CONTEST: (payload, context) => slotResettles.resettleContest(payload, context),
       CLOSE_RESETTLED_SLOT_FINDINGS: (payload) => slotResettles.closeResettledSlotFindings(payload),
       SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
-      REBUILD_LEADERBOARDS: async (payload) => ({ changedCount: await leaderboardRebuilder.rebuildLeaderboardSnapshots(leaderboardChangesOf(payload)) }),
+      SETTLE_GAME_CONTEST: (payload) => eventLifecycleService.settleGameContest(payload),
+      REBUILD_LEADERBOARDS: rebuildLeaderboardsJobHandler({ snapshots: new PrismaContestLeaderboardSnapshotRepository(prisma), jobs: backgroundJobs, rebuilder: leaderboardRebuilder }),
       SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
       RELEASE_SPORT_EVENT: releaseSportEventJobHandler(sportEventServices.sportEvents),
       SYNC_EVENT_GAMES_AND_TIERS: (payload) => syncedFieldFollowUps.run(payload),
@@ -662,6 +674,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
       REMAP_PROVIDER: (payload) => providerRemap.run(payload),
       DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
+      DRAW_SWEEPSTAKES: drawSweepstakesJobHandler(sweepstakesAutoDraws, syncFindings, app.log.child({ module: 'sweepstakes.autoDraw' })),
       REOPEN_EVENT_CONTESTS: (payload) => eventLifecycleService.reopenEventContests(payload),
       SCORE_GAME_PLAYERS: async (payload) => {
         const counts = await gamePlayerScores.scoreGames(payload);
@@ -849,6 +862,7 @@ export function buildApp(options: BuildAppOptions = {}) {
 
     // The automatic squares draw always runs, like the lifecycle sweep: it follows game times, not a provider.
     squaresAutoDrawScheduler.start();
+    sweepstakesAutoDrawScheduler.start();
 
     // The automatic event release always runs, like the lifecycle sweep: each league's window turns it on or off.
     sportEventAutoReleaseScheduler.start();
@@ -873,6 +887,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     syncTick.stop();
     eventLifecycleScheduler.stop();
     squaresAutoDrawScheduler.stop();
+    sweepstakesAutoDrawScheduler.stop();
     sportEventAutoReleaseScheduler.stop();
     championshipYearSettleScheduler.stop();
     for (const scheduler of dueNotificationsSchedulers) scheduler.stop();

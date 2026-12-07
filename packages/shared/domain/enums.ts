@@ -1791,6 +1791,16 @@ export const ProviderSyncFindingKind = {
    * cancels the contest.
    */
   CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST: 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST',
+  /**
+   * A Sweepstakes reached its automatic draw at cutoff (#2700) and the draw cannot deal it: its
+   * event's available field is smaller than its entries times the picks each is dealt. ERROR,
+   * since the contest goes live with nobody placed. Subject: the league and the event; raised by
+   * the draw job each time it tries, until the cutoff passes; resolved when a later sweep draws the
+   * contest (the field filled in). The held-back draw job's result names the contest. One still
+   * open after the cutoff is the record of why that contest went Live undealt: its entries score
+   * nothing, so a root admin tells the league and closes the finding (waived) once it is told.
+   */
+  SWEEPSTAKES_CANNOT_DRAW: 'SWEEPSTAKES_CANNOT_DRAW',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -2922,8 +2932,10 @@ export const BackgroundJobType = {
   CLOSE_RESETTLED_SLOT_FINDINGS: 'CLOSE_RESETTLED_SLOT_FINDINGS',
   /** Queues "Results corrected" to the commissioners of one contest a Re-settle changed (18.B). */
   CONTEST_RESULTS_CORRECTED_EMAILS: 'CONTEST_RESULTS_CORRECTED_EMAILS',
-  /** Settles the squares contests played on one game once the game is decided (#711). */
+  /** Queues one SETTLE_GAME_CONTEST per squares contest played on one game once the game is decided (#711, #2691). */
   SETTLE_GAME_CONTESTS: 'SETTLE_GAME_CONTESTS',
+  /** Settles one squares contest played on a decided Game: one per contest, queued by SETTLE_GAME_CONTESTS (#2691). */
+  SETTLE_GAME_CONTEST: 'SETTLE_GAME_CONTEST',
   /** Rebuilds the stored live leaderboards of one event's contests, or of one contest (#1463). */
   REBUILD_LEADERBOARDS: 'REBUILD_LEADERBOARDS',
   /** Syncs one sport league's events from the provider that creates them, for one or more years (#1819). */
@@ -2979,6 +2991,8 @@ export const BackgroundJobType = {
   DRAW_SQUARES_BOARD: 'DRAW_SQUARES_BOARD',
   /** Looks again at the entry reminders of every open and live contest, after a root admin changed the entry reminder hours (#1366). */
   RECHECK_ALL_REMINDERS: 'RECHECK_ALL_REMINDERS',
+  /** Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already (#2700): queued by the Sweepstakes automatic draw sweep. */
+  DRAW_SWEEPSTAKES: 'DRAW_SWEEPSTAKES',
 } as const;
 export type BackgroundJobType = (typeof BackgroundJobType)[keyof typeof BackgroundJobType];
 /** No natural order: A to Z by its display strings. */

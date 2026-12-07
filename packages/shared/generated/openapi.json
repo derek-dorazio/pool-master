@@ -71524,7 +71524,8 @@
               "REMAP_GAME_UNMATCHED",
               "REMAP_PLAYER_UNMATCHED",
               "EVENT_START_FLAPPING",
-              "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST"
+              "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST",
+              "SWEEPSTAKES_CANNOT_DRAW"
             ],
             "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
           },
@@ -72162,7 +72163,8 @@
                     "REMAP_GAME_UNMATCHED",
                     "REMAP_PLAYER_UNMATCHED",
                     "EVENT_START_FLAPPING",
-                    "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST"
+                    "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST",
+                    "SWEEPSTAKES_CANNOT_DRAW"
                   ],
                   "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                 },
@@ -72653,7 +72655,8 @@
                   "REMAP_GAME_UNMATCHED",
                   "REMAP_PLAYER_UNMATCHED",
                   "EVENT_START_FLAPPING",
-                  "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST"
+                  "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST",
+                  "SWEEPSTAKES_CANNOT_DRAW"
                 ],
                 "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
               },
@@ -73361,7 +73364,8 @@
                     "REMAP_GAME_UNMATCHED",
                     "REMAP_PLAYER_UNMATCHED",
                     "EVENT_START_FLAPPING",
-                    "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST"
+                    "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST",
+                    "SWEEPSTAKES_CANNOT_DRAW"
                   ],
                   "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                 },
@@ -73958,7 +73962,8 @@
                         "REMAP_GAME_UNMATCHED",
                         "REMAP_PLAYER_UNMATCHED",
                         "EVENT_START_FLAPPING",
-                        "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST"
+                        "CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST",
+                        "SWEEPSTAKES_CANNOT_DRAW"
                       ],
                       "description": "What it is about. UNMAPPED_PARTICIPANT: the feed sent a participant id no participant of the league is mapped to (providerValue). WEBHOOK_SECRET_MISSING: the Provider's webhooks are on but its signing secret is not set here. PROVIDER_RATE_LIMITED: the Provider has rate limited every call for a while (WARNING after 15 minutes, ERROR after the league's quiet threshold); it resolves on the Provider's next answer. SLOT_NAME_UNMATCHED: a tournament whose normalized name (providerValue) no NAME_PATTERN mapping of the league matches, so it has no Season slot (INFO; LINK_SLOT adds the name as a pattern). SLOT_NAME_AMBIGUOUS: a tournament whose normalized name matches more than one slot, or one another tournament already has (ERROR). SLOT_SEASON_COMPETITION_MISSING: a tournament whose name matched a slot whose phase the Season does not have, so no Season slot could be made (ERROR). SYNC_FAILED: a sync run of the league (of the event, when it names one) ended FAILED, and no run of the same sync has completed since (ERROR, syncKind says which sync)."
                     },
@@ -95113,6 +95118,7 @@
               "CLOSE_RESETTLED_SLOT_FINDINGS",
               "CONTEST_RESULTS_CORRECTED_EMAILS",
               "SETTLE_GAME_CONTESTS",
+              "SETTLE_GAME_CONTEST",
               "REBUILD_LEADERBOARDS",
               "SYNC_LEAGUE_EVENTS",
               "RELEASE_SPORT_EVENT",
@@ -95140,7 +95146,8 @@
               "FLAG_CROWNED_CUP_CORRECTION",
               "REMAP_PROVIDER",
               "DRAW_SQUARES_BOARD",
-              "RECHECK_ALL_REMINDERS"
+              "RECHECK_ALL_REMINDERS",
+              "DRAW_SWEEPSTAKES"
             ],
             "description": "The job's handler. Its kind follows from it."
           },
@@ -95481,6 +95488,7 @@
                     "CLOSE_RESETTLED_SLOT_FINDINGS",
                     "CONTEST_RESULTS_CORRECTED_EMAILS",
                     "SETTLE_GAME_CONTESTS",
+                    "SETTLE_GAME_CONTEST",
                     "REBUILD_LEADERBOARDS",
                     "SYNC_LEAGUE_EVENTS",
                     "RELEASE_SPORT_EVENT",
@@ -95508,7 +95516,8 @@
                     "FLAG_CROWNED_CUP_CORRECTION",
                     "REMAP_PROVIDER",
                     "DRAW_SQUARES_BOARD",
-                    "RECHECK_ALL_REMINDERS"
+                    "RECHECK_ALL_REMINDERS",
+                    "DRAW_SWEEPSTAKES"
                   ],
                   "description": "The job's handler. Its kind follows from it."
                 },
@@ -95808,6 +95817,7 @@
                   "CLOSE_RESETTLED_SLOT_FINDINGS",
                   "CONTEST_RESULTS_CORRECTED_EMAILS",
                   "SETTLE_GAME_CONTESTS",
+                  "SETTLE_GAME_CONTEST",
                   "REBUILD_LEADERBOARDS",
                   "SYNC_LEAGUE_EVENTS",
                   "RELEASE_SPORT_EVENT",
@@ -95835,7 +95845,8 @@
                   "FLAG_CROWNED_CUP_CORRECTION",
                   "REMAP_PROVIDER",
                   "DRAW_SQUARES_BOARD",
-                  "RECHECK_ALL_REMINDERS"
+                  "RECHECK_ALL_REMINDERS",
+                  "DRAW_SWEEPSTAKES"
                 ],
                 "description": "The job's handler. Its kind follows from it."
               },

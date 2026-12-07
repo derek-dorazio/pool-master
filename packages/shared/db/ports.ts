@@ -706,6 +706,14 @@ export interface ContestRepository {
    */
   findDraftsStartingBy(query: { startsAfter: Date; startsBy: Date; createdBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
   /**
+   * The ids of the open Sweepstakes (random draw) contests still undrawn, with an entry, that a
+   * covered slot starts by `startsBy` (#2700): a synced slot by its own start while still in one of
+   * `slotStatuses`, a test slot by its event's start while the event is in one of `eventStatuses`,
+   * as `findDraftsStartingBy` reads them. The automatic draw sweep reads only these; its job works
+   * out each contest's own cutoff again before it draws.
+   */
+  findSweepstakesDueForDraw(query: { startsBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<string[]>;
+  /**
    * The contests whose next reminder check has come (#1170), any status, oldest check first: the
    * entry reminder sweep reads only these. A contest no longer OPEN or ACTIVE is answered once, so
    * the sweep clears its check.
@@ -1087,6 +1095,11 @@ export interface ContestEntryRoundMatchPredictionRepository {
    * and only when a pick was voided.
    */
   voidOnMatches(voids: readonly GamePickVoid[], contestTypes: readonly ContestType[], at: Date, jobs: readonly BackgroundJobRequest[]): Promise<VoidedGamePick[]>;
+  /**
+   * Every voided pick on the games, of entries in contests of the given types, whenever it was
+   * voided (#2691): the weeks a void reached, for a void run that finishes an earlier try's reopens.
+   */
+  findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<VoidedGamePick[]>;
   /** Whether any entry, in any contest, has a pick on the game: its spread is then fixed (#720). */
   hasAnyOnMatch(sportEventRoundMatchId: string): Promise<boolean>;
   save(change: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult>;

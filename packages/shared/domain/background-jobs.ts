@@ -123,6 +123,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]: BackgroundJobKind.SETTLEMENT,
   [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS]: BackgroundJobKind.EMAIL,
   [BackgroundJobType.SETTLE_GAME_CONTESTS]: BackgroundJobKind.SETTLEMENT,
+  [BackgroundJobType.SETTLE_GAME_CONTEST]: BackgroundJobKind.SETTLEMENT,
   [BackgroundJobType.RELEASE_SPORT_EVENT]: BackgroundJobKind.RELEASE,
   [BackgroundJobType.REBUILD_LEADERBOARDS]: BackgroundJobKind.OTHER,
   [BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS]: BackgroundJobKind.SYNC,
@@ -148,6 +149,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: BackgroundJobKind.OTHER,
   [BackgroundJobType.REMAP_PROVIDER]: BackgroundJobKind.SYNC,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.DRAW_SWEEPSTAKES]: BackgroundJobKind.OTHER,
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
 
 /**
@@ -173,6 +175,7 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]: false,
   [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS]: false,
   [BackgroundJobType.SETTLE_GAME_CONTESTS]: false,
+  [BackgroundJobType.SETTLE_GAME_CONTEST]: false,
   [BackgroundJobType.RELEASE_SPORT_EVENT]: false,
   [BackgroundJobType.REBUILD_LEADERBOARDS]: false,
   [BackgroundJobType.SYNC_EVENT_GAMES_AND_TIERS]: false,
@@ -198,6 +201,7 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: false,
   [BackgroundJobType.REMAP_PROVIDER]: false,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: false,
+  [BackgroundJobType.DRAW_SWEEPSTAKES]: false,
 } as const satisfies Record<BackgroundJobType, boolean>;
 
 /**
