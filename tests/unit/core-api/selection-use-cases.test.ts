@@ -122,6 +122,7 @@ function buildWorld(options: WorldOptions = {}) {
   const contest = {
     id: CONTEST_ID,
     leagueId: LEAGUE_ID,
+    leagueIsActive: true,
     sportEventIds: [EVENT_ID],
     // A test tournament slot, which stands on its event's own timing (#2615): a test that moves the
     // event's start moves the contest's window with it.

@@ -1400,7 +1400,7 @@ reads each OPEN year past its settle date: a counted contest still not final (a 
 never open aside) raises `CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST` per sport league and waits;
 otherwise it queues one `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR` per league with a final contest in the
 year not yet closed, and once every such league has closed it marks the year `SETTLED`
-(`settledAt`) and resolves those findings. The year-end job closes a league's year once every
+(`settledAt`) and resolves those findings. A root admin reads every year, newest first, on the Sports page's Championship years tab (`listPlatformChampionshipYears`, `GET /championship-years`): its status, settle date, `settledAt` and, while OPEN, the counted contests not final yet (drafts that can never open left out), in three reads whatever the count. Nothing there changes a year. The year-end job closes a league's year once every
 counted contest is `COMPLETED` and every cup of the year is crowned: it writes a
 `league_championship_years` row with `closedAt` and the frozen profiles, and one
 `league_championship_year_standings` row per squad (position, "T2" label, points) in the same

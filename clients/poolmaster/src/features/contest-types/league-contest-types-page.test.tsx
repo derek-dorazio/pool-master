@@ -284,15 +284,12 @@ describe('League › Contest types', () => {
     expect(screen.getByTestId('contest-type-nfl-nfl-tiered-doubling-upset-bonus-help-callout')).toHaveTextContent('nfl-tiered-doubling-upset-bonus description.');
   });
 
-  it('gives the commissioner of an inactive league the menu without any create links, with a notice that it can run them once active again', async () => {
+  it('gives the commissioner of an inactive league the same create links, leaving the refusal to the API', async () => {
     primeMocks('COMMISSIONER', { isActive: false });
     renderPage();
 
-    await screen.findByTestId('contest-type-nfl-nfl-tiered-doubling');
-    expect(screen.getByTestId('contest-types-inactive')).toHaveTextContent('once the league is active again');
-    expect(screen.queryByText('Create this contest')).not.toBeInTheDocument();
-    expect(screen.queryByText('No upcoming events yet')).not.toBeInTheDocument();
-    expect(listEventsMock).not.toHaveBeenCalled();
+    expect(await screen.findByTestId('contest-type-nfl-create-nfl-pick-em-straight-up')).toBeInTheDocument();
+    expect(screen.queryByTestId('contest-types-inactive')).not.toBeInTheDocument();
   });
 
   it('gives a commissioner a create link on each type with an event coming up, opening Create contest on that template, and says when a type has none', async () => {

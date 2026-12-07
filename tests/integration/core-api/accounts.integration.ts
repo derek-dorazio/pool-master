@@ -333,6 +333,13 @@ describe('the auth guard', () => {
     expect(response.statusCode).toBe(401);
     expect(errorCode(response)).toBe('AUTH_SESSION_REQUIRED');
   });
+
+  it('answers a bearer token that is not one this app signed with 401 AUTH_ACCESS_TOKEN_INVALID', async () => {
+    const response = await getApp().inject({ method: 'GET', url: '/api/v1/users/me', headers: { authorization: 'Bearer not.a.token' } });
+
+    expect(response.statusCode).toBe(401);
+    expect(errorCode(response)).toBe('AUTH_ACCESS_TOKEN_INVALID');
+  });
 });
 
 describe('reading users', () => {

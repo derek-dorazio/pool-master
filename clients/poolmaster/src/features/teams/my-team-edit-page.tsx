@@ -22,8 +22,9 @@ export function MyTeamEditPage() {
   }
 
   const team = teamQuery.data;
-  // No team, an unloadable team, or a read-only league: My team says why.
-  if (!team || !league.isActive) {
+  // No team or an unloadable team: My team says why. Whether the league takes the change is the
+  // API's: an inactive league refuses the save, and the form shows its answer (#2692).
+  if (!team) {
     return <Navigate replace to={teamPath} />;
   }
 

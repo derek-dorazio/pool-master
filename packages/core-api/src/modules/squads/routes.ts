@@ -30,6 +30,7 @@ import {
   requireMemberOfLeague,
   requireMemberOfSquad,
   requireSquadActorInLeague,
+  requireWritableLeague,
 } from '../leagues/permissions';
 
 export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions & MemberJoinedModuleOptions): void {
@@ -78,6 +79,10 @@ export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions &
     preHandler: requireMemberOfSquad(squadRepo, squadMembershipRepo, leagueMembershipRepo),
   };
   const commissioner = { preHandler: requireCommissioner(leagueMembershipRepo) };
+  // Making or changing a team is refused in an inactive league (#2692).
+  const writableLeague = requireWritableLeague(leagueRepo, leagueFromPath);
+  const writingLeagueMember = { preHandler: [leagueMember.preHandler, writableLeague] };
+  const writingSquadMember = { preHandler: [squadMember.preHandler, writableLeague] };
   const squadActorInLeague = {
     preHandler: requireSquadActorInLeague(squadMembershipRepo, leagueMembershipRepo),
   };
@@ -105,7 +110,7 @@ export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions &
   });
 
   fastify.post('/', {
-    ...leagueMember,
+    ...writingLeagueMember,
     schema: {
       tags: ['Squads'],
       summary: 'Create a squad in a league',
@@ -144,7 +149,7 @@ export function squadsModule(fastify: FastifyInstance, opts: MailModuleOptions &
   });
 
   fastify.patch('/:squadId', {
-    ...squadMember,
+    ...writingSquadMember,
     schema: {
       tags: ['Squads'],
       summary: 'Update squad details',

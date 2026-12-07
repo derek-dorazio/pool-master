@@ -185,6 +185,7 @@ export function buildContest(overrides: Partial<Contest> = {}): Contest {
   return {
     id: nextId(),
     leagueId: 'league-1',
+    leagueIsActive: true,
     sportEventIds: [],
     coveredSeasonSlotIds: [],
     coveredSlotDefinitionIds: [],

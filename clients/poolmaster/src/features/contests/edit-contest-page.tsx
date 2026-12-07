@@ -310,8 +310,9 @@ export function EditContestPage() {
   const managedContest = managedContestQuery.data;
   const event = eventQuery.data;
   // A missing contest, one already open, or a read that failed goes back to the contest page,
-  // which says why.
-  if (!contest || contest.leagueId !== league.id || !managedContest || !event || contest.status !== ContestStatus.DRAFT || !league.isActive) {
+  // which says why. Whether the league takes the change is the API's: an inactive league refuses
+  // the save, and the form shows its answer (#2692).
+  if (!contest || contest.leagueId !== league.id || !managedContest || !event || contest.status !== ContestStatus.DRAFT) {
     return <Navigate replace to={contestPath} />;
   }
   return (
