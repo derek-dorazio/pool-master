@@ -1475,6 +1475,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leagues/{id}/contest-management/offerings/at-slot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get the league's contest already on a template's offering on one Season slot
+         * @description The league's contest on the offering an event page's offer names (#2693): of the template's offering starting on the Season slot, else the one covering it, the league's current contest of its contest type covering exactly its slots (the rule the event-ready email skips a league by). A whole-playoff contest is not the Super Bowl's. Null when it has none, or the template has no offering on the slot now. Start shows View for that contest, else Set up. Commissioner only. Seven reads.
+         */
+        get: operations["getContestOfferingAtSlot"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leagues/{id}/contest-management/contests/{contestId}": {
         parameters: {
             query?: never;
@@ -17430,6 +17450,27 @@ export interface components {
                 /** @description The name of its next slot still to start ("Divisional round"); null when none is ahead. */
                 nextSlotName: string | null;
             }[];
+        };
+        /** @description Names a template's offering on one Season slot. */
+        GetContestOfferingAtSlotQuery: {
+            /**
+             * Format: uuid
+             * @description The template (ContestConfigTemplateDto.id), as an event page offer names it.
+             */
+            templateId: string;
+            /**
+             * Format: uuid
+             * @description The Season slot the offer is on: the offer's nextSlot.seasonSlotId.
+             */
+            seasonSlotId: string;
+        };
+        /** @description The league's contest already on a template's offering on one Season slot (#2693). */
+        ContestOfferingAtSlotResponse: {
+            /**
+             * Format: uuid
+             * @description The league's current contest (ContestDto.id) of the offering's contest type covering exactly its Season slots, which Start shows instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).
+             */
+            existingContestId: string | null;
         };
         /** @description One inherited event tier and its participant assignments. */
         EffectiveTierDto: {
@@ -39164,6 +39205,60 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ContestOfferingListResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getContestOfferingAtSlot: {
+        parameters: {
+            query: {
+                /** @description The template (ContestConfigTemplateDto.id), as an event page offer names it. */
+                templateId: string;
+                /** @description The Season slot the offer is on: the offer's nextSlot.seasonSlotId. */
+                seasonSlotId: string;
+            };
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The league's contest already on a template's offering on one Season slot (#2693). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContestOfferingAtSlotResponse"];
                 };
             };
             /** @description Standard API error envelope. */

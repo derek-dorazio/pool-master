@@ -7,7 +7,7 @@ import type { EventPageDto, EventPageOfferDto, LeagueDto } from '@/lib/api';
 import { hasErrorCode } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useAuth } from '@/features/auth/auth-context';
-import { useLeagueContestsQuery } from '@/features/contests/use-league-contests-query';
+import { useContestOfferingAtSlotQuery } from '@/features/contests/use-contest-offering-at-slot-query';
 import { CreateLeagueModal } from '@/features/leagues/create-league-modal';
 import { LeagueIcon } from '@/features/leagues/league-icon';
 import { buildLeagueAdminContestPath, buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
@@ -36,12 +36,13 @@ import { useEventPageAtAnyAddressQuery } from './use-event-pages-query';
 function PickerRow({ league, offer, page, request }: { league: LeagueDto; offer: EventPageOfferDto | null; page: EventPageDto; request: StartRequest }) {
   const copy = eventPageCopy(page);
   const logger = useMemo(() => getLogger().child({ feature: 'start-page' }), []);
-  const contestsQuery = useLeagueContestsQuery(offer ? league.id : '');
+  // The API says whether the league already has the offer's contest, by the slots it covers (#2693).
+  const atSlotQuery = useContestOfferingAtSlotQuery(offer ? { leagueId: league.id, templateId: offer.template.id, seasonSlotId: offer.nextSlot.seasonSlotId } : null);
   const cap = league.planEntitlements.caps[PlanCap.SPORTS_LEAGUES_PER_YEAR];
   const isCapCounted = offer !== null && cap !== null;
   const usedQuery = useQuery({ ...sportLeaguesUsedQuery(league.id, offer?.nextSlot.championshipYear ?? null, offer ? [offer.template.sportLeagueId] : []), enabled: isCapCounted });
-  const isChecking = (offer !== null && contestsQuery.isPending) || (isCapCounted && usedQuery.isPending);
-  const checkError = offer !== null ? contestsQuery.error ?? (isCapCounted ? usedQuery.error : null) : null;
+  const isChecking = (offer !== null && atSlotQuery.isPending) || (isCapCounted && usedQuery.isPending);
+  const checkError = offer !== null ? atSlotQuery.error ?? (isCapCounted ? usedQuery.error : null) : null;
   const testId = `start-league-${league.leagueCode}`;
 
   useEffect(() => {
@@ -50,11 +51,7 @@ function PickerRow({ league, offer, page, request }: { league: LeagueDto; offer:
     }
   }, [checkError, league.id, logger]);
 
-  const existing = offer
-    // poolmaster-allow-list-lookup: the league's current contests (#1161), checked for one already made
-    ? (contestsQuery.data ?? []).find((contest) => contest.contestType === offer.template.contestType
-      && contest.sportEvents.some((event) => event.sportEventId === offer.nextSlot.sportEventId))
-    : undefined;
+  const existingContestId = offer ? atSlotQuery.data?.existingContestId ?? null : null;
   // The API answers whether the offer's sports league would put the year over the plan's cap.
   const isCapped = offer !== null && (usedQuery.data?.overCapSportLeagueIds.includes(offer.template.sportLeagueId) ?? false);
 
@@ -62,10 +59,10 @@ function PickerRow({ league, offer, page, request }: { league: LeagueDto; offer:
     ? [displayString('page.eventPages.startCheckFailed'), null]
     : isChecking
       ? [displayString('page.eventPages.startChecking'), null]
-      : existing && offer
+      : existingContestId !== null && offer
         ? [
           displayString('page.eventPages.startAlreadyHas', { contestType: eventPageOfferCopy(copy, offer).contestTypeName, name: copy.name }),
-          <LinkButton data-testid={`${testId}-view`} key="view" size="sm" to={buildLeagueAdminContestPath(league.leagueCode, existing.id)} variant="secondary">{displayString('page.eventPages.startView')}</LinkButton>,
+          <LinkButton data-testid={`${testId}-view`} key="view" size="sm" to={buildLeagueAdminContestPath(league.leagueCode, existingContestId)} variant="secondary">{displayString('page.eventPages.startView')}</LinkButton>,
         ]
         : isCapped
           ? [

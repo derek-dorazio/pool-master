@@ -38859,6 +38859,45 @@
         "additionalProperties": false,
         "description": "What a commissioner can make a contest of (#2020)."
       },
+      "GetContestOfferingAtSlotQuery": {
+        "type": "object",
+        "properties": {
+          "templateId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The template (ContestConfigTemplateDto.id), as an event page offer names it."
+          },
+          "seasonSlotId": {
+            "type": "string",
+            "format": "uuid",
+            "description": "The Season slot the offer is on: the offer's nextSlot.seasonSlotId."
+          }
+        },
+        "required": [
+          "templateId",
+          "seasonSlotId"
+        ],
+        "additionalProperties": false,
+        "description": "Names a template's offering on one Season slot."
+      },
+      "ContestOfferingAtSlotResponse": {
+        "type": "object",
+        "properties": {
+          "existingContestId": {
+            "description": "The league's current contest (ContestDto.id) of the offering's contest type covering exactly its Season slots, which Start shows instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "existingContestId"
+        ],
+        "additionalProperties": false,
+        "description": "The league's contest already on a template's offering on one Season slot (#2693)."
+      },
       "EffectiveTierDto": {
         "type": "object",
         "properties": {
@@ -102187,6 +102226,88 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContestOfferingListResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leagues/{id}/contest-management/offerings/at-slot": {
+      "get": {
+        "operationId": "getContestOfferingAtSlot",
+        "summary": "Get the league's contest already on a template's offering on one Season slot",
+        "tags": [
+          "Contest Management"
+        ],
+        "description": "The league's contest on the offering an event page's offer names (#2693): of the template's offering starting on the Season slot, else the one covering it, the league's current contest of its contest type covering exactly its slots (the rule the event-ready email skips a league by). A whole-playoff contest is not the Super Bowl's. Null when it has none, or the template has no offering on the slot now. Start shows View for that contest, else Set up. Commissioner only. Seven reads.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "templateId",
+            "required": true,
+            "description": "The template (ContestConfigTemplateDto.id), as an event page offer names it."
+          },
+          {
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "in": "query",
+            "name": "seasonSlotId",
+            "required": true,
+            "description": "The Season slot the offer is on: the offer's nextSlot.seasonSlotId."
+          },
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The league's contest already on a template's offering on one Season slot (#2693).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContestOfferingAtSlotResponse"
                 }
               }
             }
