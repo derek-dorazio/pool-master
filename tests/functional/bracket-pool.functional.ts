@@ -12,6 +12,7 @@ import {
   getBracketLeaderboard,
   getContest,
   getContestLeaderboard,
+  getEvent,
   getEventBracket,
   getGamePicks,
   listEventParticipants,
@@ -20,6 +21,7 @@ import {
   proposeEventRoundMatchups,
   recordEventMatchResult,
   releaseEvent,
+  resettleEventSlot,
   saveGamePicks,
   setEventRoundMatchups,
   submitGamePicks,
@@ -224,7 +226,7 @@ async function leagueOfThree(label: string) {
 }
 
 describe('SDK Functional: a bracket pool (#721)', () => {
-  it('fills in a 16-team bracket with its tiebreaker before tip-off and before any game has a start time, scores it round by round as max possible points shrink, and settles it with the tiebreaker deciding a tie on points', async () => {
+  it('fills in a 16-team bracket with its tiebreaker before tip-off and before any game has a start time, scores it round by round as max possible points shrink, and settles it with the tiebreaker deciding a tie on points, and re-settles it on a corrected final total that levels the tiebreaker', async () => {
     // --- A released 16-team, four-round knockout -----------------------------------------------
     // Round 1 pairs 1-16, 8-9, 5-12, 4-13, 6-11, 3-14, 7-10 and 2-15; each pair of games feeds one
     // game of the next round, down to the final, round 4's game 1. Each round numbers its games from 1 (#2161).
@@ -279,6 +281,22 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     const entryOf = async (client: Client) => expectDefined((await enterContest({ client, path: { contestId } })).data).entry.id;
     const entries = { alice: await entryOf(alice.client), bob: await entryOf(bob.client), cara: await entryOf(cara.client) };
     const contestSeasonSlotId = entrySlotIdOf(expectDefined(contest.data).contest, eventId);
+    // The league also runs a later bracket, still open when this one settles, so its championship
+    // year stays open for the Re-settle at the end: a year closes once its last contest is final.
+    const laterKnockout = await releasedKnockout({
+      label: 'Sixteen Later', seeds: [1, 2, 3, 4], rounds: 2, tierSize: 2,
+      matches: [
+        { matchNumber: 1, roundNumber: 1, home: 1, away: 4, advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME } },
+        { matchNumber: 2, roundNumber: 1, home: 2, away: 3, advancesTo: { roundNumber: 2, matchNumber: 1, side: MatchSide.AWAY } },
+        later(2, 1, true),
+      ],
+    });
+    const laterContest = await createContest({
+      client: alice.client, path: { id: league.id },
+      body: contestBody({ name: `Later Bracket ${RUN}`, sportEventIds: [laterKnockout.eventId], templateId: await contestTemplateFor([laterKnockout.eventId], ContestType.BRACKET) }),
+    });
+    const laterContestId = expectDefined(laterContest.data, JSON.stringify(laterContest.error)).contest.id;
+    expect((await openContest({ client: alice.client, path: { id: league.id, contestId: laterContestId } })).data?.contest.status).toBe(ContestStatus.OPEN);
     const path = (entryId: string) => ({ contestId, entryId, contestSeasonSlotId });
     const pick = (place: MatchPlace, seed: number) => ({ sportEventRoundMatchId: gameId(place), sportEventParticipantId: row(seed), confidence: null });
     // The bracket's 15 games in bracket order: round 1's eight, round 2's four, the semi-finals and the final.
@@ -301,6 +319,12 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     // Each team carries its seed, which the bracket shows beside its name.
     expect(pickSideOf(expectDefined(fresh.games.find((game) => isAtPlace(game, at(1, 1)))), HOME_SIDE).predictedTeam?.seedNumber).toBe(1);
     expect(predictedSeeds(fresh, at(2, 1))).toEqual([null, null]);
+
+    // A guess outside the contest's tiebreaker range is refused, and nothing is saved.
+    expectFunctionalError(
+      await saveGamePicks({ client: alice.client, path: path(entries.alice), body: { picks: picksOf(CHALK), tiebreakerValue: expectDefined(fresh.tiebreaker).max + 1 } }),
+      { status: 422, code: 'CONTEST_TIEBREAKER_OUT_OF_RANGE' },
+    );
 
     // --- Alice fills in the whole bracket in one request, with her tiebreaker ------------------
     const aliceSaved = expectMatchesSchema(GamePicksResponseSchema, (await saveGamePicks({
@@ -458,6 +482,24 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       [entries.bob, '2', 31],
       [entries.cara, '3', 15],
     ]);
+
+    // --- Re-settled (18.B) -------------------------------------------------------------------------
+    // A root admin re-settles the event's slots: the corrected total applies, so Alice and Bob,
+    // level on points and both 10 away from 130, now share first.
+    const { slots } = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event;
+    for (const slot of slots) {
+      const resettled = await resettleEventSlot({ client: a, path: { eventId, seasonSlotId: slot.id } });
+      expect([resettled.error, resettled.response?.status]).toEqual([undefined, 200]);
+    }
+    const places = async () => (await getFunctionalPrisma().contestEntryStanding.findMany({ where: { contestId }, orderBy: [{ position: 'asc' }, { contestEntryId: 'asc' }] }))
+      .map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition]);
+    const tied = [...[entries.alice, entries.bob].sort().map((entryId) => [entryId, 31, 'T1']), [entries.cara, 15, '3']];
+    // The Re-settle runs as the server's background jobs: wait for them.
+    for (let attempt = 0; attempt < 100 && JSON.stringify(await places()) !== JSON.stringify(tied); attempt += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 100));
+    }
+    expect(await places()).toEqual(tied);
+    expect(expectDefined((await getContest({ client: bob.client, path: { contestId } })).data).contest.status).toBe(ContestStatus.COMPLETED);
   });
 
   it('pairs a reseeded round from each entry\'s own picks, as the NFL\'s Divisional round is, and settles the contest on the real reseeded results', async () => {

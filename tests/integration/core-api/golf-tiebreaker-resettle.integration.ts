@@ -1,0 +1,240 @@
+/**
+ * A golf (roster) contest's tiebreaker and its Re-settle, against Postgres through the app's own
+ * routes and jobs (#2682): members guess the winning score to par on their entries, the event's
+ * slot completes and settles the contest, and entries level on points are placed by how close
+ * their guess came (`tiebreakerDistance`), sharing a place at equal distance. A guess outside the
+ * contest's range, or on a contest with no tiebreaker, is refused. A result corrected after
+ * settlement is applied by a root admin's Re-settle: places move and the squads' finishes are
+ * written again. Only fixture rows (league, field, tiers, contest, picks) are inserted; the
+ * guesses, the slot moves and the Re-settle go through the routes.
+ */
+import { expect } from '@jest/globals';
+import { ContestEntryStatus, ContestStatus, ContestType, CupStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, TiebreakerKind } from '@poolmaster/shared/domain';
+import { PrismaCupRepository } from '../../../packages/core-api/src/adapters';
+import { STANDARD_PROFILE } from '../../support/points-profiles';
+import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
+import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
+import { expectDefined } from '../../support/expect-defined';
+import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { newScoringConfigurationId, scoringConfigurationIdWithTiebreaker } from '../../support/scoring-configuration';
+import {
+  authHeaders,
+  cleanupTestData,
+  createTestUser,
+  drainBackgroundJobs,
+  ensureSeasonCupDefinition,
+  getApp,
+  getPrisma,
+  integrationSlotStatuses,
+  setupIntegrationTests,
+  teardownIntegrationTests,
+} from '../helpers';
+import { seedEventWithField, seedLeagueWithTeams, seedTiers } from '../list-route-seeds';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+beforeEach(() => cleanupTestData());
+
+/** Golf's tiebreaker as the guidelines set it: the winning score to par, guessed from -40 to +10. */
+const GOLF_TIEBREAKER = { kind: TiebreakerKind.WINNING_SCORE_TO_PAR, min: -40, max: 10 };
+
+/** A copy of the fixture template whose contests count in cups (`countsInCups`), the shared one left as it is; the cleanup removes it. */
+async function cupCountingTemplateId(fixtureTemplateId: string): Promise<string> {
+  const prisma = getPrisma();
+  const template = await prisma.contestConfigTemplate.findUniqueOrThrow({ where: { id: fixtureTemplateId } });
+  const copy = await prisma.contestConfigTemplate.create({
+    data: {
+      sportLeagueId: template.sportLeagueId, contestType: template.contestType, templateKey: COVERING_TEMPLATE_KEY, name: 'Cup counting golf',
+      description: 'A test golf setup that counts in cups.', sortOrder: template.sortOrder + 100, active: true, coverageMode: template.coverageMode, countsInCups: true,
+      scoringConfigurationId: await newScoringConfigurationId(prisma),
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+    },
+    select: { id: true },
+  });
+  return copy.id;
+}
+
+/**
+ * An OPEN two-tier golf contest a week out, one golfer a tier with both counting, and three teams'
+ * submitted entries. Golfers 0 and 2 are in tier 1, golfers 1 and 3 in tier 2; the first and third
+ * entries hold golfers 0 and 3, the second golfers 2 and 1. With `tiebreaker` false the contest
+ * takes no guess.
+ */
+async function golfContest({ tiebreaker = true, countsInCups = false }: { tiebreaker?: boolean; countsInCups?: boolean } = {}) {
+  const prisma = getPrisma();
+  const seeded = await seedLeagueWithTeams(3);
+  const { event, field } = await seedEventWithField(4, { startsInDays: 7 });
+  await seedTiers(event.id, field, 2);
+  const contest = await prisma.contest.create({
+    data: { leagueId: seeded.league.id, ...(await contestOnEvents(prisma, [event.id])), name: `Golf ${seeded.suffix}`, status: ContestStatus.OPEN, contestType: ContestType.TIERED },
+  });
+  await prisma.contestConfiguration.create({
+    data: {
+      contestId: contest.id,
+      templateId: countsInCups ? await cupCountingTemplateId(await contestTemplateId(prisma, contest.id)) : await contestTemplateId(prisma, contest.id),
+      scoringConfigurationId: tiebreaker ? await scoringConfigurationIdWithTiebreaker(prisma, GOLF_TIEBREAKER) : await newScoringConfigurationId(prisma),
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 }),
+    },
+  });
+  const golfer = (index: number) => expectDefined(field[index]).id;
+  const lineups = [[golfer(0), golfer(3)], [golfer(2), golfer(1)], [golfer(0), golfer(3)]];
+  const entries: { entry: { id: string }; squad: { id: string; name: string }; headers: Record<string, string> }[] = [];
+  for (const [index, squad] of seeded.squads.entries()) {
+    // poolmaster-allow-query-in-loop: three fixture entries
+    const entry = await prisma.contestEntry.create({
+      data: {
+        contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name,
+        slots: await entrySlotsCreate(prisma, contest.id, { status: ContestEntryStatus.SUBMITTED, submittedAt: new Date() }),
+      },
+    });
+    // poolmaster-allow-query-in-loop: three fixture entries
+    await prisma.contestEntryPick.createMany({ data: expectDefined(lineups[index]).map((sportEventParticipantId) => ({ entryId: entry.id, sportEventParticipantId })) });
+    // poolmaster-allow-query-in-loop: three fixture entries
+    const member = await prisma.user.findUniqueOrThrow({ where: { id: squad.createdBy }, select: { id: true, email: true } });
+    entries.push({ entry, squad, headers: authHeaders(member.id, member.email) });
+  }
+  // The league's year stays open while another of its contests, a later event's, still runs: a
+  // year closed by its last contest going final takes no Re-settle (18.B).
+  const later = await seedEventWithField(2, { startsInDays: 14, championshipYear: contest.championshipYear });
+  await prisma.contest.create({
+    data: { leagueId: seeded.league.id, ...(await contestOnEvents(prisma, [later.event.id])), name: `Later ${seeded.suffix}`, status: ContestStatus.OPEN, contestType: ContestType.TIERED },
+  });
+  const seasonSlotId = (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } })).sportLeagueSeasonCompetitionSlotId;
+  const rootAdmin = await createTestUser({ displayName: 'Golf Root Admin', isRootAdmin: true });
+
+  /** The member's guess, through the entry route. */
+  const guess = (index: number, tiebreakerValue: number) => {
+    const { entry, headers } = expectDefined(entries[index]);
+    return getApp().inject({ method: 'PATCH', url: `/api/v1/contests/${contest.id}/entries/${entry.id}`, headers, payload: { tiebreakerValue } });
+  };
+  /** The field's final scores to par, by golfer index, as the feed leaves its standings. */
+  const scoreField = async (scoresToPar: readonly number[]) => {
+    await prisma.sportEventParticipantStanding.deleteMany({ where: { sportEventParticipantId: { in: field.map((row) => row.id) } } });
+    const ranked = [...scoresToPar].sort((left, right) => left - right);
+    await prisma.sportEventParticipantStanding.createMany({
+      data: scoresToPar.map((scoreToPar, index) => ({
+        sportEventParticipantId: golfer(index), status: 'COMPLETE', asOf: new Date(), scoreToPar, total: 288 + scoreToPar, position: ranked.indexOf(scoreToPar) + 1,
+      })),
+    });
+  };
+  /** The root admin moves the event's slot, as the slot actions do, and its jobs run. */
+  const moveSlot = async (toStatus: SeasonSlotStatus) => {
+    await integrationSlotStatuses().setSlotStatus({ sportEventId: event.id, seasonSlotId, toStatus, actorUserId: rootAdmin.user.id });
+    await drainBackgroundJobs();
+  };
+  /** Each entry's settled place, in entry order: [position, displayPosition]. */
+  const places = async () => {
+    const standings = await prisma.contestEntryStanding.findMany({ where: { contestId: contest.id }, select: { contestEntryId: true, totalScore: true, position: true, displayPosition: true } });
+    return entries.map(({ entry }) => {
+      const standing = expectDefined(standings.find((row) => row.contestEntryId === entry.id));
+      return [Number(standing.totalScore), standing.position, standing.displayPosition];
+    });
+  };
+  /** The root admin's Re-settle of the event's slot, and the jobs it queues run. */
+  const resettle = async () => {
+    const answer = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/resettle`, headers: rootAdmin.headers, payload: {} });
+    expect([answer.statusCode, answer.statusCode === 200 ? '' : answer.body]).toEqual([200, '']);
+    await drainBackgroundJobs();
+  };
+  return { contest, event, seasonSlotId, entries, rootAdmin, guess, scoreField, moveSlot, places, resettle };
+}
+
+describe('a golf contest\'s tiebreaker through the API (#2682)', () => {
+  it('places entries level on points by how close each guessed the winning score to par, and shares the place at equal distance', async () => {
+    const golf = await golfContest();
+    // The winner finishes -10. Guesses: -10 (exact), -6 and -14 (each 4 away).
+    for (const [index, value] of [-10, -6, -14].entries()) {
+      // poolmaster-allow-query-in-loop: one guess a member, as each sends it
+      const saved = await golf.guess(index, value);
+      expect([saved.statusCode, saved.statusCode === 200 ? '' : saved.body]).toEqual([200, '']);
+    }
+    await golf.moveSlot(SeasonSlotStatus.IN_PROGRESS);
+    // Every entry totals -8: golfers 0 and 3 (-10, +2), golfers 2 and 1 (-4, -4).
+    await golf.scoreField([-10, -4, -4, 2]);
+
+    await golf.moveSlot(SeasonSlotStatus.COMPLETED);
+
+    const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: golf.contest.id }, select: { status: true } });
+    expect(contest.status).toBe(ContestStatus.COMPLETED);
+    expect(await golf.places()).toEqual([[-8, 1, '1'], [-8, 2, 'T2'], [-8, 2, 'T2']]);
+  });
+
+  it('refuses a guess outside the contest\'s range with 422 CONTEST_TIEBREAKER_OUT_OF_RANGE, keeping none', async () => {
+    const golf = await golfContest();
+
+    const refused = await golf.guess(0, GOLF_TIEBREAKER.min - 1);
+
+    expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([422, 'CONTEST_TIEBREAKER_OUT_OF_RANGE']);
+    const rows = await getPrisma().contestEntrySlot.findMany({ where: { contestEntryId: expectDefined(golf.entries[0]).entry.id }, select: { tiebreakerValue: true } });
+    expect(rows).toEqual([{ tiebreakerValue: null }]);
+  });
+
+  it('refuses a guess on a contest with no tiebreaker with 400 CONTEST_TIEBREAKER_NOT_TAKEN', async () => {
+    const golf = await golfContest({ tiebreaker: false });
+
+    const refused = await golf.guess(0, -10);
+
+    expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([400, 'CONTEST_TIEBREAKER_NOT_TAKEN']);
+  });
+});
+
+describe('a root admin re-settles a golf contest whose result changed (#2682, 18.B)', () => {
+  it('places the entries again on the corrected scores and writes the squads\' finishes again', async () => {
+    const golf = await golfContest();
+    await golf.moveSlot(SeasonSlotStatus.IN_PROGRESS);
+    // Golfers 0 and 3 total -9; golfers 2 and 1 total -6. The first and third entries share first.
+    await golf.scoreField([-10, -4, -2, 1]);
+    await golf.moveSlot(SeasonSlotStatus.COMPLETED);
+    expect(await golf.places()).toEqual([[-9, 1, 'T1'], [-6, 3, '3'], [-9, 1, 'T1']]);
+    const finishes = () => getPrisma().contestSquadFinish.findMany({ where: { contestId: golf.contest.id }, select: { squadId: true, place: true, tiedCount: true } });
+    const squadOf = (index: number) => expectDefined(golf.entries[index]).squad.id;
+    expect(await finishes()).toEqual(expect.arrayContaining([
+      { squadId: squadOf(0), place: 1, tiedCount: 2 }, { squadId: squadOf(2), place: 1, tiedCount: 2 }, { squadId: squadOf(1), place: 3, tiedCount: 1 },
+    ]));
+
+    // The feed corrects golfer 3 to +9 after settlement: golfers 0 and 3 now total -1.
+    await golf.scoreField([-10, -4, -2, 9]);
+    await golf.resettle();
+
+    expect(await golf.places()).toEqual([[-1, 2, 'T2'], [-6, 1, '1'], [-1, 2, 'T2']]);
+    expect(await finishes()).toHaveLength(3);
+    expect(await finishes()).toEqual(expect.arrayContaining([
+      { squadId: squadOf(1), place: 1, tiedCount: 1 }, { squadId: squadOf(0), place: 2, tiedCount: 2 }, { squadId: squadOf(2), place: 2, tiedCount: 2 },
+    ]));
+    const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: golf.contest.id }, select: { status: true, resettledAt: true } });
+    expect(contest.status).toBe(ContestStatus.COMPLETED);
+    expect(contest.resettledAt).toBeInstanceOf(Date);
+  });
+
+  it('leaves a crowned cup that counts the contest as crowned, and raises one CUP_CHANGED_AFTER_CROWNING warning for the cup and slot', async () => {
+    const golf = await golfContest({ countsInCups: true });
+    await golf.moveSlot(SeasonSlotStatus.IN_PROGRESS);
+    await golf.scoreField([-10, -4, -2, 1]);
+    await golf.moveSlot(SeasonSlotStatus.COMPLETED);
+    // The league's Season Cup counted the contest and was crowned on its first settlement.
+    const prisma = getPrisma();
+    const { sportLeagueId } = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: golf.contest.sportLeagueSeasonId }, select: { sportLeagueId: true } });
+    const cups = new PrismaCupRepository(prisma);
+    const cup = await cups.ensure({ leagueId: golf.contest.leagueId, championshipYear: golf.contest.championshipYear, sportLeagueId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma) });
+    const winner = expectDefined(golf.entries[0]).squad.id;
+    await cups.crown(cup.id, {
+      crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id,
+      standings: [{ cupId: cup.id, squadId: winner, position: 1, displayPosition: '1', points: 10, wins: 1, podiums: 1, contestsCounted: 1, trophy: null }],
+    }, []);
+    const crownedStandings = () => prisma.cupStanding.findMany({ where: { cupId: cup.id }, select: { squadId: true, position: true, points: true } });
+    const before = await crownedStandings();
+
+    await golf.scoreField([-10, -4, -2, 9]);
+    await golf.resettle();
+
+    expect(await crownedStandings()).toEqual(before);
+    await expect(prisma.cup.findUniqueOrThrow({ where: { id: cup.id }, select: { status: true } })).resolves.toEqual({ status: CupStatus.CROWNED });
+    await expect(prisma.providerSyncFinding.findMany({
+      where: { kind: ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING, cupId: cup.id },
+      select: { seasonSlotId: true, status: true },
+    })).resolves.toEqual([{ seasonSlotId: golf.seasonSlotId, status: ProviderSyncFindingStatus.OPEN }]);
+  });
+});
