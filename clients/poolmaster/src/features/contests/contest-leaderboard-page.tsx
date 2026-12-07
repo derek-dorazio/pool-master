@@ -48,7 +48,6 @@ import { useOpenEntryRows } from './use-open-entry-rows';
 import { useLandOnEntry, useLinkedEntry } from './use-linked-entry';
 import { useLeaderboardFallback } from './use-leaderboard-fallback';
 import { ContestEventSwitcher } from './contest-event-switcher';
-import { hasContestEventStarted } from './contest-events';
 import { upperFirst } from '@/lib/upper-first';
 import { useEventRoundNames } from './use-bracket-round-label';
 import { useLeaderboardEventGames } from './use-event-games';
@@ -426,10 +425,10 @@ export function ContestLeaderboardPage() {
   const contestEvents = isMultiEvent
     ? new Map(contest.sportEvents.map((sportEvent) => [sportEvent.sportEventId, sportEvent]))
     : null;
-  // An event's picks are on the board once it has started (or the contest is final).
-  const revealedEvents = contest.sportEvents.filter((sportEvent) => (
-    contest.status === ContestStatus.COMPLETED || hasContestEventStarted(sportEvent)
-  ));
+  // An event's picks are on the board once the API reveals a slot it plays (#2633): from its
+  // close on a live contest, at once after a random draw deals, and on a final contest.
+  const revealedEventIds = new Set(contest.coveredSlots.filter((slot) => slot.isRevealed).map((slot) => slot.sportEventId));
+  const revealedEvents = contest.sportEvents.filter((sportEvent) => revealedEventIds.has(sportEvent.sportEventId));
 
   // #1740 — the counting rule shows once, in the header, rather than on every entry's bar. M is
   // what a full entry holds under the contest's rules, so a short entry cannot shrink it; where

@@ -122,10 +122,10 @@ describe('anyOf branch order in the published contract', () => {
     expect(findStrippingPairs(openapi)).toEqual([]);
   });
 
-  it('scans the contest configuration union, which carries a Survivor branch that requires only contestType', () => {
+  it('scans the contest configuration union, which carries a Survivor branch that requires only contestType and the entries-per-team limit every branch requires', () => {
     const survivor = branchesOf(contestConfiguration).find((branch) => contestTypeOf(branch) === 'SURVIVOR');
 
-    expect(survivor?.required).toEqual(['contestType']);
+    expect(survivor?.required).toEqual(['contestType', 'maxEntriesPerSquad']);
     expect(survivor?.additionalProperties).toBe(false);
   });
 
@@ -151,7 +151,7 @@ describe('Fastify validation of the contest configuration union', () => {
     return response;
   }
 
-  const squaresPayload = { contestType: 'SQUARES', maxSquaresPerEntry: 10 };
+  const squaresPayload = { contestType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 };
 
   it('keeps maxSquaresPerEntry on a squares configuration with the published branch order', async () => {
     const response = await echo(contestConfiguration, squaresPayload);

@@ -15,7 +15,7 @@ import type {
   StandingsEmailPosition,
   StandingsEmailPositionRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, type ContestEntry, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, squadHasEntryRoom, type ContestEntry, type ContestEntrySlotStatus } from '@poolmaster/shared/domain';
 import { lockContestRow } from './contest-row-lock';
 
 /** Every entry read carries its row for each covered slot it has one for (#2016). */
@@ -158,12 +158,24 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
         && await tx.contestEntry.count({ where: { contestId: entry.contestId } }) >= entriesPerContest) {
         return { status: 'contestFull', entriesPerContest };
       }
+      // The team's own entries, read under the lock: its limit, and its next number past the
+      // highest it holds (leaving deletes an entry and keeps the later ones, so a count would
+      // reuse a number still taken).
+      const own = await tx.contestEntry.aggregate({
+        where: { contestId: entry.contestId, squadId: entry.squadId },
+        _count: { _all: true },
+        _max: { entryNumber: true },
+      });
+      if (limits.entriesPerSquad !== null && !squadHasEntryRoom(own._count._all, limits.entriesPerSquad)) {
+        return { status: 'squadLimitReached', entriesPerSquad: limits.entriesPerSquad };
+      }
+      const entryNumber = (own._max.entryNumber ?? 0) + 1;
       const row = await tx.contestEntry.create({
         data: {
           contestId: entry.contestId,
           squadId: entry.squadId,
-          entryNumber: entry.entryNumber,
-          name: entry.name,
+          entryNumber,
+          name: entry.nameOf(entryNumber),
           // A roster contest's tiebreaker goes on its one row (#2016).
           slots: {
             create: entry.contestSeasonSlotIds.map((contestSeasonSlotId) => ({

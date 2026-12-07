@@ -419,26 +419,6 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
     handler: handlers.updateEntry,
   });
 
-  fastify.put('/:contestId', {
-    schema: {
-      tags: ['Contests'],
-      summary: 'Update a contest',
-      description:
-        'Updates mutable contest fields for the target contest and returns the refreshed contest payload. Commissioners of the contest\'s league only (root admins bypass): 403 LEAGUE_PERMISSION_DENIED for a member who is not a commissioner, LEAGUE_MEMBERSHIP_REQUIRED for a non-member.',
-      operationId: 'updateContest',
-      body: schemaRef('UpdateContestRequest'),
-      response: {
-        200: schemaRef('ContestResponse'),
-        400: schemaRef('ErrorEnvelope'),
-        401: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-        404: schemaRef('ErrorEnvelope'),
-      },
-    },
-    preHandler: requireContestCommissioner,
-    handler: handlers.updateContest,
-  });
-
   fastify.delete('/:contestId', {
     schema: {
       tags: ['Contests'],

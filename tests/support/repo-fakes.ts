@@ -549,7 +549,6 @@ export function fakeContestConfigurationRepo(
   return {
     findByContest: one(),
     findByContests: many(),
-    create: echoCreate('contest-configuration'),
     update: echoUpdate(),
     ...overrides,
   };

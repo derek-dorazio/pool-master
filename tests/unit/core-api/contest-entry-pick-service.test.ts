@@ -27,7 +27,6 @@ interface EntryRow {
 function fakeTx(options: {
   entry?: EntryRow | null;
   picks?: Array<{ id: string; sportEventParticipantId: string; lineupSlot: number | null; sportEventParticipant: { participantId: string } }>;
-  contestPickCount?: number;
   contest?: { contestFormat: string } | null;
   contestEntries?: Array<{ id: string }>;
   drawCreate?: () => Promise<{ drawnAt: Date }>;
@@ -41,7 +40,6 @@ function fakeTx(options: {
     contestEntryPick: {
       findMany: jest.fn(() => Promise.resolve(options.picks ?? [])),
       delete: jest.fn(() => Promise.resolve({})),
-      count: jest.fn(() => Promise.resolve(options.contestPickCount ?? 0)),
       create: jest.fn(() => Promise.resolve({ id: 'pick-new' })),
       createMany: jest.fn(() => Promise.resolve({ count: 0 })),
     },
@@ -65,8 +63,8 @@ const draftEntry: EntryRow = { contestId: 'contest-1', contest: { contestFormat:
 const heldPick = { id: 'pick-old', sportEventParticipantId: 'sep-old', lineupSlot: 1, sportEventParticipant: { participantId: 'p-old' } };
 
 describe('ContestEntryPickService.changeEntryPick', () => {
-  it('swaps a pick: deletes the old one, adds the new one in the old one\'s lineup slot with the next contest pick sequence, submits the entry at the given time and logs the change', async () => {
-    const tx = fakeTx({ entry: draftEntry, picks: [heldPick], contestPickCount: 7 });
+  it('swaps a pick: deletes the old one, adds the new one in the old one\'s lineup slot with no pick sequence (a member\'s picks are ordered by when they were made), submits the entry at the given time and logs the change', async () => {
+    const tx = fakeTx({ entry: draftEntry, picks: [heldPick] });
     const { service, logger } = serviceOver(tx);
     const settle = jest.fn(() => ContestEntryStatus.SUBMITTED);
 
@@ -83,7 +81,7 @@ describe('ContestEntryPickService.changeEntryPick', () => {
     expect(tx.$queryRaw).toHaveBeenCalledTimes(1);
     expect(tx.contestEntryPick.delete).toHaveBeenCalledWith({ where: { id: 'pick-old' } });
     expect(tx.contestEntryPick.create).toHaveBeenCalledWith({
-      data: { entryId: 'entry-1', sportEventParticipantId: 'sep-new', lineupSlot: 1, pickSequence: 8, isAutoPicked: false },
+      data: { entryId: 'entry-1', sportEventParticipantId: 'sep-new', lineupSlot: 1, isAutoPicked: false },
       select: { id: true },
     });
     expect(settle).toHaveBeenCalledWith({

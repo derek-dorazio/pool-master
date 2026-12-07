@@ -50,12 +50,6 @@ export const CreateContestRequestSchema = z.object({
 ).describe('Request payload for creating a contest.');
 export type CreateContestRequest = z.infer<typeof CreateContestRequestSchema>;
 
-export const UpdateContestRequestSchema = z.object({
-  name: z.string().min(1).max(100).optional(),
-  endsAt: z.iso.datetime().optional(),
-}).describe('Patch payload for updating editable contest metadata.');
-export type UpdateContestRequest = z.infer<typeof UpdateContestRequestSchema>;
-
 export const UpdateContestEntryRequestSchema = z.object({
   name: z.string().trim().min(1).max(100).optional().describe('Unique entry name shown anywhere the team entry is listed.'),
   tiebreakerValue: z.number().int().nullable().optional().describe('Optional tiebreaker prediction saved on the contest entry. Refused with 400 CONTEST_FORMAT_MISMATCH on a prediction contest, whose tiebreaker is saved with its game picks (#721).'),
@@ -135,6 +129,7 @@ export const ContestDtoSchema = z.object({
   entryCount: z.number().optional().describe('Number of entries that have submitted at least one event. Present on the list and single-contest reads; omitted on the contest writes.'),
   enteredSquadCount: z.number().int().min(0).optional().describe('Number of squads with at least one entry that submitted an event (#1197). Single-contest read only.'),
   allEntryCount: z.number().int().min(0).optional().describe('Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.'),
+  canEnter: z.boolean().optional().describe('Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest\'s most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.'),
   isPickingOver: z.boolean().optional().describe('Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot\'s picks have closed. False in Set up. Single-contest read only.'),
   myEntryIds: z.array(z.string()).optional().describe('The requester\'s own squad\'s entries in the contest, drafts included, in entry-number order (#1197). Empty without an active squad in the league. Single-contest read only.'),
   progress: ContestProgressDtoSchema.nullable().optional().describe('How far a live (ACTIVE) contest has got (#1782); null on any other status, on a one-event roster contest, and on a one-event prediction contest with fewer than two games. List read only.'),
@@ -374,7 +369,6 @@ export type ContestEntryDeletionResponse = z.infer<typeof ContestEntryDeletionRe
 // Each name becomes `components.schemas.<name>` and an importable generated type.
 // The frontend imports these; it must not re-derive a shape from a response map.
 registerSchema('CreateContestRequest', CreateContestRequestSchema);
-registerSchema('UpdateContestRequest', UpdateContestRequestSchema);
 registerSchema('UpdateContestEntryRequest', UpdateContestEntryRequestSchema);
 registerSchema('ContestSportEventDto', ContestSportEventDtoSchema);
 registerSchema('SetContestCoverageRequest', SetContestCoverageRequestSchema);

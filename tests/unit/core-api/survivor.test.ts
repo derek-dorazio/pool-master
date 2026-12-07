@@ -526,23 +526,26 @@ describe('PredictionService — a survivor week', () => {
     await expectRefused(context.predictions.submitGamePicks(context.input('Alice')), 'PREDICTION_ONE_PICK_REQUIRED', 409);
   });
 
-  it('refuses every pick and submit of an entry that is out, and tells it the week it went out', async () => {
+  it('refuses every pick and submit of an entry that is out, tells it the week it went out, and says its week cannot change', async () => {
     const context = beforeWeek3();
     const { g6 } = context.gamesByNumber;
     const view = await context.predictions.getGamePicks(context.input('Bob'));
     expect(view.survivor?.eliminatedInSlotId).toBe(context.slotOf(context.week2.id));
     expect(view.canSubmit).toBe(false);
+    expect(view.canEdit).toBe(false);
 
     await expectRefused(context.predictions.saveGamePicks({ ...context.input('Bob'), picks: [context.pickOf(g6, 'Jets')] }), 'PREDICTION_ENTRY_ELIMINATED', 409);
     await expectRefused(context.predictions.submitGamePicks(context.input('Bob')), 'PREDICTION_ENTRY_ELIMINATED', 409);
   });
 
-  it('refuses to replace a pick whose game has kicked off with a pick on a later game', async () => {
+  it('refuses to replace a pick whose game has kicked off with a pick on a later game, and says the week cannot change', async () => {
     const context = beforeWeek3();
     const { g5, g6 } = context.gamesByNumber;
     await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Raiders')] });
     await context.predictions.submitGamePicks(context.input('Alice'));
+    expect((await context.predictions.getGamePicks(context.input('Alice'))).canEdit).toBe(true);
     context.setNow(later(WEEK_3, 1));
+    expect((await context.predictions.getGamePicks(context.input('Alice'))).canEdit).toBe(false);
 
     await expectRefused(context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g6, 'Jets')] }), 'PREDICTION_GAME_STARTED', 409);
     expect(context.storedPicks('entry-alice')).toContain(g5.id);

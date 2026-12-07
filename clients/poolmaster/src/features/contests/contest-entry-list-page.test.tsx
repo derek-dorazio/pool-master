@@ -196,6 +196,8 @@ function primeMocks(opts?: {
   planEntriesPerContest?: number;
   contestType?: 'TIERED' | 'BUDGET_PICK' | 'RANDOM_DRAW' | 'PICK_EM' | 'BRACKET' | 'SQUARES' | 'SURVIVOR';
   allEntryCount?: number;
+  /** Whether the API says the viewer can start an entry; while the contest has room unless given. */
+  canEnter?: boolean;
   /** The event's field rows' tier ids and prices, by field row id; none unless given. */
   field?: Record<string, { tierId?: string; price?: number }>;
   /** The event's tiers, by id; none unless given. */
@@ -224,6 +226,7 @@ function primeMocks(opts?: {
         // Every team's entries, drafts included, as the cap counts them.
         allEntryCount: opts?.allEntryCount ?? entries.length,
         entriesPerContest: opts?.entriesPerContest ?? null,
+        canEnter: opts?.canEnter ?? (contestStatus === 'OPEN' && (opts?.entriesPerContest === undefined || (opts.allEntryCount ?? entries.length) < opts.entriesPerContest)),
         sportEvents: [{
           sportEventId: 'event-1',
           // The slot whose tier set the contest picks from on the event (#2044).
@@ -777,6 +780,8 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       eventStartDate: new Date(Date.now() - 60 * 60_000).toISOString(),
       eventEndDate: new Date(Date.now() + 3 * 24 * 60 * 60_000).toISOString(),
       entries: [MINE],
+      // The API says no one can enter once its entries have closed.
+      canEnter: false,
     });
 
     renderContestBoard();
@@ -809,6 +814,17 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   // #947 — the league's plan caps how many entries a contest takes, every squad's drafts included.
   describe('a contest at its entry limit', () => {
+    it('offers no new entry to a team at its own entry limit, though the contest has room, as the API says it cannot enter', async () => {
+      primeMocks({ entries: [MINE], allEntryCount: 1, entriesPerContest: 50, canEnter: false });
+
+      renderContestBoard();
+
+      await screen.findByTestId('contest-entry-picks-entry-1');
+      expect(screen.getByTestId('contest-board-total-count')).toHaveTextContent(/^1 of 50 entered$/);
+      expect(screen.queryByTestId('contest-board-create-entry')).not.toBeInTheDocument();
+      expect(screen.queryByTestId('contest-board-full')).not.toBeInTheDocument();
+    });
+
     it('counts every entry, drafts the list leaves out included, against the limit, and offers a new entry while there is room', async () => {
       primeMocks({ entries: [THEIRS], allEntryCount: 1, entriesPerContest: 2 });
 

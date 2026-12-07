@@ -58,14 +58,22 @@ afterEach(() => {
 describe('An entry\'s pick screen once nothing is left to pick', () => {
   it('sends a lineup entry\'s pick screen to the entry opened on the contest page once the event is under way', async () => {
     renderPickScreen(bracketContestFixture({
-      status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER', sportEvents: [startedEvent('event-1')],
+      status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER', sportEvents: [startedEvent('event-1')], isPickingOver: true,
     }));
 
     expect(await screen.findByTestId('location')).toHaveTextContent('/league/BIGDAWGS/contests/contest-1?entry=entry-7');
   });
 
   it('sends a bracket entry\'s pick screen to its bracket on the contest page once the bracket is locked', async () => {
-    renderPickScreen(bracketContestFixture({ status: 'ACTIVE', sportEvents: [startedEvent('event-1')] }));
+    renderPickScreen(bracketContestFixture({ status: 'ACTIVE', sportEvents: [startedEvent('event-1')], isPickingOver: true }));
+
+    expect(await screen.findByTestId('location')).toHaveTextContent('/league/BIGDAWGS/contests/contest-1?entry=entry-7');
+  });
+
+  it('sends a drawn random-draw entry\'s pick screen to the entry on the contest page before its event starts, as the API says its picks are dealt', async () => {
+    renderPickScreen(bracketContestFixture({
+      status: 'OPEN', contestType: 'RANDOM_DRAW', contestFormat: 'ROSTER', drawnAt: '2026-04-01T12:00:00.000Z', isPickingOver: true,
+    }));
 
     expect(await screen.findByTestId('location')).toHaveTextContent('/league/BIGDAWGS/contests/contest-1?entry=entry-7');
   });
@@ -77,13 +85,13 @@ describe('An entry\'s pick screen once nothing is left to pick', () => {
   });
 
   it('sends a final pick\'em entry\'s pick screen to the contest page', async () => {
-    renderPickScreen(pickEmContestFixture({ status: 'COMPLETED', sportEvents: [startedEvent('week-1'), startedEvent('week-2')] }));
+    renderPickScreen(pickEmContestFixture({ status: 'COMPLETED', sportEvents: [startedEvent('week-1'), startedEvent('week-2')], isPickingOver: true }));
 
     expect(await screen.findByTestId('location')).toHaveTextContent('/league/BIGDAWGS/contests/contest-1?entry=entry-7');
   });
 
   it('sends a final survivor entry\'s pick screen to the contest page', async () => {
-    renderPickScreen(pickEmContestFixture({ status: 'COMPLETED', contestType: 'SURVIVOR', sportEvents: [startedEvent('week-1')] }));
+    renderPickScreen(pickEmContestFixture({ status: 'COMPLETED', contestType: 'SURVIVOR', sportEvents: [startedEvent('week-1')], isPickingOver: true }));
 
     expect(await screen.findByTestId('location')).toHaveTextContent('/league/BIGDAWGS/contests/contest-1?entry=entry-7');
   });

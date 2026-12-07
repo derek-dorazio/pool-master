@@ -50,7 +50,6 @@ const listLeagueSquadsMock = vi.fn();
 const openContestMock = vi.fn();
 const refreshTokenMock = vi.fn();
 const updateContestConfigurationMock = vi.fn();
-const updateContestMock = vi.fn();
 
 bindApiMocks({
   deleteContest: deleteContestMock,
@@ -71,7 +70,6 @@ bindApiMocks({
   openContest: openContestMock,
   previewRosterPicks: previewRosterPicksMock,
   refreshToken: refreshTokenMock,
-  updateContest: updateContestMock,
   updateContestConfiguration: updateContestConfigurationMock,
 });
 
@@ -146,7 +144,7 @@ afterEach(() => {
     deleteContestMock, expandContestMock, getContestExpansionMock, grantContestExpansionMock, getContestConfigurationMock, getCurrentUserMock, getEventMock, getLeagueByCodeMock,
     getSelectionStateMock, listEventRoundsMock, runContestDrawMock, setContestCoverageMock, listContestOfferingsMock,
     getContestMock, listLeagueSquadsMock, openContestMock, previewRosterPicksMock, refreshTokenMock,
-    updateContestConfigurationMock, updateContestMock,
+    updateContestConfigurationMock,
   ]) {
     mock.mockReset();
   }
@@ -878,13 +876,12 @@ describe('Commissioner tools › Contests › one contest › Championships', ()
 });
 
 describe('Commissioner tools › Contests › one contest › Edit', () => {
-  it('saves the name and rules together, previewing what members will see as they change, then returns to the contest page', async () => {
+  it('saves the name and rules in one request, unlimited entries sent as unlimited, previewing what members will see as they change, then returns to the contest page', async () => {
     primeMocks({
       managedContest: buildManagedContest({
         configuration: { id: 'config-1', contestId: 'contest-1', maxEntriesPerSquad: 2, contestType: 'TIERED', picksPerTier: 1, countedScores: 4 },
       }),
     });
-    updateContestMock.mockResolvedValue(apiSuccess({ contest: buildContest({ name: 'Masters Best Four' }) }));
     updateContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: buildManagedContest() }));
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
@@ -905,12 +902,9 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(
       expect.objectContaining({
         path: { id: 'league-1', contestId: 'contest-1' },
-        body: { contestType: 'TIERED', picksPerTier: 1, countedScores: 3 },
+        body: { contestType: 'TIERED', picksPerTier: 1, countedScores: 3, maxEntriesPerSquad: null, name: 'Masters Best Four' },
       }),
     ));
-    expect(updateContestMock).toHaveBeenCalledWith(
-      expect.objectContaining({ path: { contestId: 'contest-1' }, body: { name: 'Masters Best Four' } }),
-    );
     expect(await screen.findByTestId('manage-contest-page')).toBeInTheDocument();
   });
 
@@ -937,7 +931,6 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
       body: expect.objectContaining({ rules: { contestType: 'TIERED', picksPerTier: 1, countedScores: 3 }, sportEventParticipantIds: [] }) as unknown,
     })));
     expect(updateContestConfigurationMock).not.toHaveBeenCalled();
-    expect(updateContestMock).not.toHaveBeenCalled();
   });
 
   it('edits a budget contest\'s golfers per entry under the event\'s cap, which it shows but does not send', async () => {
@@ -951,7 +944,6 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
         salaryCap: 50_000,
       }),
     });
-    updateContestMock.mockResolvedValue(apiSuccess({ contest: buildContest() }));
     updateContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: buildManagedContest() }));
 
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
@@ -963,7 +955,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
 
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        body: { contestType: 'BUDGET_PICK', rosterSize: 5, countedScores: 4, maxEntriesPerSquad: 1 },
+        body: { contestType: 'BUDGET_PICK', rosterSize: 5, countedScores: 4, maxEntriesPerSquad: 1, name: 'Masters One-and-Done' },
       }),
     ));
   });
@@ -977,7 +969,6 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
     expect(await screen.findByText('Scores that count must be between 1 and the 6 golfers picked.')).toBeInTheDocument();
-    expect(updateContestMock).not.toHaveBeenCalled();
     expect(updateContestConfigurationMock).not.toHaveBeenCalled();
   });
 
@@ -992,7 +983,6 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
 
     expect(await screen.findByText('We could not save that contest. Please try again.')).toBeInTheDocument();
     expect(updateContestConfigurationMock).toHaveBeenCalled();
-    expect(updateContestMock).not.toHaveBeenCalled();
   });
 
   it('goes back to the contest page once the contest is open, since its settings are locked', async () => {
@@ -1049,7 +1039,6 @@ describe('Commissioner tools › Contests › one bracket contest › Edit', () 
   it('shows the bracket\'s rules with no round to choose, and saves its entry limit alone', async () => {
     primeBracketMocks();
     updateContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: bracketManagedContest() }));
-    updateContestMock.mockResolvedValue(apiSuccess({ contest: bracketContest() }));
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
 
     expect(await screen.findByTestId('contest-bracket-rules')).toHaveTextContent('Fill in the whole bracket before the first game');
@@ -1057,7 +1046,7 @@ describe('Commissioner tools › Contests › one bracket contest › Edit', () 
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: { contestType: 'BRACKET', maxEntriesPerSquad: 2 },
+      body: { contestType: 'BRACKET', maxEntriesPerSquad: 2, name: 'March Madness Bracket' },
     })));
   });
 });
@@ -1074,7 +1063,6 @@ describe('Commissioner tools › Contests › one pick\'em contest › Edit', ()
       managedContest,
     });
     updateContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: managedContest }));
-    updateContestMock.mockResolvedValue(apiSuccess({ contest: buildContest() }));
   }
 
   it('edits a pick\'em\'s points for a correct pick within the API\'s bounds, reads them in the preview, and sends them with the contest\'s own pick basis', async () => {
@@ -1096,6 +1084,7 @@ describe('Commissioner tools › Contests › one pick\'em contest › Edit', ()
         rankedTopN: null,
         maxEntriesPerSquad: 1,
         scoring: { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 3, pickBasis: 'AGAINST_THE_SPREAD' } },
+        name: 'Week 1 Pick’em',
       },
     })));
   });
@@ -1109,6 +1098,5 @@ describe('Commissioner tools › Contests › one pick\'em contest › Edit', ()
 
     expect(await screen.findByText('Points for a correct pick must be a whole number in range.')).toBeInTheDocument();
     expect(updateContestConfigurationMock).not.toHaveBeenCalled();
-    expect(updateContestMock).not.toHaveBeenCalled();
   });
 });

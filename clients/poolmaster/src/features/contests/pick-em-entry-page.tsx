@@ -36,13 +36,11 @@ import {
 } from './contest-status';
 import { PickEmGames } from './pick-em-games';
 import {
-  canChangeWeek,
   confidencePicks,
   firstKickoff,
   isEliminated,
   isPlayoffSurvivor,
   isSurvivorWeek,
-  missedWeek,
   seasonWeekOf,
   survivorPickTeam,
   teamPick,
@@ -139,7 +137,8 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
   /** What one pick covers: a week, or a playoff's round. */
   const period = isPlayoff ? displayString('page.contests.pickEmPeriodRound') : displayString('page.contests.pickEmPeriodWeek');
   const entrySummary = entryQuery.data?.entry ?? null;
-  const canChange = canChangeWeek(gamePicks);
+  // Whether the week can still change is the API's answer (#2633).
+  const canChange = gamePicks.canEdit;
   const isSubmitted = gamePicks.status === ContestEntryStatus.SUBMITTED;
   const kickoff = firstKickoff(gamePicks.games);
   const isSurvivor = isSurvivorWeek(gamePicks);
@@ -182,7 +181,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
     ? entryStatusLine({ closes, isOpen: false, status: gamePicks.status })
     : isOut
     ? outLine
-    : missedWeek(gamePicks)
+    : gamePicks.missedWeek
     ? isSurvivor ? displayString('page.contests.pickEmMissedOut', { eventStart }) : displayString('page.contests.pickEmMissedNothing', { eventStart })
     : entryStatusLine({ closes, isOpen: canChange, locks, status: gamePicks.status });
 

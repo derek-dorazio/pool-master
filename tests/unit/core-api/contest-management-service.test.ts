@@ -110,6 +110,13 @@ const CONTEST_MANAGEMENT_TEST_NOW = new Date('2026-04-23T12:00:00.000Z');
 /** What a Platinum league's contests are made and moved under: its 50 sports leagues a year (#947, #986). */
 const PLATINUM_SEASON_LIMIT = expect.objectContaining({ sportLeaguesPerYear: 50 });
 
+/**
+ * The configuration each contest create writes with its contest, in one transaction (#2626), as
+ * (configuration, tiebreaker): what a create is checked by.
+ */
+const configurationWrites = jest.fn();
+beforeEach(() => configurationWrites.mockReset());
+
 function createContestRepo(): ContestRepository {
   return fakeContestRepo({
     findById: jest.fn().mockResolvedValue({
@@ -127,7 +134,9 @@ function createContestRepo(): ContestRepository {
       createdAt: new Date('2026-04-07T12:00:00.000Z'),
       updatedAt: new Date('2026-04-07T12:00:00.000Z'),
     }),
-    create: mockFn<ContestRepository['create']>(async ({ seasonSlotIds, ...contest }) => ({
+    create: mockFn<ContestRepository['create']>(async ({ seasonSlotIds, configuration: { tiebreaker, ...configuration }, ...contest }) => {
+      configurationWrites({ contestId: 'contest-1', ...configuration }, tiebreaker);
+      return {
       status: 'created',
       contest: {
         id: 'contest-1',
@@ -140,7 +149,8 @@ function createContestRepo(): ContestRepository {
         createdAt: new Date('2026-04-07T12:00:00.000Z'),
         updatedAt: new Date('2026-04-07T12:00:00.000Z'),
       },
-    })),
+      };
+    }),
   });
 }
 
@@ -180,14 +190,6 @@ function createContestConfigurationRepo(scoring: ContestScoring = GOLF_TEMPLATE_
   return {
     findByContest: jest.fn().mockImplementation(async () => ({ ...state })),
     findByContests: jest.fn().mockImplementation(async () => [{ ...state }]),
-    create: jest.fn().mockImplementation(async (configuration) => {
-      Object.assign(state, configuration, {
-        id: 'config-1',
-        createdAt: new Date('2026-04-07T12:00:01.000Z'),
-        updatedAt: new Date('2026-04-07T12:00:01.000Z'),
-      });
-      return { ...state };
-    }),
     update: jest.fn().mockImplementation(async (_id, updates) => {
       Object.assign(state, updates, {
         updatedAt: new Date('2026-04-07T12:00:02.000Z'),
@@ -481,11 +483,12 @@ describe('ContestManagementService', () => {
       contestType: 'TIERED',
       status: ContestStatus.DRAFT,
       championshipYear: 2026,
+      configuration: expect.anything(),
     }, PLATINUM_SEASON_LIMIT);
     expect(result).toBe('contest-1');
     // The cups that count the new contest are made for it, once it is written (#2036).
     expect(cupsAsked).toEqual(['contest-1']);
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
+    expect(configurationWrites).toHaveBeenCalledWith(
       expect.objectContaining({
         templateId: templateIdFor('TIERED'),
         // rules holds only GolfContestConfig's own fields; the entry cap has its column (#416).
@@ -608,7 +611,7 @@ describe('ContestManagementService', () => {
       configuration: { contestType: ContestType.CLUTCH_CARD, maxEntriesPerSquad: 1, picksPerTier: 1, countedScores: 3 },
     })).resolves.toBe('contest-1');
     expect(tiers.tierSizes).toHaveBeenCalledWith(['11111111-1111-1111-1111-111111111111'], expect.objectContaining({ setKind: TierSetKind.PLAYER }));
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
+    expect(configurationWrites).toHaveBeenCalledWith(
       expect.objectContaining({ rules: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 3 } }),
       null,
     );
@@ -651,15 +654,15 @@ describe('ContestManagementService', () => {
         },
       ),
     ).resolves.toBe('contest-1');
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
+    expect(configurationWrites).toHaveBeenCalledWith(
       expect.objectContaining({ rules: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 4 } }),
       null,
     );
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
+    expect(configurationWrites).toHaveBeenCalledWith(
       expect.not.objectContaining({ rosterSize: expect.anything() }),
       null,
     );
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
+    expect(configurationWrites).toHaveBeenCalledWith(
       expect.not.objectContaining({ pickCount: expect.anything() }),
       null,
     );
@@ -691,7 +694,7 @@ describe('ContestManagementService', () => {
 
     (contestCoreRepo.findById as jest.Mock).mockResolvedValueOnce({ ...contest, status });
     await expect(
-      service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 5 }),
+      service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 5, maxEntriesPerSquad: null }),
     ).rejects.toMatchObject({ code: CONTEST_CONFIGURATION_LOCKED, statusCode: 409 });
     expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
   });
@@ -1089,6 +1092,40 @@ describe('ContestManagementService', () => {
     expect(result.sportEvents[0]?.effectiveTiers).toEqual([]);
   });
 
+  it('renames the contest in the same write as its rules and unlimited entries when the edit sends a name (#2626)', async () => {
+    const contestConfigurationRepo = createContestConfigurationRepo();
+    const service = new ContestManagementService({
+      domainEvents: testDomainEvents(),
+      clutchCardOffering: offeringLeagues(),
+      polls: pollRankCounts(),
+      contests: createContestRepo(),
+      configTemplates: createContestConfigTemplateRepo(),
+      configurations: contestConfigurationRepo,
+      tiers: createSportEventTierServiceStub(),
+      seasons: coverableSeasons(),
+      sportEventReader: createSportEventReader(),
+      cups: createCupKeeper(),
+      planEntitlements: platinumEntitlements(),
+      championshipYears: noClosedYears,
+    });
+
+    const result = await service.updateContestConfiguration('league-1', 'contest-1', {
+      maxEntriesPerSquad: null,
+      contestType: ContestType.TIERED,
+      picksPerTier: 2,
+      countedScores: 5,
+      name: 'Masters Best Five',
+    });
+
+    expect(contestConfigurationRepo.update).toHaveBeenCalledTimes(1);
+    expect(contestConfigurationRepo.update).toHaveBeenCalledWith('config-1', {
+      rules: { contestType: ContestType.TIERED, picksPerTier: 2, countedScores: 5 },
+      maxEntriesPerSquad: null,
+      contestName: 'Masters Best Five',
+    });
+    expect(result.name).toBe('Masters Best Five');
+  });
+
   it('refuses a tiered contest update whose countedScores exceeds the event\'s tier count times picksPerTier, writing nothing', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
     const service = new ContestManagementService({
@@ -1302,14 +1339,14 @@ describe('ContestManagementService', () => {
     expect(contestConfigTemplateRepo.findById).toHaveBeenCalledWith(
       '11111111-1111-4111-8111-111111111111',
     );
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
+    expect(configurationWrites).toHaveBeenCalledWith(
       expect.objectContaining({
         templateId: '11111111-1111-4111-8111-111111111111',
       }),
       TEMPLATE_TIEBREAKER,
     );
     // With no configuration supplied, the template's configuration is the contest's.
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(
+    expect(configurationWrites).toHaveBeenCalledWith(
       expect.objectContaining({
         rules: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
         maxEntriesPerSquad: 1,
@@ -1344,7 +1381,7 @@ describe('ContestManagementService', () => {
       templateId: '11111111-1111-4111-8111-111111111111',
     })).rejects.toThrow('GAME_TOTAL_POINTS tiebreaker is not read by a TIERED contest');
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
-    expect(contestConfigurationRepo.create).not.toHaveBeenCalled();
+    expect(configurationWrites).not.toHaveBeenCalled();
   });
 
   // #245 — template and configuration together: the template is provenance, the supplied
@@ -1376,13 +1413,14 @@ describe('ContestManagementService', () => {
         templateId: '11111111-1111-4111-8111-111111111111',
         configuration: {
           contestType: ContestType.TIERED,
+          maxEntriesPerSquad: null,
           picksPerTier: 2,
           countedScores: 8,
         },
       },
     );
 
-    const [createInput] = (contestConfigurationRepo.create as jest.Mock).mock.calls[0] as [
+    const [createInput] = configurationWrites.mock.calls[0] as unknown as [
       { templateId: string; rules: Record<string, unknown> },
     ];
     expect(createInput.templateId).toBe('11111111-1111-4111-8111-111111111111');
@@ -1416,7 +1454,7 @@ describe('ContestManagementService', () => {
           name: 'Empty create',
           sportEventIds: ['11111111-1111-1111-1111-111111111111'],
           contestType: 'TIERED',
-          configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
+          configuration: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null },
         },
       ),
     ).rejects.toMatchObject({ code: CONTEST_CONFIGURATION_REQUIRED, statusCode: 400 });
@@ -1503,7 +1541,7 @@ describe('ContestManagementService', () => {
     expect((thrown as Error).message).toBe('Contest configuration template not found');
   });
 
-  it('throws when contest configuration is missing for an existing contest', async () => {
+  it('answers an internal error, not a 404, for a contest with no configuration, a state its one-transaction create rules out (#2626)', async () => {
     const contestConfigurationRepo = createContestConfigurationRepo();
     (contestConfigurationRepo.findByContest as jest.Mock).mockResolvedValueOnce(null);
 
@@ -1529,8 +1567,8 @@ describe('ContestManagementService', () => {
       thrown = error;
     }
 
-    expect(thrown).toBeInstanceOf(ContestManagementError);
-    expect((thrown as Error).message).toBe('Contest configuration not found');
+    expect(thrown).not.toBeInstanceOf(ContestManagementError);
+    expect((thrown as Error).message).toBe('Contest contest-1 has no configuration: a contest is created with its configuration');
   });
 
   it('rejects contest creation when the sporting event field has not loaded yet', async () => {
@@ -1820,11 +1858,11 @@ describe('ContestManagementService', () => {
       expect(configurationRepo.update).not.toHaveBeenCalled();
     });
 
-    it('answers 404 CONTEST_NOT_FOUND changing settings of a contest with no configuration or no contest row', async () => {
+    it('answers 404 CONTEST_NOT_FOUND changing settings of a contest with no contest row, and an internal error for one with no configuration', async () => {
       const configurationRepo = createContestConfigurationRepo();
       (configurationRepo.findByContest as jest.Mock).mockResolvedValueOnce(null);
       await expect(build({ configurationRepo }).service.updateContestConfiguration('league-1', 'contest-1', expectDefined(CREATE.configuration)))
-        .rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
+        .rejects.toThrow('has no configuration');
 
       const contestRepo = createContestRepo();
       (contestRepo.findById as jest.Mock).mockResolvedValue(null);
@@ -1841,15 +1879,6 @@ describe('ContestManagementService', () => {
       await expect(service.updateContestConfiguration('league-1', 'contest-1', { ...expectDefined(CREATE.configuration), maxEntriesPerSquad: 2 }))
         .rejects.toMatchObject({ code: CONTEST_CONFIGURATION_LOCKED, statusCode: 409 });
       expect(configurationRepo.update).not.toHaveBeenCalled();
-    });
-
-    it('answers 404 CONTEST_NOT_FOUND when a settings change finds the configuration gone on its read back', async () => {
-      const configurationRepo = createContestConfigurationRepo();
-      const stored = await configurationRepo.findByContest('contest-1');
-      (configurationRepo.findByContest as jest.Mock).mockReset().mockResolvedValueOnce(stored).mockResolvedValueOnce(null);
-
-      await expect(build({ configurationRepo }).service.updateContestConfiguration('league-1', 'contest-1', expectDefined(CREATE.configuration)))
-        .rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
     });
 
     it('lists the sports leagues the league\'s contests use in a championship year as the repository counts them, with no offering locked when none is asked', async () => {
@@ -1908,12 +1937,12 @@ describe('ContestManagementService', () => {
         .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });
     });
 
-    it('answers 404 opening a draft with no configuration', async () => {
+    it('answers an internal error opening a draft with no configuration, a state its one-transaction create rules out', async () => {
       const configurationRepo = createContestConfigurationRepo();
       (configurationRepo.findByContest as jest.Mock).mockResolvedValue(null);
 
       await expect(build({ configurationRepo }).service.openContest('league-1', 'contest-1'))
-        .rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
+        .rejects.toThrow('has no configuration');
     });
   });
 });
@@ -1961,13 +1990,13 @@ describe('ContestManagementService budget rules (#93)', () => {
   }
 
   it('creates a budget contest under its event\'s salary cap, storing only the commissioner\'s rules, never the cap (#2050)', async () => {
-    const { contestConfigurationRepo, service } = budgetService(createSportEventReader({
+    const { service } = budgetService(createSportEventReader({
       activeFieldPrices: [12_000, 9_400, 7_700, 6_400, 6_000, 6_000, 6_000],
     }), 50_000);
 
     await service.createContest({ leagueId: 'league-1' }, budgetRequest({ rosterSize: 6, countedScores: 4 }));
 
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       templateId: templateIdFor(ContestType.BUDGET_PICK),
       rules: { contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 4 },
       maxEntriesPerSquad: 1,
@@ -2031,13 +2060,13 @@ describe('ContestManagementService budget rules (#93)', () => {
   });
 
   it('accepts a roster whose cheapest golfers fit the cap to the cent', async () => {
-    const { contestConfigurationRepo, service } = budgetService(createSportEventReader({
+    const { service } = budgetService(createSportEventReader({
       activeFieldPrices: [33.34, 33.33, 33.33],
     }), 100);
 
     await service.createContest({ leagueId: 'league-1' }, budgetRequest({ rosterSize: 3, countedScores: 3 }));
 
-    expect(contestConfigurationRepo.create).toHaveBeenCalled();
+    expect(configurationWrites).toHaveBeenCalled();
   });
 
   it('refuses more counted scores than the roster holds with 422 CONTEST_BUDGET_FIELD_OUT_OF_RANGE', async () => {
@@ -2058,6 +2087,7 @@ describe('ContestManagementService budget rules (#93)', () => {
     // The stored contest is tiered: budget rules cannot replace its rules.
     await expect(service.updateContestConfiguration('league-1', 'contest-1', {
       contestType: ContestType.BUDGET_PICK,
+      maxEntriesPerSquad: null,
       rosterSize: 6,
       countedScores: 6,
     })).rejects.toMatchObject({ code: CONTEST_RULES_CONTEST_TYPE_MISMATCH, statusCode: 422 });
@@ -2135,11 +2165,11 @@ describe('ContestManagementService random-draw rules (#601)', () => {
   }
 
   it('creates a golf random-draw contest storing how many golfers the draw deals each entry, with no prices or tiers needed', async () => {
-    const { contestConfigurationRepo, service } = drawService();
+    const { service } = drawService();
 
     await service.createContest({ leagueId: 'league-1' }, drawRequest({ picksPerEntry: 3, countedScores: 2 }));
 
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       templateId: templateIdFor(ContestType.RANDOM_DRAW),
       rules: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 2 },
       maxEntriesPerSquad: 1,
@@ -2222,7 +2252,7 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
   }
 
   it('creates a horse racing contest scored by the place points it was sent', async () => {
-    const { configurations, service } = raceService();
+    const { service } = raceService();
     const scoring: ContestScoringSettings = {
       scoringDefinition: 'FINISH_POSITION_POINTS',
       settings: { places: [{ place: 1, points: 10 }, { place: 2, points: 6 }, { place: 3, points: 3 }, { place: 4, points: 1 }], didNotFinishPoints: 0 },
@@ -2230,18 +2260,18 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
 
     await service.createContest({ leagueId: 'league-1' }, raceRequest({ configuration: { ...drawRules, scoring } }));
 
-    expect(configurations.create).toHaveBeenCalledWith(expect.objectContaining({ scoring }), null);
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({ scoring }), null);
   });
 
   it('creates a horse racing contest from a template scored by the template\'s place points when no scoring is sent', async () => {
-    const { configurations, service } = raceService();
+    const { service } = raceService();
 
     await service.createContest({ leagueId: 'league-1' }, raceRequest({
       templateId: '99999999-9999-4999-8999-999999999999',
       configuration: { ...drawRules, countedScores: 1 },
     }));
 
-    expect(configurations.create).toHaveBeenCalledWith(expect.objectContaining({ scoring: WIN_PLACE_SHOW }), null);
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({ scoring: WIN_PLACE_SHOW }), null);
   });
 
   it('refuses golf\'s to-par scoring on a horse racing contest with 422 CONTEST_SCORING_DEFINITION_NOT_ALLOWED, writing nothing', async () => {
@@ -2300,29 +2330,29 @@ describe('ContestManagementService finish-position scoring (#622)', () => {
   });
 
   it('creates a random draw scored by knockout round points on a slate of one-off games (a season\'s bowls), though its games form no bracket (#2225)', async () => {
-    const { contestCoreRepo, configurations, service } = basketballService('its final has 0 games, not one', null);
+    const { contestCoreRepo, service } = basketballService('its final has 0 games, not one', null);
 
     await service.createContest({ leagueId: 'league-1' }, raceRequest({ name: 'Bowl Sweepstakes', configuration: { ...drawRules, scoring: FLAT_KNOCKOUT } }));
 
     expect(contestCoreRepo.create).toHaveBeenCalled();
-    expect(configurations.create).toHaveBeenCalledWith(expect.objectContaining({ scoring: FLAT_KNOCKOUT }), null);
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({ scoring: FLAT_KNOCKOUT }), null);
   });
 
   it('creates a basketball contest scored by the points per win, round multiplier and upset bonus sent, whatever rounds its event has', async () => {
-    const { configurations, service } = basketballService();
+    const { service } = basketballService();
     const scoring = knockoutScoring({ pointsPerWin: 10, roundMultiplier: 2, upsetBonusPerSeed: 3 });
 
     await service.createContest({ leagueId: 'league-1' }, raceRequest({ name: 'Bracket Pool', configuration: { ...drawRules, scoring } }));
 
-    expect(configurations.create).toHaveBeenCalledWith(expect.objectContaining({ scoring }), null);
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({ scoring }), null);
   });
 
   it('creates a basketball contest sent no scoring with its template\'s knockout settings', async () => {
-    const { configurations, service } = basketballService();
+    const { service } = basketballService();
 
     await service.createContest({ leagueId: 'league-1' }, raceRequest({ name: 'Bracket Pool' }));
 
-    expect(configurations.create).toHaveBeenCalledWith(
+    expect(configurationWrites).toHaveBeenCalledWith(
       expect.objectContaining({ scoring: knockoutScoring({ pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 }) }),
       null,
     );
@@ -2614,12 +2644,12 @@ describe('ContestManagementService — a contest of several events', () => {
   });
 
   describe('changing the event and starting slot of a contest in Set up', () => {
-    it('refuses changing the event of a contest whose configuration is gone with 404 CONTEST_NOT_FOUND, changing nothing', async () => {
+    it('answers an internal error changing the event of a contest with no configuration, changing nothing', async () => {
       const { service, contestRepo, configurationRepo } = build({ contest: { status: ContestStatus.DRAFT } });
       jest.mocked(configurationRepo.findByContest).mockResolvedValue(null);
 
       await expect(service.setContestCoverage('league-1', 'contest-1', { sportEventIds: [PGA] }))
-        .rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
+        .rejects.toThrow('has no configuration');
       expect(contestRepo.replaceCoveredSlots).not.toHaveBeenCalled();
     });
 
@@ -2807,21 +2837,21 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
 
   // A pick'em takes its setup's correct-pick settings when it is sent none (#2018).
   it('creates a pick\'em contest scored by its setup\'s correct-pick settings when it is sent none', async () => {
-    const { contestCoreRepo, contestConfigurationRepo, service } = pickEmService({ gameCount: 3 });
+    const { contestCoreRepo, service } = pickEmService({ gameCount: 3 });
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest());
 
     expect(contestCoreRepo.create).toHaveBeenCalled();
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({ scoring: PICK_EM_SCORING }), null);
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({ scoring: PICK_EM_SCORING }), null);
   });
 
   it('creates a pick\'em contest with the correct-pick settings it is sent, in place of its setup\'s', async () => {
-    const { contestConfigurationRepo, service } = pickEmService({ gameCount: 3 });
+    const { service } = pickEmService({ gameCount: 3 });
     const scoring = { scoringDefinition: ScoringDefinition.CORRECT_PICK, settings: { pointsPerWin: 3, pickBasis: GamePickBasis.STRAIGHT_UP } } as const;
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: { ...pickEmRules, scoring } }));
 
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({ scoring }), null);
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({ scoring }), null);
   });
 
   it('refuses to create a pick\'em contest from a setup with no pick\'em settings, an invariant every migration and write keeps, writing nothing', async () => {
@@ -2851,11 +2881,11 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
   });
 
   it('stores a ranked pick\'em\'s top N when the league\'s weekly poll ranks at least that many teams', async () => {
-    const { contestConfigurationRepo, service } = pickEmService({ gameCount: 3, pollRankCount: 25 });
+    const { service } = pickEmService({ gameCount: 3, pollRankCount: 25 });
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ configuration: { ...pickEmRules, rankedTopN: 25 } }));
 
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: 25 },
     }), null);
   });
@@ -2877,14 +2907,14 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
   });
 
   it('creates a PREDICTION pick\'em contest on an event with games, storing its contest type, mode and no top N', async () => {
-    const { contestCoreRepo, contestConfigurationRepo, service } = pickEmService({ gameCount: 3 });
+    const { contestCoreRepo, service } = pickEmService({ gameCount: 3 });
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest());
 
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       contestType: ContestType.PICK_EM,
     }), PLATINUM_SEASON_LIMIT);
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null },
     }), null);
   });
@@ -2907,24 +2937,24 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
 
   // #720: picks against the spread need every game's spread before the week joins the contest.
   it('creates a pick\'em contest against the spread from its setup\'s scoring on a released week whose games all have a spread, storing the pick basis', async () => {
-    const { contestConfigurationRepo, reader, service } = pickEmService({ gameCount: 3 });
+    const { reader, service } = pickEmService({ gameCount: 3 });
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ templateId: PICK_EM_ATS_TEMPLATE_ID, configuration: pickEmRules }));
 
     expect(reader.countGamesWithoutSpread).toHaveBeenCalledWith('11111111-1111-1111-1111-111111111111', expect.objectContaining({ slotDefinitionIds: expect.any(Array) }));
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null },
       scoring: PICK_EM_ATS_SCORING,
     }), null);
   });
 
   it('creates a straight-up pick\'em contest from a setup against the spread when it is sent straight-up settings, reading no spreads', async () => {
-    const { contestConfigurationRepo, reader, service } = pickEmService({ gameCount: 3 });
+    const { reader, service } = pickEmService({ gameCount: 3 });
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest({ templateId: PICK_EM_ATS_TEMPLATE_ID, configuration: { ...pickEmRules, scoring: PICK_EM_SCORING } }));
 
     expect(reader.countGamesWithoutSpread).not.toHaveBeenCalled();
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({ scoring: PICK_EM_SCORING }), null);
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({ scoring: PICK_EM_SCORING }), null);
   });
 
   it('refuses a pick\'em contest against the spread on a released week with a game lacking a spread with 422 CONTEST_EVENT_SPREAD_MISSING, writing nothing', async () => {
@@ -2973,7 +3003,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     expect(contestCoreRepo.create).not.toHaveBeenCalled();
   });
   it('creates a PREDICTION survivor contest on a week with games, storing its contest type and, left out, that teams can be picked again once all are used and one life', async () => {
-    const { contestCoreRepo, contestConfigurationRepo, service } = pickEmService({ gameCount: 3 });
+    const { contestCoreRepo, service } = pickEmService({ gameCount: 3 });
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest({
       name: 'Office Survivor',
@@ -2985,13 +3015,13 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     expect(contestCoreRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       contestType: ContestType.SURVIVOR,
     }), PLATINUM_SEASON_LIMIT);
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: true, lives: 1 },
     }), null);
   });
 
   it('stores a survivor contest whose teams can never be picked again as reuseTeamsOnceAllUsed false, with the two lives it was given', async () => {
-    const { contestConfigurationRepo, service } = pickEmService({ gameCount: 3 });
+    const { service } = pickEmService({ gameCount: 3 });
 
     await service.createContest({ leagueId: 'league-1' }, pickEmRequest({
       name: 'Office Survivor',
@@ -3000,7 +3030,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
       configuration: { contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: false, lives: 2, maxEntriesPerSquad: 1 },
     }));
 
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: false, lives: 2 },
     }), null);
   });
@@ -3079,7 +3109,7 @@ describe('ContestManagementService bracket rules (#721)', () => {
   }
 
   it('creates a PREDICTION bracket contest on a knockout whose games fill in as a bracket, storing only its contest type', async () => {
-    const { contestCoreRepo, contestConfigurationRepo, service } = bracketService();
+    const { contestCoreRepo, service } = bracketService();
 
     await service.createContest({ leagueId: 'league-1' }, bracketRequest());
 
@@ -3087,7 +3117,7 @@ describe('ContestManagementService bracket rules (#721)', () => {
       contestType: ContestType.BRACKET,
       seasonSlotIds: [`season-slot-${EVENT_SLOT_DEFINITION_ID}`],
     }), PLATINUM_SEASON_LIMIT);
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.BRACKET },
       maxEntriesPerSquad: 2,
     }), null);
@@ -3263,7 +3293,7 @@ describe('ContestManagementService squares rules (#711)', () => {
   }
 
   it('creates a squares contest on one of the event\'s games, storing the game and the box limit per entry', async () => {
-    const { contestCoreRepo, contestConfigurationRepo, service } = squaresService();
+    const { contestCoreRepo, service } = squaresService();
 
     await service.createContest({ leagueId: 'league-1' }, squaresRequest());
 
@@ -3271,7 +3301,7 @@ describe('ContestManagementService squares rules (#711)', () => {
       contestType: ContestType.SQUARES,
       squaresGameId: GAME_ID,
     }), PLATINUM_SEASON_LIMIT);
-    expect(contestConfigurationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
+    expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({
       rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 },
       maxEntriesPerSquad: 1,
     }), null);
@@ -3348,20 +3378,20 @@ describe('ContestManagementService squares rules (#711)', () => {
       return built;
     }
 
-    it('refuses settings that leave out its entry limit with 409 CONTEST_CONFIGURATION_LOCKED, since only the box limit still changes', async () => {
+    it('refuses settings that make its entries unlimited with 409 CONTEST_CONFIGURATION_LOCKED, since only the box limit still changes', async () => {
       const { contestConfigurationRepo, service } = await openSquares();
 
-      await expect(service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5 }))
+      await expect(service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: null }))
         .rejects.toMatchObject({ code: CONTEST_CONFIGURATION_LOCKED, statusCode: 409 });
       expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
     });
 
-    it('refuses a box limit change on one stored with no entry limit with 422 CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD, since a squares contest takes one entry per squad', async () => {
+    it('refuses a box limit change sent and stored with unlimited entries with 422 CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD, since a squares contest takes one entry per squad', async () => {
       const { contestConfigurationRepo, service } = await openSquares();
       const stored = await contestConfigurationRepo.findByContest('contest-1');
       jest.mocked(contestConfigurationRepo.findByContest).mockResolvedValue({ ...expectDefined(stored), maxEntriesPerSquad: null });
 
-      await expect(service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5 }))
+      await expect(service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: null }))
         .rejects.toMatchObject({ code: CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD, statusCode: 422 });
       expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
     });
@@ -3479,7 +3509,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
   };
 
   it('asks the repository to create the contest within the plan\'s five sports leagues for its event\'s season, and refuses with 409 PLAN_SPORTS_LEAGUE_LIMIT_REACHED when it has no room, writing no rules or cup', async () => {
-    const { service, contests, configurations, cupsAsked } = serviceForFullFreeLeague();
+    const { service, contests, cupsAsked } = serviceForFullFreeLeague();
 
     await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST))
       .rejects.toMatchObject({ code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', statusCode: 409 });
@@ -3487,19 +3517,19 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
       expect.objectContaining({ leagueId: 'league-1', championshipYear: 2026 }),
       { sportLeaguesPerYear: 5, sportLeagueId: PGA_TOUR_LEAGUE_ID },
     );
-    expect(configurations.create).not.toHaveBeenCalled();
+    expect(configurationWrites).not.toHaveBeenCalled();
     expect(cupsAsked).toEqual([]);
   });
 
   it('creates a contest in a championship year the league has closed, filed in that year, never refusing it for its year (#2657)', async () => {
     const closedYear = { isClosed: jest.fn().mockResolvedValue(true), findClosedYears: jest.fn().mockResolvedValue([2026]) };
-    const { service, contests, configurations } = serviceForFullFreeLeague(closedYear);
+    const { service, contests } = serviceForFullFreeLeague(closedYear);
     contests.create = createContestRepo().create;
     const create = jest.spyOn(contests, 'create');
 
     await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST)).resolves.toEqual(expect.any(String));
     expect(create).toHaveBeenCalledWith(expect.objectContaining({ leagueId: 'league-1', championshipYear: 2026 }), expect.anything());
-    expect(configurations.create).toHaveBeenCalledTimes(1);
+    expect(configurationWrites).toHaveBeenCalledTimes(1);
     expect(closedYear.isClosed).not.toHaveBeenCalled();
   });
 

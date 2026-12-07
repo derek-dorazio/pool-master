@@ -1,4 +1,4 @@
-import { ContestEntryStatus, PickEmMode, ContestType, formatSpread } from '@poolmaster/shared/domain';
+import { PickEmMode, ContestType, formatSpread } from '@poolmaster/shared/domain';
 import type { GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
 import { displayString } from '@poolmaster/shared/display-strings';
 import { billedPickSides } from '@/lib/match-sides';
@@ -99,22 +99,6 @@ export function tiebreakerGame(gamePicks: Pick<PickEmWeek, 'games' | 'tiebreaker
   return gamePicks.games.find((game) => game.sportEventRoundMatchId === gamePicks.tiebreakerMatchId) ?? null;
 }
 
-/**
- * Whether the entry's own week can still change. A submitted week takes changes on every game
- * that hasn't kicked off; a week still in draft at its first kickoff missed it, and is locked. A
- * survivor entry that is out changes nothing.
- */
-export function canChangeWeek(gamePicks: Pick<GamePicksResponse, 'games' | 'ownEntry' | 'contestType' | 'status' | 'survivor'>): boolean {
-  if (!gamePicks.ownEntry || isEliminated(gamePicks) || !gamePicks.games.some((game) => !game.locked)) {
-    return false;
-  }
-  // A survivor week's one pick, once its game kicks off, is the week's: no other pick replaces it.
-  if (isSurvivorWeek(gamePicks) && gamePicks.games.some((game) => game.locked && game.pick !== null)) {
-    return false;
-  }
-  return gamePicks.status === ContestEntryStatus.SUBMITTED || !gamePicks.games.some((game) => game.locked);
-}
-
 /** Whether the week is a survivor week (#719): one pick, of a team not used before. */
 export function isSurvivorWeek(gamePicks: Pick<GamePicksResponse, 'contestType'>): boolean {
   return gamePicks.contestType === ContestType.SURVIVOR;
@@ -146,13 +130,6 @@ export function survivorPickTeam(gamePicks: Pick<GamePicksResponse, 'games'>): P
     }
   }
   return null;
-}
-
-/** The entry's own week, still in draft after its first kickoff: it scores nothing. */
-export function missedWeek(gamePicks: Pick<GamePicksResponse, 'games' | 'ownEntry' | 'status'>): boolean {
-  return gamePicks.ownEntry
-    && gamePicks.status === ContestEntryStatus.DRAFT
-    && gamePicks.games.some((game) => game.locked);
 }
 
 /** A pick of the team, keeping the game's confidence value in a confidence pool. */
@@ -247,7 +224,7 @@ export function weekSubmitHint(
  * The survivor season's weeks, in play order, as the API names and numbers them (#2016, 18.A0):
  * each covered slot, a playoff's rounds included. Empty outside a survivor pool.
  */
-export function seasonWeeks(gamePicks: Pick<GamePicksResponse, 'survivor'>): SlotWeek[] {
+function seasonWeeks(gamePicks: Pick<GamePicksResponse, 'survivor'>): SlotWeek[] {
   return gamePicks.survivor?.slotWeeks ?? [];
 }
 

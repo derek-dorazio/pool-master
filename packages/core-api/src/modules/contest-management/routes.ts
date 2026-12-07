@@ -76,7 +76,7 @@ export function contestManagementModule(
       description:
         'Updates a draft contest\'s configuration and returns it as getContestConfiguration does. Commissioner only. Refused with 409 CONTEST_CONFIGURATION_LOCKED once the contest is no longer DRAFT: opening it to the league locks its settings for good.',
       operationId: 'updateContestConfiguration',
-      body: schemaRef('ContestConfigurationRequest'),
+      body: schemaRef('UpdateContestConfigurationRequest'),
       response: {
         200: schemaRef('ContestManagementResponse'),
         400: schemaRef('ErrorEnvelope'),

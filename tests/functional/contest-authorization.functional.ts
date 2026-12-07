@@ -23,7 +23,6 @@ import {
   listContests,
   listMyContestEntries,
   removeMember,
-  updateContest,
   updateContestEntry,
 } from '@poolmaster/shared/generated/hey-api';
 import { ContestType } from '@poolmaster/shared/domain';
@@ -88,19 +87,6 @@ describe('SDK Functional: contest authorization by id (#193)', () => {
     expect(response.data?.contest.id).toBe(contestId);
   });
 
-  it('refuses a league member who is not a commissioner a PUT, and leaves the contest unchanged', async () => {
-    const { commissioner, member, contestId } = await buildContestWithMemberAndOutsider();
-
-    const response = await updateContest({
-      client: member.client,
-      path: { contestId },
-      body: { name: 'Renamed By A Member' },
-    });
-
-    expectFunctionalError(response, { status: 403, code: 'LEAGUE_PERMISSION_DENIED' });
-    await expectContestUnchanged(commissioner, contestId);
-  });
-
   it('refuses a league member who is not a commissioner a DELETE, and the contest survives', async () => {
     const { commissioner, member, contestId } = await buildContestWithMemberAndOutsider();
 
@@ -118,15 +104,8 @@ describe('SDK Functional: contest authorization by id (#193)', () => {
     expectFunctionalError(response, { status: 403, code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
   });
 
-  it('refuses a user outside the league a PUT and a DELETE, and the contest is untouched', async () => {
+  it('refuses a user outside the league a DELETE, and the contest is untouched', async () => {
     const { commissioner, outsider, contestId } = await buildContestWithMemberAndOutsider();
-
-    const updateResponse = await updateContest({
-      client: outsider.client,
-      path: { contestId },
-      body: { name: 'Renamed By An Outsider' },
-    });
-    expectFunctionalError(updateResponse, { status: 403, code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
 
     const deleteResponse = await deleteContest({ client: outsider.client, path: { contestId } });
     expectFunctionalError(deleteResponse, { status: 403, code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
@@ -134,16 +113,8 @@ describe('SDK Functional: contest authorization by id (#193)', () => {
     await expectContestUnchanged(commissioner, contestId);
   });
 
-  it('still lets the commissioner update and delete the contest while it is a draft', async () => {
+  it('still lets the commissioner delete the contest while it is a draft', async () => {
     const { commissioner, contestId } = await buildContestWithMemberAndOutsider('DRAFT');
-
-    const updateResponse = await updateContest({
-      client: commissioner.client,
-      path: { contestId },
-      body: { name: 'Renamed By The Commissioner' },
-    });
-    expect(updateResponse.response?.status).toBe(200);
-    expect(updateResponse.data?.contest.name).toBe('Renamed By The Commissioner');
 
     const deleteResponse = await deleteContest({ client: commissioner.client, path: { contestId } });
     expect(deleteResponse.response?.status).toBe(204);

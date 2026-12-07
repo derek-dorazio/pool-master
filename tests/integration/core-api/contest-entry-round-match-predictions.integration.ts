@@ -129,7 +129,7 @@ async function createPickEmEntry(sportEventIds: string[], contestType: 'PICK_EM'
     contestType,
   });
   for (const sportEventId of sportEventIds) slotOfEvent.set(sportEventId, expectDefined(entrySlotOfEventInFixture(contest, sportEventId) ?? undefined));
-  const result = await repos().entries.create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name: 'Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null });
+  const result = await repos().entries.create({ contestId: contest.id, squadId: squad.id, nameOf: () => 'Pickers', contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null, entriesPerSquad: null });
   if (result.status !== 'created') throw new Error(`seed: entry refused (${result.status})`);
   for (const sportEventId of sportEventIds) entrySlotOfEntryEvent.set(`${result.entry.id}:${sportEventId}`, slotOf(sportEventId));
   return { contest, entry: result.entry };
@@ -548,7 +548,7 @@ describe('PrismaContestEntryRoundMatchPredictionRepository — several entries a
     const prisma = getPrisma();
     const creator = await prisma.leagueMembership.findFirstOrThrow({ where: { leagueId: contest.leagueId } });
     const squad = await prisma.squad.create({ data: { leagueId: contest.leagueId, createdBy: creator.userId, name: `${name} ${randomUUID().slice(0, 6)}` } });
-    const result = await repos().entries.create({ contestId: contest.id, squadId: squad.id, entryNumber: 1, name, contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null });
+    const result = await repos().entries.create({ contestId: contest.id, squadId: squad.id, nameOf: () => name, contestSeasonSlotIds: entrySlotIdsOf(contest) }, { entriesPerContest: () => null, entriesPerSquad: null });
     if (result.status !== 'created') throw new Error(`seed: entry refused (${result.status})`);
     return result.entry;
   }
