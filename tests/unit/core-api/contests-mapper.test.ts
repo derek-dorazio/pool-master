@@ -163,6 +163,7 @@ describe('toContestLeaderboardResponse', () => {
       currentRound: { roundNumber: 2, isComplete: false },
       participants: [],
       entries: [],
+      standsLevel: false,
       asOf: null,
     });
 
@@ -214,6 +215,7 @@ describe('toContestLeaderboardResponse', () => {
           },
         }],
       }],
+      standsLevel: false,
       asOf: null,
     });
 
@@ -265,6 +267,7 @@ describe('toContestLeaderboardResponse per-sport pick detail', () => {
         participant,
       }],
     }],
+    standsLevel: false,
     asOf,
   });
 

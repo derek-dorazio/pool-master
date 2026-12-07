@@ -356,7 +356,7 @@ export interface paths {
         put?: never;
         /**
          * Reset another user's password
-         * @description Emails the target user a password reset link, the same one they could ask for on sign in and under the same per-account hourly limit (#849); they set the new password themselves, and their sessions end when they do. To lock someone out at once, set the account Inactive or Suspended (`setUserStatus`), which signs them out everywhere. Answers what came of it: SENT, EMAIL_SKIPPED (the email settings or allow list held it back), NO_PASSWORD (the account signs in without one) or ACCOUNT_RATE_LIMITED. Root admin only (A6). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description Emails the target user a password reset link, the same one they could ask for on sign in and under the same per-account hourly limit (#849); they set the new password themselves, and their sessions end when they do. To lock someone out, set the account Inactive or Suspended (`setUserStatus`), which ends their sessions everywhere; an access token they hold lasts until it expires, at most 15 minutes. Answers what came of it: SENT, EMAIL_SKIPPED (the email settings or allow list held it back), NO_PASSWORD (the account signs in without one) or ACCOUNT_RATE_LIMITED. Root admin only (A6). More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         post: operations["resetUserPassword"];
         delete?: never;
@@ -415,7 +415,7 @@ export interface paths {
         get?: never;
         /**
          * Set a user's status
-         * @description Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction, so a suspension takes effect at once; a suspended account cannot sign in, refresh a session or make any request until a root admin sets it back. Idempotent. Rejected for the last remaining active root admin. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description Root admin only (#2415): sets any account to ACTIVE, INACTIVE or SUSPENDED. Leaving ACTIVE revokes every live session of the account in the same transaction: a suspended account cannot sign in (403 ACCOUNT_SUSPENDED) or refresh a session (401) until a root admin sets it back, and an access token it already holds keeps working until it expires, at most 15 minutes (rule A9; the token is not re-checked per request). Idempotent. Rejected for the last remaining active root admin. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         put: operations["setUserStatus"];
         post?: never;
@@ -9501,7 +9501,7 @@ export interface components {
              * @enum {string}
              */
             participantType: "INDIVIDUAL" | "TEAM";
-            /** @description Deprecated (#2040): never sent. A participant's feed ids are its provider mappings. */
+            /** @description Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
             externalId?: string;
             /** @description First name when the participant is a person. */
             firstName?: string;
@@ -9518,7 +9518,7 @@ export interface components {
              * @enum {string}
              */
             status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-            /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
+            /** @description Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
             externalIds: {
                 [key: string]: string;
             };
@@ -9568,7 +9568,7 @@ export interface components {
                  * @enum {string}
                  */
                 participantType: "INDIVIDUAL" | "TEAM";
-                /** @description Deprecated (#2040): never sent. A participant's feed ids are its provider mappings. */
+                /** @description Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
                 externalId?: string;
                 /** @description First name when the participant is a person. */
                 firstName?: string;
@@ -9585,7 +9585,7 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
+                /** @description Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
                 externalIds: {
                     [key: string]: string;
                 };
@@ -9621,7 +9621,7 @@ export interface components {
                  * @enum {string}
                  */
                 participantType: "INDIVIDUAL" | "TEAM";
-                /** @description Deprecated (#2040): never sent. A participant's feed ids are its provider mappings. */
+                /** @description Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
                 externalId?: string;
                 /** @description First name when the participant is a person. */
                 firstName?: string;
@@ -9638,7 +9638,7 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
+                /** @description Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
                 externalIds: {
                     [key: string]: string;
                 };
@@ -15454,7 +15454,7 @@ export interface components {
                  * @enum {string}
                  */
                 participantType: "INDIVIDUAL" | "TEAM";
-                /** @description Deprecated (#2040): never sent. A participant's feed ids are its provider mappings. */
+                /** @description Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
                 externalId?: string;
                 /** @description First name when the participant is a person. */
                 firstName?: string;
@@ -15471,7 +15471,7 @@ export interface components {
                  * @enum {string}
                  */
                 status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
+                /** @description Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
                 externalIds: {
                     [key: string]: string;
                 };
@@ -15624,7 +15624,7 @@ export interface components {
                      * @enum {string}
                      */
                     participantType: "INDIVIDUAL" | "TEAM";
-                    /** @description Deprecated (#2040): never sent. A participant's feed ids are its provider mappings. */
+                    /** @description Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
                     externalId?: string;
                     /** @description First name when the participant is a person. */
                     firstName?: string;
@@ -15641,7 +15641,7 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                    /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
+                    /** @description Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
                     externalIds: {
                         [key: string]: string;
                     };
@@ -15828,7 +15828,7 @@ export interface components {
                      * @enum {string}
                      */
                     participantType: "INDIVIDUAL" | "TEAM";
-                    /** @description Deprecated (#2040): never sent. A participant's feed ids are its provider mappings. */
+                    /** @description Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
                     externalId?: string;
                     /** @description First name when the participant is a person. */
                     firstName?: string;
@@ -15845,7 +15845,7 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                    /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
+                    /** @description Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
                     externalIds: {
                         [key: string]: string;
                     };
@@ -20624,6 +20624,8 @@ export interface components {
             scoringDefinitionId: "STROKES_TO_PAR_TOTAL" | "FINISH_POSITION_POINTS" | "KNOCKOUT_ROUND_POINTS" | "COMPOSITE_TOTAL";
             /** @description A score of 0 as the scoring definition shows it ("E" to par, "0" points): what a live board shows for every entry while none has a score yet. */
             levelScoreText: string;
+            /** @description Whether the board stands level (#1768, #2632): the contest is live and no entry has a score yet, so every entry holds 1st together ("T1"; "1" alone) and its total reads `levelScoreText`. False otherwise, a final board with nothing scored included, whose entries stay unplaced. */
+            standsLevel: boolean;
             /** @description How an entry's picks combine into its total. */
             countingRule: {
                 /**
@@ -20687,7 +20689,7 @@ export interface components {
                      * @enum {string}
                      */
                     participantType: "INDIVIDUAL" | "TEAM";
-                    /** @description Deprecated (#2040): never sent. A participant's feed ids are its provider mappings. */
+                    /** @description Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
                     externalId?: string;
                     /** @description First name when the participant is a person. */
                     firstName?: string;
@@ -20704,7 +20706,7 @@ export interface components {
                      * @enum {string}
                      */
                     status: "ACTIVE" | "INACTIVE" | "RETIRED" | "SUSPENDED";
-                    /** @description Deprecated (#2040): always empty. A participant's feed ids are its provider mappings. */
+                    /** @description Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings. */
                     externalIds: {
                         [key: string]: string;
                     };
@@ -34591,7 +34593,7 @@ export interface components {
              * Format: date-time
              * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs. Extend it with extendLeaguePlanRenewal.
              */
-            previewEndsAt: string | null;
+            giftEndsAt: string | null;
             /**
              * Format: date-time
              * @description ISO 8601 datetime string.
@@ -34629,7 +34631,7 @@ export interface components {
                  * Format: date-time
                  * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs. Extend it with extendLeaguePlanRenewal.
                  */
-                previewEndsAt: string | null;
+                giftEndsAt: string | null;
                 /**
                  * Format: date-time
                  * @description ISO 8601 datetime string.

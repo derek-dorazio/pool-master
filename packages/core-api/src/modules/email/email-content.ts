@@ -12,6 +12,7 @@ import {
   formatContestTypeName,
   type ContestType,
   type SportEvent,
+  scoreRankOf,
 } from '@poolmaster/shared/domain';
 import type { EmailContestFormat, EmailEventHeader } from './system-email-templates';
 
@@ -147,7 +148,7 @@ const ORDINAL_SUFFIXES = new Map([[1, 'st'], [2, 'nd'], [3, 'rd']]);
 
 /** A place as a sentence reads it: "6th", or "T2" for a shared 2nd, from whether the place is shared. */
 export function formatStandingPlace(row: { position: number; tied: boolean }): string {
-  if (row.tied) return `T${String(row.position)}`;
+  if (row.tied) return scoreRankOf(row.position, true).displayPosition;
   const lastTwo = row.position % 100;
   const suffix = lastTwo >= 11 && lastTwo <= 13 ? 'th' : ORDINAL_SUFFIXES.get(row.position % 10) ?? 'th';
   return `${String(row.position)}${suffix}`;

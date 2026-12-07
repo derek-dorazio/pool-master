@@ -196,7 +196,7 @@ describe('Pick\'em contest leaderboard', () => {
     const peek = await screen.findByTestId('pick-em-leaderboard-week-slot-week-2-entry-2-peek-callout');
     expect(peek).toHaveTextContent('Week 2');
     expect(peek).toHaveTextContent('Right1 of 3');
-    expect(peek).toHaveTextContent('PlaceT1st of 2');
+    expect(peek).toHaveTextContent('PlaceT1 of 2');
     expect(peek).toHaveTextContent('MissedDAL');
   });
 

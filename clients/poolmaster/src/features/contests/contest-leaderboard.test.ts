@@ -120,6 +120,7 @@ function responseFixture(
     countingRule: { type: 'BEST_N', count: 2, pickCount: 6 },
     upsetBonus: false,
     levelScoreText: 'E',
+    standsLevel: false,
     unplayedRoundToPar: 8,
     unplayedRoundToParText: '+8',
     currentRound: null,
@@ -299,18 +300,30 @@ describe('buildLeaderboardView', () => {
       ]);
   });
 
-  it('ties every entry at 1st with a 0 total on a live contest while nothing on the board is scored yet', () => {
+  it('shows a level board as the API places it: every entry sharing 1st at the level score, and the board marked unscored', () => {
     const view = buildLeaderboardView(responseFixture({
+      standsLevel: true,
       entries: [
-        entryFixture({ entryId: 'entry-a', displayPosition: null, totalScore: null }),
-        entryFixture({ entryId: 'entry-b', displayPosition: null, totalScore: null }),
+        entryFixture({ entryId: 'entry-a', position: 1, tied: true, displayPosition: 'T1', totalScore: null, totalScoreText: 'E' }),
+        entryFixture({ entryId: 'entry-b', position: 1, tied: true, displayPosition: 'T1', totalScore: null, totalScoreText: 'E' }),
       ],
-    }), undefined, { isLive: true });
+    }));
 
     expect(view.isUnscored).toBe(true);
     expect(view.entries.map((entry) => [entry.entryId, entry.position, entry.displayPosition, entry.total]))
       .toEqual([['entry-a', 1, 'T1', 'E'], ['entry-b', 1, 'T1', 'E']]);
-    expect(buildLeaderboardView(responseFixture({ entries: [entryFixture({ displayPosition: null, totalScore: null })] }), undefined, { isLive: true }).entries[0].displayPosition).toBe('1');
+  });
+
+  it('places no entry itself: a board with nothing scored that the API does not call level keeps its entries unplaced', () => {
+    const view = buildLeaderboardView(responseFixture({
+      entries: [
+        entryFixture({ entryId: 'entry-a', position: null, displayPosition: null, totalScore: null, totalScoreText: null }),
+        entryFixture({ entryId: 'entry-b', position: null, displayPosition: null, totalScore: null, totalScoreText: null }),
+      ],
+    }));
+
+    expect(view.isUnscored).toBe(false);
+    expect(view.entries.map((entry) => [entry.position, entry.displayPosition, entry.total])).toEqual([[null, null, null], [null, null, null]]);
   });
 
   it('leaves an unscored final board unplaced, so a contest whose events were all cancelled crowns nobody', () => {

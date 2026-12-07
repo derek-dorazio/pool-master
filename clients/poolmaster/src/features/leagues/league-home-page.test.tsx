@@ -163,6 +163,7 @@ function liveLeaderboard(contestId: string, entries: ReturnType<typeof standing>
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     upsetBonus: false,
     levelScoreText: 'E',
+    standsLevel: false,
     unplayedRoundToPar: 8,
     unplayedRoundToParText: '+8',
     currentRound: null,

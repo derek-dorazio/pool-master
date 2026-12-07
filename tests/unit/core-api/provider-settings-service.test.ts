@@ -1,6 +1,6 @@
 import { ProviderCode, type ProviderSettings } from '@poolmaster/shared/domain';
 import type { ProviderSettingsRepository } from '@poolmaster/shared/db';
-import { ProviderSettingsError, ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
+import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { ProviderSettingsStore } from '../../../packages/core-api/src/modules/ingestion/provider-settings-store';
 import { ProviderWebhookSwitch } from '../../../packages/core-api/src/modules/ingestion/provider-webhook-switch';
 import { BALLDONTLIE_TEST_LEAGUES, balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
@@ -71,7 +71,7 @@ describe('ProviderSettingsService (#1997)', () => {
     const missing = '00000000-0000-4000-8000-000000000000';
 
     await expect(service.updateProvider(missing, { requestsPerMinute: 9 })).rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
-    await expect(service.updateProvider(missing, { webhooksEnabled: true })).rejects.toBeInstanceOf(ProviderSettingsError);
+    await expect(service.updateProvider(missing, { webhooksEnabled: true })).rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 404 });
   });
 
   it('saves one of a provider\'s leagues, and this task takes the provider with it at once', async () => {

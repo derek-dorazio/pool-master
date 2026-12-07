@@ -62,6 +62,7 @@ function leaderboardFixture(entries: LeaderboardEntry[]): ContestLeaderboardResp
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     upsetBonus: false,
     levelScoreText: 'E',
+    standsLevel: false,
   unplayedRoundToPar: 8,
   unplayedRoundToParText: '+8',
     currentRound: null,
@@ -228,12 +229,12 @@ describe('buildTopStandings', () => {
     expect(result.myRowsBelow).toEqual([]);
   });
 
-  it('places every entry tied 1st at even par (E) before the first score, as the contest board does', () => {
+  it('shows every entry tied 1st at even par (E) before the first score as the API places them, as the contest board does', () => {
     const result = buildTopStandings(
-      leaderboardFixture([
-        entryFixture(1, { totalScore: null, totalScoreText: null, displayPosition: null }),
-        entryFixture(2, { totalScore: null, totalScoreText: null, displayPosition: null }),
-      ]),
+      { ...leaderboardFixture([
+        entryFixture(1, { totalScore: null, totalScoreText: 'E', position: 1, tied: true, displayPosition: 'T1' }),
+        entryFixture(2, { totalScore: null, totalScoreText: 'E', position: 1, tied: true, displayPosition: 'T1' }),
+      ]), standsLevel: true },
       null,
     );
 

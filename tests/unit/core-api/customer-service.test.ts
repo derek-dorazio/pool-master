@@ -74,7 +74,7 @@ describe('customerLeagues', () => {
       ],
     }), NOW);
 
-    expect(rows.map((row) => [row.id, row.previewEndsAt])).toEqual([
+    expect(rows.map((row) => [row.id, row.giftEndsAt])).toEqual([
       ['running', new Date('2027-01-01T00:00:00.000Z')],
       ['ended', null],
       ['ending-now', null],
@@ -106,7 +106,7 @@ describe('CustomerService', () => {
 
     const leagues = await service.listLeagues();
 
-    expect(leagues).toEqual([expect.objectContaining({ id: 'league-1', previewEndsAt: null })]);
+    expect(leagues).toEqual([expect.objectContaining({ id: 'league-1', giftEndsAt: null })]);
     expect(info).toHaveBeenCalledWith(expect.objectContaining({ action: 'customers.leagues.success', data: { leagueCount: 1 } }), expect.any(String));
   });
 
@@ -114,7 +114,7 @@ describe('CustomerService', () => {
     const leagues = await new CustomerService({ reader: reader() }).listLeagues();
 
     // The fixture's preview ends 2027-03-01, after any day this suite runs before then, and before any after.
-    expect(leagues[0]?.previewEndsAt).toEqual(Date.now() < Date.parse('2027-03-01T00:00:00.000Z') ? new Date('2027-03-01T00:00:00.000Z') : null);
+    expect(leagues[0]?.giftEndsAt).toEqual(Date.now() < Date.parse('2027-03-01T00:00:00.000Z') ? new Date('2027-03-01T00:00:00.000Z') : null);
   });
 
   it('lists every user as the reader found them', async () => {

@@ -1,4 +1,5 @@
 import { cupWords } from '@poolmaster/shared/display-strings';
+import { scoreRankOf } from '@poolmaster/shared/domain';
 import type { CupDto, CupProjectionDto, CupSquadPointsDto, CupStandingRowDto } from '@poolmaster/shared/dto';
 import type { CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../modules/cups/service';
 
@@ -70,7 +71,7 @@ export function toCupSquadPointsDto(view: CupSquadPointsView): CupSquadPointsDto
       name: row.contest.name,
       completedAt: row.contest.completedAt?.toISOString() ?? null,
       place: row.finish?.place ?? null,
-      displayPlace: row.finish === null ? null : row.finish.tiedCount > 1 ? `T${row.finish.place}` : String(row.finish.place),
+      displayPlace: row.finish === null ? null : scoreRankOf(row.finish.place, row.finish.tiedCount > 1).displayPosition,
       rankedEntryCount: row.finish?.rankedEntryCount ?? 0,
       points: row.points,
     })),
