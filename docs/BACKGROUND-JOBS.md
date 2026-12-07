@@ -66,6 +66,7 @@ so on purpose.
 | `SPORT_EVENT_RESULTS_CHANGED` | `rebuild-leaderboards-for-changed-results` | `REBUILD_LEADERBOARDS` |
 | `SPORT_EVENT_GAMES_CHANGED` | `refresh-slot-tiebreakers` | `REFRESH_SLOT_TIEBREAKERS` |
 | `SPORT_EVENT_GAMES_CHANGED` | `recheck-event-reminders` | `RECHECK_EVENT_REMINDERS` |
+| `SPORT_EVENT_GAMES_CHANGED` | `refresh-season-slot-dates` | `REFRESH_SEASON_SLOT_DATES` |
 | `GAME_DECIDED` | `rebuild-leaderboards-for-decided-game` | `REBUILD_LEADERBOARDS` |
 | `GAME_DECIDED` | `refresh-slot-tiebreakers-for-decided-game` | `REFRESH_SLOT_TIEBREAKERS` |
 | `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_EVENT_REMINDERS` |
@@ -90,6 +91,8 @@ so on purpose.
 | `SEASON_SLOT_STATUS_CHANGED` | `crown-slot-cups` | `CROWN_DUE_CUPS` |
 | `SEASON_COMPETITION_STATUS_CHANGED` | `refresh-season-phase-status` | `REFRESH_SEASON_PHASE_STATUS` |
 | `SEASON_SLOTS_RESCHEDULED` | `reopen-rescheduled-slot-contests` | `REOPEN_EVENT_CONTESTS` |
+| `SEASON_SLOTS_RESCHEDULED` | `recheck-event-reminders-for-rescheduled-slots` | `RECHECK_EVENT_REMINDERS` |
+| `SEASON_SLOTS_RESCHEDULED` | `refresh-slot-tiebreakers-for-rescheduled-slots` | `REFRESH_SLOT_TIEBREAKERS` |
 | `SEASON_SLOT_FOUND_UNPLAYED` | `refresh-unplayed-slot-competition` | `REFRESH_SEASON_COMPETITION_STATUS` |
 | `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON` | `catch-up-event-status` | `REFRESH_SLOT_STATUS`, `REFRESH_EVENT_STATUS` |
 | `GAME_PLAYER_STATS_CHANGED` | `score-changed-game-players` | `SCORE_GAME_PLAYERS` |

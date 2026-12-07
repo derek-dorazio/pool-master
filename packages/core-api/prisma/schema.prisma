@@ -270,6 +270,7 @@ enum PrismaBackgroundJobType {
   REMAP_PROVIDER
   DRAW_SQUARES_BOARD
   RECHECK_ALL_REMINDERS
+  REFRESH_SEASON_SLOT_DATES
 }
 
 enum PrismaBackgroundJobStatus {
@@ -6440,10 +6441,13 @@ model SportLeagueSeasonCompetitionSlot {
   sportLeagueSeasonCompetitionId String                  @map("sport_league_season_competition_id") @db.Uuid
   /// Source: FK (SportLeagueCompetitionSlot). Write: ONCE.
   sportLeagueCompetitionSlotId   String                  @map("sport_league_competition_slot_id") @db.Uuid
-  /// The earliest start and latest end of the slot's Games; null until the sync has matched one.
-  /// Source: COMPUTED (the events sync, from its placed Games) | ADMIN (a test slot's dates). Write: SYNCED.
+  /// The earliest and latest kickoff of the slot's Games: every covering contest's cutoff. Null
+  /// until a Game is matched. Once its event has placed a Game with a kickoff in it, its placed
+  /// Games are its one source, dated again after every write to them (#2689); before that the
+  /// events sync dates it from the provider's games for it.
+  /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates). Write: SYNCED.
   startsAt                       DateTime?               @map("starts_at") @db.Timestamptz
-  /// Source: COMPUTED (the events sync, from its placed Games) | ADMIN (a test slot's dates). Write: SYNCED.
+  /// Source: COMPUTED (`SeasonSlotDatesService` from its placed Games' kickoffs, or the events sync from the provider's games while it has none) | ADMIN (a test slot's dates). Write: SYNCED.
   endsAt                         DateTime?               @map("ends_at") @db.Timestamptz
   /// The dates a DATE_WINDOW slot's games are placed by (#2012): the schedule's own published dates
   /// for this Season, set by migration or by a root admin from the published schedule (#2149), kept

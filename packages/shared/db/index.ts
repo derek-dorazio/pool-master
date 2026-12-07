@@ -188,6 +188,7 @@ export type {
   SeasonSlotTeam,
   CurrentSeasonSlot,
   SyncedSlotsRecord,
+  EventSlotKickoffs,
   SeasonSlotGameChoices,
   SeasonSlotWindowTarget,
   NameMatchedSlotsRecord,
