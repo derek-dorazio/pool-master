@@ -165,6 +165,7 @@ import {
   areEventPicksRevealed,
   areMatchPicksRevealed,
   contestCutoff,
+  contestWindowReadsGames,
   cutoffTiming,
   openingRoundNumber,
   type ContestCutoff,
@@ -1931,11 +1932,12 @@ export class ContestService {
     if (entryIds.length === 0) return;
     const email = this.deps.email;
 
-    // The event's games place the receipt's change-until on a later round of an event under way.
+    // The event's games place the receipt's change-until on a later round of a test event under way,
+    // read only when the contest's window runs on them (`contestWindowReadsGames`).
     const [league, sportLeague, eventGames] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
-      this.deps.matches.findBySportEvent(sportEvent.id),
+      contestWindowReadsGames(contest, sportEvent) ? this.deps.matches.findBySportEvent(sportEvent.id) : Promise.resolve([]),
     ]);
     const tiebreaker = input.configuration?.tiebreaker ?? null;
     if (!league) {
