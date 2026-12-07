@@ -77,7 +77,10 @@ type ErrorStateProps = {
   title?: ReactNode;
 };
 
-/** Something failed to load: one red line saying what, with Retry at its right. */
+/**
+ * Something failed to load: one red line saying what, with Retry at its right. The message keeps
+ * at least 15rem, so on a phone the actions drop under it rather than squeeze it to a word a line.
+ */
 export function ErrorState({ action, body, onRetry, retryLabel = defaultRetryLabel(), size = "tile", testId, title }: ErrorStateProps) {
   return (
     <div
@@ -85,7 +88,7 @@ export function ErrorState({ action, body, onRetry, retryLabel = defaultRetryLab
       data-testid={testId}
       role="alert"
     >
-      <p className="min-w-0 flex-1">
+      <p className="min-w-0 flex-1 basis-60">
         {title ? <strong className="font-semibold">{title}</strong> : null}
         {title && body ? " " : null}
         {body ?? (title ? null : queryErrorText())}

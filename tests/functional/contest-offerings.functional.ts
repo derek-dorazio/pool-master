@@ -138,6 +138,8 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     expect(made.response?.status).toBe(201);
     const { contest } = expectDefined((await getContest({ client: c, path: { contestId: expectDefined(made.data).contest.id } })).data);
     expect(contest.coveredSlots.map((slot) => slot.seasonSlotId)).toEqual(tiered.seasonSlotIds);
+    // The contest names its test slot as the offering did: the slot's own name with its label, never the label alone.
+    expect(contest.coveredSlots.map((slot) => slot.name)).toEqual([tiered.label]);
     // Now the league has a contest on exactly the offering's slots, which Start shows as View.
     expect(expectMatchesSchema(ContestOfferingAtSlotResponseSchema, (await atSlot(tiered.startingSlotId)).data).existingContestId).toBe(contest.id);
   });

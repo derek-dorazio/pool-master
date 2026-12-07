@@ -40,9 +40,9 @@ function fakePrisma(rows: unknown[]) {
 }
 
 describe('PrismaProviderSyncFindingRepository — own-row subjects', () => {
-  it('names a slot finding\'s slot by its definition\'s name, or by the slot\'s own label where the definition has none, with its kind and week', async () => {
-    const named = row({ id: 'named', seasonSlot: { id: 'slot-1', label: 'Week 5 label', definition: { name: 'Kickoff Week', slotKind: SlotKind.WEEK, weekNumber: 5 } } });
-    const unnamed = row({ id: 'unnamed', seasonSlot: { id: 'slot-2', label: 'Week 6', definition: { name: null, slotKind: SlotKind.WEEK, weekNumber: 6 } } });
+  it('names a slot finding\'s slot by its definition\'s name, or its kind and week, with a test slot\'s label beside it', async () => {
+    const named = row({ id: 'named', seasonSlot: { id: 'slot-1', label: null, definition: { name: 'Kickoff Week', slotKind: SlotKind.WEEK, weekNumber: 5 } } });
+    const unnamed = row({ id: 'unnamed', seasonSlot: { id: 'slot-2', label: 'qa-week', definition: { name: null, slotKind: SlotKind.WEEK, weekNumber: 6 } } });
     const none = row({ id: 'none', participant: { id: 'team-1', name: 'Kansas City Chiefs' } });
     const { prisma } = fakePrisma([named, unnamed, none]);
 
@@ -50,7 +50,7 @@ describe('PrismaProviderSyncFindingRepository — own-row subjects', () => {
 
     expect(findings.map((finding) => [finding.id, finding.seasonSlot, finding.participant])).toEqual([
       ['named', { id: 'slot-1', name: 'Kickoff Week', slotKind: SlotKind.WEEK, weekNumber: 5 }, null],
-      ['unnamed', { id: 'slot-2', name: 'Week 6', slotKind: SlotKind.WEEK, weekNumber: 6 }, null],
+      ['unnamed', { id: 'slot-2', name: 'Week 6 (qa-week)', slotKind: SlotKind.WEEK, weekNumber: 6 }, null],
       ['none', null, { id: 'team-1', name: 'Kansas City Chiefs' }],
     ]);
   });

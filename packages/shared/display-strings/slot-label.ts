@@ -21,6 +21,17 @@ export function slotLabel(slot: SlotLabelSource): string {
 }
 
 /**
+ * What a Season slot is called where it may be a test slot (QA only, #2696): its name as
+ * `slotLabel` gives it, with its label beside it ("Quarterfinal (cfp-2025-26)"), so two test
+ * slots of one definition differ and the round they play still shows. A slot with no label is
+ * named as every screen names it.
+ */
+export function testSlotName(slot: SlotLabelSource & { readonly label: string | null }): string {
+  const name = slotLabel(slot);
+  return slot.label === null ? name : displayString('word.testSlotLabel', { name, label: slot.label });
+}
+
+/**
  * What each of an event's rounds is called (#2006), read from any of its rounds or games: the
  * label of the slot it is played in, where it is the slot's only round. Rounds that share a slot
  * (a golf tournament's four) and a round number none of them carries read "Round N".

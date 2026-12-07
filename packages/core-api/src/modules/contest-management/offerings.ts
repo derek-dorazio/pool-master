@@ -21,7 +21,7 @@ import {
   NOT_OVER_SEASON_SLOT_STATUSES,
 } from '@poolmaster/shared/domain';
 import type { SeasonSlotTeam } from '@poolmaster/shared/db';
-import { displayString, slotLabel } from '@poolmaster/shared/display-strings';
+import { displayString, testSlotName } from '@poolmaster/shared/display-strings';
 import { eventOpening, slotsWindow, type EventContestOpening, type EventOpeningState } from './contest-opening';
 
 /** A Season slot of a league's current Season, as offerings read it. */
@@ -82,23 +82,17 @@ const START_STATUSES: Readonly<Record<TemplateCoverageMode, readonly SeasonSlotS
   [TemplateCoverageMode.FROM_SLOT]: [SeasonSlotStatus.SCHEDULED],
 };
 
-/** A slot's name as an offering reads it; a test slot adds its label, so two test slots differ. */
-function slotName(slot: SportLeagueSeasonSlot): string {
-  const name = slotLabel(slot);
-  return slot.label === null ? name : displayString('word.testSlotLabel', { name, label: slot.label });
-}
-
 /** What the covered slots are called together: one slot's name, a run of weeks, or first to last. */
 function offeringLabel(slots: readonly SportLeagueSeasonSlot[]): string {
   // poolmaster-allow-position: the covered slots in play order; the first and last name the run
   const first = slots[0];
   // poolmaster-allow-position: the covered slots in play order; the first and last name the run
   const last = slots[slots.length - 1];
-  if (slots.length === 1) return slotName(first);
+  if (slots.length === 1) return testSlotName(first);
   if (slots.every((slot) => slot.slotKind === SlotKind.WEEK && slot.weekNumber !== null && slot.name === null && slot.label === null)) {
     return displayString('word.weekRange', { first: first.weekNumber ?? 0, last: last.weekNumber ?? 0 });
   }
-  return displayString('word.slotRange', { first: slotName(first), last: slotName(last) });
+  return displayString('word.slotRange', { first: testSlotName(first), last: testSlotName(last) });
 }
 
 /** The contest name an offering suggests: what it covers, then its contest type. */
@@ -237,7 +231,7 @@ export function offeringEventsOf(
     const event = events.get(sportEventId);
     if (event === undefined) return [];
     const next = slotToStartNext(eventSlots.get(sportEventId) ?? [], event, now);
-    return [{ sportEventId, nextSlotName: next === null ? null : slotName(next) }];
+    return [{ sportEventId, nextSlotName: next === null ? null : testSlotName(next) }];
   });
 }
 
