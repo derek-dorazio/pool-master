@@ -455,8 +455,9 @@ describe('SDK Functional: a survivor season (#719)', () => {
     /** Each entry's place, whether it is in, its lives left, the week it went out, its weeks survived and each week's outcome. */
     const board = async () => {
       const read = await getSurvivorLeaderboard({ client: cara.client, path: { contestId } });
-      return Object.fromEntries(expectMatchesSchema(SurvivorLeaderboardResponseSchema, read.data).entries.map((entry) => [entry.entryId, [
-        entry.displayPosition, entry.alive, entry.livesLeft, entry.eliminatedInWeek, entry.weeksSurvived, entry.weeks.map((week) => week.outcome),
+      const answer = expectMatchesSchema(SurvivorLeaderboardResponseSchema, read.data);
+      return Object.fromEntries(answer.entries.map((entry) => [entry.entryId, [
+        entry.displayPosition, entry.alive, entry.livesLeft, weekPlaceOf(answer, entry.eliminatedInSlotId), entry.weeksSurvived, entry.weeks.map((week) => week.outcome),
       ]]));
     };
     const pickAndSubmit = async (client: Client, week: Awaited<ReturnType<typeof releasedWeek>>, entryId: string, pick: ReturnType<typeof week1.pick>) => {
