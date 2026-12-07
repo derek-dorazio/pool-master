@@ -12,6 +12,7 @@
  * - Cara picks the Jets: out in week 1.
  * - Dan picks the Bills, then leaves week 2 in draft: out in week 2.
  */
+import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { NO_BRACKET_SEATS } from '../../support/no-bracket-seats';
 import { NO_POLLS } from '../../support/poll-ranks';
 import { AWAY_SIDE, HOME_SIDE, legacyMatch, withHomeAway, homeAwayOf, type HomeAwayFields } from '../../support/match-sides';
@@ -156,7 +157,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     now: () => now,
   });
   const contestService = new ContestService(deps);
-  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
+  const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
   // The season reads a test counts (#1201).
   const seasonReads = { sportEvents: world.sportEventRepo(), matches: games.matchRepo() };
   const predictions = new PredictionService({
@@ -913,7 +914,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     const reads: string[] = [];
     const matches = context.games.matchRepo();
     const sportEvents = context.world.sportEventRepo();
-    const settlement = new ContestSettlementService({
+    const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT,
       domainEvents: testDomainEvents(),
       ...context.deps,
       matches: {

@@ -260,7 +260,7 @@ describe('PlayerRatingService.rateLeague over Games it can\'t score', () => {
     expect(store.resolved).toEqual([expect.objectContaining({ exceptParticipantIds: [] })]);
     expect(store.written[0]?.jobs).toEqual([expect.objectContaining({
       type: BackgroundJobType.SCORE_GAME_PLAYERS,
-      payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g2', 'g3'] },
+      payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g2', 'g3'], finalBoxScoreGameIds: [] },
     }), expect.objectContaining({ type: BackgroundJobType.BUILD_PLAYER_TIER_SETS, payload: expect.objectContaining({ sportLeagueId: 'league-1' }) })]);
   });
 

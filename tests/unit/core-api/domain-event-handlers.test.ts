@@ -27,6 +27,7 @@ import { slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { NOBODY_TOLD } from '../../support/domain-events';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { expectDefined } from '../../support/expect-defined';
+import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { reg } from '../../support/provider-places';
@@ -382,15 +383,31 @@ describe('Status bubbling handlers (#2013)', () => {
       type: DomainEventType.GAME_PLAYER_STATS_CHANGED,
       sportLeagueId: 'league-nfl',
       events: [
-        { sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-b', 'game-a'] },
-        { sportEventId: 'event-2', sportEventRoundMatchGameIds: [] },
+        { sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-b', 'game-a'], finalBoxScoreGameIds: [] },
+        { sportEventId: 'event-2', sportEventRoundMatchGameIds: [], finalBoxScoreGameIds: [] },
       ],
     } as const;
 
     expect(await score.jobs(changed, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([
       expect.objectContaining({
         type: BackgroundJobType.SCORE_GAME_PLAYERS,
-        payload: { sportLeagueId: 'league-nfl', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-a', 'game-b'] },
+        payload: { sportLeagueId: 'league-nfl', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-a', 'game-b'], finalBoxScoreGameIds: [] },
+      }),
+    ]);
+  });
+
+  it('a Game read for the first time since its final is scored and named to be marked final, even when its box score did not change', async () => {
+    const [score] = DOMAIN_EVENT_HANDLERS.GAME_PLAYER_STATS_CHANGED;
+    const finalRead = {
+      type: DomainEventType.GAME_PLAYER_STATS_CHANGED,
+      sportLeagueId: 'league-nfl',
+      events: [{ sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-b'], finalBoxScoreGameIds: ['game-c', 'game-b'] }],
+    } as const;
+
+    expect(await score.jobs(finalRead, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([
+      expect.objectContaining({
+        type: BackgroundJobType.SCORE_GAME_PLAYERS,
+        payload: { sportLeagueId: 'league-nfl', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-b', 'game-c'], finalBoxScoreGameIds: ['game-b', 'game-c'] },
       }),
     ]);
   });
@@ -471,8 +488,8 @@ describe('Player rating handlers (#2028)', () => {
     expect(scoreUnscored.when?.(written([]))).toBe(false);
     expect(await scoreUnscored.jobs(written([{ sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g2', 'g1'] }, { sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'] }]), context()))
       .toEqual([
-        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g1', 'g2'] } }),
-        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'] } }),
+        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g1', 'g2'], finalBoxScoreGameIds: [] } }),
+        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'], finalBoxScoreGameIds: [] } }),
       ]);
   });
 });
@@ -1055,13 +1072,22 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
 
 describe('settleContestJobHandler', () => {
   it.each([
-    ['a contest it completed', { slotsSettled: 1, standingsUpserted: 2, completed: true }, 2],
-    ['a contest still waiting for a slot', { slotsSettled: 1, standingsUpserted: 0, completed: false }, 1],
+    ['a contest it completed', { slotsSettled: 1, standingsUpserted: 2, completed: true, recheckAt: null }, 2],
+    ['a contest still waiting for a slot', { slotsSettled: 1, standingsUpserted: 0, completed: false, recheckAt: null }, 1],
   ])('settles %s at the job\'s settle time and reports each slot it froze, and the contest when it completed', async (_case, settled, changedCount) => {
     const settleContest = jest.fn().mockResolvedValue({ contestId: 'contest-1', ...settled });
 
     await expect(settleContestJobHandler({ settleContest })({ contestId: 'contest-1', settleAt: '2026-05-31T22:00:00.000Z' })).resolves.toEqual({ changedCount });
     expect(settleContest).toHaveBeenCalledWith('contest-1', { settleAt: new Date('2026-05-31T22:00:00.000Z') });
+  });
+  it('runs again when a contest picking players waits on its Games\' final box scores, settling nothing until then', async () => {
+    const recheckAt = new Date('2026-05-31T22:02:00.000Z');
+    const settleContest = jest.fn().mockResolvedValue({ contestId: 'contest-1', slotsSettled: 0, standingsUpserted: 0, completed: false, recheckAt });
+
+    const answer = await settleContestJobHandler({ settleContest })({ contestId: 'contest-1', settleAt: '2026-05-31T22:00:00.000Z' });
+
+    expect(answer).toBeInstanceOf(RunAgainLater);
+    expect(answer).toMatchObject({ at: recheckAt });
   });
 });
 

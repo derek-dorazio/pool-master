@@ -1,0 +1,107 @@
+import type { FinalBoxScoreAwaitedGame } from '@poolmaster/shared/db';
+import { BackgroundJobType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
+import { FinalBoxScoreWait } from '../../../packages/core-api/src/modules/contests/final-box-score-wait';
+import { inMemoryBackgroundJobs, testCurrentJobStart } from '../../support/in-memory-background-jobs';
+
+/**
+ * A contest picking players waits on its Games' final box scores (#2670): it asks for a read of
+ * each waiting event, tells a root admin of a Game past its provider league's wait, and once
+ * nothing waits resolves its slots' findings.
+ */
+
+const NOW = new Date('2026-12-06T22:00:00.000Z');
+const MINUTE_MS = 60 * 1000;
+const LEAGUE = '00000000-0000-4000-8000-000000000001';
+const EVENT_1 = '00000000-0000-4000-8000-000000000011';
+const EVENT_2 = '00000000-0000-4000-8000-000000000012';
+const GAME_1 = '00000000-0000-4000-8000-000000000021';
+const GAME_2 = '00000000-0000-4000-8000-000000000022';
+const GAME_3 = '00000000-0000-4000-8000-000000000023';
+
+function awaited(id: string, overrides: Partial<FinalBoxScoreAwaitedGame> = {}): FinalBoxScoreAwaitedGame {
+  return {
+    sportEventRoundMatchGameId: id,
+    sportEventId: EVENT_1,
+    sportLeagueId: LEAGUE,
+    seasonSlotId: 'slot-super-bowl',
+    completedAt: new Date(NOW.getTime() - 5 * MINUTE_MS),
+    provider: { providerId: 'provider-bdl', providerCode: ProviderCode.BALLDONTLIE, waitMinutes: 120, providerGameId: `feed-${id.slice(-1)}` },
+    ...overrides,
+  };
+}
+
+function harness(games: FinalBoxScoreAwaitedGame[]) {
+  const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
+  const enqueued: BackgroundJobRequest[] = [];
+  const raised: ProviderSyncFindingRaise[] = [];
+  const resolved: Array<{ kind: ProviderSyncFindingKind; seasonSlotIds: readonly string[] }> = [];
+  const asked: Array<readonly string[]> = [];
+  const wait = new FinalBoxScoreWait({
+    stats: { findFinalBoxScoreAwaitedGames: async (seasonSlotIds) => { asked.push(seasonSlotIds); return games; } },
+    jobs: { request: (...args) => queue.request(...args), enqueueAll: async (requests) => { enqueued.push(...requests); return requests.length; } },
+    findings: {
+      raise: async (raises) => { raised.push(...raises); },
+      resolveOfSeasonSlots: async (input) => { resolved.push(input); return 0; },
+    },
+    now: () => NOW,
+  });
+  return { wait, enqueued, raised, resolved, asked };
+}
+
+describe('FinalBoxScoreWait', () => {
+  it('waits on nothing when every final Game of the slots has its final box score, and resolves the slots\' findings', async () => {
+    const { wait, enqueued, resolved, asked } = harness([]);
+
+    await expect(wait.waitingOn(['slot-a', 'slot-b'])).resolves.toBeNull();
+
+    expect(asked).toEqual([['slot-a', 'slot-b']]);
+    expect(enqueued).toEqual([]);
+    expect(resolved).toEqual([{ kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING, seasonSlotIds: ['slot-a', 'slot-b'] }]);
+  });
+
+  it('asks for one box score read per event of its waiting Games at once and looks again in two minutes, telling no root admin while within the wait', async () => {
+    const { wait, enqueued, raised, resolved } = harness([
+      awaited(GAME_1),
+      awaited(GAME_2),
+      awaited(GAME_3, { sportEventId: EVENT_2 }),
+    ]);
+
+    await expect(wait.waitingOn(['slot-super-bowl'])).resolves.toEqual({ games: 3, recheckAt: new Date(NOW.getTime() + 2 * MINUTE_MS) });
+
+    expect(enqueued).toEqual([
+      expect.objectContaining({ type: BackgroundJobType.SYNC_EVENT_BOX_SCORES, payload: { sportLeagueId: LEAGUE, sportEventId: EVENT_1, sportEventRoundMatchGameIds: [GAME_1, GAME_2] } }),
+      expect.objectContaining({ type: BackgroundJobType.SYNC_EVENT_BOX_SCORES, payload: { sportLeagueId: LEAGUE, sportEventId: EVENT_2, sportEventRoundMatchGameIds: [GAME_3] } }),
+    ]);
+    expect(raised).toEqual([]);
+    expect(resolved).toEqual([]);
+  });
+
+  it('raises one FINAL_BOX_SCORE_MISSING error per Game past its provider league\'s wait, keeps asking for the read, and looks again every half hour', async () => {
+    const overdue = awaited(GAME_1, { completedAt: new Date(NOW.getTime() - 120 * MINUTE_MS) });
+    const { wait, enqueued, raised } = harness([overdue, awaited(GAME_2)]);
+
+    await expect(wait.waitingOn(['slot-super-bowl'])).resolves.toEqual({ games: 2, recheckAt: new Date(NOW.getTime() + 30 * MINUTE_MS) });
+
+    expect(enqueued).toHaveLength(1);
+    expect(raised).toEqual([{
+      kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING,
+      severity: ProviderSyncFindingSeverity.ERROR,
+      sportLeagueId: LEAGUE,
+      sportEventId: EVENT_1,
+      seasonSlotId: 'slot-super-bowl',
+      providerId: 'provider-bdl',
+      providerValue: 'feed-1',
+      providerValueName: null,
+    }]);
+  });
+
+  it('tells a root admin at once of a Game no provider reads, asking for no read of it', async () => {
+    const { wait, enqueued, raised } = harness([awaited(GAME_1, { provider: null })]);
+
+    await expect(wait.waitingOn(['slot-super-bowl'])).resolves.toMatchObject({ games: 1 });
+
+    expect(enqueued).toEqual([]);
+    expect(raised).toEqual([expect.objectContaining({ kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING, providerId: null, providerValue: null })]);
+  });
+});

@@ -18,6 +18,8 @@ const CHIEFS = 'team-chiefs';
 const BILLS = 'team-bills';
 const RAVENS = 'team-ravens';
 const JETS = 'team-jets';
+/** When a test's read began. */
+const READ_STARTED_AT = new Date('2026-12-06T21:00:00Z');
 
 /** The feed's team ids, and the team each is mapped to. */
 const TEAM_FEED_IDS = new Map([['12', CHIEFS], ['4', BILLS], ['3', RAVENS], ['20', JETS]]);
@@ -27,6 +29,8 @@ const LINE_TEAM: Readonly<Record<string, string | null>> = { 33: '12', 17: '4', 
 function headToHeadGame(id: string, providerGameId: string | null, home = CHIEFS, away = BILLS, coveredBySettledPlayerPickContest = false): StatGame {
   return {
     coveredBySettledPlayerPickContest,
+    completedAt: null,
+    finalBoxScoreRead: false,
     sportEventRoundMatchGameId: id,
     sportEventRoundMatchId: `match-${id}`,
     sportEventId: 'event-week-12',
@@ -57,6 +61,10 @@ class InMemoryStats implements GamePlayerStatRepository {
 
   findStatGames(): Promise<StatGame[]> {
     throw new Error('The writer is handed its Games');
+  }
+
+  findFinalBoxScoreAwaitedGames(): Promise<never> {
+    throw new Error('The writer never asks which Games await a final box score');
   }
 
   findLeagueParticipantIds(): Promise<Set<string>> {
@@ -125,7 +133,7 @@ function harness() {
       resolveOfEventValuesOfSource: (_source, input) => { closed.push(input); return Promise.resolve(0); },
     },
   });
-  const write = (games: StatGame[], lines: ProviderPlayerGameStats[]) => writer.write({ sportLeagueId: 'league-nfl', providerCode: ProviderCode.BALLDONTLIE, providerSourceId: 'balldontlie', games, lines });
+  const write = (games: StatGame[], lines: ProviderPlayerGameStats[], readStartedAt = READ_STARTED_AT) => writer.write({ sportLeagueId: 'league-nfl', providerCode: ProviderCode.BALLDONTLIE, providerSourceId: 'balldontlie', games, lines, readStartedAt });
   return { stats, players, raised, unmapped, moved, closed, write, collected, queuedCount: () => queued };
 }
 
@@ -157,7 +165,7 @@ describe('GamePlayerStatWriter', () => {
     expect(collected).toEqual([{
       type: 'GAME_PLAYER_STATS_CHANGED',
       sportLeagueId: 'league-nfl',
-      events: [{ sportEventId: 'event-week-12', sportEventRoundMatchGameIds: ['game-1', 'game-2'] }],
+      events: [{ sportEventId: 'event-week-12', sportEventRoundMatchGameIds: ['game-1', 'game-2'], finalBoxScoreGameIds: [] }],
     }]);
     expect(stats.jobsWritten).toEqual([{ type: 'SCORE_GAME_PLAYERS', event: 'GAME_PLAYER_STATS_CHANGED' }]);
     expect(queuedCount()).toBe(1);
@@ -362,6 +370,52 @@ describe('GamePlayerStatWriter', () => {
 
     expect(counts).toMatchObject({ playersUnmapped: 1, gamesChanged: 1 });
     expect(stats.rows.map((row) => `${row.participantId}:${row.stat}=${String(row.value)}`).sort()).toEqual(['allen:RUSHING_TOUCHDOWNS=1', 'mahomes:PASSING_YARDS=300']);
+  });
+
+  describe('a final box score (#2670)', () => {
+    const FINAL_AT = new Date('2026-12-06T20:30:00Z');
+    const finalGame = (id: string, providerGameId: string, overrides: Partial<StatGame> = {}): StatGame => ({ ...headToHeadGame(id, providerGameId), completedAt: FINAL_AT, ...overrides });
+
+    it('names a Game final before the read began, read for the first time since, to be scored and marked final even when its box score did not change', async () => {
+      const { stats, write, collected } = harness();
+      await write([headToHeadGame('game-1', '7001')], box);
+      collected.length = 0;
+      stats.jobsWritten.length = 0;
+
+      await write([finalGame('game-1', '7001')], box);
+
+      expect(collected).toEqual([{
+        type: 'GAME_PLAYER_STATS_CHANGED',
+        sportLeagueId: 'league-nfl',
+        events: [{ sportEventId: 'event-week-12', sportEventRoundMatchGameIds: [], finalBoxScoreGameIds: ['game-1'] }],
+      }]);
+      expect(stats.jobsWritten).toEqual([{ type: 'SCORE_GAME_PLAYERS', event: 'GAME_PLAYER_STATS_CHANGED' }]);
+    });
+
+    it('names a changed Game both to be scored and to be marked final', async () => {
+      const { write, collected } = harness();
+
+      await write([finalGame('game-1', '7001')], box);
+
+      expect(collected).toEqual([expect.objectContaining({
+        events: [{ sportEventId: 'event-week-12', sportEventRoundMatchGameIds: ['game-1'], finalBoxScoreGameIds: ['game-1'] }],
+      })]);
+    });
+
+    it('does not mark final a Game whose read began before it went final, one already marked, or one the feed sent no line for', async () => {
+      const { stats, write, collected } = harness();
+      await write([headToHeadGame('game-1', '7001'), headToHeadGame('game-2', '7002', RAVENS, 'team-steelers')], box);
+      collected.length = 0;
+
+      await write([
+        finalGame('game-1', '7001', { completedAt: READ_STARTED_AT }),
+        finalGame('game-2', '7002', { sportEventRoundMatchGameId: 'game-2', finalBoxScoreRead: true }),
+        finalGame('game-3', '7003'),
+      ], box);
+
+      expect(collected).toEqual([]);
+      expect(stats.jobsWritten).toHaveLength(1);
+    });
   });
 
   it('ignores a line for a game it was not asked to write, and a Game with no provider id', async () => {

@@ -186,8 +186,10 @@ function openWhere(filter: ProviderSyncFindingResolveFilter): Prisma.ProviderSyn
     providerValue: providerValueWhere(filter),
     syncKind: filter.syncKind,
     ...(filter.exceptParticipantIds !== undefined && { participantId: { notIn: [...filter.exceptParticipantIds] } }),
-    // One slot named (18.B), or every slot but those a check still finds (#2383).
-    seasonSlotId: filter.seasonSlotId ?? (filter.exceptSeasonSlotIds !== undefined ? { notIn: [...filter.exceptSeasonSlotIds] } : undefined),
+    // One slot named (18.B), any of several (#2670), or every slot but those a check still finds (#2383).
+    seasonSlotId: filter.seasonSlotId
+      ?? (filter.seasonSlotIds !== undefined ? { in: [...filter.seasonSlotIds] } : undefined)
+      ?? (filter.exceptSeasonSlotIds !== undefined ? { notIn: [...filter.exceptSeasonSlotIds] } : undefined),
     cupId: filter.cupId,
     ...(filter.lastSeenBefore !== undefined && { lastSeenAt: { lt: filter.lastSeenBefore } }),
     ...(filter.movedFrom !== undefined && {

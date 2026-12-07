@@ -113,3 +113,37 @@ describe('GamePlayerScoreService.scoreGames and the league\'s ratings', () => {
     expect(await jobsWritten(false)).toEqual([]);
   });
 });
+
+describe('GamePlayerScoreService.scoreGames for a Game\'s first box score read since its final', () => {
+  const NOW = new Date('2026-12-06T22:00:00.000Z');
+
+  it('marks the Game final in the same write as its scores, at the scoring\'s time', async () => {
+    const writes: Array<Parameters<GamePlayerScoreRepository['replaceGameScores']>[0]> = [];
+    const scores: GamePlayerScoreRepository = {
+      findCompositeTotals: async () => [],
+      findScoringGames: async () => [GAME],
+      findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }]]]),
+      replaceGameScores: async (input) => { writes.push(input); return true; },
+    };
+    const service = new GamePlayerScoreService({ scores, stats: statsGrowing(), domainEvents: testDomainEvents(), now: () => NOW });
+
+    await service.scoreGames({ sportLeagueId: 'league-1', sportEventRoundMatchGameIds: ['game-1'], finalBoxScoreGameIds: ['game-1'] });
+
+    expect(writes).toEqual([expect.objectContaining({ finalBoxScoreGameIds: ['game-1'], scoredAt: NOW, rows: [expect.objectContaining({ participantId: 'player-1' })] })]);
+  });
+
+  it('still marks a Game with no composite to score it under final, and never one of another league', async () => {
+    const writes: Array<Parameters<GamePlayerScoreRepository['replaceGameScores']>[0]> = [];
+    const scores: GamePlayerScoreRepository = {
+      findCompositeTotals: async () => [],
+      findScoringGames: async () => [{ ...GAME, platformScoringProfileIds: [] }, { ...GAME, sportEventRoundMatchGameId: 'game-other', sportLeagueId: 'league-2' }],
+      findProfileWeights: async () => new Map(),
+      replaceGameScores: async (input) => { writes.push(input); return true; },
+    };
+    const service = new GamePlayerScoreService({ scores, stats: { findGameStats: async () => [] }, domainEvents: testDomainEvents(), now: () => NOW });
+
+    await expect(service.scoreGames({ sportLeagueId: 'league-1', sportEventRoundMatchGameIds: ['game-1', 'game-other'], finalBoxScoreGameIds: ['game-1', 'game-other'] }))
+      .resolves.toEqual({ gamesScored: 0, rowsWritten: 0 });
+    expect(writes).toEqual([{ sportLeagueId: 'league-1', games: [], rows: [], finalBoxScoreGameIds: ['game-1'], scoredAt: NOW }]);
+  });
+});

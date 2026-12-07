@@ -1563,6 +1563,15 @@ export const ProviderSyncFindingKind = {
    */
   STATS_CHANGED_AFTER_SETTLEMENT: 'STATS_CHANGED_AFTER_SETTLEMENT',
   /**
+   * A contest picking players waits to settle on a final Game whose box score has not been read
+   * since it went final (#2670), past its provider league's `finalBoxScoreWaitMinutes`. The
+   * contest keeps waiting, never settling on unseen stats; a league whose plan has no player stats
+   * also has PROVIDER_PLAN_HAS_NO_STATS open, which is the cause. ERROR. Raised by the contest's
+   * settlement, once per Game. Subject: league, event, the Game's Season slot, Provider and the
+   * provider's game id. It resolves once the slot's Games have their final box scores.
+   */
+  FINAL_BOX_SCORE_MISSING: 'FINAL_BOX_SCORE_MISSING',
+  /**
    * A draft postseason event's field is loaded while seats of its Season's bracket hold no team
    * (#2182): the feed sends no seed for them, so a root admin sets them from the published bracket
    * in the slot dialog. Seeds are never worked out. WARNING; the SEATS_FILLED ready check holds

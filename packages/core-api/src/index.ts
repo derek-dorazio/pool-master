@@ -293,7 +293,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     syncedLeagues: () => new PrismaSportLeagueRepository(prisma).findEventSynced(),
     logger: app.log,
   });
-  const contestSettlement = createContestSettlementService(prisma, app.log, { domainEvents });
+  const contestSettlement = createContestSettlementService(prisma, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings });
   const eventLifecycleService = createEventLifecycleService(prisma, {
     domainEvents,
     logger: app.log,

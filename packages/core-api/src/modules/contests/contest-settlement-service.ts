@@ -27,7 +27,9 @@ import {
   isMatchDecided,
   isSlotCounted,
   isSlotStatusSettled,
+  PLAYER_PICK_CONTEST_TYPES,
 } from '@poolmaster/shared/domain';
+import type { FinalBoxScoreWait } from './final-box-score-wait';
 import { loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError } from './pick-em-standings';
 import type { PickEmScoring } from './pick-em-standings';
 import { loadSurvivorSeason, type SurvivorStandingsReadDeps } from './survivor-standings';
@@ -96,6 +98,11 @@ export interface ContestSettlementSummary {
   /** The contest's standings written: its totals, once every covered slot is finished. */
   standingsUpserted: number;
   completed: boolean;
+  /**
+   * When to look again, for a contest picking players whose every slot is finished but a Game of
+   * which waits on its final box score (#2670); null otherwise.
+   */
+  recheckAt: Date | null;
 }
 
 export interface ContestSettlementDeps extends BracketStandingsReadDeps {
@@ -109,6 +116,8 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   championship: Pick<ChampionshipService, 'recordContestFinishes'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
   polls: Pick<PollRankReader, 'findForEvents'>;
+  /** What a contest picking players waits on before it settles (#2670): its Games' final box scores. */
+  finalBoxScores: Pick<FinalBoxScoreWait, 'waitingOn'>;
   /**
    * What follows settlement's writes: a contest's completion queues its final results email job
    * and its boards' rebuild (#845 F1, F2, #1387, #1949, #1973), and a slot's frozen standings
@@ -179,7 +188,7 @@ function isPlayedSlot(slot: ContestCoveredSlot): slot is PlayedSlot {
   return slot.sportEventId !== null;
 }
 
-type SlotSettlement = { slotsSettled: number; standingsUpserted: number; completed: boolean };
+type SlotSettlement = { slotsSettled: number; standingsUpserted: number; completed: boolean; recheckAt?: Date | null };
 
 /**
  * A contest whose stored configuration cannot be scored is never settled under a guessed rule: the
@@ -190,7 +199,7 @@ function cannotSettle(contest: Contest, reason: string, cause?: unknown): Perman
   return new PermanentBackgroundJobError(`Contest ${contest.id} cannot be settled: ${reason}`, cause === undefined ? undefined : { cause });
 }
 
-const NOTHING_SETTLED: SlotSettlement = { slotsSettled: 0, standingsUpserted: 0, completed: false };
+const NOTHING_SETTLED = { slotsSettled: 0, standingsUpserted: 0, completed: false, recheckAt: null } as const satisfies SlotSettlement;
 
 /**
  * Settles contests and writes their entry standings; the one writer of a contest's final standings.
@@ -258,7 +267,7 @@ export class ContestSettlementService {
     const sportEvent = await this.deps.sportEvents.findById(played.match.sportEventId);
     if (sportEvent === null) return none;
     const settled = await this.settleSquaresContest(contest, sportEvent, played, settleAt);
-    return { contestId: contest.id, slotsSettled: 1, ...settled };
+    return { contestId: contest.id, slotsSettled: 1, ...settled, recheckAt: null };
   }
 
   /** A squares contest's Game, by its id, with the match it is a Game of; null when there is none. */
@@ -321,7 +330,7 @@ export class ContestSettlementService {
       completed: settled.completed,
       allFinished: run.allFinished,
     }, 'Settled a contest\'s finished covered slots');
-    return { contestId, ...settled };
+    return { contestId, ...settled, recheckAt: settled.recheckAt ?? null };
   }
 
   /** Settles by the contest's type: every type but squares, which settle on their Game (`settleFinishedGame`). */
@@ -352,6 +361,16 @@ export class ContestSettlementService {
       const completed = await this.complete(run.contest, run.settleAt);
       this.logger.info({ contestId: run.contest.id, completed }, 'Completed a contest whose every covered slot was cancelled, with no standings');
       return { ...NOTHING_SETTLED, completed };
+    }
+    // A contest picking players settles on its Games' final box scores (#2670), never on what the
+    // last in-play read caught. A Re-settle corrects a settled contest from its stats as they stand.
+    if (PLAYER_PICK_CONTEST_TYPES.includes(run.contest.contestType) && run.resettled === null) {
+      const counted = run.contest.coveredSlots.filter((slot) => isSlotCounted(slot.status)).map((slot) => slot.seasonSlotId);
+      const waiting = await this.deps.finalBoxScores.waitingOn(counted);
+      if (waiting !== null) {
+        this.logger.info({ contestId: run.contest.id, gamesWaiting: waiting.games, recheckAt: waiting.recheckAt }, 'A contest picking players waits on its Games\' final box scores');
+        return { ...NOTHING_SETTLED, recheckAt: waiting.recheckAt };
+      }
     }
     return settle();
   }

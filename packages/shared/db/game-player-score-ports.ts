@@ -80,13 +80,16 @@ export interface GamePlayerScoreRepository {
    * transaction; its rows under any other profile are kept. Answers false, having written
    * nothing, when a scoring of the same Games running alongside wrote a row first (the unique
    * key refused one of these), so the caller scores again from the stats as they now stand.
-   * `jobs` (the write's follow-ups) commit with the rows.
+   * `jobs` (the write's follow-ups) commit with the rows, and so does the mark on each Game of
+   * `finalBoxScoreGameIds` not marked yet that it has its final box score (#2670), at `scoredAt`.
    */
   replaceGameScores(input: {
     sportLeagueId: string;
     games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[];
     rows: readonly GamePlayerScoreRow[];
     jobs?: readonly BackgroundJobRequest[];
+    finalBoxScoreGameIds?: readonly string[];
+    scoredAt?: Date;
   }): Promise<boolean>;
 }
 
