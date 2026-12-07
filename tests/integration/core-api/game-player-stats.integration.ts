@@ -419,6 +419,22 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
     expect(await openFindings()).toEqual([]);
   });
 
+  it('answers nothing for no Season slot or one unknown, the latest final read among a slot\'s Games, and a waited Game of a league with no feed with no provider', async () => {
+    const stats = new PrismaGamePlayerStatRepository(getPrisma());
+    expect([await stats.findFinalBoxScoreAwaitedGames([]), await stats.findLatestFinalBoxScoreAt([]), await stats.findLatestFinalBoxScoreAt([randomUUID()])]).toEqual([[], null, null]);
+
+    const { league, gameIds, seasonSlotId } = await weekPlayed();
+    expect(await stats.findLatestFinalBoxScoreAt([seasonSlotId])).toBeNull();
+    const later = new Date(FINAL_AT.getTime() + 20 * 60 * 1000);
+    await getPrisma().sportEventRoundMatchGame.update({ where: { id: gameIds[0] }, data: { finalBoxScoreAt: new Date(FINAL_AT.getTime() + 5 * 60 * 1000) } });
+    await getPrisma().sportEventRoundMatchGame.update({ where: { id: gameIds[1] }, data: { finalBoxScoreAt: later } });
+    expect(await stats.findLatestFinalBoxScoreAt([seasonSlotId])).toEqual(later);
+
+    await getPrisma().sportEventRoundMatchGame.update({ where: { id: gameIds[1] }, data: { finalBoxScoreAt: null } });
+    await getPrisma().sportLeague.update({ where: { id: league.id }, data: { selectedProviderMappingId: null } });
+    expect(await stats.findFinalBoxScoreAwaitedGames([seasonSlotId])).toEqual([expect.objectContaining({ sportEventRoundMatchGameId: gameIds[1], provider: null })]);
+  });
+
   it('reads the Games a contest waits on in the same statements for 2 Games as for 20', async () => {
     const stats = new PrismaGamePlayerStatRepository(getPrisma());
     await expectSameStatementCount({
