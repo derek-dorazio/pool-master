@@ -170,8 +170,11 @@ async function main(): Promise<void> {
         rows = await catchUpTestEvents(file, { getClient, now, mode, log });
         const selection = await selectTestSeedEventsOnSite(file, getClient, eventsPerLeague, now);
         for (const league of selection.waiting) {
-          rows.push({ sportLeague: league, subject: LoadSubject.EVENT, action: LoadAction.SKIP, name: 'Next test events', detail: 'a test event of this league has not started yet' });
-          log(`${league}: a test event has not started yet, so no new ones.`);
+          rows.push({ sportLeague: league.name, subject: LoadSubject.EVENT, action: LoadAction.SKIP, name: 'Next test events', detail: 'a test event of this league has not started yet' });
+          log(`${league.name}: a test event has not started yet, so no new ones.`);
+          // Its test pool still gets built, or finished, on the event to come: an earlier run may
+          // have stopped before it (#2696).
+          if (withParticipants) rows.push(...await loadTestParticipants(league.file, participants));
         }
         for (const league of selection.leagues) {
           for (const event of league.events) {

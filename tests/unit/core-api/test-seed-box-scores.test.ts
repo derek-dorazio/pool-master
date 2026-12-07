@@ -1,4 +1,4 @@
-import { SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { MatchStatus, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { boxScoreWrites, type SiteBoxScoreGame, unpickableRosterPlayers } from '../../../packages/core-api/scripts/seed-golf/seed-golf-data';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -19,6 +19,11 @@ const ids = new Map<string, string | null>([
 const superBowl: SiteBoxScoreGame = { roundNumber: 4, matchNumber: 1, gameNumber: 1, sportEventRoundMatchGameId: 'game-sb', isFinal: true, sideParticipantIds: ['t-seahawks', 't-patriots'] };
 const afc: SiteBoxScoreGame = { roundNumber: 3, matchNumber: 1, gameNumber: 1, sportEventRoundMatchGameId: 'game-afc', isFinal: true, sideParticipantIds: ['t-patriots', 't-broncos'] };
 
+const playedMatches = [
+  { roundNumber: 3, matchNumber: 1, status: MatchStatus.COMPLETED },
+  { roundNumber: 4, matchNumber: 1, status: MatchStatus.COMPLETED },
+];
+
 function event(boxScores: SportDataEvent['boxScores']): Pick<SportDataEvent, 'boxScores'> {
   return { boxScores };
 }
@@ -27,7 +32,7 @@ describe('boxScoreWrites', () => {
   it('writes each decided Game\'s lines with the player, the team and each stat by code, the team from the roster player', () => {
     const plan = boxScoreWrites(event([
       { roundNumber: 4, matchNumber: 1, gameNumber: 1, lines: [{ player: 'maye', stats: { PASSING_YARDS: 295, PASSING_TOUCHDOWNS: 2 } }, { player: 'darnold', stats: { RUSHING_YARDS: -2 } }] },
-    ]), rosterPlayers, ids, [afc, superBowl]);
+    ]), rosterPlayers, ids, [afc, superBowl], playedMatches);
 
     expect(plan).toEqual({
       problems: [],
@@ -46,7 +51,7 @@ describe('boxScoreWrites', () => {
     const plan = boxScoreWrites(event([
       { roundNumber: 3, matchNumber: 1, gameNumber: 1, lines: [{ player: 'nix', stats: { PASSING_YARDS: 180 } }] },
       { roundNumber: 4, matchNumber: 1, gameNumber: 1, lines: [{ player: 'nix', stats: { PASSING_YARDS: 12 } }] },
-    ]), rosterPlayers, ids, [afc, superBowl]);
+    ]), rosterPlayers, ids, [afc, superBowl], playedMatches);
 
     expect(plan).toEqual({ writes: [], problems: ['the box score of round 4 match 1, game 1: nix\'s team broncos plays neither side of the Game'] });
   });
@@ -55,7 +60,7 @@ describe('boxScoreWrites', () => {
     const plan = boxScoreWrites(event([
       { roundNumber: 3, matchNumber: 2, gameNumber: 1, lines: [{ player: 'darnold', stats: { PASSING_YARDS: 300 } }] },
       { roundNumber: 4, matchNumber: 1, gameNumber: 1, lines: [{ player: 'maye', stats: { PASSING_YARDS: 295 } }] },
-    ]), rosterPlayers, new Map([...ids, ['maye', null]]), [afc, superBowl]);
+    ]), rosterPlayers, new Map([...ids, ['maye', null]]), [afc, superBowl], playedMatches);
 
     expect(plan).toEqual({ writes: [], problems: [
       'the box score of round 3 match 2, game 1: the site has no such Game',
@@ -67,10 +72,32 @@ describe('boxScoreWrites', () => {
     const plan = boxScoreWrites(event([
       { roundNumber: 3, matchNumber: 1, gameNumber: 1, lines: [{ player: 'nix', stats: { PASSING_YARDS: 180 } }] },
       { roundNumber: 4, matchNumber: 1, gameNumber: 1, lines: [{ player: 'maye', stats: { PASSING_YARDS: 295 } }] },
-    ]), rosterPlayers, ids, [afc, { ...superBowl, isFinal: false, sideParticipantIds: [null, null] }]);
+    ]), rosterPlayers, ids, [afc, { ...superBowl, isFinal: false, sideParticipantIds: [null, null] }], playedMatches);
 
     expect(plan.problems).toEqual([]);
     expect(plan.writes.map((write) => write.sportEventRoundMatchGameId)).toEqual(['game-afc']);
+  });
+
+  it('leaves the box score of a series Game not yet played for a later run: the site makes a Game once it is played', () => {
+    const plan = boxScoreWrites(event([
+      { roundNumber: 3, matchNumber: 1, gameNumber: 1, lines: [{ player: 'nix', stats: { PASSING_YARDS: 180 } }] },
+      { roundNumber: 3, matchNumber: 1, gameNumber: 2, lines: [{ player: 'nix', stats: { PASSING_YARDS: 210 } }] },
+      { roundNumber: 4, matchNumber: 1, gameNumber: 1, lines: [{ player: 'maye', stats: { PASSING_YARDS: 295 } }] },
+    ]), rosterPlayers, ids, [afc], [
+      { roundNumber: 3, matchNumber: 1, status: MatchStatus.IN_PROGRESS },
+      { roundNumber: 4, matchNumber: 1, status: MatchStatus.SCHEDULED },
+    ]);
+
+    expect(plan.problems).toEqual([]);
+    expect(plan.writes.map((write) => write.sportEventRoundMatchGameId)).toEqual(['game-afc']);
+  });
+
+  it('refuses a Game missing from a match the site has already decided', () => {
+    const plan = boxScoreWrites(event([
+      { roundNumber: 3, matchNumber: 1, gameNumber: 2, lines: [{ player: 'nix', stats: { PASSING_YARDS: 210 } }] },
+    ]), rosterPlayers, ids, [afc], playedMatches);
+
+    expect(plan).toEqual({ writes: [], problems: ['the box score of round 3 match 1, game 2: the site has no such Game'] });
   });
 });
 
