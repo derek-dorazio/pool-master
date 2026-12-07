@@ -18,7 +18,7 @@ import { useAuth } from '@/features/auth/auth-context';
 import { useSportContestTypesQuery, useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { useSportLeaguesUsed } from '@/features/plans/use-sport-leagues-used';
 import {
-  DEFAULT_CONTEST_RULES,
+  EMPTY_CONTEST_RULES,
   defaultCountedScoresFor,
   parseContestRules,
   toContestRulesValues,
@@ -62,7 +62,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
       sportEventId: '',
       sportEventRoundMatchGameId: '',
       startingSlotId: '',
-      ...DEFAULT_CONTEST_RULES,
+      ...EMPTY_CONTEST_RULES,
       ...EMPTY_SCORING_SETTINGS_VALUES,
     },
   });

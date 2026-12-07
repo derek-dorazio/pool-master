@@ -89,6 +89,11 @@ describe('pick\'em week helpers', () => {
     expect(confidenceOptions(pickEmWeekFixture({ mode: 'CONFIDENCE' }), week1Games()[0])).toEqual([3, 2, 1]);
   });
 
+  it('offers the confidence values the API answers, holding no range of its own: none in a straight-up week', () => {
+    expect(confidenceOptions(pickEmWeekFixture({ mode: 'CONFIDENCE', confidenceValues: [5, 4] }), week1Games()[0])).toEqual([5, 4]);
+    expect(confidenceOptions(pickEmWeekFixture(), week1Games()[0])).toEqual([]);
+  });
+
   it('says what is left before a week can submit in the order to fix it: picks, then confidence values, then the tiebreaker', () => {
     expect(weekSubmitHint(pickEmWeekFixture())).toBe('Pick every game to submit: 3 still to pick.');
     const allPicked = (confidence: [number | null, number | null, number | null]) => week1Games({

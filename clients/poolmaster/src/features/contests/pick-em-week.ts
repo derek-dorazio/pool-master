@@ -27,7 +27,7 @@ export type PickEmTeam = NonNullable<PickEmSide['team']>;
  */
 export type PickEmWeek = Pick<
   GamePicksResponse,
-  'againstTheSpread' | 'gameCount' | 'mode' | 'ownEntry' | 'contestType' | 'slate' | 'survivor' | 'tiebreakerMatchId' | 'tiebreaker' | 'tiebreakerValue'
+  'againstTheSpread' | 'confidenceValues' | 'gameCount' | 'mode' | 'ownEntry' | 'contestType' | 'slate' | 'survivor' | 'tiebreakerMatchId' | 'tiebreaker' | 'tiebreakerValue'
 > & { games: PickEmGame[] };
 type GamePickWrite = SaveGamePicksRequest['picks'][number];
 
@@ -158,17 +158,17 @@ export function confidencePicks(games: readonly PickEmGame[], game: PickEmGame, 
 }
 
 /**
- * The confidence values a game's pick may take: 1 to the week's game count, largest first, leaving out the values held
- * by games that have kicked off, since those picks can no longer give their value up.
+ * The confidence values a game's pick may take: the API's (#2629), leaving out the values held by
+ * games that have kicked off, since those picks can no longer give their value up.
  */
-export function confidenceOptions(gamePicks: Pick<PickEmWeek, 'gameCount' | 'games'>, game: PickEmGame): number[] {
-  const { gameCount, games } = gamePicks;
+export function confidenceOptions(gamePicks: Pick<PickEmWeek, 'confidenceValues' | 'games'>, game: PickEmGame): number[] {
+  const { confidenceValues, games } = gamePicks;
   const held = new Set(games.flatMap((other) => (
     other.sportEventRoundMatchId !== game.sportEventRoundMatchId && other.locked && other.pick?.confidence != null
       ? [other.pick.confidence]
       : []
   )));
-  return Array.from({ length: gameCount }, (_, index) => gameCount - index).filter((value) => !held.has(value));
+  return confidenceValues.filter((value) => !held.has(value));
 }
 
 /** What still keeps a confidence week from submitting: picks with no value, and values used twice. */

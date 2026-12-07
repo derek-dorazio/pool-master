@@ -2633,6 +2633,8 @@ export const enUS = {
       profileUsername: 'Username',
     },
     leagues: {
+      nameTooLong: 'League name must be {{max}} characters or fewer',
+      descriptionTooLong: 'Description must be {{max}} characters or fewer',
       commissionerToolsCommissionerTools: 'Commissioner tools',
       createLeagueBigDawgs: 'Big Dawgs',
       createLeagueLeagueName: 'League name',

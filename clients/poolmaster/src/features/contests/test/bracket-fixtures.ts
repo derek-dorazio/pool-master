@@ -169,6 +169,7 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     canEdit: overrides.ownEntry ?? true,
     pickedCount: games.filter((game) => game.pick !== null).length,
     gameCount: games.length,
+    confidenceValues: [],
     tiebreakerMatchId: null,
     tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     tiebreakerValue: null,

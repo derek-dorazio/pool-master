@@ -22182,6 +22182,8 @@ export interface components {
             /** @description How many of the games have a pick. Counted on the caller's own entry; on another team's, only revealed games are counted. */
             pickedCount: number;
             gameCount: number;
+            /** @description The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own. */
+            confidenceValues: number[];
             /**
              * Format: uuid
              * @description The game whose total points the tiebreaker guesses: a bracket's final, a pick'em week's last game by kickoff. Null while there is none.
@@ -22549,6 +22551,8 @@ export interface components {
             /** @description How many games hold a trial pick that stands. */
             pickedCount: number;
             gameCount: number;
+            /** @description The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own. */
+            confidenceValues: number[];
             /**
              * Format: uuid
              * @description The game an entry's tiebreaker would guess the total points of: a bracket's final, a pick'em week's last game. Null where there is none.

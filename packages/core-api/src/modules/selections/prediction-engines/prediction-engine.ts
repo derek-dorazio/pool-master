@@ -157,6 +157,12 @@ export interface PredictionEngine {
   }): boolean;
 
   /**
+   * The confidence values a pick may carry in a week of `gameCount` games, largest first (#2629):
+   * what the pick screen offers. Empty where picks carry none.
+   */
+  confidenceValues(input: { configuration: ContestRules | undefined; gameCount: number }): number[];
+
+  /**
    * How the entry's standing picks score against the games' results so far, under the contest's
    * rules and scoring; null where they cannot score it.
    */

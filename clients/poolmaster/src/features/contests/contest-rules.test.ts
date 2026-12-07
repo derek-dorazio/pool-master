@@ -13,7 +13,8 @@ import {
 } from '@poolmaster/shared/domain';
 import { describe, expect, it } from 'vitest';
 import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
-import { DEFAULT_CONTEST_RULES, parseContestRules, toContestRulesValues, type ContestRulesBounds } from './contest-rules-form';
+import { EMPTY_CONTEST_RULES, parseContestRules, toContestRulesValues, type ContestRulesBounds } from './contest-rules-form';
+import { SETUP_RULES_VALUES } from './test/contest-rules-values';
 
 /** The API's bounds for an event with no tiers yet, and for six tiers of five. */
 const NO_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: [] };
@@ -28,7 +29,7 @@ describe('contest rules sentence', () => {
       .toBe('Pick 1 horse from each of 3 tiers. Every score counts.');
     expect(formatContestRules({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 }, 3, HORSE, null, null))
       .toBe('The draw deals each entry 2 horses at random. The best score counts.');
-    expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, rosterSize: '13' }, ContestType.BUDGET_PICK, NO_TIERS, HORSE).error)
+    expect(parseContestRules({ ...SETUP_RULES_VALUES, rosterSize: '13' }, ContestType.BUDGET_PICK, NO_TIERS, HORSE).error)
       .toMatch(/^Horses per entry must be between 1 and/);
   });
 
@@ -76,7 +77,7 @@ describe('contest rules sentence', () => {
 });
 
 describe('contest rules form', () => {
-  const valid = { ...DEFAULT_CONTEST_RULES, picksPerTier: '1', countedScores: '4', maxEntriesPerTeam: '2' };
+  const valid = { ...SETUP_RULES_VALUES, picksPerTier: '1', countedScores: '4', maxEntriesPerTeam: '2' };
 
   it('turns valid fields into the configuration the API takes', () => {
     expect(parseContestRules(valid, ContestType.TIERED, SIX_TIERS, GOLFER)).toEqual({
@@ -140,10 +141,16 @@ describe('contest rules form', () => {
       .toBe('Scores that count must be between 1 and the 3 golfers picked.');
   });
 
-  it('fills only the preset\'s own format fields, keeping what the other format holds', () => {
+  it('starts every count field blank, holding no rule value of its own, until a setup\'s rules from the API fill it (#2629)', () => {
+    const { countedScores, maxEntriesPerTeam, picksPerEntry, picksPerTier, rosterSize, maxSquaresPerEntry, pickEmRankedTopN, survivorLives } = EMPTY_CONTEST_RULES;
+    expect([countedScores, maxEntriesPerTeam, picksPerEntry, picksPerTier, rosterSize, maxSquaresPerEntry, pickEmRankedTopN]).toEqual(['', '', '', '', '', '', '']);
+    expect(survivorLives).toBeNull();
+  });
+
+  it('fills only the preset\'s own format fields, keeping what the other format holds, and the entry count field as it stands when the preset has no limit', () => {
     const current = { ...valid, picksPerTier: '2', rosterSize: '8' };
     expect(toContestRulesValues({ contestType: ContestType.BUDGET_PICK, rosterSize: 6, countedScores: 5, maxEntriesPerSquad: null }, current))
-      .toEqual({ ...current, rosterSize: '6', countedScores: '5', unlimitedEntries: true, maxEntriesPerTeam: '1' });
+      .toEqual({ ...current, rosterSize: '6', countedScores: '5', unlimitedEntries: true });
   });
 });
 
@@ -170,13 +177,13 @@ describe('pick\'em rules', () => {
   });
 
   it('turns the mode field into pick\'em rules with no roster size or scores that count', () => {
-    expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, pickEmMode: PickEmMode.CONFIDENCE }, ContestType.PICK_EM, NO_TIERS, TEAM))
+    expect(parseContestRules({ ...SETUP_RULES_VALUES, pickEmMode: PickEmMode.CONFIDENCE }, ContestType.PICK_EM, NO_TIERS, TEAM))
       .toEqual({ configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, rankedTopN: null, maxEntriesPerSquad: 1 }, error: null });
   });
 
   it('sends a ranked pick\'em\'s top N when the league\'s poll allows it, and refuses one above the poll size', () => {
     const RANKED: ContestRulesBounds = { limits: { ...RULES_LIMITS, rankedTopNMax: 25 }, fixedEntryLimit: null, tieredRosterChoices: [] };
-    const ranked = (pickEmRankedTopN: string) => ({ ...DEFAULT_CONTEST_RULES, pickEmRanked: true, pickEmRankedTopN });
+    const ranked = (pickEmRankedTopN: string) => ({ ...SETUP_RULES_VALUES, pickEmRanked: true, pickEmRankedTopN });
 
     expect(parseContestRules(ranked('10'), ContestType.PICK_EM, RANKED, TEAM))
       .toEqual({ configuration: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: 10, maxEntriesPerSquad: 1 }, error: null });
@@ -185,17 +192,17 @@ describe('pick\'em rules', () => {
   });
 
   it('sends no top N on a league with no poll, even when the form was left ranked', () => {
-    expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, pickEmRanked: true, pickEmRankedTopN: '25' }, ContestType.PICK_EM, NO_TIERS, TEAM).configuration)
+    expect(parseContestRules({ ...SETUP_RULES_VALUES, pickEmRanked: true, pickEmRankedTopN: '25' }, ContestType.PICK_EM, NO_TIERS, TEAM).configuration)
       .toMatchObject({ rankedTopN: null });
   });
 
   it('fills the ranked box and its top N from a saved ranked pick\'em', () => {
-    expect(toContestRulesValues({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: 25, maxEntriesPerSquad: 1 }, DEFAULT_CONTEST_RULES))
+    expect(toContestRulesValues({ contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: 25, maxEntriesPerSquad: 1 }, SETUP_RULES_VALUES))
       .toMatchObject({ pickEmRanked: true, pickEmRankedTopN: '25' });
   });
 
   it('fills only the mode and entry limit from saved pick\'em rules, keeping the roster fields as they were', () => {
-    const current = { ...DEFAULT_CONTEST_RULES, countedScores: '5', rosterSize: '8' };
+    const current = { ...SETUP_RULES_VALUES, countedScores: '5', rosterSize: '8' };
     expect(toContestRulesValues({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, maxEntriesPerSquad: 2 }, current))
       .toEqual({ ...current, pickEmMode: PickEmMode.CONFIDENCE, maxEntriesPerTeam: '2', unlimitedEntries: false });
   });
@@ -226,23 +233,24 @@ describe('survivor rules', () => {
   });
 
   it('turns the Lives choice into the survivor rules\' lives, leaving them to the API\'s default until one is chosen, and fills it back', () => {
-    expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, survivorLives: 2 }, ContestType.SURVIVOR, NO_TIERS, TEAM).configuration)
+    expect(parseContestRules({ ...SETUP_RULES_VALUES, survivorLives: 2 }, ContestType.SURVIVOR, NO_TIERS, TEAM).configuration)
       .toEqual({ contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: true, lives: 2, maxEntriesPerSquad: 1 });
-    expect(toContestRulesValues({ contestType: ContestType.SURVIVOR, lives: 2, maxEntriesPerSquad: 1 }, DEFAULT_CONTEST_RULES))
-      .toEqual({ ...DEFAULT_CONTEST_RULES, survivorLives: 2 });
+    expect(toContestRulesValues({ contestType: ContestType.SURVIVOR, lives: 2, maxEntriesPerSquad: 1 }, SETUP_RULES_VALUES))
+      .toEqual({ ...SETUP_RULES_VALUES, survivorLives: 2 });
     // A contest saved without lives keeps the API's default, which the Lives choice shows.
-    expect(toContestRulesValues({ contestType: ContestType.SURVIVOR, maxEntriesPerSquad: 1 }, { ...DEFAULT_CONTEST_RULES, survivorLives: 2 }).survivorLives).toBeNull();
+    expect(toContestRulesValues({ contestType: ContestType.SURVIVOR, maxEntriesPerSquad: 1 }, { ...SETUP_RULES_VALUES, survivorLives: 2 }).survivorLives).toBeNull();
   });
 
   it('turns the rules fields into survivor rules with the team reuse setting and entry limit, and fills both back', () => {
-    expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, maxEntriesPerTeam: '2' }, ContestType.SURVIVOR, NO_TIERS, TEAM))
+    expect(parseContestRules({ ...SETUP_RULES_VALUES, maxEntriesPerTeam: '2' }, ContestType.SURVIVOR, NO_TIERS, TEAM))
       .toEqual({ configuration: { contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: true, maxEntriesPerSquad: 2 }, error: null });
-    expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, survivorReuseTeams: false }, ContestType.SURVIVOR, NO_TIERS, TEAM).configuration)
+    expect(parseContestRules({ ...SETUP_RULES_VALUES, survivorReuseTeams: false }, ContestType.SURVIVOR, NO_TIERS, TEAM).configuration)
       .toEqual({ contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: false, maxEntriesPerSquad: 1 });
-    expect(toContestRulesValues({ contestType: ContestType.SURVIVOR, maxEntriesPerSquad: null }, { ...DEFAULT_CONTEST_RULES, survivorReuseTeams: false }))
-      .toEqual({ ...DEFAULT_CONTEST_RULES, unlimitedEntries: true });
-    expect(toContestRulesValues({ contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: false, maxEntriesPerSquad: 1 }, DEFAULT_CONTEST_RULES))
-      .toEqual({ ...DEFAULT_CONTEST_RULES, survivorReuseTeams: false });
+    // Rules with no reuse setting keep the field as it stands: the form has no default of its own (#2629).
+    expect(toContestRulesValues({ contestType: ContestType.SURVIVOR, maxEntriesPerSquad: null }, { ...SETUP_RULES_VALUES, survivorReuseTeams: false }))
+      .toEqual({ ...SETUP_RULES_VALUES, survivorReuseTeams: false, unlimitedEntries: true });
+    expect(toContestRulesValues({ contestType: ContestType.SURVIVOR, reuseTeamsOnceAllUsed: false, maxEntriesPerSquad: 1 }, SETUP_RULES_VALUES))
+      .toEqual({ ...SETUP_RULES_VALUES, survivorReuseTeams: false });
   });
 });
 
@@ -257,12 +265,12 @@ describe('squares rules', () => {
   });
 
   it('turns the rules fields into squares rules with the box limit, and refuses a limit past the grid', () => {
-    expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, maxSquaresPerEntry: '5' }, ContestType.SQUARES, NO_TIERS, TEAM))
+    expect(parseContestRules({ ...SETUP_RULES_VALUES, maxSquaresPerEntry: '5' }, ContestType.SQUARES, NO_TIERS, TEAM))
       .toEqual({ configuration: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: 1 }, error: null });
-    expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, maxSquaresPerEntry: '101' }, ContestType.SQUARES, NO_TIERS, TEAM))
+    expect(parseContestRules({ ...SETUP_RULES_VALUES, maxSquaresPerEntry: '101' }, ContestType.SQUARES, NO_TIERS, TEAM))
       .toEqual({ configuration: null, error: 'Boxes per entry must be between 1 and 100.' });
-    expect(toContestRulesValues({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 4, maxEntriesPerSquad: 1 }, DEFAULT_CONTEST_RULES))
-      .toEqual({ ...DEFAULT_CONTEST_RULES, maxSquaresPerEntry: '4' });
+    expect(toContestRulesValues({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 4, maxEntriesPerSquad: 1 }, SETUP_RULES_VALUES))
+      .toEqual({ ...SETUP_RULES_VALUES, maxSquaresPerEntry: '4' });
   });
 });
 
@@ -276,14 +284,14 @@ describe('bracket rules', () => {
   });
 
   it('turns the bracket fields into bracket rules carrying only the entry limit', () => {
-    expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, maxEntriesPerTeam: '3' }, ContestType.BRACKET, NO_TIERS, TEAM))
+    expect(parseContestRules({ ...SETUP_RULES_VALUES, maxEntriesPerTeam: '3' }, ContestType.BRACKET, NO_TIERS, TEAM))
       .toEqual({ configuration: { contestType: ContestType.BRACKET, maxEntriesPerSquad: 3 }, error: null });
-    expect(parseContestRules({ ...DEFAULT_CONTEST_RULES, unlimitedEntries: true }, ContestType.BRACKET, NO_TIERS, TEAM))
+    expect(parseContestRules({ ...SETUP_RULES_VALUES, unlimitedEntries: true }, ContestType.BRACKET, NO_TIERS, TEAM))
       .toEqual({ configuration: { contestType: ContestType.BRACKET, maxEntriesPerSquad: null }, error: null });
   });
 
   it('fills the entry limit from saved bracket rules, keeping every other format\'s fields', () => {
-    const current = { ...DEFAULT_CONTEST_RULES, countedScores: '5', rosterSize: '8' };
+    const current = { ...SETUP_RULES_VALUES, countedScores: '5', rosterSize: '8' };
     expect(toContestRulesValues({ contestType: ContestType.BRACKET, maxEntriesPerSquad: null }, current))
       .toEqual({ ...current, maxEntriesPerTeam: '1', unlimitedEntries: true });
   });

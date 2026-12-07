@@ -244,7 +244,7 @@ export function perEntryLabel(participant: SportNoun) {
  */
 export function toContestRulesValues(
   configuration: ContestConfigurationRequest,
-  current: ContestRulesValues = DEFAULT_CONTEST_RULES,
+  current: ContestRulesValues = EMPTY_CONTEST_RULES,
 ): ContestRulesValues {
   // Only the rules fields: `current` may be a whole form's values.
   const rules: ContestRulesValues = {
@@ -262,7 +262,7 @@ export function toContestRulesValues(
     unlimitedEntries: current.unlimitedEntries,
   };
   const entryLimit = {
-    maxEntriesPerTeam: configuration.maxEntriesPerSquad == null ? '1' : String(configuration.maxEntriesPerSquad),
+    maxEntriesPerTeam: configuration.maxEntriesPerSquad == null ? rules.maxEntriesPerTeam : String(configuration.maxEntriesPerSquad),
     unlimitedEntries: configuration.maxEntriesPerSquad == null,
   };
   switch (configuration.contestType) {
@@ -284,29 +284,29 @@ export function toContestRulesValues(
     case ContestType.BRACKET:
       return { ...rules, ...entryLimit };
     case ContestType.SURVIVOR:
-      return { ...rules, ...entryLimit, survivorReuseTeams: configuration.reuseTeamsOnceAllUsed ?? true, survivorLives: configuration.lives ?? null };
+      return { ...rules, ...entryLimit, survivorReuseTeams: configuration.reuseTeamsOnceAllUsed ?? rules.survivorReuseTeams, survivorLives: configuration.lives ?? null };
     case ContestType.SQUARES:
       return { ...rules, ...entryLimit, maxSquaresPerEntry: String(configuration.maxSquaresPerEntry) };
   }
 }
 
-/** Where the rules fields start before a preset or a saved contest fills them. */
-export const DEFAULT_CONTEST_RULES: ContestRulesValues = {
-  countedScores: '4',
-  maxEntriesPerTeam: '1',
+/**
+ * Where the rules fields start before a preset or a saved contest fills them: blank. Every rule's
+ * starting value is the chosen setup's, from the API (its template's rules, #2629); the form holds
+ * none of its own, and nothing is sent until a setup is chosen.
+ */
+export const EMPTY_CONTEST_RULES: ContestRulesValues = {
+  countedScores: '',
+  maxEntriesPerTeam: '',
   pickEmMode: PickEmMode.STRAIGHT_UP,
-  // Every game of the week until the commissioner narrows it to ranked games (#2165).
   pickEmRanked: false,
   pickEmRankedTopN: '',
-  picksPerEntry: '4',
-  picksPerTier: '1',
-  rosterSize: '6',
-  // A squares contest's preset holds 10 boxes per entry (design Q3.3).
-  maxSquaresPerEntry: '10',
-  // A survivor entry has the API's default lives until the commissioner chooses (#1754).
+  picksPerEntry: '',
+  picksPerTier: '',
+  rosterSize: '',
+  maxSquaresPerEntry: '',
   survivorLives: null,
-  // Teams can be picked again once all are used, in every sport (#787).
-  survivorReuseTeams: true,
+  survivorReuseTeams: false,
   unlimitedEntries: false,
 };
 

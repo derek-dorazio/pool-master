@@ -55,6 +55,10 @@ export const survivorPredictionEngine: PredictionEngine = {
     return confidence === null;
   },
 
+  confidenceValues() {
+    return [];
+  },
+
   findWeekIssues({ gameMatchIds, predictions, season }) {
     const issues: PredictionIssue[] = [];
     if (season?.eliminatedInWeek !== null && season?.eliminatedInWeek !== undefined && season.eliminatedInWeek < season.firstWeekNumber) {
