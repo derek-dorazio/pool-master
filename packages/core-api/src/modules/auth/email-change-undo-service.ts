@@ -40,7 +40,7 @@ const DEFAULT_UNDOS_PER_MINUTE = 10;
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
 
-export class EmailChangeUndoError extends Error {
+class EmailChangeUndoError extends Error {
   constructor(
     message: string,
     public readonly code: ApiErrorCode,

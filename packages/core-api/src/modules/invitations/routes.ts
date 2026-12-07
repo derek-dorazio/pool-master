@@ -21,6 +21,7 @@ import {
   PrismaLeagueInvitationRepository,
   PrismaUserRepository,
   PrismaLeagueJoinTransaction,
+  PrismaSquadMembershipRepository,
 } from '../../adapters';
 import { InvitationService } from '../leagues/invitation-service';
 import { createInvitationHandlers } from '../leagues/invitation-handler';
@@ -47,7 +48,7 @@ export function invitationsModule(fastify: FastifyInstance, opts: MailModuleOpti
     users: userRepo,
     contests: new PrismaContestRepository(prisma),
     memberJoined: opts.memberJoined,
-    prisma,
+    squadMemberships: new PrismaSquadMembershipRepository(prisma),
     logger: fastify.log,
     email,
     invitationEmails: new PrismaInvitationEmailTransaction(prisma),

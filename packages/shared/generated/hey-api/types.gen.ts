@@ -6963,7 +6963,7 @@ export type ParticipantDto = {
      */
     participantType: 'INDIVIDUAL' | 'TEAM';
     /**
-     * Deprecated (#2040): never sent. A participant's feed ids are its provider mappings.
+     * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
      */
     externalId?: string;
     /**
@@ -6991,7 +6991,7 @@ export type ParticipantDto = {
      */
     status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
     /**
-     * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
+     * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
      */
     externalIds: {
         [key: string]: string;
@@ -7053,7 +7053,7 @@ export type ParticipantListResponse = {
          */
         participantType: 'INDIVIDUAL' | 'TEAM';
         /**
-         * Deprecated (#2040): never sent. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
          */
         externalId?: string;
         /**
@@ -7081,7 +7081,7 @@ export type ParticipantListResponse = {
          */
         status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         /**
-         * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
          */
         externalIds: {
             [key: string]: string;
@@ -7126,7 +7126,7 @@ export type ParticipantResponse = {
          */
         participantType: 'INDIVIDUAL' | 'TEAM';
         /**
-         * Deprecated (#2040): never sent. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
          */
         externalId?: string;
         /**
@@ -7154,7 +7154,7 @@ export type ParticipantResponse = {
          */
         status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         /**
-         * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
          */
         externalIds: {
             [key: string]: string;
@@ -14413,7 +14413,7 @@ export type SportEventParticipantDto = {
          */
         participantType: 'INDIVIDUAL' | 'TEAM';
         /**
-         * Deprecated (#2040): never sent. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
          */
         externalId?: string;
         /**
@@ -14441,7 +14441,7 @@ export type SportEventParticipantDto = {
          */
         status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
         /**
-         * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
+         * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
          */
         externalIds: {
             [key: string]: string;
@@ -14623,7 +14623,7 @@ export type SportEventParticipantListResponse = {
              */
             participantType: 'INDIVIDUAL' | 'TEAM';
             /**
-             * Deprecated (#2040): never sent. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
              */
             externalId?: string;
             /**
@@ -14651,7 +14651,7 @@ export type SportEventParticipantListResponse = {
              */
             status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
             /**
-             * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
              */
             externalIds: {
                 [key: string]: string;
@@ -14886,7 +14886,7 @@ export type SportEventParticipantResponse = {
              */
             participantType: 'INDIVIDUAL' | 'TEAM';
             /**
-             * Deprecated (#2040): never sent. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
              */
             externalId?: string;
             /**
@@ -14914,7 +14914,7 @@ export type SportEventParticipantResponse = {
              */
             status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
             /**
-             * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
              */
             externalIds: {
                 [key: string]: string;
@@ -21983,7 +21983,7 @@ export type ContestLeaderboardResponse = {
              */
             participantType: 'INDIVIDUAL' | 'TEAM';
             /**
-             * Deprecated (#2040): never sent. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): never sent; removed after 2027-03-01. A participant's feed ids are its provider mappings.
              */
             externalId?: string;
             /**
@@ -22011,7 +22011,7 @@ export type ContestLeaderboardResponse = {
              */
             status: 'ACTIVE' | 'INACTIVE' | 'RETIRED' | 'SUSPENDED';
             /**
-             * Deprecated (#2040): always empty. A participant's feed ids are its provider mappings.
+             * Deprecated (#2040): always empty; removed after 2027-03-01. A participant's feed ids are its provider mappings.
              */
             externalIds: {
                 [key: string]: string;
@@ -41608,7 +41608,7 @@ export type CustomerLeagueDto = {
     /**
      * When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs. Extend it with extendLeaguePlanRenewal.
      */
-    previewEndsAt: string | null;
+    giftEndsAt: string | null;
     /**
      * ISO 8601 datetime string.
      */
@@ -41661,7 +41661,7 @@ export type CustomerLeagueListResponse = {
         /**
          * When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs. Extend it with extendLeaguePlanRenewal.
          */
-        previewEndsAt: string | null;
+        giftEndsAt: string | null;
         /**
          * ISO 8601 datetime string.
          */

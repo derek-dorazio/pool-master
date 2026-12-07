@@ -10,8 +10,6 @@ import {
   type User,
 } from '@poolmaster/shared/domain';
 import {
-  SquadOwnerInvitationNotFoundError,
-  SquadOwnerInvitationOperationError,
   SquadOwnerInvitationService,
 } from '../../../packages/core-api/src/modules/squads/owner-invitation-service';
 import { inMemoryLeagueWorld, type InMemoryLeagueWorld } from '../../support/in-memory-league-world';
@@ -270,7 +268,7 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
       squadId: foreignSquad.id,
       actor: commissionerActor(setup.commissioner.id),
       email: 'pat@example.com',
-    })).rejects.toBeInstanceOf(SquadOwnerInvitationNotFoundError);
+    })).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', statusCode: 404 });
   });
 });
 
@@ -589,7 +587,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
       actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       targetUserId: setup.commissioner.id,
       email: 'pat@example.com',
-    })).rejects.toBeInstanceOf(SquadOwnerInvitationNotFoundError);
+    })).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', statusCode: 404 });
   });
 
   it('refuses a replacement address with a pending invitation already, keeping the target on the team', async () => {
@@ -655,7 +653,7 @@ describe('SquadOwnerInvitationService — listing and revoking', () => {
     const otherLeague = setup.world.addLeague();
 
     await expect(setup.service.revokeInvitation(otherLeague.id, commissionerTeamInvite.id))
-      .rejects.toBeInstanceOf(SquadOwnerInvitationNotFoundError);
+      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', statusCode: 404 });
     expect(setup.world.tables.ownerInvitations.get(commissionerTeamInvite.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
   });
 });
@@ -678,7 +676,7 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
     const setup = leagueWithTwoTeams();
     const invitation = seedOwnerInvitation(setup, { squadId: 'deleted-squad' });
 
-    await expect(setup.service.getInvitationPreview('nope')).rejects.toBeInstanceOf(SquadOwnerInvitationNotFoundError);
+    await expect(setup.service.getInvitationPreview('nope')).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', statusCode: 404 });
     await expect(setup.service.getInvitationPreview(invitation.inviteCode))
       .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_TARGET_MISSING' });
   });
@@ -719,7 +717,7 @@ describe('SquadOwnerInvitationService — preview, registration and acceptance',
       .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_EXPIRED' });
     const attempt = setup.service.acceptInvitation(invitation.inviteCode, setup.world.addUser().id);
 
-    await expect(attempt).rejects.toBeInstanceOf(SquadOwnerInvitationOperationError);
+    await expect(attempt).rejects.toMatchObject({ statusCode: 400 });
     await expect(attempt).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_EXPIRED', message: 'Invitation has expired' });
     expect(setup.world.tables.ownerInvitations.get(invitation.id)?.status).toBe(SquadOwnerInvitationStatus.PENDING);
   });

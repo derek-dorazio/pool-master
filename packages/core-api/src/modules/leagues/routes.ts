@@ -88,7 +88,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     users: userRepo,
     contests: new PrismaContestRepository(prisma),
     memberJoined: opts.memberJoined,
-    prisma,
+    squadMemberships: squadMembershipRepo,
     logger: fastify.log,
     email,
     invitationEmails: new PrismaInvitationEmailTransaction(prisma),
