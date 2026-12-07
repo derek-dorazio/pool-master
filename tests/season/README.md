@@ -44,3 +44,13 @@ It is not a pull request gate.
   `now`, past the correction window, instead of waiting for it.
 - **The journey steps** (`journey.ts`) name no sport, league or contest type; what differs between
   rows lives in the world and the test's table.
+
+## The rows
+
+| File | League | What it plays |
+|---|---|---|
+| `season.season.ts` | NFL (`world/nfl-world.ts`) | Pick'em and survivor over a regular season, a stat correction and its re-settle, the championship year's close and its year-in-review email |
+| `race.season.ts` | Formula 1 (`world/f1-world.ts`) | One race weekend's tiered and budget rosters (one member picks the best of the field, one the worst) and a random draw run by the commissioner, settled from the race result |
+
+Golf is not a row yet: its feed dates a tournament by day only, so a tournament starts at
+midnight UTC and cannot be brought a few minutes ahead the way a game or a race session can.
