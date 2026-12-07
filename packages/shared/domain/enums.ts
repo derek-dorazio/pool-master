@@ -995,8 +995,6 @@ export function hasSportEventStarted(
 /** The Season slot statuses that say a game of the slot has started: in progress or complete, never cancelled. */
 export const STARTED_SEASON_SLOT_STATUSES: readonly SeasonSlotStatus[] = [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED];
 
-/** The Season slot statuses still to finish: scheduled or in progress (not complete, cancelled or postponed). */
-export const UNFINISHED_SEASON_SLOT_STATUSES: readonly SeasonSlotStatus[] = [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.IN_PROGRESS];
 
 /** Whether a Season slot's status says a game of it has started. */
 export function isSeasonSlotStatusStarted(status: SeasonSlotStatus): boolean {

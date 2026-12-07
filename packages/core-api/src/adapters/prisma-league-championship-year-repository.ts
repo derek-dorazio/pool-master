@@ -10,12 +10,12 @@ import type {
   LeagueChampionshipYearKey,
   LeagueChampionshipYearRepository,
 } from '@poolmaster/shared/db';
-import { type ChampionshipCalendarInput, ContestStatus, CupStatus, SeasonCompetitionStatus, UNFINISHED_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
+import { type ChampionshipCalendarInput, ContestStatus, CupStatus, SeasonCompetitionStatus, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 import { SLOT_PLACE_SELECT, slotPlaceOf } from './slot-place-select';
 
 /** A Season slot still to play: neither finished nor called off. */
-const UNFINISHED_SLOT_STATUSES = UNFINISHED_SEASON_SLOT_STATUSES;
+const UNFINISHED_SLOT_STATUSES = NOT_OVER_SEASON_SLOT_STATUSES;
 
 /**
  * The Season slots the calendar names as holding a league's championship year open: still to play,
