@@ -203,6 +203,43 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
     expect(screen.getByRole("columnheader", { name: "Actions" })).toHaveClass("sticky", "right-0");
   });
 
+  it("edges the pinned quick actions column so a column scrolling under it reads as scrolled, not cut off", () => {
+    render(
+      <DataGrid
+        columns={columns}
+        data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]}
+        emptyMessage="None"
+        rowActions={() => null}
+      />,
+    );
+
+    expect(screen.getByTestId("data-grid-row-actions")).toHaveClass("border-l");
+    expect(screen.getByRole("columnheader", { name: "Actions" })).toHaveClass("border-l");
+  });
+
+  it("leaves a column marked for wider screens out on a phone, header and cells, and shows it from sm up", () => {
+    const wideColumns = [
+      columnHelper.accessor("name", { header: "Name", cell: ({ getValue }) => getValue(), meta: { type: { kind: "text" } } }),
+      columnHelper.accessor("lifecycle", { meta: { type: { kind: "text" }, screen: "wide" }, header: "Lifecycle", cell: ({ getValue }) => getValue() }),
+    ];
+    render(<DataGrid columns={wideColumns} data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]} emptyMessage="None" />);
+
+    expect(screen.getByRole("columnheader", { name: /Lifecycle/ })).toHaveClass("max-sm:hidden");
+    expect(screen.getByRole("cell", { name: "Active" })).toHaveClass("max-sm:hidden");
+    expect(screen.getByRole("cell", { name: "Alpha" })).not.toHaveClass("max-sm:hidden");
+  });
+
+  it("shows a column marked for phones only on a phone, header and cells", () => {
+    const phoneColumns = [
+      columnHelper.accessor("name", { header: "Name", cell: ({ getValue }) => getValue(), meta: { type: { kind: "text" } } }),
+      columnHelper.accessor("lifecycle", { meta: { type: { kind: "text" }, screen: "phone" }, header: "Lifecycle", cell: ({ getValue }) => getValue() }),
+    ];
+    render(<DataGrid columns={phoneColumns} data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]} emptyMessage="None" />);
+
+    expect(screen.getByRole("columnheader", { name: /Lifecycle/ })).toHaveClass("sm:hidden");
+    expect(screen.getByRole("cell", { name: "Active" })).toHaveClass("sm:hidden");
+  });
+
   it("spans the empty message across the quick actions column too", () => {
     render(<DataGrid columns={columns} data={[]} emptyMessage="None" rowActions={() => null} />);
 

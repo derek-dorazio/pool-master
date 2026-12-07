@@ -120,6 +120,15 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
     expect(await rowActionsOffered('link-1')).toEqual(['copy', 'cancel']);
   });
 
+  it('marks a working join link Active, not Pending, since it waits on no one\'s answer and people keep joining with it', async () => {
+    listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [emailInvite(), joinLink()] } });
+
+    renderInvitations();
+
+    expect(await screen.findByTestId('league-invitation-status-link-1')).toHaveTextContent('Active');
+    expect(screen.getByTestId('league-invitation-status-email-1')).toHaveTextContent('Pending');
+  });
+
   it('names the sender of an invite whose sender deleted their account, or left the league, as a former member', async () => {
     listLeagueInvitationsMock.mockResolvedValue({
       data: { invitations: [emailInvite({ invitedBy: null }), joinLink({ invitedBy: 'user-who-left' })] },

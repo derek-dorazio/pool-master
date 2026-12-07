@@ -3097,6 +3097,8 @@ export const enUS = {
       rowActionsCancelThisInvite: 'Cancel this invite?',
       waitingInvitesExpired: 'Expired',
       waitingInvitesPending: 'Pending',
+      // A join link waits on no one's answer: it stays usable until cancelled.
+      waitingInvitesLinkActive: 'Active',
       waitingInvitesNoExpiredInvites: 'No expired invites.',
       waitingInvitesNoPendingInvites: 'No pending invites.',
       waitingInvitesNoInvitesAre: 'No invites are waiting on an answer.',
@@ -4244,6 +4246,8 @@ export const enUS = {
       h2hTimeToBeSet: 'time to be set',
       compositeGames: 'Games',
       strokeThru: 'Thr',
+      // #2699: what a struck-through pick on a best-N leaderboard means.
+      leaderboardDroppedNote: "A struck-through pick doesn't count toward its entry's total.",
       strokeUnplayedNote: 'Rounds in italics were not played (missed cut, withdrawal, or no score) and count as {{score}} against par.',
       strokeUnplayedRound: '{{round}} not played, counts as {{score}} against par',
       finishColumn: 'Finish',
