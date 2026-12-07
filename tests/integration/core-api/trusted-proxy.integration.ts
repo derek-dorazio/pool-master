@@ -57,13 +57,15 @@ describe('per-address rate limits behind CloudFront and the ALB', () => {
     expect(statuses).toEqual(Array(RESET_REQUESTS_PER_MINUTE + 1).fill(202));
   });
 
-  it('still refuses one caller who goes over the limit', async () => {
+  it('still refuses one caller who goes over the limit, with 429 PASSWORD_RESET_RATE_LIMITED', async () => {
     const statuses: number[] = [];
-    for (let attempt = 0; attempt <= RESET_REQUESTS_PER_MINUTE; attempt += 1) {
+    for (let attempt = 0; attempt < RESET_REQUESTS_PER_MINUTE; attempt += 1) {
       statuses.push((await requestResetFrom('203.0.113.50')).statusCode);
     }
+    const over = await requestResetFrom('203.0.113.50');
 
-    expect(statuses.slice(0, RESET_REQUESTS_PER_MINUTE)).toEqual(Array(RESET_REQUESTS_PER_MINUTE).fill(202));
-    expect(statuses[RESET_REQUESTS_PER_MINUTE]).toBe(429);
+    expect(statuses).toEqual(Array(RESET_REQUESTS_PER_MINUTE).fill(202));
+    expect(over.statusCode).toBe(429);
+    expect(over.json()).toMatchObject({ error: { code: 'PASSWORD_RESET_RATE_LIMITED' } });
   });
 });
