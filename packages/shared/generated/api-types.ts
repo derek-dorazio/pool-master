@@ -17638,6 +17638,8 @@ export interface components {
              * @enum {string|null}
              */
             openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | "PICKS_NOT_TIERED" | null;
+            /** @description Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies. */
+            canChangeCoverage: boolean;
             /**
              * Format: date-time
              * @description When the contest was created.
@@ -18275,6 +18277,8 @@ export interface components {
                  * @enum {string|null}
                  */
                 openBlockedBy: "EVENT_STARTED" | "FIELD_NOT_DECIDED" | "PICKS_NOT_TIERED" | null;
+                /** @description Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies. */
+                canChangeCoverage: boolean;
                 /**
                  * Format: date-time
                  * @description When the contest was created.
@@ -21872,8 +21876,11 @@ export interface components {
                 squadName: string;
                 /** @description Whether the entry is still in. */
                 alive: boolean;
-                /** @description The week number that put the entry out; null while it is in. */
-                eliminatedInWeek: number | null;
+                /**
+                 * Format: uuid
+                 * @description The week that put the entry out, by its covered slot as on the leaderboard's `weeks` (#2634); null while it is in.
+                 */
+                eliminatedInSlotId: string | null;
                 /** @description The weeks the entry survived: its score. */
                 weeksSurvived: number;
                 /** @description The lives the entry has left: the contest's lives (1 or 2) less the weeks it lost. 0 once it is out. */
@@ -22137,8 +22144,11 @@ export interface components {
             } | null;
             /** @description A survivor pool's season for the entry; null in the other pools. */
             survivor: {
-                /** @description The week number (1 for the contest's first week) that put the entry out: a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week. */
-                eliminatedInWeek: number | null;
+                /**
+                 * Format: uuid
+                 * @description The week that put the entry out, a covered slot of `slotWeeks`, named there (#2634): a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week.
+                 */
+                eliminatedInSlotId: string | null;
                 /** @description The teams the entry picked in its other submitted weeks, a lost week's included, each with the week it was picked in: it cannot pick them again (until every team is used, where the contest allows). Null on another team's entry, as they could show picks not yet revealed. */
                 usedTeams: {
                     /**
@@ -22146,8 +22156,11 @@ export interface components {
                      * @description The team, by participant: the same team in every week's field.
                      */
                     participantId: string;
-                    /** @description The week the entry picked it in, 1 for the contest's first week. */
-                    weekNumber: number;
+                    /**
+                     * Format: uuid
+                     * @description The week the entry picked it in: a covered slot of `slotWeeks`, named there (#2634).
+                     */
+                    contestSeasonSlotId: string;
                 }[] | null;
                 /** @description Every week of the season, in play order (#2016, 18.A0): each covered slot with its number and name, as the survivor leaderboard has them, so a used team or the week that put the entry out can be named. This week is the one whose `contestSeasonSlotId` is the response's. */
                 slotWeeks: {

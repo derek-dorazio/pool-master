@@ -243,6 +243,8 @@ export function buildManagedContest(
     scoringBounds: SCORING_BOUNDS,
     salaryCap: null,
     openBlockedBy: null,
+    canChangeCoverage: true,
+    templateId: 'template-1',
     picksByTier: ([ContestType.TIERED, ContestType.CLUTCH_CARD] as ContestType[]).includes((overrides.configuration ?? { contestType: ContestType.TIERED }).contestType),
     ...overrides,
   };

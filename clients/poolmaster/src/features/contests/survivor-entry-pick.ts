@@ -1,4 +1,3 @@
-import { displayString } from '@poolmaster/shared/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import type { ContestDto } from '@/lib/api';
 import type { ContestCoveredSlot } from './contest-events';
@@ -32,6 +31,7 @@ export function useSurvivorEntryPick(
     return null;
   }
   const name = namesQuery.data?.get(team.sportEventParticipantId) ?? team.name;
-  const weekNumber = shownSeasonWeek(picks)?.weekNumber;
-  return weekNumber === undefined ? name : `${displayString('word.weekNumber', { n: weekNumber })}: ${name}`;
+  // The week goes by the name the API gives it (#2634): a contest from Week 5 starts at "Week 5".
+  const week = shownSeasonWeek(picks);
+  return week === null ? name : `${week.name}: ${name}`;
 }
