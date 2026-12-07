@@ -1,0 +1,54 @@
+/**
+ * Prisma adapter for the LeagueSetupGuideRepository port (#2705): the league's two setup guide
+ * timestamps and the counts the guide's other steps are worked out from.
+ */
+
+import type { PrismaClient } from '@prisma/client';
+import type { LeagueSetupFacts, LeagueSetupGuideRepository } from '@poolmaster/shared/db';
+import { InviteType, LeagueMembershipStatus } from '@poolmaster/shared/domain';
+
+export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideRepository {
+  constructor(private readonly prisma: PrismaClient) {}
+
+  /** Two reads: the league with its member and contest counts, then its invitations counted by kind. */
+  async readFacts(leagueId: string): Promise<LeagueSetupFacts | null> {
+    const league = await this.prisma.league.findUnique({
+      where: { id: leagueId },
+      select: {
+        isActive: true,
+        setupGuideReviewedAt: true,
+        setupGuideDismissedAt: true,
+        _count: {
+          select: {
+            memberships: { where: { status: LeagueMembershipStatus.ACTIVE } },
+            contests: true,
+          },
+        },
+      },
+    });
+    if (!league) return null;
+    const invitations = await this.prisma.leagueInvitation.groupBy({
+      by: ['inviteType'],
+      where: { leagueId },
+      _count: { _all: true },
+    });
+    const countOf = (type: InviteType) => invitations.find((group) => group.inviteType === type)?._count._all ?? 0;
+    return {
+      isActive: league.isActive,
+      activeMemberCount: league._count.memberships,
+      emailInvitationCount: countOf(InviteType.EMAIL),
+      hasJoinLink: countOf(InviteType.LINK) > 0,
+      hasContest: league._count.contests > 0,
+      settingsReviewedAt: league.setupGuideReviewedAt,
+      dismissedAt: league.setupGuideDismissedAt,
+    };
+  }
+
+  async markSettingsReviewed(leagueId: string, at: Date): Promise<void> {
+    await this.prisma.league.updateMany({ where: { id: leagueId, setupGuideReviewedAt: null }, data: { setupGuideReviewedAt: at } });
+  }
+
+  async markDismissed(leagueId: string, at: Date): Promise<void> {
+    await this.prisma.league.updateMany({ where: { id: leagueId, setupGuideDismissedAt: null }, data: { setupGuideDismissedAt: at } });
+  }
+}

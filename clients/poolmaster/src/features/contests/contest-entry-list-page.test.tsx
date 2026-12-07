@@ -219,6 +219,7 @@ function primeMocks(opts?: {
         status: contestStatus,
         contestFormat: opts?.contestType === 'PICK_EM' || opts?.contestType === 'BRACKET' || opts?.contestType === 'SURVIVOR' ? 'PREDICTION' : 'ROSTER',
         contestType: opts?.contestType ?? 'TIERED',
+        membersPick: opts?.contestType !== 'RANDOM_DRAW',
         leagueId: 'league-1',
         sport: 'GOLF',
         sportUrlSegment: 'golf',
@@ -722,6 +723,17 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(empty.getByTestId('contest-board-countdown')).toHaveAccessibleName(/^Entries close in \d+ days/);
     expect(empty.getByText('until entries close')).toBeInTheDocument();
     expect(await empty.findByRole('button', { name: 'Make your picks' })).toBeInTheDocument();
+  });
+
+  it('asks the viewer to join the draw, not make picks, on an open sweepstakes, on its empty board and at its head', async () => {
+    primeMocks({ entries: [], contestType: 'RANDOM_DRAW' });
+
+    renderContestBoard();
+
+    const empty = within(await screen.findByTestId('contest-board-no-entries'));
+    expect(await empty.findByRole('button', { name: 'Join the draw' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Make your picks' })).not.toBeInTheDocument();
+    expect(await screen.findByTestId('contest-board-create-entry')).toHaveTextContent('Join the draw');
   });
 
   it('says only No entries yet, with no countdown or button, once entries have closed', async () => {

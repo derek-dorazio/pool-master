@@ -18,7 +18,7 @@ import {
   getLeagueByCodeData,
   getLeagueSquadFrom,
 } from './test/fixtures';
-import type { ContestDto, ContestResultSummaryDto, CupDto } from '@/lib/api';
+import type { ContestDto, ContestResultSummaryDto, CupDto, LeagueSetupGuideDto } from '@/lib/api';
 import { buildContestResult, buildRunningCup, buildChampionshipCalendar } from '@/features/championships/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 
@@ -36,6 +36,8 @@ const getLeagueSquadMock = vi.fn();
 const refreshTokenMock = vi.fn();
 const getPickEmLeaderboardMock = vi.fn();
 const getSurvivorLeaderboardMock = vi.fn();
+const getLeagueSetupGuideMock = vi.fn();
+const dismissLeagueSetupGuideMock = vi.fn();
 
 bindApiMocks({
   getUser: getCurrentUserMock,
@@ -52,6 +54,8 @@ bindApiMocks({
   refreshToken: refreshTokenMock,
   getPickEmLeaderboard: getPickEmLeaderboardMock,
   getSurvivorLeaderboard: getSurvivorLeaderboardMock,
+  getLeagueSetupGuide: getLeagueSetupGuideMock,
+  dismissLeagueSetupGuide: dismissLeagueSetupGuideMock,
 });
 
 const NOW = new Date('2026-04-10T12:00:00.000Z');
@@ -106,6 +110,7 @@ function contest(id: string, name: string, status: ContestStatus, sportEventId =
     status,
     contestFormat: 'ROSTER',
     contestType: 'TIERED',
+    membersPick: true,
     leagueId: 'league-1',
     sportEvents,
     sport: 'GOLF',
@@ -184,7 +189,10 @@ function primeMocks({
   description = null,
   places = [],
   finals = [],
+  setupGuide = { isShown: false, steps: [] },
 }: {
+  /** The league's setup guide as the API answers it to a commissioner (#2705). */
+  setupGuide?: LeagueSetupGuideDto;
   description?: string | null;
   /** The championship year's finished contests, as the results read lists them. */
   finals?: ContestResultSummaryDto[];
@@ -228,6 +236,7 @@ function primeMocks({
   getYearReviewMock.mockResolvedValue(apiSuccess({ yearReview: { year: 2025, status: 'READY', sentAt: null, sentByName: null } }));
   // The viewer's team's entries across the league's current contests, in one read (#1197).
   listMyContestEntriesMock.mockResolvedValue(apiSuccess({ entries: Object.values(entriesByContest).flat(), places }));
+  getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: setupGuide }));
 }
 
 beforeEach(() => {
@@ -240,7 +249,7 @@ afterEach(() => {
   for (const mock of [
     getCurrentUserMock, getContestLeaderboardMock, getLeagueByCodeMock, getYearReviewMock,
     listMyContestEntriesMock, listContestsMock, listCupsMock, getLeagueSquadMock, refreshTokenMock,
-    listContestResultsMock, getEventBracketMock, getChampionshipCalendarMock,
+    listContestResultsMock, getEventBracketMock, getChampionshipCalendarMock, getLeagueSetupGuideMock, dismissLeagueSetupGuideMock,
   ]) {
     mock.mockReset();
   }
@@ -289,6 +298,19 @@ describe('League Home', () => {
 
     await screen.findByTestId('league-home-identity');
     expect(screen.queryByTestId('league-home-description')).not.toBeInTheDocument();
+  });
+
+  it('asks the viewer to join the draw, not make picks, on an open sweepstakes hero, since its draw deals the picks', async () => {
+    primeMocks({
+      contests: [{ ...contest('sweeps', 'RBC Heritage Sweepstakes', 'OPEN', 'event-sweeps'), contestType: 'RANDOM_DRAW', membersPick: false }],
+      eventStarts: { 'event-sweeps': '2026-04-13T02:06:00.000Z' },
+    });
+
+    renderLeagueHome();
+
+    const hero = within(await screen.findByTestId('league-home-hero-sweeps'));
+    expect(await hero.findByRole('button', { name: 'Join the draw' })).toBeInTheDocument();
+    expect(hero.queryByRole('button', { name: 'Make your picks' })).not.toBeInTheDocument();
   });
 
   it('draws an open contest as a hero with its kind, when entries close, a countdown and Make your picks', async () => {
@@ -721,6 +743,116 @@ describe('League Home', () => {
     renderLeagueHome();
 
     expect(await screen.findByRole('link', { name: 'Back to welcome' })).toHaveAttribute('href', '/welcome');
+  });
+});
+
+const NEW_LEAGUE_GUIDE: LeagueSetupGuideDto = {
+  isShown: true,
+  steps: [
+    { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'EMAILS_INVITED', count: 3 },
+    { step: 'REVIEW_SETTINGS', isDone: false, doneBy: null, count: null },
+    { step: 'CREATE_CONTEST', isDone: false, doneBy: null, count: null },
+  ],
+};
+
+describe('League Home setup guide (issue 2705)', () => {
+  it('shows a new league\'s commissioner the guide in place of the empty contests line, each step as the API answers it, linking each open step to its screen', async () => {
+    primeMocks({ role: 'COMMISSIONER', setupGuide: NEW_LEAGUE_GUIDE });
+
+    renderLeagueHome();
+
+    const guide = within(await screen.findByTestId('league-setup-guide'));
+    expect(guide.getByRole('heading', { name: 'Get your league going' })).toBeInTheDocument();
+    expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('Invite your members');
+    expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('3 invitations sent');
+    expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS-done')).toHaveTextContent('Done');
+    expect(guide.getByTestId('league-setup-step-REVIEW_SETTINGS-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin');
+    expect(guide.getByTestId('league-setup-step-CREATE_CONTEST-go')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/new');
+    expect(screen.queryByTestId('league-home-more-contests')).not.toBeInTheDocument();
+  });
+
+  it('never reads or shows the guide for a member, whose empty contests line stays', async () => {
+    primeMocks({ setupGuide: NEW_LEAGUE_GUIDE });
+
+    renderLeagueHome();
+
+    expect(await screen.findByTestId('league-home-contest-empty')).toBeInTheDocument();
+    expect(screen.queryByTestId('league-setup-guide')).not.toBeInTheDocument();
+    expect(getLeagueSetupGuideMock).not.toHaveBeenCalled();
+  });
+
+  it('shows nothing of the guide when the API says it is not shown', async () => {
+    primeMocks({ role: 'COMMISSIONER', setupGuide: { ...NEW_LEAGUE_GUIDE, isShown: false } });
+
+    renderLeagueHome();
+
+    expect(await screen.findByTestId('league-home-contest-empty')).toBeInTheDocument();
+    expect(screen.queryByTestId('league-setup-guide')).not.toBeInTheDocument();
+  });
+
+  it('hides the guide for good after the commissioner confirms Hide guide, and the API answers it no longer shown', async () => {
+    primeMocks({ role: 'COMMISSIONER', setupGuide: NEW_LEAGUE_GUIDE });
+    dismissLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: { ...NEW_LEAGUE_GUIDE, isShown: false } }));
+
+    renderLeagueHome();
+    fireEvent.click(await screen.findByTestId('league-setup-guide-hide'));
+    getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: { ...NEW_LEAGUE_GUIDE, isShown: false } }));
+    fireEvent.click(await screen.findByTestId('league-setup-guide-hide-confirm'));
+
+    expect(await screen.findByTestId('league-home-contest-empty')).toBeInTheDocument();
+    expect(dismissLeagueSetupGuideMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
+    expect(screen.queryByTestId('league-setup-guide')).not.toBeInTheDocument();
+  });
+});
+
+describe('League Home setup guide done facts and failures (issue 2705)', () => {
+  it('names what made each step done as the API says: members joined with their count, a join link, confirmed settings and a contest set up', async () => {
+    primeMocks({ role: 'COMMISSIONER', setupGuide: { isShown: true, steps: [
+      { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'MEMBERS_JOINED', count: 2 },
+      { step: 'REVIEW_SETTINGS', isDone: true, doneBy: 'SETTINGS_CONFIRMED', count: null },
+      { step: 'CREATE_CONTEST', isDone: true, doneBy: 'CONTEST_SET_UP', count: null },
+    ] } });
+
+    renderLeagueHome();
+
+    const guide = within(await screen.findByTestId('league-setup-guide'));
+    expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('2 members joined');
+    expect(guide.getByTestId('league-setup-step-REVIEW_SETTINGS')).toHaveTextContent('Settings confirmed');
+    expect(guide.getByTestId('league-setup-step-CREATE_CONTEST')).toHaveTextContent('Contest set up');
+  });
+
+  it('names a join link as what made the invite step done', async () => {
+    primeMocks({ role: 'COMMISSIONER', setupGuide: { ...NEW_LEAGUE_GUIDE, steps: [
+      { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'JOIN_LINK_READY', count: null },
+      ...NEW_LEAGUE_GUIDE.steps.slice(1),
+    ] } });
+
+    renderLeagueHome();
+
+    expect(await screen.findByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('Join link ready');
+  });
+
+  it('shows no guide when its read fails, keeping the empty contests line', async () => {
+    primeMocks({ role: 'COMMISSIONER', setupGuide: NEW_LEAGUE_GUIDE });
+    getLeagueSetupGuideMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Guide is down' } } });
+
+    renderLeagueHome();
+
+    expect(await screen.findByTestId('league-home-contest-empty')).toBeInTheDocument();
+    expect(screen.queryByTestId('league-setup-guide')).not.toBeInTheDocument();
+  });
+
+  it('keeps the Hide guide dialog open with the reason when hiding fails', async () => {
+    primeMocks({ role: 'COMMISSIONER', setupGuide: NEW_LEAGUE_GUIDE });
+    dismissLeagueSetupGuideMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Could not hide' } } });
+
+    renderLeagueHome();
+    fireEvent.click(await screen.findByTestId('league-setup-guide-hide'));
+    fireEvent.click(await screen.findByTestId('league-setup-guide-hide-confirm'));
+
+    expect(await screen.findByRole('alert')).toBeInTheDocument();
+    expect(screen.getByTestId('league-setup-guide-hide-confirm')).toBeInTheDocument();
+    expect(screen.getByTestId('league-setup-guide')).toBeInTheDocument();
   });
 });
 

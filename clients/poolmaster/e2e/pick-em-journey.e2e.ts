@@ -222,6 +222,7 @@ test('act 2: a new commissioner creates a Pick\'em contest on week 1, opens it, 
     await page.goto('/');
     await page.getByTestId('auth-mode-register').click();
     await registerFreshUser(page, run.commissioner);
+    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await page.getByTestId('create-league-code').fill(run.leagueCode);
     await page.getByTestId('create-league-name').fill(run.leagueName);
