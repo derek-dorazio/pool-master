@@ -22,6 +22,7 @@ import {
   PickEmContestRulesSchema,
   ContestType,
   SlotKind,
+  Sport,
   SurvivorContestRulesSchema,
   SquaresContestRulesSchema,
   TemplateCoverageMode,
@@ -436,7 +437,8 @@ export type ListContestOfferingsQuery = z.infer<typeof ListContestOfferingsQuery
 
 export const ContestOfferingListResponseSchema = z.object({
   offerings: z.array(ContestOfferingDtoSchema).describe('Every offering that can open now or later, soonest first, then in each league\'s template order.'),
-  events: z.array(ContestOfferingEventDtoSchema).describe('Each event the offerings are made on, once, in the offerings\' order, with its next slot still to start.'),
+  events: z.array(ContestOfferingEventDtoSchema).describe('Each event the offerings are made on, once, with its next slot still to start: the league\'s favorite sport leagues\' events first (#2722), then the rest, each group in the offerings\' order. Create contest lists events in this order.'),
+  sports: z.array(z.enum(Sport)).describe('Every sport in the order Create contest lists its sport chips (#2722): the league\'s favorites\' sports first, then the rest in display order. Whether a sport is offered is the sport league list\'s isOffered.'),
 }).describe('What a commissioner can make a contest of (#2020).');
 export type ContestOfferingListResponse = z.infer<typeof ContestOfferingListResponseSchema>;
 

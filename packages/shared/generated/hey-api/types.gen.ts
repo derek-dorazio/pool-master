@@ -17042,7 +17042,7 @@ export type ContestOfferingListResponse = {
         }>;
     }>;
     /**
-     * Each event the offerings are made on, once, in the offerings' order, with its next slot still to start.
+     * Each event the offerings are made on, once, with its next slot still to start: the league's favorite sport leagues' events first (#2722), then the rest, each group in the offerings' order. Create contest lists events in this order.
      */
     events: Array<{
         /**
@@ -17054,6 +17054,10 @@ export type ContestOfferingListResponse = {
          */
         nextSlotName: string | null;
     }>;
+    /**
+     * Every sport in the order Create contest lists its sport chips (#2722): the league's favorites' sports first, then the rest in display order. Whether a sport is offered is the sport league list's isOffered.
+     */
+    sports: Array<'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS'>;
 };
 
 /**
