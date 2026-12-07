@@ -14,9 +14,9 @@ import {
 const calendar: ChampionshipCalendarResponse = {
   currentYear: 2025,
   years: [
-    { championshipYear: 2026, isClosed: false, closesAfter: [], unfinishedContests: [] },
-    { championshipYear: 2025, isClosed: false, closesAfter: [], unfinishedContests: [] },
-    { championshipYear: 2024, isClosed: true, closesAfter: [], unfinishedContests: [] },
+    { championshipYear: 2026, isClosed: false, settlesAt: null, closesAfter: [], unfinishedContests: [] },
+    { championshipYear: 2025, isClosed: false, settlesAt: null, closesAfter: [], unfinishedContests: [] },
+    { championshipYear: 2024, isClosed: true, settlesAt: null, closesAfter: [], unfinishedContests: [] },
   ],
 };
 
@@ -29,16 +29,18 @@ const slot = (sportLeagueName: string, name: string, startsAt: string | null, en
 const closingCalendar: ChampionshipCalendarResponse = {
   currentYear: 2025,
   years: [
-    { championshipYear: 2027, isClosed: false, closesAfter: [], unfinishedContests: [{ contestId: 'a', name: 'Spring pool' }, { contestId: 'b', name: 'Summer pool' }] },
-    { championshipYear: 2026, isClosed: false, closesAfter: [], unfinishedContests: [{ contestId: 'c', name: 'Playoff pool' }] },
+    { championshipYear: 2027, isClosed: false, settlesAt: null, closesAfter: [], unfinishedContests: [{ contestId: 'a', name: 'Spring pool' }, { contestId: 'b', name: 'Summer pool' }] },
+    { championshipYear: 2026, isClosed: false, settlesAt: null, closesAfter: [], unfinishedContests: [{ contestId: 'c', name: 'Playoff pool' }] },
     {
       championshipYear: 2025,
-      isClosed: false,
+      isClosed: false, settlesAt: null,
       closesAfter: [slot('NFL', 'Super Bowl', '2026-02-08T23:30:00.000Z', null), slot('NBA', 'NBA Finals', null, null)],
       unfinishedContests: [],
     },
-    { championshipYear: 2024, isClosed: false, closesAfter: [], unfinishedContests: [] },
-    { championshipYear: 2023, isClosed: true, closesAfter: [], unfinishedContests: [] },
+    { championshipYear: 2024, isClosed: false, settlesAt: null, closesAfter: [], unfinishedContests: [] },
+    // Everything played and final: 2022 waits only on its stat correction window.
+    { championshipYear: 2022, isClosed: false, settlesAt: '2023-02-16T03:30:00.000Z', closesAfter: [], unfinishedContests: [] },
+    { championshipYear: 2023, isClosed: true, settlesAt: null, closesAfter: [], unfinishedContests: [] },
   ],
 };
 
@@ -50,6 +52,10 @@ describe('championship year', () => {
   it('says an open year with no slot left closes when its contests go final, one contest or several', () => {
     expect(describeYearClose(closingCalendar, 2026, US)).toBe('2026 closes when Playoff pool goes final.');
     expect(describeYearClose(closingCalendar, 2027, US)).toBe('2027 closes when Spring pool and Summer pool go final.');
+  });
+
+  it('says an open year whose games are all played and final closes on its settle date', () => {
+    expect(describeYearClose(closingCalendar, 2022, US)).toBe('2022 closes on 2/15/2023, once the official stats are final.');
   });
 
   it('says nothing for a closed year, a year with nothing holding it, a year the calendar lacks, or before the calendar loads', () => {

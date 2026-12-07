@@ -53,7 +53,8 @@ export function championshipsYearTabPaths(leagueCode: string, year: number): Rec
 /**
  * What still holds an open year open (#2021), from the calendar: "2025 closes after Super Bowl
  * (2/8/2026)", or with no slot left to play, the contests it waits on ("2025 closes when Playoff
- * pool goes final"). Null for a closed year, and for one with nothing holding it.
+ * pool goes final"), or with nothing left to play or settle, its settle date (#2666), the date the
+ * API works out. Null for a closed year, and for one with nothing holding it.
  */
 export function describeYearClose(calendar: ChampionshipCalendarResponse | undefined, year: number, preferences: DisplayPreferences): string | null {
   const row = calendar?.years.find((candidate) => candidate.championshipYear === year);
@@ -66,6 +67,10 @@ export function describeYearClose(calendar: ChampionshipCalendarResponse | undef
     return displayString('page.championships.yearClosesAfter', { year, slots: joinNames(slots) });
   }
   const contests = row.unfinishedContests.map((contest) => contest.name);
-  if (!contests.length) return null;
-  return displayString('page.championships.yearClosesWhen', { year, contests: joinNames(contests), count: contests.length });
+  if (contests.length) {
+    return displayString('page.championships.yearClosesWhen', { year, contests: joinNames(contests), count: contests.length });
+  }
+  // Everything is played and final: the year waits only on its league's stat correction window.
+  if (row.settlesAt === null) return null;
+  return displayString('page.championships.yearClosesOn', { year, date: formatDateDisplay(row.settlesAt, preferences) });
 }

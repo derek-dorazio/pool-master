@@ -186,6 +186,8 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
       await updateEventBracketMatch({ client: a, path: { eventId, roundNumber: 1, matchNumber: 4 }, body: matchEdit({ homeSpread: 2.25 }) }),
       { status: 400, code: 'FST_ERR_VALIDATION' },
     );
+    // A released game's spread can change but not be cleared: a pool that took the week checked it once.
+    expectFunctionalError(await setSpread(1, null), { status: 422, code: 'MATCH_SPREAD_REQUIRED' });
     const games = expectMatchesSchema(SportEventBracketResponseSchema, (await getEventBracket({ client: a, path: { eventId } })).data).matches;
     const game = (matchNumber: number) => expectDefined(games.find((match) => match.matchNumber === matchNumber), `game ${matchNumber}`);
     const pick = (matchNumber: number, side: Side) => ({

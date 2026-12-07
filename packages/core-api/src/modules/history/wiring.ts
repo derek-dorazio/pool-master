@@ -8,7 +8,6 @@ import {
   PrismaLeagueChampionshipYearRepository,
   PrismaLeagueMembershipRepository,
   PrismaLeagueRepository,
-  PrismaLeagueYearReviewRepository,
   PrismaSquadMembershipRepository,
   PrismaSquadRepository,
   PrismaUserRepository,
@@ -36,15 +35,14 @@ export function createHistoryService(
   });
 }
 
+/** The YEAR_IN_REVIEW_EMAILS job's service (#2666), as the app and the integration runner build it. */
 export function createYearReviewService(prisma: PrismaClient, options: {
-  history: HistoryService;
   email: EmailService;
+  planEntitlements: PlanEntitlementsService;
   logger: FastifyBaseLogger;
 }): YearReviewService {
   return new YearReviewService({
-    reviews: new PrismaLeagueYearReviewRepository(prisma),
-    finishes: new PrismaChampionshipRepository(prisma),
-    closedYears: new PrismaLeagueChampionshipYearRepository(prisma),
+    history: createHistoryService(prisma, options.logger, options.planEntitlements),
     leagues: new PrismaLeagueRepository(prisma),
     memberships: new PrismaLeagueMembershipRepository(prisma),
     squadMemberships: new PrismaSquadMembershipRepository(prisma),

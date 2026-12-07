@@ -14,6 +14,7 @@ import type { PlanEntitlements } from '../modules/plans/plan-entitlements-servic
 import type { LeagueActivityCounts } from '../modules/leagues/service';
 import type { LeagueSetupGuide } from '../modules/leagues/setup-guide-service';
 import { toPlanEntitlementsDto } from './plans.mapper';
+import { favoriteSportsOf } from '../modules/leagues/favorite-sports';
 
 /** `entitlements` is what the league's plan allows now, from the plan entitlements service (#945). */
 export function toLeagueDto(
@@ -42,6 +43,8 @@ export function toLeagueDto(
     planRenewsAt: league.planRenewsAt.toISOString(),
     giftEndsAt: giftEndsAt?.toISOString() ?? null,
     eventEmailDelivery: league.eventEmailDelivery,
+    championshipSwitch: league.championshipSwitch,
+    cupsSwitch: league.cupsSwitch,
   };
 }
 
@@ -57,6 +60,6 @@ export function toLeagueSetupGuideDto(guide: LeagueSetupGuide): LeagueSetupGuide
 export function toLeagueFavoriteSportLeaguesDto(favorites: readonly { sportLeagueId: string; sport: Sport }[]): LeagueFavoriteSportLeaguesResponse {
   return {
     favoriteSportLeagueIds: favorites.map((favorite) => favorite.sportLeagueId),
-    preferredSport: favorites.at(0)?.sport ?? null,
+    preferredSport: favoriteSportsOf(favorites).at(0) ?? null,
   };
 }

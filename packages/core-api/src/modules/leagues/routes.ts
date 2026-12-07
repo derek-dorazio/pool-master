@@ -25,6 +25,7 @@ import {
   PrismaUserRepository,
   PrismaLeagueCupSettingsTransaction,
   PrismaLeagueJoinTransaction,
+  PrismaLeagueFeatureSwitchRepository,
   PrismaLeagueSetupGuideRepository,
   PrismaLeagueFavoriteSportLeagueRepository,
 } from '../../adapters';
@@ -44,6 +45,8 @@ import { createLeagueEventEmailSettingsHandlers } from './event-email-settings-h
 import { LeagueEventEmailSettingsService } from './event-email-settings-service';
 import { createInvitationHandlers } from './invitation-handler';
 import { createMemberHandlers } from './member-handler';
+import { createLeagueFeatureSwitchHandler } from './feature-switch-handler';
+import { LeagueFeatureSwitchService } from './feature-switch-service';
 import { createLeagueSetupGuideHandlers } from './setup-guide-handler';
 import { LeagueSetupGuideService } from './setup-guide-service';
 import { createBulkHandlers } from './bulk-handler';
@@ -115,6 +118,11 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     leagues: leagueRepo,
     favorites: new PrismaLeagueFavoriteSportLeagueRepository(prisma),
     sportLeagues: new PrismaSportLeagueRepository(prisma),
+    logger: fastify.log,
+  }), opts.planEntitlements, leagueService);
+  const updateLeagueFeatureSwitches = createLeagueFeatureSwitchHandler(new LeagueFeatureSwitchService({
+    leagues: leagueRepo,
+    switches: new PrismaLeagueFeatureSwitchRepository(prisma),
     logger: fastify.log,
   }), opts.planEntitlements, leagueService);
   const invitation = createInvitationHandlers(invitationService, userRepo);
@@ -331,6 +339,26 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     },
     preHandler: requireCommissioner(membershipRepo),
     handler: eventEmailSettings.updateLeagueEventEmailSettings,
+  });
+
+  fastify.put('/:id/feature-switches', {
+    schema: {
+      tags: ['Leagues'],
+      summary: 'Turn the league championship and the league\'s cups on or off',
+      description:
+        'Allows a commissioner to turn an active league\'s championship and its cups and trophy shelf on or off (#2667), both sent every time; both start ON. OFF hides the part: its features leave `planEntitlements.features` and are listed in `planEntitlements.switchedOff`, and its routes answer 403 LEAGUE_FEATURE_SWITCHED_OFF. The work behind it keeps running (cups are still crowned, the year still closes), so turning it on again loses nothing. The first save also completes the setup guide\'s CHOOSE_CHAMPIONSHIPS step. Any plan may save the switches; a part the plan leaves out stays out. LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.',
+      operationId: 'updateLeagueFeatureSwitches',
+      body: schemaRef('UpdateLeagueFeatureSwitchesRequest'),
+      response: {
+        200: schemaRef('LeagueResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+      },
+    },
+    preHandler: requireCommissioner(membershipRepo),
+    handler: updateLeagueFeatureSwitches,
   });
 
   // --- Setup guide (#2705) ---

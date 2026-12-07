@@ -136,29 +136,22 @@ export class SquadOwnerInvitationService {
     await this.rejectIfCurrentLeagueMember(input.leagueId, existingUser?.id);
 
     // One transaction, so a failure part way never leaves an existing account back in the league
-    // with no team, or seated on the team while the invitation is still pending.
+    // with no team, or seated on the team while the invitation is still pending. An existing
+    // account is seated first and its invitation written already accepted, in one write (#2685:
+    // writing it pending and then accepting it put the route over the per-request query budget).
     const { invitation, joined } = await this.membershipTransaction.run(async (repos) => {
-      const created = await repos.squadOwnerInvitations.create({
+      const joined = existingUser ? await this.provisionOwnerOnSquad(repos, input.leagueId, input.squadId, existingUser.id) : null;
+      const invitation = await repos.squadOwnerInvitations.create({
         leagueId: input.leagueId,
         squadId: input.squadId,
         email: normalizedEmail,
         ...freshInviteTerms(new Date()),
-        status: SharedSquadOwnerInvitationStatus.PENDING,
         invitedBy: actorUserId,
+        ...(existingUser
+          ? { status: SharedSquadOwnerInvitationStatus.ACCEPTED, acceptedAt: new Date(), acceptedBy: existingUser.id }
+          : { status: SharedSquadOwnerInvitationStatus.PENDING }),
       });
-
-      if (!existingUser) {
-        return { invitation: created, joined: null };
-      }
-      const joined = await this.provisionOwnerOnSquad(repos, input.leagueId, input.squadId, existingUser.id);
-      return {
-        invitation: await repos.squadOwnerInvitations.update(created.id, {
-          status: SharedSquadOwnerInvitationStatus.ACCEPTED,
-          acceptedAt: new Date(),
-          acceptedBy: existingUser.id,
-        }),
-        joined,
-      };
+      return { invitation, joined };
     });
 
     await this.emailInvitee(invitation, squad, actorUserId, existingUser);

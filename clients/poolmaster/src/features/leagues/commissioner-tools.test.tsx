@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PlanFeature } from '@poolmaster/shared/domain';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { Toaster } from '@/features/shared/ui';
@@ -55,6 +56,7 @@ const updateLeaguePlanMock = vi.fn();
 const getLeagueSetupGuideMock = vi.fn();
 const confirmLeagueSetupSettingsMock = vi.fn();
 const getLeagueFavoriteSportLeaguesMock = vi.fn();
+const updateLeagueFeatureSwitchesMock = vi.fn();
 
 bindApiMocks({
   activateLeague: activateLeagueMock,
@@ -76,6 +78,7 @@ bindApiMocks({
   listChampionshipProfiles: listChampionshipProfilesMock,
   updateLeagueDetails: updateLeagueDetailsMock,
   updateLeagueEventEmailSettings: updateLeagueEventEmailSettingsMock,
+  updateLeagueFeatureSwitches: updateLeagueFeatureSwitchesMock,
   updateLeaguePlan: updateLeaguePlanMock,
   getLeagueSetupGuide: getLeagueSetupGuideMock,
   confirmLeagueSetupSettings: confirmLeagueSetupSettingsMock,
@@ -190,7 +193,7 @@ function primeMocks({
 
 afterEach(() => {
   for (const mock of [
-    activateLeagueMock, deleteLeagueMock, extendLeaguePlanRenewalMock, getCurrentUserMock, getLeagueByCodeMock, getLeagueFavoriteSportLeaguesMock,
+    activateLeagueMock, deleteLeagueMock, extendLeaguePlanRenewalMock, getCurrentUserMock, getLeagueByCodeMock, getLeagueFavoriteSportLeaguesMock, updateLeagueFeatureSwitchesMock,
     getLeaguePlanUsageMock, inactivateLeagueMock, listLeagueMembersMock, listLeaguePaymentsMock, listLeaguePlansMock,
     listLeagueSquadsMock, listSportLeaguesMock,
     refreshTokenMock, updateLeagueCupSettingsMock, getChampionshipCalendarMock, listChampionshipProfilesMock, updateLeagueDetailsMock, updateLeagueEventEmailSettingsMock,
@@ -1571,13 +1574,13 @@ describe('Favorite sports and event emails', () => {
     const favorites = within(screen.getByTestId('league-settings-event-emails'));
     expect(favorites.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/event-emails/edit');
     fireEvent.click(screen.getByTestId('league-settings-event-emails-help'));
-    expect(screen.getByTestId('league-settings-event-emails-help-callout')).toHaveTextContent('New contests start on your favorite sport.');
+    expect(screen.getByTestId('league-settings-event-emails-help-callout')).toHaveTextContent('Your favorites come first when you set up contests.');
     expect(screen.getByTestId('league-settings-event-emails-help-callout')).not.toHaveTextContent('emailed');
     view.unmount();
 
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
     fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
-    expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('Star the sport leagues your league plays most. New contests start on your favorite sport.');
+    expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('Star the sport leagues your league plays most. They come first when you set up contests.');
     expect(screen.getByTestId('edit-event-emails-page-help-callout')).not.toHaveTextContent('email');
     expect(screen.queryByTestId('edit-event-emails-delivery')).not.toBeInTheDocument();
   });
@@ -1629,5 +1632,58 @@ describe('Favorite sports and event emails', () => {
     expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
     expect(screen.queryByTestId('edit-event-emails-page')).not.toBeInTheDocument();
     expect(screen.getByTestId('league-settings-event-emails-edit')).toHaveAttribute('aria-disabled', 'true');
+  });
+});
+
+describe('Championship and cups switches (issue 2667)', () => {
+  it('shows both switches on, each with what it is, and saves a flip of cups to off with the championship kept on', async () => {
+    primeMocks();
+    const saved = buildLeague({ cupsSwitch: 'OFF', planEntitlements: buildPlanEntitlements({ features: Object.values(PlanFeature).filter((feature) => feature !== 'CUP_STANDINGS' && feature !== 'TROPHY_SHELF'), switchedOff: ['CUP_STANDINGS', 'TROPHY_SHELF'] }) });
+    updateLeagueFeatureSwitchesMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(saved)));
+
+    renderCommissionerTools();
+
+    const card = within(await screen.findByTestId('league-settings-switches'));
+    expect(card.getByTestId('league-settings-switch-row-championship')).toHaveTextContent('A year-long race for the');
+    expect(card.getByTestId('league-settings-switch-championship')).toBeChecked();
+    expect(card.getByTestId('league-settings-switch-cups')).toBeChecked();
+    fireEvent.click(card.getByTestId('league-settings-switch-cups'));
+
+    await waitFor(() => expect(updateLeagueFeatureSwitchesMock).toHaveBeenCalledWith(expect.objectContaining({
+      path: { id: 'league-1' },
+      body: { championshipSwitch: 'ON', cupsSwitch: 'OFF' },
+    })));
+    await waitFor(() => expect(screen.getByTestId('league-settings-switch-cups')).not.toBeChecked());
+    expect(screen.getByTestId('league-settings-switch-championship')).toBeChecked();
+  });
+
+  it('keeps a switched-off part\'s switch, off, so it can be turned on again', async () => {
+    primeMocks({ league: { championshipSwitch: 'OFF', planEntitlements: buildPlanEntitlements({ features: Object.values(PlanFeature).filter((feature) => feature !== 'CHAMPIONSHIP'), switchedOff: ['CHAMPIONSHIP'] }) } });
+
+    renderCommissionerTools();
+
+    expect(await screen.findByTestId('league-settings-switch-championship')).not.toBeChecked();
+  });
+
+  it('shows the reason and keeps the switch as it was when saving fails', async () => {
+    primeMocks();
+    updateLeagueFeatureSwitchesMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', message: 'read-only' } } });
+
+    renderCommissionerTools();
+
+    fireEvent.click(await screen.findByTestId('league-settings-switch-championship'));
+
+    expect(await screen.findByTestId('league-settings-switches-error')).toBeInTheDocument();
+    expect(screen.getByTestId('league-settings-switch-championship')).toBeChecked();
+  });
+
+  it('leaves the card out on a plan with neither the championship nor cups', async () => {
+    primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'] }) } });
+    primeLockedPlanList();
+
+    renderCommissionerTools();
+
+    await screen.findByTestId('league-settings-page');
+    expect(screen.queryByTestId('league-settings-switches')).not.toBeInTheDocument();
   });
 });

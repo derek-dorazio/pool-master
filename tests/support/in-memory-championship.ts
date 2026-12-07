@@ -21,6 +21,8 @@ export class InMemoryChampionship implements ChampionshipRepository {
   readonly closedYears = new Set<number>();
   /** The profiles a closed year froze (#2035), by year; a year not listed froze Standard and All contests. */
   readonly closedYearProfiles = new Map<number, { platformPointsProfileId: string; platformChampionshipProfileId: string }>();
+  /** Each closed year's places as its close wrote them (#2666); none for a year closed placing no squad. */
+  readonly closedYearStandings = new Map<number, ClosedChampionshipYear['standings']>();
   /** The contests that count in a sports league cup (#2035), for a championship on Cup contests. */
   readonly cupContestIds = new Set<string>();
   readonly finalContests: Array<{ leagueId: string; contest: FinalContest }> = [];
@@ -67,6 +69,7 @@ export class InMemoryChampionship implements ChampionshipRepository {
         championshipYear,
         closedAt: new Date(Date.UTC(championshipYear + 1, 0, 1)),
         ...(this.closedYearProfiles.get(championshipYear) ?? { platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id }),
+        standings: this.closedYearStandings.get(championshipYear) ?? [],
       }));
   }
 

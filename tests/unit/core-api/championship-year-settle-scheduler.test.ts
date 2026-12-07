@@ -16,10 +16,14 @@ function build(years: Partial<ChampionshipYearRepository>) {
   const resolved: string[] = [];
   const repo: ChampionshipYearRepository = {
     findOpenYears: async () => [2026, 2027],
-    readSettleSeasons: async (year) => [{ sportLeagueId: `nfl-${String(year)}`, slotCount: 1, datedSlotCount: year === 2026 ? 1 : 0, latestEndsAt: ENDED, statCorrectionHours: 48 }],
+    readSettleSeasons: async (askedYears) => new Map(askedYears.map((year) => [
+      year,
+      [{ sportLeagueId: `nfl-${String(year)}`, slotCount: 1, datedSlotCount: year === 2026 ? 1 : 0, latestEndsAt: ENDED, statCorrectionHours: 48 }],
+    ])),
     findUnfinishedContests: async () => [],
     findLeaguesToClose: async () => [],
     settle: async () => true,
+    findClosedYearsWithoutStandings: async () => [],
     ...years,
   };
   const scheduler = new ChampionshipYearSettleScheduler({
@@ -61,10 +65,10 @@ describe('ChampionshipYearSettleScheduler (#2666)', () => {
 
   it('resolves the waiting finding of a sport league whose contests are all final while another\'s contest still holds the year', async () => {
     const { scheduler, raised, resolved } = build({
-      readSettleSeasons: async () => [
+      readSettleSeasons: async () => new Map([[2026, [
         { sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: ENDED, statCorrectionHours: 48 },
         { sportLeagueId: 'nba', slotCount: 1, datedSlotCount: 1, latestEndsAt: ENDED, statCorrectionHours: 48 },
-      ],
+      ]]]),
       findUnfinishedContests: async () => [{ id: 'pool-1', leagueId: 'league-1', sportLeagueId: 'nba' }],
     });
 
@@ -84,9 +88,26 @@ describe('ChampionshipYearSettleScheduler (#2666)', () => {
   });
 
   it('waits until the settle date: the last slot end plus its provider league\'s correction hours', async () => {
-    const { scheduler } = build({ readSettleSeasons: async () => [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2027-02-19T00:00:00.000Z'), statCorrectionHours: 48 }] });
+    const { scheduler } = build({ readSettleSeasons: async () => new Map([[2026, [{ sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: new Date('2027-02-19T00:00:00.000Z'), statCorrectionHours: 48 }]]]) });
 
     await expect(scheduler.checkYear(2026)).resolves.toBe('NOT_DUE');
+  });
+
+  it('queues the year end of each league year closed with no standings stored, in one insert, and nothing once none is left', async () => {
+    const { scheduler, queued } = build({
+      findOpenYears: async () => [],
+      findClosedYearsWithoutStandings: async () => [{ leagueId: 'league-1', championshipYear: 2024 }, { leagueId: 'league-2', championshipYear: 2025 }],
+    });
+
+    await scheduler.checkYears();
+    expect(queued).toEqual([
+      expect.objectContaining({ type: BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR, payload: { leagueId: 'league-1', championshipYear: 2024 }, dedupeKey: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:league-1:2024' }),
+      expect.objectContaining({ payload: { leagueId: 'league-2', championshipYear: 2025 }, dedupeKey: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:league-2:2025' }),
+    ]);
+
+    const none = build({ findOpenYears: async () => [] });
+    await none.scheduler.checkYears();
+    expect(none.queued).toEqual([]);
   });
 
   it('runs on the timer only on the task holding its lock, and starts and stops cleanly', async () => {

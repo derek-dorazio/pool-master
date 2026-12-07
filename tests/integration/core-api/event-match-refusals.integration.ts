@@ -1,0 +1,124 @@
+/**
+ * A root admin's round, match and tiebreaker saves refused over HTTP against real Postgres
+ * (#2683): each refusal answers its code and leaves the event as it was. The events are test
+ * events of a football league of the test's own, inserted as the sync would make them; every
+ * save goes through the routes.
+ */
+import { expect } from '@jest/globals';
+import { randomUUID } from 'node:crypto';
+import { MatchStatus, ParticipantType, PeriodUnit, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { freshEventEdition } from '../../support/event-edition';
+import { createMatchRow } from '../../support/match-rows';
+import { insertTestSportLeague } from '../../support/test-sport-league';
+import { linkTestSlot } from '../../support/test-slots';
+import {
+  cleanupTestData,
+  createTestUser,
+  getApp,
+  getPrisma,
+  setupIntegrationTests,
+  teardownIntegrationTests,
+  withoutJsonBodyHeaders,
+} from '../helpers';
+
+beforeAll(() => setupIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
+beforeEach(() => cleanupTestData());
+
+const errorOf = (response: { statusCode: number; json: () => unknown }) => [response.statusCode, (response.json() as { error?: { code: string } }).error?.code ?? response.statusCode];
+const KICKOFF = new Date('2099-09-12T17:00:00.000Z');
+
+/**
+ * A released football test event on one test slot with four teams: with `rounds` 1 a week of two
+ * games, which forms no bracket; with `rounds` 2 two semifinals and a final, which does.
+ */
+async function footballEvent({ rounds }: { rounds: 1 | 2 }) {
+  const prisma = getPrisma();
+  const league = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Match Refusals ${randomUUID().slice(0, 8)}` });
+  const edition = await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: league.id, championshipYear: 2099 });
+  const event = await prisma.sportEvent.create({ data: { ...edition, name: `Week ${randomUUID().slice(0, 8)}`, startDate: KICKOFF, status: SportEventStatus.SCHEDULED } });
+  const seasonSlotId = await linkTestSlot(prisma, event);
+  // Its games are kept by quarter, as a football slot's are.
+  const { sportLeagueCompetitionSlotId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { sportLeagueCompetitionSlotId: true } });
+  await prisma.sportLeagueCompetitionSlot.update({ where: { id: sportLeagueCompetitionSlotId }, data: { periodUnit: PeriodUnit.QUARTER, periodCount: 4 } });
+  const sportEventSlotId = (await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { id: true } })).id;
+  const teams = await prisma.participant.createManyAndReturn({
+    data: ['Bears', 'Lions', 'Packers', 'Vikings'].map((name) => ({ sportLeagueId: league.id, name: `${name} ${randomUUID().slice(0, 4)}`, participantType: ParticipantType.TEAM })),
+    select: { id: true },
+  });
+  const field = await prisma.sportEventParticipant.createManyAndReturn({ data: teams.map((team) => ({ sportEventId: event.id, participantId: team.id })), select: { id: true } });
+  const fieldRow = (index: number) => field[index]?.id ?? null;
+  const first = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId, roundNumber: 1, scheduledDate: KICKOFF } });
+  const matches = [
+    await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: first.id, sportEventSlotId, matchNumber: 1, teams: [fieldRow(0), fieldRow(1)], isNeutralSite: false, scheduledDate: KICKOFF }),
+    await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: first.id, sportEventSlotId, matchNumber: 2, teams: [fieldRow(2), fieldRow(3)], isNeutralSite: false, scheduledDate: KICKOFF }),
+  ];
+  if (rounds === 2) {
+    const final = await prisma.sportEventRound.create({ data: { sportEventId: event.id, sportEventSlotId, roundNumber: 2, scheduledDate: new Date(KICKOFF.getTime() + 7 * 24 * 60 * 60 * 1000) } });
+    await createMatchRow(prisma, { sportEventId: event.id, sportEventRoundId: final.id, sportEventSlotId, matchNumber: 1, teams: [null, null], isNeutralSite: true, scheduledDate: final.scheduledDate });
+  }
+  const gameOf = async (matchIndex: number) => (await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: matches[matchIndex]?.id }, select: { id: true } })).id;
+  return { event, seasonSlotId, gameOf, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+}
+
+const matchStatuses = (sportEventId: string) => getPrisma().sportEventRoundMatch.findMany({
+  where: { sportEventId }, orderBy: [{ sportEventRoundId: 'asc' }, { matchNumber: 'asc' }], select: { status: true, matchNumber: true },
+});
+
+describe('a root admin\'s round and match saves refused (#2683)', () => {
+  it('refuses a rescheduled round the event lacks with 404 ROUND_NOT_FOUND, moving none of its rounds', async () => {
+    const { event, rootAdmin } = await footballEvent({ rounds: 1 });
+
+    const refused = await getApp().inject({
+      method: 'PATCH', url: `/api/v1/events/${event.id}/rounds`, headers: rootAdmin.headers,
+      payload: { rounds: [{ roundNumber: 1, scheduledDate: '2099-09-13T17:00:00.000Z' }, { roundNumber: 9, scheduledDate: '2099-09-13T17:00:00.000Z' }] },
+    });
+
+    expect(errorOf(refused)).toEqual([404, 'ROUND_NOT_FOUND']);
+    await expect(getPrisma().sportEventRound.findMany({ where: { sportEventId: event.id }, select: { scheduledDate: true } })).resolves.toEqual([{ scheduledDate: KICKOFF }]);
+  });
+
+  it('refuses to cancel a game of a bracket with 422 MATCH_IN_BRACKET: a bracket cannot lose a game', async () => {
+    const { event, rootAdmin } = await footballEvent({ rounds: 2 });
+
+    const refused = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/cancel`, headers: withoutJsonBodyHeaders(rootAdmin.headers) });
+
+    expect(errorOf(refused)).toEqual([422, 'MATCH_IN_BRACKET']);
+    expect((await matchStatuses(event.id)).map((match) => match.status)).toEqual([MatchStatus.SCHEDULED, MatchStatus.SCHEDULED, MatchStatus.SCHEDULED]);
+  });
+
+  it('cancels a game of a week, then refuses a result or a period score for it with 409 MATCH_CANCELLED and it as the slot\'s tiebreaker game with 422 TIEBREAKER_GAME_NOT_ELIGIBLE, leaving it cancelled', async () => {
+    const { event, seasonSlotId, gameOf, rootAdmin } = await footballEvent({ rounds: 1 });
+    const cancelled = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/cancel`, headers: withoutJsonBodyHeaders(rootAdmin.headers) });
+    expect([cancelled.statusCode, cancelled.statusCode === 200 ? '' : cancelled.body]).toEqual([200, '']);
+
+    const result = await getApp().inject({
+      method: 'PUT', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/result`, headers: rootAdmin.headers,
+      payload: { winnerSideNumber: 1, sides: [{ sideNumber: 1, score: 24 }, { sideNumber: 2, score: 17 }] },
+    });
+    const period = await getApp().inject({
+      method: 'PUT', url: `/api/v1/events/${event.id}/bracket/rounds/1/matches/1/periods/1`, headers: rootAdmin.headers,
+      payload: { sides: [{ sideNumber: 1, score: 7 }, { sideNumber: 2, score: 3 }] },
+    });
+    const tiebreaker = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiebreaker-game`, headers: rootAdmin.headers, payload: { gameId: await gameOf(0) } });
+
+    expect(errorOf(result)).toEqual([409, 'MATCH_CANCELLED']);
+    expect(errorOf(period)).toEqual([409, 'MATCH_CANCELLED']);
+    expect(errorOf(tiebreaker)).toEqual([422, 'TIEBREAKER_GAME_NOT_ELIGIBLE']);
+    expect(await matchStatuses(event.id)).toEqual([{ matchNumber: 1, status: MatchStatus.CANCELLED }, { matchNumber: 2, status: MatchStatus.SCHEDULED }]);
+  });
+
+  it('refuses the bracket of an event played as a field with 422 SPORT_EVENT_NOT_BRACKET', async () => {
+    const prisma = getPrisma();
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const golf = await prisma.sportEvent.create({ data: { ...(await freshEventEdition(prisma, { onPgaTour: true })), name: `Field Open ${randomUUID().slice(0, 8)}`, startDate: KICKOFF, status: SportEventStatus.SCHEDULED } });
+    await linkTestSlot(prisma, golf);
+
+    const refused = await getApp().inject({ method: 'GET', url: `/api/v1/events/${golf.id}/bracket`, headers: rootAdmin.headers });
+
+    expect(errorOf(refused)).toEqual([422, 'SPORT_EVENT_NOT_BRACKET']);
+  });
+});

@@ -11,6 +11,7 @@ import type {
   ProviderCode,
   BackgroundJobRequest,
   Contest,
+  SeasonSlotStatus,
   SportEventStatus,
   ContestEntry,
   ContestEntrySlotStatus,
@@ -27,7 +28,7 @@ import type {
   Squad,
   SquadMembership,
   SquadOwnerInvitation,
-  User, EventEmailDelivery, ParticipantStatus, TimeFormat, ColorScheme, UserStatus, PredictionVoidReason, ContestType
+  User, EventEmailDelivery, LeagueFeatureSwitch, ParticipantStatus, TimeFormat, ColorScheme, UserStatus, PredictionVoidReason, ContestType
 } from '../domain';
 
 import type { ParticipantRanking } from './sport-catalog-ports';
@@ -166,6 +167,8 @@ export interface LeagueSetupFacts {
   hasContest: boolean;
   /** The league's favorite sport leagues (#2709). */
   favoriteCount: number;
+  /** When a commissioner first saved the championship and cups switches (#2667). */
+  championshipsChosenAt: Date | null;
   settingsReviewedAt: Date | null;
   dismissedAt: Date | null;
 }
@@ -178,6 +181,18 @@ export interface LeagueSetupGuideRepository {
   markSettingsReviewed(leagueId: string, at: Date): Promise<void>;
   /** Records that a commissioner dismissed the guide; a guide already dismissed keeps its first time. */
   markDismissed(leagueId: string, at: Date): Promise<void>;
+}
+
+/** A league's championship and cups switches (#2667), saved together. */
+export interface LeagueFeatureSwitches {
+  championshipSwitch: LeagueFeatureSwitch;
+  cupsSwitch: LeagueFeatureSwitch;
+}
+
+/** Writes a league's championship and cups switches (#2667). */
+export interface LeagueFeatureSwitchRepository {
+  /** Saves both switches and, the first time, when the setup guide's step was done; one transaction. */
+  save(leagueId: string, switches: LeagueFeatureSwitches, chosenAt: Date): Promise<void>;
 }
 
 /**
@@ -224,7 +239,7 @@ export interface LeagueRepository {
    * The points table starts STANDARD, the plan PREMIUM renewing six months from now and event
    * emails per event, from the database defaults.
    */
-  create(league: Omit<League, 'id' | 'createdAt' | 'updatedAt' | 'platformPointsProfileId' | 'platformChampionshipProfileId' | 'hallOfLameVisible' | 'plan' | 'planRenewsAt' | 'eventEmailDelivery'>): Promise<League>;
+  create(league: Omit<League, 'id' | 'createdAt' | 'updatedAt' | 'platformPointsProfileId' | 'platformChampionshipProfileId' | 'hallOfLameVisible' | 'plan' | 'planRenewsAt' | 'eventEmailDelivery' | 'championshipSwitch' | 'cupsSwitch'>): Promise<League>;
   update(id: string, updates: LeagueUpdates): Promise<League>;
 
   /**
@@ -654,11 +669,13 @@ export interface ContestRepository {
   /** Every contest in one of `statuses`, oldest first, across leagues: the live standings sweep reads it (#877). */
   findByStatuses(statuses: readonly Contest['status'][]): Promise<Contest[]>;
   /**
-   * The draft contests created by `createdBy` whose first event starts by `firstStartsBy` and is
-   * still in one of `firstStatuses` (#1170), oldest first, across leagues: the "contest not open"
-   * sweep reads them, never every draft, nor a draft whose first event has started or finished.
+   * The draft contests created by `createdBy` covering a Season slot that starts by `startsBy`
+   * (#1170, #2694), oldest first, across leagues: a synced slot by its own start, after
+   * `startsAfter` and still in one of `slotStatuses`, a test slot (which has no start of its own) by its event's start while the
+   * event is in one of `eventStatuses`. The "contest not open" sweep reads them, never every
+   * draft; a draft on a later slot of an event already under way is read by that slot.
    */
-  findDraftsStartingBy(query: { firstStartsBy: Date; createdBy: Date; firstStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
+  findDraftsStartingBy(query: { startsAfter: Date; startsBy: Date; createdBy: Date; slotStatuses: readonly SeasonSlotStatus[]; eventStatuses: readonly SportEventStatus[] }): Promise<Contest[]>;
   /**
    * The contests whose next reminder check has come (#1170), any status, oldest check first: the
    * entry reminder sweep reads only these. A contest no longer OPEN or ACTIVE is answered once, so

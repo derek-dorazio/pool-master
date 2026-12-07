@@ -285,6 +285,18 @@ describe('writeGameScores', () => {
     expect(result.writeDiagnostics.summary.total).toBe(0);
   });
 
+  it('records the provider\'s final for a game it had cancelled through the result path, which completes it: the feed reversed the cancellation', async () => {
+    const matches = bracket();
+    matches[1] = withHomeAway(matches[1], { status: MatchStatus.CANCELLED });
+    const { deps, recordResult, logger } = writer(matches);
+
+    const result = await writeGameScores(deps, EVENT, [game('g2', 'PHI', 'DAL', 31, 20)]);
+
+    expect(recordResult.mock.calls).toEqual([[EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 20 })]]);
+    expect(result.writeDiagnostics.rows).toEqual([expect.objectContaining({ externalId: 'g2', disposition: 'UPDATED' })]);
+    expect(logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'liveScore.game.refused' }), expect.any(String));
+  });
+
   it('links a game no match is linked to yet to the match its two teams play, in either order, and records its final or live score', async () => {
     const matches = bracket().map((match) => linked(match, null));
     const { deps, recordResult, applySync, applyStatuses, logger } = writer(matches);

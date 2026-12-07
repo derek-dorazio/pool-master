@@ -1,4 +1,4 @@
-import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { LeagueFeatureSwitch, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { describePlanFeatureGate, featuresNeeded, requirePlanFeatures } from '../../../packages/core-api/src/modules/plans/plan-feature-gate';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
@@ -24,8 +24,8 @@ function createReply() {
   return reply;
 }
 
-function entitlementsFor(plan: LeaguePlan) {
-  const league = buildLeague({ plan });
+function entitlementsFor(plan: LeaguePlan, switches: Partial<Pick<ReturnType<typeof buildLeague>, 'championshipSwitch' | 'cupsSwitch'>> = {}) {
+  const league = buildLeague({ plan, ...switches });
   const service = new PlanEntitlementsService({
     leagues: { findById: (id) => Promise.resolve(id === league.id ? league : null) },
     readConfig: () => PLAN_SETTINGS.defaults({}),
@@ -63,6 +63,21 @@ describe('requirePlanFeatures', () => {
     const { reply } = await run(requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP, PlanFeature.PAST_YEARS]), { params: { id: league.id } });
 
     expect(reply.payload).toBeUndefined();
+  });
+
+  it('refuses a feature the league\'s commissioners switched off with 403 LEAGUE_FEATURE_SWITCHED_OFF naming it, not the plan upsell (#2667)', async () => {
+    const { league, service } = entitlementsFor(LeaguePlan.PLATINUM, { cupsSwitch: LeagueFeatureSwitch.OFF });
+
+    const { reply, logger } = await run(requirePlanFeatures(service, [PlanFeature.CUP_STANDINGS]), { params: { id: league.id } });
+
+    expect(reply.statusCode).toBe(403);
+    expect(reply.payload).toEqual({
+      error: { code: 'LEAGUE_FEATURE_SWITCHED_OFF', message: 'This league\'s commissioners turned this off.', details: { feature: PlanFeature.CUP_STANDINGS } },
+    });
+    expect(logger.info).toHaveBeenCalledWith(
+      { action: 'planFeature.gate.switchedOff', data: { leagueId: league.id, feature: PlanFeature.CUP_STANDINGS, userId: 'user-1' } },
+      expect.any(String),
+    );
   });
 
   it('refuses with 403 PLAN_FEATURE_NOT_INCLUDED naming the first missing feature, never the plan, and logs it', async () => {

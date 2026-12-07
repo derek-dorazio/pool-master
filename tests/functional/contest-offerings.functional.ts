@@ -118,6 +118,9 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     // Each race is named once, in the offerings' order, with its one slot still to start next.
     expect(events.map((event) => event.sportEventId)).toEqual([released, draft]);
     expect(events.find((event) => event.sportEventId === released)?.nextSlotName).toBe(tiered.label);
+    // A league with no favorites gets every sport, in the sports' display order (#2722).
+    const displayOrder = (await getFunctionalPrisma().sport.findMany({ orderBy: { displayOrder: 'asc' }, select: { sport: true } })).map((row) => row.sport);
+    expect(expectMatchesSchema(ContestOfferingListResponseSchema, listed.data).sports).toEqual(displayOrder);
     // Start asks for the offering on its slot: none of the league's contests is on it yet.
     const atSlot = (seasonSlotId: string) => getContestOfferingAtSlot({ client: c, path: { id: league.id }, query: { templateId: tiered.templateId, seasonSlotId } });
     const before = await atSlot(tiered.startingSlotId);

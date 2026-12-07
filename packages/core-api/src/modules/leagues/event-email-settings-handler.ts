@@ -31,7 +31,7 @@ export function createLeagueEventEmailSettingsHandlers(
   ): Promise<void> {
     const league = await settings.update(request.params.id, request.body);
     const counts = await leagues.countActivityFor(league.id);
-    return reply.send({ league: toLeagueDto(league, planEntitlements.forPlan(league.plan), counts, leagueGiftEndsAt(league, new Date())) });
+    return reply.send({ league: toLeagueDto(league, planEntitlements.forLeagueRow(league), counts, leagueGiftEndsAt(league, new Date())) });
   }
 
   return { getLeagueFavoriteSportLeagues, updateLeagueEventEmailSettings };

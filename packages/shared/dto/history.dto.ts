@@ -5,7 +5,7 @@
  * squad's year for its squad page (#872).
  */
 import { z } from 'zod';
-import { CHAMPIONSHIP_MATRIX_PLACES, ContestResultCount, CupStatus, CupTrophy, RecordType, ContestType, SummaryTile, TrophyKind, YearReviewStatus } from '@poolmaster/shared/domain';
+import { CHAMPIONSHIP_MATRIX_PLACES, ContestResultCount, CupStatus, CupTrophy, RecordType, ContestType, SummaryTile, TrophyKind } from '@poolmaster/shared/domain';
 import { ChampionshipSquadDtoSchema, ChampionshipStandingRowDtoSchema } from './championship.dto';
 import { CupStandingRowDtoSchema } from './cups.dto';
 import { DateTimeSchema } from './common.dto';
@@ -155,19 +155,6 @@ export const SquadHistoryResponseSchema = z.object({
 }).describe('A squad\'s whole history in the league.');
 export type SquadHistoryResponse = z.infer<typeof SquadHistoryResponseSchema>;
 
-export const YearReviewDtoSchema = z.object({
-  year: z.number().int().nullable().describe('The league\'s latest closed championship year: the only year whose review can be sent. Null while the league has closed none.'),
-  status: z.enum(YearReviewStatus).describe('NOTHING_TO_SEND: no year closed yet, or no championship contest counted in it. READY: the commissioner can send it. SENT: it was sent.'),
-  sentAt: DateTimeSchema.nullable().describe('When it was sent; null until then.'),
-  sentByName: z.string().nullable().describe('Who sent it; null until then, or once their account is gone.'),
-}).describe('Where the year in review of the league\'s latest closed championship year stands.');
-export type YearReviewDto = z.infer<typeof YearReviewDtoSchema>;
-
-export const YearReviewResponseSchema = z.object({
-  yearReview: YearReviewDtoSchema,
-}).describe('Where the year in review of the league\'s latest closed championship year stands.');
-export type YearReviewResponse = z.infer<typeof YearReviewResponseSchema>;
-
 export const RecordHolderDtoSchema = z.object({
   squad: ChampionshipSquadDtoSchema,
   year: z.number().int().nullable().describe('The year it was set in, for MOST_WINS_IN_A_YEAR, BIGGEST_FIELD_WON and the year a run ended (BACK_TO_BACK_CHAMPIONS, LONGEST_PODIUM_RUN, REPEAT_WINNER); null for an all-time count.'),
@@ -276,8 +263,6 @@ registerSchema('SquadMedalsDto', SquadMedalsDtoSchema);
 registerSchema('SquadTrophyDto', SquadTrophyDtoSchema);
 registerSchema('SquadHistoryDto', SquadHistoryDtoSchema);
 registerSchema('SquadHistoryResponse', SquadHistoryResponseSchema);
-registerSchema('YearReviewDto', YearReviewDtoSchema);
-registerSchema('YearReviewResponse', YearReviewResponseSchema);
 registerSchema('RecordHolderDto', RecordHolderDtoSchema);
 registerSchema('RecordStandDto', RecordStandDtoSchema);
 registerSchema('RecordDto', RecordDtoSchema);

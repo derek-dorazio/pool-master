@@ -2952,6 +2952,8 @@ export const BackgroundJobType = {
   REFRESH_SEASON_PHASE_STATUS: 'REFRESH_SEASON_PHASE_STATUS',
   /** The year end of one league's championship year (#2021, #2666): queued by the hourly year check once the year is past its settle date. */
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
+  /** Sends one league's year in review once its championship year closes (#2666): queued by the close. */
+  YEAR_IN_REVIEW_EMAILS: 'YEAR_IN_REVIEW_EMAILS',
   /** Takes one event's live contests back to OPEN when their cutoff moved back past now: a slot or the event rescheduled later (#2015). */
   REOPEN_EVENT_CONTESTS: 'REOPEN_EVENT_CONTESTS',
   SCORE_GAME_PLAYERS: 'SCORE_GAME_PLAYERS',
@@ -3173,14 +3175,41 @@ export type EventEmailDelivery = (typeof EventEmailDelivery)[keyof typeof EventE
 export const EventEmailDeliveryOrder = alphabeticalOrder('EventEmailDelivery');
 
 /**
+ * Whether a commissioner has a part of their league on or off (#2667): the league championship,
+ * and the league's cups and trophy shelf, each its own switch, both ON at creation. OFF hides the
+ * part and sends nothing about it; the work behind it keeps running.
+ */
+export const LeagueFeatureSwitch = {
+  ON: 'ON',
+  OFF: 'OFF',
+} as const;
+export type LeagueFeatureSwitch = (typeof LeagueFeatureSwitch)[keyof typeof LeagueFeatureSwitch];
+/** On first, as the switches list them. */
+export const LeagueFeatureSwitchOrder = explicitOrder<LeagueFeatureSwitch>({
+  ON: 0,
+  OFF: 1,
+});
+
+/**
+ * The plan features each switch takes away while OFF (#2667): the championship switch its
+ * standings, the cups switch the cup standings (Clutch Cups included) and the trophy shelf. The
+ * year in review email is in neither: it holds both parts, and leaves out the section of a part
+ * that is off by reading the league's features, as the squad page does.
+ */
+export const CHAMPIONSHIP_SWITCH_FEATURES: readonly PlanFeature[] = [PlanFeature.CHAMPIONSHIP];
+export const CUPS_SWITCH_FEATURES: readonly PlanFeature[] = [PlanFeature.CUP_STANDINGS, PlanFeature.TROPHY_SHELF];
+
+/**
  * A step of a new league's setup guide (#2705), shown to its commissioners on League Home until
  * every step is done or a commissioner dismisses it. INVITE_MEMBERS: email invitations sent, a join
- * link made, or a member joined. REVIEW_SETTINGS: a commissioner confirmed the league's settings.
- * CREATE_CONTEST: any contest in the league, a Set up draft included.
+ * link made, or a member joined. CHOOSE_FAVORITES: a favorite sport league chosen (#2709).
+ * CHOOSE_CHAMPIONSHIPS: the championship and cups switches saved (#2667). REVIEW_SETTINGS: a
+ * commissioner confirmed the league's settings. CREATE_CONTEST: any contest in the league, a Set up draft included.
  */
 export const LeagueSetupStep = {
   INVITE_MEMBERS: 'INVITE_MEMBERS',
   CHOOSE_FAVORITES: 'CHOOSE_FAVORITES',
+  CHOOSE_CHAMPIONSHIPS: 'CHOOSE_CHAMPIONSHIPS',
   REVIEW_SETTINGS: 'REVIEW_SETTINGS',
   CREATE_CONTEST: 'CREATE_CONTEST',
 } as const;
@@ -3189,15 +3218,17 @@ export type LeagueSetupStep = (typeof LeagueSetupStep)[keyof typeof LeagueSetupS
 export const LeagueSetupStepOrder = explicitOrder<LeagueSetupStep>({
   INVITE_MEMBERS: 0,
   CHOOSE_FAVORITES: 1,
-  REVIEW_SETTINGS: 2,
-  CREATE_CONTEST: 3,
+  CHOOSE_CHAMPIONSHIPS: 2,
+  REVIEW_SETTINGS: 3,
+  CREATE_CONTEST: 4,
 });
 
 /**
  * Which fact made a setup guide step done (#2705), so the guide can say "3 joined" or "Join link
  * ready". MEMBERS_JOINED: members beyond the league's first. EMAILS_INVITED: email invitations
  * sent. JOIN_LINK_READY: a join link made, shared or not. FAVORITES_CHOSEN: favorite sport leagues
- * chosen (#2709). SETTINGS_CONFIRMED: a commissioner
+ * chosen (#2709). CHAMPIONSHIPS_CHOSEN: the championship and cups switches saved (#2667).
+ * SETTINGS_CONFIRMED: a commissioner
  * confirmed the settings. CONTEST_SET_UP: a contest exists in the league.
  */
 export const LeagueSetupStepDoneBy = {
@@ -3205,6 +3236,7 @@ export const LeagueSetupStepDoneBy = {
   EMAILS_INVITED: 'EMAILS_INVITED',
   JOIN_LINK_READY: 'JOIN_LINK_READY',
   FAVORITES_CHOSEN: 'FAVORITES_CHOSEN',
+  CHAMPIONSHIPS_CHOSEN: 'CHAMPIONSHIPS_CHOSEN',
   SETTINGS_CONFIRMED: 'SETTINGS_CONFIRMED',
   CONTEST_SET_UP: 'CONTEST_SET_UP',
 } as const;
@@ -3451,23 +3483,6 @@ export const TrophyKind = {
 export type TrophyKind = (typeof TrophyKind)[keyof typeof TrophyKind];
 /** No natural order: A to Z by its display strings. */
 export const TrophyKindOrder = alphabeticalOrder('TrophyKind');
-
-/**
- * Where a league's year in review (#872) stands for last year: nothing to send (no championship
- * contest counted that year), ready for the commissioner to send, or sent.
- */
-export const YearReviewStatus = {
-  NOTHING_TO_SEND: 'NOTHING_TO_SEND',
-  READY: 'READY',
-  SENT: 'SENT',
-} as const;
-export type YearReviewStatus = (typeof YearReviewStatus)[keyof typeof YearReviewStatus];
-/** The order the values are declared in. */
-export const YearReviewStatusOrder = explicitOrder<YearReviewStatus>({
-  [YearReviewStatus.NOTHING_TO_SEND]: 0,
-  [YearReviewStatus.READY]: 1,
-  [YearReviewStatus.SENT]: 2,
-});
 
 /**
  * The league championship's medal tiles (#863): which count each one leads on. A podium is a 1st,

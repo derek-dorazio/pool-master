@@ -349,6 +349,7 @@ describe('toLeagueDto', () => {
     plan: LeaguePlan.PRO,
     caps: { [PlanCap.ENTRIES_PER_CONTEST]: 5, [PlanCap.SPORTS_LEAGUES_PER_YEAR]: null },
     features: new Set([PlanFeature.EMAIL_CONTEST_RESULTS, PlanFeature.EMAIL_CONTEST_OPENED]),
+    switchedOff: new Set([PlanFeature.CUP_STANDINGS]),
     commissionerSelectable: true,
   };
   const league = (description: string | undefined) => buildLeague({
@@ -359,15 +360,17 @@ describe('toLeagueDto', () => {
     planRenewsAt: AT,
   });
 
-  it('sends the plan\'s features in the published order and its counts as given', () => {
+  it('sends the plan\'s features and switched-off features in the published order, the league\'s switches, and its counts as given', () => {
     const dto = toLeagueDto(league('Our pool'), entitlements, { memberCount: 4, activeContestCount: 2 }, AT);
 
     expect(dto.planEntitlements).toEqual({
       plan: LeaguePlan.PRO,
       caps: { [PlanCap.ENTRIES_PER_CONTEST]: 5, [PlanCap.SPORTS_LEAGUES_PER_YEAR]: null },
       features: [PlanFeature.EMAIL_CONTEST_OPENED, PlanFeature.EMAIL_CONTEST_RESULTS],
+      switchedOff: [PlanFeature.CUP_STANDINGS],
       commissionerSelectable: true,
     });
+    expect(dto).toEqual(expect.objectContaining({ championshipSwitch: 'ON', cupsSwitch: 'ON' }));
     expect(dto).toEqual(expect.objectContaining({ description: 'Our pool', memberCount: 4, activeContestCount: 2, planRenewsAt: ISO, giftEndsAt: ISO }));
   });
 
