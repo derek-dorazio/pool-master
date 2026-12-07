@@ -180,6 +180,7 @@ export function createSportEventBracketService(
     rounds: new PrismaSportEventRoundRepository(prisma),
     field: new PrismaSportEventParticipantRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
+    seats: new PrismaBracketSeatRepository(prisma),
     predictions: new PrismaContestEntryRoundMatchPredictionRepository(prisma),
     contests: new PrismaContestRepository(prisma),
     domainEvents,

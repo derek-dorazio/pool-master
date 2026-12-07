@@ -29,7 +29,7 @@ export const bracketPredictionEngine: PredictionEngine = {
     return [];
   },
 
-  resolvePicks({ games, predictions, seedOf, withdrawn, fedSeats }) {
+  resolvePicks({ games, predictions, seedOf, withdrawn, fedSeats, reseedByes }) {
     // Each pick is resolved under a copy that keeps the pick it came from.
     const teamPicks = predictions.map((source) => ({
       sportEventRoundMatchId: source.sportEventRoundMatchId,
@@ -37,7 +37,7 @@ export const bracketPredictionEngine: PredictionEngine = {
       fedSeasonSeatId: source.fedSeasonSeatId,
       source,
     }));
-    const resolved = resolveBracketPicks(games, teamPicks, seedOf, withdrawn, fedSeats);
+    const resolved = resolveBracketPicks(games, teamPicks, seedOf, withdrawn, fedSeats, reseedByes);
     return {
       sides: resolved.sides,
       kept: resolved.kept.map((pick) => pick.source),

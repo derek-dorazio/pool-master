@@ -149,6 +149,11 @@ export const NO_PICKS_ON_EVENT: Pick<SportEventBracketServiceDeps, 'predictions'
   predictions: { hasAnyOnMatch: async () => false },
 };
 
+/** An event with no Season seats: no team enters a reseeded round on a bye (#2749). */
+export const NO_BRACKET_SEATS: Pick<SportEventBracketServiceDeps, 'seats'> = {
+  seats: { findSeatsForEvent: async () => null },
+};
+
 /** The sport league of an event or participant made without one. */
 const UNPLACED_SPORT_LEAGUE_ID = 'sport-league-unplaced';
 /** The Season every league in the store is in unless a test adds another (#2003). */

@@ -42,6 +42,8 @@ are covered by the `sports/` row, not one row each.
 | Release ready checks and the auto-release window | `release-checks.ts` | `releaseCheckHoldOf`, `isWithinAutoReleaseWindow` |
 | Whether an event plays matches or a field | `event-match-format.ts` | `eventPlaysMatches`, `eventPlaysField` |
 | A bracket from its seats | `bracket-seats.ts` | `bracketFromSeats`; seeds come only from seats, never derived |
+| Who enters a reseeded round on a bye | `bracket-seats.ts` | `reseededByes` and `waitsOutReseed` (a seat that waits out the pairing); the event's field rows via `reseedByesOf` (`events/seeded-bracket.ts`), read by the release check, the proposal, the set round, bracket picks and contest opening |
+| A team's own seed group in a reseeded round | `events/bracket-reseed.ts` | `teamGroupsOf`: the group it was seated in (its first grouped match, else its bye seat); a groupless reseeded match takes its teams' group, never one worked out from match numbers |
 | An event's shown name: its stored name, else a week event's league and week number (#2314) | `event-name.ts` | `eventNameOf` on every read (adapters call it through `eventNamesOf`); `isWeekEventSlot` for which synced events store no name; screens and emails word it with `eventNameLabel` from the display strings, never their own "Week" string |
 | A seed group's name to show (a region's name this Season) | `bracket-seats.ts` | `seedGroupNameOf`; the Season's name, else the group's; read, never copied onto a match |
 | A bracket's final rounds | `bracket-final.ts` | `finalRoundNumbers` |

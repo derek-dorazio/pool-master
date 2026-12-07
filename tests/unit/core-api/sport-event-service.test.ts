@@ -29,7 +29,7 @@ import { RootAdminPeriodEntry } from '../../../packages/core-api/src/modules/eve
 import { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
-import { IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import {
   fakeContestConfigurationRepo,
@@ -86,7 +86,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     seasons: seasons?.(store) ?? store.seasonRepo(),
     rounds: new SportEventRoundService({ rounds: store.roundRepo() }),
     tiers: new SportEventTierService({ sportEvents, tiers: store.tierRepo(), valuations: store.valuationRepo(), field: store.fieldRepo(), matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() }),
-    bracket: new SportEventBracketService({ domainEvents: testDomainEvents(),
+    bracket: new SportEventBracketService({ ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
       field: store.fieldRepo(),

@@ -302,18 +302,61 @@ function linkThirdPlace(slots: readonly BracketSlot[], matches: MutableMatch[]):
   return null;
 }
 
+/** The match and side a seat starts on (`seatStartOf`). */
+interface SeatStart {
+  matchNumber: number;
+  sideNumber: number;
+}
+
+/**
+ * Whether a seat waits out a reseeded slot's pairing (a bye, the NFL's 1 seeds): it starts on no
+ * match (`seatStartOf` gives none), so the reseed places its team once the round before is played.
+ * The one reading of that rule, for the seated bracket (`seatOn`) and for who enters a reseeded
+ * round on a bye (`reseededByes`).
+ */
+function waitsOutReseed(start: SeatStart | null): start is null {
+  return start === null;
+}
+
+/** The match and side a seat starts on, or null for a seat that waits out a reseeded pairing. */
+function seatStartOf(seat: Pick<BracketSeat, 'matchNumber' | 'startingSideNumber'>): SeatStart | null {
+  return seat.matchNumber === null || seat.startingSideNumber === null ? null : { matchNumber: seat.matchNumber, sideNumber: seat.startingSideNumber };
+}
+
+/** One team entering a reseeded slot on a bye: its seat, team, seed and group (#2749). */
+export interface ReseededBye {
+  seatId: string;
+  slotId: string;
+  participantId: string;
+  seedGroupId: string | null;
+  seed: number | null;
+}
+
+/**
+ * The teams that enter a knockout slot on a bye (#2749): each seated team whose seat waits out the
+ * slot's reseeded pairing (`waitsOutReseed`). The bracket never names them on a side, since the
+ * reseed places them; every reader of who enters a reseeded round reads them here.
+ */
+export function reseededByes(slots: readonly BracketSlot[], seats: readonly BracketSeat[]): ReseededBye[] {
+  const chain = new Set(slots.filter((slot) => isChainRound(slot.slotKind)).map((slot) => slot.slotId));
+  return seats.flatMap((seat) => (chain.has(seat.slotId) && waitsOutReseed(seatStartOf(seat)) && seat.participantId !== null
+    ? [{ seatId: seat.seatId, slotId: seat.slotId, participantId: seat.participantId, seedGroupId: seat.seedGroupId, seed: seat.seed }]
+    : []));
+}
+
 /** Puts each seat with a match on its side; a problem for a seat with no seed line, a match or side the slot lacks, a side taken twice, or a seat that nothing would place. */
 function seatOn(slot: BracketSlot, round: MutableMatch[], seats: readonly BracketSeat[], afterFixed: boolean): BracketShapeProblem | null {
   for (const seat of seats) {
     if (seat.seed === null) return { kind: BracketShapeProblemKind.SEAT_WITHOUT_SEED_LINE, slotId: slot.slotId, matchNumber: seat.matchNumber };
-    if (seat.matchNumber === null || seat.startingSideNumber === null) {
+    const start = seatStartOf(seat);
+    if (waitsOutReseed(start)) {
       if (afterFixed) return { kind: BracketShapeProblemKind.SEAT_WITHOUT_MATCH, slotId: slot.slotId, matchNumber: null };
       continue;
     }
-    const side = round.find((match) => match.matchNumber === seat.matchNumber)?.sides.find((each) => each.sideNumber === seat.startingSideNumber);
-    if (side === undefined || side.seat !== null) return { kind: BracketShapeProblemKind.MATCH_NUMBER_INVALID, slotId: slot.slotId, matchNumber: seat.matchNumber };
+    const side = round.find((match) => match.matchNumber === start.matchNumber)?.sides.find((each) => each.sideNumber === start.sideNumber);
+    if (side === undefined || side.seat !== null) return { kind: BracketShapeProblemKind.MATCH_NUMBER_INVALID, slotId: slot.slotId, matchNumber: start.matchNumber };
     side.seat = seat;
-    if (seat.seedGroupId !== null) round[seat.matchNumber - 1].seedGroupIds.add(seat.seedGroupId);
+    if (seat.seedGroupId !== null) round[start.matchNumber - 1].seedGroupIds.add(seat.seedGroupId);
   }
   return null;
 }

@@ -11,7 +11,7 @@ import { findBracketProblems, SportEventBracketService, type BracketMatchInput }
 import { bracketStandings, MatchResultService } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { NO_CONTEST_ACTIVATION, testDomainEvents } from '../../support/domain-events';
 import { expectDefined } from '../../support/expect-defined';
-import { InMemorySportEvents, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 
 const AS_OF = new Date('2030-07-18T20:00:00.000Z');
 // The semifinals are round 1, the third-place match round 2, the final round 3.
@@ -51,7 +51,7 @@ async function setup() {
     return store.addToField(event.id, team.id, { seedNumber: index + 1 }).id;
   });
   let sequence = 0;
-  const brackets = new SportEventBracketService({
+  const brackets = new SportEventBracketService({ ...NO_BRACKET_SEATS,
     domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
