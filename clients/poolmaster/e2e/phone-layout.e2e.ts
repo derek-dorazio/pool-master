@@ -106,6 +106,7 @@ test('a commissioner signs up, creates a league and starts a contest on a phone 
   });
 
   await test.step('creating a league fits the phone, and so does the league home with its header', async () => {
+    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await expectNoZoomingFields(page);
     await page.getByTestId('create-league-code').fill(leagueCode);

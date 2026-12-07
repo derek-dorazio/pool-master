@@ -10023,6 +10023,204 @@
         "additionalProperties": false,
         "description": "League invitation-send response."
       },
+      "LeagueSetupGuideStepDto": {
+        "type": "object",
+        "properties": {
+          "step": {
+            "type": "string",
+            "enum": [
+              "INVITE_MEMBERS",
+              "REVIEW_SETTINGS",
+              "CREATE_CONTEST"
+            ],
+            "description": "The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST."
+          },
+          "isDone": {
+            "type": "boolean",
+            "description": "Whether the step is done, worked out by the API from the league's rows."
+          },
+          "doneBy": {
+            "description": "The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "enum": [
+              "MEMBERS_JOINED",
+              "EMAILS_INVITED",
+              "JOIN_LINK_READY",
+              "SETTINGS_CONFIRMED",
+              "CONTEST_SET_UP",
+              null
+            ]
+          },
+          "count": {
+            "description": "How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 0,
+            "maximum": 9007199254740991
+          }
+        },
+        "required": [
+          "step",
+          "isDone",
+          "doneBy",
+          "count"
+        ],
+        "additionalProperties": false,
+        "description": "One step of a league's setup guide (#2705)."
+      },
+      "LeagueSetupGuideDto": {
+        "type": "object",
+        "properties": {
+          "isShown": {
+            "type": "boolean",
+            "description": "Whether League Home shows the guide to its commissioners: false once every step is done, once a commissioner dismissed it, or while the league is inactive. The web shows exactly this."
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "step": {
+                  "type": "string",
+                  "enum": [
+                    "INVITE_MEMBERS",
+                    "REVIEW_SETTINGS",
+                    "CREATE_CONTEST"
+                  ],
+                  "description": "The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST."
+                },
+                "isDone": {
+                  "type": "boolean",
+                  "description": "Whether the step is done, worked out by the API from the league's rows."
+                },
+                "doneBy": {
+                  "description": "The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "enum": [
+                    "MEMBERS_JOINED",
+                    "EMAILS_INVITED",
+                    "JOIN_LINK_READY",
+                    "SETTINGS_CONFIRMED",
+                    "CONTEST_SET_UP",
+                    null
+                  ]
+                },
+                "count": {
+                  "description": "How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 0,
+                  "maximum": 9007199254740991
+                }
+              },
+              "required": [
+                "step",
+                "isDone",
+                "doneBy",
+                "count"
+              ],
+              "additionalProperties": false,
+              "description": "One step of a league's setup guide (#2705)."
+            },
+            "description": "The guide's steps, in the order it lists them. Any step may be done first."
+          }
+        },
+        "required": [
+          "isShown",
+          "steps"
+        ],
+        "additionalProperties": false,
+        "description": "A new league's setup guide for its commissioners (#2705)."
+      },
+      "LeagueSetupGuideResponse": {
+        "type": "object",
+        "properties": {
+          "guide": {
+            "type": "object",
+            "properties": {
+              "isShown": {
+                "type": "boolean",
+                "description": "Whether League Home shows the guide to its commissioners: false once every step is done, once a commissioner dismissed it, or while the league is inactive. The web shows exactly this."
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "step": {
+                      "type": "string",
+                      "enum": [
+                        "INVITE_MEMBERS",
+                        "REVIEW_SETTINGS",
+                        "CREATE_CONTEST"
+                      ],
+                      "description": "The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST."
+                    },
+                    "isDone": {
+                      "type": "boolean",
+                      "description": "Whether the step is done, worked out by the API from the league's rows."
+                    },
+                    "doneBy": {
+                      "description": "The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.",
+                      "type": [
+                        "string",
+                        "null"
+                      ],
+                      "enum": [
+                        "MEMBERS_JOINED",
+                        "EMAILS_INVITED",
+                        "JOIN_LINK_READY",
+                        "SETTINGS_CONFIRMED",
+                        "CONTEST_SET_UP",
+                        null
+                      ]
+                    },
+                    "count": {
+                      "description": "How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 0,
+                      "maximum": 9007199254740991
+                    }
+                  },
+                  "required": [
+                    "step",
+                    "isDone",
+                    "doneBy",
+                    "count"
+                  ],
+                  "additionalProperties": false,
+                  "description": "One step of a league's setup guide (#2705)."
+                },
+                "description": "The guide's steps, in the order it lists them. Any step may be done first."
+              }
+            },
+            "required": [
+              "isShown",
+              "steps"
+            ],
+            "additionalProperties": false,
+            "description": "A new league's setup guide for its commissioners (#2705)."
+          }
+        },
+        "required": [
+          "guide"
+        ],
+        "additionalProperties": false,
+        "description": "League setup guide response."
+      },
       "GenerateInviteLinkResponse": {
         "type": "object",
         "properties": {
@@ -98893,6 +99091,212 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/LeagueResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leagues/{id}/setup-guide": {
+      "get": {
+        "operationId": "getLeagueSetupGuide",
+        "summary": "Read a league's setup guide",
+        "tags": [
+          "Leagues"
+        ],
+        "description": "The steps a commissioner takes after creating a league (#2705), each worked out from the league's rows: INVITE_MEMBERS (a member beyond the first joined, an email invitation sent, or a join link made), REVIEW_SETTINGS (a commissioner confirmed the settings) and CREATE_CONTEST (any contest, a Set up draft included). `isShown` says whether League Home shows it: false once every step is done, once a commissioner dismissed it, or while the league is inactive. Commissioners only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "League setup guide response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueSetupGuideResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leagues/{id}/setup-guide/settings-confirmed": {
+      "post": {
+        "operationId": "confirmLeagueSetupSettings",
+        "summary": "Confirm a league's settings in its setup guide",
+        "tags": [
+          "Leagues"
+        ],
+        "description": "Marks the setup guide's REVIEW_SETTINGS step done (#2705). Written once: confirming again keeps the first time. Answers the guide. LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. Commissioners only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "League setup guide response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueSetupGuideResponse"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/leagues/{id}/setup-guide/dismiss": {
+      "post": {
+        "operationId": "dismissLeagueSetupGuide",
+        "summary": "Dismiss a league's setup guide",
+        "tags": [
+          "Leagues"
+        ],
+        "description": "Hides the setup guide for every commissioner of the league (#2705). Written once, and nothing reopens it. Answers the guide, with `isShown` false. LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league. Commissioners only.",
+        "parameters": [
+          {
+            "schema": {
+              "type": "string"
+            },
+            "in": "path",
+            "name": "id",
+            "required": true
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "League setup guide response.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LeagueSetupGuideResponse"
                 }
               }
             }

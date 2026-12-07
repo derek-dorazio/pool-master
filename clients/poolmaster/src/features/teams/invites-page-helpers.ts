@@ -27,34 +27,51 @@ export function isExpiredInvitation(invitation: LeagueInvitationDto): boolean {
   return invitation.status === InvitationState.EXPIRED;
 }
 
-/** What an invite by email came to: a toast when it was sent, a notice when there is more to do. */
-export type InviteOutcome = { kind: 'sent'; message: string } | { kind: 'notice'; tone: 'info' | 'warning'; message: string };
+/** A notice the Invites page keeps on screen after a send, for an address that needs more done. */
+export type InviteNotice = { tone: 'info' | 'warning'; message: string };
+
+/** What a send came to: a toast for the invites emailed, and a notice for each address that needs more. */
+export type InviteResults = { toast: string | null; notices: InviteNotice[] };
 
 /**
- * What happened to the one email the commissioner sent. The server skips an address that already
- * belongs to the league or already has a pending invitation, and says so; without this the field
- * just cleared and read as "sent".
+ * Every address in a pasted list (#2705): split on commas, semicolons and white space, blanks
+ * dropped. Display input only: the API checks each address and how many may go at once.
  */
-export function describeInviteResult(result: SendLeagueInvitationsResponse): InviteOutcome | null {
-  const sent = result.sent.at(0);
-  if (sent) {
+export function splitEmailList(text: string): string[] {
+  return text.split(/[\s,;]+/).filter((email) => email.length > 0);
+}
+
+/**
+ * What happened to the addresses the commissioner sent. One emailed invite is named in the toast
+ * and several counted; an invite made but not emailed, an address that already belongs to the
+ * league and one already invited each keep a notice, so nothing silently reads as "sent".
+ */
+export function describeInviteResults(result: SendLeagueInvitationsResponse): InviteResults {
+  const notices: InviteNotice[] = [];
+  const emailed: string[] = [];
+  for (const sent of result.sent) {
+    const email = sent.email ?? '';
     // No email went out, so the commissioner has to share the link themselves: that stays on the page.
     if (sent.emailSkipReason === EmailSkipReason.SUPPRESSED) {
-      return { kind: 'notice', tone: 'warning', message: displayString('page.teams.inviteSuppressed', { email: sent.email ?? '' }) };
+      notices.push({ tone: 'warning', message: displayString('page.teams.inviteSuppressed', { email }) });
+    } else if (sent.emailStatus === EmailMessageStatus.SKIPPED) {
+      notices.push({ tone: 'warning', message: displayString('page.teams.inviteNoEmail', { email }) });
+    } else {
+      emailed.push(email);
     }
-    return sent.emailStatus === EmailMessageStatus.SKIPPED
-      ? { kind: 'notice', tone: 'warning', message: displayString('page.teams.inviteNoEmail', { email: sent.email ?? '' }) }
-      : { kind: 'sent', message: displayString('page.teams.inviteSent', { email: sent.email ?? '' }) };
   }
-  const [member] = result.skippedMembers;
-  if (member) {
-    return { kind: 'notice', tone: 'info', message: displayString('page.teams.inviteAlreadyMember', { email: member }) };
+  for (const email of result.skippedMembers) {
+    notices.push({ tone: 'info', message: displayString('page.teams.inviteAlreadyMember', { email }) });
   }
-  const [duplicate] = result.skippedDuplicates;
-  if (duplicate) {
-    return { kind: 'notice', tone: 'info', message: displayString('page.teams.inviteAlreadyPending', { email: duplicate }) };
+  for (const email of result.skippedDuplicates) {
+    notices.push({ tone: 'info', message: displayString('page.teams.inviteAlreadyPending', { email }) });
   }
-  return null;
+  const toast = emailed.length === 0
+    ? null
+    : emailed.length === 1
+      ? displayString('page.teams.inviteSent', { email: emailed[0] ?? '' })
+      : displayString('page.teams.inviteSentCount', { count: emailed.length });
+  return { toast, notices };
 }
 
 const EMAIL_PROBLEM_STATUSES: ReadonlySet<EmailMessageStatus> = new Set([
