@@ -23,7 +23,7 @@ import {
   formatNumber,
   useDisplayPreferences,
 } from '@/features/shared/ui';
-import { formatStartsIn } from '../contest-readiness';
+import { formatEventStartsIn } from '../contest-readiness';
 import { SquaresGamePicker } from '../squares-game-picker';
 import type { useSquaresGameChoices } from '../use-squares-game-choices';
 
@@ -130,7 +130,7 @@ function EventChoices({
                 {(eventFormats.get(event.id) ?? []).map((contestType) => formatContestTypeName(contestType)).join(' · ')}
               </Text>
             </span>
-            <Chip>{isLocked ? displayString('page.contests.createNotInPlan') : event.contestEligible ? formatStartsIn(event.startDate) : underWayLabel(nextSlotNames.get(event.id))}</Chip>
+            <Chip>{isLocked ? displayString('page.contests.createNotInPlan') : event.contestEligible ? formatEventStartsIn(event.startDate) : underWayLabel(nextSlotNames.get(event.id))}</Chip>
           </ChoiceCard>
         );
       })}

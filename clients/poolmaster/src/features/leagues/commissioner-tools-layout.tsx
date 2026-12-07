@@ -14,10 +14,7 @@ import {
 } from './league-routing';
 
 import { useLeagueContext } from './use-league-context';
-
-function isAtOrUnder(pathname: string, path: string) {
-  return pathname === path || pathname.startsWith(`${path}/`);
-}
+import { isAtOrUnder } from '@/lib/route-paths';
 
 /**
  * The Commissioner tools area for one league: a slim band with the way back to the league, and
