@@ -25,7 +25,7 @@ import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { SeasonSelect } from './season-select';
-import { useSportLeaguesQuery } from './use-sport-catalog';
+import { useSportLeaguesOfSportQuery } from './use-sport-catalog';
 import { seasonIdOrCurrent, useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
 import { useSportLeagueOverviewsQuery } from './use-sport-league-overviews';
 import { ProviderSyncKind, type EventSyncKind, type Sport } from '@poolmaster/shared/domain';
@@ -69,7 +69,7 @@ export function RootAdminRunEventSyncPage() {
 
   // The events are one Season's (#2003): a sport league, then its Season, opening on the first
   // league and its current Season.
-  const sportLeaguesQuery = useSportLeaguesQuery(eventSyncSport);
+  const sportLeaguesQuery = useSportLeaguesOfSportQuery(eventSyncSport);
   const sportLeagues = sportLeaguesQuery.data ?? [];
   // poolmaster-allow-list-lookup: sport leagues are reference data, a few dozen rows that do not grow with history
   const sportLeague = sportLeagues.find((league) => league.id === chosenSportLeagueId) ?? sportLeagues.at(0);

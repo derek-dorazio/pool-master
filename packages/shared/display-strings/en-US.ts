@@ -4084,7 +4084,6 @@ export const enUS = {
       pickEmBoardPlayingNow: 'Playing now',
       pickEmBoardTimeToBeSet: 'Time to be set',
       pickEmBoardToBeDecided: 'To be decided',
-      pickEmBoardTiedPlace: 'T{{place}}',
       // An entry's status line.
       statusChangeUntil: 'change until {{closes}}',
       statusHidden: 'Hidden until the event starts',

@@ -96,7 +96,7 @@ export function buildTopStandings(
   limit = HERO_STANDINGS,
 ): TopStandings {
   // Home shows standings only on its live heroes.
-  const view = buildLeaderboardView(response, undefined, { isLive: true });
+  const view = buildLeaderboardView(response);
   return topOf(response.entries.map((entry, index): StandingRow => ({
     entryId: entry.entryId,
     isMine: mySquadId !== null && entry.squadId === mySquadId,

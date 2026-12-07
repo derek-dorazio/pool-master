@@ -411,7 +411,7 @@ export function rankSortedScores(sortedScores: ReadonlyArray<number | null>): Sc
 }
 
 /** A place and how it is shown: `T3` when it is shared, `3` when it is not. */
-export function scoreRankOf(position: number, tied: boolean): ScoreRank {
+export function scoreRankOf(position: number, tied: boolean): ScoreRank & { position: number; displayPosition: string } {
   return { position, displayPosition: tied ? `T${position}` : String(position) };
 }
 
