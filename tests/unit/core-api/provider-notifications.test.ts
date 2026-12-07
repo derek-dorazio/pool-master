@@ -91,7 +91,7 @@ describe('provider notifications (#1498)', () => {
 
     await expect(service.receive(nflPeriodEnded)).resolves.toEqual({ events: 1, queued: 1 });
 
-    expect(findByProviderExternalIds).toHaveBeenCalledWith('BALLDONTLIE', ['424095']);
+    expect(findByProviderExternalIds).toHaveBeenCalledWith('BALLDONTLIE', { providerLeagueCode: 'nfl' }, ['424095']);
     expect(findLiveNotifiedEvents).toHaveBeenCalledWith({ providerId: 'balldontlie', sport: Sport.FOOTBALL, sportEventIds: [LIVE_EVENT_ID] });
     expect(jobs.rows).toEqual([expect.objectContaining({
       type: BackgroundJobType.SYNC_EVENT_SCORES,
