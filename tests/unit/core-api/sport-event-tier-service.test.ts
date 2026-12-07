@@ -735,6 +735,39 @@ describe('SportEventTierService — prices and the contest-side read', () => {
     expect(await service.getEffectiveTiersForSportEvent(event.id)).toEqual(byEvent.get(event.id));
     for (const read of reads) expect(read).toHaveBeenCalledTimes(1);
   });
+
+  it('places a player set\'s rows by the events\' player rows, so each placement names its player, and never reads the team field for it (#2030)', async () => {
+    const { store, event } = setup();
+    await store.addTiers(event.id, [TWO_TIERS[0]]);
+    const [tier] = store.tierRows;
+    const row = store.addToField(event.id, 'team-1');
+    await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [
+      { sportEventParticipantId: row.id, sportEventSlotTierId: expectDefined(tier).id, tierOrderIndex: 1, source: 'MANUAL' },
+    ]);
+    const tiers = store.tierRepo();
+    const valuations = store.valuationRepo();
+    const field = store.fieldRepo();
+    // The store keeps no player set: its one set stands in for the player set, and its row for a player's row.
+    const [tiersOf, valuationsOf] = [tiers.findBySlots.bind(tiers), valuations.findBySlots.bind(valuations)];
+    jest.spyOn(tiers, 'findBySlots').mockImplementation((slotIds) => tiersOf(slotIds, TierSetKind.FIELD));
+    jest.spyOn(valuations, 'findBySlots').mockImplementation((slotIds) => valuationsOf(slotIds, TierSetKind.FIELD));
+    const players = jest.spyOn(field, 'findPlayersBySportEvents').mockResolvedValue([{ ...row, participantId: 'player-1' }]);
+    const teams = jest.spyOn(field, 'findBySportEvents');
+    const onePlayers = jest.spyOn(field, 'findPlayersBySportEvent').mockResolvedValue([{ ...row, participantId: 'player-1' }]);
+    const oneTeams = jest.spyOn(field, 'findBySportEvent');
+    const service = new SportEventTierService({ sportEvents: store.sportEventRepo(), tiers, valuations, field, matches: store.matchRepo(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
+    const slot = expectDefined(await service.tierSetSlot(event.id));
+
+    const byEvent = await service.getEffectiveTiersForSportEvents([event.id], { seasonSlotId: slot.seasonSlotId, setKind: TierSetKind.PLAYER });
+
+    expect(byEvent.get(event.id)?.map((group) => group.participants.map((participant) => participant.participantId))).toEqual([['player-1']]);
+    expect(players).toHaveBeenCalledWith([event.id]);
+    expect(teams).not.toHaveBeenCalled();
+    // One event's read does the same.
+    expect(await service.getEffectiveTiersForSportEvent(event.id, { seasonSlotId: slot.seasonSlotId, setKind: TierSetKind.PLAYER })).toEqual(byEvent.get(event.id));
+    expect(onePlayers).toHaveBeenCalledWith(event.id);
+    expect(oneTeams).not.toHaveBeenCalled();
+  });
 });
 
 describe('SportEventTierService — locked once the event is released (#431)', () => {

@@ -239,6 +239,7 @@ export class PrismaContestRepository implements ContestRepository {
           contestType: contest.contestType,
           sportLeagueSeasonId: contest.sportLeagueSeasonId,
           championshipYear: contest.championshipYear,
+          platformScoringProfileId: contest.platformScoringProfileId ?? null,
           // The covered slots are written once, here (#2014): no later write adds one.
           seasonSlots: { create: contest.seasonSlotIds.map((sportLeagueSeasonCompetitionSlotId) => ({ sportLeagueSeasonCompetitionSlotId })) },
           ...(contest.squaresGameId !== undefined && {
