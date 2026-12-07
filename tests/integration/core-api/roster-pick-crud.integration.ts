@@ -187,4 +187,21 @@ describe('RosterPick CRUD integration', () => {
     expect(await prisma.contestEntryPick.findUnique({ where: { id: createdPick.id } })).toBeNull();
     expect(await prisma.contestEntryPick.findMany({ where: { entryId } })).toHaveLength(0);
   });
+
+  it('withdraws the member\'s entry with its roster picks before the entry cutoff, answering 200', async () => {
+    const prisma = getPrisma();
+    await prisma.contestEntryPick.create({
+      data: { entryId, sportEventParticipantId, lineupSlot: 1, pickSequence: 1, pickedAt: new Date('2026-04-10T12:05:00.000Z'), isAutoPicked: false },
+    });
+
+    const withdrawRes = await getApp().inject({
+      method: 'DELETE',
+      url: `/api/v1/contests/${contestId}/entries/${entryId}`,
+      headers: withoutJsonBodyHeaders(ownerHeaders),
+    });
+
+    expect(withdrawRes.statusCode).toBe(200);
+    expect(await prisma.contestEntry.count({ where: { id: entryId } })).toBe(0);
+    expect(await prisma.contestEntryPick.count({ where: { entryId } })).toBe(0);
+  });
 });

@@ -66,7 +66,7 @@ export function createContestHandlers(contestService: ContestService) {
     getPickEmLeaderboard,
     getSurvivorLeaderboard,
     createMyEntry,
-    deleteMyEntry,
+    withdrawEntry,
     updateEntry,
     deleteContest,
   };
@@ -150,15 +150,15 @@ export function createContestHandlers(contestService: ContestService) {
     }, 'contest get route completed');
     const currentSlotId = contestService.findCurrentSlotIds([contest], eventsById).get(contest.id) ?? null;
     // The start is derived from the cutoff, never stored (#2015): get, update and create each compute it.
-    const [starts, picking, canEnter] = await Promise.all([
+    const [starts, picking, { canEnter, canWithdraw }] = await Promise.all([
       contestService.findContestStarts([contest], eventsById),
       contestService.findSlotPickWindows(contest, eventsById),
-      contestService.findCanEnter([contest], request.authUser?.userId, { allEntryCounts: new Map([[contest.id, entrySummary.totals.allEntryCount]]), entryCaps }),
+      contestService.findEntryChoices(contest, request.authUser?.userId, { allEntryCounts: new Map([[contest.id, entrySummary.totals.allEntryCount]]), entryCaps }, entrySummary.myEntryIds),
     ]);
     const startsAt = starts.get(contest.id) ?? null;
     // The slot taking picks now (#2641), by the same windows the covered slots carry.
     const openPickSlotId = contestService.openPickSlotOf(contest, picking.pickWindows);
-    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, startsAt, canEnter: canEnter.get(contest.id) ?? false }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
+    return reply.send(toContestResponse(contest, eventsById, { entriesPerContest: entryCaps.get(contest.id) ?? null, currentSlotId, openPickSlotId, startsAt, canEnter, canWithdraw }, { ...entrySummary, tierSetSeasonSlots, ...picking }));
   }
 
   async function listEntries(
@@ -383,16 +383,17 @@ export function createContestHandlers(contestService: ContestService) {
     }
   }
 
-  async function deleteMyEntry(
-    request: FastifyRequest<{ Params: { contestId: string } }>,
+  async function withdrawEntry(
+    request: FastifyRequest<{ Params: { contestId: string; entryId: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
     const logger = createRequestContextLogger(request);
     const userId = request.authUser?.userId as string;
-    logger.debug({ contestId: request.params.contestId, userId }, 'contest delete entry route start');
+    const { contestId, entryId } = request.params;
+    logger.debug({ contestId, entryId, userId }, 'contest withdraw entry route start');
     try {
-      await contestService.deleteMyEntry(request.params.contestId, userId);
-      logger.info({ contestId: request.params.contestId, userId }, 'contest delete entry route completed');
+      await contestService.withdrawEntry(contestId, entryId, userId);
+      logger.info({ contestId, entryId, userId }, 'contest withdraw entry route completed');
       return reply.send({
         contestId: request.params.contestId,
         deleted: true as const,

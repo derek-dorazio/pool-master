@@ -9,6 +9,7 @@
  * awaiting the reply, so Fastify ran the handler anyway and the write landed behind the refusal —
  * on the four lifecycle routes it already guarded, as well as on the routes #193 gates with it.
  */
+import { randomUUID } from 'node:crypto';
 import {
   acceptInvitation,
   deleteContest,
@@ -18,7 +19,7 @@ import {
   getContestEntry,
   getSelectionState,
   getContestLeaderboard,
-  leaveContest,
+  withdrawContestEntry,
   listContestEntries,
   listContests,
   listMyContestEntries,
@@ -190,7 +191,7 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
     });
     expectFunctionalError(patchResponse, { status: 403, code: 'LEAGUE_MEMBERSHIP_INACTIVE' });
 
-    const deleteResponse = await leaveContest({ client: member.client, path: { contestId } });
+    const deleteResponse = await withdrawContestEntry({ client: member.client, path: { contestId, entryId } });
     expectFunctionalError(deleteResponse, { status: 403, code: 'LEAGUE_MEMBERSHIP_INACTIVE' });
 
     const reread = await getContestEntry({ client: commissioner.client, path: { contestId, entryId } });
@@ -214,7 +215,7 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
     const { outsider, contestId } = await buildContestWithMemberAndOutsider();
 
     expectFunctionalError(
-      await leaveContest({ client: outsider.client, path: { contestId } }),
+      await withdrawContestEntry({ client: outsider.client, path: { contestId, entryId: randomUUID() } }),
       { status: 403, code: 'LEAGUE_MEMBERSHIP_REQUIRED' },
     );
   });

@@ -55,6 +55,7 @@ import { areContestEntriesOpen } from './contest-status';
 import { CONTEST_TYPE_ICONS } from './contest-type-icons';
 import { SquaresBoardView } from './squares-board-view';
 import { StartEntryButton } from './start-entry-button';
+import { WithdrawEntryButton } from './withdraw-entry-button';
 import { contestSchedule } from './use-contest-schedule';
 import { useContestEntriesQuery } from './use-contest-entries';
 import { useContestLeague } from './use-contest-league';
@@ -105,6 +106,7 @@ function picksInEvent(entry: ContestEntryDto, sportEventId: string | undefined) 
  */
 function EntryRow({
   canEdit,
+  canWithdraw,
   contest,
   currentEventId,
   currentSlot,
@@ -116,6 +118,8 @@ function EntryRow({
   onToggle,
 }: {
   canEdit: boolean;
+  /** Whether the API says the viewer can withdraw their entries now (#2673); shown on their own rows. */
+  canWithdraw: boolean;
   contest: ContestDto;
   currentEventId: string | undefined;
   /** The covered slot the page shows: a pick'em or survivor week is its own (18.A0). */
@@ -173,19 +177,22 @@ function EntryRow({
           </Text>
         ) : null}
       </span>
-      {isMine && canEdit && !editsFromIcon ? (
-        <Button
-          aria-label={displayString('page.contests.listEditEntryOf', { name: entry.name })}
-          asChild
-          data-testid={`contest-board-edit-entry-${entry.id}`}
-          size="icon"
-          variant="icon"
-        >
-          <Link title={displayString('page.contests.listEditPicksAndName')} to={entryPath}>
-            <Pencil aria-hidden size={16} />
-          </Link>
-        </Button>
-      ) : null}
+      <span className="flex shrink-0 items-center gap-1">
+        {isMine && canWithdraw ? <WithdrawEntryButton contestId={contest.id} entryId={entry.id} entryName={entry.name} /> : null}
+        {isMine && canEdit && !editsFromIcon ? (
+          <Button
+            aria-label={displayString('page.contests.listEditEntryOf', { name: entry.name })}
+            asChild
+            data-testid={`contest-board-edit-entry-${entry.id}`}
+            size="icon"
+            variant="icon"
+          >
+            <Link title={displayString('page.contests.listEditPicksAndName')} to={entryPath}>
+              <Pencil aria-hidden size={16} />
+            </Link>
+          </Button>
+        ) : null}
+      </span>
     </div>
   );
 
@@ -319,6 +326,8 @@ export function ContestEntryListPage() {
   const isFull = isContestFull(contest, entryCount);
   // The API decides who can start an entry (#2633): it knows the team's entry limit as well as the cap.
   const canCreateEntry = contest.canEnter === true;
+  // And who can withdraw one (#2673): until the entry cutoff, for every contest type.
+  const canWithdraw = contest.canWithdraw === true;
   const hasMine = myEntryIds.length > 0;
   const expandableIds = opensToPicks(contest) ? myEntryIds : [];
   const linkedMineId = myEntryIds.find((entryId) => entryId === linkedEntry.entryId) ?? null;
@@ -447,6 +456,7 @@ export function ContestEntryListPage() {
             entries.map((entry) => (
               <EntryRow
                 canEdit={entriesOpen}
+                canWithdraw={canWithdraw}
                 contest={contest}
                 currentEventId={currentEventId}
                 currentSlot={currentCoveredSlot}

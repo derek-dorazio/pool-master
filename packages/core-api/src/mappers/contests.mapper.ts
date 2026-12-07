@@ -226,7 +226,7 @@ function toContestCoveredSlotDto(contest: Pick<ContestRow, 'contestType' | 'cove
 export function toContestDto(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; startsAt: Date | null; entryCount?: number; allEntryCount?: number; canEnter?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntrySummaryRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
+  opts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; startsAt: Date | null; entryCount?: number; allEntryCount?: number; canEnter?: boolean; canWithdraw?: boolean; progress?: ContestProgressDto | null; detail?: ContestEntrySummaryRow; tierSetSeasonSlots?: ReadonlyMap<string, string> },
 ): ContestDto {
   return {
     id: contest.id,
@@ -251,6 +251,7 @@ export function toContestDto(
     allEntryCount: opts.detail?.totals.allEntryCount ?? opts.allEntryCount,
     myEntryIds: opts.detail?.myEntryIds,
     ...(opts.canEnter === undefined ? {} : { canEnter: opts.canEnter }),
+    ...(opts.canWithdraw === undefined ? {} : { canWithdraw: opts.canWithdraw }),
     ...(opts.detail?.isPickingOver === undefined ? {} : { isPickingOver: opts.detail.isPickingOver }),
     ...(opts.progress === undefined ? {} : { progress: opts.progress }),
     entriesPerContest: opts.entriesPerContest,
@@ -281,7 +282,7 @@ export interface ContestEntrySummaryRow {
 export function toContestResponse(
   contest: ContestRow,
   eventsById: ReadonlyMap<string, ContestSportEventRow>,
-  counts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; startsAt: Date | null; canEnter?: boolean },
+  counts: { entriesPerContest: number | null; currentSlotId: string | null; openPickSlotId?: string | null; startsAt: Date | null; canEnter?: boolean; canWithdraw?: boolean },
   detail?: ContestEntrySummaryRow,
 ): ContestResponse {
   return { contest: toContestDto(contest, eventsById, { ...counts, detail, tierSetSeasonSlots: detail?.tierSetSeasonSlots }) };
