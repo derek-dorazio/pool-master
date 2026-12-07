@@ -18,7 +18,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { linkTestSlot, testSlotIdIn } from '../../support/test-slots';
 import { anySeasonId } from '../../support/contest-rows';
 import { StatementVerb, recordStatements, statementsOn } from '../statement-log';
-import { CLOSED_ON_DEFAULTS, STANDARD_PROFILE } from '../../support/points-profiles';
+import { CLOSED_ON_DEFAULTS, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -118,7 +118,7 @@ describe('the year-end job against Postgres (#2021, #2666)', () => {
 
     await getPrisma().contest.update({ where: { id: live.id }, data: { status: 'COMPLETED' } });
     await expect(closer(AFTER_SUPER_BOWL).closeJobYear(year.key)).resolves.toEqual({ changedCount: 1 });
-    expect(await new PrismaLeagueChampionshipYearRepository(getAppPrisma()).findClosedYears(year.league.id)).toEqual([{ championshipYear: 2025, closedAt: AFTER_SUPER_BOWL, ...CLOSED_ON_DEFAULTS }]);
+    expect(await new PrismaLeagueChampionshipYearRepository(getAppPrisma()).findClosedYears(year.league.id)).toEqual([{ championshipYear: 2025, closedAt: AFTER_SUPER_BOWL, ...CLOSED_ON_DEFAULTS, standings: [{ squadId: squad.id, position: 1, displayPosition: '1', points: 0 }] }]);
     expect(await getPrisma().leagueChampionshipYearStanding.findMany({
       where: { leagueChampionshipYear: { leagueId: year.league.id } },
       select: { squadId: true, position: true, displayPosition: true, points: true },
@@ -144,8 +144,45 @@ describe('the year-end job against Postgres (#2021, #2666)', () => {
     await expect(closer(AFTER_SUPER_BOWL).closeYear(year.key)).resolves.toBe(true);
     const squad = await getPrisma().squad.create({ data: { leagueId: year.league.id, name: 'Late', createdBy: await commissionerOf(year.league.id) } });
     await expect(repo.close(year.key, new Date('2026-03-01T12:00:00.000Z'), [{ squadId: squad.id, position: 1, displayPosition: '1', points: 10 }])).resolves.toBe(false);
-    expect(await repo.findClosedYears(year.league.id)).toEqual([{ championshipYear: 2025, closedAt: AFTER_SUPER_BOWL, ...CLOSED_ON_DEFAULTS }]);
+    expect(await repo.findClosedYears(year.league.id)).toEqual([{ championshipYear: 2025, closedAt: AFTER_SUPER_BOWL, ...CLOSED_ON_DEFAULTS, standings: [] }]);
     expect(await getPrisma().leagueChampionshipYearStanding.count({ where: { squadId: squad.id } })).toBe(0);
+  });
+
+  it('stores the standings of a year closed before the close stored them on the profile its close froze, though the league has changed profile since, and the check then finds it no more', async () => {
+    const year = await footballYear();
+    const owner = await commissionerOf(year.league.id);
+    const [eagles, hawks] = await Promise.all(['Eagles', 'Hawks'].map((name) => getPrisma().squad.create({ data: { leagueId: year.league.id, name, createdBy: owner } })));
+    const pool = await year.contest('Divisional pool', 'COMPLETED', year.divisional.seasonSlotId);
+    await getPrisma().contest.update({ where: { id: pool.id }, data: { settledAt: new Date('2026-01-18T06:00:00.000Z') } });
+    await getPrisma().contestSquadFinish.createMany({
+      data: [[eagles, 1], [hawks, 2]].map(([squad, place]) => ({
+        leagueId: year.league.id, championshipYear: 2025, squadId: (squad as { id: string }).id, contestId: pool.id, place: place as number, tiedCount: 1, rankedEntryCount: 2,
+      })),
+    });
+    // Closed on Top 10 before #2666 stored places; the league has moved to Standard since.
+    await getPrisma().leagueChampionshipYear.create({
+      data: { leagueId: year.league.id, championshipYear: 2025, closedAt: AFTER_SUPER_BOWL, ...CLOSED_ON_DEFAULTS, platformPointsProfileId: TOP_TEN_PROFILE.id },
+    });
+    await getPrisma().league.update({ where: { id: year.league.id }, data: { platformPointsProfileId: STANDARD_PROFILE.id } });
+    const years = new PrismaChampionshipYearRepository(getAppPrisma());
+    expect(await years.findClosedYearsWithoutStandings()).toContainEqual(year.key);
+
+    await expect(closer(new Date('2026-03-01T00:00:00.000Z')).closeJobYear(year.key)).resolves.toEqual({ changedCount: 1 });
+
+    expect(await getPrisma().leagueChampionshipYearStanding.findMany({
+      where: { leagueChampionshipYear: { leagueId: year.league.id } },
+      select: { squadId: true, position: true, points: true },
+      orderBy: { position: 'asc' },
+    })).toEqual([
+      // Top 10's 25 and 18, in tenths of a point; Standard's would be 1000 and 800.
+      { squadId: eagles.id, position: 1, points: 250 },
+      { squadId: hawks.id, position: 2, points: 180 },
+    ]);
+    // The close and its frozen profile are kept.
+    expect(await getPrisma().leagueChampionshipYear.findUniqueOrThrow({ where: { leagueId_championshipYear: year.key }, select: { closedAt: true, platformPointsProfileId: true } }))
+      .toEqual({ closedAt: AFTER_SUPER_BOWL, platformPointsProfileId: TOP_TEN_PROFILE.id });
+    expect(await years.findClosedYearsWithoutStandings()).not.toContainEqual(year.key);
+    await expect(closer(new Date('2026-03-01T00:00:00.000Z')).closeJobYear(year.key)).resolves.toEqual({ changedCount: 0 });
   });
 
   it('holds a year open while a cup of it has not crowned, every contest final, and closes it once the cup crowns (#2036)', async () => {
@@ -193,7 +230,10 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     const year = await datedYear(YEAR - 1);
     const repo = new PrismaChampionshipYearRepository(getAppPrisma());
 
-    const seasons = (await repo.readSettleSeasons(YEAR - 1)).filter((season) => season.sportLeagueId === year.sportLeague.id);
+    const yearSeasons = async (sportLeagueId: string) => (await repo.readSettleSeasons([YEAR - 1])).get(YEAR - 1)?.filter((season) => season.sportLeagueId === sportLeagueId);
+    const seasons = await yearSeasons(year.sportLeague.id);
+    // Nothing asked, nothing read.
+    expect(await repo.readSettleSeasons([])).toEqual(new Map());
     // The fixture's sport league has no provider, so no correction window is added.
     expect(seasons).toEqual([{ sportLeagueId: year.sportLeague.id, slotCount: 2, datedSlotCount: 2, latestEndsAt: SUPER_BOWL_ENDS, statCorrectionHours: 0 }]);
 
@@ -204,7 +244,7 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     const mapping = await getPrisma().sportLeagueProviderMapping.create({ data: { sportLeagueId: fed.sportLeague.id, providerLeagueId: providerLeague.id } });
     await getPrisma().sportLeague.update({ where: { id: fed.sportLeague.id }, data: { selectedProviderMappingId: mapping.id } });
     await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: [fed.divisional.seasonSlotId, fed.superBowl.seasonSlotId] } }, data: { status: 'CANCELLED' } });
-    expect((await repo.readSettleSeasons(YEAR - 1)).filter((season) => season.sportLeagueId === fed.sportLeague.id))
+    expect(await yearSeasons(fed.sportLeague.id))
       .toEqual([{ sportLeagueId: fed.sportLeague.id, slotCount: 0, datedSlotCount: 0, latestEndsAt: null, statCorrectionHours: providerLeague.statCorrectionHours }]);
 
     await testSlotIdIn(getPrisma(), year.sportLeague.id, year.sportLeagueSeasonId, new Date('2088-02-15T20:00:00.000Z'), null, false);

@@ -7599,6 +7599,14 @@
             "type": "boolean",
             "description": "True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens."
           },
+          "settlesAt": {
+            "description": "When an open year settles (#2666): its last real game's end plus that league's stat correction window. Null once the league closed it, and while a game of the year has no date yet. The year closes at the first hourly check past it with its contests all final.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
           "closesAfter": {
             "type": "array",
             "items": {
@@ -7707,6 +7715,7 @@
         "required": [
           "championshipYear",
           "isClosed",
+          "settlesAt",
           "closesAfter",
           "unfinishedContests"
         ],
@@ -7739,6 +7748,14 @@
                 "isClosed": {
                   "type": "boolean",
                   "description": "True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens."
+                },
+                "settlesAt": {
+                  "description": "When an open year settles (#2666): its last real game's end plus that league's stat correction window. Null once the league closed it, and while a game of the year has no date yet. The year closes at the first hourly check past it with its contests all final.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
                 },
                 "closesAfter": {
                   "type": "array",
@@ -7848,6 +7865,7 @@
               "required": [
                 "championshipYear",
                 "isClosed",
+                "settlesAt",
                 "closesAfter",
                 "unfinishedContests"
               ],
