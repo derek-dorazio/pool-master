@@ -55,3 +55,13 @@ export async function awaitSentMailTo(address: string, count: number, subject?: 
     await new Promise((resolve) => { setTimeout(resolve, MAIL_POLL_MS); });
   }
 }
+
+/** Waits for the first email to `address` that `matches`, as `awaitSentMailTo` waits; undefined when the wait runs out. */
+export async function awaitSentMailMatching(address: string, matches: (mail: CapturedMail) => boolean): Promise<CapturedMail | undefined> {
+  const deadline = Date.now() + MAIL_WAIT_MS;
+  for (;;) {
+    const found = (await sentMailTo(address)).find(matches);
+    if (found !== undefined || Date.now() >= deadline) return found;
+    await new Promise((resolve) => { setTimeout(resolve, MAIL_POLL_MS); });
+  }
+}

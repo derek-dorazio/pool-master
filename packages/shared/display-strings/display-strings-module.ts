@@ -160,7 +160,6 @@ export type SharedEnums = {
   SummaryTile: Enums.SummaryTile;
   RecordType: Enums.RecordType;
   TrophyKind: Enums.TrophyKind;
-  YearReviewStatus: Enums.YearReviewStatus;
   PlatformTierProfileLastTier: Enums.PlatformTierProfileLastTier;
   TierSpread: Enums.TierSpread;
   SportStat: Enums.SportStat;

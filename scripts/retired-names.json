@@ -464,7 +464,17 @@
     "SEASON_PHASE_STATUS_CHANGED": "#2666: nothing followed a phase move once the year close left it",
     "closeCrownedCupYearHandler": "#2666: no event closes a championship year",
     "closeSeasonChampionshipYearsHandler": "#2666: no event closes a championship year",
-    "closeLeagueChampionshipYearHandler": "#2666: no event closes a championship year"
+    "closeLeagueChampionshipYearHandler": "#2666: no event closes a championship year",
+    "LeagueYearReview": "#2666: the year in review is sent by the close; EmailSubjectLeagueYear keeps one per person",
+    "league_year_reviews": "#2666: the year in review is sent by the close",
+    "YearReviewStatus": "#2666: nothing waits on a commissioner to send the year in review",
+    "getYearReview": "#2666: the year in review is sent by the close",
+    "sendYearReview": "#2666: the year in review is sent by the close",
+    "YearReviewBanner": "#2666: no commissioner banner; the close sends the year in review",
+    "useYearReviewQuery": "#2666: the year in review is sent by the close",
+    "YEAR_REVIEW_NOT_OPEN": "#2666: the year in review is sent by the close",
+    "YEAR_REVIEW_NOTHING_TO_SEND": "#2666: the year in review is sent by the close",
+    "YEAR_REVIEW_ALREADY_SENT": "#2666: the year in review is sent by the close"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,

@@ -16,12 +16,6 @@ import {
 } from '../../../packages/core-api/src/modules/cups/service';
 import { createHistoryHandlers } from '../../../packages/core-api/src/modules/history/handler';
 import { HistorySquadNotFoundError, HistorySquadRequiredError, type HistoryService } from '../../../packages/core-api/src/modules/history/service';
-import {
-  YearReviewAlreadySentError,
-  YearReviewNothingToSendError,
-  YearReviewNotOpenError,
-  type YearReviewService,
-} from '../../../packages/core-api/src/modules/history/year-review-service';
 import type { PlanEntitlements } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import type { SportLeagueService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { SportLeagueOverviewService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-overview';
@@ -124,39 +118,8 @@ describe('history handlers', () => {
     getSummary: jest.fn((..._args: unknown[]) => Promise.resolve({ tiles: [], years: [] })),
     listYearContests: jest.fn((..._args: unknown[]) => Promise.resolve([])),
   };
-  const yearReviews = {
-    getReviewYear: jest.fn((..._args: unknown[]) => Promise.resolve({ year: 2025, status: 'OPEN', sentAt: null, sentBy: null })),
-    send: jest.fn((..._args: unknown[]) => Promise.resolve({ year: 2025, status: 'SENT', sentAt: new Date('2026-01-05T00:00:00.000Z'), sentBy: null })),
-  };
   const plan = (features: PlanFeature[]) => ({ forLeague: () => Promise.resolve({ features: new Set(features) } as unknown as PlanEntitlements) });
-  const handlers = createHistoryHandlers(service as unknown as HistoryService, yearReviews as unknown as YearReviewService, plan([]));
-
-  it('answers last year\'s review, and sends it as the signed-in commissioner', async () => {
-    const review = await callHandler(handlers.getYearReview, stubRequest({ params: { id: 'league-1' } }));
-    const sent = await callHandler(handlers.sendYearReview, stubRequest({ params: { id: 'league-1', year: 2025 }, authUser: authUser('commish') }));
-
-    expect(review.body).toEqual({ yearReview: { year: 2025, status: 'OPEN', sentAt: null, sentByName: null } });
-    expect(yearReviews.send).toHaveBeenCalledWith('league-1', 2025, 'commish');
-    expect(sent.body).toMatchObject({ yearReview: { status: 'SENT', sentAt: '2026-01-05T00:00:00.000Z' } });
-  });
-
-  it.each([
-    ['not open', new YearReviewNotOpenError('Not open')],
-    ['with nothing to send', new YearReviewNothingToSendError('Nothing')],
-    ['already sent', new YearReviewAlreadySentError('Sent')],
-  ])('answers sending a review %s with 409 and its code', async (_label, error) => {
-    const failing = createHistoryHandlers(service as unknown as HistoryService, { send: () => Promise.reject(error) } as unknown as YearReviewService, plan([]));
-
-    const reply = await callHandler(failing.sendYearReview, stubRequest({ params: { id: 'league-1', year: 2025 }, authUser: authUser() }));
-
-    expect(reply).toMatchObject({ statusCode: 409, body: { error: { code: error.code } } });
-  });
-
-  it('passes an unexpected failure sending a review on to the global error handler', async () => {
-    const failing = createHistoryHandlers(service as unknown as HistoryService, { send: () => Promise.reject(boom) } as unknown as YearReviewService, plan([]));
-
-    await expect(callHandler(failing.sendYearReview, stubRequest({ params: { id: 'league-1', year: 2025 } }))).rejects.toBe(boom);
-  });
+  const handlers = createHistoryHandlers(service as unknown as HistoryService, plan([]));
 
   it('lists the league\'s perpetual trophies, records and summary', async () => {
     const params = { id: 'league-1' };
@@ -175,7 +138,7 @@ describe('history handlers', () => {
   });
 
   it('keeps a squad\'s earlier years and its cups when the plan has them', async () => {
-    const full = createHistoryHandlers(service as unknown as HistoryService, yearReviews as unknown as YearReviewService, plan([PlanFeature.PAST_YEARS, PlanFeature.CUP_STANDINGS]));
+    const full = createHistoryHandlers(service as unknown as HistoryService, plan([PlanFeature.PAST_YEARS, PlanFeature.CUP_STANDINGS]));
 
     const history = await callHandler(full.getSquadHistory, stubRequest({ params: { id: 'league-1', squadId: 's1' } }));
 
@@ -205,8 +168,8 @@ describe('history handlers', () => {
     ['getSquadYear', 'getSquadYear'],
     ['listContestResults', 'listYearContests'],
   ] as const)('%s answers a squad that is not in the league with 404 SQUAD_NOT_FOUND and passes anything else on', async (handler, method) => {
-    const notFound = createHistoryHandlers({ [method]: () => Promise.reject(new HistorySquadNotFoundError('No squad')) } as unknown as HistoryService, yearReviews as unknown as YearReviewService, plan([]));
-    const broken = createHistoryHandlers({ [method]: () => Promise.reject(boom) } as unknown as HistoryService, yearReviews as unknown as YearReviewService, plan([]));
+    const notFound = createHistoryHandlers({ [method]: () => Promise.reject(new HistorySquadNotFoundError('No squad')) } as unknown as HistoryService, plan([]));
+    const broken = createHistoryHandlers({ [method]: () => Promise.reject(boom) } as unknown as HistoryService, plan([]));
     const request = () => stubRequest({ params: { id: 'league-1', squadId: 's1' }, query: { year: 2026 } });
 
     expect(await callHandler(notFound[handler], request())).toMatchObject({ statusCode: 404, body: { error: { code: 'SQUAD_NOT_FOUND' } } });
@@ -215,7 +178,7 @@ describe('history handlers', () => {
 
   it('lists a year\'s contest results filtered by squad and place, and refuses a place filter with no squad with 400 SQUAD_ID_REQUIRED', async () => {
     const ok = await callHandler(handlers.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, squadId: 's1', place: 1 } }));
-    const failing = createHistoryHandlers({ listYearContests: () => Promise.reject(new HistorySquadRequiredError('Name a squad')) } as unknown as HistoryService, yearReviews as unknown as YearReviewService, plan([]));
+    const failing = createHistoryHandlers({ listYearContests: () => Promise.reject(new HistorySquadRequiredError('Name a squad')) } as unknown as HistoryService, plan([]));
 
     const refused = await callHandler(failing.listContestResults, stubRequest({ params: { id: 'league-1' }, query: { year: 2026, place: 1 } }));
 

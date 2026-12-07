@@ -40421,13 +40421,15 @@
             "maximum": 9007199254740991
           },
           "openBlockedBy": {
-            "description": "Why \"Open to league\" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.",
+            "description": "Why \"Open to league\" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest's cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.",
             "type": [
               "string",
               "null"
             ],
             "enum": [
               "EVENT_STARTED",
+              "EVENT_NOT_RELEASED",
+              "FIELD_NOT_LOADED",
               "FIELD_NOT_DECIDED",
               "PICKS_NOT_TIERED",
               null
@@ -42626,13 +42628,15 @@
                 "maximum": 9007199254740991
               },
               "openBlockedBy": {
-                "description": "Why \"Open to league\" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.",
+                "description": "Why \"Open to league\" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest's cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.",
                 "type": [
                   "string",
                   "null"
                 ],
                 "enum": [
                   "EVENT_STARTED",
+                  "EVENT_NOT_RELEASED",
+                  "FIELD_NOT_LOADED",
                   "FIELD_NOT_DECIDED",
                   "PICKS_NOT_TIERED",
                   null
@@ -91032,108 +91036,6 @@
         "additionalProperties": false,
         "description": "A squad's whole history in the league."
       },
-      "YearReviewDto": {
-        "type": "object",
-        "properties": {
-          "year": {
-            "description": "The league's latest closed championship year: the only year whose review can be sent. Null while the league has closed none.",
-            "type": [
-              "integer",
-              "null"
-            ],
-            "minimum": -9007199254740991,
-            "maximum": 9007199254740991
-          },
-          "status": {
-            "type": "string",
-            "enum": [
-              "NOTHING_TO_SEND",
-              "READY",
-              "SENT"
-            ],
-            "description": "NOTHING_TO_SEND: no year closed yet, or no championship contest counted in it. READY: the commissioner can send it. SENT: it was sent."
-          },
-          "sentAt": {
-            "description": "When it was sent; null until then.",
-            "type": [
-              "string",
-              "null"
-            ],
-            "format": "date-time"
-          },
-          "sentByName": {
-            "description": "Who sent it; null until then, or once their account is gone.",
-            "type": [
-              "string",
-              "null"
-            ]
-          }
-        },
-        "required": [
-          "year",
-          "status",
-          "sentAt",
-          "sentByName"
-        ],
-        "additionalProperties": false,
-        "description": "Where the year in review of the league's latest closed championship year stands."
-      },
-      "YearReviewResponse": {
-        "type": "object",
-        "properties": {
-          "yearReview": {
-            "type": "object",
-            "properties": {
-              "year": {
-                "description": "The league's latest closed championship year: the only year whose review can be sent. Null while the league has closed none.",
-                "type": [
-                  "integer",
-                  "null"
-                ],
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
-              },
-              "status": {
-                "type": "string",
-                "enum": [
-                  "NOTHING_TO_SEND",
-                  "READY",
-                  "SENT"
-                ],
-                "description": "NOTHING_TO_SEND: no year closed yet, or no championship contest counted in it. READY: the commissioner can send it. SENT: it was sent."
-              },
-              "sentAt": {
-                "description": "When it was sent; null until then.",
-                "type": [
-                  "string",
-                  "null"
-                ],
-                "format": "date-time"
-              },
-              "sentByName": {
-                "description": "Who sent it; null until then, or once their account is gone.",
-                "type": [
-                  "string",
-                  "null"
-                ]
-              }
-            },
-            "required": [
-              "year",
-              "status",
-              "sentAt",
-              "sentByName"
-            ],
-            "additionalProperties": false,
-            "description": "Where the year in review of the league's latest closed championship year stands."
-          }
-        },
-        "required": [
-          "yearReview"
-        ],
-        "additionalProperties": false,
-        "description": "Where the year in review of the league's latest closed championship year stands."
-      },
       "RecordHolderDto": {
         "type": "object",
         "properties": {
@@ -95444,6 +95346,7 @@
               "REFRESH_SEASON_COMPETITION_STATUS",
               "REFRESH_SEASON_PHASE_STATUS",
               "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
+              "YEAR_IN_REVIEW_EMAILS",
               "REOPEN_EVENT_CONTESTS",
               "SCORE_GAME_PLAYERS",
               "SYNC_EVENT_BOX_SCORES",
@@ -95810,6 +95713,7 @@
                     "REFRESH_SEASON_COMPETITION_STATUS",
                     "REFRESH_SEASON_PHASE_STATUS",
                     "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
+                    "YEAR_IN_REVIEW_EMAILS",
                     "REOPEN_EVENT_CONTESTS",
                     "SCORE_GAME_PLAYERS",
                     "SYNC_EVENT_BOX_SCORES",
@@ -96135,6 +96039,7 @@
                   "REFRESH_SEASON_COMPETITION_STATUS",
                   "REFRESH_SEASON_PHASE_STATUS",
                   "CLOSE_LEAGUE_CHAMPIONSHIP_YEAR",
+                  "YEAR_IN_REVIEW_EMAILS",
                   "REOPEN_EVENT_CONTESTS",
                   "SCORE_GAME_PLAYERS",
                   "SYNC_EVENT_BOX_SCORES",
@@ -103034,7 +102939,7 @@
         "tags": [
           "Contest Management"
         ],
-        "description": "Moves a DRAFT contest to OPEN so league members can see and enter it, and returns it as getContestConfiguration does. Commissioner only. There is no undo: from here its name, configuration and existence are locked. The event's field need not be ready; entries wait on it.",
+        "description": "Moves a DRAFT contest to OPEN so league members can see and enter it, and returns it as getContestConfiguration does. Commissioner only. There is no undo: from here its name, configuration and existence are locked. Whether a draft can open now is the managed contest's openBlockedBy, the same rule as the event, field and first-slot refusals below: a client shows it and works out no reason of its own.",
         "parameters": [
           {
             "schema": {
@@ -103105,7 +103010,7 @@
             }
           },
           "409": {
-            "description": "CONTEST_NOT_DRAFT — the contest is already open, or past it. CONTEST_EVENT_ALREADY_STARTED — the event's start time has passed or it is IN_PROGRESS, COMPLETED or CANCELLED; the draft stays a draft. CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the event's active field can no longer fill under its salary cap, for example after withdrawals; edit the draft first.",
+            "description": "CONTEST_NOT_DRAFT — the contest is already open, or past it. CONTEST_EVENT_ALREADY_STARTED — the event's start time has passed or it is IN_PROGRESS, COMPLETED or CANCELLED; the draft stays a draft. SPORT_EVENT_NOT_RELEASED — one of its events is still a draft. SPORT_EVENT_FIELD_NOT_LOADED — one of its events has no field loaded yet. CONTEST_FIELD_NOT_DECIDED — it picks from its first slot's teams and a game feeding that slot has not finished. CONTEST_PICKS_NOT_TIERED — it picks players and its first slot's player tier set is not built yet. CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the event's active field can no longer fill under its salary cap, for example after withdrawals; edit the draft first.",
             "content": {
               "application/json": {
                 "schema": {
@@ -104673,132 +104578,6 @@
             }
           },
           "404": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/leagues/{id}/history/year-review": {
-      "get": {
-        "operationId": "getYearReview",
-        "summary": "Get the latest closed year's year in review",
-        "tags": [
-          "History"
-        ],
-        "description": "Where the year in review of the league's latest closed championship year (#2021: every contest in it final and every Season slot of it finished) stands: NOTHING_TO_SEND, with a null year, before any year has closed, or when no championship contest counted in it; READY from when it closes until the commissioner sends it; then SENT with when and by whom. The \"ready to send\" banner and the Send button read it. Active commissioners only (root admins bypass). 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has EMAIL_YEAR_IN_REVIEW (root admins too).",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Where the year in review of the league's latest closed championship year stands.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/YearReviewResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/leagues/{id}/history/year-review/{year}/send": {
-      "post": {
-        "operationId": "sendYearReview",
-        "summary": "Send the year in review",
-        "tags": [
-          "History"
-        ],
-        "description": "Allows a commissioner to send the year in review of the league's latest closed championship year: each active owner of an active squad that placed that year gets an email with their squad's year (championship place and points, contest 1sts, 2nds and 3rds, the cups it placed in, its trophies) and a link to its squad page for that year. Owners who turned off Results email are skipped. Sent once per league and year. 409 YEAR_REVIEW_NOT_OPEN for any year but the latest closed one; 409 YEAR_REVIEW_NOTHING_TO_SEND when no championship contest counted that year; 409 YEAR_REVIEW_ALREADY_SENT once it is sent. Active commissioners only (root admins bypass). 403 PLAN_FEATURE_NOT_INCLUDED, its `details.feature` naming what is missing, unless the league's plan has EMAIL_YEAR_IN_REVIEW (root admins too).",
-        "parameters": [
-          {
-            "schema": {
-              "type": "string",
-              "format": "uuid"
-            },
-            "in": "path",
-            "name": "id",
-            "required": true
-          },
-          {
-            "schema": {
-              "type": "integer",
-              "minimum": 2000,
-              "maximum": 9999
-            },
-            "in": "path",
-            "name": "year",
-            "required": true,
-            "description": "The year whose review to send, such as 2026: only the league's latest closed championship year can be sent."
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Where the year in review of the league's latest closed championship year stands.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/YearReviewResponse"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Standard API error envelope.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ErrorEnvelope"
-                }
-              }
-            }
-          },
-          "409": {
             "description": "Standard API error envelope.",
             "content": {
               "application/json": {
