@@ -145,6 +145,10 @@ export function ManageContestsPage() {
           <div>
             <div className="font-semibold">{row.original.contest.name}</div>
             <div className="text-xs text-muted-foreground">{row.original.formatName}</div>
+            {/* A phone has no room for the Event column: the event goes under the name (#2699). */}
+            <div className="mt-1 sm:hidden" data-testid={`manage-contests-row-${row.original.contest.id}-event-phone`}>
+              <EventCell contest={row.original.contest} event={row.original.event} />
+            </div>
           </div>
         ),
       },
@@ -160,6 +164,7 @@ export function ManageContestsPage() {
         header: displayString('page.contests.contestsEvent'),
         accessorFn: (row) => row.eventName,
         enableSorting: false,
+        meta: { screen: 'wide' },
         cell: ({ row }) => <EventCell contest={row.original.contest} event={row.original.event} />,
       },
       {

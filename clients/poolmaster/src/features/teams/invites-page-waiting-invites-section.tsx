@@ -110,7 +110,9 @@ export function InvitesPageWaitingInvitesSection({
       enableGlobalFilter: false,
       cell: ({ row }) => (
         <StatusBadge data-testid={`league-invitation-status-${row.original.invitation.id}`} tone={row.original.isExpired ? 'neutral' : 'active'}>
-          {row.original.isExpired ? displayString('page.teams.waitingInvitesExpired') : displayString('page.teams.waitingInvitesPending')}
+          {row.original.isExpired
+            ? displayString('page.teams.waitingInvitesExpired')
+            : row.original.isEmail ? displayString('page.teams.waitingInvitesPending') : displayString('page.teams.waitingInvitesLinkActive')}
         </StatusBadge>
       ),
     },

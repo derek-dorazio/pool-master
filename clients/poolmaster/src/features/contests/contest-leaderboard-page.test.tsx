@@ -918,6 +918,30 @@ describe('ContestLeaderboardPage', () => {
     expect(screen.getByTestId('contest-leaderboard-entry-entry-1')).not.toHaveTextContent(/count ·|scored/);
   });
 
+  it('says under the board what a struck-through pick means once any pick is dropped, and says nothing while none is', async () => {
+    const golfers = [
+      { id: 'sep-1', name: 'Scottie Scheffler', eventScoreToPar: -9 },
+      { id: 'sep-2', name: 'Rory McIlroy', eventScoreToPar: -5 },
+    ];
+    const board = leaderboardWithGolfers(golfers);
+    const dropped = (isDropped: boolean) => ({
+      ...board,
+      countingRule: { type: 'BEST_N' as const, count: 1, pickCount: 2 },
+      upsetBonus: false,
+      entries: board.entries.map((entry) => ({ ...entry, countingPickLimit: 1, picks: entry.picks.map((pick, index) => ({ ...pick, isCounting: index < 1 || !isDropped, isDropped: isDropped && index >= 1 })) })),
+    });
+    primeMocks({ leaderboard: dropped(true) });
+    const { unmount } = renderLeaderboard();
+
+    expect(await screen.findByTestId('contest-leaderboard-dropped-note')).toHaveTextContent("A struck-through pick doesn't count toward its entry's total.");
+    unmount();
+
+    primeMocks({ leaderboard: dropped(false) });
+    renderLeaderboard();
+    await screen.findByTestId('contest-leaderboard-pick-entry-1-pick-2');
+    expect(screen.queryByTestId('contest-leaderboard-dropped-note')).not.toBeInTheDocument();
+  });
+
   it('takes the rule\'s "of M" from the contest\'s full entry, not from the entries on the board, so short entries cannot shrink it', async () => {
     const golfers = [
       { id: 'sep-1', name: 'Scottie Scheffler', eventScoreToPar: -9 },
