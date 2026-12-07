@@ -168,7 +168,8 @@ export function ManageContestPage() {
   );
   const eventLabel = event.venue ? `${eventNameLabel(event)} · ${event.venue}` : eventNameLabel(event);
   const isMultiEvent = contest.sportEvents.length > 1;
-  const canChangeEvent = !isMultiEvent && contest.contestType !== ContestType.SQUARES;
+  // Whether Change event is offered is the API's rule (#2634): in Set up, and not a squares contest.
+  const canChangeEvent = managedContest.canChangeCoverage;
   const eventNamesById = new Map(contest.sportEvents.map((sportEvent) => [sportEvent.sportEventId, eventNameLabel(sportEvent)]));
 
   return (
@@ -225,8 +226,8 @@ export function ManageContestPage() {
           <SectionRow layout="setting" name={displayString('page.contests.manageName')} testId="manage-contest-name" value={<span className="font-semibold">{contest.name}</span>} />
           <SectionRow
             layout="setting"
-            // In Set up a one-event contest can move to another event of its Season (#2014); a
-            // squares contest's event came with its game, so it stays.
+            // In Set up a contest can move to another start of its contest type in its Season
+            // (#2014, #2634), as the API says; a squares contest's event came with its game, so it stays.
             aside={isNotOpen ? (!canChangeEvent ? <FixedNote /> : (
               <Button
                 data-testid="manage-contest-change-event"
@@ -328,14 +329,16 @@ export function ManageContestPage() {
         </SectionCard>
       ) : null}
 
-      {isNotOpen && canChangeEvent ? (
+      {isNotOpen && canChangeEvent && managedContest.templateId ? (
         <ChangeContestEventDialog
           contestId={contestId}
           currentEvent={event}
+          currentStartingSlotId={contest.coveredSlots.at(0)?.seasonSlotId ?? null}
           leagueCode={leagueCode}
           leagueId={leagueId}
           onOpenChange={setIsChangeEventOpen}
           open={isChangeEventOpen}
+          templateId={managedContest.templateId}
         />
       ) : null}
 

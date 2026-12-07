@@ -31,7 +31,7 @@ export function survivorPickOf(entry: SurvivorRow, week: Pick<SurvivorWeek, 'con
  * where the board names no week).
  */
 export function survivorStatusLabel(
-  entry: Pick<SurvivorRow, 'alive' | 'eliminatedInWeek' | 'livesLeft' | 'livesLost'>,
+  entry: Pick<SurvivorRow, 'alive' | 'eliminatedInSlotId' | 'livesLeft' | 'livesLost'>,
   weeks: readonly SurvivorWeek[],
   weekName: SurvivorWeekName,
 ): string {
@@ -41,11 +41,9 @@ export function survivorStatusLabel(
     }
     return entry.livesLeft > 1 ? displayString('page.contests.survInLives', { lives: displayString('page.contests.survLives', { count: entry.livesLeft }) }) : displayString('page.contests.survIn');
   }
-  if (entry.eliminatedInWeek === null) {
-    return displayString('page.contests.survOut');
-  }
-  const week = weeks.find((candidate) => candidate.weekNumber === entry.eliminatedInWeek);
-  return displayString('page.contests.survOutWeek', { week: week ? weekName(week) : displayString('word.weekNumber', { n: entry.eliminatedInWeek }) });
+  // The week that put it out is keyed by its covered slot and named as the board names it (#2634).
+  const week = weeks.find((candidate) => candidate.contestSeasonSlotId === entry.eliminatedInSlotId);
+  return week === undefined ? displayString('page.contests.survOut') : displayString('page.contests.survOutWeek', { week: weekName(week) });
 }
 
 /** A pick's team as the board writes it: its code ("KC"), or its name where it has none. */
@@ -163,15 +161,22 @@ export function survivorDetailWeeks(entry: SurvivorRow, weeks: readonly Survivor
   return played.reverse();
 }
 
-/** The line that opens an entry's earlier weeks: "Weeks 1–6", or a playoff's "Earlier rounds". */
+/**
+ * The line that opens an entry's earlier weeks: its first and last by name, "Week 5 – Week 10"
+ * (#2634: a contest from Week 5 starts there), or a playoff's "Earlier rounds".
+ */
 export function survivorEarlierLabel(weeks: readonly SurvivorWeek[]): string {
   if (weeks.some((week) => week.roundOfEvent)) {
     return displayString('word.earlierRounds');
   }
-  const numbers = weeks.map((week) => week.weekNumber);
-  const first = Math.min(...numbers);
-  const last = Math.max(...numbers);
-  return first === last ? displayString('word.weekNumber', { n: first }) : displayString('word.weekRange', { first, last });
+  // The board's weeks come in play order, numbered from 1; the numbers only order them.
+  const inOrder = [...weeks].sort((left, right) => left.weekNumber - right.weekNumber);
+  const first = inOrder.at(0);
+  const last = inOrder.at(-1);
+  if (first === undefined || last === undefined) {
+    return '';
+  }
+  return first === last ? first.name : displayString('word.weekNameRange', { first: first.name, last: last.name });
 }
 
 /** The week the board is on: the latest week started, else the first; live while its games are under way. */

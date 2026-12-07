@@ -278,6 +278,7 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           isDefault: true,
           active: true,
           rulesLimits: RULES_LIMITS,
+          fixedEntryLimit: null,
           scoringBounds: SCORING_BOUNDS,
           scoring: GOLF_SCORING,
           configuration: {
@@ -301,6 +302,7 @@ function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?
           isDefault: false,
           active: true,
           rulesLimits: RULES_LIMITS,
+          fixedEntryLimit: null,
           scoringBounds: SCORING_BOUNDS,
           scoring: GOLF_SCORING,
           configuration: {
@@ -397,6 +399,7 @@ function basketballPresets(): Array<Record<string, unknown>> {
     isDefault: true,
     active: true,
     rulesLimits: RULES_LIMITS,
+    fixedEntryLimit: null,
     scoringBounds: SCORING_BOUNDS,
     scoring: contestType === 'PICK_EM' ? CORRECT_PICK_SCORING : DOUBLING_SCORING,
     configuration: { contestType, maxEntriesPerSquad: 1, ...configuration },
@@ -649,6 +652,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
             isDefault: true,
             active: true,
             rulesLimits: RULES_LIMITS,
+            fixedEntryLimit: null,
             scoringBounds: SCORING_BOUNDS,
             scoring: GOLF_SCORING,
             configuration: { maxEntriesPerSquad: 1, contestType: 'TIERED', picksPerTier: 2, countedScores: 10 },
@@ -917,6 +921,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
       isDefault: false,
       active: true,
       rulesLimits: RULES_LIMITS,
+      fixedEntryLimit: null,
       scoringBounds: SCORING_BOUNDS,
       scoring: DOUBLING_SCORING,
       configuration: { contestType: 'BRACKET', maxEntriesPerSquad: 1 },
@@ -1084,6 +1089,7 @@ describe('Commissioner tools › Contests › Create contest › a sport league\
     isDefault: true,
     active: true,
     rulesLimits: RULES_LIMITS,
+    fixedEntryLimit: null,
     scoringBounds: SCORING_BOUNDS,
     scoring: GOLF_SCORING,
     configuration: { maxEntriesPerSquad: 1, contestType: 'TIERED', picksPerTier: 1, countedScores: 4 },
@@ -1164,6 +1170,7 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
     isDefault: true,
     active: true,
     rulesLimits: RULES_LIMITS,
+    fixedEntryLimit: null,
     scoringBounds: SCORING_BOUNDS,
     scoring: GOLF_SCORING,
     configuration: { maxEntriesPerSquad: 1, contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 },
@@ -1266,6 +1273,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
       isDefault: false,
       active: true,
       rulesLimits: RULES_LIMITS,
+      fixedEntryLimit: null,
       scoringBounds: SCORING_BOUNDS,
       scoring: GOLF_SCORING,
       configuration: { maxEntriesPerSquad: 1, contestType: 'RANDOM_DRAW', picksPerEntry: 1, countedScores: 1 },
@@ -1284,6 +1292,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
       isDefault: false,
       active: true,
       rulesLimits: RULES_LIMITS,
+      fixedEntryLimit: null,
       scoringBounds: SCORING_BOUNDS,
       scoring: GOLF_SCORING,
       configuration: { maxEntriesPerSquad: 1, contestType: 'RANDOM_DRAW', picksPerEntry: 3, countedScores: 2 },
@@ -1384,6 +1393,7 @@ describe('Commissioner tools › Contests › Create contest for a horse race', 
               isDefault: true,
               active: true,
               rulesLimits: RULES_LIMITS,
+              fixedEntryLimit: null,
               scoringBounds: SCORING_BOUNDS,
               scoring: { scoringDefinition: 'FINISH_POSITION_POINTS', settings: { places: [{ place: 1, points: 5 }, { place: 2, points: 3 }, { place: 3, points: 1 }], didNotFinishPoints: 0 } },
               configuration: {
@@ -1509,6 +1519,7 @@ describe('Commissioner tools › Contests › Create contest for a Formula 1 rac
     isDefault,
     active: true,
     rulesLimits: RULES_LIMITS,
+    fixedEntryLimit: null,
     scoringBounds: SCORING_BOUNDS,
     scoring: FORMULA_1_SCORING,
     configuration: { maxEntriesPerSquad: 1, ...configuration },
@@ -1785,6 +1796,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     isDefault: true,
     active: true,
     rulesLimits: RULES_LIMITS,
+    fixedEntryLimit: 1,
     scoringBounds: SCORING_BOUNDS,
     scoring: SQUARES_SCORING,
     configuration: { contestType: 'SQUARES', maxSquaresPerEntry: 10, maxEntriesPerSquad: 1 },
@@ -1807,7 +1819,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     ]);
     await waitFor(() => expect(picker).toHaveValue('game-sb-g1'));
     expect(screen.getByTestId('contest-squares-boxes-per-entry')).toHaveValue(10);
-    expect(screen.getByTestId('contest-squares-one-entry')).toBeInTheDocument();
+    expect(screen.getByTestId('contest-fixed-entry-limit')).toHaveTextContent('One entry per member');
     expect(screen.queryByTestId('contest-max-entries')).not.toBeInTheDocument();
     expect(screen.queryByTestId('contest-scoring-points-per-win')).not.toBeInTheDocument();
 
@@ -1929,6 +1941,7 @@ describe('Commissioner tools › Contests › Create contest › templates by na
     sportLeagueId: 'nfl',
     active: true,
     rulesLimits: RULES_LIMITS,
+    fixedEntryLimit: null,
     scoringBounds: SCORING_BOUNDS,
     scoring: CORRECT_PICK_SCORING,
     ...overrides,

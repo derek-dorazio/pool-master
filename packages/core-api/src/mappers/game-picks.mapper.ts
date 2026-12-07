@@ -87,6 +87,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     canEdit: view.canEdit,
     pickedCount: view.pickedCount,
     gameCount: view.gameCount,
+    confidenceValues: view.confidenceValues,
     tiebreakerMatchId: view.tiebreakerMatchId,
     tiebreakerValue: view.tiebreakerValue,
     tiebreaker: view.tiebreaker,
@@ -145,6 +146,7 @@ export function toGamePickPreviewResponse(preview: GamesPreview): GamePickPrevie
     slate: slateDto(preview.slate),
     pickedCount: preview.pickedCount,
     gameCount: preview.gameCount,
+    confidenceValues: preview.confidenceValues,
     tiebreakerMatchId: preview.tiebreakerMatchId,
     games: preview.games.map((game) => toGamePickPreviewGameDto(game, finalRounds)),
   };
