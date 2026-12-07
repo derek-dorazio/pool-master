@@ -1068,10 +1068,12 @@ model League {
   setupGuideDismissedAt           DateTime?                 @map("setup_guide_dismissed_at") @db.Timestamptz
   /// Whether the league championship shows (#2667): OFF hides its standings and sends no year in
   /// review; the year still closes, so turning it back on loses nothing.
+  /// Definitive for: whether the league shows its championship.
   /// Source: MEMBER (commissioner, championship and cups switches). Write: UPDATED.
   championshipSwitch              PrismaLeagueFeatureSwitch @default(ON) @map("championship_switch")
   /// Whether the league's cups and trophy shelf show (#2667): OFF hides them; cups are still made
   /// and crowned, so turning it back on loses nothing.
+  /// Definitive for: whether the league shows its cups, Clutch Cups and trophy shelf.
   /// Source: MEMBER (commissioner, championship and cups switches). Write: UPDATED.
   cupsSwitch                      PrismaLeagueFeatureSwitch @default(ON) @map("cups_switch")
   /// When a commissioner first saved the championship and cups switches (#2667), the setup guide's
