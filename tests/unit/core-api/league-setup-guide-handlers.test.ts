@@ -1,14 +1,14 @@
 /**
  * The league setup guide route handlers (#2705), called with a stand-in guide service: each
- * answers the guide as the service worked it out, a missing league is 404, a refused change keeps
- * its own status and code, and an error the handler does not own reaches the global handler.
+ * answers the guide as the service worked it out, and a refusal or any other error reaches the
+ * global error handler unchanged.
  */
 import { expect } from '@jest/globals';
 import { LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
 import { createLeagueSetupGuideHandlers } from '../../../packages/core-api/src/modules/leagues/setup-guide-handler';
 import type { LeagueSetupGuide, LeagueSetupGuideService } from '../../../packages/core-api/src/modules/leagues/setup-guide-service';
-import { LeagueNotFoundError, LeagueOperationError } from '../../../packages/core-api/src/modules/leagues/service';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
+import { refusal } from '../../support/refusal';
 
 const GUIDE: LeagueSetupGuide = {
   isShown: true,
@@ -25,14 +25,14 @@ function handlersOver(answer: () => Promise<LeagueSetupGuide>) {
   return { fake, handlers: createLeagueSetupGuideHandlers(fake as unknown as LeagueSetupGuideService) };
 }
 
-const request = (contextLogger?: false) => stubRequest({ params: { id: 'league-1' }, authUser: authUser('commish'), ...(contextLogger === false ? { contextLogger } : {}) });
+const request = () => stubRequest({ params: { id: 'league-1' }, authUser: authUser('commish') });
 
 describe('league setup guide handlers', () => {
   it('answers the read, the settings confirmation and the dismissal with the guide the service worked out, for the league in the path', async () => {
     const { fake, handlers } = handlersOver(() => Promise.resolve(GUIDE));
 
     const read = await callHandler(handlers.getLeagueSetupGuide, request());
-    const confirmed = await callHandler(handlers.confirmLeagueSetupSettings, request(false));
+    const confirmed = await callHandler(handlers.confirmLeagueSetupSettings, request());
     const dismissed = await callHandler(handlers.dismissLeagueSetupGuide, request());
 
     for (const reply of [read, confirmed, dismissed]) {
@@ -43,20 +43,11 @@ describe('league setup guide handlers', () => {
     expect(fake.dismiss).toHaveBeenCalledWith('league-1');
   });
 
-  it('answers a missing league with 404 LEAGUE_NOT_FOUND', async () => {
-    const { handlers } = handlersOver(() => Promise.reject(new LeagueNotFoundError('league-1')));
+  it('passes a refusal on to the global error handler with its own code and status', async () => {
+    const refused = refusal('LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', 400, 'read-only');
+    const { handlers } = handlersOver(() => Promise.reject(refused));
 
-    const reply = await callHandler(handlers.getLeagueSetupGuide, request());
-
-    expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'LEAGUE_NOT_FOUND' } } });
-  });
-
-  it('answers a refused change on an inactive league with its 400 and code', async () => {
-    const { handlers } = handlersOver(() => Promise.reject(new LeagueOperationError('read-only', 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE')));
-
-    const reply = await callHandler(handlers.dismissLeagueSetupGuide, request(false));
-
-    expect(reply).toMatchObject({ statusCode: 400, body: { error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' } } });
+    await expect(callHandler(handlers.dismissLeagueSetupGuide, request())).rejects.toBe(refused);
   });
 
   it('passes an error it does not own on unchanged', async () => {
