@@ -725,6 +725,8 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
         // A later start on the same event: a season played as one event offers each of its weeks.
         templateOffering({ sportEventId: 'event-1', startingSlotId: 'slot-week-2', label: 'Week 2', startsAt: '2099-04-16T12:00:00.000Z' }),
         templateOffering(),
+        // A start whose date is not set yet reads by its name alone.
+        templateOffering({ startingSlotId: 'slot-week-9', label: 'Week 9', startsAt: null }),
         // Another contest type's offering, one not open yet, and one of another Season are never offered.
         templateOffering({ templateId: 'template-2', startingSlotId: 'slot-other-template', label: 'Other type' }),
         templateOffering({ startingSlotId: 'slot-not-yet', label: 'Not yet', opening: 'NOT_YET', openingReason: 'EVENT_NOT_RELEASED' }),
@@ -745,6 +747,7 @@ describe('Commissioner tools › Contests › one contest › what it covers', (
       [expect.stringMatching(/^The Masters · /), true],
       [expect.stringMatching(/^Week 2 · /), false],
       [expect.stringMatching(/^PGA Championship · /), false],
+      ['Week 9', false],
     ]);
     fireEvent.change(select, { target: { value: 'slot-week-2' } });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Change event' }));
