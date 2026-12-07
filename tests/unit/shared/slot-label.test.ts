@@ -2,7 +2,7 @@
  * What every screen calls a slot (#2002, plan §1): its proper name, else the word for its kind.
  */
 import { expect } from '@jest/globals';
-import { roundLabels, slotLabel } from '@poolmaster/shared/display-strings';
+import { roundLabels, slotLabel, testSlotName } from '@poolmaster/shared/display-strings';
 import { SlotKind } from '@poolmaster/shared/domain';
 
 describe('slotLabel', () => {
@@ -14,6 +14,17 @@ describe('slotLabel', () => {
 
   it('falls back to the word for a week when a week has no number', () => {
     expect(slotLabel({ name: null, slotKind: SlotKind.WEEK, weekNumber: null })).toBe('Week');
+  });
+});
+
+describe('testSlotName', () => {
+  it('names a test slot by its round or week with its label beside it, so two test slots of one round differ and the round still shows', () => {
+    expect(testSlotName({ name: null, slotKind: SlotKind.QUARTERFINAL, weekNumber: null, label: 'cfp-2025-26' })).toBe('Quarterfinal (cfp-2025-26)');
+    expect(testSlotName({ name: 'Super Bowl', slotKind: SlotKind.FINAL, weekNumber: null, label: 'sb-lx 2' })).toBe('Super Bowl (sb-lx 2)');
+  });
+
+  it('names a slot with no label as every screen does', () => {
+    expect(testSlotName({ name: null, slotKind: SlotKind.WEEK, weekNumber: 3, label: null })).toBe('Week 3');
   });
 });
 
