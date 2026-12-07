@@ -189,6 +189,37 @@ describe('pool-master-rop.23: CreateLeagueModal generated DTO fixtures', () => {
     expect(createLeagueMock).not.toHaveBeenCalled();
   });
 
+  it('refuses a description longer than the API takes, with its limit, without sending it', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CreateLeagueModal isOpen onClose={vi.fn()} onCreated={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.change(screen.getByTestId('create-league-name'), { target: { value: 'Big Dawgs' } });
+    fireEvent.change(screen.getByTestId('create-league-code'), { target: { value: 'BIGDAWGS' } });
+    fireEvent.change(screen.getByTestId('create-league-description'), { target: { value: 'D'.repeat(501) } });
+    fireEvent.click(screen.getByTestId('create-league-submit'));
+
+    expect(await screen.findByText('Description must be 500 characters or fewer')).toBeInTheDocument();
+    expect(createLeagueMock).not.toHaveBeenCalled();
+  });
+
+  it('closes when Escape dismisses it, telling the page it closed', async () => {
+    const onClose = vi.fn();
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <CreateLeagueModal isOpen onClose={onClose} onCreated={vi.fn()} />
+      </QueryClientProvider>,
+    );
+
+    fireEvent.keyDown(screen.getByTestId('create-league-name'), { key: 'Escape' });
+
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
   it('pool-master-rop.23: stops overwriting league code after the user edits it', async () => {
     const queryClient = new QueryClient({
       defaultOptions: {
