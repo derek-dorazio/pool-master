@@ -3386,6 +3386,14 @@ describe('ContestManagementService squares rules (#711)', () => {
       await service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: 1 });
       expect(contestConfigurationRepo.update).toHaveBeenCalledWith(expect.any(String), expect.objectContaining({ maxEntriesPerSquad: 1, rules: expect.objectContaining({ maxSquaresPerEntry: 5 }) }));
     });
+
+    it('refuses a rename with CONTEST_CONFIGURATION_LOCKED, writing nothing, since only its box limit can change until the draw', async () => {
+      const { contestConfigurationRepo, service } = await openSquares();
+
+      await expect(service.updateContestConfiguration('league-1', 'contest-1', { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: 1, name: 'A new name' }))
+        .rejects.toMatchObject({ code: CONTEST_CONFIGURATION_LOCKED });
+      expect(contestConfigurationRepo.update).not.toHaveBeenCalled();
+    });
   });
 
   it('refuses a squares contest sent no game with CONTEST_SQUARES_GAME_REQUIRED, writing nothing', async () => {
