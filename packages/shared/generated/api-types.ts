@@ -22388,7 +22388,9 @@ export interface components {
             /** @description How many of the games have a pick. Counted on the caller's own entry; on another team's, only revealed games are counted. */
             pickedCount: number;
             gameCount: number;
-            /** @description The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own. */
+            /** @description A confidence pool's values run 1 to this (#2674): the week's games and its covered games postponed or moved away, whose voided picks keep their values and score 0. Null outside a confidence pool. */
+            confidenceCount: number | null;
+            /** @description The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once, without the values the entry's voided picks keep (#2674). Empty where picks carry none. A client offers these and holds no range of its own. */
             confidenceValues: number[];
             /**
              * Format: uuid
@@ -22757,7 +22759,9 @@ export interface components {
             /** @description How many games hold a trial pick that stands. */
             pickedCount: number;
             gameCount: number;
-            /** @description The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own. */
+            /** @description A confidence setup's values run 1 to this (#2674): the week's covered games, a postponed one included. Null outside a confidence pool. */
+            confidenceCount: number | null;
+            /** @description The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own. */
             confidenceValues: number[];
             /**
              * Format: uuid
