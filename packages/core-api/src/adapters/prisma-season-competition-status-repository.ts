@@ -123,12 +123,8 @@ export class PrismaSeasonCompetitionStatusRepository implements SeasonCompetitio
     };
   }
 
-  async movePhase(seasonPhaseId: string, { from, to }: { from: SeasonCompetitionStatus; to: SeasonCompetitionStatus }, jobs: readonly BackgroundJobRequest[]): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const moved = await tx.sportLeagueSeasonPhase.updateMany({ where: { id: seasonPhaseId, status: from }, data: { status: to } });
-      if (moved.count === 0) return false;
-      await insertBackgroundJobs(tx, jobs);
-      return true;
-    });
+  async movePhase(seasonPhaseId: string, { from, to }: { from: SeasonCompetitionStatus; to: SeasonCompetitionStatus }): Promise<boolean> {
+    const moved = await this.prisma.sportLeagueSeasonPhase.updateMany({ where: { id: seasonPhaseId, status: from }, data: { status: to } });
+    return moved.count === 1;
   }
 }

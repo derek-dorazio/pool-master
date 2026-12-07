@@ -1,4 +1,4 @@
-import type { ChampionshipCalendarInput, ChampionshipProfile, ContestSquadFinish, LeagueYearReview, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
+import type { ChampionshipCalendarInput, ChampionshipYearSeasonSlots, ChampionshipProfile, ContestSquadFinish, LeagueYearReview, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
 import type { LeagueRepository } from './ports';
 
 /** A contest that went final, as a year's contest list names it (#837). */
@@ -116,13 +116,6 @@ export interface ChampionshipYearState {
   /** Of those, the ones not yet final. */
   unfinishedContestCount: number;
   /**
-   * The year's Season phases not yet COMPLETED, in the sport leagues of those contests (#2158): only
-   * phases with a real Season slot, since a phase with none has nothing to play. A phase's status is
-   * its competitions', and theirs their real slots' (`seasonCompetitionStatusOf`), so a test slot
-   * never holds a year open; a contest covering one holds it until the contest is final.
-   */
-  unfinishedSeasonPhaseCount: number;
-  /**
    * The league's OPEN cups of the year (#2036): the crowning job crowns each once every slot it
    * covers is finished and every contest it counts is final, and the year waits for it.
    */
@@ -151,11 +144,38 @@ export interface LeagueChampionshipYearRepository {
    * Closes the year, freezing the league's points and championship profiles as they stand (#2035);
    * false when it was already closed, which a close never undoes.
    */
-  close(key: LeagueChampionshipYearKey, closedAt: Date): Promise<boolean>;
-  /** The league and championship year of a contest; null when it is gone. */
-  findContestYear(contestId: string): Promise<LeagueChampionshipYearKey | null>;
-  /** Each league with a contest in the Season, with that Season's year. */
-  findLeagueYearsOfSeason(sportLeagueSeasonId: string): Promise<LeagueChampionshipYearKey[]>;
+  close(key: LeagueChampionshipYearKey, closedAt: Date, standings: readonly LeagueChampionshipYearStandingRow[]): Promise<boolean>;
+}
+
+/** One squad's final place in a closed year, as the close writes it (#2666). */
+export interface LeagueChampionshipYearStandingRow {
+  squadId: string;
+  position: number;
+  /** "T2" for a shared 2nd. */
+  displayPosition: string;
+  /** Tenths of a point. */
+  points: number;
+}
+
+/** A contest a championship year counts that is not final yet. */
+export interface ChampionshipYearUnfinishedContest {
+  id: string;
+  leagueId: string;
+  sportLeagueId: string;
+}
+
+/** The global championship years (#2666): what the daily year check reads and settles. */
+export interface ChampionshipYearRepository {
+  /** The OPEN years, oldest first. */
+  findOpenYears(): Promise<number[]>;
+  /** Each Season of the year, with its real slots grouped, for `championshipYearSettlesAt`. */
+  readSettleSeasons(year: number): Promise<Array<ChampionshipYearSeasonSlots & { sportLeagueId: string }>>;
+  /** The year's counted contests (drafts that can never open aside) not yet final, in every league. */
+  findUnfinishedContests(year: number, now: Date): Promise<ChampionshipYearUnfinishedContest[]>;
+  /** The leagues with a final contest in the year whose year has not closed yet; asked once none is unfinished. */
+  findLeaguesToClose(year: number): Promise<string[]>;
+  /** Marks the year SETTLED; false when it was settled already. */
+  settle(year: number, settledAt: Date): Promise<boolean>;
 }
 
 /**
