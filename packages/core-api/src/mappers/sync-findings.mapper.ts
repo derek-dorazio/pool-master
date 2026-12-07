@@ -14,6 +14,8 @@ export function toProviderSyncFindingDto(finding: ProviderSyncFinding): Provider
     provider: finding.provider === null ? null : { id: finding.provider.id, name: finding.provider.name },
     providerValue: finding.providerValue,
     providerValueName: finding.providerValueName,
+    reason: finding.reason,
+    reasonCount: finding.reasonCount,
     providerSeasonPlace: finding.providerSeasonPlace,
     syncKind: finding.syncKind,
     participant: finding.participant === null ? null : { id: finding.participant.id, name: finding.participant.name },

@@ -47,6 +47,8 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
     participant: null,
     seasonSlot: null,
     cup: null,
+    reason: null,
+    reasonCount: null,
     waiveNote: null,
     firstSeenAt: '2026-11-20T12:00:00.000Z',
     lastSeenAt: '2026-11-23T12:00:00.000Z',
@@ -206,6 +208,27 @@ describe('RootAdminSyncFindingsPage', () => {
 
     expect(cupLine).toHaveTextContent('2026 Majors Cup');
     expect(cupLine).toHaveTextContent('Office Golfers');
+  });
+
+  it('shows a re-map finding\'s reason as its code and words beside the feed value, with no feed name of ours', async () => {
+    const unmatched = finding({
+      id: 'finding-1', kind: 'REMAP_GAME_UNMATCHED', severity: 'ERROR', providerValue: 'game-9', providerValueName: null,
+      reason: 'GAME_AMBIGUOUS_ON_DAY', reasonCount: 2, actions: ['RESOLVE', 'WAIVE'],
+    });
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [unmatched, WEBHOOK] } });
+    mocks.getProviderSyncFinding.mockResolvedValue({ data: { finding: unmatched } });
+    renderPage();
+
+    const dialog = within(await openFinding('finding-1'));
+
+    expect(dialog.getByTestId(`${DIALOG}-value`)).toHaveTextContent('game-9');
+    expect(dialog.getByTestId(`${DIALOG}-reason`)).toHaveTextContent('GAME_AMBIGUOUS_ON_DAY: More than one game of its two teams on its day (2)');
+  });
+
+  it('shows no Reason line for a finding raised with no reason', async () => {
+    renderPage();
+
+    expect(within(await openFinding('finding-1')).queryByTestId(`${DIALOG}-reason`)).not.toBeInTheDocument();
   });
 
   it('shows no Sync or Cup line for a finding about neither a failed sync nor a cup', async () => {

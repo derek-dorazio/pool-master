@@ -3,6 +3,7 @@ import { expect } from '@jest/globals';
 import {
   ProviderSeasonType,
   ProviderSyncFindingKind,
+  ProviderSyncFindingReason,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
   Sport,
@@ -25,6 +26,8 @@ function finding(overrides: Partial<ProviderSyncFinding> = {}): ProviderSyncFind
     providerValue: 'golfer-9',
     providerSeasonPlace: null,
     providerValueName: null,
+    reason: null,
+    reasonCount: null,
     syncKind: null,
     participant: null,
     seasonSlot: null,
@@ -67,6 +70,13 @@ describe('toProviderSyncFindingDto', () => {
       statusChangedBy: { id: '9d4fce2c-9e4c-4a5c-9b87-6dac2c7c8f54', displayName: 'Ada Admin' },
       actions: ['REOPEN'],
     });
+  });
+
+  it('sends why a finding was raised as its reason code and count, apart from the feed\'s own name', () => {
+    const dto = toProviderSyncFindingDto(finding({ kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, providerValueName: null, reason: ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY, reasonCount: 2 }));
+
+    expect(ProviderSyncFindingDtoSchema.parse(dto)).toEqual(dto);
+    expect(dto).toMatchObject({ providerValueName: null, reason: ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY, reasonCount: 2 });
   });
 
   it('sends a finding\'s own team and Season slot by id and name, with the slot\'s kind and week', () => {

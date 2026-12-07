@@ -226,6 +226,8 @@ async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSy
       providerId: raise.providerId,
       providerValue: raise.providerValue,
       providerValueName: raise.providerValueName,
+      reason: raise.reason ?? null,
+      reasonCount: raise.reasonCount ?? null,
       ...seasonPlaceColumnsOf(raise),
       syncKind: raise.syncKind ?? null,
       ...ownSubjectOf(raise),
@@ -241,15 +243,21 @@ async function raiseIn(tx: Prisma.TransactionClient, raises: readonly ProviderSy
     const row = existingByKey.get(subjectKey(raise));
     return row === undefined ? [] : [{ raise, row }];
   });
-  const idsBySeverity = new Map<ProviderSyncFindingSeverity, string[]>();
+  // Grouped by what each raise writes again: its severity, and its reason where it gives one
+  // (#2677), which a later run may tell otherwise (another count of games on the day).
+  const groups = new Map<string, { severity: ProviderSyncFindingSeverity; why: Pick<ProviderSyncFindingRaise, 'reason' | 'reasonCount'> | null; ids: string[] }>();
   for (const { raise, row } of seenAgain) {
-    idsBySeverity.set(raise.severity, [...(idsBySeverity.get(raise.severity) ?? []), row.id]);
+    const why = raise.reason === undefined ? null : { reason: raise.reason, reasonCount: raise.reasonCount ?? null };
+    const key = JSON.stringify([raise.severity, why]);
+    const group = groups.get(key) ?? { severity: raise.severity, why, ids: [] };
+    group.ids.push(row.id);
+    groups.set(key, group);
   }
-  for (const [severity, ids] of idsBySeverity) {
-    // poolmaster-allow-query-in-loop: once per severity, three at most
+  for (const { severity, why, ids } of groups.values()) {
+    // poolmaster-allow-query-in-loop: once per severity and reason the batch gives, a handful at most
     await tx.providerSyncFinding.updateMany({
       where: { id: { in: ids } },
-      data: { severity, lastSeenAt: seenAt, seenCount: { increment: 1 } },
+      data: { severity, ...(why === null ? {} : { reason: why.reason ?? null, reasonCount: why.reasonCount ?? null }), lastSeenAt: seenAt, seenCount: { increment: 1 } },
     });
   }
   // A raise naming its run keeps it as the latest: a SYNC_FAILED finding, one run per raise.
@@ -332,6 +340,8 @@ function toFinding(row: FindingRow, names: ReadonlyMap<string, EventName>): Prov
     provider: row.provider,
     providerValue: row.providerValue,
     providerValueName: row.providerValueName,
+    reason: row.reason,
+    reasonCount: row.reasonCount,
     providerSeasonPlace: seasonPlaceOfRow(row),
     syncKind: row.syncKind,
     participant: row.participant,
