@@ -3,12 +3,17 @@
  * unfinished contests, queues each league's year end, or settles. The repository is an in-memory
  * stand-in for its port; its reads are tested against Postgres.
  */
-import type { ChampionshipYearRepository } from '@poolmaster/shared/db';
-import { BackgroundJobType, ProviderSyncFindingKind, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import type { ChampionshipYearRepository, ChampionshipYearUnfinishedContest } from '@poolmaster/shared/db';
+import { BackgroundJobType, ContestStatus, ProviderSyncFindingKind, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import { ChampionshipYearSettleScheduler } from '../../../packages/core-api/src/modules/championship/year-settle-service';
 
 const NOW = new Date('2027-02-20T12:00:00.000Z');
 const ENDED = new Date('2027-02-15T04:00:00.000Z');
+
+/** A 2026 contest not yet final. */
+function unfinished(id: string, leagueId: string, sportLeagueId: string): ChampionshipYearUnfinishedContest {
+  return { id, championshipYear: 2026, name: id, status: ContestStatus.ACTIVE, leagueId, leagueName: leagueId, sportLeagueId };
+}
 
 function build(years: Partial<ChampionshipYearRepository>) {
   const queued: BackgroundJobRequest[] = [];
@@ -16,6 +21,7 @@ function build(years: Partial<ChampionshipYearRepository>) {
   const resolved: string[] = [];
   const repo: ChampionshipYearRepository = {
     findOpenYears: async () => [2026, 2027],
+    findAll: async () => [],
     readSettleSeasons: async (askedYears) => new Map(askedYears.map((year) => [
       year,
       [{ sportLeagueId: `nfl-${String(year)}`, slotCount: 1, datedSlotCount: year === 2026 ? 1 : 0, latestEndsAt: ENDED, statCorrectionHours: 48 }],
@@ -53,8 +59,8 @@ describe('ChampionshipYearSettleScheduler (#2666)', () => {
   it('raises one waiting finding per sport league of the contests still not final, and queues nothing', async () => {
     const { scheduler, queued, raised } = build({
       findUnfinishedContests: async () => [
-        { id: 'pool-1', leagueId: 'league-1', sportLeagueId: 'nfl' },
-        { id: 'pool-2', leagueId: 'league-2', sportLeagueId: 'nfl' },
+        unfinished('pool-1', 'league-1', 'nfl'),
+        unfinished('pool-2', 'league-2', 'nfl'),
       ],
     });
 
@@ -69,7 +75,7 @@ describe('ChampionshipYearSettleScheduler (#2666)', () => {
         { sportLeagueId: 'nfl', slotCount: 1, datedSlotCount: 1, latestEndsAt: ENDED, statCorrectionHours: 48 },
         { sportLeagueId: 'nba', slotCount: 1, datedSlotCount: 1, latestEndsAt: ENDED, statCorrectionHours: 48 },
       ]]]),
-      findUnfinishedContests: async () => [{ id: 'pool-1', leagueId: 'league-1', sportLeagueId: 'nba' }],
+      findUnfinishedContests: async () => [unfinished('pool-1', 'league-1', 'nba')],
     });
 
     await expect(scheduler.checkYear(2026)).resolves.toBe('WAITING_ON_CONTESTS');
