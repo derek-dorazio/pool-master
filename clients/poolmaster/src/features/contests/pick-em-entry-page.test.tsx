@@ -312,6 +312,21 @@ describe('Pick\'em contest entry page', () => {
     });
   });
 
+  it('offers exactly the confidence values the API gives each game, and asks for the week ranked across the whole range when a game went unplayed', async () => {
+    // A fourth covered game was postponed: its pick keeps 2, so the API offers 4, 3 and 1.
+    const ranked = week1Games({
+      1: { pick: weekPick(NFL_TEAMS.packers, { confidence: 4 }), confidenceOptions: [4, 3, 1] },
+      2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: null }), confidenceOptions: [4, 3, 1] },
+      3: { pick: weekPick(NFL_TEAMS.eagles, { confidence: 1 }), confidenceOptions: [4, 3, 1] },
+    });
+    primeMocks({ week: pickEmWeekFixture({ mode: 'CONFIDENCE', games: ranked, confidenceCount: 4 }) });
+    renderPickEmEntry();
+
+    expect(await screen.findByTestId('pick-em-finish-status')).toHaveTextContent('Rank every pick from 1 to 4: 1 still to rank.');
+    const options = within(screen.getByTestId('pick-em-game-1-2-confidence')).getAllByRole('option').map((option) => option.getAttribute('value'));
+    expect(options).toEqual(['', '4', '3', '1']);
+  });
+
   it('keeps a pick\'s confidence value when its team is changed in a confidence pool', async () => {
     const ranked = week1Games({ 2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: 2 }) } });
     primeMocks({ week: pickEmWeekFixture({ mode: 'CONFIDENCE', games: ranked }) });

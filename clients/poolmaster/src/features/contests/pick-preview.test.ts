@@ -51,6 +51,7 @@ function previewGame(matchNumber: number, pick: PreviewGame['pick'] = null): Pre
     sides: awayAtHomeSides(bills, chiefs),
     locked: false,
     inSlate: true,
+    confidenceOptions: [],
     pick,
   };
 }
@@ -64,6 +65,7 @@ function preview(overrides: Partial<GamePickPreviewResponse> = {}): GamePickPrev
     slate: null,
     pickedCount: 0,
     gameCount: 2,
+    confidenceCount: null,
     tiebreakerMatchId: 'match-2',
     games: [previewGame(1), previewGame(2)],
     ...overrides,

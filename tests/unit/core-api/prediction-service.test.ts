@@ -284,7 +284,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     );
   });
 
-  it.each([0, 4])('refuses confidence %p in a three-game confidence week with 409 PREDICTION_CONFIDENCE_INVALID', async (confidence) => {
+  it.each([0, 4])('refuses confidence %p in a three-game confidence week, a cancelled game not counted, with 409 PREDICTION_CONFIDENCE_INVALID', async (confidence) => {
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, confidence)] }),
@@ -557,19 +557,49 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     context.week.putMatches([{ ...stored, games: stored.games.map((each) => ({ ...each, movedToGameId: 'game-in-week-2' })) }, target]);
   }
 
-  it('voids the picks on a game moved to another week, leaves it out of the week, and sends a week its confidence values no longer fit back to draft', async () => {
+  it('voids the picks on a game moved to another week and leaves it out of the week, keeping the week submitted: the voided pick keeps its confidence value', async () => {
     const context = setup();
     const { service, input, games, sportEvent } = context;
     await submitFullWeek(context);
 
     moveAway(context, games.sunday);
-    expect(await service.voidUnplayedGamePicks(sportEvent.id)).toEqual({ voidedCount: 1, reopenedCount: 1 });
+    expect(await service.voidUnplayedGamePicks(sportEvent.id)).toEqual({ voidedCount: 1, reopenedCount: 0 });
 
     const view = await service.getGamePicks(input);
     expect(view.games.map((game) => game.match.id)).toEqual([games.thursday.id, games.monday.id]);
     expect(view.voidedPicks).toEqual([expect.objectContaining({ sportEventRoundMatchId: games.sunday.id, reason: PredictionVoidReason.GAME_MOVED, movedToSlotName: 'Week 15' })]);
-    // Values 3 and 1 no longer make 1 to 2 each once, so the entry fixes them and submits again.
-    expect(view.status).toBe(ContestEntryStatus.DRAFT);
+    // Values 3 and 1 still fit 1 to 3 (the moved game counts, the cancelled one never did) with the moved game's 2 kept.
+    expect([view.status, view.confidenceCount]).toEqual([ContestEntryStatus.SUBMITTED, 3]);
+    expect(view.games.map((game) => game.confidenceOptions)).toEqual([[3, 1], [3, 1]]);
+  });
+
+  it('takes a change after the first kickoff on a week whose game was postponed: its values stay in range, and the postponed game\'s value stays its own', async () => {
+    const context = setup();
+    const { service, input, games, sportEvent, pick } = context;
+    await submitFullWeek(context);
+    context.setContestStatus(ContestStatus.ACTIVE);
+    context.week.putMatches([{ ...expectDefined(context.week.matches.get(games.monday.id)), status: MatchStatus.POSTPONED }]);
+    await service.voidUnplayedGamePicks(sportEvent.id);
+    context.setNow(at(3));
+
+    // Sunday's pick switches team, keeping its 2: Thursday's 3 and Sunday's 2 are valid beside Monday's kept 1.
+    const view = await service.saveGamePicks({ ...input, picks: [pick(games.sunday, 2, 'away')] });
+    expect(view.status).toBe(ContestEntryStatus.SUBMITTED);
+    // Sunday may not take the 1 the postponed game's pick keeps, nor Thursday's 3 now it has kicked off.
+    expect(view.games.find((game) => game.match.id === games.sunday.id)?.confidenceOptions).toEqual([2]);
+    await expectRefused(service.saveGamePicks({ ...input, picks: [pick(games.sunday, 1)] }), 'PREDICTION_CONFIDENCE_INVALID', 409);
+  });
+
+  it('has a new entry after a void rank its games within the whole week\'s range, the voided game\'s place included', async () => {
+    const context = setup();
+    const { service, input, games, sportEvent, pick } = context;
+    context.week.putMatches([{ ...expectDefined(context.week.matches.get(games.monday.id)), status: MatchStatus.POSTPONED }]);
+    await service.voidUnplayedGamePicks(sportEvent.id);
+
+    await service.saveGamePicks({ ...input, picks: [pick(games.thursday, 3), pick(games.sunday, 1)], tiebreakerValue: 41 });
+    const view = await service.submitGamePicks(input);
+
+    expect([view.status, view.gameCount, view.confidenceCount]).toEqual([ContestEntryStatus.SUBMITTED, 2, 3]);
   });
 
   it('keeps a submitted week submitted when its picks that stand still pass, and voids a pick only once', async () => {

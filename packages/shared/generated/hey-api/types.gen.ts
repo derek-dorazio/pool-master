@@ -23846,6 +23846,10 @@ export type GamePicksResponse = {
     pickedCount: number;
     gameCount: number;
     /**
+     * A confidence pool's values run 1 to this (#2674): the week's games and its covered games postponed or moved away, whose voided picks keep their values and score 0. Null outside a confidence pool.
+     */
+    confidenceCount: number | null;
+    /**
      * The game whose total points the tiebreaker guesses: a bracket's final, a pick'em week's last game by kickoff. Null while there is none.
      */
     tiebreakerMatchId: string | null;
@@ -24027,6 +24031,10 @@ export type GamePicksResponse = {
          * Whether the game is in the week's slate (#2165): every game but in a ranked pick'em, where only a game with a team ranked its top N is, and none while the poll is awaited. A game outside it takes no pick (422 PREDICTION_GAME_NOT_IN_SLATE) and counts for nothing.
          */
         inSlate: boolean;
+        /**
+         * The confidence values the game's pick may take (#2674), largest first: 1 to `confidenceCount`, without the values held by a game that has kicked off or by the entry's pick voided when its game was postponed or moved away, which keeps its value. A client offers exactly these. Empty outside a confidence pool, outside the slate, and on another team's entry.
+         */
+        confidenceOptions: Array<number>;
         /**
          * Whether picks on this game are shown to the whole league: from its kickoff once the contest is live.
          */
@@ -24320,6 +24328,10 @@ export type GamePickPreviewResponse = {
     pickedCount: number;
     gameCount: number;
     /**
+     * A confidence setup's values run 1 to this (#2674): the week's covered games, a postponed one included. Null outside a confidence pool.
+     */
+    confidenceCount: number | null;
+    /**
      * The game an entry's tiebreaker would guess the total points of: a bracket's final, a pick'em week's last game. Null where there is none.
      */
     tiebreakerMatchId: string | null;
@@ -24472,6 +24484,10 @@ export type GamePickPreviewResponse = {
          * Whether the game is in the week's slate (#2165): every game but in a ranked pick'em, where only a game with a team ranked its top N is, and none while the poll is awaited. A game outside it takes no pick (422 PREDICTION_GAME_NOT_IN_SLATE) and counts for nothing.
          */
         inSlate: boolean;
+        /**
+         * The confidence values the game's pick may take (#2674), largest first: 1 to `confidenceCount`, without the values held by a game that has kicked off or by the entry's pick voided when its game was postponed or moved away, which keeps its value. A client offers exactly these. Empty outside a confidence pool, outside the slate, and on another team's entry.
+         */
+        confidenceOptions: Array<number>;
         /**
          * The trial pick on the game; null when there is none, or it no longer stands (in a bracket, a later pick whose team an earlier trial pick knocked out).
          */

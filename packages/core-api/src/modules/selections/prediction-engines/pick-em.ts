@@ -60,17 +60,17 @@ export const pickEmPredictionEngine: PredictionEngine = {
     return gameScoring === undefined ? null : scoreGamePicks(games, predictions, gameScoring);
   },
 
-  acceptsConfidence({ configuration, confidence, gameCount }) {
+  acceptsConfidence({ configuration, confidence, confidenceCount }) {
     if (confidence === null) {
       return true;
     }
     return pickEmMode(configuration) === PickEmMode.CONFIDENCE
       && Number.isInteger(confidence)
       && confidence >= 1
-      && confidence <= gameCount;
+      && confidence <= confidenceCount;
   },
 
-  findWeekIssues({ configuration, gameMatchIds, predictions }) {
+  findWeekIssues({ configuration, gameMatchIds, predictions, confidenceCount, heldConfidences }) {
     const issues: PredictionIssue[] = [];
     const games = new Set(gameMatchIds);
     const picked = predictions.filter((prediction) => games.has(prediction.sportEventRoundMatchId));
@@ -79,10 +79,11 @@ export const pickEmPredictionEngine: PredictionEngine = {
     }
     const mode = pickEmMode(configuration);
     const values = picked.map((prediction) => prediction.confidence);
+    // 1 to the confidence count, each once (#2674): a value a voided pick keeps is taken.
+    const taken = [...values, ...heldConfidences];
     const confidenceValid = mode === PickEmMode.CONFIDENCE
-      // 1 to the game count, each once: as many distinct values in range as there are games.
-      ? values.every((value) => value !== null && value >= 1 && value <= games.size)
-        && new Set(values).size === values.length
+      ? values.every((value) => value !== null && value >= 1 && value <= confidenceCount)
+        && new Set(taken).size === taken.length
       : values.every((value) => value === null);
     if (!confidenceValid) {
       issues.push({ kind: PredictionIssueKind.CONFIDENCE_INVALID });

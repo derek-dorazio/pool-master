@@ -15,7 +15,7 @@ import { EmptyPickSlot } from './empty-pick-slot';
 import { EventScheduleChip } from './event-schedule-chip';
 import { GameCard } from './game-card';
 import { PickedLine, PickOption } from './pick-option';
-import { confidenceOptions, gameTeams, isSurvivorWeek, teamPollRank, teamUsedInWeek, teamSpread, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
+import { gameTeams, isSurvivorWeek, teamPollRank, teamUsedInWeek, teamSpread, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
 
 /**
  * How a pick stands against its game. A survivor pick reads its week as the API decides it
@@ -55,14 +55,12 @@ function TeamName({ game, spread, team }: { game: PickEmGame; spread: string | n
 function ConfidenceValue({
   canChange,
   game,
-  gamePicks,
   isBusy,
   onChange,
 }: {
   canChange: boolean;
+  /** The game, with the values its pick may take as the API answers them (#2674). */
   game: PickEmGame;
-  /** The week, for its game count and the values its games already kicked off hold. */
-  gamePicks: PickEmWeek;
   isBusy: boolean;
   onChange: (game: PickEmGame, value: number | null) => void;
 }) {
@@ -83,7 +81,7 @@ function ConfidenceValue({
         value={value === null ? '' : String(value)}
       >
         <option value="">{displayString('page.contests.gamesChooseValue')}</option>
-        {confidenceOptions(gamePicks, game).map((option) => (
+        {game.confidenceOptions.map((option) => (
           <option key={option} value={option}>{option}</option>
         ))}
       </Select>
@@ -182,7 +180,7 @@ function PickEmGameCard({
         </Text>
       ) : null}
       {gamePicks.mode === PickEmMode.CONFIDENCE && !isHidden && game.inSlate ? (
-        <ConfidenceValue canChange={choosable} game={game} gamePicks={gamePicks} isBusy={isBusy} onChange={onConfidence} />
+        <ConfidenceValue canChange={choosable} game={game} isBusy={isBusy} onChange={onConfidence} />
       ) : null}
       {/* While the game can be picked, its tiebreaker is typed in the Name and submit card (#1769). */}
       {isTiebreakerGame && !choosable && (gamePicks.ownEntry || tiebreakerShown) ? (

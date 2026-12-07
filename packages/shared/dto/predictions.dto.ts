@@ -90,6 +90,7 @@ export const GamePickGameDtoSchema = z.object({
   sides: z.array(GamePickSideDtoSchema).describe('The game\'s two sides, side 1 then side 2 (#2016). A screen bills them from `homeAway`: "away at home", or "vs" where neither side is home.'),
   locked: z.boolean().describe('Whether the game\'s pick can no longer change: it has kicked off, or the contest no longer takes picks.'),
   inSlate: z.boolean().describe('Whether the game is in the week\'s slate (#2165): every game but in a ranked pick\'em, where only a game with a team ranked its top N is, and none while the poll is awaited. A game outside it takes no pick (422 PREDICTION_GAME_NOT_IN_SLATE) and counts for nothing.'),
+  confidenceOptions: z.array(z.number().int()).describe('The confidence values the game\'s pick may take (#2674), largest first: 1 to `confidenceCount`, without the values held by a game that has kicked off or by the entry\'s pick voided when its game was postponed or moved away, which keeps its value. A client offers exactly these. Empty outside a confidence pool, outside the slate, and on another team\'s entry.'),
   revealed: z.boolean().describe('Whether picks on this game are shown to the whole league: from its kickoff once the contest is live.'),
   pick: GamePickDtoSchema.nullable().describe('The entry\'s pick on the game. Null when it has none, and on another team\'s entry until the game is revealed.'),
 }).describe('One game of the event with the entry\'s pick on it.');
@@ -139,6 +140,7 @@ export const GamePicksResponseSchema = z.object({
   canEdit: z.boolean().describe('Whether the caller can still change their entry\'s picks for the week (#2633): their own entry, in an open or live contest, with a game not yet kicked off; a week left in draft at its first kickoff, a survivor week whose pick has kicked off, and a survivor entry that is out take no changes. A client offers to change picks only when this is true.'),
   pickedCount: z.number().int().describe('How many of the games have a pick. Counted on the caller\'s own entry; on another team\'s, only revealed games are counted.'),
   gameCount: z.number().int(),
+  confidenceCount: z.number().int().nullable().describe('A confidence pool\'s values run 1 to this (#2674): the week\'s games and its covered games postponed or moved away, whose voided picks keep their values and score 0. Null outside a confidence pool.'),
   tiebreakerMatchId: z.uuid().nullable().describe('The game whose total points the tiebreaker guesses: a bracket\'s final, a pick\'em week\'s last game by kickoff. Null while there is none.'),
   tiebreakerValue: z.number().int().nullable().describe('The entry\'s tiebreaker for the event, the tiebreaker game\'s total points. Null when not given, and on another team\'s entry until that game\'s picks are revealed.'),
   tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The contest\'s tiebreaker (#368): what the guess is of and the range a save takes. Null when the contest has none, and its entries submit without a guess.'),

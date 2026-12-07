@@ -1,4 +1,4 @@
-import { ContestEntryStatus, ContestType } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestType, PickEmMode } from '@poolmaster/shared/domain';
 import { withCoverage } from './covered-slots';
 import type {
   ContestDto,
@@ -54,6 +54,7 @@ function game(matchNumber: number, kickoff: string, away: Team, home: Team, over
     sides: awayAtHomeSides(away, home),
     locked: false,
     inSlate: true,
+    confidenceOptions: [],
     revealed: false,
     pick: null,
     ...overrides,
@@ -99,8 +100,25 @@ function fixtureCanEdit(week: Pick<GamePicksResponse, 'games' | 'ownEntry' | 'st
   return week.status === ContestEntryStatus.SUBMITTED || !games.some((each) => each.locked);
 }
 
+/**
+ * A fixture week's confidence values as the API answers them (#2674): in a confidence pool on the
+ * caller's own entry, each slate game takes 1 to the count, largest first, without the values of
+ * the other games that have kicked off. A game given its own options keeps them.
+ */
+function fixtureConfidenceOptions(games: readonly Game[], confidenceCount: number | null, ownEntry: boolean): Game[] {
+  if (confidenceCount === null || !ownEntry) return [...games];
+  return games.map((each) => {
+    if (each.confidenceOptions.length > 0 || !each.inSlate) return each;
+    const held = new Set(games.flatMap((other) => (other !== each && other.locked && other.pick?.confidence != null ? [other.pick.confidence] : [])));
+    return { ...each, confidenceOptions: Array.from({ length: confidenceCount }, (_, index) => confidenceCount - index).filter((value) => !held.has(value)) };
+  });
+}
+
 export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): GamePicksResponse {
-  const games = overrides.games ?? week1Games();
+  const confidenceCount = overrides.confidenceCount !== undefined
+    ? overrides.confidenceCount
+    : (overrides.mode === PickEmMode.CONFIDENCE ? (overrides.games ?? week1Games()).filter((each) => each.inSlate).length : null);
+  const games = fixtureConfidenceOptions(overrides.games ?? week1Games(), confidenceCount, overrides.ownEntry ?? true);
   return {
     contestId: 'contest-1',
     entryId: 'entry-1',
@@ -124,8 +142,9 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     tiebreakerValue: null,
     points: 0,
     maxPossiblePoints: games.length,
-    games,
     ...overrides,
+    games,
+    confidenceCount,
     missedWeek: overrides.missedWeek ?? ((overrides.ownEntry ?? true) && (overrides.status ?? 'DRAFT') === ContestEntryStatus.DRAFT && games.some((each) => each.locked)),
     canEdit: overrides.canEdit ?? fixtureCanEdit({
       games,

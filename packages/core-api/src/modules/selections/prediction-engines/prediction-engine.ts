@@ -146,14 +146,15 @@ export interface PredictionEngine {
   }): ResolvedPicks<Pick>;
 
   /**
-   * Whether one pick may carry `confidence` in a week of `gameCount` games: null or a value the
-   * contest's rules allow. Saving a pick is refused otherwise; a repeated value is allowed until
-   * submit, so values can be swapped one pick at a time.
+   * Whether one pick may carry `confidence` in a week whose values run 1 to `confidenceCount`
+   * (`contestConfidenceGames`, #2674): null or a value the contest's rules allow. Saving a pick is
+   * refused otherwise; a repeated value is allowed until submit, so values can be swapped one pick
+   * at a time.
    */
   acceptsConfidence(input: {
     configuration: ContestRules | undefined;
     confidence: number | null;
-    gameCount: number;
+    confidenceCount: number;
   }): boolean;
 
   /**
@@ -176,6 +177,13 @@ export interface PredictionEngine {
     configuration: ContestRules | undefined;
     gameMatchIds: readonly string[];
     predictions: readonly WeekPrediction[];
+    /**
+     * A confidence week's values run 1 to this count (#2674): its games and its covered games
+     * postponed or moved away.
+     */
+    confidenceCount: number;
+    /** The values the entry's voided picks keep (#2674): no other pick may take one. */
+    heldConfidences: readonly number[];
     /** The entry's other weeks; null or left out for an engine that does not read them. */
     season?: PredictionSeason | null;
   }): PredictionIssue[];

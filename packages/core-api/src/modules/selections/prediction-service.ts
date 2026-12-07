@@ -94,7 +94,7 @@ import type {
 import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, openingRoundNumber, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import { fedSeatsOf, holderOf, pickedTeamOf, PickHolderKind, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
-import { VOIDING_CONTEST_TYPES, contestPickedGames, getPredictionEngine } from './prediction-engines/registry';
+import { VOIDING_CONTEST_TYPES, contestConfidenceGames, contestPickedGames, getPredictionEngine } from './prediction-engines/registry';
 import {
   PredictionIssueKind,
   type PredictionEngine,
@@ -206,6 +206,11 @@ export interface GamePickGame {
    * awaited. A game outside it takes no pick and counts for nothing.
    */
   inSlate: boolean;
+  /**
+   * The confidence values the game's pick may take (#2674), largest first: 1 to the week's
+   * confidence count, without the values a game that has kicked off or a voided pick keeps. Empty outside a confidence pool, outside the slate, and on another team's entry.
+   */
+  confidenceOptions: number[];
   revealed: boolean;
   /** Null when the entry has none, or the viewer may not see it yet. */
   pick: ContestEntryRoundMatchPrediction | null;
@@ -243,6 +248,11 @@ export interface GamePicksView {
   canEdit: boolean;
   pickedCount: number;
   gameCount: number;
+  /**
+   * A confidence week's values run 1 to this (#2674): its games and its covered games postponed or
+   * moved away, whose voided picks keep their values. Null outside a confidence pool.
+   */
+  confidenceCount: number | null;
   /** The game the tiebreaker guesses the total points of: a bracket's final, a week's last game; null while there is none. */
   tiebreakerMatchId: string | null;
   /** The entry's tiebreaker for the event; null when not given, or hidden until its game is revealed. */
@@ -312,8 +322,44 @@ export interface GamesPreview {
   slate: GamePicksSlate | null;
   pickedCount: number;
   gameCount: number;
+  /** A confidence setup's values run 1 to this (#2674); null outside a confidence pool. */
+  confidenceCount: number | null;
   tiebreakerMatchId: string | null;
   games: GamePreview[];
+}
+
+/**
+ * Each game's confidence values its pick may take (#2674), largest first: 1 to the week's count,
+ * without the values `held` by voided picks or by another game's pick that has kicked off,
+ * since those picks can no longer give their value up. Empty outside a confidence pool or the slate.
+ */
+function withConfidenceOptions<Game extends { match: SportEventRoundMatch; locked: boolean; inSlate: boolean; pick: { confidence: number | null } | null }>(
+  mode: PickEmMode | null,
+  confidenceCount: number,
+  held: readonly number[],
+  games: readonly Game[],
+): (Game & { confidenceOptions: number[] })[] {
+  if (mode !== PickEmMode.CONFIDENCE) return games.map((game) => ({ ...game, confidenceOptions: [] }));
+  return games.map((game) => {
+    const taken = new Set([...held, ...games.flatMap((other) => (
+      other.match.id !== game.match.id && other.locked && other.pick?.confidence != null ? [other.pick.confidence] : []
+    ))]);
+    const confidenceOptions = game.inSlate
+      ? Array.from({ length: confidenceCount }, (_, index) => confidenceCount - index).filter((value) => !taken.has(value))
+      : [];
+    return { ...game, confidenceOptions };
+  });
+}
+
+/**
+ * The values the entry's voided picks keep (#2674): those on a covered game postponed or moved
+ * away. No other pick may take one, and none scores.
+ */
+function heldConfidences(context: Pick<WeekContext, 'games' | 'confidenceGames' | 'predictions' | 'voidedPredictions'>): number[] {
+  const played = new Set(context.games.map((game) => game.id));
+  const unplayed = new Set(context.confidenceGames.filter((game) => !played.has(game.id)).map((game) => game.id));
+  return [...context.predictions, ...context.voidedPredictions]
+    .flatMap((prediction) => (unplayed.has(prediction.sportEventRoundMatchId) && prediction.confidence !== null ? [prediction.confidence] : []));
 }
 
 /** An entry's picks split into those that stand and those voided (#2016). */
@@ -426,6 +472,11 @@ interface WeekSetup {
   weekGames: SportEventRoundMatch[];
   /** The games the entry picks, scores and gives confidence values to: the week's slate (#2165), every week game in an unranked pool. */
   games: SportEventRoundMatch[];
+  /**
+   * The games a confidence week's values range over (#2674): `games` and the week's covered games
+   * in its slate that were postponed or moved away, whose voided picks keep their values.
+   */
+  confidenceGames: SportEventRoundMatch[];
   /** A ranked pick'em's slate and the polls it was set from (#2165); null in an unranked pool. */
   slate: (GamePicksSlate & { waiting: boolean; polls: ReadonlyMap<string, SeasonSlotPoll> }) | null;
   /** The game whose total points the tiebreaker guesses, among the week's games: the slot's, in or out of the slate. */
@@ -477,7 +528,7 @@ function gameRow(
   match: SportEventRoundMatch,
   sides: PredictedSides | undefined,
   now: Date,
-): Omit<GamePreview, 'pick'> {
+): Omit<GamePreview, 'pick' | 'confidenceOptions'> {
   const shownSides = sides ?? realSides(match);
   return {
     match,
@@ -589,10 +640,10 @@ export class PredictionService {
         if (!current.engine.acceptsConfidence({
           configuration: current.configuration?.rules,
           confidence: pick.confidence,
-          gameCount: current.games.length,
+          confidenceCount: current.confidenceGames.length,
         })) {
           throw selectionErrors.confidenceInvalid(current.mode === PickEmMode.CONFIDENCE
-            ? `A confidence value is a whole number from 1 to ${current.games.length}, the week's number of games`
+            ? `A confidence value is a whole number from 1 to ${String(current.confidenceGames.length)}, the week's number of games, a voided one included`
             : 'This pool\'s picks carry no confidence value');
         }
       }
@@ -846,7 +897,7 @@ export class PredictionService {
         return selectionErrors.weekIncomplete(context.entry.id, issue.pickedCount, issue.gameCount);
       case PredictionIssueKind.CONFIDENCE_INVALID:
         return selectionErrors.confidenceInvalid(
-          `Entry ${context.entry.id}'s confidence values must be 1 to ${context.games.length}, each used once`,
+          `Entry ${context.entry.id}'s confidence values must be 1 to ${String(context.confidenceGames.length)}, each used once, a value a voided pick keeps included`,
         );
       case PredictionIssueKind.TIEBREAKER_MISSING:
         return selectionErrors.tiebreakerMissing(context.entry.id);
@@ -868,6 +919,8 @@ export class PredictionService {
       configuration: context.configuration?.rules,
       gameMatchIds: context.games.map((game) => game.id),
       predictions,
+      confidenceCount: context.confidenceGames.length,
+      heldConfidences: heldConfidences(context),
       season: context.season,
     });
     const tiebreaker = context.configuration?.tiebreaker ?? null;
@@ -1124,6 +1177,7 @@ export class PredictionService {
       fedSeats: fedSeatsOf(fedPlaces, matches),
       weekGames,
       games: slate.games,
+      confidenceGames: rankedSlate(contestConfidenceGames(matches, coverage), polls, rankedTopN).games,
       slate: rankedTopN === null ? null : { rankedTopN, setAt: slate.setAt, waiting: slate.waiting, polls },
       // The slot's tiebreaker game is every contest's on the slot, in this one's slate or not (#2048, #2165).
       tiebreakerGame: engine.tiebreakerGame({ games: weekGames }),
@@ -1196,7 +1250,7 @@ export class PredictionService {
 
     const status = contestEntrySlotStatus(entry, context.entrySlotId);
     // A ranked pick'em shows the whole week, each game marked in or out of its slate (#2165).
-    const viewGames = weekGames.map((match): GamePickGame => {
+    const shownGames = weekGames.map((match): Omit<GamePickGame, 'confidenceOptions'> => {
       const revealed = areMatchPicksRevealed(engine.pickWindow, contest, window, match, openingRound, now);
       const shown = ownEntry || revealed;
       const prediction = predictionByMatchId.get(match.id) ?? null;
@@ -1211,6 +1265,8 @@ export class PredictionService {
           : null,
       };
     });
+    // The values a pick may take are its own team's to choose from: another team sees none (#2674).
+    const viewGames = withConfidenceOptions(ownEntry ? context.mode : null, context.confidenceGames.length, heldConfidences(context), shownGames);
     const everyPickShown = viewGames.every((game) => ownEntry || game.revealed);
     const canSubmit = ownEntry
       && status === ContestEntryStatus.DRAFT
@@ -1247,6 +1303,7 @@ export class PredictionService {
       canEdit,
       pickedCount: viewGames.filter((game) => game.pick !== null).length,
       gameCount: games.length,
+      confidenceCount: context.mode === PickEmMode.CONFIDENCE ? context.confidenceGames.length : null,
       tiebreaker: context.configuration?.tiebreaker ?? null,
       tiebreakerMatchId: context.tiebreakerGame?.id ?? null,
       tiebreakerValue: ownEntry || this.isTiebreakerRevealed(context) ? contestEntrySlotTiebreaker(entry, context.entrySlotId) : null,
@@ -1291,7 +1348,7 @@ export class PredictionService {
       games,
       predictions: input.picks.filter((pick) => gameIds.has(pick.sportEventRoundMatchId)).map((pick) => ({
         ...pick,
-        confidence: engine.acceptsConfidence({ configuration: rules, confidence: pick.confidence, gameCount: games.length })
+        confidence: engine.acceptsConfidence({ configuration: rules, confidence: pick.confidence, confidenceCount: setup.confidenceGames.length })
           ? pick.confidence
           : null,
       })),
@@ -1310,11 +1367,13 @@ export class PredictionService {
       slate: slateView(setup.slate),
       pickedCount: pickByMatchId.size,
       gameCount: games.length,
+      confidenceCount: setup.mode === PickEmMode.CONFIDENCE ? setup.confidenceGames.length : null,
       tiebreakerMatchId: setup.tiebreakerGame?.id ?? null,
-      games: weekGames.map((match) => ({
+      // A setup has no entry yet, so no voided pick keeps a value.
+      games: withConfidenceOptions(setup.mode, setup.confidenceGames.length, [], weekGames.map((match) => ({
         ...gameRow(setup, OPENED_CONTEST, teams, match, resolved.sides.get(match.id), now),
         pick: pickByMatchId.get(match.id) ?? null,
-      })),
+      }))),
     };
   }
 

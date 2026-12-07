@@ -498,6 +498,7 @@ describe('toGamePicksResponse', () => {
     ],
     locked: false,
     inSlate: true,
+    confidenceOptions: [],
     revealed: false,
     pick: null,
     pickScore: null,

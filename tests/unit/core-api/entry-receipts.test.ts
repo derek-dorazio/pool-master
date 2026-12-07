@@ -87,6 +87,7 @@ function game(options: {
     ],
     locked: false,
     inSlate: options.inSlate ?? true,
+    confidenceOptions: [],
     revealed: true,
     pick: options.picked === undefined
       ? null
@@ -178,6 +179,7 @@ describe('EntryReceipts', () => {
       canEdit: false,
       pickedCount: 0,
       gameCount: 0,
+      confidenceCount: null,
       tiebreakerMatchId: null,
       tiebreakerValue: null,
       points: null,

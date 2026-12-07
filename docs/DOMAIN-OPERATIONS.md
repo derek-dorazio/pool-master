@@ -1217,7 +1217,12 @@ busted. Settlement freezes a bracket's standings and completes the contest.
 
 In a pick'em pool (#717) a correct pick earns 1 point straight up, or its confidence value in a
 confidence pool; a pick on a lost game or a tie earns nothing, and a pick on a game cancelled
-after it was made is not scored or counted, the other values kept as submitted. The rules are in
+after it was made is not scored or counted, the other values kept as submitted. A confidence
+week's values run 1 to its confidence count (`contestConfidenceGames`, #2674): its
+covered games (never a cancelled one), those postponed or moved away included. A voided pick
+keeps its value and scores 0, no other pick may take that value, and so a void never
+leaves an entry's values out of range; the API gives each game the values its pick may take
+(`confidenceOptions`), and the pick screen offers exactly those. The rules are in
 `scoring-families/head-to-head/game-picks.ts`, and `contests/pick-em-standings.ts` is the one
 read of a week's standings for the leaderboard and settlement. When a week's slot completes,
 settlement freezes each submitted entry's points and place for it as a

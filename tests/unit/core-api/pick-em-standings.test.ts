@@ -12,6 +12,7 @@ import { withHomeAway, homeAwayOf } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
   ContestEntryStatus,
+  PredictionVoidReason,
   ContestStatus,
   MatchSide,
   MatchStatus,
@@ -239,6 +240,33 @@ describe('loadPickEmWeekStandings — games the entry is not asked to pick (#201
       ['Bob', 1, 1, 'T1'],
       ['Cara', 0, 0, '3'],
     ]);
+  });
+});
+
+describe('loadPickEmWeekStandings — a confidence week with a voided game (#2674)', () => {
+  it('scores the voided game\'s pick 0 and moves no other value: the played game earns its own value, the one still to play stays possible', async () => {
+    const context = setup();
+    const { g1, g2, g3 } = context.week1Games;
+    const ranked = new Map([[g1.id, 1], [g2.id, 3], [g3.id, 2]]);
+    for (const [key, prediction] of context.games.predictions) {
+      if (prediction.contestEntryId !== 'entry-alice') continue;
+      context.games.predictions.set(key, {
+        ...prediction,
+        confidence: ranked.get(prediction.sportEventRoundMatchId) ?? null,
+        void: prediction.sportEventRoundMatchId === g2.id ? { at: T0, reason: PredictionVoidReason.GAME_POSTPONED } : null,
+      });
+    }
+    context.play(g1, MatchSide.HOME, 24, 17);
+    context.games.putMatches([{ ...expectDefined(context.games.matches.get(g2.id)), status: MatchStatus.POSTPONED }]);
+
+    const week = await loadPickEmWeekStandings(context.world.contestServiceDeps({
+      predictions: context.games.predictionRepo(),
+      matches: context.games.matchRepo(),
+    }), context.contest, context.week1Slot(), expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.CONFIDENCE, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1, tiebreaker: GAME_TOTAL_TIEBREAKER, rankedTopN: null });
+
+    const alice = expectDefined(week.entries.find((standing) => standing.entry.name === 'Alice'));
+    // Game 1 won earns its 1; the postponed game's 3 earns nothing; game 3's 2 is still to play.
+    expect([alice.score.points, alice.score.maxPossiblePoints]).toEqual([1, 3]);
   });
 });
 

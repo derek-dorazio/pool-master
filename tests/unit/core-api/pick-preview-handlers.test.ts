@@ -49,6 +49,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
     slate: null,
     pickedCount: withPick ? 1 : 0,
     gameCount: 1,
+    confidenceCount: null,
     tiebreakerMatchId: GAME,
     games: [{
       match: legacyMatch({ id: GAME, matchNumber: 1, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, isNeutralSite: false, homeSpread: null }),
@@ -59,6 +60,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
       ],
       locked: false,
       inSlate: true,
+      confidenceOptions: [],
       pick: withPick ? { sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null } : null,
     }],
   };

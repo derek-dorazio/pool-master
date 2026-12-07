@@ -375,7 +375,7 @@ describe('survivorPredictionEngine', () => {
     const issues = (predictions: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string }>, eliminatedInWeek: number | null = null) =>
       survivorPredictionEngine.findWeekIssues({
         configuration: { contestType: ContestType.SURVIVOR },
-        gameMatchIds: ['a', 'b'],
+        gameMatchIds: ['a', 'b'], confidenceCount: 0, heldConfidences: [],
         predictions: predictions.map((prediction) => ({ ...prediction, fedSeasonSeatId: null, confidence: null })),
         season: { ...season, eliminatedInWeek },
       }).map((issue) => issue.kind);
@@ -389,7 +389,7 @@ describe('survivorPredictionEngine', () => {
   });
 
   it('takes no confidence value and has no tiebreaker game', () => {
-    expect(survivorPredictionEngine.acceptsConfidence({ configuration: undefined, confidence: 1, gameCount: 2 })).toBe(false);
+    expect(survivorPredictionEngine.acceptsConfidence({ configuration: undefined, confidence: 1, confidenceCount: 2 })).toBe(false);
     expect(survivorPredictionEngine.tiebreakerGame({ games })).toBeNull();
   });
 });
