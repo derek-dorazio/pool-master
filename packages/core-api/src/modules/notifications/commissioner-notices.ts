@@ -605,7 +605,7 @@ export class CommissionerNotices implements DueNotifications {
       gamesByEvent.set(game.sportEventId, [...(gamesByEvent.get(game.sportEventId) ?? []), game]);
     }
     const closing = ruled.flatMap(({ contest, first, rules }) => {
-      const closesAt = contestClosesAtGiven(contest, rules, first, gamesByEvent.get(first.id) ?? []);
+      const closesAt = contestClosesAtGiven(contest, rules, first, gamesByEvent.get(first.id) ?? [], now);
       // A draft whose slot is not scheduled yet has no close to warn of.
       if (closesAt === null) return [];
       const closesIn = closesAt.getTime() - now.getTime();
