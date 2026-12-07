@@ -71,7 +71,7 @@ export function shareSummaryReads(
 }
 
 /** The contest's summary, or null when its configuration or events are gone. */
-export async function summarizeContest(deps: ContestSummaryDeps, contest: Contest): Promise<ContestSummary | null> {
+export async function summarizeContest(deps: ContestSummaryDeps, contest: Contest, now: Date): Promise<ContestSummary | null> {
   const [configuration, found] = await Promise.all([
     deps.configurations.findByContest(contest.id),
     deps.sportEvents.findByIds(contest.sportEventIds),
@@ -85,7 +85,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
   if (!first || !rules) return null;
 
   const [closesAt, sportLeague] = await Promise.all([
-    contestClosesAt(deps, contest, rules, first),
+    contestClosesAt(deps, contest, rules, first, now),
     deps.sportLeagues.findById(first.sportLeagueId),
   ]);
   const tierCount = picksByTier(rules.contestType)
@@ -117,8 +117,9 @@ export async function contestClosesAt(
   contest: Contest,
   rules: ContestRules,
   first: SportEvent,
+  now: Date,
 ): Promise<Date | null> {
-  return contestClosesAtGiven(contest, rules, first, closesOnAGame(contest, rules) ? await deps.matches.findBySportEvent(first.id) : []);
+  return contestClosesAtGiven(contest, rules, first, closesOnAGame(contest, rules) ? await deps.matches.findBySportEvent(first.id) : [], now);
 }
 
 /** Whether the contest's picks close at one of its first event's games, so its close needs the event's games. */
@@ -132,8 +133,9 @@ export function contestClosesAtGiven(
   rules: ContestRules,
   first: SportEvent,
   games: readonly SportEventRoundMatch[],
+  now: Date,
 ): Date | null {
-  return cutoffTiming(contestCutoff(rules, contest), first, games).startDate;
+  return cutoffTiming(contestCutoff(rules, contest), first, games, now).startDate;
 }
 
 /**

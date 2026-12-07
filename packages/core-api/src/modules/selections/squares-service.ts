@@ -42,6 +42,7 @@ import {
   squaresScoreLines,
   squaresScoringMoments,
   squaresWinners,
+  hasSportEventStarted,
   type Contest,
   type ContestEntrySquare,
   type ContestSquaresDraw,
@@ -56,7 +57,7 @@ import {
   sideParticipantId,
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../core/error-message';
-import { hasMatchStarted } from '../contests/entry-window';
+import { gameWindow } from '../contests/entry-window';
 import { seededShuffle } from './selection-engines/random-draw';
 import { SelectionError, selectionErrors } from './selection-errors';
 import { isCommissionerRole } from './selection-rules';
@@ -306,7 +307,9 @@ export class SquaresService {
     const context = await this.loadContext(contestId, AUTOMATIC_DRAW);
     if (context.draw) return 'alreadyDrawn';
     if (!isDrawOpen(context)) return 'closed';
-    const kickoffDue = hasMatchStarted(gameTiming(context.game), context.sportEvent, new Date(this.now().getTime() + SQUARES_AUTO_DRAW_LEAD_MS));
+    // The game's window (`gameWindow`): a postponed game waiting for its new date has no kickoff to draw before (#2701).
+    const now = this.now();
+    const kickoffDue = hasSportEventStarted(gameWindow(context.game, context.sportEvent, now), new Date(now.getTime() + SQUARES_AUTO_DRAW_LEAD_MS));
     if (!kickoffDue && !isBoardFull(context)) return 'notDue';
     return (await this.recordDraw(context, null)).outcome;
   }
@@ -455,9 +458,11 @@ export class SquaresService {
   }
 
   private areClaimsOpen(context: SquaresContext): boolean {
+    const now = this.now();
     return context.contest.status === ContestStatus.OPEN
       && context.draw === null
-      && !hasMatchStarted(gameTiming(context.game), context.sportEvent, this.now());
+      // A postponed game waiting for its new date keeps claims open (#2701).
+      && !hasSportEventStarted(gameWindow(context.game, context.sportEvent, now), now);
   }
 
   private assertClaimsOpen(context: SquaresContext): void {
@@ -483,11 +488,6 @@ export class SquaresService {
   private now(): Date {
     return this.deps.now?.() ?? new Date();
   }
-}
-
-/** A Game's own kickoff, status and period scores, as a match's are read for whether it has started. */
-function gameTiming(game: SportEventRoundMatchGame): Pick<SportEventRoundMatch, 'status' | 'scheduledDate' | 'games'> {
-  return { status: game.status, scheduledDate: game.scheduledDate, games: [game] };
 }
 
 /** Whether every box of the grid is claimed. */
