@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/shared/display-strings';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useParams } from 'react-router';
 import { SquadMembershipStatus, TeamIconKey } from '@poolmaster/shared/domain';
@@ -32,7 +32,6 @@ import {
   fetchInvitationPreview,
   getInvitationPreviewQueryKey,
 } from './invitation-preview';
-import { buildDefaultTeamName } from '@/features/teams/team-defaults';
 import { getTeamIconOption, TEAM_ICON_OPTIONS } from '@/features/teams/team-icon-catalog';
 import { TeamAvatar } from '@/features/teams/team-avatar';
 import { QueryKeys } from '@/lib/query-keys';
@@ -52,15 +51,10 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
   });
   const navigate = useNavigate();
   const { isAuthenticated, user } = useAuth();
-  // null until the viewer types: the field shows the default built from their name, which is
-  // only known once the signed-in user has loaded.
-  const [teamNameDraft, setTeamNameDraft] = useState<string | null>(null);
+  // Blank until the viewer types: a blank name keeps the one the API gave the team on joining,
+  // after the member and unique in the league (#2638).
+  const [teamName, setTeamName] = useState('');
   const [selectedIconKey, setSelectedIconKey] = useState<TeamIconKey>(TeamIconKey.CAPTAIN_SMILE_FIELD);
-  const defaultTeamNameSeed = useMemo(
-    () => buildDefaultTeamName(user?.firstName, user?.lastName),
-    [user?.firstName, user?.lastName],
-  );
-  const teamName = teamNameDraft ?? defaultTeamNameSeed;
   const invitationQuery = useQuery({
     queryKey: getInvitationPreviewQueryKey(inviteCode),
     queryFn: () => fetchInvitationPreview(inviteCode),
@@ -118,7 +112,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
       const nextTeamName = teamName.trim();
       let teamSetupFailed = false;
 
-      if (leagueId && user?.id && nextTeamName) {
+      if (leagueId && user?.id) {
         // The viewer's own squad edge names their new team (#1209), so no team list is read.
         const contextResponse = await getLeague({ path: { id: leagueId } });
         const squadMembership = contextResponse.data?.squadMembership;
@@ -139,12 +133,13 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
             'Joined the league but could not find the new team to save its chosen name and icon',
           );
         } else {
-          const needsTeamUpdate = myTeam.name !== nextTeamName || myTeam.iconKey !== selectedIconKey;
+          const renames = nextTeamName !== '' && myTeam.name !== nextTeamName;
+          const needsTeamUpdate = renames || myTeam.iconKey !== selectedIconKey;
 
           if (needsTeamUpdate) {
             const updateResponse = await updateLeagueSquad({
               path: { id: leagueId, squadId: myTeam.id },
-              body: { name: nextTeamName, iconKey: selectedIconKey },
+              body: { ...(renames ? { name: nextTeamName } : {}), iconKey: selectedIconKey },
             });
 
             // The join has already happened, so a failed rename must not read as a failed
@@ -295,7 +290,7 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
       primaryAction={invitationQuery.data ? (
         <Button
           data-testid="invite-accept"
-          disabled={acceptMutation.isPending || !teamName.trim()}
+          disabled={acceptMutation.isPending}
           onClick={() => acceptMutation.mutate()}
           type="button"
         >
@@ -328,11 +323,11 @@ function JoinLeagueByInvite({ inviteCode }: { inviteCode: string }) {
           title={displayString('page.leagues.joinLeagueYourTeam')}
         >
           <div className="space-y-4">
-            <FormField label={displayString('page.leagues.joinLeagueYourTeamName')}>
+            <FormField helperText={displayString('page.leagues.joinLeagueTeamNameBlank')} optional label={displayString('page.leagues.joinLeagueYourTeamName')}>
               <Input
                 data-testid="join-league-team-name"
                 maxLength={100}
-                onChange={(event) => setTeamNameDraft(event.target.value)}
+                onChange={(event) => setTeamName(event.target.value)}
                 value={teamName}
               />
             </FormField>
