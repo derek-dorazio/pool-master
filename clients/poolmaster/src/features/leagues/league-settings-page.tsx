@@ -49,6 +49,7 @@ import {
   buildLeagueWebAddress,
 } from './league-routing';
 import { useLeagueContext } from './use-league-context';
+import { LeagueSettingsSetupStep } from './league-settings-setup-step';
 import { useLeagueMembersQuery } from './use-league-members-query';
 import { EditLeagueDialog } from './edit-league-dialog';
 
@@ -61,7 +62,7 @@ import { EditLeagueDialog } from './edit-league-dialog';
 export function LeagueSettingsPage() {
   const displayPreferences = useDisplayPreferences();
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
-  const { league } = useLeagueContext(leagueCode);
+  const { league, viewer } = useLeagueContext(leagueCode);
   const leagueId = league?.id ?? '';
   const { members } = useLeagueMembersQuery(leagueId);
   const sportLeaguesQuery = useSportLeaguesQuery();
@@ -135,6 +136,7 @@ export function LeagueSettingsPage() {
         testId="league-settings-header"
         title={displayString('page.leagues.settingsLeagueSettings')}
       />
+      {viewer.isCommissioner ? <LeagueSettingsSetupStep leagueId={league.id} /> : null}
       {isInactive ? (
         <Notice data-testid="league-inactive-banner" title={displayString('page.leagues.settingsThisLeagueIs')} tone="warning">
           {displayString('page.leagues.settingsMembersCanStill')}

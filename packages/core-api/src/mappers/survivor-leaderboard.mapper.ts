@@ -53,7 +53,8 @@ export interface SurvivorLeaderboardEntryRow {
   squadId: string;
   squadName: string;
   alive: boolean;
-  eliminatedInWeek: number | null;
+  /** The week that put the entry out, by its covered slot (#2634); null while it is in. */
+  eliminatedInSlotId: string | null;
   weeksSurvived: number;
   /** The lives the entry has left (#1754): 0 once it is out. */
   livesLeft: number;

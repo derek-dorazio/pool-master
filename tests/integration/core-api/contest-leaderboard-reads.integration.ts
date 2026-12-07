@@ -16,6 +16,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   withBackgroundJobsFailing,
+  integrationSettlementWiring,
 } from '../helpers';
 import { writeGolfRounds } from '../golf-rounds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
@@ -418,7 +419,7 @@ describe('Roster settlement freezes the last live board (#1435)', () => {
 
     const prisma = getPrisma();
     await prisma.sportEvent.update({ where: { id: live.event.id }, data: { status: SportEventStatus.COMPLETED } });
-    const settlement = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents() });
+    const settlement = createContestSettlementService(getAppPrisma(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() });
     // The cancelled major's slot was called off, then the live one's completes (18.A).
     await finishSlotsAndSettle(settlement, cancelled.event.id, { settleAt: new Date(), toStatus: SeasonSlotStatus.CANCELLED });
     await finishSlotsAndSettle(settlement, live.event.id, { settleAt: new Date() });

@@ -88,7 +88,7 @@ export function CreateContestPage() {
       const parsed = parseContestRules(
         submitted,
         submitted.contestType,
-        { limits: template.rulesLimits, tieredRosterChoices: event.tieredRosterChoices },
+        { limits: template.rulesLimits, fixedEntryLimit: template.fixedEntryLimit, tieredRosterChoices: event.tieredRosterChoices },
         sportVocabulary(draft.sport).participant,
       );
       if (parsed.error !== null) {

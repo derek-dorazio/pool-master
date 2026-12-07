@@ -108,7 +108,7 @@ function EditContestForm({
   const firstEvent = managedContest.sportEvents.at(0);
   const tierCount = firstEvent?.effectiveTiers.length ?? 0;
   // The API's bounds on the rules (#2107): the contest's limits and its first event's tiers' choices.
-  const bounds: ContestRulesBounds = { limits: managedContest.rulesLimits, tieredRosterChoices: firstEvent?.tieredRosterChoices ?? [] };
+  const bounds: ContestRulesBounds = { limits: managedContest.rulesLimits, fixedEntryLimit: managedContest.fixedEntryLimit, tieredRosterChoices: firstEvent?.tieredRosterChoices ?? [] };
   const { participant } = sportVocabulary(event);
   const { contestType } = configuration;
   // The cap the API reads from the contest's first covered slot (#2050); null for any other contest.

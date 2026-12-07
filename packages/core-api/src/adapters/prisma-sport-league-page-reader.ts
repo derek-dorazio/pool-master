@@ -3,6 +3,7 @@
  * participants and structure, each in a fixed number of grouped reads however many runs, events,
  * participants and slots it has.
  */
+import { testSlotName } from '@poolmaster/shared/display-strings';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import { readSeatSeeds, seededBySeat } from './seat-seeds';
 import { FIELD_ROWS } from './field-rows';
@@ -304,7 +305,7 @@ export class PrismaSportLeaguePageReader implements SportLeaguePageReader {
       rating: row.rating,
       ratingAsOf: row.ratingAsOf === null ? null : {
         seasonSlotId: row.ratingAsOf.id,
-        name: row.ratingAsOf.definition.name ?? row.ratingAsOf.label,
+        name: row.ratingAsOf.label === null ? row.ratingAsOf.definition.name : testSlotName({ ...row.ratingAsOf.definition, label: row.ratingAsOf.label }),
         slotKind: row.ratingAsOf.definition.slotKind,
         weekNumber: row.ratingAsOf.definition.weekNumber,
       },

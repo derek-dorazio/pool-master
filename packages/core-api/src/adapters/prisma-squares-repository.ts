@@ -11,7 +11,7 @@ import type {
   ContestSquaresDrawWrite,
   ContestSquaresRepository,
 } from '@poolmaster/shared/db';
-import { ContestEntryStatus, ContestStatus, MatchStatus, ContestType, PeriodKind, SQUARES_GRID_SIZE, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, MatchStatus, ContestType, PeriodKind, SQUARES_GRID_SIZE, type ContestEntrySquare, type ContestSquaresDraw, type ContestSquaresWinner, ACTIVE_LEAGUE_CONTEST_STATUSES, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { lockContestRow } from './contest-row-lock';
 
@@ -104,12 +104,12 @@ export class PrismaSquaresRepository implements ContestSquaresRepository {
     // over or cancelled, and its first period is not scored. A closed board is not due, so the sweep
     // queues no job for it every minute.
     const drawOpenGame = {
-      status: { notIn: [MatchStatus.COMPLETED, MatchStatus.CANCELLED] },
+      status: { notIn: [...DECIDED_MATCH_STATUSES] },
       sideResults: { none: { periodScores: { some: { kind: PeriodKind.REGULAR, periodNumber: 1 } } } },
     } satisfies Prisma.SportEventRoundMatchGameWhereInput;
     const undrawn = {
       contestType: ContestType.SQUARES,
-      status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] },
+      status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
       squaresDraw: { is: null },
       squaresGame: { is: { game: drawOpenGame } },
     } satisfies Prisma.ContestWhereInput;

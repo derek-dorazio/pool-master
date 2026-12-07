@@ -2,6 +2,7 @@
  * Prisma adapter for ProviderSyncFindingRepository (#1999): the sync findings table, one row per
  * kind and subject (its NULLS NOT DISTINCT unique index is in the migration).
  */
+import { testSlotName } from '@poolmaster/shared/display-strings';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type {
   ProviderSyncFindingRepository,
@@ -186,8 +187,10 @@ function openWhere(filter: ProviderSyncFindingResolveFilter): Prisma.ProviderSyn
     providerValue: providerValueWhere(filter),
     syncKind: filter.syncKind,
     ...(filter.exceptParticipantIds !== undefined && { participantId: { notIn: [...filter.exceptParticipantIds] } }),
-    // One slot named (18.B), or every slot but those a check still finds (#2383).
-    seasonSlotId: filter.seasonSlotId ?? (filter.exceptSeasonSlotIds !== undefined ? { notIn: [...filter.exceptSeasonSlotIds] } : undefined),
+    // One slot named (18.B), any of several (#2670), or every slot but those a check still finds (#2383).
+    seasonSlotId: filter.seasonSlotId
+      ?? (filter.seasonSlotIds !== undefined ? { in: [...filter.seasonSlotIds] } : undefined)
+      ?? (filter.exceptSeasonSlotIds !== undefined ? { notIn: [...filter.exceptSeasonSlotIds] } : undefined),
     cupId: filter.cupId,
     ...(filter.lastSeenBefore !== undefined && { lastSeenAt: { lt: filter.lastSeenBefore } }),
     ...(filter.movedFrom !== undefined && {
@@ -334,7 +337,7 @@ function toFinding(row: FindingRow, names: ReadonlyMap<string, EventName>): Prov
     participant: row.participant,
     seasonSlot: row.seasonSlot === null ? null : {
       id: row.seasonSlot.id,
-      name: row.seasonSlot.definition.name ?? row.seasonSlot.label,
+      name: row.seasonSlot.label === null ? row.seasonSlot.definition.name : testSlotName({ ...row.seasonSlot.definition, label: row.seasonSlot.label }),
       slotKind: row.seasonSlot.definition.slotKind,
       weekNumber: row.seasonSlot.definition.weekNumber,
     },

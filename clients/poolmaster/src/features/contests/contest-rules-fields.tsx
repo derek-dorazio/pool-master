@@ -385,9 +385,9 @@ export function ContestRulesFields({
   return (
     <div className="space-y-4">
       {RULES_INPUTS[contestType]({ bounds, onChange, participant, salaryCap, tierCount, values })}
-      {contestType === ContestType.SQUARES ? (
-        // The box limit is per entry, so a squares contest takes one entry per member (#711).
-        <Text as="p" data-testid="contest-squares-one-entry" variant="meta">{displayString('page.contests.rulesSquaresOneEntry')}</Text>
+      {bounds.fixedEntryLimit !== null ? (
+        // The contest type fixes the entry limit (#2629): a squares entry holds its member's boxes (#711).
+        <Text as="p" data-testid="contest-fixed-entry-limit" variant="meta">{displayString('page.contests.rulesFixedEntries', { count: bounds.fixedEntryLimit })}</Text>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">
           <FormField label={displayString('page.contests.rulesEntriesPerMember')}>

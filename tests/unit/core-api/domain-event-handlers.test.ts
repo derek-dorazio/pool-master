@@ -27,12 +27,16 @@ import { slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
 import { NOBODY_TOLD } from '../../support/domain-events';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
 import { expectDefined } from '../../support/expect-defined';
+import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { buildPlayerTierSetsJobHandler } from '../../../packages/core-api/src/modules/events/player-tier-sets-job';
 import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { reg } from '../../support/provider-places';
 
 const START = new Date('2026-05-02T20:00:00.000Z');
 const SETTLE_AT = new Date('2026-05-04T23:00:00.000Z');
+/** When a test's rating run rated its league. */
+const RATED_AT = new Date('2026-05-05T01:00:00.000Z');
 
 function statusChanged(from: SportEventStatus, to: SportEventStatus, overrides: Partial<SportEventStatusChanged> = {}): SportEventStatusChanged {
   return {
@@ -135,7 +139,6 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'tell-league-contest-settled',
         'rebuild-moved-contest-leaderboards',
         'crown-contest-cups',
-        'close-league-championship-year',
       ],
       SPORT_EVENT_FIELD_SYNCED: ['sync-games-then-tier-field'],
       PARTICIPANT_PROVIDER_MAPPED: ['resolve-mapped-participant-findings'],
@@ -146,14 +149,12 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       SEASON_SLOTS_RESCHEDULED: ['reopen-rescheduled-slot-contests'],
       SEASON_SLOT_FOUND_UNPLAYED: ['refresh-unplayed-slot-competition'],
       SEASON_COMPETITION_STATUS_CHANGED: ['refresh-season-phase-status'],
-      SEASON_PHASE_STATUS_CHANGED: ['close-season-championship-years'],
       SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: ['catch-up-event-status'],
       GAME_PLAYER_STATS_CHANGED: ['score-changed-game-players'],
       GAME_PLAYER_SCORES_WRITTEN: ['rate-league-on-scores-written', 'rebuild-leaderboards-for-scored-games'],
       PLAYER_FIELD_ROWS_WRITTEN: ['rate-league-on-player-field-rows'],
       PLAYER_RATINGS_WRITTEN: ['score-unscored-rating-games', 'backfill-rating-box-scores', 'build-player-tier-sets-on-ratings'],
       CONTEST_RESULTS_CORRECTED: ['rebuild-corrected-contest-leaderboards', 'tell-commissioners-results-corrected', 'flag-crowned-cup-correction'],
-      CUP_CROWNED: ['close-crowned-cup-year'],
       SPORT_LEAGUE_SEASON_CREATED: ['sync-created-season'],
       ENTRY_REMINDER_HOURS_CHANGED: ['recheck-all-reminders'],
     });
@@ -382,15 +383,31 @@ describe('Status bubbling handlers (#2013)', () => {
       type: DomainEventType.GAME_PLAYER_STATS_CHANGED,
       sportLeagueId: 'league-nfl',
       events: [
-        { sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-b', 'game-a'] },
-        { sportEventId: 'event-2', sportEventRoundMatchGameIds: [] },
+        { sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-b', 'game-a'], finalBoxScoreGameIds: [] },
+        { sportEventId: 'event-2', sportEventRoundMatchGameIds: [], finalBoxScoreGameIds: [] },
       ],
     } as const;
 
     expect(await score.jobs(changed, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([
       expect.objectContaining({
         type: BackgroundJobType.SCORE_GAME_PLAYERS,
-        payload: { sportLeagueId: 'league-nfl', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-a', 'game-b'] },
+        payload: { sportLeagueId: 'league-nfl', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-a', 'game-b'], finalBoxScoreGameIds: [] },
+      }),
+    ]);
+  });
+
+  it('a Game read for the first time since its final is scored and named to be marked final, even when its box score did not change', async () => {
+    const [score] = DOMAIN_EVENT_HANDLERS.GAME_PLAYER_STATS_CHANGED;
+    const finalRead = {
+      type: DomainEventType.GAME_PLAYER_STATS_CHANGED,
+      sportLeagueId: 'league-nfl',
+      events: [{ sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-b'], finalBoxScoreGameIds: ['game-c', 'game-b'] }],
+    } as const;
+
+    expect(await score.jobs(finalRead, { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })).toEqual([
+      expect.objectContaining({
+        type: BackgroundJobType.SCORE_GAME_PLAYERS,
+        payload: { sportLeagueId: 'league-nfl', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['game-b', 'game-c'], finalBoxScoreGameIds: ['game-b', 'game-c'] },
       }),
     ]);
   });
@@ -478,20 +495,20 @@ describe('Player rating handlers (#2028)', () => {
   });
 
   it('a rating run that found Games unscored under the composite queues one scoring per event naming its Games; one that found none queues nothing', async () => {
-    const written = (unscoredGames: { sportEventId: string; sportEventRoundMatchGameIds: string[] }[]) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames, missingHistoryProviderCode: null, asOfSeasonSlotId: null } as const);
+    const written = (unscoredGames: { sportEventId: string; sportEventRoundMatchGameIds: string[] }[]) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames, missingHistoryProviderCode: null, asOfSeasonSlotId: null, ratedAt: RATED_AT } as const);
 
     expect(scoreUnscored.when?.(written([]))).toBe(false);
     expect(await scoreUnscored.jobs(written([{ sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g2', 'g1'] }, { sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'] }]), context()))
       .toEqual([
-        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g1', 'g2'] } }),
-        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'] } }),
+        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-1', sportEventRoundMatchGameIds: ['g1', 'g2'], finalBoxScoreGameIds: [] } }),
+        expect.objectContaining({ type: BackgroundJobType.SCORE_GAME_PLAYERS, payload: { sportLeagueId: 'league-1', sportEventId: 'event-2', sportEventRoundMatchGameIds: ['g3'], finalBoxScoreGameIds: [] } }),
       ]);
   });
 });
 
 describe('The rating box score backfill handler (#2029)', () => {
   const backfillMissing = expectDefined(DOMAIN_EVENT_HANDLERS.PLAYER_RATINGS_WRITTEN.find((handler) => handler.key === 'backfill-rating-box-scores'), 'handler');
-  const written = (missingHistoryProviderCode: ProviderCode | null) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode, asOfSeasonSlotId: null } as const);
+  const written = (missingHistoryProviderCode: ProviderCode | null) => ({ type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode, asOfSeasonSlotId: null, ratedAt: RATED_AT } as const);
 
   it('a rating run missing history in a provider-synced league queues one backfill of its league from that Provider, held to one waiting; one missing nothing queues none', async () => {
     const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart, providerIdOf: () => 'provider-row-1' });
@@ -520,19 +537,19 @@ describe('The player tier set handlers (#2030)', () => {
     expect(onRelease.when?.(moved(SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS))).toBe(false);
     expect(await onRelease.jobs(moved(SportEventStatus.DRAFT, SportEventStatus.SCHEDULED), context())).toEqual([expect.objectContaining({
       type: BackgroundJobType.BUILD_PLAYER_TIER_SETS,
-      payload: { sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: null },
+      payload: { sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: null, ratedAt: null },
       dedupeKey: 'BUILD_PLAYER_TIER_SETS:league-1:release',
     })]);
   });
 
-  it('a league\'s players rated again queue one build of its due player sets from the slot the ratings are as of, held to one waiting per slot', async () => {
-    const written = { type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode: null, asOfSeasonSlotId: 'slot-5' } as const;
+  it('a league\'s players rated again queue one build of its due player sets from the slot the ratings are as of, held to one waiting per slot and rating run', async () => {
+    const written = { type: DomainEventType.PLAYER_RATINGS_WRITTEN, sportLeagueId: 'league-1', unscoredGames: [], missingHistoryProviderCode: null, asOfSeasonSlotId: 'slot-5', ratedAt: RATED_AT } as const;
 
     expect(onRatings.when).toBeUndefined();
     expect(await onRatings.jobs(written, context())).toEqual([expect.objectContaining({
       type: BackgroundJobType.BUILD_PLAYER_TIER_SETS,
-      payload: { sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-5' },
-      dedupeKey: 'BUILD_PLAYER_TIER_SETS:league-1:slot-5',
+      payload: { sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-5', ratedAt: RATED_AT.toISOString() },
+      dedupeKey: `BUILD_PLAYER_TIER_SETS:league-1:slot-5:${RATED_AT.toISOString()}`,
     })]);
   });
 });
@@ -606,44 +623,9 @@ describe('Season competition and phase status handlers (#2158)', () => {
   });
 });
 
-describe('Championship year close handlers (#2021)', () => {
-  const closeLeagueYear = expectDefined(DOMAIN_EVENT_HANDLERS.CONTEST_STATUS_CHANGED.find((handler) => handler.key === 'close-league-championship-year'), 'handler');
-  const closeSeasonYears = expectDefined(DOMAIN_EVENT_HANDLERS.SEASON_PHASE_STATUS_CHANGED.find((handler) => handler.key === 'close-season-championship-years'), 'handler');
-  const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
-
-  it('a contest gone final queues one close of its league\'s championship year, held to one waiting per contest, and any other move queues none', async () => {
-    const settled = { type: DomainEventType.CONTEST_STATUS_CHANGED, contest: { id: 'contest-1' }, from: [ContestStatus.ACTIVE], to: ContestStatus.COMPLETED } as const;
-    const started = { type: DomainEventType.CONTEST_STATUS_CHANGED, contest: { id: 'contest-1' }, from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE } as const;
-
-    expect(closeLeagueYear.when?.(settled)).toBe(true);
-    expect(await closeLeagueYear.jobs(settled, context())).toEqual([expect.objectContaining({
-      type: BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR,
-      payload: { contestId: 'contest-1' },
-      dedupeKey: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:contest-1',
-    })]);
-    expect(closeLeagueYear.when?.(started)).toBe(false);
-  });
-
-  it('a Season phase completed queues one close of the championship years its Season reaches, held to one waiting per Season, and a phase starting or reopening queues none', async () => {
-    const moved = { type: DomainEventType.SEASON_PHASE_STATUS_CHANGED, sportLeagueId: 'league-1', seasonPhaseId: 'phase-1', sportLeagueSeasonId: 'season-1', from: SeasonCompetitionStatus.IN_PROGRESS, to: SeasonCompetitionStatus.COMPLETED } as const;
-    const event = (from: SeasonCompetitionStatus, to: SeasonCompetitionStatus) => ({ ...moved, from, to });
-    expect(closeSeasonYears.when?.(moved)).toBe(true);
-    expect(closeSeasonYears.when?.(event(SeasonCompetitionStatus.SCHEDULED, SeasonCompetitionStatus.IN_PROGRESS))).toBe(false);
-    expect(closeSeasonYears.when?.(event(SeasonCompetitionStatus.COMPLETED, SeasonCompetitionStatus.IN_PROGRESS))).toBe(false);
-
-    expect(await closeSeasonYears.jobs(moved, context())).toEqual([expect.objectContaining({
-      type: BackgroundJobType.CLOSE_SEASON_CHAMPIONSHIP_YEARS,
-      payload: { sportLeagueId: 'league-1', sportLeagueSeasonId: 'season-1' },
-      dedupeKey: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS:season-1',
-      sportLeagueId: 'league-1',
-    })]);
-  });
-});
-
 describe('Cup crowning handlers (#2036)', () => {
   const crownContestCups = expectDefined(DOMAIN_EVENT_HANDLERS.CONTEST_STATUS_CHANGED.find((handler) => handler.key === 'crown-contest-cups'), 'handler');
   const crownSlotCups = expectDefined(DOMAIN_EVENT_HANDLERS.SEASON_SLOT_STATUS_CHANGED.find((handler) => handler.key === 'crown-slot-cups'), 'handler');
-  const [closeCrownedCupYear] = DOMAIN_EVENT_HANDLERS.CUP_CROWNED;
   const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
   const slotMoved = (to: SeasonSlotStatus, isTestSlot = false) => ({ type: DomainEventType.SEASON_SLOT_STATUS_CHANGED, sportEventId: 'event-1', seasonSlotId: 'slot-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', isTestSlot, from: SeasonSlotStatus.IN_PROGRESS, to, changedAt: SETTLE_AT } as const);
 
@@ -670,15 +652,6 @@ describe('Cup crowning handlers (#2036)', () => {
     expect(crownSlotCups.when?.(slotMoved(SeasonSlotStatus.IN_PROGRESS))).toBe(false);
   });
 
-  it('a cup crowned queues one close of its league\'s championship year, held to one waiting per league year', async () => {
-    const crowned = { type: DomainEventType.CUP_CROWNED, cupId: 'cup-1', leagueId: 'league-1', championshipYear: 2026 } as const;
-
-    expect(await expectDefined(closeCrownedCupYear, 'handler').jobs(crowned, context())).toEqual([expect.objectContaining({
-      type: BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR,
-      payload: { leagueId: 'league-1', championshipYear: 2026 },
-      dedupeKey: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:league-1:2026',
-    })]);
-  });
 });
 
 describe('SPORT_EVENT_RESCHEDULED handlers', () => {
@@ -886,7 +859,7 @@ describe('CONTEST_STATUS_CHANGED handlers', () => {
     const rebuild = 'rebuild-moved-contest-leaderboards';
     expect(told(contestChanged([ContestStatus.OPEN], ContestStatus.ACTIVE))).toEqual(['tell-league-contest-started', rebuild]);
     expect(told(contestChanged([ContestStatus.ACTIVE], ContestStatus.OPEN, { startsAt: START }))).toEqual(['tell-league-contest-reopened', rebuild]);
-    expect(told(contestChanged([ContestStatus.ACTIVE], ContestStatus.COMPLETED))).toEqual(['tell-league-contest-settled', rebuild, 'crown-contest-cups', 'close-league-championship-year']);
+    expect(told(contestChanged([ContestStatus.ACTIVE], ContestStatus.COMPLETED))).toEqual(['tell-league-contest-settled', rebuild, 'crown-contest-cups']);
     expect(told(contestChanged([ContestStatus.DRAFT], ContestStatus.ACTIVE))).toEqual([rebuild]);
   });
 
@@ -1017,7 +990,6 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_STATUS_CHANGED` | `tell-league-contest-settled` | `CONTEST_SETTLED_EMAILS` |',
       '| `CONTEST_STATUS_CHANGED` | `rebuild-moved-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `CONTEST_STATUS_CHANGED` | `crown-contest-cups` | `CROWN_DUE_CUPS` |',
-      '| `CONTEST_STATUS_CHANGED` | `close-league-championship-year` | `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR` |',
       '| `SPORT_EVENT_FIELD_SYNCED` | `sync-games-then-tier-field` | `SYNC_EVENT_GAMES_AND_TIERS` |',
       '| `PARTICIPANT_PROVIDER_MAPPED` | `resolve-mapped-participant-findings` | `RESOLVE_MAPPED_PARTICIPANT_FINDINGS` |',
       '| `MATCH_STATUS_CHANGED` | `refresh-slot-status` | `REFRESH_SLOT_STATUS` |',
@@ -1031,7 +1003,6 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SEASON_SLOT_STATUS_CHANGED` | `rate-league-on-slot-completed` | `RATE_LEAGUE_PLAYERS` |',
       '| `SEASON_SLOT_STATUS_CHANGED` | `crown-slot-cups` | `CROWN_DUE_CUPS` |',
       '| `SEASON_COMPETITION_STATUS_CHANGED` | `refresh-season-phase-status` | `REFRESH_SEASON_PHASE_STATUS` |',
-      '| `SEASON_PHASE_STATUS_CHANGED` | `close-season-championship-years` | `CLOSE_SEASON_CHAMPIONSHIP_YEARS` |',
       '| `SEASON_SLOTS_RESCHEDULED` | `reopen-rescheduled-slot-contests` | `REOPEN_EVENT_CONTESTS` |',
       '| `SEASON_SLOT_FOUND_UNPLAYED` | `refresh-unplayed-slot-competition` | `REFRESH_SEASON_COMPETITION_STATUS` |',
       '| `SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON` | `catch-up-event-status` | `REFRESH_SLOT_STATUS`, `REFRESH_EVENT_STATUS` |',
@@ -1045,7 +1016,6 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_RESULTS_CORRECTED` | `rebuild-corrected-contest-leaderboards` | `REBUILD_LEADERBOARDS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `flag-crowned-cup-correction` | `FLAG_CROWNED_CUP_CORRECTION` |',
-      '| `CUP_CROWNED` | `close-crowned-cup-year` | `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR` |',
       '| `SPORT_LEAGUE_SEASON_CREATED` | `sync-created-season` | `SYNC_LEAGUE_EVENTS` |',
       '| `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_ALL_REMINDERS` |',
       DOMAIN_EVENT_TABLE_END,
@@ -1053,7 +1023,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
   });
 
   it('says so on purpose for an event type nothing follows', () => {
-    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SEASON_PHASE_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], CUP_CROWNED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [] };
+    const nothingFollows: DomainEventHandlerMap = { SPORT_EVENT_STATUS_CHANGED: [], SPORT_EVENT_RESCHEDULED: [], SPORT_EVENT_RESULTS_CHANGED: [], SPORT_EVENT_GAMES_CHANGED: [], GAME_DECIDED: [], MATCH_GAME_DECIDED: [], CONTEST_ENTRY_SLOT_STATUS_CHANGED: [], CONTEST_STATUS_CHANGED: [], SPORT_EVENT_FIELD_SYNCED: [], PARTICIPANT_PROVIDER_MAPPED: [], MATCH_STATUS_CHANGED: [], GAMES_POSTPONED_OR_MOVED: [], SLOT_TIEBREAKER_GAMES_CHANGED: [], SEASON_SLOT_STATUS_CHANGED: [], SEASON_SLOTS_RESCHEDULED: [], SEASON_SLOT_FOUND_UNPLAYED: [], SEASON_COMPETITION_STATUS_CHANGED: [], SPORT_EVENT_AUTO_LIFECYCLE_SWITCHED_ON: [], GAME_PLAYER_STATS_CHANGED: [], GAME_PLAYER_SCORES_WRITTEN: [], PLAYER_FIELD_ROWS_WRITTEN: [], PLAYER_RATINGS_WRITTEN: [], CONTEST_RESULTS_CORRECTED: [], SPORT_LEAGUE_SEASON_CREATED: [], ENTRY_REMINDER_HOURS_CHANGED: [] };
 
     expect(renderDomainEventTable(nothingFollows)).toContain('| `SPORT_EVENT_RESCHEDULED` | none | none |');
   });
@@ -1068,13 +1038,55 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
 
 describe('settleContestJobHandler', () => {
   it.each([
-    ['a contest it completed', { slotsSettled: 1, standingsUpserted: 2, completed: true }, 2],
-    ['a contest still waiting for a slot', { slotsSettled: 1, standingsUpserted: 0, completed: false }, 1],
+    ['a contest it completed', { slotsSettled: 1, standingsUpserted: 2, completed: true, recheckAt: null }, 2],
+    ['a contest still waiting for a slot', { slotsSettled: 1, standingsUpserted: 0, completed: false, recheckAt: null }, 1],
   ])('settles %s at the job\'s settle time and reports each slot it froze, and the contest when it completed', async (_case, settled, changedCount) => {
     const settleContest = jest.fn().mockResolvedValue({ contestId: 'contest-1', ...settled });
 
     await expect(settleContestJobHandler({ settleContest })({ contestId: 'contest-1', settleAt: '2026-05-31T22:00:00.000Z' })).resolves.toEqual({ changedCount });
     expect(settleContest).toHaveBeenCalledWith('contest-1', { settleAt: new Date('2026-05-31T22:00:00.000Z') });
+  });
+  it('runs again when a contest picking players waits on its Games\' final box scores, settling nothing until then', async () => {
+    const recheckAt = new Date('2026-05-31T22:02:00.000Z');
+    const settleContest = jest.fn().mockResolvedValue({ contestId: 'contest-1', slotsSettled: 0, standingsUpserted: 0, completed: false, recheckAt });
+
+    const answer = await settleContestJobHandler({ settleContest })({ contestId: 'contest-1', settleAt: '2026-05-31T22:00:00.000Z' });
+
+    expect(answer).toBeInstanceOf(RunAgainLater);
+    expect(answer).toMatchObject({ at: recheckAt });
+  });
+});
+
+describe('buildPlayerTierSetsJobHandler', () => {
+  const RATED = '2027-01-10T12:00:00.000Z';
+  const payload = { sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: 'slot-1', ratedAt: RATED };
+
+  it('builds as of the payload\'s ratings and reports each set it wrote', async () => {
+    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: ['es-1'], recheckAt: null, ratedBeforeFinalBoxScores: false });
+
+    await expect(buildPlayerTierSetsJobHandler({ buildDue })(payload)).resolves.toEqual({ changedCount: 1, result: { sportEventSlotIds: ['es-1'] } });
+    expect(buildDue).toHaveBeenCalledWith('league-1', 'slot-1', new Date(RATED));
+  });
+  it('passes no rating time for a release build', async () => {
+    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], recheckAt: null, ratedBeforeFinalBoxScores: false });
+
+    await buildPlayerTierSetsJobHandler({ buildDue })({ sportLeagueId: 'league-1', ratedAsOfSeasonSlotId: null, ratedAt: null });
+
+    expect(buildDue).toHaveBeenCalledWith('league-1', null, null);
+  });
+  it('runs again when the rated slot\'s Games wait on their final box scores', async () => {
+    const recheckAt = new Date('2027-01-10T12:02:00.000Z');
+    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], recheckAt, ratedBeforeFinalBoxScores: false });
+
+    const answer = await buildPlayerTierSetsJobHandler({ buildDue })(payload);
+
+    expect(answer).toBeInstanceOf(RunAgainLater);
+    expect(answer).toMatchObject({ at: recheckAt });
+  });
+  it('discards a build whose ratings were written before the slot\'s last final box score read', async () => {
+    const buildDue = jest.fn().mockResolvedValue({ sportEventSlotIds: [], recheckAt: null, ratedBeforeFinalBoxScores: true });
+
+    await expect(buildPlayerTierSetsJobHandler({ buildDue })(payload)).resolves.toBe(DISCARD_BACKGROUND_JOB);
   });
 });
 

@@ -3,11 +3,12 @@ import { PickEmMode, ContestType, Sport, sportVocabulary } from '@poolmaster/sha
 import { describe, expect, it, vi } from 'vitest';
 import { ContestRulesFields } from './contest-rules-fields';
 import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
-import { DEFAULT_CONTEST_RULES, type ContestRulesBounds } from './contest-rules-form';
+import { type ContestRulesBounds } from './contest-rules-form';
+import { SETUP_RULES_VALUES } from './test/contest-rules-values';
 
 /** The API's bounds for an event with no tiers yet, and for six tiers of five. */
-const NO_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, tieredRosterChoices: [] };
-const SIX_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, tieredRosterChoices: tieredChoices([5, 5, 5, 5, 5, 5]) };
+const NO_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: [] };
+const SIX_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: tieredChoices([5, 5, 5, 5, 5, 5]) };
 
 const TEAM = sportVocabulary(Sport.FOOTBALL).participant;
 
@@ -22,7 +23,7 @@ describe('contest rules fields for a pick\'em contest', () => {
         salaryCap={null}
         contestType={ContestType.PICK_EM}
         tierCount={0}
-        values={DEFAULT_CONTEST_RULES}
+        values={SETUP_RULES_VALUES}
       />,
     );
 
@@ -44,7 +45,7 @@ describe('contest rules fields for a pick\'em contest', () => {
         salaryCap={null}
         contestType={ContestType.PICK_EM}
         tierCount={0}
-        values={DEFAULT_CONTEST_RULES}
+        values={SETUP_RULES_VALUES}
       />,
     );
 
@@ -53,7 +54,7 @@ describe('contest rules fields for a pick\'em contest', () => {
 
   it('offers no ranked-games box on a league whose feed sends no weekly poll', () => {
     render(
-      <ContestRulesFields bounds={NO_TIERS} onChange={vi.fn()} participant={TEAM} salaryCap={null} contestType={ContestType.PICK_EM} tierCount={0} values={DEFAULT_CONTEST_RULES} />,
+      <ContestRulesFields bounds={NO_TIERS} onChange={vi.fn()} participant={TEAM} salaryCap={null} contestType={ContestType.PICK_EM} tierCount={0} values={SETUP_RULES_VALUES} />,
     );
 
     expect(screen.queryByTestId('contest-pick-em-ranked')).not.toBeInTheDocument();
@@ -61,9 +62,9 @@ describe('contest rules fields for a pick\'em contest', () => {
 
   it('offers ranked games only on a league with a poll, starting the top N at the poll\'s size when ticked', () => {
     const onChange = vi.fn();
-    const ranked: ContestRulesBounds = { limits: { ...RULES_LIMITS, rankedTopNMax: 25 }, tieredRosterChoices: [] };
+    const ranked: ContestRulesBounds = { limits: { ...RULES_LIMITS, rankedTopNMax: 25 }, fixedEntryLimit: null, tieredRosterChoices: [] };
     render(
-      <ContestRulesFields bounds={ranked} onChange={onChange} participant={TEAM} salaryCap={null} contestType={ContestType.PICK_EM} tierCount={0} values={DEFAULT_CONTEST_RULES} />,
+      <ContestRulesFields bounds={ranked} onChange={onChange} participant={TEAM} salaryCap={null} contestType={ContestType.PICK_EM} tierCount={0} values={SETUP_RULES_VALUES} />,
     );
 
     expect(screen.queryByTestId('contest-pick-em-ranked-top-n')).not.toBeInTheDocument();
@@ -73,9 +74,9 @@ describe('contest rules fields for a pick\'em contest', () => {
   });
 
   it('shows the top N input with the saved value when ranked games are on', () => {
-    const ranked: ContestRulesBounds = { limits: { ...RULES_LIMITS, rankedTopNMax: 25 }, tieredRosterChoices: [] };
+    const ranked: ContestRulesBounds = { limits: { ...RULES_LIMITS, rankedTopNMax: 25 }, fixedEntryLimit: null, tieredRosterChoices: [] };
     render(
-      <ContestRulesFields bounds={ranked} onChange={vi.fn()} participant={TEAM} salaryCap={null} contestType={ContestType.PICK_EM} tierCount={0} values={{ ...DEFAULT_CONTEST_RULES, pickEmRanked: true, pickEmRankedTopN: '10' }} />,
+      <ContestRulesFields bounds={ranked} onChange={vi.fn()} participant={TEAM} salaryCap={null} contestType={ContestType.PICK_EM} tierCount={0} values={{ ...SETUP_RULES_VALUES, pickEmRanked: true, pickEmRankedTopN: '10' }} />,
     );
 
     expect(screen.getByTestId('contest-pick-em-ranked-top-n')).toHaveValue(10);
@@ -94,7 +95,7 @@ describe('contest rules fields for a survivor contest', () => {
         salaryCap={null}
         contestType={ContestType.SURVIVOR}
         tierCount={0}
-        values={DEFAULT_CONTEST_RULES}
+        values={SETUP_RULES_VALUES}
       />,
     );
 
@@ -108,14 +109,14 @@ describe('contest rules fields for a survivor contest', () => {
   it('offers Lives of 1 or 2, starting at 1, reports the choice, and names the second life in the rules only with 2', () => {
     const onChange = vi.fn();
     const props = { bounds: NO_TIERS, onChange, participant: TEAM, salaryCap: null, contestType: ContestType.SURVIVOR, tierCount: 0 } as const;
-    const { rerender } = render(<ContestRulesFields {...props} values={DEFAULT_CONTEST_RULES} />);
+    const { rerender } = render(<ContestRulesFields {...props} values={SETUP_RULES_VALUES} />);
 
     expect(screen.getByTestId('contest-survivor-lives-1')).toBeChecked();
     expect(screen.getByTestId('contest-survivor-rules')).not.toHaveTextContent('lose once');
     fireEvent.click(screen.getByTestId('contest-survivor-lives-2'));
     expect(onChange).toHaveBeenCalledWith({ survivorLives: 2 });
 
-    rerender(<ContestRulesFields {...props} values={{ ...DEFAULT_CONTEST_RULES, survivorLives: 2 }} />);
+    rerender(<ContestRulesFields {...props} values={{ ...SETUP_RULES_VALUES, survivorLives: 2 }} />);
     expect(screen.getByTestId('contest-survivor-rules')).toHaveTextContent('You can lose once and stay in; a second loss puts you out.');
   });
 });
@@ -130,7 +131,7 @@ describe('contest rules fields for a tiered contest', () => {
         salaryCap={null}
         contestType={ContestType.TIERED}
         tierCount={6}
-        values={DEFAULT_CONTEST_RULES}
+        values={SETUP_RULES_VALUES}
       />,
     );
 
@@ -149,7 +150,7 @@ describe('contest rules fields for a budget contest', () => {
         salaryCap={null}
         contestType={ContestType.BUDGET_PICK}
         tierCount={0}
-        values={{ ...DEFAULT_CONTEST_RULES, countedScores: '', rosterSize: '' }}
+        values={{ ...SETUP_RULES_VALUES, countedScores: '', rosterSize: '' }}
       />,
     );
 
@@ -167,7 +168,7 @@ describe('contest rules fields for a budget contest', () => {
         salaryCap={50000}
         contestType={ContestType.BUDGET_PICK}
         tierCount={0}
-        values={{ ...DEFAULT_CONTEST_RULES, countedScores: '3', rosterSize: '4' }}
+        values={{ ...SETUP_RULES_VALUES, countedScores: '3', rosterSize: '4' }}
       />,
     );
 

@@ -1,5 +1,5 @@
 {
-  "$comment": "The one sanctioned way to raise a rule-scanner baseline, for a PR that makes a scanner stricter: one entry per raised baseline entry, { file, key, now, reason }. rules:check:baseline-ratchet lets that exact count through, and the reviewer sees it in the diff. Delete the entry once the baseline is back at or below its base. See rules/react-ui-rules.md \u00a75 Shared-Component and Helper Adoption Gate.",
+  "$comment": "The one sanctioned way to raise a rule-scanner baseline, for a PR that makes a scanner stricter: one entry per raised baseline entry, { file, key, now, reason }. rules:check:baseline-ratchet lets that exact count through, and the reviewer sees it in the diff. Delete the entry once the baseline is back at or below its base. See rules/react-ui-rules.md §5 Shared-Component and Helper Adoption Gate.",
   "raises": [
     {
       "file": "scripts/retired-names.json",
@@ -2819,6 +2819,66 @@
       "key": "repositories:packages/core-api/src/adapters/prisma-sport-league-overview-reader.ts:branches",
       "now": 23,
       "reason": "#2095 dropped the run summary's empty-string branch, which held this file at the floor; the branches left uncovered guard rows the database's check constraints forbid, which the unit tests cover (merged floor met)."
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CLOSE_SEASON_CHAMPIONSHIP_YEARS",
+      "now": 0,
+      "reason": "retired by #2666"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "closeSeasonYears",
+      "now": 0,
+      "reason": "retired by #2666"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "closeContestYear",
+      "now": 0,
+      "reason": "retired by #2666"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findLeagueYearsOfSeason",
+      "now": 0,
+      "reason": "retired by #2666"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "unfinishedSeasonPhaseCount",
+      "now": 0,
+      "reason": "retired by #2666"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SEASON_PHASE_STATUS_CHANGED",
+      "now": 0,
+      "reason": "retired by #2666"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "closeCrownedCupYearHandler",
+      "now": 0,
+      "reason": "retired by #2666"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "closeSeasonChampionshipYearsHandler",
+      "now": 0,
+      "reason": "retired by #2666"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "closeLeagueChampionshipYearHandler",
+      "now": 0,
+      "reason": "retired by #2666"
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/leagues.dto.ts",
+      "now": 27,
+      "reason": "#2705: LeagueSetupGuideResponseSchema is exported for the setup guide's contract, functional and query-scaling tests, as the file's other response schemas are"
     }
   ]
 }

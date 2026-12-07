@@ -6,11 +6,11 @@
 
 import { Prisma, type PrismaClient } from '@prisma/client';
 import type { CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, ScoringGame, ScoringProfileWeight } from '@poolmaster/shared/db';
-import { ContestStatus, SeasonSlotStatus, type BackgroundJobRequest, type SportStat } from '@poolmaster/shared/domain';
+import { SeasonSlotStatus, type BackgroundJobRequest, type SportStat, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 
 /** A contest still running names its composite: it has not gone final. */
-const SCORING_CONTEST_STATUSES = [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE];
+const SCORING_CONTEST_STATUSES = UNFINISHED_CONTEST_STATUSES;
 
 export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepository {
   constructor(private readonly prisma: PrismaClient) {}
@@ -83,7 +83,7 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
     const covering = seasonSlotIds.length === 0 ? [] : await this.prisma.contestSeasonSlot.findMany({
       where: {
         sportLeagueSeasonCompetitionSlotId: { in: seasonSlotIds },
-        contest: { status: { in: SCORING_CONTEST_STATUSES }, platformScoringProfileId: { not: null } },
+        contest: { status: { in: [...SCORING_CONTEST_STATUSES] }, platformScoringProfileId: { not: null } },
       },
       select: { sportLeagueSeasonCompetitionSlotId: true, contest: { select: { platformScoringProfileId: true } } },
     });
@@ -130,15 +130,25 @@ export class PrismaGamePlayerScoreRepository implements GamePlayerScoreRepositor
     games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[];
     rows: readonly GamePlayerScoreRow[];
     jobs?: readonly BackgroundJobRequest[];
+    finalBoxScoreGameIds?: readonly string[];
+    scoredAt?: Date;
   }): Promise<boolean> {
     const games = input.games.filter((game) => game.platformScoringProfileIds.length > 0);
-    if (games.length === 0) return true;
+    const finalGameIds = input.finalBoxScoreGameIds ?? [];
+    if (games.length === 0 && finalGameIds.length === 0) return true;
     try {
       await this.prisma.$transaction([
-        this.prisma.sportEventRoundMatchGamePlayerScore.deleteMany({
-          where: { OR: games.map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, platformScoringProfileId: { in: [...game.platformScoringProfileIds] } })) },
-        }),
-        this.prisma.sportEventRoundMatchGamePlayerScore.createMany({ data: input.rows.map((row) => ({ sportLeagueId: input.sportLeagueId, ...row })) }),
+        ...(games.length === 0 ? [] : [
+          this.prisma.sportEventRoundMatchGamePlayerScore.deleteMany({
+            where: { OR: games.map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, platformScoringProfileId: { in: [...game.platformScoringProfileIds] } })) },
+          }),
+          this.prisma.sportEventRoundMatchGamePlayerScore.createMany({ data: input.rows.map((row) => ({ sportLeagueId: input.sportLeagueId, ...row })) }),
+        ]),
+        // Written once (#2670): a Game already marked keeps its first final read's time.
+        ...(finalGameIds.length === 0 ? [] : [this.prisma.sportEventRoundMatchGame.updateMany({
+          where: { id: { in: [...finalGameIds] }, finalBoxScoreAt: null },
+          data: { finalBoxScoreAt: input.scoredAt ?? new Date() },
+        })]),
         ...(input.jobs === undefined || input.jobs.length === 0 ? [] : [backgroundJobsInsert(this.prisma, input.jobs)]),
       ]);
       return true;

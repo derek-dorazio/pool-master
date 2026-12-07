@@ -162,7 +162,7 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
     expect(screen.getByTestId(`join-league-team-icon-${TeamIconKey.CAPTAIN_SMILE_FIELD}`)).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('starts another invite with the default team name and icon, not the choices made on the one before', async () => {
+  it('starts another invite with a blank team name and the default icon, not the choices made on the one before', async () => {
     getCurrentUserMock.mockResolvedValue(apiSuccess({
       user: buildCurrentUser({ firstName: 'Derek', lastName: 'Dorazio' }),
     }));
@@ -173,14 +173,12 @@ describe('pool-master-rop.23: JoinLeaguePage generated DTO fixtures', () => {
     renderJoinLeaguePage();
 
     const nameInput = await screen.findByTestId('join-league-team-name');
-    const defaultName = (nameInput as HTMLInputElement).value;
     fireEvent.change(nameInput, { target: { value: 'Typed For The First League' } });
     fireEvent.click(screen.getByTestId(`join-league-team-icon-${TeamIconKey.TURBO_TURTLE_MIDNIGHT}`));
 
     fireEvent.click(screen.getByTestId('follow-other-invite'));
 
-    await waitFor(() => expect(screen.getByTestId('join-league-team-name')).toHaveValue(defaultName));
-    expect(defaultName).not.toBe('');
+    await waitFor(() => expect(screen.getByTestId('join-league-team-name')).toHaveValue(''));
     expect(screen.getByTestId(`join-league-team-icon-${TeamIconKey.CAPTAIN_SMILE_FIELD}`)).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByTestId(`join-league-team-icon-${TeamIconKey.TURBO_TURTLE_MIDNIGHT}`)).toHaveAttribute('aria-pressed', 'false');
   });
@@ -388,18 +386,7 @@ describe('Joining a league from an invite link', () => {
     expect(screen.getByTestId('invitation-context-card')).toHaveClass('rounded-lg');
   });
 
-  it('will not join with a blank name in this league', async () => {
-    signIn();
-    getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
-
-    renderJoinLeaguePage();
-
-    const joinButton = await screen.findByRole('button', { name: 'Join league' });
-    fireEvent.change(screen.getByRole('textbox', { name: 'Your team name' }), { target: { value: '   ' } });
-    expect(joinButton).toBeDisabled();
-  });
-
-  it('joins without renaming the new team when the viewer keeps its default name and icon', async () => {
+  it('joins with a blank name, keeping the name the API gave the new team rather than one the page made up', async () => {
     signIn();
     getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
     acceptInvitationMock.mockResolvedValue(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
@@ -407,7 +394,22 @@ describe('Joining a league from an invite link', () => {
 
     renderJoinLeaguePage();
 
-    await waitFor(() => expect(screen.getByRole('textbox', { name: 'Your team name' })).toHaveValue("Derek Dorazio"));
+    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: '   ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
+
+    expect(await screen.findByTestId('league-destination')).toBeInTheDocument();
+    expect(updateLeagueSquadMock).not.toHaveBeenCalled();
+  });
+
+  it('joins without renaming the new team when the viewer leaves its name blank and keeps the default icon', async () => {
+    signIn();
+    getInvitationPreviewMock.mockResolvedValue(apiSuccess(getInvitationPreviewData(buildInvitationPreview())));
+    acceptInvitationMock.mockResolvedValue(apiSuccess(acceptInvitationData(buildAcceptedLeagueMembership())));
+    viewerJoinedWith([viewersNewTeam()]);
+
+    renderJoinLeaguePage();
+
+    await waitFor(() => expect(screen.getByRole('textbox', { name: /^Your team name/ })).toHaveValue(''));
     fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
 
     expect(await screen.findByTestId('league-destination')).toBeInTheDocument();
@@ -427,7 +429,7 @@ describe('Joining a league from an invite link', () => {
 
     renderJoinLeaguePage();
 
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Your team name' }), { target: { value: 'Taken Name' } });
+    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: 'Taken Name' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
 
     expect(await screen.findByTestId('league-destination')).toBeInTheDocument();
@@ -445,7 +447,7 @@ describe('Joining a league from an invite link', () => {
 
     renderJoinLeaguePage();
 
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Your team name' }), { target: { value: 'Taken Name' } });
+    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: 'Taken Name' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
 
     expect(await screen.findByTestId('league-destination')).toHaveAttribute('data-team-setup-failed', 'true');
@@ -459,7 +461,7 @@ describe('Joining a league from an invite link', () => {
 
     renderJoinLeaguePage();
 
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Your team name' }), { target: { value: 'Fresh Name' } });
+    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: 'Fresh Name' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
 
     expect(await screen.findByTestId('league-destination')).toHaveAttribute('data-team-setup-failed', 'true');
@@ -474,7 +476,7 @@ describe('Joining a league from an invite link', () => {
 
     renderJoinLeaguePage();
 
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Your team name' }), { target: { value: 'Fresh Name' } });
+    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: 'Fresh Name' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
 
     expect(await screen.findByTestId('league-destination')).toHaveAttribute('data-team-setup-failed', 'true');
@@ -490,7 +492,7 @@ describe('Joining a league from an invite link', () => {
 
     renderJoinLeaguePage();
 
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Your team name' }), { target: { value: 'Fresh Name' } });
+    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: 'Fresh Name' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
 
     expect(await screen.findByTestId('league-destination')).toHaveAttribute('data-team-setup-failed', 'true');
@@ -508,7 +510,7 @@ describe('Joining a league from an invite link', () => {
 
     renderJoinLeaguePage();
 
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Your team name' }), { target: { value: 'Fresh Name' } });
+    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: 'Fresh Name' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
 
     expect(await screen.findByTestId('league-destination')).toHaveAttribute('data-team-setup-failed', 'false');
@@ -527,7 +529,7 @@ describe('Joining a league from an invite link', () => {
 
     renderJoinLeaguePage();
 
-    fireEvent.change(await screen.findByRole('textbox', { name: 'Your team name' }), { target: { value: 'Fresh Name' } });
+    fireEvent.change(await screen.findByRole('textbox', { name: /^Your team name/ }), { target: { value: 'Fresh Name' } });
     fireEvent.click(screen.getByRole('button', { name: 'Join league' }));
 
     expect(await screen.findByTestId('league-destination')).toHaveAttribute('data-team-setup-failed', 'false');

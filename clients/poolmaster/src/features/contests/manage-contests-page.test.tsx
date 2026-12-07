@@ -138,21 +138,33 @@ describe('ManageContestsPage', () => {
     const notOpen = within(await screen.findByTestId('manage-contests-row-contest-1'));
     expect(notOpen.getByText('Tiered')).toBeInTheDocument();
     expect(notOpen.getByText('Set up')).toBeInTheDocument();
-    expect(await notOpen.findByText('The Masters')).toBeInTheDocument();
-    expect(notOpen.getByText(/^Starts/)).toBeInTheDocument();
+    expect(await notOpen.findAllByText('The Masters')).toHaveLength(2);
+    expect(notOpen.getAllByText(/^Starts/)).toHaveLength(2);
     expect(notOpen.getByText('Not open')).toBeInTheDocument();
     expect(notOpen.getByRole('link', { name: /Masters One-and-Done/ })).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/contest-1');
     expect(notOpen.queryByRole('link', { name: 'Finish setup' })).not.toBeInTheDocument();
 
     const open = within(screen.getByTestId('manage-contests-row-contest-2'));
     expect(open.getByText('Open')).toBeInTheDocument();
-    expect(await open.findByText(/^Entries close/)).toBeInTheDocument();
+    expect(await open.findAllByText(/^Entries close/)).toHaveLength(2);
     // The league context counts the active teams, so no team list is read.
     expect(await open.findByText('of 2 members')).toBeInTheDocument();
     expect(listLeagueSquadsMock).not.toHaveBeenCalled();
     expect(open.getByRole('link', { name: /Heritage Tiers/ })).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/contest-2');
     expect(open.queryByRole('link', { name: 'Manage' })).not.toBeInTheDocument();
     expect(screen.queryByText(/TIERED|STROKE_PLAY/)).not.toBeInTheDocument();
+  });
+
+  it('puts each contest\'s event under its name on a phone and leaves the Event column for wider screens, so the event is never cut mid-word', async () => {
+    primeCommonMocks();
+    listContestsMock.mockResolvedValue(apiSuccess({ contests: [buildContest({ id: 'contest-1', name: 'Masters One-and-Done', status: 'DRAFT', ...onEvent(masters) })] }));
+
+    renderManageContestsPage();
+
+    const underName = await screen.findByTestId('manage-contests-row-contest-1-event-phone');
+    expect(underName).toHaveClass('sm:hidden');
+    expect(within(underName).getByText('The Masters')).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { name: 'Event' })).toHaveClass('max-sm:hidden');
   });
 
   it('lists contests not yet open first, then by their event\'s start, soonest first', async () => {
@@ -186,9 +198,9 @@ describe('ManageContestsPage', () => {
 
     renderManageContestsPage();
 
-    expect(await within(await screen.findByTestId('manage-contests-row-draft-heritage')).findByText('RBC Heritage')).toBeInTheDocument();
+    expect(await within(await screen.findByTestId('manage-contests-row-draft-heritage')).findAllByText('RBC Heritage')).toHaveLength(2);
     await userEvent.click(screen.getByTestId('manage-contests-filter-history'));
-    expect(await within(await screen.findByTestId('manage-contests-row-final-players')).findByText('The Players')).toBeInTheDocument();
+    expect(await within(await screen.findByTestId('manage-contests-row-final-players')).findAllByText('The Players')).toHaveLength(2);
     expect(getEventMock).not.toHaveBeenCalled();
   });
 
@@ -201,7 +213,7 @@ describe('ManageContestsPage', () => {
     renderManageContestsPage();
 
     const row = within(await screen.findByTestId('manage-contests-row-contest-bare'));
-    expect(row.getByText('No event')).toBeInTheDocument();
+    expect(row.getAllByText('No event')).toHaveLength(2);
     expect(row.getByText('Bare Pool')).toBeInTheDocument();
   });
 
@@ -311,7 +323,7 @@ describe('ManageContestsPage', () => {
 
     renderManageContestsPage();
 
-    expect(await within(await screen.findByTestId('manage-contests-row-contest-1')).findByText('The Masters')).toBeInTheDocument();
+    expect(await within(await screen.findByTestId('manage-contests-row-contest-1')).findAllByText('The Masters')).toHaveLength(2);
     fireEvent.change(screen.getByTestId('manage-contests-search'), { target: { value: 'masters' } });
 
     expect(screen.getByTestId('manage-contests-row-contest-1')).toBeInTheDocument();
