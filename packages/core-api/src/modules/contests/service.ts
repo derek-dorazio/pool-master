@@ -1767,6 +1767,21 @@ export class ContestService {
     return dto;
   }
 
+  /**
+   * Whether the viewer can withdraw their team's entry now (#2673), by the rule `deleteMyEntry`
+   * applies: the team holds an entry (`myEntryIds`, as the contest read gives them) and the
+   * contest's entries are open, which is until its entry cutoff (`areEntriesOpen`), for every
+   * contest type. The web offers "Withdraw entry" only on this answer.
+   */
+  async canWithdrawEntry(contest: Contest, myEntryIds: readonly string[]): Promise<boolean> {
+    return myEntryIds.length > 0 && this.areEntriesOpen(contest);
+  }
+
+  /**
+   * Withdraws the viewer's team's entry, with its picks, boxes and predictions (#2673): allowed
+   * until the contest's entry cutoff for every contest type, picks made or not, and refused with
+   * CONTEST_ENTRY_LOCKED after it (or once a random draw has dealt).
+   */
   async deleteMyEntry(
     contestId: string,
     userId: string,
@@ -1791,15 +1806,6 @@ export class ContestService {
     if (!existing) {
       this.logger.warn({ contestId, userId, squadId: context.squadMembership.squadId }, 'contest entry delete missing entry');
       throw new ContestEntryNotFoundError(contestId, context.squadMembership.squadId);
-    }
-
-    const hasSelections = await this.entryHasSelections(existing.id);
-    if (hasSelections) {
-      this.logger.warn({ contestId, userId, entryId: existing.id }, 'contest entry delete blocked by selections');
-      throw new ContestEntryOperationError(
-        'Cannot leave a contest after making picks or draft selections',
-        'CONTEST_ENTRY_SELECTIONS_EXIST',
-      );
     }
 
     const deleted = await this.deps.entries.delete(existing.id);
@@ -2251,12 +2257,6 @@ export class ContestService {
       'Contest entries are not available until the event participant field has loaded.',
       'CONTEST_ENTRY_FIELD_NOT_LOADED',
     );
-  }
-
-  private async entryHasSelections(entryId: string): Promise<boolean> {
-    // Picks alone decide whether an entry has selections.
-    const pickCounts = await this.deps.picks.countByEntries([entryId]);
-    return (pickCounts.get(entryId) ?? 0) > 0;
   }
 
   private async requireSquadForEntry(

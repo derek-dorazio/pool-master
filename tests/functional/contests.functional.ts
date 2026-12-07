@@ -1021,7 +1021,7 @@ describe('SDK Functional: Contests and Entries', () => {
     });
   });
 
-  it('rejects locked contest entry creation and leaving after selections exist', async () => {
+  it('rejects locked contest entry creation, and withdraws an entry with a pick before the entry cutoff', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({
       displayName: 'Negative Contest Commissioner',
       leagueName: 'Negative Contest League',
@@ -1172,10 +1172,10 @@ describe('SDK Functional: Contests and Entries', () => {
       },
     });
 
-    expectFunctionalError(leaveAfterSelectionResponse, {
-      status: 400,
-      code: 'CONTEST_ENTRY_SELECTIONS_EXIST',
-    });
+    // Withdrawing goes until the entry cutoff, picks made or not (#2673): the entry goes with its pick.
+    expect(leaveAfterSelectionResponse.response?.status).toBe(200);
+    const contestAfterLeave = await getContest({ client: commissioner.client, path: { contestId: selectableContestId } });
+    expect(contestAfterLeave.data?.contest).toMatchObject({ myEntryIds: [], canWithdraw: false, canEnter: true });
   });
 
   // pool-master-dxd.13 — pre-event-start, non-owning squad members must not

@@ -15,6 +15,7 @@ const {
   getEventMock,
   getEventBracketMock,
   getGamePicksMock,
+  leaveContestMock,
   listContestEntriesMock,
   getLeagueMock,
   getSquaresBoardMock,
@@ -43,6 +44,7 @@ const {
     getGamePicksMock: vi.fn(),
     getLeagueMock: vi.fn(),
     getSquaresBoardMock: vi.fn(),
+    leaveContestMock: vi.fn(),
     listContestEntriesMock: vi.fn(),
     listEventParticipantsMock: vi.fn(),
     listEventSlotParticipantsMock: vi.fn(),
@@ -64,6 +66,8 @@ bindApiMocks({
   getLeague: getLeagueMock,
   // #1758 — a squares contest's page is its board, read whole.
   getSquaresBoard: getSquaresBoardMock,
+  // A member withdraws their entry until the entry cutoff.
+  leaveContest: leaveContestMock,
   listContestEntries: listContestEntriesMock,
   // #1740 — a lineup pick's tier or price is its field row's: the event's field and tiers.
   listEventParticipants: listEventParticipantsMock,
@@ -198,6 +202,8 @@ function primeMocks(opts?: {
   allEntryCount?: number;
   /** Whether the API says the viewer can start an entry; while the contest has room unless given. */
   canEnter?: boolean;
+  /** Whether the API says the viewer can withdraw their entry; no unless given. */
+  canWithdraw?: boolean;
   /** The event's field rows' tier ids and prices, by field row id; none unless given. */
   field?: Record<string, { tierId?: string; price?: number }>;
   /** The event's tiers, by id; none unless given. */
@@ -228,6 +234,7 @@ function primeMocks(opts?: {
         allEntryCount: opts?.allEntryCount ?? entries.length,
         entriesPerContest: opts?.entriesPerContest ?? null,
         canEnter: opts?.canEnter ?? (contestStatus === 'OPEN' && (opts?.entriesPerContest === undefined || (opts.allEntryCount ?? entries.length) < opts.entriesPerContest)),
+        canWithdraw: opts?.canWithdraw ?? false,
         sportEvents: [{
           sportEventId: 'event-1',
           // The slot whose tier set the contest picks from on the event (#2044).
@@ -346,6 +353,7 @@ const THEIRS = buildEntry({ id: 'entry-3', squadId: 'squad-other', squadName: 'O
 describe('ContestEntryListPage — a contest\'s page while entries are open', () => {
   afterEach(() => {
     enterContestMock.mockReset();
+    leaveContestMock.mockReset();
     getContestMock.mockReset();
     getEventMock.mockReset();
     getEventBracketMock.mockReset();
@@ -822,6 +830,30 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     renderContestBoard();
 
     expect(await screen.findByTestId('contest-board-squares-pending-note')).toHaveTextContent('The board appears when the contest opens.');
+  });
+
+  describe('withdrawing an entry', () => {
+    it('offers Withdraw entry only when the API says the viewer can withdraw, and withdraws the entry after the confirm step', async () => {
+      primeMocks({ entries: [MINE], canWithdraw: true });
+      leaveContestMock.mockResolvedValue({ data: { contestId: 'contest-1', deleted: true } });
+
+      renderContestBoard();
+
+      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry'));
+      expect(leaveContestMock).not.toHaveBeenCalled();
+      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-confirm'));
+
+      await waitFor(() => expect(leaveContestMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1' } })));
+    });
+
+    it('offers no Withdraw entry when the API says the viewer cannot withdraw, though they hold an entry', async () => {
+      primeMocks({ entries: [MINE], canWithdraw: false });
+
+      renderContestBoard();
+
+      await screen.findByTestId('contest-entry-picks-entry-1');
+      expect(screen.queryByTestId('contest-board-withdraw-entry')).not.toBeInTheDocument();
+    });
   });
 
   // #947 — the league's plan caps how many entries a contest takes, every squad's drafts included.

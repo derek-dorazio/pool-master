@@ -19,6 +19,7 @@ import {
   LeagueMembershipStatus,
   LeagueRole,
   ContestType,
+  SportEventStatus,
   SquadMembershipStatus,
   TiebreakerKind,
 } from '@poolmaster/shared/domain';
@@ -212,13 +213,25 @@ describe('ContestService entries — leaving a contest', () => {
     expect(world.entriesOf(contest.id, squad.id)).toHaveLength(0);
   });
 
-  it('refuses leaving with CONTEST_ENTRY_SELECTIONS_EXIST and keeps the entry once it has a pick', async () => {
+  it('withdraws the squad\'s entry with its picks before the entry cutoff, picks made or not', async () => {
     const { world, owner, squad, contest, service } = setup();
     const dto = await service.createEntry(contest.id, owner.id);
     world.addPick(dto.id, 'sep-1');
 
+    await service.deleteMyEntry(contest.id, owner.id);
+
+    expect(world.entriesOf(contest.id, squad.id)).toHaveLength(0);
+    expect([...world.picks.values()].filter((pick) => pick.entryId === dto.id)).toEqual([]);
+  });
+
+  it('refuses withdrawing with CONTEST_ENTRY_LOCKED and keeps the entry once its event has started, though the contest still reads Open', async () => {
+    const { world, owner, squad, contest, service } = setup();
+    await service.createEntry(contest.id, owner.id);
+    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS);
+    world.contests.set(contest.id, { ...expectDefined(world.contests.get(contest.id), 'contest'), status: ContestStatus.OPEN });
+
     await expect(service.deleteMyEntry(contest.id, owner.id)).rejects.toMatchObject({
-      code: 'CONTEST_ENTRY_SELECTIONS_EXIST',
+      code: 'CONTEST_ENTRY_LOCKED',
     });
     expect(world.entriesOf(contest.id, squad.id)).toHaveLength(1);
   });
@@ -232,6 +245,19 @@ describe('ContestService entries — leaving a contest', () => {
       code: 'CONTEST_ENTRY_LOCKED',
     });
     expect(world.entriesOf(contest.id, squad.id)).toHaveLength(1);
+  });
+
+  it('offers withdrawing only to a team holding an entry, and only until the entry cutoff', async () => {
+    const { world, owner, contest, service } = setup();
+    const dto = await service.createEntry(contest.id, owner.id);
+    const open = expectDefined(world.contests.get(contest.id), 'contest');
+
+    const before = [await service.canWithdrawEntry(open, [dto.id]), await service.canWithdrawEntry(open, [])];
+    world.setEventStatus(contest.sportEventIds[0], SportEventStatus.IN_PROGRESS);
+    const after = await service.canWithdrawEntry(expectDefined(world.contests.get(contest.id), 'contest'), [dto.id]);
+
+    expect(before).toEqual([true, false]);
+    expect(after).toBe(false);
   });
 
   it('refuses leaving with SQUAD_MEMBERSHIP_REQUIRED, as entering does, for a member who has no team', async () => {

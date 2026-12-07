@@ -55,6 +55,7 @@ import { areContestEntriesOpen } from './contest-status';
 import { CONTEST_TYPE_ICONS } from './contest-type-icons';
 import { SquaresBoardView } from './squares-board-view';
 import { StartEntryButton } from './start-entry-button';
+import { WithdrawEntryButton } from './withdraw-entry-button';
 import { contestSchedule } from './use-contest-schedule';
 import { useContestEntriesQuery } from './use-contest-entries';
 import { useContestLeague } from './use-contest-league';
@@ -319,6 +320,8 @@ export function ContestEntryListPage() {
   const isFull = isContestFull(contest, entryCount);
   // The API decides who can start an entry (#2633): it knows the team's entry limit as well as the cap.
   const canCreateEntry = contest.canEnter === true;
+  // And who can withdraw one (#2673): until the entry cutoff, for every contest type.
+  const canWithdraw = contest.canWithdraw === true;
   const hasMine = myEntryIds.length > 0;
   const expandableIds = opensToPicks(contest) ? myEntryIds : [];
   const linkedMineId = myEntryIds.find((entryId) => entryId === linkedEntry.entryId) ?? null;
@@ -340,13 +343,18 @@ export function ContestEntryListPage() {
         <LinkButton data-testid="contest-board-manage" size="sm" to={buildLeagueAdminContestPath(leagueCode, contest.id)}>
           {displayString('page.contests.listManageContest')}
         </LinkButton>
-      ) : canCreateEntry ? (
-        <StartEntryButton
-          contestId={contest.id}
-          label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : contest.membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')}
-          leagueCode={leagueCode}
-          testId="contest-board-create-entry"
-        />
+      ) : canCreateEntry || canWithdraw ? (
+        <div className="flex flex-wrap items-start gap-2">
+          {canCreateEntry ? (
+            <StartEntryButton
+              contestId={contest.id}
+              label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : contest.membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')}
+              leagueCode={leagueCode}
+              testId="contest-board-create-entry"
+            />
+          ) : null}
+          {canWithdraw ? <WithdrawEntryButton contestId={contest.id} /> : null}
+        </div>
       ) : null}
       contest={contest}
       headerTestId="contest-page-header"
