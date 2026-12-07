@@ -56,6 +56,7 @@ import {
   formatPersonName,
   contestRoundCoverage,
   isActiveAccount,
+  isMatchDecided,
   contestSetChoice,
   tierSetKindOf,
   ContestFormat,
@@ -1680,18 +1681,28 @@ export class ContestService {
       };
     }).sort((left, right) => left.position - right.position || left.entryNumber - right.entryNumber || left.entryName.localeCompare(right.entryName));
 
+    // A week is decided once its outcome is known: cancelled, or every game final or called off.
+    // Decided on the week's own games, never its event's status: a playoff's round is decided while
+    // the playoffs play on (#2695).
+    const decidedOf = (week: (typeof season.weeks)[number]) =>
+      week.cancelled || (week.games.length > 0 && week.games.every((game) => isMatchDecided(game.status)));
+    // The week the board opens on, by the pick'em board's rule: the latest that has started, else the first.
+    const currentWeek = [...season.weeks].reverse().find((week) => week.started) ?? season.weeks.at(0);
     const leaderboard: SurvivorLeaderboardModel = {
       contestId,
-      weeks: season.weeks.map(({ contestSeasonSlotId, event, weekNumber, name, roundOfEvent, startDate, started, cancelled }, index) => ({
-        contestSeasonSlotId,
-        sportEventId: event.id,
-        weekNumber,
-        name,
-        roundOfEvent,
-        startDate,
-        status: event.status,
-        started,
-        aliveCount: started && !cancelled
+      currentWeekId: currentWeek?.contestSeasonSlotId ?? null,
+      currentWeekLive: currentWeek !== undefined && currentWeek.started && !decidedOf(currentWeek),
+      weeks: season.weeks.map((week, index) => ({
+        contestSeasonSlotId: week.contestSeasonSlotId,
+        sportEventId: week.event.id,
+        weekNumber: week.weekNumber,
+        name: week.name,
+        roundOfEvent: week.roundOfEvent,
+        startDate: week.startDate,
+        status: week.event.status,
+        started: week.started,
+        decided: decidedOf(week),
+        aliveCount: week.started && !week.cancelled
           // Still in after the week: those who survived it or lost a life they stay in with (#1754),
           // and those whose game is still to finish.
           ? season.entries.filter(({ run }) => {

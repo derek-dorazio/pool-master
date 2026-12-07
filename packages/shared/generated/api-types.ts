@@ -21838,6 +21838,13 @@ export interface components {
         SurvivorLeaderboardResponse: {
             /** Format: uuid */
             contestId: string;
+            /**
+             * Format: uuid
+             * @description The week the board opens on, by its `contestSeasonSlotId`: the latest week that has started, else the first. Null for a contest with no weeks.
+             */
+            currentWeekId: string | null;
+            /** @description Whether the current week is being played: it has started and is not yet decided. */
+            currentWeekLive: boolean;
             /** @description The contest's weeks in week order. */
             weeks: {
                 /**
@@ -21862,6 +21869,8 @@ export interface components {
                 status: "DRAFT" | "SCHEDULED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
                 /** @description Whether the week's first game has kicked off: an entry not submitted by then is out. */
                 started: boolean;
+                /** @description Whether the week's outcome is known: every one of its games is final or called off, or the week was cancelled. */
+                decided: boolean;
                 /** @description How many entries are still in after the week: those that survived it and those whose game is still to finish. 0 until it starts, and for a cancelled week. */
                 aliveCount: number;
             }[];

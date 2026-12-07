@@ -328,6 +328,21 @@ describe('Playoff survivor leaderboard and settlement', () => {
     ]);
   });
 
+  it('opens the board on the latest round started, live only while that round\'s own games are being played, never because the playoffs event is still under way', async () => {
+    const context = setup();
+    await context.playRound1();
+    // Round 1 is played and round 2 has not kicked off; the playoffs event is still in progress.
+    const between = await context.leaderboard();
+    expect([between.currentWeekId, between.currentWeekLive]).toEqual([context.roundSlot(1), false]);
+    expect(between.weeks.map((week) => week.decided)).toEqual([true, false, false]);
+
+    await context.saveAndSubmit('Alice', 5, 'T1');
+    await context.saveAndSubmit('Bob', 6, 'T5');
+    context.setNow(later(ROUND_2, 1));
+    const during = await context.leaderboard();
+    expect([during.currentWeekId, during.currentWeekLive]).toEqual([context.roundSlot(2), true]);
+  });
+
   it('settles each round on its own slot, with 1 for an entry that survived it and 0 for one it put out, and completes the contest', async () => {
     const context = setup();
     await context.playRound1();

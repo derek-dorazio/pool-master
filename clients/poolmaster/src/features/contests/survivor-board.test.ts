@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 import type { SurvivorLeaderboardResponse } from '@/lib/api';
 import {
   survivorCellView,
-  survivorCurrentWeek,
   survivorDetailWeeks,
   survivorEarlierLabel,
   survivorGameLine,
@@ -34,7 +33,7 @@ function game(overrides: Partial<NonNullable<Pick['game']>> = {}): NonNullable<P
 function week(weekNumber: number, overrides: Partial<Week> = {}): Week {
   return {
     contestSeasonSlotId: `slot-week-${weekNumber}`, sportEventId: `week-${weekNumber}`, weekNumber, name: `Week ${weekNumber}`, roundOfEvent: false,
-    startDate: '2026-09-01T00:00:00.000Z', status: 'COMPLETED', started: true, aliveCount: 2, ...overrides,
+    startDate: '2026-09-01T00:00:00.000Z', status: 'COMPLETED', started: true, decided: true, aliveCount: 2, ...overrides,
   };
 }
 
@@ -167,17 +166,5 @@ describe('survivorEarlierLabel', () => {
     expect(survivorEarlierLabel([week(3, { name: 'Week 7' }), week(2, { name: 'Week 6' }), week(1, { name: 'Week 5' })])).toBe('Week 5 – Week 7');
     // A playoff's rounds are covered slots of one event, each a week the API flags a round.
     expect(survivorEarlierLabel([week(2, { roundOfEvent: true }), week(1, { roundOfEvent: true })])).toBe('Earlier rounds');
-  });
-});
-
-describe('survivorCurrentWeek', () => {
-  it('is the latest week started, live while under way, else the first week', () => {
-    const live = survivorCurrentWeek([week(1), week(2, { status: 'IN_PROGRESS' }), week(3, { started: false, status: 'SCHEDULED' })]);
-    expect([live.week?.weekNumber, live.isLive]).toEqual([2, true]);
-    const settled = survivorCurrentWeek([week(1), week(2)]);
-    expect([settled.week?.weekNumber, settled.isLive]).toEqual([2, false]);
-    const notStarted = survivorCurrentWeek([week(1, { started: false, status: 'SCHEDULED' })]);
-    expect([notStarted.week?.weekNumber, notStarted.isLive]).toEqual([1, false]);
-    expect(survivorCurrentWeek([])).toEqual({ week: null, isLive: false });
   });
 });

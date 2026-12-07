@@ -290,9 +290,11 @@ export function survivorWeekFixture(overrides: Partial<GamePicksResponse> = {}):
 export function survivorLeaderboardFixture(overrides: Partial<SurvivorLeaderboardResponse> = {}): SurvivorLeaderboardResponse {
   return {
     contestId: 'contest-1',
+    currentWeekId: 'slot-week-2',
+    currentWeekLive: true,
     weeks: [
-      { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false, startDate: WEEK_1_START, status: 'COMPLETED', started: true, aliveCount: 2 },
-      { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', weekNumber: 2, name: 'Week 2', roundOfEvent: false, startDate: WEEK_2_START, status: 'IN_PROGRESS', started: true, aliveCount: 1 },
+      { contestSeasonSlotId: 'slot-week-1', sportEventId: 'week-1', weekNumber: 1, name: 'Week 1', roundOfEvent: false, startDate: WEEK_1_START, status: 'COMPLETED', started: true, decided: true, aliveCount: 2 },
+      { contestSeasonSlotId: 'slot-week-2', sportEventId: 'week-2', weekNumber: 2, name: 'Week 2', roundOfEvent: false, startDate: WEEK_2_START, status: 'IN_PROGRESS', started: true, decided: false, aliveCount: 1 },
     ],
     entries: [
       {
@@ -383,9 +385,12 @@ export function playoffSurvivorLeaderboardFixture(): SurvivorLeaderboardResponse
     contestSeasonSlotId: `slot-round-${String(roundNumber)}`, sportEventId: 'playoffs', weekNumber: roundNumber,
     // Each round of the playoff is a week of its own, named by its slot.
     name: PLAYOFF_ROUND_SLOTS[roundNumber - 1]?.name ?? 'Playoffs', roundOfEvent: true,
-    startDate: WEEK_1_START, status: 'IN_PROGRESS' as const, started, aliveCount,
+    startDate: WEEK_1_START, status: 'IN_PROGRESS' as const, started, decided: started, aliveCount,
   });
   return survivorLeaderboardFixture({
+    // Round 1 is decided and round 2 not started: the board is on round 1, not live.
+    currentWeekId: 'slot-round-1',
+    currentWeekLive: false,
     weeks: [week(1, 1, true), week(2, 0, false)],
     entries: [
       {

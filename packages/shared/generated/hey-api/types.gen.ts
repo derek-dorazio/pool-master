@@ -23404,6 +23404,14 @@ export type SaveGamePicksRequest = {
 export type SurvivorLeaderboardResponse = {
     contestId: string;
     /**
+     * The week the board opens on, by its `contestSeasonSlotId`: the latest week that has started, else the first. Null for a contest with no weeks.
+     */
+    currentWeekId: string | null;
+    /**
+     * Whether the current week is being played: it has started and is not yet decided.
+     */
+    currentWeekLive: boolean;
+    /**
      * The contest's weeks in week order.
      */
     weeks: Array<{
@@ -23433,6 +23441,10 @@ export type SurvivorLeaderboardResponse = {
          * Whether the week's first game has kicked off: an entry not submitted by then is out.
          */
         started: boolean;
+        /**
+         * Whether the week's outcome is known: every one of its games is final or called off, or the week was cancelled.
+         */
+        decided: boolean;
         /**
          * How many entries are still in after the week: those that survived it and those whose game is still to finish. 0 until it starts, and for a cancelled week.
          */

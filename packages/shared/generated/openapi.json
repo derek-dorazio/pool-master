@@ -53645,6 +53645,18 @@
             "type": "string",
             "format": "uuid"
           },
+          "currentWeekId": {
+            "description": "The week the board opens on, by its `contestSeasonSlotId`: the latest week that has started, else the first. Null for a contest with no weeks.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "uuid"
+          },
+          "currentWeekLive": {
+            "type": "boolean",
+            "description": "Whether the current week is being played: it has started and is not yet decided."
+          },
           "weeks": {
             "type": "array",
             "items": {
@@ -53692,6 +53704,10 @@
                   "type": "boolean",
                   "description": "Whether the week's first game has kicked off: an entry not submitted by then is out."
                 },
+                "decided": {
+                  "type": "boolean",
+                  "description": "Whether the week's outcome is known: every one of its games is final or called off, or the week was cancelled."
+                },
                 "aliveCount": {
                   "type": "integer",
                   "minimum": -9007199254740991,
@@ -53708,6 +53724,7 @@
                 "startDate",
                 "status",
                 "started",
+                "decided",
                 "aliveCount"
               ],
               "additionalProperties": false,
@@ -53947,6 +53964,8 @@
         },
         "required": [
           "contestId",
+          "currentWeekId",
+          "currentWeekLive",
           "weeks",
           "entries"
         ],
