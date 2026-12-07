@@ -1665,6 +1665,7 @@ export const enUS = {
     // A week event's name (#2314): its league's name and its week number, never stored on the event.
     eventWeekName: '{{league}} Week {{n}}',
     weekRange: 'Weeks {{first}}–{{last}}',
+    weekNameRange: '{{first}} – {{last}}',
     // A contest offering (#2020): what its covered slots are called, and the contest name it suggests.
     slotRange: '{{first}} to {{last}}',
     testSlotLabel: '{{name}} ({{label}})',
@@ -3746,7 +3747,6 @@ export const enUS = {
       pickEmLoadFailed: "We couldn't load these picks.",
       pickEmPeriodRound: 'round',
       pickEmPeriodWeek: 'week',
-      pickEmWeekNumber: 'week {{n}}',
       pickEmTheSlot: 'the {{slot}}',
       pickEmTapEachGame: 'Tap the team you think wins each game',
       entrySaveFailed: 'We could not save that pick. Please try again.',
@@ -3852,8 +3852,8 @@ export const enUS = {
       changeEventDescription: 'This contest covers {{event}} now. You can change it until you open the contest to the league.',
       changeEventFailed: 'We could not change the event. Please try again.',
       changeEventChanging: 'Changing...',
-      changeEventLoading: "Loading this season's events",
-      changeEventHelp: 'Only an event that is released, has its field loaded and has not started can take a contest.',
+      changeEventLoading: "Loading this season's events and weeks",
+      changeEventHelp: 'This contest type can start at any of these. Only an event that is released, has its field loaded and has not started can take a contest.',
       changeEventLabel: 'Event',
       changeEventChoose: 'Choose an event',
       // Create contest: the format step.

@@ -354,9 +354,9 @@ describe('SDK Functional: a bracket pool and a playoff survivor pool on every pl
       const weeksPlayed = played.rounds - firstRound + 1;
       expect(board.weeks.map((week) => week.contestSeasonSlotId)).toEqual(coveredSlots.map((slot) => slot.contestSeasonSlotId));
       expect(coveredSlots).toHaveLength(weeksPlayed);
-      expect(board.entries.map((entry) => [entry.entryId, entry.alive, entry.eliminatedInWeek, entry.weeksSurvived])).toEqual([
+      expect(board.entries.map((entry) => [entry.entryId, entry.alive, entry.eliminatedInSlotId, entry.weeksSurvived])).toEqual([
         [perfect.entryId, true, null, weeksPlayed],
-        [rival.entryId, false, 1, 0],
+        [rival.entryId, false, board.weeks.at(0)?.contestSeasonSlotId, 0],
       ]);
       await expectSettled(contestId, other.client, [[perfect.entryId, weeksPlayed], [rival.entryId, 0]]);
     },
@@ -564,9 +564,9 @@ describe('SDK Functional: soccer week pools, where a draw earns no pick a point,
     await playOut(eventId, seed, 1);
 
     const board = expectMatchesSchema(SurvivorLeaderboardResponseSchema, (await getSurvivorLeaderboard({ client: other.client, path: { contestId } })).data);
-    expect(board.entries.map((entry) => [entry.entryId, entry.alive, entry.eliminatedInWeek, entry.weeksSurvived])).toEqual([
+    expect(board.entries.map((entry) => [entry.entryId, entry.alive, entry.eliminatedInSlotId, entry.weeksSurvived])).toEqual([
       [survivor, true, null, 1],
-      [drew, false, 1, 0],
+      [drew, false, board.weeks.at(0)?.contestSeasonSlotId, 0],
     ]);
     await expectSettled(contestId, other.client, [[survivor, 1], [drew, 0]]);
   }, 120_000);
