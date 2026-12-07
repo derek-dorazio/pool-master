@@ -1,7 +1,8 @@
 import { SportEventStatus } from '@poolmaster/shared/domain';
 import { LoadAction, LoadSubject, withoutRepeatedRows, type LoadRow } from '../../../packages/core-api/scripts/seed-golf/load-report';
-import { rollingOffsetDays, selectTestSeedEvents, shiftedEventDates, type StoredTestEvent } from '../../../packages/core-api/scripts/seed-golf/seed-golf-data';
+import { rollingOffsetDays, selectTestSeedEvents, shiftedEventDates, testSlotWindow, type StoredTestEvent } from '../../../packages/core-api/scripts/seed-golf/seed-golf-data';
 import { SportDataContent, type SportDataEvent, type SportDataFile } from '../../../packages/core-api/scripts/seed-golf/sport-data-file';
+import { expectDefined } from '../../support/expect-defined';
 
 // Tuesday 10 November 2026, mid-morning in New York.
 const NOW = new Date('2026-11-10T15:00:00Z');
@@ -126,8 +127,21 @@ describe('choosing which test seed events to load', () => {
       { name: 'Test- NFL Week 2', status: SportEventStatus.SCHEDULED, startDate: '2026-11-12T12:00:00Z' },
     ), 2, NOW);
 
-    expect(selection.waiting).toEqual(['NFL']);
+    expect(selection.waiting.map((league) => league.name)).toEqual(['NFL']);
     expect(selection.leagues).toEqual([]);
+  });
+
+  it('gives a league left alone a file of its test events on the site, so a rerun still builds its test pool on the one to come', () => {
+    const selection = selectTestSeedEvents(seed({ NFL: WEEKS }), stored('NFL',
+      { name: 'Test- NFL Week 1', status: SportEventStatus.COMPLETED, startDate: '2026-11-05T12:00:00Z' },
+      { name: 'Test- NFL Week 2', status: SportEventStatus.SCHEDULED, startDate: '2026-11-12T12:00:00Z' },
+    ), 2, NOW);
+
+    const waiting = expectDefined(selection.waiting.at(0));
+    expect(waiting.file.scope.sportLeagues).toEqual(['NFL']);
+    expect(waiting.file.sportLeagues.map((league) => [league.name, league.events.map((loaded) => loaded.name)])).toEqual([
+      ['NFL', ['Test- NFL Week 1', 'Test- NFL Week 2']],
+    ]);
   });
 
   it('loads a league\'s next events once all its test events have started, rolled from this run', () => {
@@ -173,7 +187,7 @@ describe('choosing which test seed events to load', () => {
       { name: 'Test- NFL Week 2', status: SportEventStatus.DRAFT, startDate: '2026-11-19T12:00:00Z' },
     ), 2, NOW);
 
-    expect(selection.waiting).toEqual(['NFL']);
+    expect(selection.waiting.map((league) => league.name)).toEqual(['NFL']);
     expect(selection.leagues).toEqual([]);
   });
 
@@ -216,5 +230,32 @@ describe('a test seed report', () => {
     expect(withoutRepeatedRows(rows).map((kept) => `${kept.subject} ${kept.name}`)).toEqual([
       'SPORT_LEAGUE NFL', 'PLAYER Bills', 'EVENT Test- NFL Week 1', 'EVENT Test- NFL Week 2',
     ]);
+  });
+});
+
+describe('the window of a test event\'s slots', () => {
+  const playoffs: SportDataEvent = {
+    ...event('NFL Playoffs', '2026-01-10', '2026-02-08'),
+    roundSlotKeys: ['WILD_CARD', 'DIVISIONAL'],
+    matches: [
+      { roundNumber: 1, matchNumber: 1, sides: [], scheduledAt: '2026-01-10T21:30:00Z' },
+      { roundNumber: 1, matchNumber: 2, sides: [], scheduledAt: '2026-01-12T01:15:00Z' },
+      { roundNumber: 2, matchNumber: 1, sides: [], scheduledAt: '2026-01-17T21:30:00Z', games: [{ gameNumber: 1, scheduledAt: '2026-01-17T21:30:00Z' }, { gameNumber: 2, scheduledAt: '2026-01-19T00:00:00Z' }] },
+    ],
+  } as unknown as SportDataEvent;
+
+  it('gives each round\'s slot its own window, from its first game to a day after its last, moved with the event', () => {
+    expect(testSlotWindow(playoffs, 1, 7)).toEqual({ startDate: '2026-01-17T21:30:00.000Z', endDate: '2026-01-20T01:15:00.000Z' });
+    expect(testSlotWindow(playoffs, 2, 7)).toEqual({ startDate: '2026-01-24T21:30:00.000Z', endDate: '2026-01-27T00:00:00.000Z' });
+  });
+
+  it('gives a one-slot event, or a round with no game times, the whole event\'s window', () => {
+    expect(testSlotWindow(playoffs, null, 7)).toEqual(shiftedEventDates(playoffs, 7));
+    expect(testSlotWindow(playoffs, 3, 7)).toEqual(shiftedEventDates(playoffs, 7));
+  });
+
+  it('never lets a round\'s window run past the event\'s end', () => {
+    const late = { ...playoffs, endDate: '2026-01-18' };
+    expect(testSlotWindow(late, 2, 0).endDate).toBe(shiftedEventDates(late, 0).endDate);
   });
 });

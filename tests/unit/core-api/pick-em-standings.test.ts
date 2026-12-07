@@ -8,6 +8,7 @@
  * and Cara one; Alice's tiebreaker (40) is closer than Bob's (50) to the Monday game's 41. Week 2:
  * Bob gets all three, Alice two; Cara left it in draft at kickoff, so it scores nothing for her.
  */
+import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { withHomeAway, homeAwayOf } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
@@ -126,7 +127,7 @@ function setup() {
     now: () => now,
   });
   const contestService = new ContestService(deps);
-  const settlement = new ContestSettlementService({ domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
+  const settlement = new ContestSettlementService({ finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...deps, matches: games.matchRepo(), contests: world.contestRepo(), sportEvents: world.sportEventRepo(), squares: fakeSquaresRepo(), championship: { recordContestFinishes: async () => 0 } });
 
   const play = (game: SportEventRoundMatch, winner: MatchSide | null, homeScore: number, awayScore: number) => {
     games.putMatches([withHomeAway(expectDefined(games.matches.get(game.id)), { status: MatchStatus.COMPLETED, winnerSide: winner, homeScore, awayScore })]);

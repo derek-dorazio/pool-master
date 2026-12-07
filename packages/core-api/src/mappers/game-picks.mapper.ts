@@ -50,7 +50,6 @@ function toGamePickGameDto(game: GamePickGame, finalRounds: ReadonlySet<number>)
     sides: game.sides,
     locked: game.locked,
     inSlate: game.inSlate,
-    confidenceOptions: game.confidenceOptions,
     revealed: game.revealed,
     pick: pick === null
       ? null
@@ -89,6 +88,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     pickedCount: view.pickedCount,
     gameCount: view.gameCount,
     confidenceCount: view.confidenceCount,
+    confidenceValues: view.confidenceValues,
     tiebreakerMatchId: view.tiebreakerMatchId,
     tiebreakerValue: view.tiebreakerValue,
     tiebreaker: view.tiebreaker,
@@ -125,7 +125,6 @@ function toGamePickPreviewGameDto(game: GamePreview, finalRounds: ReadonlySet<nu
     sides: game.sides,
     locked: game.locked,
     inSlate: game.inSlate,
-    confidenceOptions: game.confidenceOptions,
     pick: pick === null
       ? null
       : {
@@ -149,6 +148,7 @@ export function toGamePickPreviewResponse(preview: GamesPreview): GamePickPrevie
     pickedCount: preview.pickedCount,
     gameCount: preview.gameCount,
     confidenceCount: preview.confidenceCount,
+    confidenceValues: preview.confidenceValues,
     tiebreakerMatchId: preview.tiebreakerMatchId,
     games: preview.games.map((game) => toGamePickPreviewGameDto(game, finalRounds)),
   };

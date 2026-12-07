@@ -475,7 +475,7 @@ describe('toSurvivorLeaderboardResponse', () => {
       weeks: [],
       entries: [{
         entryId: 'n1', entryName: 'Sharks 1', entryNumber: 1, squadId: 's1', squadName: 'Sharks', alive: true,
-        eliminatedInWeek: null, weeksSurvived: 0, livesLeft: 1, livesLost: 0, position: 1, displayPosition: '1',
+        eliminatedInSlotId: null, weeksSurvived: 0, livesLeft: 1, livesLost: 0, position: 1, displayPosition: '1',
         weeks: [
           { ...week, game: { ...game, scheduledDate: AT } },
           { ...week, game: { ...game, scheduledDate: null } },
@@ -498,7 +498,6 @@ describe('toGamePicksResponse', () => {
     ],
     locked: false,
     inSlate: true,
-    confidenceOptions: [],
     revealed: false,
     pick: null,
     pickScore: null,

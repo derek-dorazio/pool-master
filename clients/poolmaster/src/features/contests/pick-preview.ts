@@ -131,8 +131,9 @@ export function pickPreviewUnavailableReason({
 export function toPreviewWeek(preview: GamePickPreviewResponse, tiebreakerValue: number | null, tiebreaker: ContestTiebreakerDto | null): PickEmWeek {
   return {
     againstTheSpread: preview.againstTheSpread,
-    confidenceCount: preview.confidenceCount,
     gameCount: preview.gameCount,
+    confidenceCount: preview.confidenceCount,
+    confidenceValues: preview.confidenceValues,
     mode: preview.mode,
     ownEntry: true,
     contestType: preview.contestType,

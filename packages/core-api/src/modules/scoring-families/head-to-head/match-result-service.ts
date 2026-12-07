@@ -75,6 +75,7 @@ import {
   isPlayedByLosers,
   sidesSetAt,
   playsKnockoutRounds,
+  SCHEDULED_OR_LIVE_SPORT_EVENT_STATUSES,
 } from '@poolmaster/shared/domain';
 import { SportEventError } from '../../events/errors';
 import type { EventLifecycleService } from '../../events/event-lifecycle-service';
@@ -204,7 +205,7 @@ function withSideScores(game: SportEventRoundMatchGame, scores: readonly GameSid
 const linksOn = (match: SportEventRoundMatch): boolean => match.advancesToMatchId !== null;
 
 /** The event statuses a saved result takes contests live in: scheduled, with a slot under way before the event follows it (#2013), and in progress. */
-const TAKES_RESULTS: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS];
+const TAKES_RESULTS = SCHEDULED_OR_LIVE_SPORT_EVENT_STATUSES;
 
 /**
  * Every team's standing in a week of games that forms no bracket: no place, since a week has no

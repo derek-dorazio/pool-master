@@ -206,11 +206,6 @@ export interface GamePickGame {
    * awaited. A game outside it takes no pick and counts for nothing.
    */
   inSlate: boolean;
-  /**
-   * The confidence values the game's pick may take (#2674), largest first: 1 to the week's
-   * confidence count, without the values a game that has kicked off or a voided pick keeps. Empty outside a confidence pool, outside the slate, and on another team's entry.
-   */
-  confidenceOptions: number[];
   revealed: boolean;
   /** Null when the entry has none, or the viewer may not see it yet. */
   pick: ContestEntryRoundMatchPrediction | null;
@@ -253,6 +248,11 @@ export interface GamePicksView {
    * moved away, whose voided picks keep their values. Null outside a confidence pool.
    */
   confidenceCount: number | null;
+  /**
+   * The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount`, without
+   * the values the entry's voided picks keep (#2674). Empty where picks carry none.
+   */
+  confidenceValues: number[];
   /** The game the tiebreaker guesses the total points of: a bracket's final, a week's last game; null while there is none. */
   tiebreakerMatchId: string | null;
   /** The entry's tiebreaker for the event; null when not given, or hidden until its game is revealed. */
@@ -288,10 +288,10 @@ export interface VoidedGamePickView {
 }
 
 export interface GamePicksSurvivorView {
-  /** The week number that put the entry out; null while it stands. */
-  eliminatedInWeek: number | null;
-  /** The teams, by participant, the entry picked in its other submitted weeks, each with the week number it was picked in; null to anyone but its own team, as they would show picks not yet revealed. */
-  usedTeams: { participantId: string; weekNumber: number }[] | null;
+  /** The week that put the entry out, by its covered slot (#2634); null while it stands. */
+  eliminatedInSlotId: string | null;
+  /** The teams, by participant, the entry picked in its other submitted weeks, each with the week (its covered slot) it was picked in; null to anyone but its own team, as they would show picks not yet revealed. */
+  usedTeams: { participantId: string; contestSeasonSlotId: string }[] | null;
   /** Every week of the season, each a covered slot with its number and name, in play order (#2016, 18.A0). */
   slotWeeks: SurvivorSlotWeek[];
 }
@@ -324,31 +324,10 @@ export interface GamesPreview {
   gameCount: number;
   /** A confidence setup's values run 1 to this (#2674); null outside a confidence pool. */
   confidenceCount: number | null;
+  /** The confidence values a pick may carry, largest first; empty where picks carry none (#2629). */
+  confidenceValues: number[];
   tiebreakerMatchId: string | null;
   games: GamePreview[];
-}
-
-/**
- * Each game's confidence values its pick may take (#2674), largest first: 1 to the week's count,
- * without the values `held` by voided picks or by another game's pick that has kicked off,
- * since those picks can no longer give their value up. Empty outside a confidence pool or the slate.
- */
-function withConfidenceOptions<Game extends { match: SportEventRoundMatch; locked: boolean; inSlate: boolean; pick: { confidence: number | null } | null }>(
-  mode: PickEmMode | null,
-  confidenceCount: number,
-  held: readonly number[],
-  games: readonly Game[],
-): (Game & { confidenceOptions: number[] })[] {
-  if (mode !== PickEmMode.CONFIDENCE) return games.map((game) => ({ ...game, confidenceOptions: [] }));
-  return games.map((game) => {
-    const taken = new Set([...held, ...games.flatMap((other) => (
-      other.match.id !== game.match.id && other.locked && other.pick?.confidence != null ? [other.pick.confidence] : []
-    ))]);
-    const confidenceOptions = game.inSlate
-      ? Array.from({ length: confidenceCount }, (_, index) => confidenceCount - index).filter((value) => !taken.has(value))
-      : [];
-    return { ...game, confidenceOptions };
-  });
 }
 
 /**
@@ -422,9 +401,14 @@ function seasonOf(frame: SeasonFrame, entry: Pick<ContestEntry, 'id' | 'slots'>,
   const outcomeOfRun = new Map(run.weeks.map((result) => [result.contestSeasonSlotId, result.outcome]));
   const first = ownWeeks.at(0);
   return {
-    // Season weeks are numbered from 1 in week order, one to each entry week.
-    usedTeamWeeks: new Map([...usedTeamWeekIndexes].map(([participantId, index]) => [participantId, index + 1])),
+    // Each entry week is a covered slot (#2634): a used team and the week that put the entry out
+    // are named by it. Season weeks are numbered from 1 in week order only to compare them.
+    usedTeamSlots: new Map([...usedTeamWeekIndexes].flatMap(([participantId, index]) => {
+      const week = entryWeeks.at(index);
+      return week === undefined ? [] : [[participantId, week.contestSeasonSlotId] as const];
+    })),
     eliminatedInWeek: run.eliminatedAt === null ? null : run.eliminatedAt + 1,
+    eliminatedInSlotId: run.eliminatedInSlotId,
     participantIdOf: new Map(field.map((row) => [row.id, row.participantId])),
     slotOfGame: new Map(ownWeeks.flatMap((week) => week.games.map((game) => [game.id, week.contestSeasonSlotId] as const))),
     firstSlotId: first?.contestSeasonSlotId ?? null,
@@ -434,6 +418,11 @@ function seasonOf(frame: SeasonFrame, entry: Pick<ContestEntry, 'id' | 'slots'>,
     firstWeekNumber: first?.weekNumber ?? 1,
     outcomeOfSlot: new Map(ownWeeks.map((week) => [week.contestSeasonSlotId, outcomeOfRun.get(week.contestSeasonSlotId) ?? null])),
   };
+}
+
+/** What the week that put the entry out is called, as the pick screen and board name it (#2634). */
+function eliminatedWeekName(season: PredictionSeason | null): string {
+  return season?.slotWeeks.find((week) => week.contestSeasonSlotId === season.eliminatedInSlotId)?.name ?? 'an earlier week';
 }
 
 /**
@@ -528,7 +517,7 @@ function gameRow(
   match: SportEventRoundMatch,
   sides: PredictedSides | undefined,
   now: Date,
-): Omit<GamePreview, 'pick' | 'confidenceOptions'> {
+): Omit<GamePreview, 'pick'> {
   const shownSides = sides ?? realSides(match);
   return {
     match,
@@ -906,7 +895,7 @@ export class PredictionService {
       case PredictionIssueKind.TEAM_ALREADY_USED:
         return selectionErrors.teamAlreadyUsed(context.entry.id, issue.sportEventParticipantId);
       case PredictionIssueKind.ENTRY_ELIMINATED:
-        return selectionErrors.entryEliminated(context.entry.id, context.season?.eliminatedInWeek ?? 0);
+        return selectionErrors.entryEliminated(context.entry.id, eliminatedWeekName(context.season));
     }
   }
 
@@ -940,7 +929,7 @@ export class PredictionService {
     const participantId = context.season.participantIdOf.get(sportEventParticipantId);
     const usedInAnotherRound = standing.some((other) => other.sportEventRoundMatchId !== pick.sportEventRoundMatchId
       && other.sportEventParticipantId === sportEventParticipantId);
-    if (usedInAnotherRound || (participantId !== undefined && context.season.usedTeamWeeks.has(participantId))) {
+    if (usedInAnotherRound || (participantId !== undefined && context.season.usedTeamSlots.has(participantId))) {
       throw selectionErrors.teamAlreadyUsed(context.entry.id, sportEventParticipantId);
     }
   }
@@ -1050,7 +1039,7 @@ export class PredictionService {
     if (season === null || season.eliminatedInWeek === null) return null;
     const slotId = gameId === null ? undefined : season.slotOfGame.get(gameId);
     const weekNumber = slotId === undefined ? season.firstWeekNumber : season.weekNumberOfSlot.get(slotId) ?? season.firstWeekNumber;
-    return season.eliminatedInWeek < weekNumber ? selectionErrors.entryEliminated(context.entry.id, season.eliminatedInWeek) : null;
+    return season.eliminatedInWeek < weekNumber ? selectionErrors.entryEliminated(context.entry.id, eliminatedWeekName(season)) : null;
   }
 
   private assertGameOpen(context: WeekContext, game: SportEventRoundMatch): void {
@@ -1250,7 +1239,7 @@ export class PredictionService {
 
     const status = contestEntrySlotStatus(entry, context.entrySlotId);
     // A ranked pick'em shows the whole week, each game marked in or out of its slate (#2165).
-    const shownGames = weekGames.map((match): Omit<GamePickGame, 'confidenceOptions'> => {
+    const viewGames = weekGames.map((match): GamePickGame => {
       const revealed = areMatchPicksRevealed(engine.pickWindow, contest, window, match, openingRound, now);
       const shown = ownEntry || revealed;
       const prediction = predictionByMatchId.get(match.id) ?? null;
@@ -1265,8 +1254,6 @@ export class PredictionService {
           : null,
       };
     });
-    // The values a pick may take are its own team's to choose from: another team sees none (#2674).
-    const viewGames = withConfidenceOptions(ownEntry ? context.mode : null, context.confidenceGames.length, heldConfidences(context), shownGames);
     const everyPickShown = viewGames.every((game) => ownEntry || game.revealed);
     const canSubmit = ownEntry
       && status === ContestEntryStatus.DRAFT
@@ -1288,9 +1275,9 @@ export class PredictionService {
       againstTheSpread: context.againstTheSpread,
       slate: slateView(context.slate),
       survivor: context.season === null ? null : {
-        eliminatedInWeek: this.eliminatedInWeekShown(context.season),
+        eliminatedInSlotId: this.eliminatedInSlotShown(context.season),
         usedTeams: ownEntry
-          ? [...context.season.usedTeamWeeks].map(([participantId, weekNumber]) => ({ participantId, weekNumber }))
+          ? [...context.season.usedTeamSlots].map(([participantId, contestSeasonSlotId]) => ({ participantId, contestSeasonSlotId }))
           : null,
         slotWeeks: [...context.season.slotWeeks],
       },
@@ -1304,6 +1291,11 @@ export class PredictionService {
       pickedCount: viewGames.filter((game) => game.pick !== null).length,
       gameCount: games.length,
       confidenceCount: context.mode === PickEmMode.CONFIDENCE ? context.confidenceGames.length : null,
+      confidenceValues: engine.confidenceValues({
+        configuration: context.configuration?.rules,
+        confidenceCount: context.confidenceGames.length,
+        heldConfidences: heldConfidences(context),
+      }),
       tiebreaker: context.configuration?.tiebreaker ?? null,
       tiebreakerMatchId: context.tiebreakerGame?.id ?? null,
       tiebreakerValue: ownEntry || this.isTiebreakerRevealed(context) ? contestEntrySlotTiebreaker(entry, context.entrySlotId) : null,
@@ -1368,12 +1360,13 @@ export class PredictionService {
       pickedCount: pickByMatchId.size,
       gameCount: games.length,
       confidenceCount: setup.mode === PickEmMode.CONFIDENCE ? setup.confidenceGames.length : null,
-      tiebreakerMatchId: setup.tiebreakerGame?.id ?? null,
       // A setup has no entry yet, so no voided pick keeps a value.
-      games: withConfidenceOptions(setup.mode, setup.confidenceGames.length, [], weekGames.map((match) => ({
+      confidenceValues: engine.confidenceValues({ configuration: rules, confidenceCount: setup.confidenceGames.length, heldConfidences: [] }),
+      tiebreakerMatchId: setup.tiebreakerGame?.id ?? null,
+      games: weekGames.map((match) => ({
         ...gameRow(setup, OPENED_CONTEST, teams, match, resolved.sides.get(match.id), now),
         pick: pickByMatchId.get(match.id) ?? null,
-      }))),
+      })),
     };
   }
 
@@ -1401,9 +1394,9 @@ export class PredictionService {
    * last round, so a playoff shows the round it went out in, and a week's own loss shows from the
    * next week on. Null when no week of this event is closed off by it.
    */
-  private eliminatedInWeekShown(season: PredictionSeason): number | null {
+  private eliminatedInSlotShown(season: PredictionSeason): string | null {
     const lastWeek = Math.max(season.firstWeekNumber, ...season.weekNumberOfSlot.values());
-    return season.eliminatedInWeek !== null && season.eliminatedInWeek < lastWeek ? season.eliminatedInWeek : null;
+    return season.eliminatedInWeek !== null && season.eliminatedInWeek < lastWeek ? season.eliminatedInSlotId : null;
   }
 
   /** The entry's standing picks scored against the results so far, under the contest's scoring. */

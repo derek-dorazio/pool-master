@@ -88,6 +88,7 @@ export const GamePickPreviewResponseSchema = z.object({
   pickedCount: z.number().int().describe('How many games hold a trial pick that stands.'),
   gameCount: z.number().int(),
   confidenceCount: z.number().int().nullable().describe('A confidence setup\'s values run 1 to this (#2674): the week\'s covered games, a postponed one included. Null outside a confidence pool.'),
+  confidenceValues: z.array(z.number().int().min(1)).describe('The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.'),
   tiebreakerMatchId: z.uuid().nullable().describe('The game an entry\'s tiebreaker would guess the total points of: a bracket\'s final, a pick\'em week\'s last game. Null where there is none.'),
   games: z.array(GamePickPreviewGameDtoSchema).describe('The games an entry would pick, in game-number order: cancelled games left out.'),
 }).describe('A game setup\'s pick screen as members would see it, with the trial picks on it. Nothing is saved.');

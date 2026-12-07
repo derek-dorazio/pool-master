@@ -23,6 +23,11 @@
  * truth, and raises one STATS_CHANGED_AFTER_SETTLEMENT warning per Game for a root admin to look
  * at: nothing re-scores a settled contest.
  *
+ * The first read of a Game begun after it was final (#2670) has its players scored whether or not
+ * its rows changed, and the scoring marks the Game as having its final box score
+ * (`SportEventRoundMatchGame.finalBoxScoreAt`): a contest picking players settles only once every
+ * Game it covers has one. A read that sent no line for the Game is not one.
+ *
  * It reads in a fixed few queries however many Games and players there are, and writes only the
  * Games whose rows changed, in one transaction.
  */
@@ -141,9 +146,16 @@ export class GamePlayerStatWriter {
     providerSourceId: string;
     games: readonly StatGame[];
     lines: readonly ProviderPlayerGameStats[];
+    /** When the read began: a Game final before it, read for the first time since, gets its final box score (#2670). */
+    readStartedAt: Date;
   }): Promise<GamePlayerStatWriteCounts> {
     const gameByProviderId = new Map(input.games.flatMap((game) => (game.providerGameId === null ? [] : [[game.providerGameId, game] as const])));
     const lines = input.lines.filter((line) => gameByProviderId.has(line.providerGameId));
+    const sentFor = new Set(lines.map((line) => line.providerGameId));
+    const finalReadGameIds = input.games
+      .filter((game) => !game.finalBoxScoreRead && game.completedAt !== null && game.completedAt < input.readStartedAt
+        && game.providerGameId !== null && sentFor.has(game.providerGameId))
+      .map((game) => game.sportEventRoundMatchGameId);
 
     // The players and teams the lines name: two reads, however many.
     const [players, teams] = await Promise.all([
@@ -163,7 +175,7 @@ export class GamePlayerStatWriter {
       const teamId = line.teamExternalId === null ? undefined : teams.get(line.teamExternalId);
       resolved.push({ game, participantId: player.participantId, teamId, stats: line.stats, source: line });
     }
-    const written = await this.writeResolved(input.sportLeagueId, input.games, resolved);
+    const written = await this.writeResolved(input.sportLeagueId, input.games, resolved, finalReadGameIds);
 
     const notInGame = new Map<string, Omit<ProviderSyncFindingRaise, 'providerId'>>();
     const notInGameTeamUnmapped = new Set<string>();
@@ -224,7 +236,7 @@ export class GamePlayerStatWriter {
    * provider. The caller checks first that every line's team is a side of the Game.
    */
   async writeTestGame<Source>(input: { sportLeagueId: string; game: StatGame; lines: ReadonlyArray<ResolvedStatLine<Source>> }): Promise<ResolvedStatWrite<Source>> {
-    const written = await this.writeResolved(input.sportLeagueId, [input.game], input.lines);
+    const written = await this.writeResolved(input.sportLeagueId, [input.game], input.lines, []);
     if (written.changedAfterSettlement.length > 0) {
       await this.options.findings.raise(written.changedAfterSettlement.map((game) => ({ ...statsChangedAfterSettlementFinding(input.sportLeagueId, game), providerId: null })));
     }
@@ -234,9 +246,15 @@ export class GamePlayerStatWriter {
   /**
    * The one write of resolved lines: each placed on its side, only the players whose lines place
    * rewritten, and only the Games whose rows changed written, with their follow-ups, in one
-   * transaction. Reads the Games' stored rows once.
+   * transaction. Reads the Games' stored rows once. The Games of a final read (#2670) are scored
+   * with them, changed or not.
    */
-  private async writeResolved<Source>(sportLeagueId: string, games: readonly StatGame[], lines: ReadonlyArray<ResolvedStatLine<Source>>): Promise<ResolvedStatWrite<Source>> {
+  private async writeResolved<Source>(
+    sportLeagueId: string,
+    games: readonly StatGame[],
+    lines: ReadonlyArray<ResolvedStatLine<Source>>,
+    finalReadGameIds: readonly string[],
+  ): Promise<ResolvedStatWrite<Source>> {
     const kept = await this.options.stats.findGameStats([...new Set(lines.map((line) => line.game.sportEventRoundMatchGameId))]);
     const keptSideByPlayer = new Map(kept.map((row) => [playerKey(row.sportEventRoundMatchGameId, row.participantId), row.sportEventRoundMatchSideId]));
 
@@ -268,15 +286,21 @@ export class GamePlayerStatWriter {
       [...(rowsByGame.get(gameId)?.values() ?? [])],
     ));
     const rows = changed.flatMap((gameId) => [...(rowsByGame.get(gameId)?.values() ?? [])]);
-    const gameIdsByEvent = new Map<string, string[]>();
+    const finalRead = new Set(finalReadGameIds);
+    const byEvent = new Map<string, { sportEventRoundMatchGameIds: string[]; finalBoxScoreGameIds: string[] }>();
     for (const game of games) {
-      if (!changed.includes(game.sportEventRoundMatchGameId)) continue;
-      gameIdsByEvent.set(game.sportEventId, [...(gameIdsByEvent.get(game.sportEventId) ?? []), game.sportEventRoundMatchGameId]);
+      const gameId = game.sportEventRoundMatchGameId;
+      const isChanged = changed.includes(gameId);
+      if (!isChanged && !finalRead.has(gameId)) continue;
+      const event = byEvent.get(game.sportEventId) ?? { sportEventRoundMatchGameIds: [], finalBoxScoreGameIds: [] };
+      if (isChanged) event.sportEventRoundMatchGameIds.push(gameId);
+      if (finalRead.has(gameId)) event.finalBoxScoreGameIds.push(gameId);
+      byEvent.set(game.sportEventId, event);
     }
-    const followUps = changed.length === 0 ? null : await this.options.domainEvents.collect({
+    const followUps = byEvent.size === 0 ? null : await this.options.domainEvents.collect({
       type: DomainEventType.GAME_PLAYER_STATS_CHANGED,
       sportLeagueId,
-      events: [...gameIdsByEvent].map(([sportEventId, sportEventRoundMatchGameIds]) => ({ sportEventId, sportEventRoundMatchGameIds })),
+      events: [...byEvent].map(([sportEventId, event]) => ({ sportEventId, ...event })),
     });
     await this.options.stats.replaceGameStats({ sportLeagueId, sportEventRoundMatchGameIds: changed, rows, jobs: followUps?.jobs ?? [] });
     followUps?.queued();

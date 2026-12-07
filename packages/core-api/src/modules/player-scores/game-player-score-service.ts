@@ -21,6 +21,7 @@ export interface GamePlayerScoreServiceDeps {
   stats: Pick<GamePlayerStatRepository, 'findGameStats'>;
   /** The write's follow-ups (#2028): scores of a completed slot's Games rate the league again. */
   domainEvents: Pick<DomainEvents, 'collect'>;
+  now?: () => Date;
 }
 
 /** What one scoring did. */
@@ -37,11 +38,26 @@ class GamePlayerScoreConflictError extends Error {
   }
 }
 
+/** The Games to score, and of them those whose first box score read since their final this is (#2670). */
+export interface ScoreGamesInput {
+  sportLeagueId: string;
+  sportEventRoundMatchGameIds: readonly string[];
+  finalBoxScoreGameIds?: readonly string[];
+}
+
 /** The one writer of players' composite Game scores. */
 export class GamePlayerScoreService {
   constructor(private readonly deps: GamePlayerScoreServiceDeps) {}
 
-  async scoreGames(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[] }): Promise<GamePlayerScoreCounts> {
+  private now(): Date {
+    return this.deps.now?.() ?? new Date();
+  }
+
+  /**
+   * Scores the Games' players. Each Game of `finalBoxScoreGameIds` (#2670), its first box score
+   * read since its final, is marked in the same write as having its final box score.
+   */
+  async scoreGames(input: ScoreGamesInput): Promise<GamePlayerScoreCounts> {
     const first = await this.scoreOnce(input);
     if (first !== null) return first;
     const second = await this.scoreOnce(input);
@@ -50,10 +66,18 @@ export class GamePlayerScoreService {
   }
 
   /** One read and write of the Games' scores; null when another scoring wrote them first. */
-  private async scoreOnce(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[] }): Promise<GamePlayerScoreCounts | null> {
-    const games = (await this.deps.scores.findScoringGames(input.sportEventRoundMatchGameIds))
-      .filter((game) => game.sportLeagueId === input.sportLeagueId && game.platformScoringProfileIds.length > 0);
-    if (games.length === 0) return { gamesScored: 0, rowsWritten: 0 };
+  private async scoreOnce(input: ScoreGamesInput): Promise<GamePlayerScoreCounts | null> {
+    const leagueGames = (await this.deps.scores.findScoringGames(input.sportEventRoundMatchGameIds))
+      .filter((game) => game.sportLeagueId === input.sportLeagueId);
+    const games = leagueGames.filter((game) => game.platformScoringProfileIds.length > 0);
+    const leagueGameIds = new Set(leagueGames.map((game) => game.sportEventRoundMatchGameId));
+    const finalBoxScoreGameIds = (input.finalBoxScoreGameIds ?? []).filter((gameId) => leagueGameIds.has(gameId));
+    if (games.length === 0) {
+      if (finalBoxScoreGameIds.length > 0) {
+        await this.deps.scores.replaceGameScores({ sportLeagueId: input.sportLeagueId, games: [], rows: [], finalBoxScoreGameIds, scoredAt: this.now() });
+      }
+      return { gamesScored: 0, rowsWritten: 0 };
+    }
     const [weights, statRows] = await Promise.all([
       this.deps.scores.findProfileWeights([...new Set(games.flatMap((game) => game.platformScoringProfileIds))]),
       this.deps.stats.findGameStats(games.map((game) => game.sportEventRoundMatchGameId)),
@@ -79,8 +103,9 @@ export class GamePlayerScoreService {
       type: DomainEventType.GAME_PLAYER_SCORES_WRITTEN,
       sportLeagueId: input.sportLeagueId,
       inRatingWindow: games.some((game) => game.inRatingWindow),
+      contestScoredSportEventIds: [...new Set(games.filter((game) => game.contestScored).map((game) => game.sportEventId))],
     });
-    const written = await this.deps.scores.replaceGameScores({ sportLeagueId: input.sportLeagueId, games, rows, jobs: followUps.jobs });
+    const written = await this.deps.scores.replaceGameScores({ sportLeagueId: input.sportLeagueId, games, rows, jobs: followUps.jobs, finalBoxScoreGameIds, scoredAt: this.now() });
     if (!written) return null;
     followUps.queued();
     return { gamesScored: games.length, rowsWritten: rows.length };

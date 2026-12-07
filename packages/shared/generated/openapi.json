@@ -33813,7 +33813,7 @@
                 "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -34062,7 +34062,7 @@
                 "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -34311,7 +34311,7 @@
                 "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -34560,7 +34560,7 @@
                 "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -34814,7 +34814,7 @@
                 "maximum": 9007199254740991
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -35056,7 +35056,7 @@
                 "description": "How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away."
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -35302,7 +35302,7 @@
                 "type": "boolean"
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -35537,7 +35537,7 @@
                 ]
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -35789,7 +35789,7 @@
                 "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -36047,7 +36047,7 @@
                 "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -36305,7 +36305,7 @@
                 "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -36563,7 +36563,7 @@
                 "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -36826,7 +36826,7 @@
                 "maximum": 9007199254740991
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -37077,7 +37077,7 @@
                 "description": "How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away."
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -37332,7 +37332,7 @@
                 "type": "boolean"
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -37576,7 +37576,7 @@
                 ]
               },
               "maxEntriesPerSquad": {
-                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                 "type": [
                   "integer",
                   "null"
@@ -39429,6 +39429,15 @@
             "additionalProperties": false,
             "description": "The bounds and defaults of the rules the commissioner may set on the contest (#2107)."
           },
+          "fixedEntryLimit": {
+            "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 9007199254740991
+          },
           "scoring": {
             "anyOf": [
               {
@@ -39859,6 +39868,10 @@
               null
             ]
           },
+          "canChangeCoverage": {
+            "type": "boolean",
+            "description": "Whether \"Change event\" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies."
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time",
@@ -39922,10 +39935,12 @@
           "status",
           "configuration",
           "rulesLimits",
+          "fixedEntryLimit",
           "scoring",
           "scoringBounds",
           "salaryCap",
           "openBlockedBy",
+          "canChangeCoverage",
           "createdAt",
           "updatedAt",
           "tiebreaker"
@@ -40219,7 +40234,7 @@
                     "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -40259,7 +40274,7 @@
                     "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -40299,7 +40314,7 @@
                     "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -40339,7 +40354,7 @@
                     "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -40384,7 +40399,7 @@
                     "maximum": 9007199254740991
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -40417,7 +40432,7 @@
                     "description": "How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -40454,7 +40469,7 @@
                     "type": "boolean"
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -40480,7 +40495,7 @@
                     ]
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -40551,6 +40566,15 @@
             ],
             "additionalProperties": false,
             "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
+          },
+          "fixedEntryLimit": {
+            "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
+            "type": [
+              "integer",
+              "null"
+            ],
+            "minimum": 1,
+            "maximum": 9007199254740991
           },
           "scoring": {
             "anyOf": [
@@ -41011,6 +41035,7 @@
           "active",
           "configuration",
           "rulesLimits",
+          "fixedEntryLimit",
           "scoring",
           "scoringBounds",
           "tiebreaker"
@@ -41609,6 +41634,15 @@
                 "additionalProperties": false,
                 "description": "The bounds and defaults of the rules the commissioner may set on the contest (#2107)."
               },
+              "fixedEntryLimit": {
+                "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
               "scoring": {
                 "anyOf": [
                   {
@@ -42039,6 +42073,10 @@
                   null
                 ]
               },
+              "canChangeCoverage": {
+                "type": "boolean",
+                "description": "Whether \"Change event\" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies."
+              },
               "createdAt": {
                 "type": "string",
                 "format": "date-time",
@@ -42102,10 +42140,12 @@
               "status",
               "configuration",
               "rulesLimits",
+              "fixedEntryLimit",
               "scoring",
               "scoringBounds",
               "salaryCap",
               "openBlockedBy",
+              "canChangeCoverage",
               "createdAt",
               "updatedAt",
               "tiebreaker"
@@ -42342,7 +42382,7 @@
                           "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                         },
                         "maxEntriesPerSquad": {
-                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                           "type": [
                             "integer",
                             "null"
@@ -42382,7 +42422,7 @@
                           "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                         },
                         "maxEntriesPerSquad": {
-                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                           "type": [
                             "integer",
                             "null"
@@ -42422,7 +42462,7 @@
                           "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                         },
                         "maxEntriesPerSquad": {
-                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                           "type": [
                             "integer",
                             "null"
@@ -42462,7 +42502,7 @@
                           "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
                         },
                         "maxEntriesPerSquad": {
-                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                           "type": [
                             "integer",
                             "null"
@@ -42507,7 +42547,7 @@
                           "maximum": 9007199254740991
                         },
                         "maxEntriesPerSquad": {
-                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                           "type": [
                             "integer",
                             "null"
@@ -42540,7 +42580,7 @@
                           "description": "How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away."
                         },
                         "maxEntriesPerSquad": {
-                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                           "type": [
                             "integer",
                             "null"
@@ -42577,7 +42617,7 @@
                           "type": "boolean"
                         },
                         "maxEntriesPerSquad": {
-                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                           "type": [
                             "integer",
                             "null"
@@ -42603,7 +42643,7 @@
                           ]
                         },
                         "maxEntriesPerSquad": {
-                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                          "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                           "type": [
                             "integer",
                             "null"
@@ -42674,6 +42714,15 @@
                   ],
                   "additionalProperties": false,
                   "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
+                },
+                "fixedEntryLimit": {
+                  "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "minimum": 1,
+                  "maximum": 9007199254740991
                 },
                 "scoring": {
                   "anyOf": [
@@ -43134,6 +43183,7 @@
                 "active",
                 "configuration",
                 "rulesLimits",
+                "fixedEntryLimit",
                 "scoring",
                 "scoringBounds",
                 "tiebreaker"
@@ -43203,7 +43253,7 @@
                     "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -43452,7 +43502,7 @@
                     "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -43701,7 +43751,7 @@
                     "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -43950,7 +44000,7 @@
                     "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -44204,7 +44254,7 @@
                     "maximum": 9007199254740991
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -44446,7 +44496,7 @@
                     "description": "How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -44692,7 +44742,7 @@
                     "type": "boolean"
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -44927,7 +44977,7 @@
                     ]
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -45372,7 +45422,7 @@
                         "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -45412,7 +45462,7 @@
                         "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -45452,7 +45502,7 @@
                         "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -45492,7 +45542,7 @@
                         "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -45537,7 +45587,7 @@
                         "maximum": 9007199254740991
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -45570,7 +45620,7 @@
                         "description": "How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away."
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -45607,7 +45657,7 @@
                         "type": "boolean"
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -45633,7 +45683,7 @@
                         ]
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -45704,6 +45754,15 @@
                 ],
                 "additionalProperties": false,
                 "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
+              },
+              "fixedEntryLimit": {
+                "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 9007199254740991
               },
               "scoring": {
                 "anyOf": [
@@ -46164,6 +46223,7 @@
               "active",
               "configuration",
               "rulesLimits",
+              "fixedEntryLimit",
               "scoring",
               "scoringBounds",
               "tiebreaker"
@@ -46240,7 +46300,7 @@
                     "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -46489,7 +46549,7 @@
                     "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -46738,7 +46798,7 @@
                     "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -46987,7 +47047,7 @@
                     "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -47241,7 +47301,7 @@
                     "maximum": 9007199254740991
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -47483,7 +47543,7 @@
                     "description": "How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away."
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -47729,7 +47789,7 @@
                     "type": "boolean"
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -47964,7 +48024,7 @@
                     ]
                   },
                   "maxEntriesPerSquad": {
-                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                     "type": [
                       "integer",
                       "null"
@@ -53683,14 +53743,13 @@
                   "type": "boolean",
                   "description": "Whether the entry is still in."
                 },
-                "eliminatedInWeek": {
-                  "description": "The week number that put the entry out; null while it is in.",
+                "eliminatedInSlotId": {
+                  "description": "The week that put the entry out, by its covered slot as on the leaderboard's `weeks` (#2634); null while it is in.",
                   "type": [
-                    "integer",
+                    "string",
                     "null"
                   ],
-                  "minimum": -9007199254740991,
-                  "maximum": 9007199254740991
+                  "format": "uuid"
                 },
                 "weeksSurvived": {
                   "type": "integer",
@@ -53871,7 +53930,7 @@
                 "squadId",
                 "squadName",
                 "alive",
-                "eliminatedInWeek",
+                "eliminatedInSlotId",
                 "weeksSurvived",
                 "livesLeft",
                 "livesLost",
@@ -54485,14 +54544,13 @@
               "null"
             ],
             "properties": {
-              "eliminatedInWeek": {
-                "description": "The week number (1 for the contest's first week) that put the entry out: a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week.",
+              "eliminatedInSlotId": {
+                "description": "The week that put the entry out, a covered slot of `slotWeeks`, named there (#2634): a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week.",
                 "type": [
-                  "integer",
+                  "string",
                   "null"
                 ],
-                "minimum": -9007199254740991,
-                "maximum": 9007199254740991
+                "format": "uuid"
               },
               "usedTeams": {
                 "description": "The teams the entry picked in its other submitted weeks, a lost week's included, each with the week it was picked in: it cannot pick them again (until every team is used, where the contest allows). Null on another team's entry, as they could show picks not yet revealed.",
@@ -54508,16 +54566,15 @@
                       "format": "uuid",
                       "description": "The team, by participant: the same team in every week's field."
                     },
-                    "weekNumber": {
-                      "type": "integer",
-                      "minimum": -9007199254740991,
-                      "maximum": 9007199254740991,
-                      "description": "The week the entry picked it in, 1 for the contest's first week."
+                    "contestSeasonSlotId": {
+                      "type": "string",
+                      "format": "uuid",
+                      "description": "The week the entry picked it in: a covered slot of `slotWeeks`, named there (#2634)."
                     }
                   },
                   "required": [
                     "participantId",
-                    "weekNumber"
+                    "contestSeasonSlotId"
                   ],
                   "additionalProperties": false,
                   "description": "A team a survivor entry has already used (#1757)."
@@ -54560,7 +54617,7 @@
               }
             },
             "required": [
-              "eliminatedInWeek",
+              "eliminatedInSlotId",
               "usedTeams",
               "slotWeeks"
             ],
@@ -54616,6 +54673,15 @@
             ],
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
+          },
+          "confidenceValues": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "description": "The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once, without the values the entry's voided picks keep (#2674). Empty where picks carry none. A client offers these and holds no range of its own."
           },
           "tiebreakerMatchId": {
             "description": "The game whose total points the tiebreaker guesses: a bracket's final, a pick'em week's last game by kickoff. Null while there is none.",
@@ -55026,15 +55092,6 @@
                   "type": "boolean",
                   "description": "Whether the game is in the week's slate (#2165): every game but in a ranked pick'em, where only a game with a team ranked its top N is, and none while the poll is awaited. A game outside it takes no pick (422 PREDICTION_GAME_NOT_IN_SLATE) and counts for nothing."
                 },
-                "confidenceOptions": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  },
-                  "description": "The confidence values the game's pick may take (#2674), largest first: 1 to `confidenceCount`, without the values held by a game that has kicked off or by the entry's pick voided when its game was postponed or moved away, which keeps its value. A client offers exactly these. Empty outside a confidence pool, outside the slate, and on another team's entry."
-                },
                 "revealed": {
                   "type": "boolean",
                   "description": "Whether picks on this game are shown to the whole league: from its kickoff once the contest is live."
@@ -55149,7 +55206,6 @@
                 "sides",
                 "locked",
                 "inSlate",
-                "confidenceOptions",
                 "revealed",
                 "pick"
               ],
@@ -55254,6 +55310,7 @@
           "pickedCount",
           "gameCount",
           "confidenceCount",
+          "confidenceValues",
           "tiebreakerMatchId",
           "tiebreakerValue",
           "tiebreaker",
@@ -55797,6 +55854,15 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "confidenceValues": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 9007199254740991
+            },
+            "description": "The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own."
+          },
           "tiebreakerMatchId": {
             "description": "The game an entry's tiebreaker would guess the total points of: a bracket's final, a pick'em week's last game. Null where there is none.",
             "type": [
@@ -56144,15 +56210,6 @@
                   "type": "boolean",
                   "description": "Whether the game is in the week's slate (#2165): every game but in a ranked pick'em, where only a game with a team ranked its top N is, and none while the poll is awaited. A game outside it takes no pick (422 PREDICTION_GAME_NOT_IN_SLATE) and counts for nothing."
                 },
-                "confidenceOptions": {
-                  "type": "array",
-                  "items": {
-                    "type": "integer",
-                    "minimum": -9007199254740991,
-                    "maximum": 9007199254740991
-                  },
-                  "description": "The confidence values the game's pick may take (#2674), largest first: 1 to `confidenceCount`, without the values held by a game that has kicked off or by the entry's pick voided when its game was postponed or moved away, which keeps its value. A client offers exactly these. Empty outside a confidence pool, outside the slate, and on another team's entry."
-                },
                 "pick": {
                   "description": "The trial pick on the game; null when there is none, or it no longer stands (in a bracket, a later pick whose team an earlier trial pick knocked out).",
                   "type": [
@@ -56218,7 +56275,6 @@
                 "sides",
                 "locked",
                 "inSlate",
-                "confidenceOptions",
                 "pick"
               ],
               "additionalProperties": false,
@@ -56236,6 +56292,7 @@
           "pickedCount",
           "gameCount",
           "confidenceCount",
+          "confidenceValues",
           "tiebreakerMatchId",
           "games"
         ],
@@ -70600,6 +70657,7 @@
               "GAME_POSTPONED_NO_DATE",
               "SLOT_CHANGED_AFTER_COMPLETED",
               "STATS_CHANGED_AFTER_SETTLEMENT",
+              "FINAL_BOX_SCORE_MISSING",
               "BRACKET_SEATS_EMPTY",
               "BRACKET_SEATS_UNREADABLE",
               "PLAYER_RATING_HISTORY_MISSING",
@@ -71236,6 +71294,7 @@
                     "GAME_POSTPONED_NO_DATE",
                     "SLOT_CHANGED_AFTER_COMPLETED",
                     "STATS_CHANGED_AFTER_SETTLEMENT",
+                    "FINAL_BOX_SCORE_MISSING",
                     "BRACKET_SEATS_EMPTY",
                     "BRACKET_SEATS_UNREADABLE",
                     "PLAYER_RATING_HISTORY_MISSING",
@@ -71725,6 +71784,7 @@
                   "GAME_POSTPONED_NO_DATE",
                   "SLOT_CHANGED_AFTER_COMPLETED",
                   "STATS_CHANGED_AFTER_SETTLEMENT",
+                  "FINAL_BOX_SCORE_MISSING",
                   "BRACKET_SEATS_EMPTY",
                   "BRACKET_SEATS_UNREADABLE",
                   "PLAYER_RATING_HISTORY_MISSING",
@@ -72431,6 +72491,7 @@
                     "GAME_POSTPONED_NO_DATE",
                     "SLOT_CHANGED_AFTER_COMPLETED",
                     "STATS_CHANGED_AFTER_SETTLEMENT",
+                    "FINAL_BOX_SCORE_MISSING",
                     "BRACKET_SEATS_EMPTY",
                     "BRACKET_SEATS_UNREADABLE",
                     "PLAYER_RATING_HISTORY_MISSING",
@@ -73026,6 +73087,7 @@
                         "GAME_POSTPONED_NO_DATE",
                         "SLOT_CHANGED_AFTER_COMPLETED",
                         "STATS_CHANGED_AFTER_SETTLEMENT",
+                        "FINAL_BOX_SCORE_MISSING",
                         "BRACKET_SEATS_EMPTY",
                         "BRACKET_SEATS_UNREADABLE",
                         "PLAYER_RATING_HISTORY_MISSING",
@@ -79450,7 +79512,7 @@
                         "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -79490,7 +79552,7 @@
                         "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -79530,7 +79592,7 @@
                         "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -79570,7 +79632,7 @@
                         "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -79615,7 +79677,7 @@
                         "maximum": 9007199254740991
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -79648,7 +79710,7 @@
                         "description": "How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away."
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -79685,7 +79747,7 @@
                         "type": "boolean"
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -79711,7 +79773,7 @@
                         ]
                       },
                       "maxEntriesPerSquad": {
-                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                        "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                         "type": [
                           "integer",
                           "null"
@@ -79782,6 +79844,15 @@
                 ],
                 "additionalProperties": false,
                 "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
+              },
+              "fixedEntryLimit": {
+                "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
+                "type": [
+                  "integer",
+                  "null"
+                ],
+                "minimum": 1,
+                "maximum": 9007199254740991
               },
               "scoring": {
                 "anyOf": [
@@ -80242,6 +80313,7 @@
               "active",
               "configuration",
               "rulesLimits",
+              "fixedEntryLimit",
               "scoring",
               "scoringBounds",
               "tiebreaker"
@@ -80789,7 +80861,7 @@
                               "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                             },
                             "maxEntriesPerSquad": {
-                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                               "type": [
                                 "integer",
                                 "null"
@@ -80829,7 +80901,7 @@
                               "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                             },
                             "maxEntriesPerSquad": {
-                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                               "type": [
                                 "integer",
                                 "null"
@@ -80869,7 +80941,7 @@
                               "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                             },
                             "maxEntriesPerSquad": {
-                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                               "type": [
                                 "integer",
                                 "null"
@@ -80909,7 +80981,7 @@
                               "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
                             },
                             "maxEntriesPerSquad": {
-                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                               "type": [
                                 "integer",
                                 "null"
@@ -80954,7 +81026,7 @@
                               "maximum": 9007199254740991
                             },
                             "maxEntriesPerSquad": {
-                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                               "type": [
                                 "integer",
                                 "null"
@@ -80987,7 +81059,7 @@
                               "description": "How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away."
                             },
                             "maxEntriesPerSquad": {
-                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                               "type": [
                                 "integer",
                                 "null"
@@ -81024,7 +81096,7 @@
                               "type": "boolean"
                             },
                             "maxEntriesPerSquad": {
-                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                               "type": [
                                 "integer",
                                 "null"
@@ -81050,7 +81122,7 @@
                               ]
                             },
                             "maxEntriesPerSquad": {
-                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                              "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                               "type": [
                                 "integer",
                                 "null"
@@ -81121,6 +81193,15 @@
                       ],
                       "additionalProperties": false,
                       "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
+                    },
+                    "fixedEntryLimit": {
+                      "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
+                      "type": [
+                        "integer",
+                        "null"
+                      ],
+                      "minimum": 1,
+                      "maximum": 9007199254740991
                     },
                     "scoring": {
                       "anyOf": [
@@ -81581,6 +81662,7 @@
                     "active",
                     "configuration",
                     "rulesLimits",
+                    "fixedEntryLimit",
                     "scoring",
                     "scoringBounds",
                     "tiebreaker"
@@ -82153,7 +82235,7 @@
                                   "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                                 },
                                 "maxEntriesPerSquad": {
-                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                   "type": [
                                     "integer",
                                     "null"
@@ -82193,7 +82275,7 @@
                                   "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                                 },
                                 "maxEntriesPerSquad": {
-                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                   "type": [
                                     "integer",
                                     "null"
@@ -82233,7 +82315,7 @@
                                   "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                                 },
                                 "maxEntriesPerSquad": {
-                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                   "type": [
                                     "integer",
                                     "null"
@@ -82273,7 +82355,7 @@
                                   "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
                                 },
                                 "maxEntriesPerSquad": {
-                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                   "type": [
                                     "integer",
                                     "null"
@@ -82318,7 +82400,7 @@
                                   "maximum": 9007199254740991
                                 },
                                 "maxEntriesPerSquad": {
-                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                   "type": [
                                     "integer",
                                     "null"
@@ -82351,7 +82433,7 @@
                                   "description": "How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away."
                                 },
                                 "maxEntriesPerSquad": {
-                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                   "type": [
                                     "integer",
                                     "null"
@@ -82388,7 +82470,7 @@
                                   "type": "boolean"
                                 },
                                 "maxEntriesPerSquad": {
-                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                   "type": [
                                     "integer",
                                     "null"
@@ -82414,7 +82496,7 @@
                                   ]
                                 },
                                 "maxEntriesPerSquad": {
-                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                  "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                   "type": [
                                     "integer",
                                     "null"
@@ -82485,6 +82567,15 @@
                           ],
                           "additionalProperties": false,
                           "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
+                        },
+                        "fixedEntryLimit": {
+                          "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
+                          "type": [
+                            "integer",
+                            "null"
+                          ],
+                          "minimum": 1,
+                          "maximum": 9007199254740991
                         },
                         "scoring": {
                           "anyOf": [
@@ -82945,6 +83036,7 @@
                         "active",
                         "configuration",
                         "rulesLimits",
+                        "fixedEntryLimit",
                         "scoring",
                         "scoringBounds",
                         "tiebreaker"
@@ -83568,7 +83660,7 @@
                                     "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                                   },
                                   "maxEntriesPerSquad": {
-                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                     "type": [
                                       "integer",
                                       "null"
@@ -83608,7 +83700,7 @@
                                     "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                                   },
                                   "maxEntriesPerSquad": {
-                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                     "type": [
                                       "integer",
                                       "null"
@@ -83648,7 +83740,7 @@
                                     "description": "How many golfer scores count toward the entry total, best first. At most the roster size."
                                   },
                                   "maxEntriesPerSquad": {
-                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                     "type": [
                                       "integer",
                                       "null"
@@ -83688,7 +83780,7 @@
                                     "description": "How many player scores count toward the entry total, best first. At most the entry's total picks."
                                   },
                                   "maxEntriesPerSquad": {
-                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                     "type": [
                                       "integer",
                                       "null"
@@ -83733,7 +83825,7 @@
                                     "maximum": 9007199254740991
                                   },
                                   "maxEntriesPerSquad": {
-                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                     "type": [
                                       "integer",
                                       "null"
@@ -83766,7 +83858,7 @@
                                     "description": "How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away."
                                   },
                                   "maxEntriesPerSquad": {
-                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                     "type": [
                                       "integer",
                                       "null"
@@ -83803,7 +83895,7 @@
                                     "type": "boolean"
                                   },
                                   "maxEntriesPerSquad": {
-                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                     "type": [
                                       "integer",
                                       "null"
@@ -83829,7 +83921,7 @@
                                     ]
                                   },
                                   "maxEntriesPerSquad": {
-                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).",
+                                    "description": "Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.",
                                     "type": [
                                       "integer",
                                       "null"
@@ -83900,6 +83992,15 @@
                             ],
                             "additionalProperties": false,
                             "description": "The bounds and defaults of the rules a contest from the template may set (#2107)."
+                          },
+                          "fixedEntryLimit": {
+                            "description": "The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.",
+                            "type": [
+                              "integer",
+                              "null"
+                            ],
+                            "minimum": 1,
+                            "maximum": 9007199254740991
                           },
                           "scoring": {
                             "anyOf": [
@@ -84360,6 +84461,7 @@
                           "active",
                           "configuration",
                           "rulesLimits",
+                          "fixedEntryLimit",
                           "scoring",
                           "scoringBounds",
                           "tiebreaker"

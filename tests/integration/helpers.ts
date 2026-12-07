@@ -127,6 +127,9 @@ import {
   PrismaUserRepository,
 } from '../../packages/core-api/src/adapters';
 import { PrismaPlayerRatingRepository } from '../../packages/core-api/src/adapters/prisma-player-rating-repository';
+import { PrismaGamePlayerScoreRepository } from '../../packages/core-api/src/adapters/prisma-game-player-score-repository';
+import { PrismaGamePlayerStatRepository } from '../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
+import { GamePlayerScoreService } from '../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import { PlayerRatingService } from '../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { ChampionshipYearCloseService } from '../../packages/core-api/src/modules/championship/year-close-service';
 import { SeasonFirstGameRead } from '../../packages/core-api/src/modules/events/season-first-game-read';
@@ -268,7 +271,7 @@ export function integrationSlotResettles(
   return new SlotResettleService({
     slots: new PrismaSlotStatusRepository(prisma),
     resettles: new PrismaContestResettleRepository(prisma),
-    settlement: wiring.settlement ?? createContestSettlementService(prisma, undefined, { domainEvents }),
+    settlement: wiring.settlement ?? createContestSettlementService(prisma, undefined, { domainEvents, ...integrationSettlementWiring(prisma) }),
     findings: integrationSyncFindings(prisma),
     domainEvents,
     jobs,
@@ -473,7 +476,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   const leaderboardRebuilder = createContestService(prisma, testApp.log, { planEntitlements });
   // What follows each change (#1946), as in index.ts.
   const domainEvents = new DomainEvents({ queue: backgroundJobs.queue, sportEventChanged: contestNotices });
-  const contestSettlement = createContestSettlementService(prisma, testApp.log, { domainEvents });
+  const contestSettlement = createContestSettlementService(prisma, testApp.log, { domainEvents, jobs: backgroundJobs.queue, findings: integrationSyncFindings(prisma) });
   const eventLifecycleService = createEventLifecycleService(prisma, {
     domainEvents,
     logger: testApp.log,
@@ -534,6 +537,8 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   const slotResettles = integrationSlotResettles(prisma, { settlement: contestSettlement, domainEvents });
   // Season competition and phase status (#2158), as index.ts wires it.
   const seasonCompetitionStatuses = integrationSeasonCompetitionStatuses(prisma, { domainEvents });
+  // Players' composite Game scores, written as a box score write queues them (#2027), as index.ts wires it.
+  const gamePlayerScores = new GamePlayerScoreService({ scores: new PrismaGamePlayerScoreRepository(prisma), stats: new PrismaGamePlayerStatRepository(prisma), domainEvents });
   const runner = backgroundJobs.runWith({
     SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
@@ -556,6 +561,10 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
     REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
     CLOSE_SEASON_CHAMPIONSHIP_YEARS: (payload) => championshipYears.closeSeasonYears(payload.sportLeagueSeasonId),
+    SCORE_GAME_PLAYERS: async (payload) => {
+      const counts = await gamePlayerScores.scoreGames(payload);
+      return { changedCount: counts.rowsWritten, result: { ...counts } };
+    },
   }, providerSyncRunLedger);
   backgroundJobRunner = runner;
   backgroundJobs.queue.wakes({ wake: () => { if (!backgroundJobsHeld) runner.wake(); } });
@@ -1259,4 +1268,12 @@ export async function ensureSeasonCupDefinition(sportLeagueId: string, prisma: P
     },
   });
   return definition.id;
+}
+
+/**
+ * What settlement needs beyond its handler map (#2670): the queue its final box score reads go on,
+ * and the sync findings, on the integration queue.
+ */
+export function integrationSettlementWiring(prisma: PrismaClient = getAppPrisma()): { jobs: BackgroundJobQueue; findings: ProviderSyncFindingService } {
+  return { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma) };
 }

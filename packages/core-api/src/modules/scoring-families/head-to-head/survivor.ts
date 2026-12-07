@@ -51,6 +51,8 @@ export interface SurvivorRun {
   weeks: SurvivorWeekResult[];
   /** The index in `weeks` of the week that put the entry out; null while it is still standing. */
   eliminatedAt: number | null;
+  /** The covered slot of the week that put the entry out (#2634); null while it is still standing. */
+  eliminatedInSlotId: string | null;
   /** How many weeks the entry survived: its score. */
   weeksSurvived: number;
   /** The weeks that cost the entry a life, the one that put it out included. */
@@ -81,6 +83,7 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
   const results: SurvivorWeekResult[] = [];
   const usedParticipantIds = new Set<string>();
   let eliminatedAt: number | null = null;
+  let eliminatedInSlotId: string | null = null;
   let weeksSurvived = 0;
   let livesLost = 0;
   for (const week of weeks) {
@@ -106,11 +109,12 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
         outcome = SurvivorWeekOutcome.LIFE_LOST;
       } else {
         eliminatedAt = results.length;
+        eliminatedInSlotId = week.contestSeasonSlotId;
       }
     }
     results.push({ contestSeasonSlotId: week.contestSeasonSlotId, outcome });
   }
-  return { weeks: results, eliminatedAt, weeksSurvived, livesLost, livesLeft: Math.max(lives - livesLost, 0), usedParticipantIds };
+  return { weeks: results, eliminatedAt, eliminatedInSlotId, weeksSurvived, livesLost, livesLeft: Math.max(lives - livesLost, 0), usedParticipantIds };
 }
 
 /**

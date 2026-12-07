@@ -15,7 +15,7 @@ import { EmptyPickSlot } from './empty-pick-slot';
 import { EventScheduleChip } from './event-schedule-chip';
 import { GameCard } from './game-card';
 import { PickedLine, PickOption } from './pick-option';
-import { gameTeams, isSurvivorWeek, teamPollRank, teamUsedInWeek, teamSpread, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
+import { confidenceOptions, gameTeams, isSurvivorWeek, teamPollRank, teamUsedInWeek, teamSpread, type PickEmGame, type PickEmTeam, type PickEmWeek } from './pick-em-week';
 
 /**
  * How a pick stands against its game. A survivor pick reads its week as the API decides it
@@ -55,12 +55,14 @@ function TeamName({ game, spread, team }: { game: PickEmGame; spread: string | n
 function ConfidenceValue({
   canChange,
   game,
+  gamePicks,
   isBusy,
   onChange,
 }: {
   canChange: boolean;
-  /** The game, with the values its pick may take as the API answers them (#2674). */
   game: PickEmGame;
+  /** The week, for its game count and the values its games already kicked off hold. */
+  gamePicks: PickEmWeek;
   isBusy: boolean;
   onChange: (game: PickEmGame, value: number | null) => void;
 }) {
@@ -81,7 +83,7 @@ function ConfidenceValue({
         value={value === null ? '' : String(value)}
       >
         <option value="">{displayString('page.contests.gamesChooseValue')}</option>
-        {game.confidenceOptions.map((option) => (
+        {confidenceOptions(gamePicks, game).map((option) => (
           <option key={option} value={option}>{option}</option>
         ))}
       </Select>
@@ -89,15 +91,9 @@ function ConfidenceValue({
   );
 }
 
-/** A week as a used team names it, by default "Week 11". */
-function defaultWeekName(weekNumber: number): string {
-  return displayString('word.weekNumber', { n: weekNumber });
-}
-
-/** The week a survivor team was used in, named, or null for a team the entry has not used. */
-function usedWeekName(gamePicks: PickEmWeek, team: PickEmTeam, weekName: (weekNumber: number) => string): string | null {
-  const weekNumber = teamUsedInWeek(gamePicks, team);
-  return weekNumber === null ? null : weekName(weekNumber);
+/** The week a survivor team was used in, as the API names it ("Week 11", a playoff's round), or null for a team the entry has not used (#2634). */
+function usedWeekName(gamePicks: PickEmWeek, team: PickEmTeam): string | null {
+  return teamUsedInWeek(gamePicks, team)?.name ?? null;
 }
 
 function PickEmGameCard({
@@ -107,7 +103,6 @@ function PickEmGameCard({
   isBusy,
   onConfidence,
   onPick,
-  weekName,
 }: {
   canChange: boolean;
   game: PickEmGame;
@@ -115,7 +110,6 @@ function PickEmGameCard({
   isBusy: boolean;
   onConfidence: (game: PickEmGame, value: number | null) => void;
   onPick: (game: PickEmGame, team: PickEmTeam) => void;
-  weekName: (weekNumber: number) => string;
 }) {
   const displayPreferences = useDisplayPreferences();
   // A game outside a ranked pick'em's slate takes no pick and counts for nothing (#2165).
@@ -160,7 +154,7 @@ function PickEmGameCard({
             <PickOption
               isBusy={isBusy}
               isPicked={isPicked}
-              usedIn={usedWeekName(gamePicks, team, weekName)}
+              usedIn={usedWeekName(gamePicks, team)}
               key={team.sportEventParticipantId}
               onPick={() => onPick(game, team)}
               testId={testId}
@@ -180,7 +174,7 @@ function PickEmGameCard({
         </Text>
       ) : null}
       {gamePicks.mode === PickEmMode.CONFIDENCE && !isHidden && game.inSlate ? (
-        <ConfidenceValue canChange={choosable} game={game} isBusy={isBusy} onChange={onConfidence} />
+        <ConfidenceValue canChange={choosable} game={game} gamePicks={gamePicks} isBusy={isBusy} onChange={onConfidence} />
       ) : null}
       {/* While the game can be picked, its tiebreaker is typed in the Name and submit card (#1769). */}
       {isTiebreakerGame && !choosable && (gamePicks.ownEntry || tiebreakerShown) ? (
@@ -205,7 +199,6 @@ export function PickEmGames({
   isBusy,
   onConfidence,
   onPick,
-  weekName = defaultWeekName,
 }: {
   /** Whether the viewer may change this week now: their own entry, before its games lock. */
   canChange: boolean;
@@ -214,8 +207,6 @@ export function PickEmGames({
   isBusy: boolean;
   onConfidence: (game: PickEmGame, value: number | null) => void;
   onPick: (game: PickEmGame, team: PickEmTeam) => void;
-  /** What a survivor week is called where a used team says when it was used: "Week 11", or a playoff's round. */
-  weekName?: (weekNumber: number) => string;
 }) {
   const games = [...gamePicks.games].sort(
     (left, right) => Date.parse(left.kickoff) - Date.parse(right.kickoff) || left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber,
@@ -244,7 +235,6 @@ export function PickEmGames({
           gamePicks={gamePicks}
           isBusy={isBusy}
           key={game.sportEventRoundMatchId}
-          weekName={weekName}
           onConfidence={onConfidence}
           onPick={onPick}
         />

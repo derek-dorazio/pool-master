@@ -23,7 +23,7 @@ export function ContestPage() {
   const contestQuery = useContestQuery(contestId);
 
   if (!contestQuery.data) {
-    return <ContestPagePending isError={contestQuery.isError} onRetry={() => void contestQuery.refetch()} />;
+    return <ContestPagePending error={contestQuery.error} onRetry={() => void contestQuery.refetch()} />;
   }
   return showsLeaderboard(contestQuery.data) ? <ContestLeaderboardPage /> : <ContestEntryListPage />;
 }

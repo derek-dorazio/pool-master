@@ -236,7 +236,7 @@ describe('rating a league\'s players', () => {
 
     expect(await historyFindings(league.id)).toEqual([]);
     const scoringJobs = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SCORE_GAME_PLAYERS, sportEventId: sportEventIdOf(1) }, select: { payload: true } });
-    expect(scoringJobs.map((job) => job.payload)).toEqual([{ sportLeagueId: league.id, sportEventId: sportEventIdOf(1), sportEventRoundMatchGameIds: [expect.any(String)] }]);
+    expect(scoringJobs.map((job) => job.payload)).toEqual([{ sportLeagueId: league.id, sportEventId: sportEventIdOf(1), sportEventRoundMatchGameIds: [expect.any(String)], finalBoxScoreGameIds: [] }]);
   });
 
   it('scoring a completed slot\'s Games under the composite writes a rating of the league with the scores, so the queued scoring closes the loop', async () => {

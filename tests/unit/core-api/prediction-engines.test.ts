@@ -54,6 +54,14 @@ describe('pick\'em engine — acceptsConfidence', () => {
   });
 });
 
+describe('pick\'em engine — confidenceValues', () => {
+  it('offers a confidence week 1 to its count, largest first, leaving out the values voided picks keep, and a straight-up week none', () => {
+    expect(pickEmPredictionEngine.confidenceValues({ configuration: CONFIDENCE, confidenceCount: 3, heldConfidences: [] })).toEqual([3, 2, 1]);
+    expect(pickEmPredictionEngine.confidenceValues({ configuration: CONFIDENCE, confidenceCount: 3, heldConfidences: [2] })).toEqual([3, 1]);
+    expect(pickEmPredictionEngine.confidenceValues({ configuration: STRAIGHT_UP, confidenceCount: 3, heldConfidences: [] })).toEqual([]);
+  });
+});
+
 describe('pick\'em engine — findWeekIssues', () => {
   /** A week of three games with none unplayed: values run 1 to 3, none held. */
   const COUNTED = { confidenceCount: 3, heldConfidences: [] };

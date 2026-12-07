@@ -29,6 +29,32 @@ export interface StatGame {
    * stats raises STATS_CHANGED_AFTER_SETTLEMENT for a root admin, and re-scores no contest.
    */
   coveredBySettledPlayerPickContest: boolean;
+  /** When the Game was last written COMPLETED; null while it is not. */
+  completedAt: Date | null;
+  /** Whether a box score read begun after the Game was final has already been written and scored (#2670). */
+  finalBoxScoreRead: boolean;
+}
+
+/**
+ * A final Game a contest picking players waits on (#2670): no box score read begun after its
+ * final has been written and scored yet. With what its wait is measured by and its finding names.
+ */
+export interface FinalBoxScoreAwaitedGame {
+  sportEventRoundMatchGameId: string;
+  sportEventId: string;
+  sportLeagueId: string;
+  seasonSlotId: string;
+  completedAt: Date;
+  /** The league's selected provider, which reads the box score; null when no provider syncs it. */
+  provider: {
+    /** The Provider row (`providers.id`). */
+    providerId: string;
+    providerCode: ProviderCode;
+    /** Its provider league's `finalBoxScoreWaitMinutes`. */
+    waitMinutes: number;
+    /** The provider's own id for the Game; null when it has none. */
+    providerGameId: string | null;
+  } | null;
 }
 
 /** A player a box score's feed id names. */
@@ -66,8 +92,17 @@ export interface GamePlayerStatRepository {
   findGameStats(sportEventRoundMatchGameIds: readonly string[]): Promise<GamePlayerStatRow[]>;
   /**
    * Replaces the Games' stat rows with these, in one transaction: each Game named keeps only the
-   * rows given for it, and `jobs` (the work that follows the change) commit with them. The
+   * rows given for it, and `jobs` (the work that follows the change) commit with them; with no
+   * Game named, the jobs alone are written (a final read that changed nothing, #2670). The
    * database refuses a side that is not one of its Game's Match's.
    */
-  replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[]; jobs: readonly BackgroundJobRequest[] }): Promise<void>;
+  /**
+   * The final Games of these Season slots that a box score is read for (no test event's) and
+   * whose box score has not been read since they were final (#2670). Moved Games are left out.
+   * One read, however many.
+   */
+  findFinalBoxScoreAwaitedGames(seasonSlotIds: readonly string[]): Promise<FinalBoxScoreAwaitedGame[]>;
+  /** The latest `finalBoxScoreAt` of these Season slots' Games (#2688); null when none has one. One read. */
+  findLatestFinalBoxScoreAt(seasonSlotIds: readonly string[]): Promise<Date | null>;
+    replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[]; jobs: readonly BackgroundJobRequest[] }): Promise<void>;
 }

@@ -219,7 +219,7 @@ describe('Survivor contest leaderboard', () => {
     expect(await screen.findAllByTestId(/^survivor-leaderboard-detail-slot-week-\d-entry-1$/)).toHaveLength(6);
     expect(screen.getByTestId('survivor-leaderboard-detail-slot-week-3-entry-1')).toBeInTheDocument();
     expect(screen.queryByTestId('survivor-leaderboard-detail-slot-week-2-entry-1')).not.toBeInTheDocument();
-    expect(screen.getByTestId('survivor-leaderboard-earlier-entry-1')).toHaveTextContent('Weeks 1–2 ›');
+    expect(screen.getByTestId('survivor-leaderboard-earlier-entry-1')).toHaveTextContent('Week 1 – Week 2 ›');
   });
 
   it('heads a playoff survivor pool by its round names and says the round an entry went out in', async () => {

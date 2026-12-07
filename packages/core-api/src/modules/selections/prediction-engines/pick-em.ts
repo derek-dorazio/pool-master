@@ -70,6 +70,14 @@ export const pickEmPredictionEngine: PredictionEngine = {
       && confidence <= confidenceCount;
   },
 
+  // A confidence pool ranks its week's games 1 to its count, each value once (#717); a value a voided
+  // pick keeps is no other pick's to take (#2674).
+  confidenceValues({ configuration, confidenceCount, heldConfidences }) {
+    if (pickEmMode(configuration) !== PickEmMode.CONFIDENCE) return [];
+    const held = new Set(heldConfidences);
+    return Array.from({ length: confidenceCount }, (_, index) => confidenceCount - index).filter((value) => !held.has(value));
+  },
+
   findWeekIssues({ configuration, gameMatchIds, predictions, confidenceCount, heldConfidences }) {
     const issues: PredictionIssue[] = [];
     const games = new Set(gameMatchIds);

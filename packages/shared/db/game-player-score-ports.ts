@@ -21,6 +21,13 @@ export interface ScoringGame {
    * so its new scores rate the league again.
    */
   inRatingWindow: boolean;
+  /** The event the Game is played in. */
+  sportEventId: string;
+  /**
+   * Whether a contest not yet final covering the Game's slot names a profile (#2681): its live
+   * board is computed from these scores, so new ones rebuild the event's boards.
+   */
+  contestScored: boolean;
 }
 
 /** One stat a profile counts: `points` for every `perUnits` of it. */
@@ -80,13 +87,16 @@ export interface GamePlayerScoreRepository {
    * transaction; its rows under any other profile are kept. Answers false, having written
    * nothing, when a scoring of the same Games running alongside wrote a row first (the unique
    * key refused one of these), so the caller scores again from the stats as they now stand.
-   * `jobs` (the write's follow-ups) commit with the rows.
+   * `jobs` (the write's follow-ups) commit with the rows, and so does the mark on each Game of
+   * `finalBoxScoreGameIds` not marked yet that it has its final box score (#2670), at `scoredAt`.
    */
   replaceGameScores(input: {
     sportLeagueId: string;
     games: readonly { sportEventRoundMatchGameId: string; platformScoringProfileIds: readonly string[] }[];
     rows: readonly GamePlayerScoreRow[];
     jobs?: readonly BackgroundJobRequest[];
+    finalBoxScoreGameIds?: readonly string[];
+    scoredAt?: Date;
   }): Promise<boolean>;
 }
 

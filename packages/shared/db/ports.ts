@@ -722,6 +722,12 @@ export type ContestCreate = Pick<
   /** A squares contest's Game (#2050), one of a covered slot's. */
   squaresGameId?: string;
   /**
+   * The composite its picks are scored by (#2027): its sport league's scoring profile, copied when
+   * a contest picking players is made, so a later change of the league's profile leaves it be.
+   * Absent or null for a contest type that scores no composite.
+   */
+  platformScoringProfileId?: string | null;
+  /**
    * Its configuration, with its own scoring and rules rows and its template's tiebreaker copied
    * (#2018), written with the contest in one transaction: a contest never exists without one.
    */

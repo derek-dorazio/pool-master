@@ -24,12 +24,12 @@ function pickOf(picks: GamePicksResponse | undefined, options: { field?: boolean
 const picked = week1Games({ 3: { pick: weekPick(NFL_TEAMS.eagles) } });
 
 describe('useSurvivorEntryPick', () => {
-  it('names the survivor entry\'s pick by the week it is for and the team\'s short name', () => {
-    expect(pickOf(survivorWeekFixture({ games: picked }))).toBe('Week 2: PHI');
+  it('names the survivor entry\'s pick by the name of the week it is for (Week 6, the second week of a contest from Week 5) and the team\'s short name', () => {
+    expect(pickOf(survivorWeekFixture({ games: picked }))).toBe('Week 6: PHI');
   });
 
   it('falls back to the team\'s own name while the field is not read, and leaves out a week the picks name none for', () => {
-    const noWeek = survivorWeekFixture({ games: picked, survivor: { eliminatedInWeek: null, usedTeams: [], slotWeeks: [] } });
+    const noWeek = survivorWeekFixture({ games: picked, survivor: { eliminatedInSlotId: null, usedTeams: [], slotWeeks: [] } });
     expect(pickOf(noWeek, { field: false })).toBe('Eagles');
   });
 

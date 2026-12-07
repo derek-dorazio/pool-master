@@ -81,6 +81,7 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
     pickedCount: pickedTeam ? 1 : 0,
     gameCount: 1,
     confidenceCount: null,
+    confidenceValues: [],
     tiebreakerMatchId: 'match-1',
     games: [{
       sportEventRoundMatchId: 'match-1',
@@ -96,7 +97,6 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
       sides: awayAtHomeSides(bills, chiefs, { spread: 3.5 }),
       locked: false,
       inSlate: true,
-      confidenceOptions: [],
       pick: pickedTeam
         ? { sportEventParticipantId: pickedTeam.sportEventParticipantId, fedSeasonSeatId: null, sideNumber: pickedTeam === bills ? 1 : 2, confidence: null }
         : null,

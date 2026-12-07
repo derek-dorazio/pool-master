@@ -855,8 +855,8 @@ describe('My team › Create team', () => {
     renderTeamRoutes();
 
     expect(await screen.findByRole('heading', { name: 'Create your team' })).toBeInTheDocument();
-    const name = screen.getByRole('textbox', { name: 'Your team name' });
-    expect(name).toHaveValue("Casey Commissioner");
+    const name = screen.getByRole('textbox', { name: /^Your team name/ });
+    expect(name).toHaveValue('');
     fireEvent.change(name, { target: { value: 'Ocean Winkers' } });
     fireEvent.click(screen.getByTestId(`team-icon-${TeamIconKey.CAPTAIN_WINK_OCEAN}`));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -866,6 +866,21 @@ describe('My team › Create team', () => {
       body: { name: 'Ocean Winkers', iconKey: TeamIconKey.CAPTAIN_WINK_OCEAN },
     })));
     expect(await screen.findByTestId('my-team-identity')).toHaveTextContent('Ocean Winkers');
+  });
+
+  it('creates the member\'s squad with no name when they leave it blank, so the API names it after them, unique in the league', async () => {
+    primeTeam({ role: 'COMMISSIONER', squadId: null, squads: [] });
+    createLeagueSquadMock.mockResolvedValue(apiSuccess(updateLeagueSquadData(buildLeagueSquad({ name: 'Casey Commissioner 2' }))));
+
+    renderTeamRoutes();
+
+    expect(await screen.findByRole('heading', { name: 'Create your team' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(createLeagueSquadMock).toHaveBeenCalledWith(expect.objectContaining({
+      path: { id: 'league-1' },
+      body: { iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD },
+    })));
   });
 
   it('offers the name-and-icon form without reading any team when the viewer has none yet', async () => {

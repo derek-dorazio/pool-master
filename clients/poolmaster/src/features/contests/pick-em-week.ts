@@ -27,7 +27,7 @@ export type PickEmTeam = NonNullable<PickEmSide['team']>;
  */
 export type PickEmWeek = Pick<
   GamePicksResponse,
-  'againstTheSpread' | 'confidenceCount' | 'gameCount' | 'mode' | 'ownEntry' | 'contestType' | 'slate' | 'survivor' | 'tiebreakerMatchId' | 'tiebreaker' | 'tiebreakerValue'
+  'againstTheSpread' | 'confidenceCount' | 'confidenceValues' | 'gameCount' | 'mode' | 'ownEntry' | 'contestType' | 'slate' | 'survivor' | 'tiebreakerMatchId' | 'tiebreaker' | 'tiebreakerValue'
 > & { games: PickEmGame[] };
 type GamePickWrite = SaveGamePicksRequest['picks'][number];
 
@@ -104,9 +104,20 @@ export function isSurvivorWeek(gamePicks: Pick<GamePicksResponse, 'contestType'>
   return gamePicks.contestType === ContestType.SURVIVOR;
 }
 
-/** The week number the survivor entry picked the team in, in another week it submitted (#1757); null for a team it has not used. */
-export function teamUsedInWeek(gamePicks: Pick<GamePicksResponse, 'survivor'>, team: PickEmTeam): number | null {
-  return gamePicks.survivor?.usedTeams?.find((used) => used.participantId === team.participantId)?.weekNumber ?? null;
+/** A survivor entry that is out: it picks no later week. */
+export function isEliminated(gamePicks: Pick<GamePicksResponse, 'survivor'>): boolean {
+  return (gamePicks.survivor?.eliminatedInSlotId ?? null) !== null;
+}
+
+/** The week, named as the API names it, the survivor entry picked the team in, in another week it submitted (#1757, #2634); null for a team it has not used. */
+export function teamUsedInWeek(gamePicks: Pick<GamePicksResponse, 'survivor'>, team: PickEmTeam): SlotWeek | null {
+  const used = gamePicks.survivor?.usedTeams?.find((each) => each.participantId === team.participantId);
+  return used === undefined ? null : seasonWeekOf(gamePicks, used.contestSeasonSlotId);
+}
+
+/** One of the season's weeks, by its covered slot, as the API names it (#2634); null for a slot it does not list. */
+export function seasonWeekOf(gamePicks: Pick<GamePicksResponse, 'survivor'>, contestSeasonSlotId: string | null): SlotWeek | null {
+  return gamePicks.survivor?.slotWeeks.find((week) => week.contestSeasonSlotId === contestSeasonSlotId) ?? null;
 }
 
 /** The team a survivor week's pick names, or null with none shown. */
@@ -157,6 +168,20 @@ export function confidencePicks(games: readonly PickEmGame[], game: PickEmGame, 
   return picks;
 }
 
+/**
+ * The confidence values a game's pick may take: the API's (#2629), leaving out the values held by
+ * games that have kicked off, since those picks can no longer give their value up.
+ */
+export function confidenceOptions(gamePicks: Pick<PickEmWeek, 'confidenceValues' | 'games'>, game: PickEmGame): number[] {
+  const { confidenceValues, games } = gamePicks;
+  const held = new Set(games.flatMap((other) => (
+    other.sportEventRoundMatchId !== game.sportEventRoundMatchId && other.locked && other.pick?.confidence != null
+      ? [other.pick.confidence]
+      : []
+  )));
+  return confidenceValues.filter((value) => !held.has(value));
+}
+
 /** What still keeps a confidence week from submitting: picks with no value, and values used twice. */
 function confidenceHint(gamePicks: GamePicksResponse): string | null {
   const values = gamePicks.games.flatMap((game) => (game.pick ? [game.pick.confidence] : []));
@@ -199,7 +224,7 @@ export function weekSubmitHint(
  * The survivor season's weeks, in play order, as the API names and numbers them (#2016, 18.A0):
  * each covered slot, a playoff's rounds included. Empty outside a survivor pool.
  */
-export function seasonWeeks(gamePicks: Pick<GamePicksResponse, 'survivor'>): SlotWeek[] {
+function seasonWeeks(gamePicks: Pick<GamePicksResponse, 'survivor'>): SlotWeek[] {
   return gamePicks.survivor?.slotWeeks ?? [];
 }
 

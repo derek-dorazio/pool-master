@@ -106,6 +106,7 @@ import {
   PlanCap,
   storedContestRules,
   contestRulesProblem,
+  fixedEntryLimitOf,
   hasSportEventStarted,
   tiebreakerKindIsRead,
   contestSetChoice,
@@ -437,8 +438,13 @@ export class ContestManagementService {
         CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH,
       );
     }
-    // A contest picking players needs a league that can score and tier them (#2030).
-    if (PLAYER_PICK_CONTEST_TYPES.includes(input.contestType) && !(await this.clutchCardOffering.findOfferingLeagueIds([sportEvent.sportLeagueId])).has(sportEvent.sportLeagueId)) {
+    // A contest picking players needs a league that can score and tier them (#2030), and is
+    // scored by that league's scoring profile, copied onto it (#2027).
+    const picksPlayers = PLAYER_PICK_CONTEST_TYPES.includes(input.contestType);
+    const platformScoringProfileId = picksPlayers
+      ? (await this.clutchCardOffering.findOfferedScoringProfileIds([sportEvent.sportLeagueId])).get(sportEvent.sportLeagueId) ?? null
+      : null;
+    if (picksPlayers && platformScoringProfileId === null) {
       this.logger.warn({ sportLeagueId: sportEvent.sportLeagueId, contestType: input.contestType }, 'contest management create contest refused on a league that does not offer player picks');
       throw new ContestManagementError('This sport league does not offer the Clutch Card: its provider sends no player stats, or it names no scoring or player tier profile.', CONTEST_CLUTCH_CARD_NOT_OFFERED);
     }
@@ -509,6 +515,7 @@ export class ContestManagementService {
       status: ContestStatus.DRAFT,
       contestType,
       squaresGameId: input.sportEventRoundMatchGameId,
+      platformScoringProfileId,
       // The contest gets its own scoring configuration, a copy of its template's, made with it
       // and never shared (#2018).
       configuration: {
@@ -637,8 +644,9 @@ export class ContestManagementService {
     const squaresBoxLimitOnly = contest.contestType === ContestType.SQUARES
       && contest.status === ContestStatus.OPEN
       && contest.drawnAt === undefined;
-    if (squaresBoxLimitOnly && (input.maxEntriesPerSquad !== (configuration.maxEntriesPerSquad ?? null) || (input.name !== undefined && input.name !== contest.name))) {
-      this.logger.warn({ contestId }, 'contest management update configuration refused an entry limit change on an open squares contest');
+    // Its entry limit is fixed (#2629): the rules check below refuses any other.
+    if (squaresBoxLimitOnly && input.name !== undefined && input.name !== contest.name) {
+      this.logger.warn({ contestId }, 'contest management update configuration refused a rename of an open squares contest');
       throw new ContestManagementError(
         'This contest is open to the league, so only its box limit can change, until the numbers are drawn.',
         CONTEST_CONFIGURATION_LOCKED,
@@ -764,13 +772,12 @@ export class ContestManagementService {
       this.logger.warn({ leagueId, contestId }, 'contest management set coverage missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
-    if (contest.status !== ContestStatus.DRAFT) {
+    const refusal = coverageChangeRefusal(contest);
+    if (refusal === CoverageChangeRefusal.NOT_SET_UP) {
       this.logger.warn({ contestId, status: contest.status }, 'contest management set coverage refused outside Set up');
       throw coverageLockedError();
     }
-    // A squares contest covers its game's slot, chosen with its game at create (#711): moving it
-    // would leave that game on an event it no longer covers, so its event stays.
-    if (contest.contestType === ContestType.SQUARES) {
+    if (refusal === CoverageChangeRefusal.SQUARES) {
       this.logger.warn({ contestId }, 'contest management set coverage refused for a squares contest');
       throw new ContestManagementError(
         'A squares contest is built on one game, so its event cannot change. Delete it and create another on the right game.',
@@ -1045,10 +1052,6 @@ export class ContestManagementService {
     return sportLeaguesPerYear === null ? { sportLeaguesPerYear } : { sportLeaguesPerYear, sportLeagueId };
   }
 
-  /**
-   * A squares contest takes one entry per squad (#711, design Q3.3): the box limit is per entry, so
-   * a second entry would double a squad's boxes. Any other entry limit, or none, is refused.
-   */
   /** Refuses rules no event can make valid (#2626), as a template edit refuses them. */
   private assertNoRulesProblem(rules: ContestRules, maxEntriesPerSquad: number | null): void {
     const problem = contestRulesProblem(rules, maxEntriesPerSquad);
@@ -1510,6 +1513,28 @@ function sportsLeagueLimitError(cap: number, championshipYear: number, used: num
   );
 }
 
+/** Why a contest's coverage (its event and starting slot) cannot change now (#2014). */
+const CoverageChangeRefusal = {
+  /** Once a contest opens, what it covers is fixed. */
+  NOT_SET_UP: 'NOT_SET_UP',
+  /**
+   * A squares contest covers its game's slot, chosen with its game at create (#711): moving it
+   * would leave that game on an event it no longer covers, so its event stays.
+   */
+  SQUARES: 'SQUARES',
+} as const;
+type CoverageChangeRefusal = (typeof CoverageChangeRefusal)[keyof typeof CoverageChangeRefusal];
+
+/**
+ * Why Change event would be refused now, or null when it would succeed: the one rule
+ * `setContestCoverage` applies and the managed-contest read reports as `canChangeCoverage` (#2634).
+ */
+function coverageChangeRefusal(contest: { status: ContestStatus; contestType: ContestType }): CoverageChangeRefusal | null {
+  if (contest.status !== ContestStatus.DRAFT) return CoverageChangeRefusal.NOT_SET_UP;
+  if (contest.contestType === ContestType.SQUARES) return CoverageChangeRefusal.SQUARES;
+  return null;
+}
+
 function coverageLockedError(): ContestManagementError {
   return new ContestManagementError(
     'This contest is no longer in Set up, so its event and starting slot can no longer change.',
@@ -1627,10 +1652,12 @@ function buildContestManagementDetail(
     sportEvents,
     picksByTier: picksByTier(contest.contestType),
     rulesLimits: contestRulesLimits(pollRankCount),
+    fixedEntryLimit: fixedEntryLimitOf(contest.contestType),
     scoring: configuration.scoring,
     scoringBounds: contestScoringBounds(),
     salaryCap,
     openBlockedBy,
+    canChangeCoverage: coverageChangeRefusal(contest) === null,
     name: contest.name,
     status: contest.status,
     createdAt: contest.createdAt.toISOString(),

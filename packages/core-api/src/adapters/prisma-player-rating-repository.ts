@@ -8,7 +8,7 @@
 
 import { PrismaSlotProviderMatchType, type PrismaClient } from '@prisma/client';
 import type { PlayerRatingRepository, RatingGameScores, RatingLeague, RatingRosterRow, RatingWeekSlot, RatingWindowHistory, RatingWrite } from '@poolmaster/shared/db';
-import { MatchStatus, ParticipantType, ratingWindowSeasonIds, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { MatchStatus, ParticipantType, ratingWindowSeasonIds, SeasonSlotStatus, type BackgroundJobRequest, NOT_OVER_SEASON_SLOT_STATUSES } from '@poolmaster/shared/domain';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 import { calendarWeekOf } from './prisma-slot-provider-place';
 
@@ -134,7 +134,7 @@ export class PrismaPlayerRatingRepository implements PlayerRatingRepository {
         sportLeagueId,
         sportLeagueSeasonId: { in: seasonIds },
         isTestData: false,
-        status: { in: [SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.IN_PROGRESS] },
+        status: { in: [...NOT_OVER_SEASON_SLOT_STATUSES] },
         seasonCompetition: { firstGameAt: { not: null } },
         definition: { weekNumber: { not: null }, providerMappings: { some: byWeek } },
       },

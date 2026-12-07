@@ -187,6 +187,8 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
 
     expect(view.pickedCount).toBe(2);
     expect(view.gameCount).toBe(3);
+    // The values a confidence week's picks take, largest first (#2629): the web offers these and holds none of its own.
+    expect(view.confidenceValues).toEqual([3, 2, 1]);
     expect(view.status).toBe(ContestEntryStatus.DRAFT);
     expect(context.storedPicks()).toEqual([
       ['game-1', homeAwayOf(context.games.thursday).homeSportEventParticipantId, 3],
@@ -299,6 +301,13 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     // Sunday's game kicks off last: the Monday game has no time of its own, so it kicks off at the event's start.
     expect(view).toMatchObject({ tiebreakerValue: 45, tiebreakerMatchId: context.games.sunday.id });
     expect(expectDefined(context.world.entries.get('entry-alice')).slots).toEqual([expect.objectContaining({ contestSeasonSlotId: context.entrySlotId, tiebreakerValue: 45 })]);
+  });
+
+  it('offers no confidence values in a straight-up pool, whose picks carry none (#2629)', async () => {
+    const context = setup({ mode: PickEmMode.STRAIGHT_UP });
+    const view = await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, null)] });
+
+    expect(view.confidenceValues).toEqual([]);
   });
 
   it('refuses any confidence value in a straight-up pool with 409 PREDICTION_CONFIDENCE_INVALID', async () => {
@@ -570,7 +579,7 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     expect(view.voidedPicks).toEqual([expect.objectContaining({ sportEventRoundMatchId: games.sunday.id, reason: PredictionVoidReason.GAME_MOVED, movedToSlotName: 'Week 15' })]);
     // Values 3 and 1 still fit 1 to 3 (the moved game counts, the cancelled one never did) with the moved game's 2 kept.
     expect([view.status, view.confidenceCount]).toEqual([ContestEntryStatus.SUBMITTED, 3]);
-    expect(view.games.map((game) => game.confidenceOptions)).toEqual([[3, 1], [3, 1]]);
+    expect(view.confidenceValues).toEqual([3, 1]);
   });
 
   it('takes a change after the first kickoff on a week whose game was postponed: its values stay in range, and the postponed game\'s value stays its own', async () => {
@@ -585,8 +594,8 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     // Sunday's pick switches team, keeping its 2: Thursday's 3 and Sunday's 2 are valid beside Monday's kept 1.
     const view = await service.saveGamePicks({ ...input, picks: [pick(games.sunday, 2, 'away')] });
     expect(view.status).toBe(ContestEntryStatus.SUBMITTED);
-    // Sunday may not take the 1 the postponed game's pick keeps, nor Thursday's 3 now it has kicked off.
-    expect(view.games.find((game) => game.match.id === games.sunday.id)?.confidenceOptions).toEqual([2]);
+    // No pick may take the 1 the postponed game's pick keeps.
+    expect(view.confidenceValues).toEqual([3, 2]);
     await expectRefused(service.saveGamePicks({ ...input, picks: [pick(games.sunday, 1)] }), 'PREDICTION_CONFIDENCE_INVALID', 409);
   });
 
@@ -600,6 +609,7 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     const view = await service.submitGamePicks(input);
 
     expect([view.status, view.gameCount, view.confidenceCount]).toEqual([ContestEntryStatus.SUBMITTED, 2, 3]);
+    expect(view.confidenceValues).toEqual([3, 2, 1]);
   });
 
   it('keeps a submitted week submitted when its picks that stand still pass, and voids a pick only once', async () => {
@@ -1011,6 +1021,7 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
 
     expect(preview.mode).toBe(PickEmMode.CONFIDENCE);
     expect(preview.gameCount).toBe(3);
+    expect(preview.confidenceValues).toEqual([3, 2, 1]);
     expect(preview.games.map((row) => row.match.matchNumber)).toEqual([1, 2, 3]);
     expect(preview.pickedCount).toBe(2);
     expect(preview.games[0].pick).toMatchObject({ sportEventParticipantId: homeAwayOf(context.games.thursday).homeSportEventParticipantId, fedSeasonSeatId: null, confidence: 3 });

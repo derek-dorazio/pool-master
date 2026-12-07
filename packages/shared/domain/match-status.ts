@@ -13,9 +13,12 @@ export function isMatchUnplayed(status: MatchStatus): boolean {
   return UNPLAYED_MATCH_STATUSES.includes(status);
 }
 
+/** Statuses of a Match that will not be played further: its result is in, or it was cancelled. */
+export const DECIDED_MATCH_STATUSES: readonly MatchStatus[] = [MatchStatus.COMPLETED, MatchStatus.CANCELLED];
+
 /** Whether a Match will not be played further: its result is in, or it was cancelled. */
 export function isMatchDecided(status: MatchStatus): boolean {
-  return status === MatchStatus.COMPLETED || status === MatchStatus.CANCELLED;
+  return DECIDED_MATCH_STATUSES.includes(status);
 }
 
 /**
