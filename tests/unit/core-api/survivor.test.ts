@@ -594,6 +594,23 @@ describe('PredictionService — a survivor week', () => {
     expect((await context.predictions.submitGamePicks(context.input('Alice'))).status).toBe(ContestEntryStatus.SUBMITTED);
   });
 
+  it('reopens the week a void left short when a retried void run finds the pick already voided by a try that stopped before reopening it', async () => {
+    const context = beforeWeek3();
+    const { g5 } = context.gamesByNumber;
+    await context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Raiders')] });
+    await context.predictions.submitGamePicks(context.input('Alice'));
+    // The first try voids the pick and its lease is taken before it reopens the week.
+    context.games.putMatches([{ ...expectDefined(context.games.matches.get(g5.id)), status: MatchStatus.POSTPONED }]);
+    await context.games.predictionRepo().voidOnMatches([{ sportEventRoundMatchId: g5.id, reason: PredictionVoidReason.GAME_POSTPONED }], [ContestType.SURVIVOR], WEEK_3, []);
+    expect((await context.predictions.getGamePicks(context.input('Alice'))).status).toBe(ContestEntryStatus.SUBMITTED);
+
+    const retry = await context.predictions.voidUnplayedGamePicks(context.week3.id, { renewLease: async () => true });
+
+    expect(retry).toEqual({ voidedCount: 0, reopenedCount: 1 });
+    expect((await context.predictions.getGamePicks(context.input('Alice'))).status).toBe(ContestEntryStatus.DRAFT);
+    expect(await context.predictions.voidUnplayedGamePicks(context.week3.id, { renewLease: async () => true })).toEqual({ voidedCount: 0, reopenedCount: 0 });
+  });
+
   it('lets an entry whose pick is voided after the week started survive the week, with its team not used up', async () => {
     const context = beforeWeek3();
     const { g5, g6 } = context.gamesByNumber;

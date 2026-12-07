@@ -756,6 +756,8 @@ export class PredictionService {
    * void job's handler: a pick already voided is left alone, so running it again changes nothing.
    * The voids are one write; the weeks are reopened one by one across every league, so the job
    * renews its lease every `REOPENS_PER_LEASE` of them (#2691), and stops if another try took it.
+   * The weeks looked at are those of every voided pick on these games, not only this run's, so a
+   * try that takes over from one that stopped part way reopens the weeks it did not reach.
    */
   async voidUnplayedGamePicks(sportEventId: string, lease: { renewLease: () => Promise<boolean> }): Promise<{ voidedCount: number; reopenedCount: number }> {
     const matches = await this.deps.matches.findBySportEvent(sportEventId);
@@ -768,10 +770,12 @@ export class PredictionService {
     const rebuild = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId });
     const voided = await this.deps.predictions.voidOnMatches(voids, VOIDING_CONTEST_TYPES, this.now(), rebuild.jobs);
     if (voided.length > 0) rebuild.queued();
+    // Every voided pick on these games, an earlier try's too (#2691): a week it left un-reopened is reopened now.
+    const reached = await this.deps.predictions.findVoidedOnMatches(voids.map((each) => each.sportEventRoundMatchId), VOIDING_CONTEST_TYPES);
     // Each week a void reached is its own slot's (#2016, 18.A0): one reopen per entry and slot.
     const seasonSlotOfMatch = new Map(matches.map((match) => [match.id, match.slot.seasonSlotId]));
     const slotsByEntry = new Map<string, Set<string>>();
-    for (const pick of voided) {
+    for (const pick of reached) {
       const seasonSlotId = seasonSlotOfMatch.get(pick.sportEventRoundMatchId);
       if (seasonSlotId !== undefined) slotsByEntry.set(pick.contestEntryId, (slotsByEntry.get(pick.contestEntryId) ?? new Set<string>()).add(seasonSlotId));
     }

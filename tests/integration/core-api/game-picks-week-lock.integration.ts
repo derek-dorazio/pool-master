@@ -65,6 +65,7 @@ function predictionService(before: () => Promise<void> = async () => {}) {
     findByEntriesAndEvents: (...args) => real.findByEntriesAndEvents(...args),
     hasAnyOnMatch: (...args) => real.hasAnyOnMatch(...args),
     voidOnMatches: (...args) => real.voidOnMatches(...args),
+    findVoidedOnMatches: (...args) => real.findVoidedOnMatches(...args),
     save: async (change) => {
       await before();
       return real.save(change);

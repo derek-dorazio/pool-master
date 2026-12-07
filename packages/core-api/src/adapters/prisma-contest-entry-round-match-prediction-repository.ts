@@ -131,6 +131,19 @@ export class PrismaContestEntryRoundMatchPredictionRepository implements Contest
     });
   }
 
+  async findVoidedOnMatches(sportEventRoundMatchIds: readonly string[], contestTypes: readonly ContestType[]): Promise<VoidedGamePick[]> {
+    if (sportEventRoundMatchIds.length === 0) return [];
+    return this.prisma.contestEntryRoundMatchPrediction.findMany({
+      where: {
+        sportEventRoundMatchId: { in: [...sportEventRoundMatchIds] },
+        voidedAt: { not: null },
+        contestEntry: { contest: { contestType: { in: [...contestTypes] } } },
+      },
+      select: { contestEntryId: true, sportEventRoundMatchId: true },
+      orderBy: [{ contestEntryId: 'asc' }, { sportEventRoundMatchId: 'asc' }],
+    });
+  }
+
   async save({ contestEntryId, sportEventId, contestSeasonSlotId, seasonSportEventIds, at, decide }: ContestEntryRoundMatchPredictionSave): Promise<ContestEntryRoundMatchPredictionSaveResult> {
     return this.prisma.$transaction(async (tx) => {
       // Touching the entry first takes its row lock, and the week is read under it, so two
