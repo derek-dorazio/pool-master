@@ -20,8 +20,12 @@ export function formatTimeUntil(target: string, now: Date = new Date()) {
   return hours > 0 ? displayString('page.contests.readyHoursMinutes', { hours, minutes }) : displayString('page.contests.readyMinutes', { minutes });
 }
 
-/** "in 6 days", "tomorrow", "today": when an event starts, in whole days from now. */
-export function formatStartsIn(startDate: string, now: Date = new Date()) {
+/**
+ * "in 6 days", "tomorrow", "today": when an event starts, in whole days from now, as contest setup
+ * says it. Worded apart from an event page's Coming up card on purpose (`formatStartsIn` there): that
+ * card also says "Under way" and "Date to be set" and counts in weeks past two.
+ */
+export function formatEventStartsIn(startDate: string, now: Date = new Date()) {
   const days = daysUntil(startDate, now);
   if (days <= 0) {
     return displayString('page.contests.readyToday');
@@ -69,7 +73,7 @@ export function getContestReadinessChecks(
       isMet: contest.openBlockedBy === null,
       label: contest.openBlockedBy !== null
         ? enumLabel('ContestOpeningReason', contest.openBlockedBy)
-        : contest.startsAt ? displayString('page.contests.readyEntriesClose', { when: formatStartsIn(contest.startsAt, now) }) : displayString('word.entriesCloseAtFirstGame'),
+        : contest.startsAt ? displayString('page.contests.readyEntriesClose', { when: formatEventStartsIn(contest.startsAt, now) }) : displayString('word.entriesCloseAtFirstGame'),
     },
   ];
 }
