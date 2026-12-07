@@ -20587,7 +20587,7 @@ export interface components {
             membersPick: boolean;
             /** @description Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes. */
             canEnter?: boolean;
-            /** @description Whether the viewer can withdraw their team's entry now (#2673), by the rule `DELETE .../entries/me` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw entry" only when this is true. Single-contest read only. */
+            /** @description Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only. */
             canWithdraw?: boolean;
             /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
             isPickingOver?: boolean;
@@ -21401,7 +21401,7 @@ export interface components {
                 membersPick: boolean;
                 /** @description Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes. */
                 canEnter?: boolean;
-                /** @description Whether the viewer can withdraw their team's entry now (#2673), by the rule `DELETE .../entries/me` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw entry" only when this is true. Single-contest read only. */
+                /** @description Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only. */
                 canWithdraw?: boolean;
                 /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
                 isPickingOver?: boolean;
@@ -21591,7 +21591,7 @@ export interface components {
                 membersPick: boolean;
                 /** @description Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes. */
                 canEnter?: boolean;
-                /** @description Whether the viewer can withdraw their team's entry now (#2673), by the rule `DELETE .../entries/me` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw entry" only when this is true. Single-contest read only. */
+                /** @description Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only. */
                 canWithdraw?: boolean;
                 /** @description Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only. */
                 isPickingOver?: boolean;

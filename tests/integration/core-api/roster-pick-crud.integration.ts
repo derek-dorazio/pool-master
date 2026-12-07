@@ -196,7 +196,7 @@ describe('RosterPick CRUD integration', () => {
 
     const withdrawRes = await getApp().inject({
       method: 'DELETE',
-      url: API_ROUTES.contests.myEntry(contestId),
+      url: `/api/v1/contests/${contestId}/entries/${entryId}`,
       headers: withoutJsonBodyHeaders(ownerHeaders),
     });
 

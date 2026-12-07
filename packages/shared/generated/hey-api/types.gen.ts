@@ -21612,7 +21612,7 @@ export type ContestDto = {
      */
     canEnter?: boolean;
     /**
-     * Whether the viewer can withdraw their team's entry now (#2673), by the rule `DELETE .../entries/me` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw entry" only when this is true. Single-contest read only.
+     * Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only.
      */
     canWithdraw?: boolean;
     /**
@@ -22778,7 +22778,7 @@ export type ContestResponse = {
          */
         canEnter?: boolean;
         /**
-         * Whether the viewer can withdraw their team's entry now (#2673), by the rule `DELETE .../entries/me` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw entry" only when this is true. Single-contest read only.
+         * Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only.
          */
         canWithdraw?: boolean;
         /**
@@ -22999,7 +22999,7 @@ export type ContestListResponse = {
          */
         canEnter?: boolean;
         /**
-         * Whether the viewer can withdraw their team's entry now (#2673), by the rule `DELETE .../entries/me` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw entry" only when this is true. Single-contest read only.
+         * Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only.
          */
         canWithdraw?: boolean;
         /**
