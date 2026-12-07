@@ -7,6 +7,7 @@ import {
   deleteSportLeague,
   getParticipant,
   getSportLeague,
+  getLeagueFavoriteSportLeagues,
   updateLeagueEventEmailSettings,
 } from '@poolmaster/shared/generated/hey-api';
 import { ProviderCode } from '@poolmaster/shared/domain';
@@ -131,30 +132,29 @@ describe('SDK Functional: a root admin deletes a sport league or a participant n
     expect((await getParticipant({ client, path: { id: participantId } })).response?.status).toBe(200);
   });
 
-  it('takes a deleted sport league out of every league\'s muted list, so the league can still save its event email settings', async () => {
+  it('takes a deleted sport league out of every league\'s favorites, keeping its other favorites, so the league can still save its settings', async () => {
     const { client } = await rootAdmin();
-    const sportLeagueId = await newTour('Muted Tour');
-    const keptId = await newTour('Kept Muted Tour');
-    const { league, commissionerClient } = await buildLeagueWithCommissioner({ leagueName: `Muting League ${RUN}` });
-    const muted = await updateLeagueEventEmailSettings({
+    const sportLeagueId = await newTour('Favored Tour');
+    const keptId = await newTour('Kept Favored Tour');
+    const { league, commissionerClient } = await buildLeagueWithCommissioner({ leagueName: `Favoring League ${RUN}` });
+    const favored = await updateLeagueEventEmailSettings({
       client: commissionerClient,
       path: { id: league.id },
-      body: { mutedSportLeagueIds: [sportLeagueId, keptId], eventEmailDelivery: 'PER_EVENT' },
+      body: { favoriteSportLeagueIds: [sportLeagueId, keptId], eventEmailDelivery: 'PER_EVENT' },
     });
-    expect(muted.response?.status).toBe(200);
+    expect(favored.response?.status).toBe(200);
 
     expect((await deleteSportLeague({ client, path: { sportLeagueId } })).response?.status).toBe(204);
 
-    const { mutedSportLeagueIds } = await getFunctionalPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
-    expect(mutedSportLeagueIds).toEqual([keptId]);
+    const { favoriteSportLeagueIds } = expectDefined((await getLeagueFavoriteSportLeagues({ client: commissionerClient, path: { id: league.id } })).data);
+    expect(favoriteSportLeagueIds).toEqual([keptId]);
     // The settings page sends the league's whole list back on save.
     const saved = await updateLeagueEventEmailSettings({
       client: commissionerClient,
       path: { id: league.id },
-      body: { mutedSportLeagueIds, eventEmailDelivery: 'PER_EVENT' },
+      body: { favoriteSportLeagueIds, eventEmailDelivery: 'PER_EVENT' },
     });
     expect(saved.response?.status).toBe(200);
-    expect(expectDefined(saved.data).league.mutedSportLeagueIds).toEqual([keptId]);
   });
 
   it('refuses to delete a sport league that still has an event with 409 SPORT_LEAGUE_IN_USE, and keeps it', async () => {

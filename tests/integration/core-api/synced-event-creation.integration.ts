@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
+import { CompetitionFormat, ContestEventChangeKind, EmailSubjectKind, ProviderCode, ProviderSyncFindingKind, Sport, ProviderEventIdKind } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaEmailMessageRepository, PrismaProviderSyncRunRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaSportLeagueSeasonRepository } from '../../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
@@ -73,11 +73,11 @@ function tourEvent(tour: string, year: number, shiftDays = 0, name = `${tour} Op
   return { externalId, idKind: ProviderEventIdKind.EVENT, name, venue: 'Course', startDate, endDate, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, endsAt: endDate }] };
 }
 
-function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: boolean } = { shiftDays: 0 }, emailConfig = { rescheduleNoticeGapHours: 24 }) {
+function buildScheduler(feed: { shiftDays: number; name?: string; dropped?: boolean; format?: CompetitionFormat } = { shiftDays: 0 }, emailConfig = { rescheduleNoticeGapHours: 24 }) {
   const prisma = getAppPrisma();
   const listSeasonEvents = jest.fn(async (sportLeagueId: string, providerSeasonId: string) => {
     const league = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId } });
-    const listed = tourEvent(league.name, Number(providerSeasonId), feed.shiftDays, feed.name);
+    const listed = { ...tourEvent(league.name, Number(providerSeasonId), feed.shiftDays, feed.name), ...(feed.format !== undefined && { format: feed.format }) };
     // A feed that dropped the tournament lists another in its place, which no slot places.
     return feed.dropped === true ? [{ ...listed, externalId: `${listed.externalId}-other`, name: 'Other Open', providerSlots: [] }] : [listed];
   });
@@ -206,6 +206,35 @@ describe('Synced event creation (ADR 0011)', () => {
     await scheduler.runSweep();
 
     expect(await findings()).toEqual([expect.objectContaining({ sportEventId: covered.id, status: 'RESOLVED' })]);
+  });
+
+  it('raises EVENT_FORMAT_NOT_SCORED as INFO for a tournament of a format the provider does not score, making no event, and as ERROR once a tournament already made is sent with one (#2430)', async () => {
+    const synced = await golfLeague();
+    const feed: { shiftDays: number; format?: CompetitionFormat } = { shiftDays: 0, format: CompetitionFormat.TEAM_SCORE };
+    const { scheduler } = buildScheduler(feed);
+    const prisma = getPrisma();
+    const open = () => prisma.providerSyncFinding.findMany({
+      where: { sportLeagueId: synced.id, kind: ProviderSyncFindingKind.EVENT_FORMAT_NOT_SCORED, status: 'OPEN' },
+      select: { severity: true, sportEventId: true, providerValue: true, providerValueName: true },
+      orderBy: { providerValue: 'asc' },
+    });
+    const finding = (year: number, severity: string) => ({ severity, sportEventId: null, providerValue: `${synced.name}-${String(year)}`, providerValueName: `${synced.name} Open: Team stroke play` });
+
+    await scheduler.runSweep();
+
+    expect(await prisma.sportEvent.count({ where: { sportLeagueId: synced.id } })).toBe(0);
+    expect(await open()).toEqual([finding(2027, 'INFO'), finding(2028, 'INFO')]);
+
+    // The feed sends the tournaments with no format: they are made, and the findings resolve.
+    feed.format = undefined;
+    await scheduler.runSweep();
+    expect(await prisma.sportEvent.count({ where: { sportLeagueId: synced.id } })).toBe(2);
+    expect(await open()).toEqual([]);
+
+    // Sent with an unscored format again, they are our events now: a root admin's to act on.
+    feed.format = CompetitionFormat.TEAM_SCORE;
+    await scheduler.runSweep();
+    expect(await open()).toEqual([finding(2027, 'ERROR'), finding(2028, 'ERROR')]);
   });
 
   it('moves a released event and its rounds when the provider moves it, renames it, and leaves a completed one as it was (#1727)', async () => {

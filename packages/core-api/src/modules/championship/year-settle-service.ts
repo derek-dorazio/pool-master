@@ -10,6 +10,8 @@
  * - else one year-end job (CLOSE_LEAGUE_CHAMPIONSHIP_YEAR) per league with contests in the year
  *   not yet closed, in one insert; each job's dedupe key keeps one waiting per league and year;
  * - else, every league closed, the year is SETTLED.
+ * Each run also queues the year-end job of any league year closed before the close stored its
+ * standings, which stores them under the year's frozen profiles; once stored, it finds none.
  * Hourly, not daily: a restart starts the timer over, and a run past nothing due costs a read of
  * the OPEN years. Every server task runs it; the run is on the task holding its job lock (#1159).
  */
@@ -37,6 +39,9 @@ export interface ChampionshipYearSettleSchedulerOptions {
   logger?: FastifyBaseLogger;
   now?: () => Date;
 }
+
+/** One championship year's Seasons, as the repository groups them for the settle date. */
+type ChampionshipYearSeasons = Awaited<ReturnType<ChampionshipYearRepository['readSettleSeasons']>> extends Map<number, infer T> ? T : never;
 
 /** What one year's check did. */
 const YearCheckOutcome = {
@@ -82,20 +87,36 @@ export class ChampionshipYearSettleScheduler {
   /** Checks every OPEN year, oldest first, and answers what each check did. */
   async checkYears(): Promise<Map<number, YearCheckOutcome>> {
     const outcomes = new Map<number, YearCheckOutcome>();
-    for (const year of await this.options.years.findOpenYears()) {
-      outcomes.set(year, await this.checkYear(year));
+    await this.queueMissingStandings();
+    const open = await this.options.years.findOpenYears();
+    // The Seasons of every open year in one read; a year past its settle date then reads its own.
+    const seasonsByYear = await this.options.years.readSettleSeasons(open);
+    for (const year of open) {
+      outcomes.set(year, await this.checkYear(year, seasonsByYear.get(year)));
     }
     this.options.logger?.info({ action: 'championship.yearCheck.ran', data: { outcomes: Object.fromEntries(outcomes) } }, 'Championship year check finished');
     return outcomes;
   }
 
-  /** Checks one OPEN year: not due yet, waiting on contests, closing its leagues, or settled. */
-  async checkYear(year: number): Promise<YearCheckOutcome> {
+  /** Queues the year-end job of each league year closed with no standings stored, which stores them. */
+  private async queueMissingStandings(): Promise<void> {
+    const keys = await this.options.years.findClosedYearsWithoutStandings();
+    if (keys.length === 0) return;
+    // poolmaster-allow-direct-job: the championship year check's timer stores closed years' missing standings
+    await this.options.jobs.enqueueAll(keys.map((key) => closeLeagueChampionshipYearJob(this.options.jobs, key)));
+    this.options.logger?.info({ action: 'championship.year.storingStandings', data: { leagueYearCount: keys.length } }, 'Queued the year end of each closed league year with no standings stored');
+  }
+
+  /**
+   * Checks one OPEN year: not due yet, waiting on contests, closing its leagues, or settled. The
+   * year's Seasons come from the run that reads every open year's at once, or are read here.
+   */
+  async checkYear(year: number, readSeasons?: ChampionshipYearSeasons): Promise<YearCheckOutcome> {
     const now = this.now();
-    const seasons = await this.options.years.readSettleSeasons(year);
+    const seasons = readSeasons ?? (await this.options.years.readSettleSeasons([year])).get(year) ?? [];
     const settlesAt = championshipYearSettlesAt(seasons);
     if (settlesAt === null || now.getTime() < settlesAt.getTime()) return YearCheckOutcome.NOT_DUE;
-    const unfinished = await this.options.years.findUnfinishedContests(year, now);
+    const unfinished = await this.options.years.findUnfinishedContests([year], now);
     const holding = new Set(unfinished.map((contest) => contest.sportLeagueId));
     // A sport league whose contests are all final no longer holds the year, whatever another's do.
     for (const sportLeagueId of new Set(seasons.map((season) => season.sportLeagueId))) {

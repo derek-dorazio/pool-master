@@ -54,6 +54,7 @@ const {
   listEventsMock,
   listSportLeaguesMock,
   listSportLeaguesUsedMock,
+  getLeagueFavoriteSportLeaguesMock,
   mockLogger,
 } = vi.hoisted(() => {
   const logger = {
@@ -80,6 +81,7 @@ const {
     listEventsMock: vi.fn(),
     listSportLeaguesMock: vi.fn(),
     listSportLeaguesUsedMock: vi.fn(),
+    getLeagueFavoriteSportLeaguesMock: vi.fn(),
     mockLogger: logger,
   };
 });
@@ -88,6 +90,7 @@ bindApiMocks({
   createContest: createContestMock,
   getEventBracket: getEventBracketMock,
   getLeagueByCode: getLeagueByCodeMock,
+  getLeagueFavoriteSportLeagues: getLeagueFavoriteSportLeaguesMock,
   getSportLeague: getSportLeagueMock,
   listContestConfigTemplates: listContestConfigTemplatesMock,
   listContestOfferings: listContestOfferingsMock,
@@ -173,6 +176,7 @@ function renderCreateContestPage(path = '/league/BIGDAWGS/admin/contests/new') {
 
 /** The golf reads, for a league on a plan with no limit unless `sportLeaguesPerYear` is given. */
 function primeCommonMocks({ sportLeaguesPerYear = null }: { sportLeaguesPerYear?: number | null } = {}) {
+  getLeagueFavoriteSportLeaguesMock.mockResolvedValue({ data: { favoriteSportLeagueIds: [], preferredSport: null } });
   getLeagueByCodeMock.mockResolvedValue({
     data: {
       league: {
@@ -628,7 +632,8 @@ describe('Commissioner tools › Contests › Create contest', () => {
     const [event] = (singleEvent() as { data: { events: Array<{ id: string; name: string; weekName: null; startDate: string }> } }).data.events;
     listContestOfferingsMock.mockResolvedValue({ data: {
       offerings: [offeringFixture(event, { id: '44444444-4444-4444-8444-444444444444', contestType: 'TIERED', sportLeagueId: 'GOLF-league', scoring: GOLF_SCORING })],
-      events: [],
+      events: [{ sportEventId: event.id, nextSlotName: null }],
+      sports: everySportContestTypes().map((entry) => entry.sport),
     } });
 
     renderCreateContestPage();
@@ -739,18 +744,55 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(screen.getByTestId('contest-sport-GOLF')).toBeInTheDocument();
   });
 
-  it('starts on the first sport on offer in the order the API lists the sports, not on a sport the web picks', async () => {
+  it('starts on the first sport on offer in the order the API lists the league\'s sports, not on a sport the web picks', async () => {
     primeCommonMocks();
-    const sports = everySportContestTypes();
-    listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: ACTIVE_LEAGUE_IN_EVERY_SPORT, sports: [
-      ...sports.filter((entry) => entry.sport === 'FOOTBALL'),
-      ...sports.filter((entry) => entry.sport !== 'FOOTBALL'),
-    ] } });
+    const sports = everySportContestTypes().map((entry) => entry.sport);
+    listContestOfferingsMock.mockImplementation(() => offeringsServedFrom({
+      listEvents: listEventsMock.getMockImplementation(),
+      listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
+      sports: SUPPORTED_SPORTS,
+      pickerSports: ['FOOTBALL', ...sports.filter((sport) => sport !== 'FOOTBALL')],
+    }));
     renderCreateContestPage();
 
     const sportsAsked = () => (listEventsMock.mock.calls as Array<[{ query: { sport: string } }]>).map(([options]) => options.query.sport);
     await waitFor(() => expect(sportsAsked()).toContain('FOOTBALL'));
     expect(sportsAsked()).not.toContain('GOLF');
+  });
+
+  it('lists the chosen sport\'s events in the order the API lists them for the league, so a favorite sport league\'s later event comes first and is chosen (issue 2722)', async () => {
+    primeCommonMocks();
+    listContestOfferingsMock.mockImplementation(async () => {
+      const served = await offeringsServedFrom({ listEvents: listEventsMock.getMockImplementation(), listTemplates: listContestConfigTemplatesMock.getMockImplementation(), sports: SUPPORTED_SPORTS });
+      // The API puts the favorite's event-2 (starts later) ahead of event-1.
+      const isFavorites = (event: { sportEventId: string }) => event.sportEventId === 'event-2';
+      return { data: { ...served.data, events: [...served.data.events.filter(isFavorites), ...served.data.events.filter((event) => !isFavorites(event))] } };
+    });
+    renderCreateContestPage();
+
+    await waitFor(() => expect(screen.getByTestId('contest-event-event-2')).toBeChecked());
+    const [first, second] = [screen.getByTestId('contest-event-event-2'), screen.getByTestId('contest-event-event-1')];
+    expect(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it('starts on the league\'s preferred sport, the sport of its first favorite as the API says, instead of the first sport on offer', async () => {
+    primeCommonMocks();
+    getLeagueFavoriteSportLeaguesMock.mockResolvedValue({ data: { favoriteSportLeagueIds: ['FOOTBALL-league'], preferredSport: 'FOOTBALL' } });
+    listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: ACTIVE_LEAGUE_IN_EVERY_SPORT, sports: everySportContestTypes() } });
+    renderCreateContestPage();
+
+    await waitFor(() => expect(screen.getByTestId('contest-sport-FOOTBALL')).toBeChecked());
+    expect(getLeagueFavoriteSportLeaguesMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
+  });
+
+  it('ignores a preferred sport that is not on offer and starts on the first sport on offer', async () => {
+    primeCommonMocks();
+    getLeagueFavoriteSportLeaguesMock.mockResolvedValue({ data: { favoriteSportLeagueIds: ['uci'], preferredSport: 'CYCLING' } });
+    listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: ACTIVE_LEAGUE_IN_EVERY_SPORT, sports: everySportContestTypes().map((entry) => (entry.sport === 'CYCLING' ? { ...entry, contestTypes: [], isOffered: false } : entry)) } });
+    renderCreateContestPage();
+
+    const first = everySportContestTypes().find((entry) => entry.sport !== 'CYCLING')?.sport ?? '';
+    await waitFor(() => expect(screen.getByTestId(`contest-sport-${first}`)).toBeChecked());
   });
 
   it('offers only the formats the chosen event\'s own league offers, never one only another league of the sport offers', async () => {
@@ -1850,7 +1892,9 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-conference', seasonSlotIds: ['slot-conference'], label: 'Conference Championship', suggestedName: 'Conference Championship Squares', teams: [{ participantId: 'team-buf', name: 'Buffalo Bills' }, { participantId: 'team-kc', name: 'Kansas City Chiefs' }] },
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-super-bowl', seasonSlotIds: ['slot-super-bowl'], label: 'Super Bowl', suggestedName: 'Super Bowl Squares' },
       ],
-      events: [...served.data.events.filter((event) => event.sportEventId !== playoffs.id), { sportEventId: playoffs.id, nextSlotName: 'Super Bowl' }],
+      // The API lists events soonest first: the playoffs lead the football events.
+      events: [{ sportEventId: playoffs.id, nextSlotName: 'Super Bowl' }, ...served.data.events.filter((event) => event.sportEventId !== playoffs.id)],
+      sports: served.data.sports,
     } });
     renderCreateContestPage();
     await waitForStartingChoices();
@@ -1884,6 +1928,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-super-bowl', seasonSlotIds: ['slot-super-bowl'], label: 'Super Bowl', suggestedName: 'Super Bowl Squares' },
       ],
       events: served.data.events,
+      sports: served.data.sports,
     } });
     // The link's template is among the active templates, as every league's are.
     const templatesBySlot = listContestConfigTemplatesMock.getMockImplementation() as (options: TemplateQuery) => Promise<{ data: { templates: unknown[] } }>;

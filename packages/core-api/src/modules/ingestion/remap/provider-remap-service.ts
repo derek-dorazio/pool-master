@@ -102,9 +102,10 @@ export class ProviderRemapService {
       raise(ProviderSyncFindingKind.REMAP_MAPPING_MISSING, { sportEventId: null, providerValue: value.providerValue, providerSeasonPlace: value.providerSeasonPlace, participantId: value.participantId }, value.name);
     }
 
-    // Two provider leagues of one provider share its game and event ids: nothing to re-map.
+    // Two provider leagues of one provider send the same ids, but a game id is one league mapping's
+    // (#2678): a switch within one provider copies each Game's id to the new mapping as it is.
     const sameProvider = from.providerRowId === to.providerRowId;
-    const games = sameProvider ? { mapped: 0, unmatched: [] } : await this.remapGames(from, to);
+    const games = sameProvider ? await this.copyGames(from, to) : await this.remapGames(from, to);
     for (const unmatched of games.unmatched) {
       raise(ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, { sportEventId: unmatched.game.sportEventId, providerValue: unmatched.game.currentExternalId, providerSeasonPlace: null, participantId: null }, `Game ${unmatched.game.currentExternalId} (${unmatchedReason(unmatched)})`);
     }
@@ -168,6 +169,14 @@ export class ProviderRemapService {
    * finding (`findMissingDataMappings`' REMAP_MAPPING_MISSING ERROR), which holds the switch until a
    * root admin enters the id (#2596).
    */
+  /** Each Game's id at `from`, written for `to` unchanged: the same provider's id for the same game (#2678). */
+  private async copyGames(from: RemapProviderMapping, to: RemapProviderMapping): Promise<{ mapped: number; unmatched: RemapGameUnmatched[] }> {
+    const games = (await this.deps.remap.findGamesToRemap(from, to)).flatMap((season) => season.games)
+      .map((game) => ({ sportEventRoundMatchGameId: game.sportEventRoundMatchGameId, externalId: game.currentExternalId }));
+    if (games.length > 0) await this.deps.remap.writeGameMappings(to, { games, events: [] });
+    return { mapped: games.length, unmatched: [] };
+  }
+
   private async remapGames(from: RemapProviderMapping, to: RemapProviderMapping): Promise<{ mapped: number; unmatched: RemapGameUnmatched[] }> {
     const seasons = await this.deps.remap.findGamesToRemap(from, to);
     const unmatched: RemapGameUnmatched[] = [];

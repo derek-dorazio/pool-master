@@ -1,6 +1,6 @@
 /**
  * Prisma adapter for the LeagueSetupGuideRepository port (#2705): the league's two setup guide
- * timestamps and the counts the guide's other steps are worked out from.
+ * timestamps and the counts (members, contests, favorites, invitations) the guide's other steps are worked out from.
  */
 
 import type { PrismaClient } from '@prisma/client';
@@ -18,10 +18,12 @@ export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideReposit
         isActive: true,
         setupGuideReviewedAt: true,
         setupGuideDismissedAt: true,
+        setupGuideChampionshipsChosenAt: true,
         _count: {
           select: {
             memberships: { where: { status: LeagueMembershipStatus.ACTIVE } },
             contests: true,
+            favoriteSportLeagues: true,
           },
         },
       },
@@ -39,8 +41,10 @@ export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideReposit
       emailInvitationCount: countOf(InviteType.EMAIL),
       hasJoinLink: countOf(InviteType.LINK) > 0,
       hasContest: league._count.contests > 0,
+      favoriteCount: league._count.favoriteSportLeagues,
       settingsReviewedAt: league.setupGuideReviewedAt,
       dismissedAt: league.setupGuideDismissedAt,
+      championshipsChosenAt: league.setupGuideChampionshipsChosenAt,
     };
   }
 

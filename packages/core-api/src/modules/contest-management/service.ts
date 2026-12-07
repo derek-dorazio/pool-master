@@ -1,4 +1,5 @@
 import type { FastifyBaseLogger } from 'fastify';
+import { isLeagueReadOnly, LEAGUE_READ_ONLY } from '../leagues/league-read-only';
 import type {
   ContestConfigTemplateRepository,
   ContestConfigurationRepository,
@@ -13,7 +14,8 @@ import type {
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
-import type { ContestOffering, OfferingEvent } from './offerings';
+import { offeringAtSlot, type ContestOffering, type OfferingEvent } from './offerings';
+import { contestOnSlotSet } from './slot-set';
 import { ContestOfferingsReader } from './offerings-reader';
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { CupService } from '../cups/service';
@@ -281,11 +283,18 @@ const NOT_OPEN_REFUSALS: Readonly<Record<Exclude<EventOpeningReason, 'EVENT_STAR
   },
 };
 
-/** Why a draft does not open now (#2015): its cutoff has passed, its first slot's teams are still to be decided, or its first slot's players are not in tiers yet (#2030). */
-type ContestOpenRefusal = typeof ContestOpeningReason.EVENT_STARTED | typeof ContestOpeningReason.FIELD_NOT_DECIDED | typeof ContestOpeningReason.PICKS_NOT_TIERED;
+/**
+ * Why a draft does not open now (#2015, #2672): its cutoff has passed, an event of it is not
+ * released or has no field loaded, its first slot's teams are still to be decided, or its first
+ * slot's players are not in tiers yet (#2030). The one rule for Open and the manage page's
+ * `openBlockedBy`: the web shows the reason and works out none of its own.
+ */
+type ContestOpenRefusal = typeof ContestOpeningReason.EVENT_STARTED | typeof ContestOpeningReason.EVENT_NOT_RELEASED | typeof ContestOpeningReason.FIELD_NOT_LOADED
+  | typeof ContestOpeningReason.FIELD_NOT_DECIDED | typeof ContestOpeningReason.PICKS_NOT_TIERED;
 
 /** What the server says when "Open to league" is refused, one code per reason. */
 const OPEN_REFUSALS: Readonly<Record<ContestOpenRefusal, { message: string; code: ApiErrorCode }>> = {
+  ...NOT_OPEN_REFUSALS,
   [ContestOpeningReason.EVENT_STARTED]: {
     message: 'This contest\'s event has already started, so it can no longer be opened.',
     code: CONTEST_EVENT_ALREADY_STARTED,
@@ -393,6 +402,30 @@ export class ContestManagementService {
     const { offerings, events, templates } = await this.offeringsReader.read(input);
     this.logger.debug({ sportLeagueId: input.sportLeagueId, templateCount: templates.length, offeringCount: offerings.length }, 'contest management offerings listed');
     return { offerings, events };
+  }
+
+  /**
+   * A template's offering on one Season slot for a league (#2693), as an event page's offer names
+   * it (`offeringAtSlot`), with the league's current contest of its contest type on exactly its
+   * slots (`contestOnSlotSet`, the rule the commissioner notices skip a league by). A contest on
+   * other slots of the same event is not it: a whole-playoff Clutch Card is not the Super Bowl's.
+   * Seven reads: the template, the five of the offerings, and the league's current contests.
+   */
+  async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null; existingContestId: string | null }> {
+    const template = await this.contestConfigTemplateRepo.findById(input.templateId);
+    if (template === null) {
+      this.logger.debug({ ...input }, 'contest management offering at slot: no such template');
+      return { offering: null, existingContestId: null };
+    }
+    const { offerings } = await this.offeringsReader.read({ sportLeagueId: template.sportLeagueId });
+    const offering = offeringAtSlot(offerings, input.templateId, input.seasonSlotId);
+    if (offering === null) {
+      this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
+      return { offering: null, existingContestId: null };
+    }
+    const existing = contestOnSlotSet(await this.contestRepo.findCurrentByLeague(input.leagueId, this.now()), offering.contestType, offering.seasonSlotIds);
+    this.logger.debug({ ...input, existingContestId: existing?.id ?? null }, 'contest management offering at slot read');
+    return { offering, existingContestId: existing?.id ?? null };
   }
 
   /**
@@ -636,6 +669,7 @@ export class ContestManagementService {
       this.logger.warn({ leagueId, contestId }, 'contest management update configuration missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
+    this.assertLeagueWritable(contest);
     const configuration = await this.configurationOf(contestId);
     // Only a draft's configuration can change (#117). Once the contest is open to the league,
     // members enter against these rules, so they are locked for good: nothing returns a contest
@@ -694,10 +728,21 @@ export class ContestManagementService {
 
   /**
    * "Open to league" (#117): the commissioner releases a draft contest, DRAFT → OPEN, and
-   * members can enter it. There is no undo. Refused when the contest is not a draft, when its
-   * event has started, or when its stored configuration no longer fits the event's tiers.
-   * The field need not be ready: entries already wait on it.
+   * members can enter it. There is no undo. Refused when the contest is not a draft, for any
+   * reason `openingRefusal` gives (its event started, not released or with no field loaded, its
+   * first slot's teams or player tiers not ready), or when its stored configuration no longer
+   * fits the event's tiers.
    */
+  /**
+   * An inactive league is read-only (#2692): a contest's setup changes nothing there. Read from the
+   * contest as loaded (`leagueIsActive`), so the check costs no query.
+   */
+  private assertLeagueWritable(contest: Pick<Contest, 'id' | 'leagueId' | 'leagueIsActive'>): void {
+    if (!isLeagueReadOnly({ isActive: contest.leagueIsActive })) return;
+    this.logger.warn({ leagueId: contest.leagueId, contestId: contest.id }, 'contest management refused a change in an inactive league');
+    throw new ContestManagementError(LEAGUE_READ_ONLY.message, LEAGUE_READ_ONLY.code, LEAGUE_READ_ONLY.statusCode);
+  }
+
   async openContest(leagueId: string, contestId: string): Promise<ContestManagementDetailDto> {
     this.logger.debug({ leagueId, contestId }, 'contest management open contest start');
     const contest = await this.contestRepo.findById(contestId);
@@ -707,6 +752,7 @@ export class ContestManagementService {
       this.logger.warn({ leagueId, contestId }, 'contest management open contest missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
+    this.assertLeagueWritable(contest);
     if (contest.status !== ContestStatus.DRAFT) {
       this.logger.warn({ contestId, status: contest.status }, 'contest management open contest refused for a contest that is not a draft');
       throw contestNotDraftError();
@@ -772,6 +818,7 @@ export class ContestManagementService {
       this.logger.warn({ leagueId, contestId }, 'contest management set coverage missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
+    this.assertLeagueWritable(contest);
     const refusal = coverageChangeRefusal(contest);
     if (refusal === CoverageChangeRefusal.NOT_SET_UP) {
       this.logger.warn({ contestId, status: contest.status }, 'contest management set coverage refused outside Set up');
@@ -897,13 +944,11 @@ export class ContestManagementService {
   }
 
   /**
-   * Refuses opening a contest past its cutoff on any of its events: the event's start, or a
-   * squares contest's game's kickoff.
-   */
-  /**
    * Why "Open to league" would be refused for this draft now, or null when it would open (#2015):
    * one rule for the Open action and for the manage page's readiness, so the page never offers an
-   * Open the server refuses. EVENT_STARTED: the contest's cutoff on one of its events has passed.
+   * Open the server refuses (#2672). EVENT_STARTED: the contest's cutoff on one of its events has
+   * passed (the event's start, or a squares contest's game's kickoff). EVENT_NOT_RELEASED and
+   * FIELD_NOT_LOADED: an event still waits on its release or its field, by `eventOpening`.
    * FIELD_NOT_DECIDED: a contest picking from the field starts at a slot with a team the games
    * feeding it have still to decide; its field is that slot's teams. Its covered slots are in play
    * order, so the first is where it starts.
@@ -916,6 +961,14 @@ export class ContestManagementService {
     const now = this.now();
     const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff, now)));
     if (timings.some((timing) => hasSportEventStarted(timing, now))) return ContestOpeningReason.EVENT_STARTED;
+    // Each event's own wait (#2672), by the rule contest setup reads (`eventOpening`): its
+    // release, then its field. The contest's own cutoff, read above, stands for the event's start.
+    const waits = sportEvents.flatMap((sportEvent, index) => {
+      const { reason } = eventOpening(sportEvent, contest.contestType, now, timings[index]);
+      return reason === ContestOpeningReason.EVENT_NOT_RELEASED || reason === ContestOpeningReason.FIELD_NOT_LOADED ? [reason] : [];
+    });
+    if (waits.includes(ContestOpeningReason.EVENT_NOT_RELEASED)) return ContestOpeningReason.EVENT_NOT_RELEASED;
+    if (waits.includes(ContestOpeningReason.FIELD_NOT_LOADED)) return ContestOpeningReason.FIELD_NOT_LOADED;
     // Covered slots are in play order (#2287): the first is where the contest starts, on its first event.
     const firstSlot = contest.coveredSlots.at(0);
     const sportEvent = sportEvents.find((each) => each.id === firstSlot?.sportEventId);

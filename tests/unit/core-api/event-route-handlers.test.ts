@@ -134,7 +134,7 @@ function fakes() {
     strokePlayResults: { previewRoundScores: fn([]), applyRoundScores: fn(undefined), updateRoundScore: fn(undefined) },
     raceResults: { previewResults: fn({ rows: [], orderErrors: [] }), applyResults: fn(undefined) },
     matchResults: {
-      recordResult: fn([]), recordPeriodScore: fn([]), cancelMatch: fn([]),
+      enterResult: fn([]), recordPeriodScore: fn([]), cancelMatch: fn([]),
     },
     periodEntries: { record: fn([]) },
     testBoxScores: { write: fn({ changed: true, rowsWritten: 3 }) },
@@ -541,7 +541,7 @@ describe('bracket', () => {
     // The request's sides reach the period entry as they are, in the root admin's name: on a synced
     // event it is the one-off remediation that holds the Game's periods from the feed (#2476).
     expect(services.periodEntries.record).toHaveBeenCalledWith(EVENT_ID, place, 2, homeAwayPeriod({ homeScore: 7, awayScore: 3 }), admin.userId);
-    expect(services.matchResults.recordResult).toHaveBeenCalledWith(EVENT_ID, place, resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }));
+    expect(services.matchResults.enterResult).toHaveBeenCalledWith(EVENT_ID, place, resultBody({ winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 65 }));
     expect(services.matchResults.cancelMatch).toHaveBeenCalledWith(EVENT_ID, place);
   });
 
@@ -585,7 +585,7 @@ describe('admin result writes on a test event only (#2074)', () => {
     expect(services.sportEvents.requireTestEvent.mock.calls.every(([eventId]) => eventId === EVENT_ID)).toBe(true);
     for (const write of [
       services.bracket.loadBracket, services.bracket.updateMatch, services.bracket.setRoundMatchups,
-      services.matchResults.recordResult, services.matchResults.recordPeriodScore, services.matchResults.cancelMatch,
+      services.matchResults.enterResult, services.matchResults.recordPeriodScore, services.matchResults.cancelMatch,
       services.strokePlayResults.applyRoundScores, services.strokePlayResults.updateRoundScore, services.raceResults.applyResults,
     ]) {
       expect(write).not.toHaveBeenCalled();

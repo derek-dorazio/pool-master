@@ -27,7 +27,7 @@ export type PickEmTeam = NonNullable<PickEmSide['team']>;
  */
 export type PickEmWeek = Pick<
   GamePicksResponse,
-  'againstTheSpread' | 'confidenceValues' | 'gameCount' | 'mode' | 'ownEntry' | 'contestType' | 'slate' | 'survivor' | 'tiebreakerMatchId' | 'tiebreaker' | 'tiebreakerValue'
+  'againstTheSpread' | 'confidenceCount' | 'confidenceValues' | 'gameCount' | 'mode' | 'ownEntry' | 'contestType' | 'slate' | 'survivor' | 'tiebreakerMatchId' | 'tiebreaker' | 'tiebreakerValue'
 > & { games: PickEmGame[] };
 type GamePickWrite = SaveGamePicksRequest['picks'][number];
 
@@ -187,10 +187,10 @@ function confidenceHint(gamePicks: GamePicksResponse): string | null {
   const values = gamePicks.games.flatMap((game) => (game.pick ? [game.pick.confidence] : []));
   const missing = values.filter((value) => value === null).length;
   if (missing > 0) {
-    return displayString('page.contests.weekRankEvery', { total: gamePicks.gameCount, missing });
+    return displayString('page.contests.weekRankEvery', { total: gamePicks.confidenceCount ?? gamePicks.gameCount, missing });
   }
   if (new Set(values).size < values.length) {
-    return displayString('page.contests.weekUseOnce', { total: gamePicks.gameCount });
+    return displayString('page.contests.weekUseOnce', { total: gamePicks.confidenceCount ?? gamePicks.gameCount });
   }
   return null;
 }

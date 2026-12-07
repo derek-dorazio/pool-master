@@ -1788,6 +1788,10 @@ export type PlanEntitlementsDto = {
      */
     features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
     /**
+     * The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.
+     */
+    switchedOff: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+    /**
      * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
      */
     commissionerSelectable: boolean;
@@ -1833,6 +1837,10 @@ export type LeaguePlanListResponse = {
          * Every feature the plan has, in `PlanFeature` order. A feature a plan lacks is hidden, never deleted.
          */
         features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+        /**
+         * The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.
+         */
+        switchedOff: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
         /**
          * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
          */
@@ -3277,6 +3285,113 @@ export type ChampionshipClosingSlotDto = {
 };
 
 /**
+ * A counted contest of the year not yet final, which holds an open year past its settle date.
+ */
+export type ChampionshipYearWaitingContestDto = {
+    contestId: string;
+    /**
+     * The contest's name.
+     */
+    name: string;
+    /**
+     * Where it stands: not yet COMPLETED.
+     */
+    status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+    leagueId: string;
+    /**
+     * The league it is in.
+     */
+    leagueName: string;
+};
+
+/**
+ * One global championship year, as the root admin reads it.
+ */
+export type ChampionshipYearAdminDto = {
+    /**
+     * The championship year, such as 2026.
+     */
+    year: number;
+    /**
+     * OPEN until the hourly year check settles it; SETTLED once every league with a final contest in it has closed it.
+     */
+    status: 'OPEN' | 'SETTLED';
+    /**
+     * When it settles (#2666): its latest real slot end plus that league's stat correction window. Null while a real slot of it has no end date, and for a year with no Season.
+     */
+    settlesAt: string | null;
+    /**
+     * When the year check settled it; null while OPEN.
+     */
+    settledAt: string | null;
+    /**
+     * An open year's counted contests not yet final, oldest first, drafts that can never open left out; empty once SETTLED. Past the settle date these hold it open.
+     */
+    waitingOn: Array<{
+        contestId: string;
+        /**
+         * The contest's name.
+         */
+        name: string;
+        /**
+         * Where it stands: not yet COMPLETED.
+         */
+        status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+        leagueId: string;
+        /**
+         * The league it is in.
+         */
+        leagueName: string;
+    }>;
+};
+
+/**
+ * The global championship years (#2666).
+ */
+export type ChampionshipYearAdminListResponse = {
+    /**
+     * Every championship year, newest first.
+     */
+    championshipYears: Array<{
+        /**
+         * The championship year, such as 2026.
+         */
+        year: number;
+        /**
+         * OPEN until the hourly year check settles it; SETTLED once every league with a final contest in it has closed it.
+         */
+        status: 'OPEN' | 'SETTLED';
+        /**
+         * When it settles (#2666): its latest real slot end plus that league's stat correction window. Null while a real slot of it has no end date, and for a year with no Season.
+         */
+        settlesAt: string | null;
+        /**
+         * When the year check settled it; null while OPEN.
+         */
+        settledAt: string | null;
+        /**
+         * An open year's counted contests not yet final, oldest first, drafts that can never open left out; empty once SETTLED. Past the settle date these hold it open.
+         */
+        waitingOn: Array<{
+            contestId: string;
+            /**
+             * The contest's name.
+             */
+            name: string;
+            /**
+             * Where it stands: not yet COMPLETED.
+             */
+            status: 'DRAFT' | 'OPEN' | 'ACTIVE' | 'COMPLETED';
+            leagueId: string;
+            /**
+             * The league it is in.
+             */
+            leagueName: string;
+        }>;
+    }>;
+};
+
+/**
  * A contest of the year not yet final.
  */
 export type ChampionshipCalendarContestDto = {
@@ -3299,6 +3414,10 @@ export type ChampionshipCalendarYearDto = {
      * True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens.
      */
     isClosed: boolean;
+    /**
+     * When an open year settles (#2666): its last real game's end plus that league's stat correction window. Null once the league closed it, and while a game of the year has no date yet. The year closes at the first hourly check past it with its contests all final.
+     */
+    settlesAt: string | null;
     /**
      * What holds an open year open: each sport league's last slot of the year still to finish, earliest first and an undated one last. Empty once closed, and when only contests hold it.
      */
@@ -3365,6 +3484,10 @@ export type ChampionshipCalendarResponse = {
          * True once the year is closed for good (#2021): every contest in it final and every Season slot of it finished. A closed year never reopens.
          */
         isClosed: boolean;
+        /**
+         * When an open year settles (#2666): its last real game's end plus that league's stat correction window. Null once the league closed it, and while a game of the year has no date yet. The year closes at the first hourly check past it with its contests all final.
+         */
+        settlesAt: string | null;
         /**
          * What holds an open year open: each sport league's last slot of the year still to finish, earliest first and an undated one last. Empty once closed, and when only contests hold it.
          */
@@ -3494,17 +3617,45 @@ export type UpdateLeagueCupSettingsRequest = {
 };
 
 /**
- * Commissioner request payload for how the league's commissioners hear about upcoming events (#851): which sport leagues, and one email per event or a weekly digest, replaced together.
+ * Commissioner request payload for the league's favorite sports and how its commissioners hear about upcoming events (#851, #2709): which sport leagues, and one email per event or a weekly digest, replaced together.
  */
 export type UpdateLeagueEventEmailSettingsRequest = {
     /**
-     * The sport leagues whose upcoming events the league's commissioners are not emailed about; [] for every sport league. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league.
+     * The league's favorite sport leagues (#2709), replaced whole: its commissioners are emailed about favorites only, and [] (no favorites) hears about every sport league. Favorites never restrict what the league can do. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league.
      */
-    mutedSportLeagueIds: Array<string>;
+    favoriteSportLeagueIds: Array<string>;
     /**
      * PER_EVENT for a "Coming up soon" and a "Ready for contests" email about each event; WEEKLY_DIGEST for one Monday email listing the next two weeks' events instead.
      */
     eventEmailDelivery: 'PER_EVENT' | 'WEEKLY_DIGEST';
+};
+
+/**
+ * Commissioner request payload for the league's championship and cups switches (#2667), both sent every time.
+ */
+export type UpdateLeagueFeatureSwitchesRequest = {
+    /**
+     * ON to show the league championship, OFF to hide it. Its year still closes while OFF.
+     */
+    championshipSwitch: 'ON' | 'OFF';
+    /**
+     * ON to show the league's cups and trophy shelf, OFF to hide them. Cups are still crowned while OFF.
+     */
+    cupsSwitch: 'ON' | 'OFF';
+};
+
+/**
+ * A league's favorite sport leagues (#2709). Favorites never restrict anything.
+ */
+export type LeagueFavoriteSportLeaguesResponse = {
+    /**
+     * The league's favorite sport leagues (#2709), in the platform's sport league order (its sport's place, then name). Empty: no favorites, and the commissioners hear about every sport league.
+     */
+    favoriteSportLeagueIds: Array<string>;
+    /**
+     * The sport of the league's first favorite: Create contest opens on it while it is on offer. Null with no favorites.
+     */
+    preferredSport: 'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS' | null;
 };
 
 /**
@@ -3700,6 +3851,10 @@ export type LeagueDto = {
          */
         features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
         /**
+         * The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.
+         */
+        switchedOff: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+        /**
          * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
          */
         commissionerSelectable: boolean;
@@ -3713,13 +3868,17 @@ export type LeagueDto = {
      */
     giftEndsAt: string | null;
     /**
-     * Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league.
-     */
-    mutedSportLeagueIds: Array<string>;
-    /**
      * How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
      */
     eventEmailDelivery: 'PER_EVENT' | 'WEEKLY_DIGEST';
+    /**
+     * Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away.
+     */
+    championshipSwitch: 'ON' | 'OFF';
+    /**
+     * Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away.
+     */
+    cupsSwitch: 'ON' | 'OFF';
 };
 
 /**
@@ -3980,6 +4139,10 @@ export type LeagueResponse = {
              */
             features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
             /**
+             * The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.
+             */
+            switchedOff: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+            /**
              * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
              */
             commissionerSelectable: boolean;
@@ -3993,13 +4156,17 @@ export type LeagueResponse = {
          */
         giftEndsAt: string | null;
         /**
-         * Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league.
-         */
-        mutedSportLeagueIds: Array<string>;
-        /**
          * How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
          */
         eventEmailDelivery: 'PER_EVENT' | 'WEEKLY_DIGEST';
+        /**
+         * Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away.
+         */
+        championshipSwitch: 'ON' | 'OFF';
+        /**
+         * Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away.
+         */
+        cupsSwitch: 'ON' | 'OFF';
     };
 };
 
@@ -4089,6 +4256,10 @@ export type LeagueContextResponse = {
              */
             features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
             /**
+             * The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.
+             */
+            switchedOff: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+            /**
              * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
              */
             commissionerSelectable: boolean;
@@ -4102,13 +4273,17 @@ export type LeagueContextResponse = {
          */
         giftEndsAt: string | null;
         /**
-         * Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league.
-         */
-        mutedSportLeagueIds: Array<string>;
-        /**
          * How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
          */
         eventEmailDelivery: 'PER_EVENT' | 'WEEKLY_DIGEST';
+        /**
+         * Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away.
+         */
+        championshipSwitch: 'ON' | 'OFF';
+        /**
+         * Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away.
+         */
+        cupsSwitch: 'ON' | 'OFF';
     };
     /**
      * The viewer's membership in this league, or null when they have none.
@@ -4291,6 +4466,10 @@ export type LeagueListResponse = {
              */
             features: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
             /**
+             * The plan's features a commissioner switched off for the league (#2667), in `PlanFeature` order: left out of `features`, so a screen can say they are off rather than not in the plan. Empty for a plan read on its own.
+             */
+            switchedOff: Array<'EMAIL_CONTEST_OPENED' | 'EMAIL_CONTEST_ENTRY_COMPLETED' | 'EMAIL_CONTEST_RESULTS' | 'EMAIL_CONTEST_EVENT_CHANGED' | 'EMAIL_CONTEST_STARTED_SUMMARY' | 'EMAIL_CONTEST_ENTRY_REMINDER' | 'EMAIL_CONTEST_STANDINGS' | 'EMAIL_EVENT_COMING_UP' | 'EMAIL_EVENT_READY_FOR_CONTESTS' | 'EMAIL_CONTEST_NOT_OPEN' | 'EMAIL_YEAR_IN_REVIEW' | 'EMAIL_LEAGUE_MEMBER_JOINED' | 'CUP_STANDINGS' | 'CHAMPIONSHIP' | 'TROPHY_SHELF' | 'CUP_SETTINGS' | 'PAST_YEARS' | 'ALL_TIME_SUMMARY' | 'RECORD_BOOK'>;
+            /**
              * Whether a commissioner may move a league to the plan now. False for a plan not offered yet (PLATINUM), which only a root admin may set.
              */
             commissionerSelectable: boolean;
@@ -4304,13 +4483,17 @@ export type LeagueListResponse = {
          */
         giftEndsAt: string | null;
         /**
-         * Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league.
-         */
-        mutedSportLeagueIds: Array<string>;
-        /**
          * How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
          */
         eventEmailDelivery: 'PER_EVENT' | 'WEEKLY_DIGEST';
+        /**
+         * Whether the league championship shows (#2667): ON (the default) or OFF, set by a commissioner. While OFF its standings are hidden and its year still closes; `planEntitlements.switchedOff` lists the features it takes away.
+         */
+        championshipSwitch: 'ON' | 'OFF';
+        /**
+         * Whether the league's cups and trophy shelf show (#2667): ON (the default) or OFF, set by a commissioner. While OFF they are hidden and cups are still crowned; `planEntitlements.switchedOff` lists the features it takes away.
+         */
+        cupsSwitch: 'ON' | 'OFF';
     }>;
     /**
      * The viewer's own memberships, one per returned league.
@@ -4563,7 +4746,7 @@ export type LeagueSetupGuideStepDto = {
     /**
      * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
      */
-    step: 'INVITE_MEMBERS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+    step: 'INVITE_MEMBERS' | 'CHOOSE_FAVORITES' | 'CHOOSE_CHAMPIONSHIPS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
     /**
      * Whether the step is done, worked out by the API from the league's rows.
      */
@@ -4571,7 +4754,7 @@ export type LeagueSetupGuideStepDto = {
     /**
      * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
      */
-    doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+    doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'FAVORITES_CHOSEN' | 'CHAMPIONSHIPS_CHOSEN' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
     /**
      * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
      */
@@ -4593,7 +4776,7 @@ export type LeagueSetupGuideDto = {
         /**
          * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
          */
-        step: 'INVITE_MEMBERS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+        step: 'INVITE_MEMBERS' | 'CHOOSE_FAVORITES' | 'CHOOSE_CHAMPIONSHIPS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
         /**
          * Whether the step is done, worked out by the API from the league's rows.
          */
@@ -4601,7 +4784,7 @@ export type LeagueSetupGuideDto = {
         /**
          * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
          */
-        doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+        doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'FAVORITES_CHOSEN' | 'CHAMPIONSHIPS_CHOSEN' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
         /**
          * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
          */
@@ -4628,7 +4811,7 @@ export type LeagueSetupGuideResponse = {
             /**
              * The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
              */
-            step: 'INVITE_MEMBERS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
+            step: 'INVITE_MEMBERS' | 'CHOOSE_FAVORITES' | 'CHOOSE_CHAMPIONSHIPS' | 'REVIEW_SETTINGS' | 'CREATE_CONTEST';
             /**
              * Whether the step is done, worked out by the API from the league's rows.
              */
@@ -4636,7 +4819,7 @@ export type LeagueSetupGuideResponse = {
             /**
              * The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
              */
-            doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
+            doneBy: 'MEMBERS_JOINED' | 'EMAILS_INVITED' | 'JOIN_LINK_READY' | 'FAVORITES_CHOSEN' | 'CHAMPIONSHIPS_CHOSEN' | 'SETTINGS_CONFIRMED' | 'CONTEST_SET_UP' | null;
             /**
              * How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done.
              */
@@ -16966,7 +17149,7 @@ export type ContestOfferingListResponse = {
         }>;
     }>;
     /**
-     * Each event the offerings are made on, once, in the offerings' order, with its next slot still to start.
+     * Each event the offerings are made on, once, with its next slot still to start: the league's favorite sport leagues' events first (#2722), then the rest, each group in the offerings' order. Create contest lists events in this order.
      */
     events: Array<{
         /**
@@ -16978,6 +17161,34 @@ export type ContestOfferingListResponse = {
          */
         nextSlotName: string | null;
     }>;
+    /**
+     * Every sport in the order Create contest lists its sport chips (#2722): the league's favorites' sports first, then the rest in display order. Whether a sport is offered is the sport league list's isOffered.
+     */
+    sports: Array<'GOLF' | 'HORSE_RACING' | 'AUTO_RACING' | 'CYCLING' | 'RUNNING' | 'BASKETBALL' | 'FOOTBALL' | 'HOCKEY' | 'BASEBALL' | 'SOCCER' | 'TENNIS'>;
+};
+
+/**
+ * Names a template's offering on one Season slot.
+ */
+export type GetContestOfferingAtSlotQuery = {
+    /**
+     * The template (ContestConfigTemplateDto.id), as an event page offer names it.
+     */
+    templateId: string;
+    /**
+     * The Season slot the offer is on: the offer's nextSlot.seasonSlotId.
+     */
+    seasonSlotId: string;
+};
+
+/**
+ * The league's contest already on a template's offering on one Season slot (#2693).
+ */
+export type ContestOfferingAtSlotResponse = {
+    /**
+     * The league's current contest (ContestDto.id) of the offering's contest type covering exactly its Season slots, which Start shows instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).
+     */
+    existingContestId: string | null;
 };
 
 /**
@@ -17542,9 +17753,9 @@ export type ContestManagementDetailDto = {
      */
     salaryCap: number | null;
     /**
-     * Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.
+     * Why "Open to league" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest's cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.
      */
-    openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
+    openBlockedBy: 'EVENT_STARTED' | 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
     /**
      * Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies.
      */
@@ -18524,9 +18735,9 @@ export type ContestManagementResponse = {
          */
         salaryCap: number | null;
         /**
-         * Why "Open to league" would be refused now (#2015), by the rule the Open action applies: EVENT_STARTED when the contest's cutoff on one of its events has passed, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.
+         * Why "Open to league" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest's cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks players and its first slot's player tier set is not built yet (#2030). Null when Open would succeed, and for a contest that is no longer a draft.
          */
-        openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
+        openBlockedBy: 'EVENT_STARTED' | 'EVENT_NOT_RELEASED' | 'FIELD_NOT_LOADED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
         /**
          * Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies.
          */
@@ -21385,6 +21596,10 @@ export type ContestDto = {
      */
     allEntryCount?: number;
     /**
+     * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
+     */
+    membersPick: boolean;
+    /**
      * Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.
      */
     canEnter?: boolean;
@@ -22543,6 +22758,10 @@ export type ContestResponse = {
          */
         allEntryCount?: number;
         /**
+         * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
+         */
+        membersPick: boolean;
+        /**
          * Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.
          */
         canEnter?: boolean;
@@ -22755,6 +22974,10 @@ export type ContestListResponse = {
          * Every entry the contest holds, drafts included, as its entry cap counts them (#1197): before a random draw no entry is submitted. The contest is full once this reaches `entriesPerContest` (#1781). Present on the list and single-contest reads; omitted on the contest writes.
          */
         allEntryCount?: number;
+        /**
+         * Whether the contest's members choose their own picks (#2698): false for a random draw, whose draw deals each entry its picks, so a member only enters. A client words its way in from this ("Make your picks" or "Join the draw"), never from the contest type.
+         */
+        membersPick: boolean;
         /**
          * Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.
          */
@@ -23963,7 +24186,11 @@ export type GamePicksResponse = {
     pickedCount: number;
     gameCount: number;
     /**
-     * The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.
+     * A confidence pool's values run 1 to this (#2674): the week's games and its covered games postponed or moved away, whose voided picks keep their values and score 0. Null outside a confidence pool.
+     */
+    confidenceCount: number | null;
+    /**
+     * The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once, without the values the entry's voided picks keep (#2674). Empty where picks carry none. A client offers these and holds no range of its own.
      */
     confidenceValues: Array<number>;
     /**
@@ -24441,7 +24668,11 @@ export type GamePickPreviewResponse = {
     pickedCount: number;
     gameCount: number;
     /**
-     * The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.
+     * A confidence setup's values run 1 to this (#2674): the week's covered games, a postponed one included. Null outside a confidence pool.
+     */
+    confidenceCount: number | null;
+    /**
+     * The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.
      */
     confidenceValues: Array<number>;
     /**
@@ -39514,55 +39745,6 @@ export type SquadHistoryResponse = {
 };
 
 /**
- * Where the year in review of the league's latest closed championship year stands.
- */
-export type YearReviewDto = {
-    /**
-     * The league's latest closed championship year: the only year whose review can be sent. Null while the league has closed none.
-     */
-    year: number | null;
-    /**
-     * NOTHING_TO_SEND: no year closed yet, or no championship contest counted in it. READY: the commissioner can send it. SENT: it was sent.
-     */
-    status: 'NOTHING_TO_SEND' | 'READY' | 'SENT';
-    /**
-     * When it was sent; null until then.
-     */
-    sentAt: string | null;
-    /**
-     * Who sent it; null until then, or once their account is gone.
-     */
-    sentByName: string | null;
-};
-
-/**
- * Where the year in review of the league's latest closed championship year stands.
- */
-export type YearReviewResponse = {
-    /**
-     * Where the year in review of the league's latest closed championship year stands.
-     */
-    yearReview: {
-        /**
-         * The league's latest closed championship year: the only year whose review can be sent. Null while the league has closed none.
-         */
-        year: number | null;
-        /**
-         * NOTHING_TO_SEND: no year closed yet, or no championship contest counted in it. READY: the commissioner can send it. SENT: it was sent.
-         */
-        status: 'NOTHING_TO_SEND' | 'READY' | 'SENT';
-        /**
-         * When it was sent; null until then.
-         */
-        sentAt: string | null;
-        /**
-         * Who sent it; null until then, or once their account is gone.
-         */
-        sentByName: string | null;
-    };
-};
-
-/**
  * One holder of a record value.
  */
 export type RecordHolderDto = {
@@ -41222,7 +41404,7 @@ export type ActivityJobDto = {
     /**
      * The job's handler. Its kind follows from it.
      */
-    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
+    type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
     /**
      * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
      */
@@ -41371,7 +41553,7 @@ export type ActivityListResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -41497,7 +41679,7 @@ export type ActivityJobResponse = {
         /**
          * The job's handler. Its kind follows from it.
          */
-        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
+        type: 'SYNC_EVENT_FIELD' | 'SYNC_EVENT_SCORES' | 'CONTEST_STARTED_EMAILS' | 'CONTEST_SETTLED_EMAILS' | 'CONTEST_EVENT_CHANGED_EMAILS' | 'CONTEST_REOPENED_EMAILS' | 'SETTLE_SLOT_CONTESTS' | 'SETTLE_CONTEST' | 'RESETTLE_SLOT_CONTESTS' | 'RESETTLE_CONTEST' | 'CLOSE_RESETTLED_SLOT_FINDINGS' | 'CONTEST_RESULTS_CORRECTED_EMAILS' | 'SETTLE_GAME_CONTESTS' | 'REBUILD_LEADERBOARDS' | 'SYNC_LEAGUE_EVENTS' | 'RELEASE_SPORT_EVENT' | 'SYNC_EVENT_GAMES_AND_TIERS' | 'ACTIVATE_EVENT_CONTESTS' | 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS' | 'REFRESH_SLOT_TIEBREAKERS' | 'RECHECK_EVENT_REMINDERS' | 'REFRESH_SEASON_SLOT_DATES' | 'SYNC_LEAGUE_ROSTER' | 'REFRESH_SLOT_STATUS' | 'REFRESH_EVENT_STATUS' | 'REFRESH_SEASON_COMPETITION_STATUS' | 'REFRESH_SEASON_PHASE_STATUS' | 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR' | 'YEAR_IN_REVIEW_EMAILS' | 'REOPEN_EVENT_CONTESTS' | 'SCORE_GAME_PLAYERS' | 'SYNC_EVENT_BOX_SCORES' | 'RATE_LEAGUE_PLAYERS' | 'VOID_UNPLAYED_GAME_PICKS' | 'BACKFILL_RATING_BOX_SCORES' | 'BUILD_PLAYER_TIER_SETS' | 'CROWN_DUE_CUPS' | 'FLAG_CROWNED_CUP_CORRECTION' | 'REMAP_PROVIDER' | 'DRAW_SQUARES_BOARD' | 'RECHECK_ALL_REMINDERS';
         /**
          * What a job is about: a provider SYNC, EMAIL to a league, contest SETTLEMENT, an event's RELEASE, or OTHER.
          */
@@ -43162,6 +43344,41 @@ export type ExtendLeaguePlanRenewalResponses = {
 
 export type ExtendLeaguePlanRenewalResponse = ExtendLeaguePlanRenewalResponses[keyof ExtendLeaguePlanRenewalResponses];
 
+export type GetLeagueFavoriteSportLeaguesData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/favorite-sport-leagues';
+};
+
+export type GetLeagueFavoriteSportLeaguesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type GetLeagueFavoriteSportLeaguesError = GetLeagueFavoriteSportLeaguesErrors[keyof GetLeagueFavoriteSportLeaguesErrors];
+
+export type GetLeagueFavoriteSportLeaguesResponses = {
+    /**
+     * A league's favorite sport leagues (#2709). Favorites never restrict anything.
+     */
+    200: LeagueFavoriteSportLeaguesResponse;
+};
+
+export type GetLeagueFavoriteSportLeaguesResponse = GetLeagueFavoriteSportLeaguesResponses[keyof GetLeagueFavoriteSportLeaguesResponses];
+
 export type UpdateLeagueEventEmailSettingsData = {
     body: UpdateLeagueEventEmailSettingsRequest;
     path: {
@@ -43200,6 +43417,45 @@ export type UpdateLeagueEventEmailSettingsResponses = {
 };
 
 export type UpdateLeagueEventEmailSettingsResponse = UpdateLeagueEventEmailSettingsResponses[keyof UpdateLeagueEventEmailSettingsResponses];
+
+export type UpdateLeagueFeatureSwitchesData = {
+    body: UpdateLeagueFeatureSwitchesRequest;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/api/v1/leagues/{id}/feature-switches';
+};
+
+export type UpdateLeagueFeatureSwitchesErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type UpdateLeagueFeatureSwitchesError = UpdateLeagueFeatureSwitchesErrors[keyof UpdateLeagueFeatureSwitchesErrors];
+
+export type UpdateLeagueFeatureSwitchesResponses = {
+    /**
+     * Single-league response.
+     */
+    200: LeagueResponse;
+};
+
+export type UpdateLeagueFeatureSwitchesResponse = UpdateLeagueFeatureSwitchesResponses[keyof UpdateLeagueFeatureSwitchesResponses];
 
 export type GetLeagueSetupGuideData = {
     body?: never;
@@ -44793,6 +45049,50 @@ export type ListContestOfferingsResponses = {
 
 export type ListContestOfferingsResponse = ListContestOfferingsResponses[keyof ListContestOfferingsResponses];
 
+export type GetContestOfferingAtSlotData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query: {
+        /**
+         * The template (ContestConfigTemplateDto.id), as an event page offer names it.
+         */
+        templateId: string;
+        /**
+         * The Season slot the offer is on: the offer's nextSlot.seasonSlotId.
+         */
+        seasonSlotId: string;
+    };
+    url: '/api/v1/leagues/{id}/contest-management/offerings/at-slot';
+};
+
+export type GetContestOfferingAtSlotErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+};
+
+export type GetContestOfferingAtSlotError = GetContestOfferingAtSlotErrors[keyof GetContestOfferingAtSlotErrors];
+
+export type GetContestOfferingAtSlotResponses = {
+    /**
+     * The league's contest already on a template's offering on one Season slot (#2693).
+     */
+    200: ContestOfferingAtSlotResponse;
+};
+
+export type GetContestOfferingAtSlotResponse = GetContestOfferingAtSlotResponses[keyof GetContestOfferingAtSlotResponses];
+
 export type GetContestConfigurationData = {
     body?: never;
     path: {
@@ -44909,7 +45209,7 @@ export type OpenContestErrors = {
      */
     404: ErrorEnvelope;
     /**
-     * CONTEST_NOT_DRAFT — the contest is already open, or past it. CONTEST_EVENT_ALREADY_STARTED — the event's start time has passed or it is IN_PROGRESS, COMPLETED or CANCELLED; the draft stays a draft. CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the event's active field can no longer fill under its salary cap, for example after withdrawals; edit the draft first.
+     * CONTEST_NOT_DRAFT — the contest is already open, or past it. CONTEST_EVENT_ALREADY_STARTED — the event's start time has passed or it is IN_PROGRESS, COMPLETED or CANCELLED; the draft stays a draft. SPORT_EVENT_NOT_RELEASED — one of its events is still a draft. SPORT_EVENT_FIELD_NOT_LOADED — one of its events has no field loaded yet. CONTEST_FIELD_NOT_DECIDED — it picks from its first slot's teams and a game feeding that slot has not finished. CONTEST_PICKS_NOT_TIERED — it picks players and its first slot's player tier set is not built yet. CONTEST_EVENT_NOT_PRICED or CONTEST_BUDGET_UNFILLABLE — budget rules the event's active field can no longer fill under its salary cap, for example after withdrawals; edit the draft first.
      */
     409: ErrorEnvelope;
     /**
@@ -45745,76 +46045,6 @@ export type GetChampionshipResponses = {
 };
 
 export type GetChampionshipResponse = GetChampionshipResponses[keyof GetChampionshipResponses];
-
-export type GetYearReviewData = {
-    body?: never;
-    path: {
-        id: string;
-    };
-    query?: never;
-    url: '/api/v1/leagues/{id}/history/year-review';
-};
-
-export type GetYearReviewErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-};
-
-export type GetYearReviewError = GetYearReviewErrors[keyof GetYearReviewErrors];
-
-export type GetYearReviewResponses = {
-    /**
-     * Where the year in review of the league's latest closed championship year stands.
-     */
-    200: YearReviewResponse;
-};
-
-export type GetYearReviewResponse = GetYearReviewResponses[keyof GetYearReviewResponses];
-
-export type SendYearReviewData = {
-    body?: never;
-    path: {
-        id: string;
-        /**
-         * The year whose review to send, such as 2026: only the league's latest closed championship year can be sent.
-         */
-        year: number;
-    };
-    query?: never;
-    url: '/api/v1/leagues/{id}/history/year-review/{year}/send';
-};
-
-export type SendYearReviewErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    409: ErrorEnvelope;
-};
-
-export type SendYearReviewError = SendYearReviewErrors[keyof SendYearReviewErrors];
-
-export type SendYearReviewResponses = {
-    /**
-     * Where the year in review of the league's latest closed championship year stands.
-     */
-    200: YearReviewResponse;
-};
-
-export type SendYearReviewResponse = SendYearReviewResponses[keyof SendYearReviewResponses];
 
 export type GetHistorySummaryData = {
     body?: never;
@@ -49866,6 +50096,39 @@ export type ListPlatformPointsProfilesResponses = {
 };
 
 export type ListPlatformPointsProfilesResponse = ListPlatformPointsProfilesResponses[keyof ListPlatformPointsProfilesResponses];
+
+export type ListPlatformChampionshipYearsData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/v1/championship-years/';
+};
+
+export type ListPlatformChampionshipYearsErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    429: ErrorEnvelope;
+};
+
+export type ListPlatformChampionshipYearsError = ListPlatformChampionshipYearsErrors[keyof ListPlatformChampionshipYearsErrors];
+
+export type ListPlatformChampionshipYearsResponses = {
+    /**
+     * The global championship years (#2666).
+     */
+    200: ChampionshipYearAdminListResponse;
+};
+
+export type ListPlatformChampionshipYearsResponse = ListPlatformChampionshipYearsResponses[keyof ListPlatformChampionshipYearsResponses];
 
 export type ListPlatformChampionshipProfilesData = {
     body?: never;

@@ -717,11 +717,11 @@ in one email listing every default setup covering exactly it, named as the offer
   commissioners and links to the contest's commissioner page.
 
 C1 and C2 go to every active commissioner of every active league, each league sending its own; a
-league that joins after the others were told is told on the next sweep. A league hears about
-every sport league unless its commissioners mute one (#851): the league's `mutedSportLeagueIds`,
-set with `PUT /api/v1/leagues/{id}/event-email-settings` from Commissioner tools › League
-settings › Event emails, and a league muting an event's sport league is not told of it. A sport
-league added later is heard about until muted. A slot set of week slots is told of only when it
+league that joins after the others were told is told on the next sweep. A league with favorite
+sport leagues (#2709, `LeagueFavoriteSportLeague`, set with
+`PUT /api/v1/leagues/{id}/event-email-settings` from Commissioner tools › League settings ›
+Favorite sports) hears only about its favorites; a league with none, the default, hears about
+every sport league (#851). Favorites never restrict anything else. A slot set of week slots is told of only when it
 holds its competition's first week (`firstWeekSlotIds`, on the slot's kind), so a weekly league
 hears of its season's first week only. Its subject (the slot set and league, per person; for C4,
 the contest, per person) sends each once, and a league or contest already told is skipped before its
@@ -784,14 +784,15 @@ reminder; per person) sends each once, and a root admin extending the gift start
 for the new date. The same sweep then moves every league whose date has passed to Free
 (`docs/DOMAIN-OPERATIONS.md`). No email follows the move itself (`plans/payments.md` Q9).
 
-The year in review (`YEAR_IN_REVIEW`, #872, category Results) is not on a timer: a league's
-commissioner sends it from the "ready to send" banner on league home and Championships, once
-its latest championship year closes (#2021: every contest in it final and every Season slot of it
-finished), never on a date. Each active owner of an active squad that placed that year gets
-its year: championship place and points (with its trophy once the year is over), its contest
-1sts, 2nds and 3rds and contests played, each cup it placed in, and a link to its squad page for
-that year. Its subject (league, year, per person) sends each once; the emails are recorded
-before the league's `league_year_reviews` row, so a send that fails partway can be pressed again.
+The year in review (`YEAR_IN_REVIEW`, #872, #2666, category Results) goes out by itself when a
+league's championship year closes: the close queues a `YEAR_IN_REVIEW_EMAILS` job in its own
+write, and nobody presses Send. Each active owner of an active squad that placed that year gets
+its year: championship place and points (with its trophy), its contest 1sts, 2nds and 3rds and
+contests played, each cup it placed in, and a link to its squad page for that year. It follows
+the league's switches (#2667), read through `PlanEntitlementsService.forLeagueRow`: with the
+championship off it has no championship section, with the cups off no cups and no medal counts,
+and with both off nothing is sent. Its subject (league, year, per person) sends each once, so a
+job run again sends nobody a second.
 
 If the outbox cannot record a welcome, a receipt, a new contest, a contest-started, a final results or an event changed email, the action that
 sends it still succeeds and PoolMaster logs the template and ids.

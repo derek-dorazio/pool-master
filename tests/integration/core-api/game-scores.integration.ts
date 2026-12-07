@@ -2,7 +2,7 @@ import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, PeriodKind, PeriodUnit, ProviderGameState, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchSide, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, SeasonSlotStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -34,6 +34,8 @@ import { squaresGameCreate } from '../../support/squares-game-row';
 import { periodBody } from '../../support/match-requests';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { mapGameAtProvider } from '../../support/game-provider-mappings';
+import { PrismaSportEventRoundMatchGameRepository } from '../../../packages/core-api/src/adapters/prisma-match-repositories';
 
 // A provider's game scores written into a linked bracket against real Postgres (#1496): the
 // head-to-head family's GAME writer, through the admin's result path, with the teams' provider
@@ -144,11 +146,8 @@ async function viewsOf(matches: PrismaSportEventRoundMatchRepository, sportEvent
 /** Maps the provider's game id to the Game 1 of the match at this place. */
 async function mapGameOne(sportEventId: string, roundNumber: number, matchNumber: number, providerGameId: string) {
   const prisma = getPrisma();
-  const [game, provider] = await Promise.all([
-    prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId, gameNumber: 1, match: { matchNumber, sportEventRound: { roundNumber } } }, select: { id: true } }),
-    prisma.provider.findUniqueOrThrow({ where: { code: 'BALLDONTLIE' }, select: { id: true } }),
-  ]);
-  await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: game.id, providerId: provider.id, externalId: providerGameId } });
+  const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId, gameNumber: 1, match: { matchNumber, sportEventRound: { roundNumber } } }, select: { id: true, sportEventId: true } });
+  await mapGameAtProvider(prisma, game, providerGameId);
 }
 
 /** The id of a match's Game 1, the Game a squares contest on that match is played on here. */
@@ -554,10 +553,43 @@ describe('game scores from a provider', () => {
       .toEqual([{ kind: 'GAME_MOVED', providerValue: 'g1' }]);
   });
 
-  it('refuses a second Game mapped to a provider game id another Game already holds', async () => {
+  it('refuses a second Game in one league mapped to a provider game id another Game of that league already holds', async () => {
     const { event } = await linkedBracket();
 
     await expect(mapGameOne(event.id, 2, 3, 'g1')).rejects.toThrow();
+  });
+
+  it('maps one provider game id in two leagues of the same provider, each to its own Game, and scores only the Game of the event a scores job is about', async () => {
+    const own = await linkedBracket();
+    const other = await linkedBracket(Sport.BASKETBALL, `Second league ${randomUUID()}`);
+
+    await publish(other.externalId, [
+      { providerGameId: 'g1', homeTeamExternalId: other.teamId('Duke'), awayTeamExternalId: other.teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 },
+    ]);
+
+    expect((await viewsOf(other.matches, other.event.id)).at(0)).toMatchObject({ status: MatchStatus.COMPLETED, homeScore: 70, awayScore: 67 });
+    expect((await viewsOf(own.matches, own.event.id)).at(0)).toMatchObject({ status: MatchStatus.SCHEDULED, winnerSide: null });
+  });
+
+  it('reads a Game\'s id at its league\'s selected mapping after a same-provider switch, never the old mapping\'s stale id', async () => {
+    const prisma = getPrisma();
+    const { event } = await linkedBracket(Sport.BASKETBALL, `Switching league ${randomUUID()}`);
+    const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: event.id }, select: { sportLeagueId: true } });
+    const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id, gameNumber: 1, match: { matchNumber: 1 } }, select: { id: true } });
+    // The switched-to provider league of the same provider, to which a re-map copied the id and the new feed re-issued it.
+    const nextProviderLeague = await prisma.providerLeague.findFirstOrThrow({ where: { provider: { code: ProviderCode.BALLDONTLIE }, code: 'nba' }, select: { id: true } });
+    const next = await prisma.sportLeagueProviderMapping.create({ data: { sportLeagueId, providerLeagueId: nextProviderLeague.id }, select: { id: true } });
+    await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: gameOne.id, sportLeagueId, sportLeagueProviderMappingId: next.id, externalId: 'g1-new' } });
+    await prisma.sportLeague.update({ where: { id: sportLeagueId }, data: { selectedProviderMappingId: next.id } });
+    const games = new PrismaSportEventRoundMatchGameRepository(getAppPrisma());
+
+    const read = await games.findBySportEvent(event.id, ProviderCode.BALLDONTLIE);
+    const byStaleId = await games.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['g1']);
+    const byNewId = await games.findByProviderExternalIds(ProviderCode.BALLDONTLIE, { sportEventId: event.id }, ['g1-new']);
+
+    expect(read.find((each) => each.game.id === gameOne.id)?.externalId).toBe('g1-new');
+    expect(byStaleId).toEqual([]);
+    expect(byNewId.map((each) => [each.game.id, each.externalId])).toEqual([[gameOne.id, 'g1-new']]);
   });
 
   it('marks a match postponed, its live score taken off, when the provider postpones its game, and writes a batch of live scores in one statement each', async () => {
@@ -647,6 +679,37 @@ describe('game scores from a provider', () => {
 
     await scoresJob(async () => ({ category: 'GAME', externalEventId: externalId, games: [{ ...scheduledGame, state: ProviderGameState.POSTPONED }] }));
     expect((await statuses())[0]).toBe(MatchStatus.POSTPONED);
+  });
+
+  it('leaves an open NO_PROVIDER_LIVE_SCORES warning open after a scores run that brings no updates, and resolves it on the run that brings one (#2686)', async () => {
+    const { event, externalId, teamId } = await linkedBracket(Sport.BASKETBALL, `Quiet League ${randomUUID().slice(0, 8)}`);
+    const prisma = getPrisma();
+    const mapping = await prisma.sportLeagueProviderMapping.findFirstOrThrow({ where: { sportLeagueId: event.sportLeagueId }, select: { id: true } });
+    await prisma.sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
+    const providerRow = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
+    const findings = integrationSyncFindings(getAppPrisma(), { all: () => [{ ...providerRow, leagues: [] }] });
+    // The sync tick raised it (its raise is covered in sync-tick.integration.ts): the event has been in play with no word from the provider for its quiet wait.
+    await findings.raiseOfSource(PROVIDER, [{
+      kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: event.id, providerValue: null, providerValueName: null,
+    }]);
+    const scoresJob = async (games: GameScoreUpdate[]) => {
+      const provider = fakeSportDataProvider({ providerId: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
+      const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
+        onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
+        onLiveScores: (result, scope) => publishResult(result, scope),
+      }, { schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) }, findings });
+      const job = await prisma.backgroundJob.create({
+        data: { type: BackgroundJobType.SYNC_EVENT_SCORES, trigger: JobTrigger.SYSTEM, payload: { sportEventId: event.id }, sportEventId: event.id },
+      });
+      return eventSyncJobs.run(ProviderSyncKind.SCORES, { sportEventId: event.id }, { jobId: job.id, attempt: 1, trigger: JobTrigger.SYSTEM });
+    };
+    const quiet = () => prisma.providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, sportEventId: event.id }, select: { status: true } });
+
+    await scoresJob([]);
+    expect(await quiet()).toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
+
+    await scoresJob([{ providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), homeScore: 12, awayScore: 9, state: ProviderGameState.IN_PROGRESS }]);
+    expect(await quiet()).toEqual([{ status: ProviderSyncFindingStatus.RESOLVED }]);
   });
 
   it('writes a scores job\'s games into the event the job is about, never another event of a competition the same provider event reaches (#2154)', async () => {
@@ -836,6 +899,35 @@ describe('period scores from the feed (#2476)', () => {
     await drainBackgroundJobs();
 
     await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
+  });
+
+  it('moves a settled squares contest\'s frozen winners to the corrected quarters\' boxes when a root admin re-settles the slot after the feed corrects them (18.B)', async () => {
+    const { event, externalId, teamId, matches } = await quartersBracket();
+    const contestId = await drawnSquaresOnGameOne(event.id, matches);
+    await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+    await drainBackgroundJobs();
+    await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
+
+    // The feed corrects Duke's quarters to 6, 3, 14, 7: the same 30-27 final, running totals 6, 9, 23, 30.
+    await publish(externalId, [finalWith(teamId, quartersOf([[6, 0], [3, 10], [14, 7], [7, 10]]))]);
+    await drainBackgroundJobs();
+    const { eventSlot } = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({
+      where: { sportEventId: event.id, providerMappings: { some: { externalId: 'g1' } } }, select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } },
+    });
+    const admin = await createTestUser({ isRootAdmin: true });
+    const resettled = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/slots/${eventSlot.sportLeagueSeasonCompetitionSlotId}/resettle`, headers: admin.headers, payload: {} });
+    expect([resettled.statusCode, resettled.statusCode === 200 ? '' : resettled.body]).toEqual([200, '']);
+    await drainBackgroundJobs();
+
+    await expect(squaresOutcome(contestId)).resolves.toEqual({
+      status: ContestStatus.COMPLETED,
+      winners: [
+        { periodNumber: 1, isFinal: false, rowIndex: 0, columnIndex: 6 },
+        { periodNumber: 2, isFinal: false, rowIndex: 0, columnIndex: 9 },
+        { periodNumber: 3, isFinal: false, rowIndex: 7, columnIndex: 3 },
+        { periodNumber: 4, isFinal: true, rowIndex: 7, columnIndex: 0 },
+      ],
+    });
   });
 
   it('writes a final\'s quarters with its result, and writes nothing when the same final and quarters arrive again', async () => {

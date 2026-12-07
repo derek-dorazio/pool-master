@@ -32,6 +32,13 @@ export const refreshSlotTiebreakersHandler: DomainEventHandler<typeof DomainEven
   jobs: (event, { queue }) => [refreshSlotTiebreakersJob(queue, event.sportEventId)],
 };
 
+/** A slot dated, or moved, by the events sync (#2689): its Games' kickoffs may have moved with it. */
+export const refreshRescheduledSlotTiebreakersHandler: DomainEventHandler<typeof DomainEventType.SEASON_SLOTS_RESCHEDULED> = {
+  key: 'refresh-slot-tiebreakers-for-rescheduled-slots',
+  queues: [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS],
+  jobs: (event, { queue }) => event.events.map(({ sportEventId }) => refreshSlotTiebreakersJob(queue, sportEventId)),
+};
+
 /** A cancelled game cannot be a slot's tiebreaker, and a decided one is how a cancellation is told. */
 export const refreshDecidedGameSlotTiebreakersHandler: DomainEventHandler<typeof DomainEventType.GAME_DECIDED> = {
   key: 'refresh-slot-tiebreakers-for-decided-game',

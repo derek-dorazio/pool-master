@@ -15,12 +15,12 @@ import {
   SummaryTile,
   TeamIconKey,
   TrophyKind,
-  YearReviewStatus,
   type CupDefinition,
   type Squad,
 } from '@poolmaster/shared/domain';
 import {
   toChampionshipDto,
+  toChampionshipYearAdminDto,
   toChampionshipYearDto,
 } from '../../../packages/core-api/src/mappers/championship.mapper';
 import {
@@ -35,12 +35,10 @@ import {
   toRecordDto,
   toSquadHistoryDto,
   toSquadYearDto,
-  toYearReviewDto,
 } from '../../../packages/core-api/src/mappers/history.mapper';
 import type { ChampionshipStandingView, ChampionshipYearView } from '../../../packages/core-api/src/modules/championship/service';
 import type { CupProjectionView, CupSquadPointsView, CupStandingView, CupView } from '../../../packages/core-api/src/modules/cups/service';
 import type { ContestResultView, SquadHistoryView, SquadYearView } from '../../../packages/core-api/src/modules/history/service';
-import type { YearReviewView } from '../../../packages/core-api/src/modules/history/year-review-service';
 
 function squad(id: string, name: string): Squad {
   return { id, name, iconKey: TeamIconKey.CAPTAIN_SMILE_FIELD, isActive: true, leagueId: 'league-1', createdBy: 'user-1', createdAt: new Date(0), updatedAt: new Date(0) };
@@ -151,6 +149,29 @@ describe('championship mappers', () => {
       year: 2025,
       isOver: true,
       leaders: [{ squadId: 'squad-birdies', squadName: 'Birdies', squadIconKey: TeamIconKey.CAPTAIN_SMILE_FIELD }],
+    });
+  });
+});
+
+describe('championship year admin mapper (#2666)', () => {
+  it('sends a settled year\'s settle and settled times as ISO strings, and an undated open year\'s as null, with each waiting contest by id, name, status and league', () => {
+    const settlesAt = new Date('2027-02-17T04:00:00.000Z');
+    const settledAt = new Date('2027-02-17T05:00:00.000Z');
+    expect(toChampionshipYearAdminDto({ year: 2026, status: 'SETTLED', settlesAt, settledAt, waitingOn: [] })).toEqual({
+      year: 2026, status: 'SETTLED', settlesAt: '2027-02-17T04:00:00.000Z', settledAt: '2027-02-17T05:00:00.000Z', waitingOn: [],
+    });
+    expect(toChampionshipYearAdminDto({
+      year: 2027,
+      status: 'OPEN',
+      settlesAt: null,
+      settledAt: null,
+      waitingOn: [{ id: 'pool-1', championshipYear: 2027, name: 'Finals pool', status: 'ACTIVE', leagueId: 'league-1', leagueName: 'Office League', sportLeagueId: 'nba' }],
+    })).toEqual({
+      year: 2027,
+      status: 'OPEN',
+      settlesAt: null,
+      settledAt: null,
+      waitingOn: [{ contestId: 'pool-1', name: 'Finals pool', status: 'ACTIVE', leagueId: 'league-1', leagueName: 'Office League' }],
     });
   });
 });
@@ -381,18 +402,6 @@ describe('history mappers', () => {
       ],
       years: [],
     });
-  });
-
-  it('shows a sent year in review with when and by whom, and an unsent one with nulls', () => {
-    const sent: YearReviewView = {
-      year: 2025,
-      status: YearReviewStatus.SENT,
-      sentAt: new Date('2026-01-02T08:00:00.000Z'),
-      sentBy: { firstName: 'Riley', lastName: 'Quinn', username: 'riley', email: 'riley@example.test' } as YearReviewView['sentBy'],
-    };
-
-    expect(toYearReviewDto(sent)).toEqual({ year: 2025, status: YearReviewStatus.SENT, sentAt: '2026-01-02T08:00:00.000Z', sentByName: 'Riley Quinn' });
-    expect(toYearReviewDto({ year: 2026, status: YearReviewStatus.READY, sentAt: null, sentBy: null })).toEqual({ year: 2026, status: YearReviewStatus.READY, sentAt: null, sentByName: null });
   });
 
   it('shows a record\'s holders with the year and contest it was set in, or nulls when it names none, and a null next best when there is none', () => {

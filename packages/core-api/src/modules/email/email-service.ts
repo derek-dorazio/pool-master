@@ -362,6 +362,8 @@ export class EmailService {
   private inPlan(templateKey: SystemEmailTemplateKey, league: EmailLeague | undefined): boolean {
     const feature = EMAIL_TEMPLATES[templateKey].planFeature;
     if (feature === null || league === undefined) return true;
+    // No email's feature is one a league switch takes away (#2667, a unit test holds it), so the
+    // plan alone answers, and an email league needs no switches.
     return this.options.planEntitlements.forPlan(league.plan).features.has(feature);
   }
 

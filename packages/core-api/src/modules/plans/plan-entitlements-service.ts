@@ -10,7 +10,16 @@
  */
 
 import type { LeagueRepository } from '@poolmaster/shared/db';
-import { LEAGUE_PLANS, LeaguePlan, PlanCap, PlanFeature } from '@poolmaster/shared/domain';
+import {
+  CHAMPIONSHIP_SWITCH_FEATURES,
+  CUPS_SWITCH_FEATURES,
+  LEAGUE_PLANS,
+  LeagueFeatureSwitch,
+  LeaguePlan,
+  PlanCap,
+  PlanFeature,
+  type League,
+} from '@poolmaster/shared/domain';
 import type { PlanConfig } from '@poolmaster/shared/dto';
 import { LeagueNotFoundError } from '../leagues/service';
 
@@ -19,8 +28,13 @@ export interface PlanEntitlements {
   plan: LeaguePlan;
   /** Each cap's limit: a whole number, or null for unlimited. */
   caps: Readonly<Record<PlanCap, number | null>>;
-  /** The features the plan has, each because it starts at this plan or a lower one. */
+  /**
+   * The features the league may use: each because it starts at this plan or a lower one, less
+   * any a commissioner switched off (#2667).
+   */
   features: ReadonlySet<PlanFeature>;
+  /** The plan's features a commissioner switched off (#2667), so a screen says why one is missing; empty for a plan alone. */
+  switchedOff: ReadonlySet<PlanFeature>;
   /** Whether a commissioner may move their league to it; a root admin may set any plan. */
   commissionerSelectable: boolean;
 }
@@ -48,13 +62,21 @@ export class PlanEntitlementsService {
     return this.deps.readConfig().features[feature];
   }
 
-  /** What the league may do on the plan it is on now. */
+  /**
+   * What a league may do (#2667): its plan's features less those its commissioners switched off.
+   * Every check on a league's features asks this or `forLeague`, never `forPlan(league.plan)`.
+   */
+  forLeagueRow(league: Pick<League, 'plan' | 'championshipSwitch' | 'cupsSwitch'>): PlanEntitlements {
+    return applyLeagueSwitches(this.forPlan(league.plan), league);
+  }
+
+  /** What the league may do on the plan it is on now, with its switches. */
   async forLeague(leagueId: string): Promise<PlanEntitlements> {
     const league = await this.deps.leagues.findById(leagueId);
     if (!league) {
       throw new LeagueNotFoundError(leagueId);
     }
-    return this.forPlan(league.plan);
+    return this.forLeagueRow(league);
   }
 }
 
@@ -68,7 +90,22 @@ export function resolvePlanEntitlements(plan: LeaguePlan, config: PlanConfig): P
   const features = new Set(
     Object.values(PlanFeature).filter((feature) => LEAGUE_PLANS.indexOf(config.features[feature]) <= rank),
   );
-  return { plan, caps, features, commissionerSelectable: !COMING_SOON_PLANS.has(plan) };
+  return { plan, caps, features, switchedOff: new Set(), commissionerSelectable: !COMING_SOON_PLANS.has(plan) };
+}
+
+/** A plan's entitlements less the features of each of the league's switches that is OFF (#2667). */
+function applyLeagueSwitches(entitlements: PlanEntitlements, league: Pick<League, 'championshipSwitch' | 'cupsSwitch'>): PlanEntitlements {
+  const off = [
+    ...(league.championshipSwitch === LeagueFeatureSwitch.OFF ? CHAMPIONSHIP_SWITCH_FEATURES : []),
+    ...(league.cupsSwitch === LeagueFeatureSwitch.OFF ? CUPS_SWITCH_FEATURES : []),
+  ];
+  const switchedOff = new Set(off.filter((feature) => entitlements.features.has(feature)));
+  if (switchedOff.size === 0) return entitlements;
+  return {
+    ...entitlements,
+    features: new Set([...entitlements.features].filter((feature) => !switchedOff.has(feature))),
+    switchedOff,
+  };
 }
 
 /**

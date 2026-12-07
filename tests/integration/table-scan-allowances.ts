@@ -20,6 +20,12 @@ export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
       + 'that grows by one a year, so a whole read is the cheapest plan and an index on status would never be used.',
   },
   {
+    table: 'championship_years',
+    sqlIncludes: 'FROM "public"."championship_years" WHERE 1=1 ORDER BY "public"."championship_years"."id" DESC',
+    reason: "The root admin's Championship years page (#2666) lists every year, newest first. The table holds one row per calendar year a Season names, "
+      + 'a handful that grows by one a year, so the whole read is the plan any index would give.',
+  },
+  {
     table: 'sport_league_competition_play_in_links',
     sqlIncludes: 'WHERE ("public"."sport_league_competition_play_in_links"."slot_id" IN (',
     reason: "Copying a league's play-in links into a Season (#2369) reads the links from or into any of the slots being made. Adding a whole Season (#1995) names "
@@ -53,12 +59,6 @@ export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
     sqlIncludes: 'FROM "public"."leagues" WHERE "public"."leagues"."is_active" = $? ORDER BY',
     reason: 'The commissioner notices tell every active league of a due event, so they read every active league, and only when an event email is due; '
       + 'no screen calls it (#1313). The lifecycle sweep test sends it (#1303).',
-  },
-  {
-    table: 'leagues',
-    sqlIncludes: 'SET muted_sport_league_ids = array_remove(muted_sport_league_ids, $?::uuid) WHERE $?::uuid = ANY(muted_sport_league_ids)',
-    reason: "Deleting a sport league (#1400) takes it out of every league's muted list, which has no foreign key or index. It runs only when a root admin or the "
-      + 'nightly QA e2e sweep deletes a tour nothing uses, so a GIN index every league write would pay for is not worth it.',
   },
   {
     table: 'contest_sport_events',

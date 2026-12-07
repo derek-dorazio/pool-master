@@ -1,6 +1,6 @@
 import { BackgroundJobType, CompetitionFieldSource, ProviderSyncFindingKind, HomeAway, MatchSide, MatchStatus, PeriodKind, ProviderCode, ProviderGameState, type BackgroundJobRequest, type SportEventRoundMatch } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { MatchStatusWrite, ProviderMappedGame, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
+import type { GameIdScope, MatchStatusWrite, ProviderMappedGame, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { writeGameScores, type GameScoreWriterDeps } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/game-score-writer';
 import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { bracketMatches } from '../../support/bracket-fixtures';
@@ -96,7 +96,7 @@ function writer(matches: SportEventRoundMatch[], unmappedTeams: readonly string[
   const statusJobs: BackgroundJobRequest[][] = [];
   const games = {
     findBySportEvent: jest.fn(async (): Promise<ProviderMappedGame[]> => matches.flatMap((match) => match.games.map((each) => ({ game: each, externalId: each.gameNumber === 1 ? LINKS.get(match.id) ?? null : null })))),
-    findByProviderExternalIds: jest.fn(async (_code: string, ids: readonly string[]) => elsewhere.filter((each) => each.externalId !== null && ids.includes(each.externalId))),
+    findByProviderExternalIds: jest.fn(async (_code: string, _scope: GameIdScope, ids: readonly string[]) => elsewhere.filter((each) => each.externalId !== null && ids.includes(each.externalId))),
     applySync,
   };
   const deps = {
@@ -285,6 +285,18 @@ describe('writeGameScores', () => {
     expect(result.writeDiagnostics.summary.total).toBe(0);
   });
 
+  it('records the provider\'s final for a game it had cancelled through the result path, which completes it: the feed reversed the cancellation', async () => {
+    const matches = bracket();
+    matches[1] = withHomeAway(matches[1], { status: MatchStatus.CANCELLED });
+    const { deps, recordResult, logger } = writer(matches);
+
+    const result = await writeGameScores(deps, EVENT, [game('g2', 'PHI', 'DAL', 31, 20)]);
+
+    expect(recordResult.mock.calls).toEqual([[EVENT_ID, { roundNumber: 1, matchNumber: 2 }, homeAwayResult({ winnerSide: MatchSide.HOME, homeScore: 31, awayScore: 20 })]]);
+    expect(result.writeDiagnostics.rows).toEqual([expect.objectContaining({ externalId: 'g2', disposition: 'UPDATED' })]);
+    expect(logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'liveScore.game.refused' }), expect.any(String));
+  });
+
   it('links a game no match is linked to yet to the match its two teams play, in either order, and records its final or live score', async () => {
     const matches = bracket().map((match) => linked(match, null));
     const { deps, recordResult, applySync, applyStatuses, logger } = writer(matches);
@@ -322,6 +334,8 @@ describe('writeGameScores', () => {
     expect(mappedOf(applySync)).toEqual([['m1-g1', 'p-1']]);
     expect(applySync.mock.calls[0]?.[0].moved).toEqual([{ id: 'week-11-g1', movedToGameId: 'm1-g1' }]);
     expect(result.gameFindings).toEqual([{ kind: 'GAME_MOVED', providerValue: 'p-1' }]);
+    // Looked up only among the ids of this event's league's mapping (#2678).
+    expect(deps.games.findByProviderExternalIds).toHaveBeenCalledWith('BALLDONTLIE', { sportEventId: EVENT_ID }, ['p-1']);
   });
 
   it('writes the jobs running the tiebreaker rule of the event a game moved out of and voiding the picks on it there, with the move, and none for a sync that moves nothing', async () => {
@@ -336,6 +350,7 @@ describe('writeGameScores', () => {
     expect(moving.applySync.mock.calls[0]?.[1]?.map((job) => [job.type, job.payload])).toEqual([
       [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, { sportEventId: 'week-11' }],
       [BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: 'week-11' }],
+      [BackgroundJobType.REFRESH_SEASON_SLOT_DATES, { sportEventId: 'week-11' }],
       [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS, { sportEventId: 'week-11' }],
     ]);
     expect(still.applySync.mock.calls.flatMap(([, jobs]) => jobs ?? [])).toEqual([]);
@@ -613,7 +628,7 @@ describe('writeGameScores', () => {
       const [[sync, jobs]] = applySync.mock.calls;
       expect(sync.created.map((each) => [each.sportEventRoundMatchId, each.gameNumber, each.sportEventSlotId])).toEqual([2, 3, 4, 5].map((number) => ['m1', number, 'event-slot-1']));
       // The new Games join the slot's, so the event's slots choose their tiebreaker games again and their contests' reminders are looked at again, with the write.
-      expect(jobs?.map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, { sportEventId: EVENT_ID }], [BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: EVENT_ID }]]);
+      expect(jobs?.map((job) => [job.type, job.payload])).toEqual([[BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, { sportEventId: EVENT_ID }], [BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId: EVENT_ID }], [BackgroundJobType.REFRESH_SEASON_SLOT_DATES, { sportEventId: EVENT_ID }]]);
       expect(mappedOf(applySync)).toEqual([['m1-g1', 's1'], ...sync.created.map((each, index) => [each.id, `s${index + 2}`])]);
       // Buffalo is side 1 and Kansas City side 2 throughout; home court moves with the games the provider lists Buffalo at home.
       expect(scoresOf(applySync).map(([, status, sides]) => [status, sides])).toEqual([

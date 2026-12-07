@@ -153,6 +153,19 @@ describe('check-route-authorization (#193)', () => {
     assert.deepEqual(routes.map((route) => route.gated), [true, false]);
   });
 
+  it('does not count the read-only league gate as a gate, alone, bound to a const or in a list of only such hooks, but does beside an access gate', () => {
+    const routes = byIdRoutes(`
+      export function contestsByIdModule(fastify) {
+        const writableLeague = requireWritableLeague(leagues, leagueFromPath);
+        fastify.put('/:contestId/a', { preHandler: writableLeague, handler: h });
+        fastify.put('/:contestId/b', { preHandler: requireWritableLeague(leagues, leagueFromPath), handler: h });
+        fastify.put('/:contestId/c', { preHandler: [writableLeague], handler: h });
+        fastify.put('/:contestId/d', { preHandler: [requireContestCommissioner, writableLeague], handler: h });
+      }
+    `);
+    assert.deepEqual(routes.map((route) => route.gated), [false, false, false, true]);
+  });
+
   it('only reads routes in the named module function', () => {
     const text = `
       export function contestsModule(fastify) { fastify.get('/:contestId', { handler: h }); }

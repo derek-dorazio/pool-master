@@ -97,6 +97,11 @@ export interface SyncSeasonSlot {
   sportEventId: string | null;
   startsAt: Date | null;
   endsAt: Date | null;
+  /**
+   * Whether its event has placed a Game with a kickoff in it (#2689): its dates then follow those
+   * Games (`SeasonSlotDatesService`), the one source, and the sync's plays date only a slot with none.
+   */
+  datedByGames: boolean;
   /** The Season competition the slot is in: an event's slots are all of one (#2153). */
   seasonCompetitionId: string;
   /** Whether its competition's slots make one event or one each (#2182). */
@@ -377,6 +382,26 @@ export function slotDatesChange(slot: Pick<SyncSeasonSlot, 'startsAt' | 'endsAt'
   }
   const same = slot.startsAt?.getTime() === play.startsAt.getTime() && slot.endsAt?.getTime() === play.endsAt.getTime();
   return same ? null : { kind: 'MOVE', startsAt: play.startsAt, endsAt: play.endsAt };
+}
+
+/**
+ * A Game's kickoff as stored (#2689): Game 1's is its match's, which the game slate keeps current
+ * (`SportEventRoundMatch.scheduledDate`); a later game of a series keeps its own. Null when unknown.
+ */
+export function gameKickoffOf(game: { gameNumber: number; scheduledDate: Date | null }, match: { scheduledDate: Date | null }): Date | null {
+  return game.gameNumber === 1 ? match.scheduledDate : game.scheduledDate;
+}
+
+/**
+ * A slot's dates from its placed Games (#2689): the earliest and the latest kickoff, as the events
+ * sync dates a slot from its plays (`slotDatesChange`). Null when no Game has a kickoff yet. The
+ * season repository's `DATED_GAME_WHERE` restates "has a kickoff" in Prisma for the events sync,
+ * so a change to `gameKickoffOf` changes it too.
+ */
+export function slotDatesFromKickoffs(kickoffs: readonly (Date | null)[]): { startsAt: Date; endsAt: Date } | null {
+  const times = kickoffs.flatMap((kickoff) => (kickoff === null ? [] : [kickoff.getTime()]));
+  if (times.length === 0) return null;
+  return { startsAt: new Date(Math.min(...times)), endsAt: new Date(Math.max(...times)) };
 }
 
 /**

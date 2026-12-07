@@ -622,6 +622,15 @@ describe('Playoff survivor entry page', () => {
     expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent(/^Not submitted · submit by /);
   });
 
+  it('labels a playoff survivor\'s slot picker Round, as its button says Submit round, not Week', async () => {
+    primePlayoff();
+    renderPickEmEntry();
+
+    await screen.findByTestId('pick-em-week-switcher');
+    expect(screen.getByLabelText('Round')).toHaveAttribute('data-testid', 'pick-em-week-switcher');
+    expect(screen.queryByLabelText('Week')).not.toBeInTheDocument();
+  });
+
   it('shows an earlier round\'s pick, locked, on switching to it', async () => {
     primePlayoff();
     renderPickEmEntry();

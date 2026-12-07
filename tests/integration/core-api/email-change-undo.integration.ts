@@ -9,7 +9,7 @@
  */
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
-import { getAppPrisma, setupIntegrationTests, teardownIntegrationTests, getPrisma, createTestUser } from '../helpers';
+import { getApp, getAppPrisma, setupIntegrationTests, teardownIntegrationTests, getPrisma, createTestUser } from '../helpers';
 import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceInto, emailServiceOver } from '../../support/email-service';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
@@ -270,5 +270,17 @@ describe('undoing an email change (#903 A5)', () => {
 
     await expect(undo.undo(token)).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN', statusCode: 409 });
     await expect(emailOf(user.id)).resolves.toBe(taker);
+  });
+
+  it('answers an address\'s eleventh try in a minute with 429 EMAIL_CHANGE_UNDO_RATE_LIMITED, after ten answered on their merits', async () => {
+    const tryLink = () => getApp().inject({ method: 'POST', url: '/api/v1/auth/email-change/undo', remoteAddress: '198.51.100.91', payload: { token: `unknown-${randomUUID()}` } });
+    const codes: string[] = [];
+    for (let attempt = 0; attempt < 11; attempt += 1) {
+      // poolmaster-allow-query-in-loop: one link a try, as a caller sends them
+      const response = await tryLink();
+      codes.push(`${String(response.statusCode)} ${response.json<{ error: { code: string } }>().error.code}`);
+    }
+
+    expect(codes).toEqual([...Array<string>(10).fill('400 EMAIL_CHANGE_UNDO_LINK_INVALID'), '429 EMAIL_CHANGE_UNDO_RATE_LIMITED']);
   });
 });

@@ -377,7 +377,7 @@ describe('survivorPredictionEngine', () => {
     const issues = (predictions: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string }>, eliminatedInWeek: number | null = null) =>
       survivorPredictionEngine.findWeekIssues({
         configuration: { contestType: ContestType.SURVIVOR },
-        gameMatchIds: ['a', 'b'],
+        gameMatchIds: ['a', 'b'], confidenceCount: 0, heldConfidences: [],
         predictions: predictions.map((prediction) => ({ ...prediction, fedSeasonSeatId: null, confidence: null })),
         season: { ...season, eliminatedInWeek },
       }).map((issue) => issue.kind);
@@ -391,7 +391,7 @@ describe('survivorPredictionEngine', () => {
   });
 
   it('takes no confidence value and has no tiebreaker game', () => {
-    expect(survivorPredictionEngine.acceptsConfidence({ configuration: undefined, confidence: 1, gameCount: 2 })).toBe(false);
+    expect(survivorPredictionEngine.acceptsConfidence({ configuration: undefined, confidence: 1, confidenceCount: 2 })).toBe(false);
     expect(survivorPredictionEngine.tiebreakerGame({ games })).toBeNull();
   });
 });
@@ -854,7 +854,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     await settle(context, context.week1.id, later(WEEK_1, 96));
 
     const frozen = await context.world.slotStandingRepo().findByContest(context.contest.id);
-    expect(new Set(frozen.map((standing) => standing.settledAt.getTime()))).toEqual(new Set([later(WEEK_1, 48).getTime()]));
+    expect(new Set(frozen.map((standing) => standing.asOf?.getTime()))).toEqual(new Set([later(WEEK_1, 48).getTime()]));
   });
 
   it('re-freezes every later settled week when an earlier week is re-settled, dropping the row of an entry the corrected result puts out before that week', async () => {

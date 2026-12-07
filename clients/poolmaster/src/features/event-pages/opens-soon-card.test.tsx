@@ -46,7 +46,7 @@ describe('Opens soon card', () => {
 
     expect(await screen.findByTestId('league-opens-soon-set-up')).toHaveAttribute(
       'href',
-      '/league/OFFICE/admin/contests/new?template=template-nfl-bracket-doubling&event=event-nfl-bracket-doubling',
+      '/league/OFFICE/admin/contests/new?template=template-nfl-bracket-doubling&event=event-nfl-bracket-doubling&slot=season-slot-nfl-bracket-doubling',
     );
   });
 

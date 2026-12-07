@@ -12,16 +12,15 @@ type RowDialog = 'open' | 'delete' | null;
 /**
  * The "⋯" on a contest's row in Commissioner tools › Contests: a contest still in setup opens to
  * the league or is deleted from here, each after its question; one members can see opens the
- * page they see.
+ * page they see. Whether the league takes the change is the API's (an inactive league refuses it,
+ * #2692), and the dialog shows its answer.
  */
 export function ManageContestsRowActions({
   contest,
-  isLeagueActive,
   leagueCode,
   leagueId,
 }: {
   contest: ContestDto;
-  isLeagueActive: boolean;
   leagueCode: string;
   leagueId: string;
 }) {
@@ -30,12 +29,10 @@ export function ManageContestsRowActions({
   const testPrefix = `manage-contests-actions-${contest.id}`;
 
   const actions: RowAction[] = isNotOpen
-    ? isLeagueActive
-      ? [
-          { label: displayString('page.contests.openToLeague'), onSelect: () => setDialog('open'), testId: `${testPrefix}-open` },
-          { label: displayString('page.contests.manageRowDelete'), onSelect: () => setDialog('delete'), testId: `${testPrefix}-delete`, tone: 'danger' },
-        ]
-      : []
+    ? [
+        { label: displayString('page.contests.openToLeague'), onSelect: () => setDialog('open'), testId: `${testPrefix}-open` },
+        { label: displayString('page.contests.manageRowDelete'), onSelect: () => setDialog('delete'), testId: `${testPrefix}-delete`, tone: 'danger' },
+      ]
     : [{ label: displayString('page.contests.manageRowView'), testId: `${testPrefix}-view`, to: buildLeagueContestPath(leagueCode, contest.id) }];
   const setDialogOpen = (which: Exclude<RowDialog, null>) => (open: boolean) => setDialog(open ? which : null);
 

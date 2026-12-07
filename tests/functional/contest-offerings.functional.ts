@@ -5,12 +5,13 @@ import {
   createContest,
   createParticipant,
   getContest,
+  getContestOfferingAtSlot,
   listContestOfferings,
   listSportLeagues,
   releaseEvent,
 } from '@poolmaster/shared/generated/hey-api';
 import { ContestOpening, ContestOpeningReason, ContestType, Sport } from '@poolmaster/shared/domain';
-import { ContestOfferingListResponseSchema } from '@poolmaster/shared/dto';
+import { ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema } from '@poolmaster/shared/dto';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, createTestEvent } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
@@ -117,6 +118,15 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     // Each race is named once, in the offerings' order, with its one slot still to start next.
     expect(events.map((event) => event.sportEventId)).toEqual([released, draft]);
     expect(events.find((event) => event.sportEventId === released)?.nextSlotName).toBe(tiered.label);
+    // A league with no favorites gets every sport, in the sports' display order (#2722).
+    const displayOrder = (await getFunctionalPrisma().sport.findMany({ orderBy: { displayOrder: 'asc' }, select: { sport: true } })).map((row) => row.sport);
+    expect(expectMatchesSchema(ContestOfferingListResponseSchema, listed.data).sports).toEqual(displayOrder);
+    // Start asks for the offering on its slot: none of the league's contests is on it yet.
+    const atSlot = (seasonSlotId: string) => getContestOfferingAtSlot({ client: c, path: { id: league.id }, query: { templateId: tiered.templateId, seasonSlotId } });
+    const before = await atSlot(tiered.startingSlotId);
+    expect(before.response?.status).toBe(200);
+    const beforeBody = expectMatchesSchema(ContestOfferingAtSlotResponseSchema, before.data);
+    expect(beforeBody).toEqual({ existingContestId: null });
     const made = await createContest({
       client: c,
       path: { id: league.id },
@@ -133,5 +143,7 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     expect(contest.coveredSlots.map((slot) => slot.seasonSlotId)).toEqual(tiered.seasonSlotIds);
     // The contest names its test slot as the offering did: the slot's own name with its label, never the label alone.
     expect(contest.coveredSlots.map((slot) => slot.name)).toEqual([tiered.label]);
+    // Now the league has a contest on exactly the offering's slots, which Start shows as View.
+    expect(expectMatchesSchema(ContestOfferingAtSlotResponseSchema, (await atSlot(tiered.startingSlotId)).data).existingContestId).toBe(contest.id);
   });
 });

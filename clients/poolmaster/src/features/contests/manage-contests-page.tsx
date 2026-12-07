@@ -132,7 +132,6 @@ export function ManageContestsPage() {
   }, [filter, shownContests]);
 
   const teamCount = leagueQuery.data?.activeTeamCount ?? 0;
-  const isLeagueActive = league?.isActive ?? false;
 
   const columns = useMemo<ColumnDef<ContestRow, string>[]>(
     () => [
@@ -244,7 +243,6 @@ export function ManageContestsPage() {
           rowActions={(row) => (
             <ManageContestsRowActions
               contest={row.contest}
-              isLeagueActive={isLeagueActive}
               leagueCode={leagueCode}
               leagueId={leagueId}
             />

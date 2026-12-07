@@ -59,6 +59,9 @@ export type {
   LeagueInvitationRepository,
   LeagueMembershipRepository,
   MembershipReadOptions,
+  LeagueFavoriteSportLeagueRepository,
+  LeagueFeatureSwitches,
+  LeagueFeatureSwitchRepository,
   LeagueRepository,
   LeagueSetupFacts,
   LeagueSetupGuideRepository,
@@ -113,6 +116,7 @@ export type {
   MatchSideTeam,
   MatchSideWrite,
   MatchStatusWrite,
+  GameIdScope,
   ProviderMappedGame,
   SportEventRoundMatchGameCreate,
   SportEventRoundMatchGameRepository,
@@ -188,6 +192,7 @@ export type {
   SeasonSlotTeam,
   CurrentSeasonSlot,
   SyncedSlotsRecord,
+  EventSlotKickoffs,
   SeasonSlotGameChoices,
   SeasonSlotWindowTarget,
   NameMatchedSlotsRecord,
@@ -253,7 +258,7 @@ export type {
   CupRepository,
   CupSeasonSlot,
 } from './cup-ports';
-export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearRepository, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow, LeagueCupSettingsRepositories, LeagueCupSettingsTransaction, LeagueYearReviewRepository, PointsProfileRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
+export type { ChampionshipProfileRepository, ChampionshipRepository, ChampionshipYearRepository, ChampionshipYearRow, ChampionshipYearState, ChampionshipYearUnfinishedContest, ClosedChampionshipYear, FinalContest, FinalContestFilter, LeagueChampionshipYearKey, LeagueChampionshipYearRepository, LeagueChampionshipYearStandingRow, LeagueCupSettingsRepositories, LeagueCupSettingsTransaction, PointsProfileRepository, TrophyContest, TrophySlotDefinition } from './championship-ports';
 export type { EventPageRepository } from './event-page-ports';
 export type {
   ContestExpansionRepository,

@@ -169,6 +169,7 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     canEdit: overrides.ownEntry ?? true,
     pickedCount: games.filter((game) => game.pick !== null).length,
     gameCount: games.length,
+    confidenceCount: null,
     confidenceValues: [],
     tiebreakerMatchId: null,
     tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
@@ -183,6 +184,7 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
 /** A one-event basketball bracket contest, open and not started unless told otherwise. */
 export function bracketContestFixture(overrides: Partial<ContestDto> = {}): ContestDto {
   return withCoverage({
+    membersPick: true,
     id: 'contest-1',
     leagueId: 'league-1',
     entriesPerContest: null,
@@ -295,8 +297,9 @@ export function bracketLeagueContextFixture(): LeagueContextResponse {
       planEntitlements: buildPlanEntitlements(),
       planRenewsAt: '2027-04-24T00:00:00.000Z',
       giftEndsAt: '2027-04-24T00:00:00.000Z',
-      mutedSportLeagueIds: [],
       eventEmailDelivery: 'PER_EVENT',
+      championshipSwitch: 'ON',
+      cupsSwitch: 'ON',
     },
     membership: {
       id: 'league-membership-1',

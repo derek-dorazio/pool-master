@@ -7,6 +7,7 @@ export function buildPlanEntitlements(overrides: Partial<PlanEntitlementsDto> = 
     plan: LeaguePlan.PLATINUM,
     caps: { ENTRIES_PER_CONTEST: null, SPORTS_LEAGUES_PER_YEAR: null },
     features: Object.values(PlanFeature),
+    switchedOff: [],
     commissionerSelectable: false,
     ...overrides,
   };

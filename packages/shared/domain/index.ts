@@ -15,6 +15,7 @@ export * from './budget-pricing';
 export * from './tier-profiles';
 export * from './tier-sets';
 export * from './player-picks';
+export * from './member-picks';
 export * from './clutch-card';
 export * from './player-rating';
 export * from './contest-rules';
@@ -140,7 +141,6 @@ export type {
   CupStanding,
   ContestSquadFinish,
   SettledContestSquadFinish,
-  LeagueYearReview,
   ContestEntry,
   ContestEntrySlotStatus,
   DomainEntity,

@@ -132,6 +132,7 @@ export function toPreviewWeek(preview: GamePickPreviewResponse, tiebreakerValue:
   return {
     againstTheSpread: preview.againstTheSpread,
     gameCount: preview.gameCount,
+    confidenceCount: preview.confidenceCount,
     confidenceValues: preview.confidenceValues,
     mode: preview.mode,
     ownEntry: true,

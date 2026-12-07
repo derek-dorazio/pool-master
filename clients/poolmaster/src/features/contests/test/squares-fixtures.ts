@@ -15,6 +15,7 @@ export const SQUARES_KICKOFF = '2099-02-07T23:30:00.000Z';
 /** A squares contest on the Super Bowl, open for claims. */
 export function squaresContestFixture(overrides: Partial<ContestDto> = {}): ContestDto {
   return withCoverage({
+    membersPick: true,
     id: 'contest-1',
     leagueId: 'league-1',
     entriesPerContest: null,

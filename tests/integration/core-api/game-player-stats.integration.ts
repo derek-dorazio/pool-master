@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { BackgroundJobType, ContestStatus, ContestType, ParticipantType, ProviderCode, ProviderSyncFindingKind, ScoringDefinition, Sport, SportStat } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringDefinition, Sport, SportStat } from '@poolmaster/shared/domain';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
 import { PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters/prisma-sport-catalog-repositories';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -26,7 +26,8 @@ import { createMatchRow } from '../../support/match-rows';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { seasonTeamIdOf } from '../../support/season-team';
 import { oneEventSlotId } from '../../support/test-slots';
-import { cleanupTestData, getPrisma, integrationSettlementWiring, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { cleanupTestData, getPrisma, integrationSettlementWiring, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { ProviderSeasonScheduleError } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { ScoreGamePlayersJobPayloadSchema } from '../../../packages/core-api/src/modules/player-scores/score-game-players-job';
 
@@ -76,7 +77,7 @@ async function footballWeek(players: number, gameIds: readonly string[] = ['7001
     // poolmaster-allow-query-in-loop: fixture matches
     const match = await createMatchRow(prisma, {
       sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber,
-      teams: [fieldRow(away.id), fieldRow(home.id)], isNeutralSite: false, providerMapping: { providerId: provider.id, externalId },
+      teams: [fieldRow(away.id), fieldRow(home.id)], isNeutralSite: false, providerMapping: { providerCode: ProviderCode.BALLDONTLIE, externalId },
     });
     // poolmaster-allow-query-in-loop: fixture matches
     games.push(await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true, sportEventRoundMatchId: true } }));
@@ -279,6 +280,39 @@ async function playerPickContestOnWeek(sportEventId: string, status: ContestStat
     leagueId: league.id, sportEventIds: [sportEventId], name: `Clutch ${suffix}`, status, contestType: ContestType.CLUTCH_CARD,
   });
 }
+
+describe('a provider plan with no player stats (#2686)', () => {
+  it('raises one PROVIDER_PLAN_HAS_NO_STATS error for the league when the provider refuses its box scores, however often, and resolves it on the first read that succeeds', async () => {
+    const { league, games } = await footballWeek(1);
+    let refused = true;
+    const sync = new GameBoxScoreSync({
+      sportLeagues: new PrismaSportLeagueRepository(getPrisma()),
+      providers: { all: () => [balldontlieTestProvider({ hasPlayerStats: true })] },
+      // The provider answers 401 for a plan without the league's stats, which the reader reports as a refusal.
+      boxScoreSource: {
+        listBoxScores: async () => {
+          if (refused) throw new ProviderSeasonScheduleError('The provider refused the league\'s box scores.', 'PROVIDER_LEAGUE_REFUSED', 401);
+          return [];
+        },
+      },
+      stats: new PrismaGamePlayerStatRepository(getPrisma()),
+      findings: integrationSyncFindings(),
+      domainEvents: testDomainEvents(),
+    });
+    const findings = () => getPrisma().providerSyncFinding.findMany({
+      where: { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId: league.id },
+      select: { status: true, severity: true, sportEventId: true },
+    });
+
+    await expect(sync.syncGames(league.id, games.map((game) => game.id))).resolves.toEqual({ planHasStats: false });
+    await expect(sync.syncGames(league.id, games.map((game) => game.id))).resolves.toEqual({ planHasStats: false });
+    expect(await findings()).toEqual([{ status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.ERROR, sportEventId: null }]);
+
+    refused = false;
+    await expect(sync.syncGames(league.id, games.map((game) => game.id))).resolves.toMatchObject({ planHasStats: true });
+    expect(await findings()).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED })]);
+  });
+});
 
 describe('a box score corrected after a player-pick contest settled', () => {
   const corrected = (yards: () => number) => () => [{ providerGameId: '7001', playerExternalId: '100', playerName: 'Chief 0', teamExternalId: CHIEFS_FEED_ID, stats: [{ stat: SportStat.PASSING_YARDS, value: yards() }] }];

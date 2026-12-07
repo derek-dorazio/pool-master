@@ -22,6 +22,7 @@ import type {
   EmailSuppressionReason,
   EmailTemplateKey,
   EventEmailDelivery,
+  LeagueFeatureSwitch,
   InvitationStatus,
   InviteType,
   LeagueIconKey,
@@ -95,13 +96,12 @@ export interface League extends DomainEntity {
   plan: LeaguePlan;
   /** When the league's gifted plan ends (#986, plans/payments.md §3): six months after signup at creation. */
   planRenewsAt: Date;
-  /**
-   * Sport leagues whose upcoming events the league's commissioners are not emailed about (#851):
-   * "Coming up soon" and "Ready for contests". Empty at creation: every sport league.
-   */
-  mutedSportLeagueIds: string[];
   /** How the commissioners hear about upcoming events (#851): one email per event, or a weekly digest. PER_EVENT at creation. */
   eventEmailDelivery: EventEmailDelivery;
+  /** Whether the league championship shows (#2667). ON at creation; OFF hides it, and the year still closes. */
+  championshipSwitch: LeagueFeatureSwitch;
+  /** Whether the league's cups and trophy shelf show (#2667). ON at creation; OFF hides them, and cups are still crowned. */
+  cupsSwitch: LeagueFeatureSwitch;
 }
 
 /** User membership within a league. */
@@ -319,6 +319,12 @@ export interface Contest extends DomainEntity {
   coveredSeasonSlotIds: string[];
   /** The same Season slots with what a screen shows of each (#2014): its event, kind, status and competition. */
   coveredSlots: ContestCoveredSlot[];
+  /**
+   * Whether the contest's league is active (#2692), read from the league on every read and never
+   * stored: an inactive league is read-only (`isLeagueReadOnly`), so its contests take no entries
+   * or pick changes, while results and standings go on.
+   */
+  leagueIsActive: boolean;
   /** The Season the contest plays in (#2014), fixed at creation: every covered slot is one of its. */
   sportLeagueSeasonId: string;
   /**
@@ -429,16 +435,6 @@ export interface ContestSquadFinish {
 /** A finish as read, with when its contest settled (`Contest.settledAt`), the one completion time. */
 export interface SettledContestSquadFinish extends ContestSquadFinish {
   settledAt: Date;
-}
-
-/** A league's year in review (#872 slice 4): its commissioner sent it, once per league and year. */
-export interface LeagueYearReview {
-  leagueId: string;
-  /** The championship year reviewed (#2021): a year its Seasons and contests have closed. */
-  championshipYear: number;
-  /** Null once the account that sent it is gone. */
-  sentByUserId: string | null;
-  sentAt: Date;
 }
 
 /** Tier definition used for tiered contest-selection modes. */

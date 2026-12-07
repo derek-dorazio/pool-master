@@ -4,17 +4,21 @@ import {
   dismissLeagueSetupGuide,
   generateInviteLink,
   getLeagueSetupGuide,
+  listSportLeagues,
   sendLeagueInvitations,
+  updateLeagueEventEmailSettings,
+  updateLeagueFeatureSwitches,
 } from '@poolmaster/shared/generated/hey-api';
 import { LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
-import { LeagueSetupGuideResponseSchema } from '@poolmaster/shared/dto';
+import { LeagueResponseSchema, LeagueSetupGuideResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 
-// A new league's setup guide (#2705) through the real routes: a commissioner sees three steps
-// none done, each step changes as they invite, make a join link and confirm settings, a member
-// who joins shows as joined, and dismissing hides the guide. A plain member is refused.
+// A new league's setup guide (#2705, #2709, #2667) through the real routes: a commissioner sees
+// five steps none done, each step changes as they invite, pick a favorite sport, switch cups off,
+// make a join link and confirm settings, a member who joins shows as joined, and dismissing hides
+// the guide. A plain member is refused.
 
 const RUN = `setup-guide-${Date.now()}`;
 
@@ -24,7 +28,7 @@ afterAll(async () => {
 });
 
 describe('SDK Functional: league setup guide (#2705)', () => {
-  it('shows a new league\'s commissioner three steps, marks invite and settings done as they happen, counts a joined member, and hides the guide once dismissed, refusing a plain member', async () => {
+  it('shows a new league\'s commissioner five steps, marks invite, favorites, championships and settings done as they happen, counts a joined member, and hides the guide once dismissed, refusing a plain member', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Guide Starter', leagueName: `First Run ${RUN}` });
 
     const fresh = await getLeagueSetupGuide({ client: commissioner.client, path: { id: league.id } });
@@ -33,6 +37,8 @@ describe('SDK Functional: league setup guide (#2705)', () => {
     expect(freshGuide.isShown).toBe(true);
     expect(freshGuide.steps.map((step) => [step.step, step.isDone])).toEqual([
       [LeagueSetupStep.INVITE_MEMBERS, false],
+      [LeagueSetupStep.CHOOSE_FAVORITES, false],
+      [LeagueSetupStep.CHOOSE_CHAMPIONSHIPS, false],
       [LeagueSetupStep.REVIEW_SETTINGS, false],
       [LeagueSetupStep.CREATE_CONTEST, false],
     ]);
@@ -41,6 +47,17 @@ describe('SDK Functional: league setup guide (#2705)', () => {
     const invited = LeagueSetupGuideResponseSchema.parse(expectDefined((await getLeagueSetupGuide({ client: commissioner.client, path: { id: league.id } })).data)).guide;
     expect(invited.steps[0]).toEqual({ step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.EMAILS_INVITED, count: 2 });
 
+    const sportLeague = expectDefined(expectDefined((await listSportLeagues({ client: commissioner.client })).data).sportLeagues.find((entry) => entry.isActive));
+    await updateLeagueEventEmailSettings({ client: commissioner.client, path: { id: league.id }, body: { favoriteSportLeagueIds: [sportLeague.id], eventEmailDelivery: 'PER_EVENT' } });
+    const favored = LeagueSetupGuideResponseSchema.parse(expectDefined((await getLeagueSetupGuide({ client: commissioner.client, path: { id: league.id } })).data)).guide;
+    expect(favored.steps[1]).toEqual({ step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: true, doneBy: LeagueSetupStepDoneBy.FAVORITES_CHOSEN, count: 1 });
+
+    const switched = await updateLeagueFeatureSwitches({ client: commissioner.client, path: { id: league.id }, body: { championshipSwitch: 'ON', cupsSwitch: 'OFF' } });
+    expect(switched.response?.status).toBe(200);
+    const switchedLeague = LeagueResponseSchema.parse(expectDefined(switched.data)).league;
+    expect(switchedLeague).toMatchObject({ championshipSwitch: 'ON', cupsSwitch: 'OFF' });
+    expect(switchedLeague.planEntitlements.switchedOff).toEqual(['CUP_STANDINGS', 'TROPHY_SHELF']);
+
     const member = await buildRegisteredUser({ displayName: 'Guide Joiner' });
     const link = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(link.data).invitation.inviteCode } });
@@ -48,8 +65,10 @@ describe('SDK Functional: league setup guide (#2705)', () => {
     const confirmed = await confirmLeagueSetupSettings({ client: commissioner.client, path: { id: league.id } });
     expect(confirmed.response?.status).toBe(200);
     const confirmedGuide = LeagueSetupGuideResponseSchema.parse(expectDefined(confirmed.data)).guide;
-    expect(confirmedGuide.steps.slice(0, 2)).toEqual([
+    expect(confirmedGuide.steps.slice(0, 4)).toEqual([
       { step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.MEMBERS_JOINED, count: 1 },
+      { step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: true, doneBy: LeagueSetupStepDoneBy.FAVORITES_CHOSEN, count: 1 },
+      { step: LeagueSetupStep.CHOOSE_CHAMPIONSHIPS, isDone: true, doneBy: LeagueSetupStepDoneBy.CHAMPIONSHIPS_CHOSEN, count: null },
       { step: LeagueSetupStep.REVIEW_SETTINGS, isDone: true, doneBy: LeagueSetupStepDoneBy.SETTINGS_CONFIRMED, count: null },
     ]);
     expect(confirmedGuide.isShown).toBe(true);

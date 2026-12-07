@@ -47,6 +47,7 @@ import { contestManagementModule } from '../../packages/core-api/src/modules/con
 import { cupsModule } from '../../packages/core-api/src/modules/cups/routes';
 import { championshipModule } from '../../packages/core-api/src/modules/championship/routes';
 import { historyModule } from '../../packages/core-api/src/modules/history/routes';
+import { createYearReviewService } from '../../packages/core-api/src/modules/history/wiring';
 import { eventPagesModule } from '../../packages/core-api/src/modules/event-pages/routes';
 import { contestConfigTemplatesModule } from '../../packages/core-api/src/modules/contest-config-templates/routes';
 import { participantsModule } from '../../packages/core-api/src/modules/participants/routes';
@@ -56,6 +57,9 @@ import { pickPreviewModule } from '../../packages/core-api/src/modules/selection
 import { eventsModule } from '../../packages/core-api/src/modules/events/routes';
 import { sportsModule } from '../../packages/core-api/src/modules/sports/routes';
 import { sportLeaguesModule } from '../../packages/core-api/src/modules/sport-leagues/routes';
+import { championshipYearsAdminModule } from '../../packages/core-api/src/modules/championship/year-admin-routes';
+import { ChampionshipYearAdminService } from '../../packages/core-api/src/modules/championship/year-admin-service';
+import { PrismaChampionshipYearRepository } from '../../packages/core-api/src/adapters/prisma-championship-year-repository';
 import { platformChampionshipProfilesModule, platformPointsProfilesModule, platformPricingProfilesModule, platformRatingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from '../../packages/core-api/src/modules/profiles/routes';
 import { createProfileServices } from '../../packages/core-api/src/modules/profiles/wiring';
 import { platformModule } from '../../packages/core-api/src/modules/platform/routes';
@@ -139,6 +143,7 @@ import { ProviderSeasonScheduleReader } from '../../packages/core-api/src/module
 import { ProviderRemapService } from '../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
 import { PrismaProviderRemapRepository } from '../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import { createSportEventServices } from '../../packages/core-api/src/modules/events/wiring';
+import { releaseSportEventJobHandler } from '../../packages/core-api/src/modules/events/release-sport-event-job';
 import { activityModule } from '../../packages/core-api/src/modules/activity/routes';
 import { syncFindingsModule } from '../../packages/core-api/src/modules/ingestion/findings/routes';
 import { CupCrowningService } from '../../packages/core-api/src/modules/cups/cup-crowning-service';
@@ -370,7 +375,12 @@ export function integrationSyncFindings(
 export function integrationEventSyncJobs(
   registry: ProviderRegistry,
   callbacks: IngestionCallbacks,
-  options: { prisma?: PrismaClient; schedule?: { getConfig(): Promise<IngestionScheduleConfig> } } = {},
+  options: {
+    prisma?: PrismaClient;
+    schedule?: { getConfig(): Promise<IngestionScheduleConfig> };
+    /** The sync findings each run's outcome checks, as index.ts gives the ledger; none by default. */
+    findings?: Pick<ProviderSyncFindingService, 'checkEvent' | 'checkRunOutcome'>;
+  } = {},
 ): EventSyncJobs {
   const prisma = options.prisma ?? getAppPrisma();
   const syncRuns = new PrismaProviderSyncRunRepository(prisma);
@@ -378,7 +388,7 @@ export function integrationEventSyncJobs(
     sportEvents: new PrismaSportEventRepository(prisma),
     feeds: new EventFeedSync(registry, callbacks),
     syncRuns,
-    syncRunLedger: new ProviderSyncRunLedger(syncRuns),
+    syncRunLedger: new ProviderSyncRunLedger(syncRuns, undefined, options.findings),
     registry,
     schedule: options.schedule ?? { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults(process.env)) },
   });
@@ -485,6 +495,8 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     jobs: backgroundJobs.queue,
     findings: integrationSyncFindings(prisma, providerSettings),
   });
+  // The app's event services, as index.ts wires them: the event sync's, and the automatic release job's (#1823).
+  const appSportEvents = createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), integrationEmailConfig, providers).sportEvents;
   const ingestionConfigService = new IngestionConfigService(settings);
   const platformSettingsService = new PlatformSettingsService({
     settings,
@@ -516,14 +528,16 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     }),
     ratingWindow: new PlayerRatingService({ ratings: new PrismaPlayerRatingRepository(prisma), domainEvents, findings: integrationSyncFindings(prisma, providerSettings) }),
     slotStatuses: integrationSlotStatuses(prisma),
-    sportEvents: createSportEventServices(prisma, testApp.log, eventLifecycleService, domainEvents, integrationSyncFindings(prisma, providerSettings), integrationEmailConfig, providers).sportEvents,
+    sportEvents: appSportEvents,
     findings: integrationSyncFindings(prisma, providerSettings),
     seasonTeams: integrationSeasonTeams(prisma, integrationSyncFindings(prisma, providerSettings)),
     runLedger: providerSyncRunLedger,
     jobs: backgroundJobs.queue,
   });
   // The year-end job (#2021, #2666), as index.ts wires it.
-  const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), standings: createChampionshipService(prisma, testApp.log), logger: testApp.log });
+  const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), standings: createChampionshipService(prisma, testApp.log), domainEvents, logger: testApp.log });
+  // The closed year's review (#2666), as index.ts wires it.
+  const yearReviews = createYearReviewService(prisma, { email, planEntitlements, logger: testApp.log });
   // Cups crowning on their own (#2036), and a correction to a crowned cup's contest raising a finding, as index.ts wires them.
   const cupCrowning = new CupCrowningService({
     cups: new PrismaCupRepository(prisma),
@@ -552,10 +566,12 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     SETTLE_SLOT_CONTESTS: (payload) => eventLifecycleService.settleSlotContests(payload),
     SETTLE_CONTEST: settleContestJobHandler(contestSettlement),
     ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
+    RELEASE_SPORT_EVENT: releaseSportEventJobHandler(appSportEvents),
     SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
     REBUILD_LEADERBOARDS: async (payload) => ({ changedCount: await leaderboardRebuilder.rebuildLeaderboardSnapshots(leaderboardChangesOf(payload)) }),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(integrationSyncFindings(prisma)),
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
+    YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
     CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
     FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
     REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
@@ -599,7 +615,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   const closedYears = new PrismaLeagueChampionshipYearRepository(prisma);
   testApp.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears });
   testApp.register(championshipModule, { prefix: '/api/v1/leagues/:id/championship', planEntitlements, closedYears });
-  testApp.register(historyModule, { prefix: '/api/v1/leagues/:id/history', email, planEntitlements, closedYears });
+  testApp.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears });
   testApp.register(participantsModule, { prefix: '/api/v1/participants', domainEvents });
   testApp.register(usersModule, { prefix: '/api/v1/users', email, emailPreferences: outbox.preferences });
   testApp.register(eventsModule, {
@@ -620,6 +636,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   testApp.register(platformScoringProfilesModule, { prefix: '/api/v1/scoring-profiles', platformScoringProfiles: profiles.platformScoringProfiles });
   testApp.register(platformRatingProfilesModule, { prefix: '/api/v1/rating-profiles', platformRatingProfiles: profiles.platformRatingProfiles });
   testApp.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
+  testApp.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ years: new PrismaChampionshipYearRepository(prisma) }) });
   testApp.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   testApp.register(selectionsModule, { prefix: '/api/v1/selections', email, planEntitlements, domainEvents });
   testApp.register(pickPreviewModule, { prefix: '/api/v1/leagues/:id/pick-preview', planEntitlements, domainEvents });

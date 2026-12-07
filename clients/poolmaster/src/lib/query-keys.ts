@@ -88,6 +88,8 @@ export const QueryKeys = {
   contestOfferings: {
     all: ['poolmaster', 'contest-offerings'] as const,
     byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'contest-offerings', leagueId] as const,
+    /** A template's offering on one Season slot for a league, with the league's contest already on it (#2693). */
+    atSlot: (leagueId: QueryKeyId, templateId: QueryKeyId, seasonSlotId: QueryKeyId) => ['poolmaster', 'contest-offerings', leagueId, 'at-slot', templateId, seasonSlotId] as const,
   },
   contestEntries: {
     all: ['poolmaster', 'contest-entries'] as const,
@@ -157,6 +159,8 @@ export const QueryKeys = {
      */
     contextById: (leagueId: QueryKeyId) => ['poolmaster', 'league-by-id', leagueId] as const,
     members: (leagueId: QueryKeyId) => ['poolmaster', 'league-members', leagueId] as const,
+    /** The league's favorite sport leagues and preferred sport (#2709); commissioners only. */
+    favoriteSportLeagues: (leagueId: QueryKeyId) => ['poolmaster', 'league-favorite-sport-leagues', leagueId] as const,
   },
   /** A league's setup guide for its commissioners (#2705): League Home's card and League settings' step. */
   leagueSetupGuide: {
@@ -187,7 +191,6 @@ export const QueryKeys = {
     /** What the league's championship settings pick from, counted for one year (#2035). */
     profiles: (leagueId: QueryKeyId, year: number | null) => ['poolmaster', 'championship', leagueId, 'profiles', year] as const,
     summary: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'summary'] as const,
-    yearReview: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'year-review'] as const,
     records: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'records'] as const,
     perpetualTrophies: (leagueId: QueryKeyId) => ['poolmaster', 'championship', leagueId, 'perpetual-trophies'] as const,
     squadYear: (leagueId: QueryKeyId, squadId: QueryKeyId, year: number | null) =>
@@ -326,6 +329,7 @@ export const QueryKeys = {
     // The platform's points and championship profiles (#2483), which leagues pick for their championship.
     platformPointsProfiles: ['poolmaster', 'root-admin', 'points-profiles'] as const,
     platformChampionshipProfiles: ['poolmaster', 'root-admin', 'championship-profiles'] as const,
+    platformChampionshipYears: ['poolmaster', 'root-admin', 'championship-years'] as const,
     // The prefix every settings group's reads sit under (#450), so any save refreshes them all.
     settings: ['poolmaster', 'root-admin', 'settings'] as const,
     // One group, for a screen that edits or reads only it; under `settings`, so any save refreshes it.
