@@ -1,6 +1,6 @@
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
-import { BoardLayout, ContestEntryStatus, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { BoardLayout, ContestEntryStatus, ContestType, ParticipantType, ScoringFamily, SeasonSlotStatus, SlotKind, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestLeaderboardResponseSchema } from '@poolmaster/shared/dto';
 import {
   type ContestSportEventRow,
@@ -53,6 +53,16 @@ describe('toContestListResponse', () => {
         status: SportEventStatus.SCHEDULED,
       }],
     });
+  });
+
+  it('says whether each contest\'s members choose their picks: not in a random draw, whose draw deals them (#2698)', () => {
+    const response = toContestListResponse(
+      [buildContest({ id: 'draw', contestType: ContestType.RANDOM_DRAW, sportEventIds: ['event-1'] }), buildContest({ id: 'tiered', contestType: ContestType.TIERED, sportEventIds: ['event-1'] })],
+      { allEntryCounts: new Map(), entryCaps: new Map(), entryCounts: new Map(), progress: new Map(), currentSlotIds: new Map(), openPickSlotIds: new Map(), starts: new Map(), canEnter: new Map() },
+      new Map([['event-1', masters]]),
+    );
+
+    expect(response.contests.map((contest) => [contest.id, contest.membersPick])).toEqual([['draw', false], ['tiered', true]]);
   });
 
   it('carries each event\'s scheduled end, and null for an event with none, so a contest\'s schedule needs no event read (#1198)', () => {

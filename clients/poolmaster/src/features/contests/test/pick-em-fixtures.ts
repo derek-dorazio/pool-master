@@ -142,6 +142,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
 /** A two-week NFL pick'em contest, open and not started unless told otherwise. */
 export function pickEmContestFixture(overrides: Partial<ContestDto> = {}): ContestDto {
   return withCoverage({
+    membersPick: true,
     id: 'contest-1',
     leagueId: 'league-1',
     entriesPerContest: null,

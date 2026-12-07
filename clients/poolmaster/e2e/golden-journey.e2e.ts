@@ -361,6 +361,7 @@ test.describe('the member journey, acts 1-3', { tag: '@smoke' }, () => {
     });
 
     await test.step('create a league from the welcome page', async () => {
+      await page.getByTestId('welcome-choice-start').click();
       await page.getByTestId('welcome-create-league').click();
       // Code before name: leaving the name field suggests a code from it, and that suggestion
       // lands after a fill that moved focus away. Typing the code first marks it user-edited,

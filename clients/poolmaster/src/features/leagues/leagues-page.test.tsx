@@ -1,7 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { MemoryRouter, Route, Routes, useParams } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useParams } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { mockApi } from '@/test/msw-api';
 import { championshipWeekendFixture } from '@/features/event-pages/event-page-test-fixtures';
@@ -92,6 +92,15 @@ function LeagueHomeDestination() {
   return <div data-testid="league-home-destination">League home {leagueCode}</div>;
 }
 
+function InviteDestination() {
+  const { inviteCode } = useParams<{ inviteCode: string }>();
+  return <div data-testid="invite-destination">Invite {inviteCode}</div>;
+}
+
+function LocationSearch() {
+  return <div data-testid="location-search">{useLocation().search}</div>;
+}
+
 function renderWelcomePage(initialEntries = ['/welcome']) {
   const queryClient = new QueryClient({
     defaultOptions: {
@@ -106,7 +115,7 @@ function renderWelcomePage(initialEntries = ['/welcome']) {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={initialEntries}>
         <Routes>
-          <Route element={<WelcomePage />} path="/welcome" />
+          <Route element={<><WelcomePage /><LocationSearch /></>} path="/welcome" />
           <Route
             element={<LeagueHomeDestination />}
             path="/league/:leagueCode"
@@ -115,6 +124,7 @@ function renderWelcomePage(initialEntries = ['/welcome']) {
             element={<div data-testid="manage-sports-destination" />}
             path="/manage/sports"
           />
+          <Route element={<InviteDestination />} path="/invite/:inviteCode" />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -143,18 +153,42 @@ describe('pool-master-rop.23: WelcomePage generated DTO fixtures', () => {
     }
   });
 
-  it('heads a member with no leagues with the welcome and Create league, over a Your leagues section saying there are none yet', async () => {
+  it('asks a member with no leagues whether they are joining a league or starting one, showing neither path until they choose', async () => {
     mockApi.listLeagues.mockResolvedValue(apiSuccess(listLeaguesData([])));
 
     renderWelcomePage();
 
     expect(await screen.findByRole('heading', { level: 1, name: /^Welcome to Primetime Commissioner, .*[^.]$/ })).toBeInTheDocument();
-    expect(screen.getByTestId('authenticated-landing')).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Your leagues' })).toHaveAttribute('data-testid', 'authenticated-landing-empty');
-    expect(screen.getByTestId('authenticated-landing-empty-line')).toHaveTextContent('No leagues yet.');
-    expect(screen.queryByText(/Once you create leagues|Start by creating/)).not.toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'Joining a league or starting one?' })).toBeVisible();
+    expect(screen.getByRole('radio', { name: /Join a friend's league/ })).not.toBeChecked();
+    expect(screen.getByRole('radio', { name: /Start a league/ })).not.toBeChecked();
+    expect(screen.queryByTestId('welcome-join')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('welcome-start')).not.toBeInTheDocument();
+  });
+
+  it('takes a joiner\'s invite code to that invite\'s join page, and points one without a code to the join link in their email', async () => {
+    mockApi.listLeagues.mockResolvedValue(apiSuccess(listLeaguesData([])));
+
+    renderWelcomePage();
+    fireEvent.click(await screen.findByTestId('welcome-choice-join'));
+
+    expect(screen.getByTestId('welcome-join-email-hint')).toHaveTextContent('No code? Look for the invite email from your commissioner and open the join link in it.');
+    expect(screen.getByTestId('welcome-join-submit')).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Invite code' }), { target: { value: '  inv-abc123 ' } });
+    fireEvent.click(screen.getByTestId('welcome-join-submit'));
+
+    expect(await screen.findByTestId('invite-destination')).toHaveTextContent('Invite inv-abc123');
+  });
+
+  it('offers a starter Create league, which opens the create dialog', async () => {
+    mockApi.listLeagues.mockResolvedValue(apiSuccess(listLeaguesData([])));
+
+    renderWelcomePage();
+    fireEvent.click(await screen.findByTestId('welcome-choice-start'));
+
+    expect(screen.getByTestId('welcome-start')).toHaveTextContent('You\'ll be the commissioner.');
     fireEvent.click(screen.getByTestId('welcome-create-league'));
-    expect(screen.getByRole('button', { name: 'Create league' })).toBeInTheDocument();
+    expect(screen.getByTestId('location-search')).toHaveTextContent('createLeague=1');
   });
 
   it('shows a member with no leagues the Coming up row, each card linking to its event page', async () => {
@@ -324,7 +358,7 @@ describe('Landing a signed-in user on a league', () => {
 
     renderWelcomePage();
 
-    expect(await screen.findByTestId('authenticated-landing-empty')).toBeInTheDocument();
+    expect(await screen.findByTestId('welcome-first-run')).toBeInTheDocument();
     expect(screen.queryByTestId('league-home-destination')).not.toBeInTheDocument();
   });
 });
