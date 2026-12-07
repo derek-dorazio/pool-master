@@ -10,8 +10,16 @@ ALTER TABLE "provider_sync_findings"
 -- The next re-map run writes each finding's reason again.
 UPDATE "provider_sync_findings" SET "provider_value_name" = NULL
   WHERE "kind" IN ('REMAP_MAPPING_MISSING', 'REMAP_GAME_UNMATCHED');
-UPDATE "provider_sync_findings" SET "provider_value_name" = regexp_replace("provider_value_name", ' \([^)]*\)$', '')
-  WHERE "kind" = 'REMAP_PLAYER_UNMATCHED' AND "provider_value_name" IS NOT NULL;
+-- The team suffix is cut only where it names a team of the finding's league, so a player's own
+-- bracket ("Smith (Jr.)") stays. A suffix spelt differently from our team name also stays: an
+-- extra word on a WARNING, never a cut name.
+UPDATE "provider_sync_findings" AS f SET "provider_value_name" = regexp_replace(f."provider_value_name", ' \([^)]*\)$', '')
+  WHERE f."kind" = 'REMAP_PLAYER_UNMATCHED' AND f."provider_value_name" IS NOT NULL
+    AND EXISTS (
+      SELECT 1 FROM "participants" AS p
+      WHERE p."sport_league_id" = f."sport_league_id" AND p."participant_type" = 'TEAM'
+        AND f."provider_value_name" LIKE '% (' || p."name" || ')'
+    );
 -- A roster team the feed named nothing for got "<player>'s team"; it has no feed name.
 UPDATE "provider_sync_findings" SET "provider_value_name" = NULL
   WHERE "kind" = 'UNMAPPED_PARTICIPANT' AND "provider_value_name" LIKE '%''s team';
