@@ -112,7 +112,7 @@ describe('the roster sync', () => {
       sportEventId: null,
       providerId,
       providerValue: '33',
-      providerValueName: 'Patrick Mahomes (Kansas City Chiefs)',
+      providerValueName: 'Patrick Mahomes',
     }]);
     const { run } = rosterSync(() => [
       { externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' },
@@ -179,7 +179,7 @@ describe('the roster sync', () => {
     await run(league.id);
 
     expect(await rowsOf(seasonId)).toEqual([]);
-    expect(findings.raiseUnmappedParticipants).toHaveBeenCalledWith(expect.objectContaining({ participants: [{ externalId: '50', name: 'Pat Doe\'s team' }] }));
+    expect(findings.raiseUnmappedParticipants).toHaveBeenCalledWith(expect.objectContaining({ participants: [{ externalId: '50', name: null }] }));
   });
 
   it('leaves off a player whose team is mapped but has no row in the Season\'s team list, writes no team row, and raises one not-in-Season warning on the team rather than an unmapped participant', async () => {

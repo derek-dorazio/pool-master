@@ -82,6 +82,7 @@ export type SharedEnums = {
   ReleaseCheckHold: Enums.ReleaseCheckHold;
   SportLeagueSyncHealth: Enums.SportLeagueSyncHealth;
   SportLeagueIssueType: Enums.SportLeagueIssueType;
+  ProviderSyncFindingReason: Enums.ProviderSyncFindingReason;
   ProviderSyncFindingSeverity: Enums.ProviderSyncFindingSeverity;
   ProviderSyncFindingStatus: Enums.ProviderSyncFindingStatus;
   ProviderSyncFindingKind: Enums.ProviderSyncFindingKind;

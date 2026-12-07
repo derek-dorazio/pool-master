@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { ProviderSyncFindingDto } from '@/lib/api';
-import { syncFindingSubject, syncFindingTitle } from './sync-finding-labels';
+import { syncFindingReason, syncFindingSubject, syncFindingTitle } from './sync-finding-labels';
 
 // What a sync finding is about and its dialog's title (#1999, #2011), from the finding's own fields.
 
@@ -8,7 +8,7 @@ function finding(overrides: Partial<ProviderSyncFindingDto> = {}): ProviderSyncF
   return {
     id: 'finding-1', kind: 'SLOT_NAME_UNMATCHED', severity: 'INFO', status: 'OPEN',
     sportLeague: { id: 'pga', name: 'PGA TOUR', sport: 'GOLF', sportUrlSegment: 'golf' }, sportEvent: null, provider: { id: 'provider-1', name: 'BALLDONTLIE' },
-    providerValue: 'the new open', providerValueName: 'The 2027 New Open', providerSeasonPlace: null, syncKind: null, participant: null, seasonSlot: null, cup: null, waiveNote: null,
+    providerValue: 'the new open', providerValueName: 'The 2027 New Open', providerSeasonPlace: null, syncKind: null, participant: null, seasonSlot: null, cup: null, reason: null, reasonCount: null, waiveNote: null,
     firstSeenAt: '2026-11-20T12:00:00.000Z', lastSeenAt: '2026-11-23T12:00:00.000Z', seenCount: 1,
     statusChangedAt: '2026-11-20T12:00:00.000Z', statusChangedBy: null, actions: ['LINK_SLOT', 'RESOLVE', 'WAIVE'],
     ...overrides,
@@ -48,5 +48,13 @@ describe('syncFindingTitle', () => {
   it('reads the kind\'s words, then what it is about, or the kind alone when it is about nothing', () => {
     expect(syncFindingTitle(finding())).toBe('Tournament name not matched to a slot · The 2027 New Open (the new open)');
     expect(syncFindingTitle(finding({ kind: 'SEASON_MISSING', providerValue: null, providerValueName: null, provider: null }))).toBe('No Season to sync');
+  });
+});
+
+describe('syncFindingReason', () => {
+  it('reads the reason\'s code then its words, with the count it carries, and nothing for a finding with no reason', () => {
+    expect(syncFindingReason({ reason: 'SEASON_NOT_AT_TARGET', reasonCount: null })).toBe('SEASON_NOT_AT_TARGET: A Season the provider league being switched to has no id for');
+    expect(syncFindingReason({ reason: 'GAME_AMBIGUOUS_ON_DAY', reasonCount: 3 })).toBe('GAME_AMBIGUOUS_ON_DAY: More than one game of its two teams on its day (3)');
+    expect(syncFindingReason({ reason: null, reasonCount: null })).toBeNull();
   });
 });

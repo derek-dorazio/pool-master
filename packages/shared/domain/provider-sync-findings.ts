@@ -12,6 +12,7 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingStatus,
   SlotProviderMatchType,
+  type ProviderSyncFindingReason,
   type ProviderSyncFindingSeverity,
   type ProviderSyncKind,
   type SlotKind,
@@ -56,6 +57,10 @@ export interface ProviderSyncFindingSubject {
 export interface ProviderSyncFindingRaise extends ProviderSyncFindingSubject {
   severity: ProviderSyncFindingSeverity;
   providerValueName: string | null;
+  /** Why it was raised, where its kind alone does not say (#2677); left out, the stored reason stays. */
+  reason?: ProviderSyncFindingReason | null;
+  /** How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY); left out with the reason. */
+  reasonCount?: number | null;
   /** The run that raised it, kept as the latest (a SYNC_FAILED finding's failed run). */
   syncRunId?: string | null;
 }
@@ -82,6 +87,10 @@ export interface ProviderSyncFinding {
   provider: { id: string; name: string } | null;
   providerValue: string | null;
   providerValueName: string | null;
+  /** Why it was raised (#2677); null where its kind says it all. */
+  reason: ProviderSyncFindingReason | null;
+  /** How many, for a reason that counts; null otherwise. */
+  reasonCount: number | null;
   /** The season type and place the finding is about (#2442); null for a finding about no place, or a vendor id's. */
   providerSeasonPlace: ProviderSeasonPlace | null;
   /** The sync a SYNC_FAILED finding is about; null for every other kind. */

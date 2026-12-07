@@ -12,6 +12,7 @@ import {
   ProviderCode,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
+  ProviderSyncFindingReason,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
   ProviderSyncRunStatus,
@@ -101,6 +102,27 @@ describe('the sync findings table', () => {
     const rows = await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id } });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({ seenCount: 2, severity: ProviderSyncFindingSeverity.ERROR, status: ProviderSyncFindingStatus.OPEN, firstSeenAt: NOW });
+  });
+
+  it('stores why a finding was raised as its reason and count, writes a later raise\'s reason over it, and keeps it when a raise gives none', async () => {
+    const league = await golfLeague();
+    const provider = await balldontlie();
+    const game = (why: Pick<ProviderSyncFindingRaise, 'reason' | 'reasonCount'>): ProviderSyncFindingRaise => ({
+      ...unmapped(league.id, provider.id, 'old-g1'), kind: ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, severity: ProviderSyncFindingSeverity.ERROR, ...why,
+    });
+    const reasonOf = async () => getPrisma().providerSyncFinding.findFirstOrThrow({ where: { sportLeagueId: league.id }, select: { reason: true, reasonCount: true, providerValueName: true } });
+
+    await repository().raise([game({ reason: ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY, reasonCount: 2 })], NOW);
+    const first = await reasonOf();
+    await repository().raise([game({ reason: ProviderSyncFindingReason.GAME_NONE_ON_DAY, reasonCount: null })], new Date(NOW.getTime() + 60_000));
+    const second = await reasonOf();
+    await repository().raise([game({})], new Date(NOW.getTime() + 120_000));
+
+    expect([first, second, await reasonOf()]).toEqual([
+      { reason: ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY, reasonCount: 2, providerValueName: null },
+      { reason: ProviderSyncFindingReason.GAME_NONE_ON_DAY, reasonCount: null, providerValueName: null },
+      { reason: ProviderSyncFindingReason.GAME_NONE_ON_DAY, reasonCount: null, providerValueName: null },
+    ]);
   });
 
   it('refuses a second row for a subject with no event or value, as the NULLS NOT DISTINCT unique index says', async () => {

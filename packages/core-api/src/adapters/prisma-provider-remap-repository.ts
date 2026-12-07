@@ -4,7 +4,7 @@
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ProviderRemapRepository, RemapConfirmedSlotGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { BackgroundJobType, ParticipantType, type BackgroundJobStatus, type SportLeagueProviderMapping, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ParticipantType, ProviderSyncFindingReason, type BackgroundJobStatus, type SportLeagueProviderMapping, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { toSelectedProviderMapping } from './prisma-sport-catalog-repositories';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { catalogProviderLeague } from './provider-catalog';
@@ -65,34 +65,34 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
     const mappingIds = [from.id, to.id];
     const sportLeagueId = from.sportLeagueId;
     const [positions, conferences, divisions, seasons, slots, seedGroups, formats, sessionTypes, teams] = await Promise.all([
-      this.prisma.sportLeaguePositionProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerCode: true, sportLeaguePositionId: true, position: { select: { code: true } } } }),
-      this.prisma.sportLeagueConferenceProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerCode: true, conferenceId: true, conference: { select: { code: true } } } }),
-      this.prisma.sportLeagueConferenceDivisionProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerCode: true, divisionId: true, division: { select: { code: true } } } }),
-      this.prisma.sportLeagueSeasonProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerSeasonId: true, sportLeagueSeasonId: true, season: { select: { name: true } } } }),
-      this.prisma.sportLeagueCompetitionSlotProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerValue: true, providerSeasonType: true, providerPlace: true, sportLeagueCompetitionSlotId: true, slot: { select: { key: true } } } }),
-      this.prisma.sportLeagueCompetitionSeedGroupProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerValue: true, seedGroupId: true, seedGroup: { select: { code: true } } } }),
+      this.prisma.sportLeaguePositionProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerCode: true, sportLeaguePositionId: true } }),
+      this.prisma.sportLeagueConferenceProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerCode: true, conferenceId: true } }),
+      this.prisma.sportLeagueConferenceDivisionProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerCode: true, divisionId: true } }),
+      this.prisma.sportLeagueSeasonProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerSeasonId: true, sportLeagueSeasonId: true } }),
+      this.prisma.sportLeagueCompetitionSlotProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerValue: true, providerSeasonType: true, providerPlace: true, sportLeagueCompetitionSlotId: true } }),
+      this.prisma.sportLeagueCompetitionSeedGroupProviderMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerValue: true, seedGroupId: true } }),
       this.prisma.sportLeagueProviderMappingScoredFormat.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, format: true } }),
       this.prisma.sportLeagueProviderSessionTypeMapping.findMany({ where: { sportLeagueId, sportLeagueProviderMappingId: { in: mappingIds } }, select: { sportLeagueProviderMappingId: true, providerSessionType: true } }),
-      this.prisma.participantProviderMapping.findMany({ where: { sportLeagueId, participantType: ParticipantType.TEAM, providerId: { in: [from.providerRowId, to.providerRowId] } }, select: { providerId: true, externalId: true, participantId: true, participant: { select: { name: true } } } }),
+      this.prisma.participantProviderMapping.findMany({ where: { sportLeagueId, participantType: ParticipantType.TEAM, providerId: { in: [from.providerRowId, to.providerRowId] } }, select: { providerId: true, externalId: true, participantId: true } }),
     ]);
     const split = <T extends { sportLeagueProviderMappingId: string }>(rows: readonly T[]): [T[], T[]] => [rows.filter((row) => row.sportLeagueProviderMappingId === from.id), rows.filter((row) => row.sportLeagueProviderMappingId === to.id)];
     const missing: RemapMissingMapping[] = [];
-    const add = (providerValue: string, name: string, participantId: string | null = null) => missing.push({ providerValue, providerSeasonPlace: null, name, participantId });
-    for (const row of lacking(...split(positions), (each) => each.sportLeaguePositionId)) add(row.providerCode, `Position ${row.position.code}`);
-    for (const row of lacking(...split(conferences), (each) => each.conferenceId)) add(row.providerCode, `Conference ${row.conference.code}`);
-    for (const row of lacking(...split(divisions), (each) => each.divisionId)) add(row.providerCode, `Division ${row.division.code}`);
-    for (const row of lacking(...split(seasons), (each) => each.sportLeagueSeasonId)) add(row.providerSeasonId, `Season ${row.season.name}`);
+    const add = (providerValue: string, reason: ProviderSyncFindingReason, participantId: string | null = null) => missing.push({ providerValue, providerSeasonPlace: null, reason, participantId });
+    for (const row of lacking(...split(positions), (each) => each.sportLeaguePositionId)) add(row.providerCode, ProviderSyncFindingReason.POSITION_NOT_AT_TARGET);
+    for (const row of lacking(...split(conferences), (each) => each.conferenceId)) add(row.providerCode, ProviderSyncFindingReason.CONFERENCE_NOT_AT_TARGET);
+    for (const row of lacking(...split(divisions), (each) => each.divisionId)) add(row.providerCode, ProviderSyncFindingReason.DIVISION_NOT_AT_TARGET);
+    for (const row of lacking(...split(seasons), (each) => each.sportLeagueSeasonId)) add(row.providerSeasonId, ProviderSyncFindingReason.SEASON_NOT_AT_TARGET);
     for (const row of lacking(...split(slots), (each) => each.sportLeagueCompetitionSlotId)) {
       const providerSeasonPlace = row.providerSeasonType === null ? null : { seasonType: row.providerSeasonType, place: row.providerPlace };
-      missing.push({ providerValue: row.providerValue, providerSeasonPlace, name: `Slot ${row.slot.key}`, participantId: null });
+      missing.push({ providerValue: row.providerValue, providerSeasonPlace, reason: ProviderSyncFindingReason.SLOT_NOT_AT_TARGET, participantId: null });
     }
-    for (const row of lacking(...split(seedGroups), (each) => each.seedGroupId)) add(row.providerValue, `Seed group ${row.seedGroup.code}`);
-    for (const row of lacking(...split(formats), (each) => each.format)) add(row.format, `Scored format ${row.format}`);
+    for (const row of lacking(...split(seedGroups), (each) => each.seedGroupId)) add(row.providerValue, ProviderSyncFindingReason.SEED_GROUP_NOT_AT_TARGET);
+    for (const row of lacking(...split(formats), (each) => each.format)) add(row.format, ProviderSyncFindingReason.SCORED_FORMAT_NOT_AT_TARGET);
     const [fromSessions, toSessions] = split(sessionTypes);
-    if (fromSessions.length > 0 && toSessions.length === 0) for (const row of fromSessions) add(row.providerSessionType, `Session type ${row.providerSessionType}`);
+    if (fromSessions.length > 0 && toSessions.length === 0) for (const row of fromSessions) add(row.providerSessionType, ProviderSyncFindingReason.SESSION_TYPE_NOT_AT_TARGET);
     const fromTeams = teams.filter((row) => row.providerId === from.providerRowId);
     const toTeams = teams.filter((row) => row.providerId === to.providerRowId);
-    for (const row of lacking(fromTeams, toTeams, (each) => each.participantId)) add(row.externalId, row.participant.name, row.participantId);
+    for (const row of lacking(fromTeams, toTeams, (each) => each.participantId)) add(row.externalId, ProviderSyncFindingReason.TEAM_NOT_AT_TARGET, row.participantId);
     return missing;
   }
 

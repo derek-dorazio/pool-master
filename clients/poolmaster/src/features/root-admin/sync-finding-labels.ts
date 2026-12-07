@@ -44,6 +44,17 @@ export function syncFindingSubject(
   return (finding.sportEvent === null ? null : eventNameLabel(finding.sportEvent)) ?? finding.provider?.name ?? null;
 }
 
+/**
+ * Why it was raised, apart from the feed's own name for the value (#2677): the reason's code, then
+ * its words, with the count the reason carries ("GAME_AMBIGUOUS_ON_DAY: More than one game of its
+ * two teams on its day (2)"); null when the finding has no reason.
+ */
+export function syncFindingReason(finding: Pick<ProviderSyncFindingDto, 'reason' | 'reasonCount'>): string | null {
+  if (finding.reason === null) return null;
+  const words = enumLabel('ProviderSyncFindingReason', finding.reason);
+  return `${finding.reason}: ${finding.reasonCount === null ? words : `${words} (${String(finding.reasonCount)})`}`;
+}
+
 /** The dialog's title: its kind, then what it is about. */
 export function syncFindingTitle(finding: ProviderSyncFindingDto): string {
   const subject = syncFindingSubject(finding);

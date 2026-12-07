@@ -169,7 +169,8 @@ export class LeagueRosterSync {
       providerValues: placed.flatMap((entry) => (ids.playerByExternalId.has(entry.player.externalId) ? [] : [entry.player.externalId])),
     });
     let heldForMapping = 0;
-    const unmappedTeams = new Map<string, string>();
+    /** Each unmapped team id with the feed's own name for the team, or null where it sent none (#2677). */
+    const unmappedTeams = new Map<string, string | null>();
     const teamsNotInSeason = new Set<string>();
     let teamNotInSeason = 0;
     let teamUnmapped = 0;
@@ -185,7 +186,7 @@ export class LeagueRosterSync {
       if (seasonTeamId === undefined) {
         const mappedTeamId = ids.participantIdByTeamExternalId.get(teamExternalId);
         if (mappedTeamId === undefined) {
-          unmappedTeams.set(teamExternalId, player.teamName ?? `${player.name}'s team`);
+          unmappedTeams.set(teamExternalId, player.teamName);
           teamUnmapped += 1;
         } else {
           teamsNotInSeason.add(mappedTeamId);

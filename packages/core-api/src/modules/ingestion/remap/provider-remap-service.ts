@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderRemapRepository, RemapGameMappingWrite, RemapPlayer, RemapProviderMapping } from '@poolmaster/shared/db';
-import { JobTrigger, ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJob, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
+import { JobTrigger, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, type BackgroundJob, type ProviderSyncFindingRaise, type SportLeague } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 import type { BackgroundJobQueue } from '../../background-jobs/background-job-queue';
 import type { ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
@@ -36,13 +36,13 @@ interface ProviderRemapResult {
 
 const NOTHING: ProviderRemapResult = { changedCount: 0, result: { missingMappings: 0, gamesMapped: 0, gamesUnmatched: 0, eventsUnmapped: 0, slotGamesConfirmed: 0, slotGamesUnmatched: 0, playersMapped: 0, playersUnmatched: 0 } };
 
-/** Why a Game found no single game at the new provider, as its finding says it. */
-function unmatchedReason(unmatched: RemapGameUnmatched): string {
-  if (unmatched.game.teamExternalIds === null) return 'a team has no id there';
-  if (unmatched.game.scheduledDate === null) return 'it has no date';
-  if (unmatched.shared) return 'its one game there is also another Game\'s';
-  if (unmatched.candidates === 0) return 'no game of its two teams on its day';
-  return `${unmatched.candidates} games of its two teams on its day`;
+/** Why a Game found no single game at the new provider (#2677), as a typed reason and its count. */
+function unmatchedReason(unmatched: RemapGameUnmatched): { reason: ProviderSyncFindingReason; reasonCount: number | null } {
+  if (unmatched.game.teamExternalIds === null) return { reason: ProviderSyncFindingReason.GAME_TEAM_ID_MISSING, reasonCount: null };
+  if (unmatched.game.scheduledDate === null) return { reason: ProviderSyncFindingReason.GAME_DATE_MISSING, reasonCount: null };
+  if (unmatched.shared) return { reason: ProviderSyncFindingReason.GAME_SHARED, reasonCount: null };
+  if (unmatched.candidates === 0) return { reason: ProviderSyncFindingReason.GAME_NONE_ON_DAY, reasonCount: null };
+  return { reason: ProviderSyncFindingReason.GAME_AMBIGUOUS_ON_DAY, reasonCount: unmatched.candidates };
 }
 
 /**
@@ -86,45 +86,52 @@ export class ProviderRemapService {
       this.deps.logger?.info({ action: 'ingestion.remap.nothingToRemap', ...payload, from: fromId }, 'A provider re-map found no other mapping to re-map onto');
       return NOTHING;
     }
-    const at = `${to.providerName} ${to.providerLeagueCode}`;
     const raises: ProviderSyncFindingRaise[] = [];
-    const raise = (kind: ProviderSyncFindingKind, subject: Pick<ProviderSyncFindingRaise, 'sportEventId' | 'providerValue' | 'providerSeasonPlace' | 'participantId' | 'seasonSlotId'>, name: string) => raises.push({
+    // The values are the current feed's and the rows ours: no feed sent a name for them, and why
+    // each was raised is its typed reason (#2677), never a sentence.
+    const raise = (
+      kind: ProviderSyncFindingKind,
+      subject: Pick<ProviderSyncFindingRaise, 'sportEventId' | 'providerValue' | 'providerSeasonPlace' | 'participantId' | 'seasonSlotId'>,
+      why: { reason: ProviderSyncFindingReason; reasonCount?: number | null },
+    ) => raises.push({
       kind,
       severity: ProviderSyncFindingSeverity.ERROR,
       sportLeagueId: payload.sportLeagueId,
       providerId: from.providerRowId,
-      providerValueName: `${name}: none at ${at}`,
+      providerValueName: null,
+      reason: why.reason,
+      reasonCount: why.reasonCount ?? null,
       ...subject,
     });
 
     const missing = await this.deps.remap.findMissingDataMappings(from, to);
     for (const value of missing) {
-      raise(ProviderSyncFindingKind.REMAP_MAPPING_MISSING, { sportEventId: null, providerValue: value.providerValue, providerSeasonPlace: value.providerSeasonPlace, participantId: value.participantId }, value.name);
+      raise(ProviderSyncFindingKind.REMAP_MAPPING_MISSING, { sportEventId: null, providerValue: value.providerValue, providerSeasonPlace: value.providerSeasonPlace, participantId: value.participantId }, { reason: value.reason });
     }
 
     // Two provider leagues of one provider share its game and event ids: nothing to re-map.
     const sameProvider = from.providerRowId === to.providerRowId;
     const games = sameProvider ? { mapped: 0, unmatched: [] } : await this.remapGames(from, to);
     for (const unmatched of games.unmatched) {
-      raise(ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, { sportEventId: unmatched.game.sportEventId, providerValue: unmatched.game.currentExternalId, providerSeasonPlace: null, participantId: null }, `Game ${unmatched.game.currentExternalId} (${unmatchedReason(unmatched)})`);
+      raise(ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, { sportEventId: unmatched.game.sportEventId, providerValue: unmatched.game.currentExternalId, providerSeasonPlace: null, participantId: null }, unmatchedReason(unmatched));
     }
     // M3: a game a root admin confirmed on a slot is confirmed for the new mapping as the same game.
     const confirmed = await this.deps.remap.findConfirmedSlotGamesToRemap(from, to);
     const reconfirmed = confirmed.flatMap((game) => (game.externalIdAtTarget === null ? [] : [{ seasonSlotId: game.seasonSlotId, externalId: game.externalIdAtTarget }]));
     if (reconfirmed.length > 0) await this.deps.remap.writeConfirmedSlotGames(to, reconfirmed);
     for (const game of confirmed.filter((each) => each.externalIdAtTarget === null)) {
-      raise(ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, { sportEventId: null, providerValue: game.currentExternalId, providerSeasonPlace: null, participantId: null, seasonSlotId: game.seasonSlotId }, `Confirmed slot game ${game.currentExternalId} (its Game is not matched)`);
+      raise(ProviderSyncFindingKind.REMAP_GAME_UNMATCHED, { sportEventId: null, providerValue: game.currentExternalId, providerSeasonPlace: null, participantId: null, seasonSlotId: game.seasonSlotId }, { reason: ProviderSyncFindingReason.SLOT_GAME_NOT_MATCHED });
     }
     const unmappedEvents = sameProvider ? [] : await this.deps.remap.findEventsUnmappedAt(from, to);
     for (const event of unmappedEvents) {
-      raise(ProviderSyncFindingKind.REMAP_MAPPING_MISSING, { sportEventId: event.sportEventId, providerValue: event.currentExternalId, providerSeasonPlace: null, participantId: null }, `Event ${event.name}`);
+      raise(ProviderSyncFindingKind.REMAP_MAPPING_MISSING, { sportEventId: event.sportEventId, providerValue: event.currentExternalId, providerSeasonPlace: null, participantId: null }, { reason: ProviderSyncFindingReason.EVENT_NOT_AT_TARGET });
     }
     // Player mappings are keyed by provider too, so a switch within one provider keeps them all.
     const players = sameProvider ? { mapped: 0, oursUnmatched: [], theirsUnmatched: [] } : await this.remapPlayers(from, to);
     // Only a player an open or live contest counts holds the switch up (B): without a cross-reference
     // id every player is unmatched, and an ERROR each would make the switch impossible.
     for (const player of players.oursUnmatched.filter((each) => each.inOpenContest)) {
-      raise(ProviderSyncFindingKind.REMAP_MAPPING_MISSING, { sportEventId: null, providerValue: player.currentExternalId, providerSeasonPlace: null, participantId: player.participantId }, `Player ${player.name}`);
+      raise(ProviderSyncFindingKind.REMAP_MAPPING_MISSING, { sportEventId: null, providerValue: player.currentExternalId, providerSeasonPlace: null, participantId: player.participantId }, { reason: ProviderSyncFindingReason.PLAYER_NOT_AT_TARGET });
     }
     for (const player of players.theirsUnmatched) {
       raises.push({
@@ -134,7 +141,8 @@ export class ProviderRemapService {
         sportEventId: null,
         providerId: to.providerRowId,
         providerValue: player.externalId,
-        providerValueName: player.teamName === null ? player.name : `${player.name} (${player.teamName})`,
+        // The new feed's own name for its player (#2677).
+        providerValueName: player.name,
       });
     }
 

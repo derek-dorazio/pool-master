@@ -2,15 +2,17 @@ import { enumLabel } from '@poolmaster/shared/display-strings';
 import { createColumnHelper } from '@tanstack/react-table';
 import {
   ProviderSyncFindingKindOrder,
+  ProviderSyncFindingReasonOrder,
   ProviderSyncFindingSeverityOrder,
   ProviderSyncFindingStatus,
   ProviderSyncFindingStatusOrder,
   type ProviderSyncFindingKind,
+  type ProviderSyncFindingReason,
   type ProviderSyncFindingSeverity,
 } from '@poolmaster/shared/domain';
 import { StatusBadge, type DataGridOption } from '@/features/shared/ui';
 import type { ProviderSyncFindingDto } from '@/lib/api';
-import { SYNC_FINDING_SEVERITY_TONES, SYNC_FINDING_STATUS_TONES, syncFindingSubject } from './sync-finding-labels';
+import { SYNC_FINDING_SEVERITY_TONES, SYNC_FINDING_STATUS_TONES, syncFindingReason, syncFindingSubject } from './sync-finding-labels';
 
 const columnHelper = createColumnHelper<ProviderSyncFindingDto>();
 
@@ -56,6 +58,14 @@ export const syncFindingColumns = (leagues: readonly DataGridOption[]) => [
     id: 'subject',
     header: 'About',
     meta: { info: 'What the feed sent that nothing maps, with the feed\'s name for it; or the event or provider it is about.', type: { kind: 'text' } },
+  }),
+  columnHelper.accessor('reason', {
+    header: 'Reason',
+    meta: {
+      info: 'Why the sync raised it, as its code and words, apart from the feed\'s own name for the value.',
+      type: { kind: 'enum', order: ProviderSyncFindingReasonOrder, label: (reason) => enumLabel('ProviderSyncFindingReason', reason as ProviderSyncFindingReason) },
+    },
+    cell: ({ row }) => syncFindingReason(row.original),
   }),
   columnHelper.accessor((finding) => finding.provider?.name ?? null, {
     id: 'provider',
