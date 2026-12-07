@@ -65,7 +65,7 @@ export interface EventPageServiceDeps {
    */
   openings: () => ContestOpeningAsk;
   /** Which leagues offer the Clutch Card (#2030): a player-pick offer of any other is not shown (#2507). */
-  clutchCardOffering: ClutchCardOfferingReader;
+  clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>;
   /** Each league's scoring profile, for the offers that score players by it (#2507). */
   scoringProfiles: Pick<PlatformScoringProfileRepository, 'findBySportLeague'>;
   /** How many teams each league's weekly poll ranks (#2165), for the offers' rules bounds. */
@@ -79,7 +79,7 @@ export interface EventPageServiceDeps {
 export class EventPageService {
   private readonly pages: EventPageRepository;
   private readonly openings: EventPageServiceDeps['openings'];
-  private readonly clutchCardOffering: ClutchCardOfferingReader;
+  private readonly clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>;
   private readonly scoringProfiles: EventPageServiceDeps['scoringProfiles'];
   private readonly polls: EventPageServiceDeps['polls'];
   private readonly now: () => Date;
