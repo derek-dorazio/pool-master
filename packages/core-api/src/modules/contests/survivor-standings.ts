@@ -26,6 +26,7 @@ import {
   type SportEventRoundMatch,
   hasSportEventStarted,
   isSportEventStatusFinished,
+  rankTallies,
 } from '@poolmaster/shared/domain';
 import { contestWeeksOf } from './contest-weeks';
 import { hasRoundMatchStarted, openingRoundNumber } from './entry-window';
@@ -221,24 +222,13 @@ export async function loadSurvivorSeason(
     const run = survivorRun(survivorWeeksOf(entry, weeks, picks), lives);
     return { entry, run, picks, alive: run.eliminatedAt === null };
   });
-  const rankKey = (standing: { alive: boolean; run: SurvivorRun }) => `${standing.alive ? 1 : 0}:${standing.run.livesLeft}:${standing.run.weeksSurvived}`;
   const better = (left: (typeof runs)[number], right: (typeof runs)[number]) =>
     Number(right.alive) - Number(left.alive)
     || right.run.livesLeft - left.run.livesLeft
     || right.run.weeksSurvived - left.run.weeksSurvived;
   const ordered = [...runs].sort((left, right) =>
     better(left, right) || left.entry.entryNumber - right.entry.entryNumber || left.entry.name.localeCompare(right.entry.name));
-  const sharing = new Map<string, number>();
-  for (const standing of ordered) sharing.set(rankKey(standing), (sharing.get(rankKey(standing)) ?? 0) + 1);
-
-  let position = 0;
-  let previousKey: string | null = null;
-  const ranked = ordered.map((standing, index) => {
-    const key = rankKey(standing);
-    if (key !== previousKey) position = index + 1;
-    previousKey = key;
-    const tied = (sharing.get(key) ?? 0) > 1;
-    return { ...standing, position, displayPosition: tied ? `T${position}` : String(position) };
-  });
+  // Entries `better` calls equal share the place, kept in entry order (the one ranker, #2632).
+  const ranked = rankTallies(ordered, better);
   return { weeks, entries: ranked };
 }

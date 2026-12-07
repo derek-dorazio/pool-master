@@ -473,7 +473,7 @@ export class InMemoryContestWorld {
     }
     const configuration = [...this.configurations.values()].find((row) => row.contestId === contest.id);
     const cutoff = contestCutoff(configuration?.rules, contest);
-    return cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME && events.some((event) => hasSportEventStarted(cutoffTiming(cutoff, event, []), now));
+    return cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME && events.some((event) => hasSportEventStarted(cutoffTiming(cutoff, event, [], now), now));
   }
 
   contestRepo(): ContestRepository {

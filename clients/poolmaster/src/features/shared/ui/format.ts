@@ -119,6 +119,13 @@ export function formatOrdinal(place: number, locale?: string): string {
   return displayString(ORDINAL_KEYS[ordinalRule(locale ?? SOURCE_LOCALE).select(place)], { n: place }, locale);
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Whole days from `now` until `startDate`, a part day counting as one: 0 or less once it has come. */
+export function daysUntil(startDate: string, now: Date): number {
+  return Math.ceil((new Date(startDate).getTime() - now.getTime()) / DAY_MS);
+}
+
 /** A ranked row's place as the server sends it: its number, and whether another row shares it. */
 export type PlaceRow = { position: number; tied: boolean };
 

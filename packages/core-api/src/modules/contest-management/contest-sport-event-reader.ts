@@ -114,7 +114,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, valua
       return findKnockoutProblem(played, knockoutSeeds(entries), eventRounds);
     },
     findSquaresGameChoices: async (sportEventId, now) => squaresGameChoices(await matches.findBySportEvent(sportEventId), now),
-    findCutoffTiming: async (sportEvent, cutoff) => cutoffTiming(cutoff, sportEvent, cutoff.kind === ContestCutoffKind.GAME_START ? await matches.findBySportEvent(sportEvent.id) : []),
+    findCutoffTiming: async (sportEvent, cutoff, now) => cutoffTiming(cutoff, sportEvent, cutoff.kind === ContestCutoffKind.GAME_START ? await matches.findBySportEvent(sportEvent.id) : [], now),
   };
 }
 
@@ -159,7 +159,7 @@ export function createBatchedContestOpeningReader({ sportEvents, field, tiers, v
     nextSquaresKickoff: async (sportEvent, now) => {
       const games = await matches.findBySportEvent(sportEvent.id);
       const kickoffs = squaresGameChoices(games, now)
-        .map(({ game }) => cutoffTiming({ kind: ContestCutoffKind.GAME_START, sportEventRoundMatchGameId: game.id }, sportEvent, games))
+        .map(({ game }) => cutoffTiming({ kind: ContestCutoffKind.GAME_START, sportEventRoundMatchGameId: game.id }, sportEvent, games, now))
         .filter((timing) => !hasSportEventStarted(timing, now))
         .flatMap((timing) => (timing.startDate === null ? [] : [timing.startDate.getTime()]));
       return kickoffs.length === 0 ? null : new Date(Math.min(...kickoffs));

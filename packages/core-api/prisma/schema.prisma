@@ -1116,9 +1116,9 @@ model LeaguePayment {
   /// Source: SYSTEM. Write: ONCE.
   paidAt      DateTime                @default(now()) @map("paid_at") @db.Timestamptz
 
-  league    League            @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  contest   Contest?          @relation(fields: [contestId], references: [id], onDelete: SetNull)
-  payer     User?             @relation("LeaguePaymentPayer", fields: [payerId], references: [id], onDelete: SetNull)
+  league    League              @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  contest   Contest?            @relation(fields: [contestId], references: [id], onDelete: SetNull)
+  payer     User?               @relation("LeaguePaymentPayer", fields: [payerId], references: [id], onDelete: SetNull)
   expansion ContestExpansion?
   grant     LeaguePaymentGrant?
 
@@ -1478,7 +1478,7 @@ model EmailMessage {
   subjectContestTiebreakerGames  EmailSubjectContestTiebreakerGame[]
   subjectContestSlotCountdowns   EmailSubjectContestSlotCountdown[]
   subjectContestEventCountdowns  EmailSubjectContestEventCountdown[]
-  subjectContestSlots     EmailSubjectContestSlot[]
+  subjectContestSlots            EmailSubjectContestSlot[]
   subjectLeagueSlotSets          EmailSubjectLeagueSlotSet[]
   subjectLeagueDays              EmailSubjectLeagueDay[]
   subjectLeagueMemberships       EmailSubjectLeagueMembership[]
@@ -1673,15 +1673,17 @@ model EmailSubjectLeagueYear {
   /// The league, the same as its email's own league.
   /// Source: FK (League). Write: ONCE.
   leagueId         String                 @map("league_id") @db.Uuid
-  /// The championship year.
-  /// Source: SYSTEM (the code that queues it). Write: ONCE.
+  /// The championship year (#2666): its ChampionshipYear row, whose id is the year itself.
+  /// Source: FK (ChampionshipYear, the year the code that queues it is about). Write: ONCE.
   championshipYear Int                    @map("championship_year")
 
-  emailMessage EmailMessage @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_league_years_email_message_fkey")
-  league       League       @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  emailMessage EmailMessage     @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_league_years_email_message_fkey")
+  league       League           @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  year         ChampionshipYear @relation(fields: [championshipYear], references: [id], onDelete: Restrict, map: "email_subject_league_years_championship_year_fkey")
 
   @@unique([templateKey, recipientKey, leagueId, championshipYear])
   @@index([leagueId])
+  @@index([championshipYear])
   @@map("email_subject_league_years")
 }
 
@@ -3348,6 +3350,25 @@ model LeagueYearReview {
   @@map("league_year_reviews")
 }
 
+/// One championship year (#2666): the year a Season, and so every contest of it, counts for, and
+/// what each league's championship, its close and its year in review are for. One row per year,
+/// platform-wide; its id is the year itself (2026), which never changes, so every table that
+/// counts toward a year holds it by FK rather than as a bare number. Added by the migration or the
+/// root admin action that adds a Season naming a year with no row yet.
+/// Definitive for: that a championship year exists.
+model ChampionshipYear {
+  /// The year itself, e.g. 2026.
+  /// Source: MIGRATION | ADMIN (with the first Season that names it, #1995). Write: ONCE.
+  id        Int      @id
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  seasons       SportLeagueSeason[]
+  leagueYears   LeagueChampionshipYear[]
+  emailSubjects EmailSubjectLeagueYear[]
+
+  @@map("championship_years")
+}
+
 /// A league's closed championship year (#2021, plan §9c): written once, when every Season of that
 /// year in the sport leagues the league ran contests in has finished its last slot and every
 /// contest in the year is final (drafts that can never open aside). A year with no row is open; a
@@ -3357,7 +3378,8 @@ model LeagueChampionshipYear {
   id                            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (League). Write: ONCE.
   leagueId                      String   @map("league_id") @db.Uuid
-  /// Source: COMPUTED (the year close, once its Seasons and contests are over). Write: ONCE.
+  /// The year closed (#2666): its ChampionshipYear row, whose id is the year itself.
+  /// Source: FK (ChampionshipYear, the year the close is for). Write: ONCE.
   championshipYear              Int      @map("championship_year")
   /// Source: SYSTEM. Write: ONCE.
   closedAt                      DateTime @map("closed_at") @db.Timestamptz
@@ -3369,10 +3391,12 @@ model LeagueChampionshipYear {
   platformChampionshipProfileId String   @map("platform_championship_profile_id") @db.Uuid
 
   league                      League                      @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  year                        ChampionshipYear            @relation(fields: [championshipYear], references: [id], onDelete: Restrict, map: "league_championship_years_championship_year_fkey")
   platformPointsProfile       PlatformPointsProfile       @relation(fields: [platformPointsProfileId], references: [id], onDelete: NoAction)
   platformChampionshipProfile PlatformChampionshipProfile @relation(fields: [platformChampionshipProfileId], references: [id], onDelete: Restrict)
 
   @@unique([leagueId, championshipYear])
+  @@index([championshipYear])
   @@index([platformPointsProfileId])
   @@index([platformChampionshipProfileId])
   @@map("league_championship_years")
@@ -3402,8 +3426,8 @@ model ContestSeasonSlot {
   entrySlotStandings   ContestEntrySlotStanding[]
   leaderboardSnapshots ContestLeaderboardSnapshot[]
 
-  emailSubjectCountdowns EmailSubjectContestSlotCountdown[]
-  emailSubjectContestSlots   EmailSubjectContestSlot[]
+  emailSubjectCountdowns   EmailSubjectContestSlotCountdown[]
+  emailSubjectContestSlots EmailSubjectContestSlot[]
 
   @@unique([contestId, sportLeagueSeasonCompetitionSlotId])
   /// The key an entry slot's (slot, contest) foreign key names, so its slot is its contest's.
@@ -6118,10 +6142,11 @@ model SportLeagueSeason {
   /// What screens call it ("2025-26", "2026"), so no screen builds a Season label.
   /// Source: MIGRATION | ADMIN (the next Season, #1995). Write: ONCE.
   name             String   @db.VarChar(32)
-  /// The year the Season is named for (Derek 2026-11-24): NFL 2025 is 2025, Super Bowl included;
-  /// a season split over New Year (NBA 2025-26) is its end year; a calendar-year league's is its
-  /// year. Set with the Season, never computed.
-  /// Source: MIGRATION | ADMIN (the next Season, #1995). Write: ONCE.
+  /// The championship year the Season counts for (Derek 2026-11-24, #2666): NFL 2025 is 2025,
+  /// playoffs and Super Bowl included; a season split over New Year (NBA 2025-26) is its end year;
+  /// a calendar-year league's is its year. Its ChampionshipYear row, whose id is the year itself;
+  /// every contest of the Season counts for it. Set with the Season, never computed.
+  /// Source: FK (ChampionshipYear, chosen by the MIGRATION | ADMIN that adds the Season, #1995). Write: ONCE.
   championshipYear Int      @map("championship_year")
   /// The Season's date span. A slot outside it raises a finding and never blocks a write.
   /// Source: MIGRATION | ADMIN (the next Season, #1995). Write: ONCE.
@@ -6132,6 +6157,7 @@ model SportLeagueSeason {
   updatedAt        DateTime @updatedAt @map("updated_at") @db.Timestamptz
 
   sportLeague      SportLeague                        @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
+  year             ChampionshipYear                   @relation(fields: [championshipYear], references: [id], onDelete: Restrict, map: "sport_league_seasons_championship_year_fkey")
   currentOf        SportLeague?                       @relation("CurrentSportLeagueSeason")
   providerMappings SportLeagueSeasonProviderMapping[]
   phases           SportLeagueSeasonPhase[]
@@ -6148,6 +6174,7 @@ model SportLeagueSeason {
   @@unique([sportLeagueId, id])
   /// The target of the contest's composite key that holds its championship year to its Season's.
   @@unique([id, championshipYear])
+  @@index([championshipYear])
   @@map("sport_league_seasons")
 }
 

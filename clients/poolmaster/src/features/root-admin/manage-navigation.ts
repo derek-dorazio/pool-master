@@ -2,6 +2,7 @@ import { enumLabel } from '@poolmaster/shared/display-strings';
 import { type Sport, sportVocabulary } from '@poolmaster/shared/domain';
 import type { PageLinkTab } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
+import { isAtOrUnder } from '@/lib/route-paths';
 
 type ManageSectionDefinition = {
   /** The tab's selector suffix. */
@@ -111,10 +112,6 @@ export const SYNC_FINDINGS_PATH = `${PROVIDERS_PATH}/findings`;
 /** The page that maps an unmapped participant finding's feed id to a participant of its league. */
 export function buildSyncFindingMapParticipantPath(findingId: string) {
   return `${SYNC_FINDINGS_PATH}/${findingId}/map-participant`;
-}
-
-function isAtOrUnder(pathname: string, path: string) {
-  return pathname === path || pathname.startsWith(`${path}/`);
 }
 
 /** The longest of `paths` the page sits at or under; 0 when none. */

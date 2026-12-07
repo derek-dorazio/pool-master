@@ -640,6 +640,36 @@ describe('SquaresService drawing the numbers automatically', () => {
     await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('drawn');
   });
 
+  it('holds claims open and draws nothing on a game postponed past its kickoff with no new date, then draws five minutes before the new kickoff once one is sent', async () => {
+    const context = setup();
+    context.updateGame({ status: MatchStatus.POSTPONED });
+    context.setNow(later(KICKOFF, 2));
+
+    await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('notDue');
+    await expect(context.repos.squares.findDueForAutoDraw(later(KICKOFF, 2), new Date(later(KICKOFF, 2).getTime() + 5 * 60 * 1000))).resolves.toEqual([]);
+    await context.service.claim(context.contest.id, 0, 0, context.alice.id, context.actor('Alice'));
+    expect((await context.service.getBoard(context.contest.id, context.actor('Alice'))).claimsOpen).toBe(true);
+    expect(context.squares.draws.has(context.contest.id)).toBe(false);
+
+    const newKickoff = later(KICKOFF, 48);
+    context.updateGame({ scheduledDate: newKickoff });
+    await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('notDue');
+    const fiveBefore = new Date(newKickoff.getTime() - 5 * 60 * 1000);
+    context.setNow(fiveBefore);
+    await expect(context.repos.squares.findDueForAutoDraw(fiveBefore, newKickoff)).resolves.toEqual([context.contest.id]);
+    await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('drawn');
+  });
+
+  it('draws a postponed game five minutes before its kickoff while that kickoff is still ahead, as a scheduled one', async () => {
+    const context = setup();
+    context.updateGame({ status: MatchStatus.POSTPONED });
+    const fiveBefore = new Date(KICKOFF.getTime() - 5 * 60 * 1000);
+    context.setNow(fiveBefore);
+
+    await expect(context.repos.squares.findDueForAutoDraw(fiveBefore, KICKOFF)).resolves.toEqual([context.contest.id]);
+    await expect(context.service.drawWhenDue(context.contest.id)).resolves.toBe('drawn');
+  });
+
   it('does nothing after the commissioner drew early, keeping their digits and sending no second receipt', async () => {
     const context = setup();
     const manual = await context.service.draw(context.contest.id, context.actor('Carol'));
@@ -808,7 +838,8 @@ describe('SquaresAutoDrawScheduler', () => {
 
       scheduler.start();
       await jest.advanceTimersByTimeAsync(60 * 1000);
-      expect(reads).toHaveBeenCalledWith(new Date(KICKOFF.getTime() + 5 * 60 * 1000 + 37 * 1000));
+      const swept = new Date(KICKOFF.getTime() + 37 * 1000);
+      expect(reads).toHaveBeenCalledWith(swept, new Date(swept.getTime() + 5 * 60 * 1000));
       expect(jobRows.rows.map((row) => row.payload)).toEqual([{ contestId: context.contest.id }]);
 
       scheduler.stop();
@@ -846,12 +877,12 @@ describe('SquaresAutoDrawScheduler', () => {
     const underWayGame = expectDefined([...context.games.matches.values()].find((game) => game.matchNumber === 4));
     context.games.putMatches([withHomeAway(underWayGame, { status: MatchStatus.IN_PROGRESS })]);
 
-    await expect(context.repos.squares.findDueForAutoDraw(new Date(KICKOFF.getTime() - 1))).resolves.toEqual([underWay.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(T0, new Date(KICKOFF.getTime() - 1))).resolves.toEqual([underWay.id]);
     const full = addSquaresContest(context, later(KICKOFF, 24), 5);
     for (let cell = 0; cell < 100; cell += 1) context.squares.addBox(full.id, context.alice.id, Math.floor(cell / 10), cell % 10);
-    await expect(context.repos.squares.findDueForAutoDraw(new Date(KICKOFF.getTime() - 1))).resolves.toEqual([underWay.id, full.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(T0, new Date(KICKOFF.getTime() - 1))).resolves.toEqual([underWay.id, full.id]);
     for (let cell = 0; cell < 100; cell += 1) context.squares.boxes.delete(`${full.id}:${Math.floor(cell / 10)}:${cell % 10}`);
-    await expect(context.repos.squares.findDueForAutoDraw(KICKOFF)).resolves.toEqual([context.contest.id, underWay.id]);
+    await expect(context.repos.squares.findDueForAutoDraw(T0, KICKOFF)).resolves.toEqual([context.contest.id, underWay.id]);
   });
 });
 

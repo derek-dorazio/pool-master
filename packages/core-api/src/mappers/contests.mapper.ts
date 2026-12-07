@@ -154,6 +154,11 @@ export interface ContestLeaderboardModel {
   /** The shown event's field rows, published as the event's own canonical DTO. */
   participants: SportEventParticipantView[];
   entries: ContestLeaderboardEntryRow[];
+  /**
+   * Live before the first score (#1768, #2632): every entry holds 1st together, its total the
+   * level score. A final board with nothing scored keeps its entries unplaced instead.
+   */
+  standsLevel: boolean;
   asOf: Date | null;
 }
 
@@ -479,6 +484,7 @@ export function toContestLeaderboardResponse(
     countingRule: leaderboard.countingRule,
     upsetBonus: leaderboard.upsetBonus,
     levelScoreText: formatParticipantScore(leaderboard.scoringDefinitionId, 0),
+    standsLevel: leaderboard.standsLevel,
     unplayedRoundToPar: leaderboard.unplayedRoundToPar,
     unplayedRoundToParText: scoreText(ScoringDefinition.STROKES_TO_PAR_TOTAL, leaderboard.unplayedRoundToPar),
     currentRound: leaderboard.currentRound,
@@ -495,7 +501,8 @@ export function toContestLeaderboardResponse(
       countingPickLimit: entry.countingPickLimit,
       scoredPickCount: entry.scoredPickCount,
       totalScore: entry.score,
-      totalScoreText: scoreText(leaderboard.scoringDefinitionId, entry.score),
+      // A level board's entries read the level score (#2632), though none has a score.
+      totalScoreText: leaderboard.standsLevel ? formatParticipantScore(leaderboard.scoringDefinitionId, 0) : scoreText(leaderboard.scoringDefinitionId, entry.score),
       events: entry.events.map((event) => ({
         sportEventId: event.sportEventId,
         totalScore: event.score,

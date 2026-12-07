@@ -67,7 +67,7 @@ describe('pickEmWeekCell', () => {
   it('marks a shared place as tied, names the missed picks by team, says when nothing was missed, and gives no medal below third', () => {
     const cell = { ...leader.weeks[1], position: 4, displayPosition: 'T4', missedPicks: [{ teamName: 'KC' }, { teamName: 'BUF' }] };
 
-    expect(pickEmWeekCell(week2, cell)).toMatchObject({ medal: null, peek: { facts: [{ value: '1 of 3' }, { value: 'T4th of 2' }, { value: 'KC, BUF' }] } });
+    expect(pickEmWeekCell(week2, cell)).toMatchObject({ medal: null, peek: { facts: [{ value: '1 of 3' }, { value: 'T4 of 2' }, { value: 'KC, BUF' }] } });
     expect(pickEmWeekCell(week2, { ...cell, missedPicks: [] }).peek?.facts.at(-1)).toEqual({ label: 'Missed', value: 'None' });
   });
 
