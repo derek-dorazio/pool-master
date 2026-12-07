@@ -180,6 +180,9 @@ export class PrismaSportLeagueSeasonRepository implements SportLeagueSeasonRepos
     const { id: sportLeagueSeasonId, sportLeagueId, sportLeagueProviderMappingId } = input;
     try {
       await this.prisma.$transaction(async (tx) => {
+        // The year the Season counts for gets its ChampionshipYear row with the first Season that
+        // names it (#2666); a year another league's Season named already keeps its row.
+        await tx.championshipYear.createMany({ data: [{ id: input.championshipYear }], skipDuplicates: true });
         await tx.sportLeagueSeason.create({
           data: { id: sportLeagueSeasonId, sportLeagueId, name: input.name, championshipYear: input.championshipYear, startsAt: input.startsAt, endsAt: input.endsAt },
           select: { id: true },
