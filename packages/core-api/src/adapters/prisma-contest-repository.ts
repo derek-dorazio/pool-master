@@ -104,6 +104,8 @@ const COVERED_SEASON_SLOT_SELECT = {
  */
 const CONTEST_INCLUDE = {
   sportLeagueSeason: { select: { sportLeague: { select: SPORT_LEAGUE_SPORT_SELECT } } },
+  // An inactive league's contests take no entries or pick changes (#2692): read with the contest.
+  league: { select: { isActive: true } },
   seasonSlots: {
     select: {
       id: true,
@@ -599,6 +601,7 @@ function toCoveredSlot(contestSeasonSlotId: string, seasonSlotId: string, slot: 
 function mapToContest(row: {
   id: string;
   leagueId: string;
+  league: { isActive: boolean };
   sportLeagueSeasonId: string;
   championshipYear: number;
   sportLeagueSeason: { sportLeague: SportLeagueSportRow };
@@ -619,6 +622,7 @@ function mapToContest(row: {
   return {
     id: row.id,
     leagueId: row.leagueId,
+    leagueIsActive: row.league.isActive,
     // The covered slots' events, each once, in the order the slots are played.
     sportEventIds: [...new Set(seasonSlots.flatMap(({ seasonSlot }) => (seasonSlot.eventSlot ? [seasonSlot.eventSlot.sportEventId] : [])))],
     coveredSlotDefinitionIds: seasonSlots.map(({ seasonSlot }) => seasonSlot.sportLeagueCompetitionSlotId),

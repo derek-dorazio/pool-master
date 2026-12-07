@@ -3,8 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
-import { PrismaLeagueMembershipRepository } from '../../adapters';
-import { requireCommissioner } from '../leagues/permissions';
+import { PrismaLeagueMembershipRepository, PrismaLeagueRepository } from '../../adapters';
+import { leagueFromPath, requireCommissioner, requireWritableLeague } from '../leagues/permissions';
 import { createContestManagementHandlers } from './handler';
 import { createContestManagementService } from './wiring';
 import { getAppPrisma } from '../../core/prisma-context';
@@ -21,6 +21,8 @@ export function contestManagementModule(
 
   const prisma = getAppPrisma(fastify);
   const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  // Every write here is refused in an inactive league (#2692).
+  const writableLeague = requireWritableLeague(new PrismaLeagueRepository(prisma), leagueFromPath);
   const contestManagementService = createContestManagementService(prisma, fastify.log, opts.planEntitlements, {
     domainEvents: opts.domainEvents,
     contestOpened: createContestNotices(prisma, {
@@ -93,7 +95,7 @@ export function contestManagementModule(
         },
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    preHandler: [requireCommissioner(membershipRepo), writableLeague],
     handler: handlers.updateContestConfiguration,
   });
 
@@ -123,7 +125,7 @@ export function contestManagementModule(
         },
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    preHandler: [requireCommissioner(membershipRepo), writableLeague],
     handler: handlers.openContest,
   });
 
@@ -154,7 +156,7 @@ export function contestManagementModule(
         },
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    preHandler: [requireCommissioner(membershipRepo), writableLeague],
     handler: handlers.setContestCoverage,
   });
 }

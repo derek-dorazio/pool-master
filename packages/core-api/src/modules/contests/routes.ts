@@ -13,6 +13,7 @@ import '@poolmaster/shared/dto';
 import {
   PrismaContestRepository,
   PrismaLeagueMembershipRepository,
+  PrismaLeagueRepository,
   PrismaSquadMembershipRepository,
 } from '../../adapters';
 import {
@@ -23,6 +24,7 @@ import {
   leagueOfContestRow,
   requireMemberOfLeague,
   requireOwnSquad,
+  requireWritableLeague,
 } from '../leagues/permissions';
 import { createContestService } from './wiring';
 import {
@@ -42,6 +44,8 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
 
   const prisma = getAppPrisma(fastify);
   const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
+  // Every write here is refused in an inactive league (#2692).
+  const writableLeague = requireWritableLeague(new PrismaLeagueRepository(prisma), leagueFromPath);
   const contestService = createContestService(prisma, fastify.log, {
     planEntitlements: opts.planEntitlements,
     email: opts.email,
@@ -135,7 +139,7 @@ export function contestsModule(fastify: FastifyInstance, opts: MailModuleOptions
         },
       },
     },
-    preHandler: requireCommissioner(membershipRepo),
+    preHandler: [requireCommissioner(membershipRepo), writableLeague],
     handler: createContest,
   });
 
@@ -203,6 +207,8 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
   // route here either declares a gate or is on scripts/route-authorization-opt-outs.mjs with
   // the reason it authorizes elsewhere; `npm run rules:check` fails a route that does neither.
   const requireContestLeagueMember = requireMemberOfLeague(membershipRepo, leagueOfContest(contestRepo));
+  // Every write here is refused in an inactive league (#2692).
+  const writableContestLeague = requireWritableLeague(new PrismaLeagueRepository(prisma), leagueOfContest(contestRepo));
   // #2089 — the same gate for a leaderboard, which is answered from its stored board: the
   // league comes from the contest's own row, the one read the service needs while the board is
   // current, so a poll reads nothing more of the contest.
@@ -377,7 +383,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireOwnSquadInContestLeague,
+    preHandler: [requireOwnSquadInContestLeague, writableContestLeague],
     handler: handlers.createMyEntry,
   });
 
@@ -396,7 +402,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireOwnSquadInContestLeague,
+    preHandler: [requireOwnSquadInContestLeague, writableContestLeague],
     handler: handlers.deleteMyEntry,
   });
 
@@ -416,6 +422,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         422: schemaRef('ErrorEnvelope'),
       },
     },
+    preHandler: writableContestLeague,
     handler: handlers.updateEntry,
   });
 
@@ -434,7 +441,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
         404: schemaRef('ErrorEnvelope'),
       },
     },
-    preHandler: requireContestCommissioner,
+    preHandler: [requireContestCommissioner, writableContestLeague],
     handler: handlers.deleteContest,
   });
 }

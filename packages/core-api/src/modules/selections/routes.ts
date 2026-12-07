@@ -16,8 +16,8 @@ import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaContestRepository, PrismaLeagueMembershipRepository } from '../../adapters';
-import { leagueOfContest, requireCommissionerForContest, requireMemberOfLeague } from '../leagues/permissions';
+import { PrismaContestRepository, PrismaLeagueMembershipRepository, PrismaLeagueRepository } from '../../adapters';
+import { leagueOfContest, requireCommissionerForContest, requireMemberOfLeague, requireWritableLeague } from '../leagues/permissions';
 import { createSelectionHandlers } from './handler';
 import { createPredictionService, createSelectionService, createSquaresService } from './wiring';
 import { createSquaresHandlers } from './squares-handler';
@@ -113,6 +113,8 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
   const membershipRepo = new PrismaLeagueMembershipRepository(prisma);
   const contestRepo = new PrismaContestRepository(prisma);
   const requireContestLeagueMember = requireMemberOfLeague(membershipRepo, leagueOfContest(contestRepo));
+  // Every write here is refused in an inactive league (#2692).
+  const writableLeague = requireWritableLeague(new PrismaLeagueRepository(prisma), leagueOfContest(contestRepo));
 
   fastify.get('/:contestId', {
     schema: {
@@ -145,6 +147,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
+    preHandler: writableLeague,
     handler: handlers.selectContestPick,
   });
 
@@ -161,6 +164,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
+    preHandler: writableLeague,
     handler: handlers.unselectContestPick,
   });
 
@@ -177,6 +181,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
+    preHandler: writableLeague,
     handler: handlers.submitContestEntry,
   });
 
@@ -211,6 +216,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409, 422),
       },
     },
+    preHandler: writableLeague,
     handler: handlers.saveGamePicks,
   });
 
@@ -227,6 +233,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
+    preHandler: writableLeague,
     handler: handlers.clearGamePick,
   });
 
@@ -243,6 +250,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
+    preHandler: writableLeague,
     handler: handlers.submitGamePicks,
   });
 
@@ -259,7 +267,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    preHandler: requireCommissionerForContest(contestRepo, membershipRepo),
+    preHandler: [requireCommissionerForContest(contestRepo, membershipRepo), writableLeague],
     handler: handlers.runContestDraw,
   });
 
@@ -298,7 +306,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    preHandler: requireContestLeagueMember,
+    preHandler: [requireContestLeagueMember, writableLeague],
     handler: squares.claimSquaresBox,
   });
 
@@ -315,7 +323,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    preHandler: requireContestLeagueMember,
+    preHandler: [requireContestLeagueMember, writableLeague],
     handler: squares.clearSquaresBox,
   });
 
@@ -332,7 +340,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
         ...selectionErrorResponses(400, 401, 403, 404, 409),
       },
     },
-    preHandler: requireCommissionerForContest(contestRepo, membershipRepo),
+    preHandler: [requireCommissionerForContest(contestRepo, membershipRepo), writableLeague],
     handler: squares.drawSquaresNumbers,
   });
 }

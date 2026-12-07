@@ -141,6 +141,7 @@ function createContestRepo(): ContestRepository {
       contest: {
         id: 'contest-1',
         ...contest,
+        leagueIsActive: true,
         contestFormat: contestFormatForContestType(contest.contestType),
         sportEventIds: ['11111111-1111-1111-1111-111111111111'],
         coveredSeasonSlotIds: [...seasonSlotIds],
