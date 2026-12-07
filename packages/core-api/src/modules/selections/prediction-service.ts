@@ -70,6 +70,7 @@ import {
   pollsBySeasonSlot,
   rankedSlate,
   type SeasonSlotPoll,
+  MatchStatus,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import type {
@@ -463,7 +464,8 @@ interface WeekSetup {
   games: SportEventRoundMatch[];
   /**
    * The games a confidence week's values range over (#2674): `games` and the week's covered games
-   * in its slate that were postponed or moved away, whose voided picks keep their values.
+   * in its slate that were postponed or moved away, whose voided picks keep their values. An
+   * entry's week also counts a game cancelled after the entry gave it a value.
    */
   confidenceGames: SportEventRoundMatch[];
   /** A ranked pick'em's slate and the polls it was set from (#2165); null in an unranked pool. */
@@ -1094,6 +1096,13 @@ export class PredictionService {
     const now = this.now();
     // The week's picks are those on its own slot's games, voided ones included.
     const weekMatchIds = new Set(matches.filter((match) => coversMatchRound(scope.coverage, match)).map((match) => match.id));
+    const weekPredictions = predictions.filter((prediction) => weekMatchIds.has(prediction.sportEventRoundMatchId));
+    // A covered game cancelled after the entry gave it a value keeps its place in the entry's
+    // confidence range (#2674), as a voided game does: its pick's value stays held and scores 0.
+    const valuedIds = new Set(weekPredictions.flatMap((prediction) => (prediction.confidence === null ? [] : [prediction.sportEventRoundMatchId])));
+    const cancelledValued = setup.mode === PickEmMode.CONFIDENCE
+      ? matches.filter((match) => match.status === MatchStatus.CANCELLED && valuedIds.has(match.id))
+      : [];
 
     const loaded = setup.engine.readsEarlierWeeks
       ? await this.loadSeason(contest, entry, contestSeasonSlotId, { sportEvent, matches }, field, {
@@ -1108,7 +1117,8 @@ export class PredictionService {
       configuration,
       entry,
       weekMatchIds,
-      ...standingAndVoided(predictions.filter((prediction) => weekMatchIds.has(prediction.sportEventRoundMatchId))),
+      confidenceGames: [...setup.confidenceGames, ...cancelledValued],
+      ...standingAndVoided(weekPredictions),
       season: loaded?.season ?? null,
       seasonFrame: loaded?.frame ?? null,
       squadMemberships: memberships,

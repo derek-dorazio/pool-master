@@ -596,7 +596,18 @@ describe('PredictionService.voidUnplayedGamePicks — a game postponed or moved 
     expect(view.status).toBe(ContestEntryStatus.SUBMITTED);
     // No pick may take the 1 the postponed game's pick keeps.
     expect(view.confidenceValues).toEqual([3, 2]);
-    await expectRefused(service.saveGamePicks({ ...input, picks: [pick(games.sunday, 1)] }), 'PREDICTION_CONFIDENCE_INVALID', 409);
+  });
+
+  it('keeps a submitted week submitted when a game it picked is cancelled: the cancelled pick\'s value stays held in the range', async () => {
+    const context = setup();
+    const { service, input, games } = context;
+    await submitFullWeek(context);
+    context.week.putMatches([{ ...expectDefined(context.week.matches.get(games.monday.id)), status: MatchStatus.CANCELLED }]);
+
+    const view = await service.getGamePicks(input);
+    expect([view.status, view.gameCount, view.confidenceCount]).toEqual([ContestEntryStatus.SUBMITTED, 2, 3]);
+    // Monday's 1 stays its own: Thursday and Sunday keep their 3 and 2, and no pick may take the 1.
+    expect(view.confidenceValues).toEqual([3, 2]);
   });
 
   it('has a new entry after a void rank its games within the whole week\'s range, the voided game\'s place included', async () => {

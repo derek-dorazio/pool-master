@@ -45,8 +45,8 @@ export function contestPickedGames<Match extends SportEventRoundMatch>(
  * The games a confidence pool's values range over (#2674): its covered slots' games, never a
  * cancelled one, and those postponed or moved to another slot included. A voided game keeps its
  * place in the range, so an entry's pick on it keeps its value and scores 0, and a void never
- * leaves the values an entry already gave out of range. The week's confidence count is read from
- * here alone.
+ * leaves the values an entry already gave out of range. An entry's week also counts a game
+ * cancelled after the entry gave it a value, which the prediction service adds as the entry's own.
  */
 export function contestConfidenceGames<Match extends SportEventRoundMatch>(matches: readonly Match[], coverage: ContestRoundCoverage): Match[] {
   return contestCoveredGames(matches, coverage);

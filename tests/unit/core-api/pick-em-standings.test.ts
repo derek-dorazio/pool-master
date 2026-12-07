@@ -269,6 +269,26 @@ describe('loadPickEmWeekStandings — a confidence week with a voided game (#267
     // Game 1 won earns its 1; the postponed game's 3 earns nothing; game 3's 2 is still to play.
     expect([alice.score.points, alice.score.maxPossiblePoints]).toEqual([1, 3]);
   });
+
+  it('scores a pick on a game cancelled after it was made 0, moving no other value', async () => {
+    const context = setup();
+    const { g1, g2, g3 } = context.week1Games;
+    const ranked = new Map([[g1.id, 1], [g2.id, 3], [g3.id, 2]]);
+    for (const [key, prediction] of context.games.predictions) {
+      if (prediction.contestEntryId !== 'entry-alice') continue;
+      context.games.predictions.set(key, { ...prediction, confidence: ranked.get(prediction.sportEventRoundMatchId) ?? null });
+    }
+    context.play(g1, MatchSide.HOME, 24, 17);
+    context.games.putMatches([{ ...expectDefined(context.games.matches.get(g2.id)), status: MatchStatus.CANCELLED }]);
+
+    const week = await loadPickEmWeekStandings(context.world.contestServiceDeps({
+      predictions: context.games.predictionRepo(),
+      matches: context.games.matchRepo(),
+    }), context.contest, context.week1Slot(), expectDefined(context.world.sportEvents.get(context.week1.id)), { mode: PickEmMode.CONFIDENCE, pickBasis: GamePickBasis.STRAIGHT_UP, pointsPerWin: 1, tiebreaker: GAME_TOTAL_TIEBREAKER, rankedTopN: null });
+
+    const alice = expectDefined(week.entries.find((standing) => standing.entry.name === 'Alice'));
+    expect([alice.score.points, alice.score.maxPossiblePoints]).toEqual([1, 3]);
+  });
 });
 
 describe('loadPickEmWeekStandings — an entry with no picks', () => {

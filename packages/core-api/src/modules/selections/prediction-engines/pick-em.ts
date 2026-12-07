@@ -60,14 +60,9 @@ export const pickEmPredictionEngine: PredictionEngine = {
     return gameScoring === undefined ? null : scoreGamePicks(games, predictions, gameScoring);
   },
 
+  // The range is confidenceValues' alone; values held by voided picks are the week check's (findWeekIssues).
   acceptsConfidence({ configuration, confidence, confidenceCount }) {
-    if (confidence === null) {
-      return true;
-    }
-    return pickEmMode(configuration) === PickEmMode.CONFIDENCE
-      && Number.isInteger(confidence)
-      && confidence >= 1
-      && confidence <= confidenceCount;
+    return confidence === null || this.confidenceValues({ configuration, confidenceCount, heldConfidences: [] }).includes(confidence);
   },
 
   // A confidence pool ranks its week's games 1 to its count, each value once (#717); a value a voided
