@@ -486,24 +486,6 @@ export function leaguesModule(fastify: FastifyInstance, opts: MailModuleOptions 
     handler: member.changeRole,
   });
 
-  fastify.delete('/:id/members/:uid', {
-    schema: {
-      tags: ['Leagues'],
-      summary: 'Remove a member from the league',
-      description:
-        'Removes a member from the target league. Commissioners use this to manage league membership directly.',
-      operationId: 'removeMember',
-      response: {
-        200: schemaRef('SuccessResponse'),
-        400: schemaRef('ErrorEnvelope'),
-        403: schemaRef('ErrorEnvelope'),
-        404: schemaRef('ErrorEnvelope'),
-      },
-    },
-    preHandler: requireCommissioner(membershipRepo),
-    handler: member.removeMember,
-  });
-
   fastify.delete('/:id/members/me', {
     schema: {
       tags: ['Leagues'],

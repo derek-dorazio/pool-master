@@ -876,6 +876,8 @@ describe('LiveStandings.queueDue', () => {
   function survivorBoard(contestId: string, weekIds: string[], entries: Array<{ entryId: string; squad: { id: string; name: string }; position: number; displayPosition?: string; weeksSurvived: number; outInWeek1?: { team: string | null }; lifeLostInWeek1?: { team: string } }>): SurvivorLeaderboardModel {
     return {
       contestId,
+      currentWeekId: weekIds.length === 0 ? null : slotOf(world, contestId, expectDefined(weekIds[0])),
+      currentWeekLive: false,
       weeks: weekIds.map((sportEventId, index) => ({
         contestSeasonSlotId: slotOf(world, contestId, sportEventId),
         sportEventId,
@@ -885,6 +887,7 @@ describe('LiveStandings.queueDue', () => {
         startDate: new Date(0),
         status: index === 0 ? SportEventStatus.COMPLETED : SportEventStatus.SCHEDULED,
         started: index === 0,
+        decided: index === 0,
         aliveCount: index === 0 ? entries.filter((entry) => !entry.outInWeek1).length : 0,
       })),
       entries: entries.map((entry) => ({

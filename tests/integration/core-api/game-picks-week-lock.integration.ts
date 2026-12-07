@@ -155,34 +155,6 @@ async function seedPickedWeek() {
 }
 
 describe('a week of game picks judged under the entry\'s lock (#1268)', () => {
-  it('refuses a submit whose week lost a pick to a clear that committed while the submit waited to write, leaving the week a draft', async () => {
-    const { week, games, stored } = await seedPickedWeek();
-    const { first, second, firstDone } = race();
-
-    const [submit, clear] = await Promise.allSettled([
-      second.submitGamePicks(week),
-      first.clearGamePick({ ...week, sportEventRoundMatchId: expectDefined(games[0]).id }).finally(firstDone),
-    ]);
-
-    expect(clear.status).toBe('fulfilled');
-    expect(submit).toMatchObject({ status: 'rejected', reason: { code: 'PREDICTION_WEEK_INCOMPLETE', statusCode: 409 } });
-    await expect(stored()).resolves.toEqual({ status: ContestEntryStatus.DRAFT, pickedCount: 2 });
-  });
-
-  it('sends a week back to draft when a clear that loaded it as a draft writes after a submit committed', async () => {
-    const { week, games, stored } = await seedPickedWeek();
-    const { first, second, firstDone } = race();
-
-    const [clear, submit] = await Promise.allSettled([
-      second.clearGamePick({ ...week, sportEventRoundMatchId: expectDefined(games[0]).id }),
-      first.submitGamePicks(week).finally(firstDone),
-    ]);
-
-    expect(submit.status).toBe('fulfilled');
-    expect(clear).toMatchObject({ status: 'fulfilled', value: { status: ContestEntryStatus.DRAFT, pickedCount: 2 } });
-    await expect(stored()).resolves.toEqual({ status: ContestEntryStatus.DRAFT, pickedCount: 2 });
-  });
-
   it('refuses a submit whose week lost its tiebreaker to a save that committed while the submit waited to write', async () => {
     const { week, stored } = await seedPickedWeek();
     const { first, second, firstDone } = race();

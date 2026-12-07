@@ -151,10 +151,6 @@ export interface SaveGamePicksInput extends GamePicksInput {
   tiebreakerValue?: number | null;
 }
 
-export interface ClearGamePickInput extends GamePicksInput {
-  sportEventRoundMatchId: string;
-}
-
 export interface GamePickTeam {
   sportEventParticipantId: string;
   participantId: string;
@@ -621,39 +617,6 @@ export class PredictionService {
       { action: 'prediction.save', data: { contestId: context.contest.id, entryId: context.entry.id, sportEventId: context.sportEvent.id, pickCount: input.picks.length, clearedCount: written?.clearedMatchIds.length ?? 0 } },
       'Saved game picks for one event of a contest entry',
     );
-    return this.buildView(after);
-  }
-
-  /** Removes the entry's pick on one game. Refused once the game has started, and in a submitted week after its first kickoff. */
-  async clearGamePick(input: ClearGamePickInput): Promise<GamePicksView> {
-    const context = await this.loadWeek(input);
-    this.assertCanChange(context, input.actorUserId);
-
-    const game = context.games.find((candidate) => candidate.id === input.sportEventRoundMatchId);
-    if (!game) throw this.gameNotPickedError(context, input.sportEventRoundMatchId);
-    this.assertGameOpen(context, game);
-    this.assertNotEliminated(context, game.id);
-
-    // Judged against the picks as they stand under the entry's lock (#1268): a game with no pick
-    // there has nothing to clear.
-    const { after, written } = await this.writeWeek(context, (current) => {
-      if (!current.predictions.some((prediction) => prediction.sportEventRoundMatchId === game.id)) return null;
-      if (hasSportEventStarted(current.window, current.now)) {
-        throw selectionErrors.clearAfterFirstKickoff(game.id);
-      }
-      const resolved = this.resolvePicks(current, current.predictions.filter((prediction) => prediction.sportEventRoundMatchId !== game.id));
-      return {
-        after: resolved.kept,
-        saves: [],
-        clearedMatchIds: [game.id, ...resolved.stranded.map((pick) => pick.sportEventRoundMatchId)],
-      };
-    });
-    if (written) {
-      this.deps.logger?.info(
-        { action: 'prediction.clear', data: { contestId: context.contest.id, entryId: context.entry.id, sportEventRoundMatchId: game.id, clearedCount: written.clearedMatchIds.length } },
-        'Cleared a game pick of a contest entry',
-      );
-    }
     return this.buildView(after);
   }
 

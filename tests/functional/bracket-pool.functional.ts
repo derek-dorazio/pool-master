@@ -4,7 +4,6 @@ import {
   addEventParticipants,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
-  clearGamePick,
   createContest,
   createParticipant,
   enterContest,
@@ -324,9 +323,6 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     expect(upset.games.filter((game) => game.pick === null).map(matchPlaceOf)).toEqual([at(2, 1), at(3, 1), at(4, 1)]);
     expect(predictedSeeds(upset, at(2, 1))).toEqual([row(16), row(8)]);
     expect(predictedSeeds(upset, at(4, 1))).toEqual([null, row(2)]);
-    // Clearing game 4 clears his 4 seed in game 10 too.
-    const clearedView = expectMatchesSchema(GamePicksResponseSchema, (await clearGamePick({ client: bob.client, path: { ...path(entries.bob), sportEventRoundMatchId: gameId(at(1, 4)) } })).data);
-    expect(clearedView.games.filter((game) => game.pick === null).map(matchPlaceOf)).toEqual([at(1, 4), at(2, 1), at(2, 2), at(3, 1), at(4, 1)]);
     // He goes back to chalk, but submits without a tiebreaker first.
     await saveGamePicks({ client: bob.client, path: path(entries.bob), body: { picks: [pick(at(1, 1), 1), pick(at(1, 4), 4), pick(at(2, 1), 1), pick(at(2, 2), 4), pick(at(3, 1), 1), pick(at(4, 1), 1)] } });
     expectFunctionalError(await submitGamePicks({ client: bob.client, path: path(entries.bob) }), { status: 409, code: 'PREDICTION_TIEBREAKER_MISSING' });

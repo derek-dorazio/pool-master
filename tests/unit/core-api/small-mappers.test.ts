@@ -472,6 +472,8 @@ describe('toSurvivorLeaderboardResponse', () => {
     const week = { contestSeasonSlotId: 'slot-e1', sportEventId: 'e1', roundNumber: 1, outcome: null, team: 'Chiefs', teamShortName: 'KC' };
     const response = toSurvivorLeaderboardResponse({
       contestId: 'c1',
+      currentWeekId: null,
+      currentWeekLive: false,
       weeks: [],
       entries: [{
         entryId: 'n1', entryName: 'Sharks 1', entryNumber: 1, squadId: 's1', squadName: 'Sharks', alive: true,

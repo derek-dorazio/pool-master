@@ -414,14 +414,6 @@ export const selectionErrors = {
       'CONTEST_ENTRY_LOCKED',
       409,
     ),
-
-  /** After the first kickoff a submitted week stays submitted: a pick can be swapped, not cleared (#716). */
-  clearAfterFirstKickoff: (sportEventRoundMatchId: string) =>
-    new SelectionError(
-      `The week's first game has started; the pick on game ${sportEventRoundMatchId} can be changed to the other team but not cleared`,
-      'PREDICTION_CLEAR_AFTER_FIRST_KICKOFF',
-      409,
-    ),
 } as const;
 
 function formatDollars(amount: number): string {

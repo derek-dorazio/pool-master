@@ -1305,7 +1305,6 @@ export const enUS = {
     PLAY_IN_LINK_TARGET_INVALID: 'Each link needs one place: a seat, or a game and side. A loser can only go to a game.',
     PLAY_IN_LINK_TARGET_TAKEN: 'Two links lead to the same place.',
     POINTS_PROFILE_NOT_ALLOWED: 'Pick one of the platform points tables or your league\'s own custom points.',
-    PREDICTION_CLEAR_AFTER_FIRST_KICKOFF: 'The first game has started: this pick can be changed but not cleared.',
     PREDICTION_CONFIDENCE_INVALID: 'Each confidence value is used once.',
     PREDICTION_ENTRY_ELIMINATED: 'This entry is out, so it picks no more.',
     PREDICTION_GAME_NOT_FOUND: 'That game is not in this event.',
@@ -1541,9 +1540,6 @@ export const enUS = {
     },
     INTERNAL_ERROR: {
       eventTiers: 'The tiers may have saved, but placing the field in them failed. Save again to finish.',
-    },
-    PREDICTION_CLEAR_AFTER_FIRST_KICKOFF: {
-      pickEm: 'The week has started, so a pick can be changed to the other {{participant}} but not removed.',
     },
     PREDICTION_CONFIDENCE_INVALID: {
       pickEm: 'Give each pick a different confidence value, from 1 up to the number of {{matches}}.',

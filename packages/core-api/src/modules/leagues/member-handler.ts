@@ -19,7 +19,6 @@ export function createMemberHandlers(
   return {
     listMembers,
     changeRole,
-    removeMember,
     leaveLeague,
   };
 
@@ -68,23 +67,6 @@ export function createMemberHandlers(
       return sendError(reply, 404, 'USER_NOT_FOUND', `User not found: ${membership.userId}`);
     }
     return reply.send({ membership: mapLeagueMembershipToDto(membership, member) });
-  }
-
-  async function removeMember(
-    request: FastifyRequest<{ Params: { id: string; uid: string } }>,
-    reply: FastifyReply,
-  ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
-    logger.debug({
-      action: 'leagueMemberRoute.remove.enter',
-      data: { leagueId: request.params.id, targetUserId: request.params.uid },
-    }, 'Handling remove league member request');
-    await memberService.removeMember(request.params.id, request.params.uid);
-    logger.info({
-      action: 'leagueMemberRoute.remove.success',
-      data: { leagueId: request.params.id, targetUserId: request.params.uid },
-    }, 'Removed league member');
-    return reply.send({ success: true });
   }
 
   async function leaveLeague(

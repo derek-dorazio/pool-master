@@ -40,17 +40,6 @@ function selectionErrorResponses(...statuses: number[]): Record<number, unknown>
   return responses;
 }
 
-const gamePickParams = {
-  type: 'object',
-  required: ['contestId', 'entryId', 'contestSeasonSlotId', 'sportEventRoundMatchId'],
-  properties: {
-    contestId: { type: 'string', format: 'uuid' },
-    entryId: { type: 'string', format: 'uuid' },
-    contestSeasonSlotId: { type: 'string', format: 'uuid' },
-    sportEventRoundMatchId: { type: 'string', format: 'uuid' },
-  },
-} as const;
-
 /** What saving or submitting a survivor week (#719) answers beyond any game-pick route's refusals. */
 const SURVIVOR_PICK_REFUSALS = 'In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round\'s one pick, each later round holds at most one pick (a new one replaces the entry\'s pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round.';
 
@@ -212,22 +201,6 @@ export function selectionsModule(fastify: FastifyInstance, opts: MailModuleOptio
       },
     },
     handler: handlers.saveGamePicks,
-  });
-
-  fastify.delete('/:contestId/entries/:entryId/slots/:contestSeasonSlotId/game-picks/:sportEventRoundMatchId', {
-    schema: {
-      tags: ['Selections'],
-      summary: 'Clear a game pick',
-      description:
-        `Removes the caller's pick on one game and returns the event's games with the entry's picks (#716). Clearing a game with no pick changes nothing. In a bracket the later picks that followed from it are cleared too (#721). Before the event's first kickoff, clearing a pick of a submitted week sends it back to DRAFT. Refused as saving is, and with 409 PREDICTION_CLEAR_AFTER_FIRST_KICKOFF once the first game has started: a submitted week then stays submitted, and a pick on a game still to start can be changed to the other team but not cleared. In a survivor contest (#719), 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. ${GAME_PICK_REFUSALS}`,
-      operationId: 'clearGamePick',
-      params: gamePickParams,
-      response: {
-        200: schemaRef('GamePicksResponse'),
-        ...selectionErrorResponses(400, 401, 403, 404, 409),
-      },
-    },
-    handler: handlers.clearGamePick,
   });
 
   fastify.post('/:contestId/entries/:entryId/slots/:contestSeasonSlotId/game-picks/submit', {

@@ -70,7 +70,7 @@ const MANIFEST = {
     activate: 'activateLeague',
     plan: 'updateLeaguePlan',
     byCode: 'getLeagueByCode',
-    removeMember: 'removeMember',
+    leave: 'leaveLeague',
     inviteLink: 'generateInviteLink',
     contests: 'listContests',
   },

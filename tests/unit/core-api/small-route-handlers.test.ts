@@ -319,7 +319,6 @@ describe('selection handlers', () => {
   const predictions = {
     getGamePicks: jest.fn((..._args: unknown[]) => Promise.resolve(gamePicks)),
     saveGamePicks: jest.fn((..._args: unknown[]) => Promise.resolve(gamePicks)),
-    clearGamePick: jest.fn((..._args: unknown[]) => Promise.resolve(gamePicks)),
     submitGamePicks: jest.fn((..._args: unknown[]) => Promise.resolve(gamePicks)),
   };
   const handlers = createSelectionHandlers(service as unknown as SelectionService, predictions as unknown as PredictionService);
@@ -369,17 +368,15 @@ describe('selection handlers', () => {
     expect(predictions.saveGamePicks.mock.calls.length).toBe(callsBefore);
   });
 
-  it('reads, saves, clears and submits game picks for the entry and slot the path names', async () => {
+  it('reads, saves and submits game picks for the entry and slot the path names', async () => {
     const actor = { ...entryEvent, actorUserId: 'user-1' };
 
     await callHandler(handlers.getGamePicks, stubRequest({ params: entryEvent, authUser: authUser() }));
     await callHandler(handlers.saveGamePicks, stubRequest({ params: entryEvent, body: { picks: [], tiebreakerValue: 41 }, authUser: authUser() }));
-    await callHandler(handlers.clearGamePick, stubRequest({ params: { ...entryEvent, sportEventRoundMatchId: 'm1' }, authUser: authUser() }));
     const submitted = await callHandler(handlers.submitGamePicks, stubRequest({ params: entryEvent }));
 
     expect(predictions.getGamePicks).toHaveBeenCalledWith(actor);
     expect(predictions.saveGamePicks).toHaveBeenCalledWith({ ...actor, picks: [], tiebreakerValue: 41 });
-    expect(predictions.clearGamePick).toHaveBeenCalledWith({ ...actor, sportEventRoundMatchId: 'm1' });
     expect(predictions.submitGamePicks).toHaveBeenCalledWith({ ...entryEvent, actorUserId: undefined });
     expect(submitted.body).toMatchObject({ submittedAt: null, games: [] });
   });

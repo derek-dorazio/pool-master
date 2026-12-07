@@ -253,7 +253,7 @@ describe('League/squad membership invariant', () => {
   });
 });
 
-describe('Removing a member from a league', () => {
+describe('A member leaving a league', () => {
   it('ends their league and squad memberships but leaves their account active, so a re-invite can restore them', async () => {
     const commissioner = await createTestUser({ displayName: 'Removal Commissioner' });
     const member = await createTestUser({ displayName: 'Removal Member' });
@@ -280,8 +280,8 @@ describe('Removing a member from a league', () => {
 
     const removeRes = await getApp().inject({
       method: 'DELETE',
-      url: API_ROUTES.leagues.removeMember(removalLeagueId, member.user.id),
-      headers: withoutJsonBodyHeaders(commissioner.headers),
+      url: API_ROUTES.leagues.leave(removalLeagueId),
+      headers: withoutJsonBodyHeaders(member.headers),
     });
 
     expect(removeRes.statusCode).toBe(200);
