@@ -259,10 +259,12 @@ describe('SquadOwnerInvitationService', () => {
       userId: 'user-9',
       status: SquadMembershipStatus.ACTIVE,
     }));
-    expect(invitationRepo.update).toHaveBeenCalledWith('invite-1', expect.objectContaining({
+    // Written once, already accepted: never written pending and then updated.
+    expect(invitationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
       status: SquadOwnerInvitationStatus.ACCEPTED,
       acceptedBy: 'user-9',
     }));
+    expect(invitationRepo.update).not.toHaveBeenCalled();
     expect(result.status).toBe(SquadOwnerInvitationStatus.ACCEPTED);
   });
 
