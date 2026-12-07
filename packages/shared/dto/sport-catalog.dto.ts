@@ -518,7 +518,7 @@ export type CreateTestSlotRequest = z.infer<typeof CreateTestSlotRequestSchema>;
 const CreateSportLeagueSeasonRequestSchema = z.object({
   name: z.string().trim().min(1).max(32).describe('What screens call it ("2028-29", "2028"), as the league names it: typed by the admin, never built from another Season\'s.'),
   championshipYear: z.number().int().min(1900).max(2999).describe('The year it is named for (its title year, the later year of a season over New Year): 422 SEASON_NOT_AFTER_LATEST unless after the latest Season\'s.'),
-  startsAt: DateTimeSchema.describe('When it starts: 422 SEASON_NOT_AFTER_LATEST unless after the latest Season\'s start.'),
+  startsAt: DateTimeSchema.describe('When it starts: 422 SEASON_NOT_AFTER_LATEST unless after the latest Season\'s start, 422 SEASON_OVERLAPS unless after the latest Season\'s end.'),
   endsAt: DateTimeSchema.describe('When it ends: 422 SEASON_DATES_INVALID unless after startsAt.'),
   providerSeasonId: z.string().trim().min(1).max(64).describe('The selected provider\'s id for the Season, as its feed names it: 409 PROVIDER_SEASON_ID_TAKEN when another Season has it.'),
 }).describe('A root admin adds the league\'s next Season (#1995). Its phases, competitions, slots, bracket seats and play-in links are copied from the league\'s definitions.');

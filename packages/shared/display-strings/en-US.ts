@@ -1410,6 +1410,7 @@ export const enUS = {
     SEASON_DATES_INVALID: 'A Season must end after it starts.',
     SEASON_EXISTS: 'That Season was added meanwhile.',
     SEASON_NOT_AFTER_LATEST: 'The next Season must come after the latest one.',
+    SEASON_OVERLAPS: 'The next Season must start after the latest one ends.',
     SEASON_SLOT_NOT_COMPLETED: 'This slot has not finished yet, so there is nothing to re-settle.',
     SEASON_SLOT_NOT_TEST: 'Events can be made by hand only on a test slot.',
     SEASON_SLOT_STATUS_MOVE_NOT_ALLOWED: 'The slot cannot be set to that status from where it stands now. Reload to see its status.',

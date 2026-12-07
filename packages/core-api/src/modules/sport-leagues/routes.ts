@@ -311,7 +311,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
         + 'Everything else is copied from the league\'s definitions in one write: its phases, competitions, a slot for every slot definition the selected provider does not place by name, '
         + 'its bracket seats and play-in links. The same write queues the events sync for the new Season, and makes it current when it is already under way. '
         + '404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league with no feed, SEASON_DATES_INVALID when it does not end after it starts, '
-        + 'SEASON_NOT_AFTER_LATEST when its championship year or start is not after the latest Season\'s; 409 PROVIDER_SEASON_ID_TAKEN when another Season has that provider id, '
+        + 'SEASON_NOT_AFTER_LATEST when its championship year or start is not after the latest Season\'s, SEASON_OVERLAPS when it starts before the latest Season ends; 409 PROVIDER_SEASON_ID_TAKEN when another Season has that provider id, '
         + 'SEASON_EXISTS when a Season added meanwhile took its championship year or provider id. Root admin only.',
       operationId: 'createSportLeagueSeason',
       params: SPORT_LEAGUE_PARAMS,

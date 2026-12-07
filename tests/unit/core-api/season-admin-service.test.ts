@@ -154,6 +154,8 @@ describe('SeasonAdminService.create', () => {
   it.each([
     ['a championship year not after the latest', { championshipYear: 2026 }, 'SEASON_NOT_AFTER_LATEST', 422],
     ['a start not after the latest Season\'s', { startsAt: new Date(Date.UTC(2026, 5, 11)) }, 'SEASON_NOT_AFTER_LATEST', 422],
+    ['a start before the latest Season has ended, so both would be under way at once', { startsAt: new Date(Date.UTC(2026, 6, 1)) }, 'SEASON_OVERLAPS', 422],
+    ['a start at the moment the latest Season ends', { startsAt: new Date(Date.UTC(2026, 6, 19)) }, 'SEASON_OVERLAPS', 422],
     ['an end at its start', { endsAt: NEXT.startsAt }, 'SEASON_DATES_INVALID', 422],
     ['a provider id another Season has', { providerSeasonId: '2022' }, 'PROVIDER_SEASON_ID_TAKEN', 409],
   ])('refuses %s and writes nothing', async (_case, change, code, statusCode) => {

@@ -75,7 +75,8 @@ export class SeasonAdminService {
    * Adds the Season after the league's latest, with its follow-up events sync in the same write.
    * 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league with no feed,
    * SEASON_DATES_INVALID when it does not end after it starts, SEASON_NOT_AFTER_LATEST when its
-   * championship year or start is not after the latest Season's; 409 PROVIDER_SEASON_ID_TAKEN when
+   * championship year or start is not after the latest Season's, SEASON_OVERLAPS when it starts
+   * before the latest Season ends; 409 PROVIDER_SEASON_ID_TAKEN when
    * another Season has the provider id, SEASON_EXISTS when a Season written meanwhile took either.
    */
   async create(sportLeagueId: string, input: NextSeasonInput, userId: string): Promise<string> {
@@ -94,6 +95,15 @@ export class SeasonAdminService {
       throw new SportCatalogError(
         `The next Season must come after ${latest.name}: a later championship year than ${latest.championshipYear} and a later start.`,
         'SEASON_NOT_AFTER_LATEST',
+        422,
+      );
+    }
+    // Nor may it start before the latest has ended: two Seasons under way at once would leave the
+    // league's current Season (and so the team list its events sync reads) to the earlier of them.
+    if (facts.seasons.length > 0 && input.startsAt.getTime() <= latest.endsAt.getTime()) {
+      throw new SportCatalogError(
+        `The next Season must start after ${latest.name} ends on ${latest.endsAt.toISOString()}.`,
+        'SEASON_OVERLAPS',
         422,
       );
     }

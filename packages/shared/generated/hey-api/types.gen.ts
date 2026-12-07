@@ -10713,7 +10713,7 @@ export type CreateSportLeagueSeasonRequest = {
      */
     championshipYear: number;
     /**
-     * When it starts: 422 SEASON_NOT_AFTER_LATEST unless after the latest Season's start.
+     * When it starts: 422 SEASON_NOT_AFTER_LATEST unless after the latest Season's start, 422 SEASON_OVERLAPS unless after the latest Season's end.
      */
     startsAt: string;
     /**
