@@ -25,7 +25,7 @@ import {
 } from '../../../packages/core-api/src/modules/notifications';
 import { createDrawReceipts } from '../../../packages/core-api/src/modules/selections/wiring';
 import { fakeLogger } from '../../support/fake-logger';
-import { cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings } from '../helpers';
+import { integrationSettlementWiring, cleanupTestData, createTestUser, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationEmailConfig, integrationSyncFindings } from '../helpers';
 import { DAY, HOUR, seedEventWithField, seedFootballWeek, seedLeagueWithTeams } from '../list-route-seeds';
 import { integrationPlanEntitlements } from '../plan-entitlements';
 import { contestOnEvents, contestTemplateId, entrySlotOfEventRow, standingSlotOfEventRow } from '../../support/contest-rows';
@@ -118,7 +118,7 @@ function lifecycleSweep(now: Date) {
   const eventLifecycleService = createEventLifecycleService(prisma, {
     domainEvents,
     logger,
-    contestSettlement: createContestSettlementService(prisma, logger, { domainEvents }),
+    contestSettlement: createContestSettlementService(prisma, logger, { domainEvents, ...integrationSettlementWiring() }),
     jobs: jobs.queue,
     findings: integrationSyncFindings(prisma),
   });

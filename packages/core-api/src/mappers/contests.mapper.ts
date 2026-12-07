@@ -36,6 +36,7 @@ import {
   entrySlotOfCoveredSlot,
   formatParticipantScore,
   markSharedPlaces,
+  membersPick,
   ScoringDefinition,
 } from '@poolmaster/shared/domain';
 import {
@@ -233,6 +234,7 @@ export function toContestDto(
     status: contest.status,
     contestFormat: contestFormatForContestType(contest.contestType),
     contestType: contest.contestType,
+    membersPick: membersPick(contest.contestType),
     leagueId: contest.leagueId,
     championshipYear: contest.championshipYear,
     sportEvents: contest.sportEventIds.flatMap((sportEventId) => {

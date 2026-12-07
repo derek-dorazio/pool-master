@@ -210,6 +210,7 @@ test('act 2: a new commissioner creates a Squares contest on the game, opens it,
     await page.getByTestId('auth-mode-register').click();
     state.commissionerPassword = generatePassword();
     await registerFreshUser(page, run.commissioner, state.commissionerPassword);
+    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await page.getByTestId('create-league-code').fill(run.leagueCode);
     await page.getByTestId('create-league-name').fill(run.leagueName);

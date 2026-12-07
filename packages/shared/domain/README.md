@@ -61,6 +61,7 @@ are covered by the `sports/` row, not one row each.
 | Budget prices on the curve | `budget-pricing.ts` | `priceFieldOnBudgetCurve` |
 | A tiered contest's roster size | `tiered-roster.ts` | `getTieredRosterSize` |
 | Which contest types pick players | `player-picks.ts` | `PLAYER_PICK_CONTEST_TYPES` |
+| Whether a contest's members choose their picks (a random draw deals them) | `member-picks.ts` | `membersPick` |
 | Which contest types pick by tier (`picksPerTier`) | `contest-rules.ts` | `picksByTier`, `isPicksByTierRules` |
 | A player's rating | `player-rating.ts` | `playerRating` |
 | The Seasons a rating window reaches (current and previous) | `player-rating.ts` | `ratingWindowSeasonIds` |
@@ -80,6 +81,7 @@ are covered by the `sports/` row, not one row each.
 | The league championship tally | `championship.ts` | `tallyChampionship` |
 | Medals (1sts, 2nds, 3rds, top tens) over any finishes | `championship.ts` | `medalsOf`; the tally, the squad page and the year review all read it (#2022) |
 | A league's championship years | `championship-calendar.ts` | `championshipCalendar`; never the clock |
+| When a championship year settles | `championship-year-settle.ts` | `championshipYearSettlesAt`; latest real slot end + its provider league's `statCorrectionHours`, never stored |
 | League plan limits | `league-plans.ts` | `findFallingPlanLimit` |
 | Providers, their adapters and synced events | `providers.ts` | `isProviderSyncedEvent`, `eventSyncKindsOf` |
 | Provider settings ranges | `provider-settings.ts` | |

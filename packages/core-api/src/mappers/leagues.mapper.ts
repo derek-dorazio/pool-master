@@ -8,10 +8,11 @@
  * With the viewer context gone, the only remaining inputs are the league row and its two
  * counts, so the options bag went with them.
  */
-import type { LeagueDto } from '@poolmaster/shared/dto';
+import type { LeagueDto, LeagueSetupGuideDto } from '@poolmaster/shared/dto';
 import type { League } from '@poolmaster/shared/domain';
 import type { PlanEntitlements } from '../modules/plans/plan-entitlements-service';
 import type { LeagueActivityCounts } from '../modules/leagues/service';
+import type { LeagueSetupGuide } from '../modules/leagues/setup-guide-service';
 import { toPlanEntitlementsDto } from './plans.mapper';
 
 /** `entitlements` is what the league's plan allows now, from the plan entitlements service (#945). */
@@ -42,5 +43,13 @@ export function toLeagueDto(
     giftEndsAt: giftEndsAt?.toISOString() ?? null,
     mutedSportLeagueIds: league.mutedSportLeagueIds,
     eventEmailDelivery: league.eventEmailDelivery,
+  };
+}
+
+/** A league's setup guide (#2705), as `LeagueSetupGuideService` worked it out. */
+export function toLeagueSetupGuideDto(guide: LeagueSetupGuide): LeagueSetupGuideDto {
+  return {
+    isShown: guide.isShown,
+    steps: guide.steps.map((step) => ({ step: step.step, isDone: step.isDone, doneBy: step.doneBy, count: step.count })),
   };
 }

@@ -144,11 +144,14 @@ export type SharedEnums = {
   EmailSkipReason: Enums.EmailSkipReason;
   EmailSuppressionReason: Enums.EmailSuppressionReason;
   EventEmailDelivery: Enums.EventEmailDelivery;
+  LeagueSetupStep: Enums.LeagueSetupStep;
+  LeagueSetupStepDoneBy: Enums.LeagueSetupStepDoneBy;
   PointsProfileKind: Enums.PointsProfileKind;
   ChampionshipCounting: Enums.ChampionshipCounting;
   CupContestCount: Enums.CupContestCount;
   ContestResultCount: Enums.ContestResultCount;
   CupStatus: Enums.CupStatus;
+  ChampionshipYearStatus: Enums.ChampionshipYearStatus;
   CupCoverage: Enums.CupCoverage;
   CupName: Enums.CupName;
   CupTrophy: Enums.CupTrophy;

@@ -179,6 +179,7 @@ export function buildContestSportEvent(
 export function buildContest(overrides: Partial<ContestDto> = {}): ContestDto {
   const sportEvents = overrides.sportEvents ?? [buildContestSportEvent()];
   return withCoverage({
+    membersPick: true,
     startsAt: 'startsAt' in overrides ? overrides.startsAt : sportEvents.at(0)?.startDate ?? null,
     id: 'contest-1',
     name: 'Masters One-and-Done',

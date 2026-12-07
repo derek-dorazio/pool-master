@@ -31,6 +31,7 @@ import {
   getApp,
   getAppPrisma,
   getPrisma,
+  integrationSettlementWiring,
   integrationSlotStatuses,
   setupIntegrationTests,
   teardownIntegrationTests,
@@ -201,7 +202,7 @@ async function openedCard(playoff: Playoff, startingSlotId = playoff.semifinalSe
   const { commissioner, leagueId } = await commissionerLeague();
   const rootAdmin = await createTestUser({ isRootAdmin: true });
   const app = getApp();
-  await createPlayerTierSetService(getAppPrisma()).buildDue(playoff.league.id, null);
+  await createPlayerTierSetService(getAppPrisma(), integrationSettlementWiring()).buildDue(playoff.league.id, null);
 
   const created = await createContest(commissioner, leagueId, {
     name: 'Clutch Card', sportEventIds: [playoff.event.id], contestType: ContestType.CLUTCH_CARD, templateId: playoff.templateId, startingSlotId,

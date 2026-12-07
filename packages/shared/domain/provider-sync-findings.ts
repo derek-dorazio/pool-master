@@ -163,6 +163,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE]: [ProviderSyncFindingAction.COMPLETE_SLOT],
   [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: [ProviderSyncFindingAction.RESETTLE],
   [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: [ProviderSyncFindingAction.RESETTLE],
+  [ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING]: [],
   [ProviderSyncFindingKind.BRACKET_SEATS_EMPTY]: [],
   [ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE]: [],
   [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: [ProviderSyncFindingAction.RERUN_RATINGS],
@@ -186,6 +187,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.REMAP_GAME_UNMATCHED]: [],
   [ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED]: [ProviderSyncFindingAction.MAP_PARTICIPANT],
   [ProviderSyncFindingKind.EVENT_START_FLAPPING]: [],
+  [ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST]: [],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
@@ -230,6 +232,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE]: [],
   [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: ['seasonSlotId'],
   [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: ['seasonSlotId'],
+  [ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING]: ['seasonSlotId'],
   [ProviderSyncFindingKind.BRACKET_SEATS_EMPTY]: [],
   [ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE]: [],
   [ProviderSyncFindingKind.PLAYER_RATING_HISTORY_MISSING]: ['participantId'],
@@ -255,6 +258,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.REMAP_GAME_UNMATCHED]: [],
   [ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED]: [],
   [ProviderSyncFindingKind.EVENT_START_FLAPPING]: [],
+  [ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST]: [],
 };
 
 /**

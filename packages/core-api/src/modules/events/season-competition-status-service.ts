@@ -96,26 +96,17 @@ export class SeasonCompetitionStatusService {
     return { changedCount: 1 };
   }
 
-  /** Moves one Season phase to the status its played competitions give it, raising SEASON_PHASE_STATUS_CHANGED. */
+  /** Moves one Season phase to the status its played competitions give it; nothing follows from the move. */
   async refreshPhase(seasonPhaseId: string): Promise<StatusRefreshResult> {
     const state = await this.deps.statuses.findPhase(seasonPhaseId);
     if (state === null) return { changedCount: 0 };
     const status = seasonPhaseStatusOf(state.playedCompetitionStatuses);
     if (status === state.status) return { changedCount: 0 };
-    const followUps = await this.deps.domainEvents.collect({
-      type: DomainEventType.SEASON_PHASE_STATUS_CHANGED,
-      sportLeagueId: state.sportLeagueId,
-      seasonPhaseId,
-      sportLeagueSeasonId: state.sportLeagueSeasonId,
-      from: state.status,
-      to: status,
-    });
-    const moved = await this.deps.statuses.movePhase(seasonPhaseId, { from: state.status, to: status }, followUps.jobs);
+    const moved = await this.deps.statuses.movePhase(seasonPhaseId, { from: state.status, to: status });
     if (!moved) {
       this.deps.logger?.info({ seasonPhaseId, from: state.status, to: status }, 'Skipped a Season phase status change because it had already moved on');
       return { changedCount: 0 };
     }
-    followUps.queued();
     this.deps.logger?.info({ action: 'events.seasonPhase.statusMoved', data: { seasonPhaseId, from: state.status, to: status } }, 'Moved a Season phase status');
     return { changedCount: 1 };
   }

@@ -2,6 +2,8 @@
  * The constructions of the contest services (#247), so each route module and the lifecycle
  * wiring build them one way, from ports.
  */
+import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
+import { PrismaGamePlayerStatRepository } from '../../adapters/prisma-game-player-stat-repository';
 import type { PrismaClient } from '@prisma/client';
 import { PrismaGamePlayerScoreRepository } from '../../adapters/prisma-game-player-score-repository';
 import type { FastifyBaseLogger } from 'fastify';
@@ -108,6 +110,10 @@ export function createContestSettlementService(
   options: {
     /** What follows settlement's writes (#1949, #1973): the app's one handler map, built in index.ts. */
     domainEvents: Pick<DomainEvents, 'collect' | 'collectEach'>;
+    /** The box score reads a contest picking players asks for while it waits on them (#2670). */
+    jobs: FinalBoxScoreWaitDeps['jobs'];
+    /** Where a final box score overdue is raised (#2670). */
+    findings: FinalBoxScoreWaitDeps['findings'];
   },
 ): ContestSettlementService {
   return new ContestSettlementService({
@@ -119,6 +125,7 @@ export function createContestSettlementService(
     squares: new PrismaSquaresRepository(prisma),
     championship: createChampionshipService(prisma, logger),
     domainEvents: options.domainEvents,
+    finalBoxScores: new FinalBoxScoreWait({ stats: new PrismaGamePlayerStatRepository(prisma), jobs: options.jobs, findings: options.findings }),
     logger,
   });
 }

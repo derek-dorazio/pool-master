@@ -21,6 +21,8 @@ const GAME: StatGame = {
   providerGameId: '7001',
   seasonSlotId: 'slot-week-1',
   coveredBySettledPlayerPickContest: false,
+  completedAt: null,
+  finalBoxScoreRead: false,
   sides: [{ sportEventRoundMatchSideId: 'side-1', participantId: 'team-chiefs' }, { sportEventRoundMatchSideId: 'side-2', participantId: 'team-bills' }],
 };
 
@@ -33,6 +35,8 @@ function harness(options: { hasPlayerStats?: boolean; source?: (sportLeagueId: s
   const resolved: ProviderSyncFindingKind[] = [];
   let rows: GamePlayerStatRow[] = [];
   const stats: GamePlayerStatRepository = {
+    findFinalBoxScoreAwaitedGames: () => Promise.resolve([]),
+    findLatestFinalBoxScoreAt: () => Promise.resolve(null),
     findStatGames: () => Promise.resolve([GAME, { ...GAME, sportEventRoundMatchGameId: 'game-unmapped', providerGameId: null }]),
     findStatPlayers: () => Promise.resolve(new Map([['33', { participantId: 'mahomes' }]])),
     findStatTeams: () => Promise.resolve(new Map([['12', 'team-chiefs']])),

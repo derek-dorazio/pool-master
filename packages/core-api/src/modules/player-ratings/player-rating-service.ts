@@ -102,14 +102,16 @@ export class PlayerRatingService {
       });
       if (ratingChanged(row, rating, asOfSeasonSlotId)) writes.push({ rosterRowId: row.rosterRowId, rating });
     }
+    const ratedAt = this.now();
     const followUps = await this.deps.domainEvents.collect({
       type: DomainEventType.PLAYER_RATINGS_WRITTEN,
       sportLeagueId,
       unscoredGames: [...unscoredByEvent].map(([sportEventId, gameIds]) => ({ sportEventId, sportEventRoundMatchGameIds: [...gameIds] })),
       missingHistoryProviderCode: missingTeams.size === 0 ? null : league.providerCode,
       asOfSeasonSlotId,
+      ratedAt,
     });
-    await this.deps.ratings.writeRatings({ writes, ratingAsOfSeasonSlotId: asOfSeasonSlotId, ratedAt: this.now(), jobs: followUps.jobs });
+    await this.deps.ratings.writeRatings({ writes, ratingAsOfSeasonSlotId: asOfSeasonSlotId, ratedAt, jobs: followUps.jobs });
     followUps.queued();
 
     await this.deps.findings.raise([...missingTeams].map((participantId): ProviderSyncFindingRaise => ({
