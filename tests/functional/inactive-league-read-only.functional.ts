@@ -7,7 +7,7 @@ import {
   enterContest,
   getContest,
   inactivateLeague,
-  leaveContest,
+  withdrawContestEntry,
   listLeagueSquads,
   openContest,
   selectContestPick,
@@ -48,7 +48,7 @@ describe('SDK Functional: an inactive league is read-only', () => {
 
     const refusals = [
       await enterContest({ client, path: { contestId } }),
-      await leaveContest({ client, path: { contestId } }),
+      await withdrawContestEntry({ client, path: { contestId, entryId } }),
       // The read-only gate answers before the pick or the box is looked at.
       await selectContestPick({ client, path: { contestId, entryId, sportEventParticipantId: randomUUID() } }),
       await claimSquaresBox({ client, path: { contestId: squares.contestId, rowIndex: 0, columnIndex: 0 }, body: { contestEntryId: squaresEntryId } }),

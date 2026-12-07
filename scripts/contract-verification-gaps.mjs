@@ -23,7 +23,7 @@ export const CONTRACT_VERIFICATION_GAPS = [
   { schema: 'TeamOwnerInvitationResponseSchema', endpoints: 'the squad owner invitation create, accept, replace and revoke routes' },
 
   // --- Contests ---
-  { schema: 'ContestEntryDeletionResponseSchema', endpoints: 'DELETE /api/v1/contests/:contestId/entries/me' },
+  { schema: 'ContestEntryDeletionResponseSchema', endpoints: 'DELETE /api/v1/contests/:contestId/entries/:entryId' },
 
   // --- Users ---
   { schema: 'RevokeUserSessionsResponseSchema', endpoints: 'POST /api/v1/users/:userId/revoke-sessions' },

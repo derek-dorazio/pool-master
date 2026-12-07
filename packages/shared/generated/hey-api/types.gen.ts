@@ -21612,6 +21612,10 @@ export type ContestDto = {
      */
     canEnter?: boolean;
     /**
+     * Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only.
+     */
+    canWithdraw?: boolean;
+    /**
      * Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.
      */
     isPickingOver?: boolean;
@@ -22774,6 +22778,10 @@ export type ContestResponse = {
          */
         canEnter?: boolean;
         /**
+         * Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only.
+         */
+        canWithdraw?: boolean;
+        /**
          * Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.
          */
         isPickingOver?: boolean;
@@ -22990,6 +22998,10 @@ export type ContestListResponse = {
          * Whether the viewer can start an entry in the contest now (#2633), by the rule the entry create applies: its entries are open, the viewer has an active team in the league, the team holds fewer entries than the contest's most entries per team, and the contest holds fewer than `entriesPerContest`. A client offers to start or add an entry only when this is true. Present on the list and single-contest reads; omitted on the contest writes.
          */
         canEnter?: boolean;
+        /**
+         * Whether the viewer can withdraw their team's entries now (#2673), by the rule `DELETE .../entries/:entryId` applies: the team holds an entry and the contest's entries are open, which is until its entry cutoff, for every contest type (picks, boxes and predictions go with the entry). A client offers "Withdraw" on each of the team's own entries only when this is true. Single-contest read only.
+         */
+        canWithdraw?: boolean;
         /**
          * Whether the contest takes no more picks on any covered slot (#2016): it is final, its draw has dealt them, or every slot's picks have closed. False in Set up. Single-contest read only.
          */
@@ -45204,6 +45216,46 @@ export type ListContestEntriesResponses = {
 
 export type ListContestEntriesResponse = ListContestEntriesResponses[keyof ListContestEntriesResponses];
 
+export type WithdrawContestEntryData = {
+    body?: never;
+    path: {
+        contestId: string;
+        entryId: string;
+    };
+    query?: never;
+    url: '/api/v1/contests/{contestId}/entries/{entryId}';
+};
+
+export type WithdrawContestEntryErrors = {
+    /**
+     * Standard API error envelope.
+     */
+    400: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    401: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    403: ErrorEnvelope;
+    /**
+     * Standard API error envelope.
+     */
+    404: ErrorEnvelope;
+};
+
+export type WithdrawContestEntryError = WithdrawContestEntryErrors[keyof WithdrawContestEntryErrors];
+
+export type WithdrawContestEntryResponses = {
+    /**
+     * Contest-entry deletion response.
+     */
+    200: ContestEntryDeletionResponse;
+};
+
+export type WithdrawContestEntryResponse = WithdrawContestEntryResponses[keyof WithdrawContestEntryResponses];
+
 export type GetContestEntryData = {
     body?: never;
     path: {
@@ -45444,45 +45496,6 @@ export type GetSurvivorLeaderboardResponses = {
 };
 
 export type GetSurvivorLeaderboardResponse = GetSurvivorLeaderboardResponses[keyof GetSurvivorLeaderboardResponses];
-
-export type LeaveContestData = {
-    body?: never;
-    path: {
-        contestId: string;
-    };
-    query?: never;
-    url: '/api/v1/contests/{contestId}/entries/me';
-};
-
-export type LeaveContestErrors = {
-    /**
-     * Standard API error envelope.
-     */
-    400: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    401: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    403: ErrorEnvelope;
-    /**
-     * Standard API error envelope.
-     */
-    404: ErrorEnvelope;
-};
-
-export type LeaveContestError = LeaveContestErrors[keyof LeaveContestErrors];
-
-export type LeaveContestResponses = {
-    /**
-     * Contest-entry deletion response.
-     */
-    200: ContestEntryDeletionResponse;
-};
-
-export type LeaveContestResponse = LeaveContestResponses[keyof LeaveContestResponses];
 
 export type EnterContestData = {
     body?: never;

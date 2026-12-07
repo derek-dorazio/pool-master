@@ -374,6 +374,23 @@ describe('PrismaContestEntryRoundMatchPredictionRepository', () => {
     await expect(repos().predictions.hasAnyOnMatch(game(1).id)).resolves.toBe(false);
   });
 
+  it('deletes a withdrawn entry\'s predictions with it', async () => {
+    const { event, game } = await createWeek('Week 1', AT);
+    const { entry } = await createPickEmEntry([event.id]);
+    await writePicks(repos().predictions, {
+      contestEntryId: entry.id, sportEventId: event.id, clearedMatchIds: [], slotStatus: null, at: AT,
+      saves: [1, 2].map((matchNumber) => ({
+        sportEventRoundMatchId: game(matchNumber).id,
+        sportEventParticipantId: expectDefined(sideParticipantId(game(matchNumber), 1)), fedSeasonSeatId: null, sideNumber: 1,
+        confidence: null,
+      })),
+    });
+
+    expect(await repos().entries.delete(entry.id)).toEqual({ status: 'deleted' });
+
+    expect(await getPrisma().contestEntryRoundMatchPrediction.count({ where: { contestEntryId: entry.id } })).toBe(0);
+  });
+
   it('clears only the games named, leaving the entry\'s other picks', async () => {
     const { event, game } = await createWeek('Week 1', AT);
     const { entry } = await createPickEmEntry([event.id]);

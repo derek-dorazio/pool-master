@@ -209,6 +209,9 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
       const { contestId } = await tx.contestEntry.findUniqueOrThrow({ where: { id }, select: { contestId: true } });
       await lockContestRow(tx, contestId);
       if (await isContestDrawn(tx, contestId)) return { status: 'contestDrawn' };
+      // A roster pick holds its entry without a cascade, so a withdrawn entry's picks go first, in
+      // the same change (#2673); its slots, predictions and boxes cascade with it.
+      await tx.contestEntryPick.deleteMany({ where: { entryId: id } });
       await tx.contestEntry.delete({ where: { id } });
       return { status: 'deleted' };
     });
