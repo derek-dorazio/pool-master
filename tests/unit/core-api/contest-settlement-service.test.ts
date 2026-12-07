@@ -104,6 +104,7 @@ function world({
   coveredSlots = COVERED_SLOTS,
   compositeTotals = [],
   finalBoxScores = NO_FINAL_BOX_SCORE_WAIT,
+  leagueIsActive = true,
   now,
 }: {
   rules?: Record<string, unknown>;
@@ -116,6 +117,8 @@ function world({
   compositeTotals?: ReadonlyArray<CompositeTotal>;
   /** What a contest picking players waits on before it settles (#2670). */
   finalBoxScores?: Pick<FinalBoxScoreWait, 'waitingOn'>;
+  /** An inactive league is read-only to its members, never to settlement (#2692). */
+  leagueIsActive?: boolean;
   /** When the settle runs; the service's own clock when left out. */
   now?: () => Date;
 } = {}) {
@@ -127,7 +130,7 @@ function world({
   // `majors`, and for `contestCount` above 1 more contests on the same majors, played alike.
   const contests = new Map<string, Contest>(Array.from({ length: contestCount }, (_, index) => {
     const id = index === 0 ? 'majors' : `majors-${index + 1}`;
-    return [id, buildContest({ id, sportEventIds: [MASTERS], coveredSlots: [...coveredSlots], status: ContestStatus.ACTIVE, ...(contestType && { contestType }) })];
+    return [id, buildContest({ id, sportEventIds: [MASTERS], coveredSlots: [...coveredSlots], status: ContestStatus.ACTIVE, leagueIsActive, ...(contestType && { contestType }) })];
   }));
   const contestOf = (id: string) => {
     const found = contests.get(id);
@@ -318,6 +321,17 @@ describe('ContestSettlementService.settleContest — a field contest on one even
       .toEqual([['entry-a', -6, 1, 1], ['entry-b', -1, 2, 1]]);
     expect(w.contest().status).toBe(ContestStatus.COMPLETED);
     expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 2, completed: true, recheckAt: null });
+  });
+
+  it('settles a live contest in an inactive league all the same: standings frozen and COMPLETED, since read-only stops members, not results', async () => {
+    const w = world({ leagueIsActive: false });
+    w.finish(SLOT);
+
+    const summary = await settle(w);
+
+    expect(frozenRows(w.slotStandings)).toEqual([['entry-a', -6, 1], ['entry-b', -1, 2]]);
+    expect(w.contest().status).toBe(ContestStatus.COMPLETED);
+    expect(summary.completed).toBe(true);
   });
 
   it('settles a Clutch Card on its players\' summed Game scores, higher first, not on the golf field\'s to-par', async () => {

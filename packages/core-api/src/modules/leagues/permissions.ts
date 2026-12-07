@@ -25,6 +25,7 @@
  */
 
 import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
+import { isLeagueReadOnly, LEAGUE_READ_ONLY } from './league-read-only';
 import type {
   ContestRepository,
   LeagueMembershipRepository,
@@ -104,6 +105,27 @@ function paramOf(request: FastifyRequest, name: string): string | undefined {
  * it cannot — a missing path parameter, or a resource that does not exist.
  */
 export type LeagueResolver = (request: FastifyRequest, reply: FastifyReply) => Promise<string | null>;
+
+/**
+ * Write gate (#2692): refuses a write in an inactive league with LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE
+ * (`isLeagueReadOnly`), whoever asks. Put it after the route's access gate, so a caller who may
+ * not act at all is told that first. A league the resolver cannot find, or a caller with no session, is left to the handler.
+ */
+export function requireWritableLeague(leagues: Pick<LeagueRepository, 'findById'>, leagueOf: LeagueResolver): preHandlerAsyncHookHandler {
+  return async function checkWritableLeague(request, reply): Promise<void> {
+    // A caller with no session is the handler's or access gate's to refuse, with 401, first.
+    if (!request.authUser) return;
+    const leagueId = await leagueOf(request, reply);
+    if (leagueId === null) return;
+    const league = await leagues.findById(leagueId);
+    if (league === null || !isLeagueReadOnly(league)) return;
+    loggerOf(request).warn({
+      action: 'leaguePermission.requireWritableLeague.readOnly',
+      data: { leagueId, userId: request.authUser.userId, route: request.routeOptions.url ?? null },
+    }, 'Refused a write in an inactive league');
+    await sendError(reply, LEAGUE_READ_ONLY.statusCode, LEAGUE_READ_ONLY.code, LEAGUE_READ_ONLY.message);
+  };
+}
 
 /** The league named by the route's `:id`, for routes nested under `/leagues/:id`. */
 export const leagueFromPath: LeagueResolver = async (request, reply) => {

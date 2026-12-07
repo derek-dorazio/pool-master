@@ -12,7 +12,7 @@ import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { contestEventsForTemplate } from '@/features/contests/contest-template-events';
 import { sportEventsQueryOptions } from '@/features/contests/sport-events-query';
 import { useActiveContestTemplatesQuery } from '@/features/contests/use-active-contest-templates-query';
-import { Heading, Notice, PageHeader, QueryState, refetchFailed, SectionCard } from '@/features/shared/ui';
+import { Heading, PageHeader, QueryState, refetchFailed, SectionCard } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { buildLeagueContestCatalog, contestTypeCount } from './contest-catalog';
 import { ContestTypeTileCard } from './contest-type-tile';
@@ -34,7 +34,7 @@ function scrollToTypes() {
 /**
  * Contest types (#803): every contest the league could run, grouped by sport and sport league,
  * read from the contest templates: each sport league lists its own and its sport's every-event
- * types (#1716), since a contest is always created in one. A commissioner of an active league
+ * types (#1716), since a contest is always created in one. A commissioner
  * gets a "Create this contest" link on each, opening Create contest on that template in that
  * sport league; every other member sees the same menu without them. The sport switch, a column of every sport and league on a computer and
  * chips on a phone as on How to Play (#1701), narrows it to one sport or league,
@@ -44,8 +44,8 @@ export function LeagueContestTypesPage() {
   const logger = useMemo(() => getLogger().child({ feature: 'league-contest-types-page' }), []);
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const { query: leagueQuery, league } = useLeagueContext(leagueCode);
-  // Commissioner tools admits only commissioners and root admins; an inactive league creates nothing.
-  const canCreate = league?.isActive === true;
+  // Commissioner tools admits only commissioners and root admins, so every type links to Create;
+  // whether the league takes a new contest is the API's (an inactive league refuses it, #2692).
 
   const templatesQuery = useActiveContestTemplatesQuery();
   const sportLeaguesQuery = useSportLeaguesQuery();
@@ -67,7 +67,7 @@ export function LeagueContestTypesPage() {
   // A commissioner's create links need each sport's events: a contest type with none coming up
   // says so instead of linking.
   const sports = useMemo(() => catalog.map(({ sport }) => sport), [catalog]);
-  const eventQueries = useQueries({ queries: sports.map((sport) => sportEventsQueryOptions(sport, canCreate)) });
+  const eventQueries = useQueries({ queries: sports.map((sport) => sportEventsQueryOptions(sport, true)) });
   const eventsBySport = new Map<Sport, SportEventDto[] | undefined>(sports.map((sport, index) => [sport, eventQueries[index]?.data]));
 
   const isError = templatesQuery.isError || sportLeaguesQuery.isError;
@@ -84,23 +84,16 @@ export function LeagueContestTypesPage() {
 
   // Create opens on the section's sport league (#1716). While a sport's events load, its links
   // stand; once they arrive, a type with no event in that league coming up says so.
-  const createPathFor = (sport: Sport, sportLeagueId: string) => (canCreate
-    ? (template: ContestConfigTemplateDto) => {
-      const events = eventsBySport.get(sport);
-      return events === undefined || contestEventsForTemplate(events.filter((event) => event.sportLeagueId === sportLeagueId), template).length
-        ? buildLeagueAdminContestCreateFromTemplatePath(league.leagueCode, template.id, sportLeagueId)
-        : null;
-    }
-    : undefined);
+  const createPathFor = (sport: Sport, sportLeagueId: string) => (template: ContestConfigTemplateDto) => {
+    const events = eventsBySport.get(sport);
+    return events === undefined || contestEventsForTemplate(events.filter((event) => event.sportLeagueId === sportLeagueId), template).length
+      ? buildLeagueAdminContestCreateFromTemplatePath(league.leagueCode, template.id, sportLeagueId)
+      : null;
+  };
 
   return (
     <section className="space-y-8" data-testid="league-contest-types-page">
       <PageHeader testId="contest-types-header" title={displayString('page.contestTypes.contestTypesContestTypes')} />
-      {canCreate ? null : (
-        <Notice data-testid="contest-types-inactive" tone="warning">
-          {displayString('page.contestTypes.contestTypesInactive', { name: league.name })}
-        </Notice>
-      )}
 
       <QueryState
         error={displayString('page.contestTypes.howToWeCouldnT')}

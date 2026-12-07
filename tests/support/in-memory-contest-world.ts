@@ -284,6 +284,7 @@ export class InMemoryContestWorld {
     const contest: Contest = {
       id: this.nextId('contest'),
       leagueId,
+      leagueIsActive: this.leagues.get(leagueId)?.isActive ?? true,
       name: 'Masters Pool',
       sportLeagueSeasonId: 'season-2026',
       championshipYear: 2026,

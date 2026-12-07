@@ -1295,7 +1295,7 @@ describe('League plan', () => {
     fireEvent.click(await screen.findByTestId('league-plan-card-FREE-move'));
     fireEvent.click(screen.getByTestId('league-plan-confirm-save'));
 
-    expect(await screen.findByTestId('league-plan-confirm-error')).toHaveTextContent('Inactive leagues are read-only outside lifecycle actions.');
+    expect(await screen.findByTestId('league-plan-confirm-error')).toHaveTextContent('This league is inactive, so it takes no changes until a commissioner activates it again.');
     expect(screen.getByTestId('league-plan-confirm')).toBeInTheDocument();
   });
 
