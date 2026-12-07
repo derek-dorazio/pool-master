@@ -18,6 +18,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { linkTestSlot, testSlotIdIn } from '../../support/test-slots';
 import { anySeasonId } from '../../support/contest-rows';
 import { StatementVerb, recordStatements, statementsOn } from '../statement-log';
+import { testDomainEvents } from '../../support/domain-events';
 import { CLOSED_ON_DEFAULTS, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 
 beforeAll(async () => {
@@ -94,7 +95,17 @@ async function footballYear(championshipYear = 2025) {
   return { league, sportLeague, sportLeagueSeasonId, divisional, superBowl, contest, finish, bubble, key: { leagueId: league.id, championshipYear } };
 }
 
-const closer = (now: Date) => new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(getAppPrisma()), standings: createChampionshipService(getAppPrisma()), now: () => now });
+const closer = (now: Date) => new ChampionshipYearCloseService({
+  years: new PrismaLeagueChampionshipYearRepository(getAppPrisma()),
+  standings: createChampionshipService(getAppPrisma()),
+  domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }),
+  now: () => now,
+});
+
+/** The year in review jobs queued for the league's years (#2666). */
+async function yearReviewJobs(leagueId: string): Promise<Array<{ payload: unknown }>> {
+  return getPrisma().backgroundJob.findMany({ where: { type: 'YEAR_IN_REVIEW_EMAILS', dedupeKey: { startsWith: `YEAR_IN_REVIEW_EMAILS:${leagueId}:` } }, select: { payload: true } });
+}
 
 describe('a contest\'s championship year (#2021)', () => {
   it('refuses a contest whose championship year disagrees with its Season\'s, so the two can never drift apart', async () => {
@@ -123,6 +134,8 @@ describe('the year-end job against Postgres (#2021, #2666)', () => {
       where: { leagueChampionshipYear: { leagueId: year.league.id } },
       select: { squadId: true, position: true, displayPosition: true, points: true },
     })).toEqual([{ squadId: squad.id, position: 1, displayPosition: '1', points: 0 }]);
+    // The close queued the year in review in its own write (#2666); the run that held it open queued none.
+    expect(await yearReviewJobs(year.league.id)).toEqual([{ payload: { leagueId: year.league.id, championshipYear: 2025 } }]);
   });
 
   it('reads a year with no contests as holding nothing, so it never closes', async () => {
@@ -143,7 +156,7 @@ describe('the year-end job against Postgres (#2021, #2666)', () => {
     await expect(repo.readYearState(year.key, AFTER_SUPER_BOWL)).resolves.toEqual({ contestCount: 1, unfinishedContestCount: 0, uncrownedCupCount: 0 });
     await expect(closer(AFTER_SUPER_BOWL).closeYear(year.key)).resolves.toBe(true);
     const squad = await getPrisma().squad.create({ data: { leagueId: year.league.id, name: 'Late', createdBy: await commissionerOf(year.league.id) } });
-    await expect(repo.close(year.key, new Date('2026-03-01T12:00:00.000Z'), [{ squadId: squad.id, position: 1, displayPosition: '1', points: 10 }])).resolves.toBe(false);
+    await expect(repo.close(year.key, new Date('2026-03-01T12:00:00.000Z'), [{ squadId: squad.id, position: 1, displayPosition: '1', points: 10 }], [])).resolves.toBe(false);
     expect(await repo.findClosedYears(year.league.id)).toEqual([{ championshipYear: 2025, closedAt: AFTER_SUPER_BOWL, ...CLOSED_ON_DEFAULTS, standings: [] }]);
     expect(await getPrisma().leagueChampionshipYearStanding.count({ where: { squadId: squad.id } })).toBe(0);
   });
@@ -181,6 +194,8 @@ describe('the year-end job against Postgres (#2021, #2666)', () => {
     // The close and its frozen profile are kept.
     expect(await getPrisma().leagueChampionshipYear.findUniqueOrThrow({ where: { leagueId_championshipYear: year.key }, select: { closedAt: true, platformPointsProfileId: true } }))
       .toEqual({ closedAt: AFTER_SUPER_BOWL, platformPointsProfileId: TOP_TEN_PROFILE.id });
+    // Storing a closed year's places is no close: no year in review goes out again (#2666).
+    expect(await yearReviewJobs(year.league.id)).toEqual([]);
     expect(await years.findClosedYearsWithoutStandings()).not.toContainEqual(year.key);
     await expect(closer(new Date('2026-03-01T00:00:00.000Z')).closeJobYear(year.key)).resolves.toEqual({ changedCount: 0 });
   });

@@ -47,6 +47,7 @@ import { contestManagementModule } from '../../packages/core-api/src/modules/con
 import { cupsModule } from '../../packages/core-api/src/modules/cups/routes';
 import { championshipModule } from '../../packages/core-api/src/modules/championship/routes';
 import { historyModule } from '../../packages/core-api/src/modules/history/routes';
+import { createYearReviewService } from '../../packages/core-api/src/modules/history/wiring';
 import { eventPagesModule } from '../../packages/core-api/src/modules/event-pages/routes';
 import { contestConfigTemplatesModule } from '../../packages/core-api/src/modules/contest-config-templates/routes';
 import { participantsModule } from '../../packages/core-api/src/modules/participants/routes';
@@ -526,7 +527,9 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     jobs: backgroundJobs.queue,
   });
   // The year-end job (#2021, #2666), as index.ts wires it.
-  const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), standings: createChampionshipService(prisma, testApp.log), logger: testApp.log });
+  const championshipYears = new ChampionshipYearCloseService({ years: new PrismaLeagueChampionshipYearRepository(prisma), standings: createChampionshipService(prisma, testApp.log), domainEvents, logger: testApp.log });
+  // The closed year's review (#2666), as index.ts wires it.
+  const yearReviews = createYearReviewService(prisma, { email, planEntitlements, logger: testApp.log });
   // Cups crowning on their own (#2036), and a correction to a crowned cup's contest raising a finding, as index.ts wires them.
   const cupCrowning = new CupCrowningService({
     cups: new PrismaCupRepository(prisma),
@@ -560,6 +563,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     REBUILD_LEADERBOARDS: async (payload) => ({ changedCount: await leaderboardRebuilder.rebuildLeaderboardSnapshots(leaderboardChangesOf(payload)) }),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(integrationSyncFindings(prisma)),
     CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: (payload) => championshipYears.closeJobYear(payload),
+    YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
     CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
     FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
     REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
@@ -603,7 +607,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   const closedYears = new PrismaLeagueChampionshipYearRepository(prisma);
   testApp.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears });
   testApp.register(championshipModule, { prefix: '/api/v1/leagues/:id/championship', planEntitlements, closedYears });
-  testApp.register(historyModule, { prefix: '/api/v1/leagues/:id/history', email, planEntitlements, closedYears });
+  testApp.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears });
   testApp.register(participantsModule, { prefix: '/api/v1/participants', domainEvents });
   testApp.register(usersModule, { prefix: '/api/v1/users', email, emailPreferences: outbox.preferences });
   testApp.register(eventsModule, {

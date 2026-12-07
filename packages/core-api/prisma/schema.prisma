@@ -252,6 +252,7 @@ enum PrismaBackgroundJobType {
   REFRESH_SEASON_COMPETITION_STATUS
   REFRESH_SEASON_PHASE_STATUS
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR
+  YEAR_IN_REVIEW_EMAILS
   REOPEN_EVENT_CONTESTS
   SCORE_GAME_PLAYERS
   SYNC_EVENT_BOX_SCORES
@@ -900,7 +901,6 @@ model User {
   squadOwnerInvitationsAccepted SquadOwnerInvitation[] @relation("SquadOwnerAcceptedBy")
 
   contestDraws             ContestDraw[]
-  yearReviewsSent          LeagueYearReview[]
   squaresClaimed           ContestEntrySquare[]
   squaresDrawn             ContestSquaresDraw[]
   refreshTokens            RefreshToken[]
@@ -1090,7 +1090,6 @@ model League {
   memberships                 LeagueMembership[]
   cups                        Cup[]
   squadFinishes               ContestSquadFinish[]
-  yearReviews                 LeagueYearReview[]
   closedYears                 LeagueChampionshipYear[]
   squads                      Squad[]
   squadMemberships            SquadMembership[]
@@ -3383,30 +3382,6 @@ model ContestSquadFinish {
   @@index([leagueId, championshipYear])
   @@index([squadId, leagueId])
   @@map("contest_squad_finishes")
-}
-
-/// A league's year in review (#872): its commissioner sent every squad its year's email. One per
-/// league and year; the unique key is what stops two presses sending twice, and its existence
-/// clears the "ready to send" banner.
-/// Definitive for: that a league's year in review was sent.
-model LeagueYearReview {
-  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  /// Source: FK (League). Write: ONCE.
-  leagueId         String   @map("league_id") @db.Uuid
-  /// The championship year reviewed (#2021): one the league has closed.
-  /// Source: MEMBER (commissioner sends the review). Write: ONCE.
-  championshipYear Int      @map("championship_year")
-  /// Source: FK (User). Write: ONCE.
-  sentByUserId     String?  @map("sent_by_user_id") @db.Uuid
-  /// Source: SYSTEM. Write: ONCE.
-  sentAt           DateTime @default(now()) @map("sent_at") @db.Timestamptz
-
-  league League @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  sentBy User?  @relation(fields: [sentByUserId], references: [id], onDelete: SetNull)
-
-  @@unique([leagueId, championshipYear])
-  @@index([sentByUserId])
-  @@map("league_year_reviews")
 }
 
 /// One championship year (#2666): the year a Season, and so every contest of it, counts for, and

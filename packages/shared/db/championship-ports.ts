@@ -1,4 +1,4 @@
-import type { ChampionshipCalendarInput, ChampionshipYearSeasonSlots, ChampionshipProfile, ContestSquadFinish, LeagueYearReview, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
+import type { BackgroundJobRequest, ChampionshipCalendarInput, ChampionshipYearSeasonSlots, ChampionshipProfile, ContestSquadFinish, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
 import type { LeagueRepository } from './ports';
 
 /** A contest that went final, as a year's contest list names it (#837). */
@@ -92,13 +92,6 @@ export interface ChampionshipRepository {
   findTrophyContests(leagueId: string): Promise<TrophyContest[]>;
 }
 
-/** Whether a league's year in review was sent (#872 slice 4). */
-export interface LeagueYearReviewRepository {
-  findByLeagueYear(leagueId: string, championshipYear: number): Promise<LeagueYearReview | null>;
-  /** Records the send; null when one is already recorded for the league and year. */
-  create(review: Omit<LeagueYearReview, 'sentAt'>): Promise<LeagueYearReview | null>;
-}
-
 /** A league's closed championship year (#2021): closed once, never reopened. */
 export interface ClosedChampionshipYear {
   championshipYear: number;
@@ -143,10 +136,11 @@ export interface LeagueChampionshipYearRepository {
    */
   readCalendarInput(leagueId: string, now: Date): Promise<ChampionshipCalendarInput>;
   /**
-   * Closes the year, freezing the league's points and championship profiles as they stand (#2035);
-   * false when it was already closed, which a close never undoes.
+   * Closes the year, freezing the league's points and championship profiles as they stand (#2035),
+   * with its standings and the close's follow-up jobs in the same transaction; false, with no jobs
+   * written, when it was already closed, which a close never undoes.
    */
-  close(key: LeagueChampionshipYearKey, closedAt: Date, standings: readonly LeagueChampionshipYearStandingRow[]): Promise<boolean>;
+  close(key: LeagueChampionshipYearKey, closedAt: Date, standings: readonly LeagueChampionshipYearStandingRow[], jobs: readonly BackgroundJobRequest[]): Promise<boolean>;
   /**
    * Stores a closed year's standings when it has none: a year closed before the close stored them
    * (#2666). The close and its frozen profiles are kept. False when it has them already.
