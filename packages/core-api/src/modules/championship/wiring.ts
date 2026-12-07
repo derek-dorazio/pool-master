@@ -5,6 +5,7 @@ import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   PrismaChampionshipProfileRepository,
+  PrismaChampionshipYearRepository,
   PrismaChampionshipRepository,
   PrismaLeagueChampionshipYearRepository,
   PrismaLeagueRepository,
@@ -27,5 +28,5 @@ export function createChampionshipService(prisma: PrismaClient, logger?: Fastify
 }
 
 export function createChampionshipCalendarService(prisma: PrismaClient, logger?: FastifyBaseLogger): ChampionshipCalendarService {
-  return new ChampionshipCalendarService({ years: new PrismaLeagueChampionshipYearRepository(prisma), logger });
+  return new ChampionshipCalendarService({ years: new PrismaLeagueChampionshipYearRepository(prisma), settleSeasons: new PrismaChampionshipYearRepository(prisma), logger });
 }

@@ -562,7 +562,7 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<{ Params: { eventId: string } & MatchPlace; Body: RecordSportEventRoundMatchResultRequest }>,
     ): Promise<SportEventBracketResponse> => {
       await sportEvents.requireTestEvent(request.params.eventId);
-      const matches = await matchResults.recordResult(request.params.eventId, matchPlaceOf(request.params), request.body);
+      const matches = await matchResults.enterResult(request.params.eventId, matchPlaceOf(request.params), request.body);
       return { matches: matches.map(mapSportEventRoundMatchToDto) };
     },
 

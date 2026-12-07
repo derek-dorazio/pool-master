@@ -137,7 +137,7 @@ describe('YearReviewService', () => {
         logger,
       }),
       appBaseUrl: 'https://app.example.test/',
-      closedYears: { findClosedYears: async (leagueId) => (closed.get(leagueId) ?? []).map((championshipYear) => ({ championshipYear, closedAt: NOW, platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id })) },
+      closedYears: { findClosedYears: async (leagueId) => (closed.get(leagueId) ?? []).map((championshipYear) => ({ championshipYear, closedAt: NOW, platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, standings: [] })) },
       logger,
     });
   }

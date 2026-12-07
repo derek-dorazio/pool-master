@@ -48,6 +48,8 @@ afterAll(async () => {
   }
   if (created.sportLeagueIds.size) {
     await db.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] } }, data: { seasonTeamId: null } });
+    // A group seeding one conference holds its conference: it goes before the league's conferences do.
+    await db.sportLeagueCompetitionSeedGroup.deleteMany({ where: { sportLeagueId: { in: [...created.sportLeagueIds] }, conferenceId: { not: null } } });
   }
   if (created.participantIds.size) await db.participant.deleteMany({ where: { id: { in: [...created.participantIds] } } });
   if (created.sportLeagueIds.size) await deleteTestSportLeagues(db, [...created.sportLeagueIds]);
@@ -77,7 +79,7 @@ async function seatedLeague(): Promise<string> {
 }
 
 describe('SDK Functional: a Season slot\'s bracket seats', () => {
-  it('lets a root admin fill a draft\'s empty Season seats from the bracket, keeping a warning open until every seat holds a team and giving each seated team its seat\'s seed, and refuses a team twice, a team outside the Season, a seed load for a league whose provider sends none, and a released event', async () => {
+  it('lets a root admin fill a draft\'s empty Season seats from the bracket, keeping a warning open until every seat holds a team and giving each seated team its seat\'s seed, and refuses a team twice, a team outside the Season, a seat of another slot, an announcement in the future, a Season team listed twice or with a division but no conference, a seed load for a league whose provider sends none, and a released event', async () => {
     const db = getFunctionalPrisma();
     const admin = await buildRegisteredUser({ displayName: 'Seats Admin' });
     await promoteToRootAdmin(admin);
@@ -113,6 +115,14 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
     expectFunctionalError(
       await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: teamIds[0], conferenceId: randomUUID(), divisionId: null }] } }),
       { status: 422, code: 'SEASON_TEAM_CONFERENCE_NOT_IN_LEAGUE' },
+    );
+    expectFunctionalError(
+      await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [teamIds[0], teamIds[0]].map((participantId) => ({ participantId, conferenceId: conference.id, divisionId: null })) } }),
+      { status: 422, code: 'SEASON_TEAM_LISTED_TWICE' },
+    );
+    expectFunctionalError(
+      await setSeasonTeams({ client: a, path: { sportLeagueSeasonId: seasonId }, body: { teams: [{ participantId: teamIds[0], conferenceId: null, divisionId: randomUUID() }] } }),
+      { status: 422, code: 'SEASON_TEAM_DIVISION_NOT_IN_CONFERENCE' },
     );
     await addEventParticipants({ client: a, path: { eventId }, body: { participantIds: teamIds.slice(0, 3) } });
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;
@@ -157,6 +167,18 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
     expectFunctionalError(
       await setSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id }, body: { seats: [{ seatId: seatOf(3), participantId: randomUUID() }] } }),
       { status: 422, code: 'BRACKET_SEAT_TEAM_NOT_IN_SEASON' },
+    );
+    // A seat of the semifinal is not the final's to set.
+    expectFunctionalError(
+      await setSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: final.id }, body: { seats: [{ seatId: seatOf(3), participantId: teamOf('Crows') }] } }),
+      { status: 422, code: 'BRACKET_SEAT_NOT_IN_SLOT' },
+    );
+    // A bracket is set when it is announced, which cannot be later than now.
+    expectFunctionalError(
+      await setSeasonSlotBracketSeats({
+        client: a, path: { seasonSlotId: semifinal.id }, body: { seats: [{ seatId: seatOf(3), participantId: teamOf('Crows') }], teamsSetAt: new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString() },
+      }),
+      { status: 422, code: 'BRACKET_SEATS_SET_IN_FUTURE' },
     );
     // The test league has no provider that sends seeds, so there is nothing to load: its seats are keyed in.
     expectFunctionalError(
@@ -318,7 +340,7 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
 });
 
 describe('SDK Functional: a seat whose group the Season sets (10h.3a)', () => {
-  it('flags a seat with a seed and no group as one whose group the Season sets, seats a team there only with its group, refuses a second seat of that group and seed and a group on a fixed seat, and corrects the group', async () => {
+  it('flags a seat with a seed and no group as one whose group the Season sets, seats a team there only with its group, refuses a second seat of that group and seed, a group on a fixed seat, a group of another competition and a group the team is not in, and corrects the group', async () => {
     const db = getFunctionalPrisma();
     const admin = await buildRegisteredUser({ displayName: 'Thirds Admin' });
     await promoteToRootAdmin(admin);
@@ -332,6 +354,11 @@ describe('SDK Functional: a seat whose group the Season sets (10h.3a)', () => {
       data: { sportLeagueId, sportLeagueCompetitionId, code, name: code, description: `Group ${code}.`, orderIndex, namedPerSeason: false },
     });
     const [east, west] = [await group('EAST', 1), await group('WEST', 2)];
+    // A group seeding one conference's teams only; no Season team here is in it.
+    const northConference = await db.sportLeagueConference.create({ data: { sportLeagueId, code: 'NORTH', name: 'North', description: 'The north conference.', displayOrder: 1 } });
+    const north = await db.sportLeagueCompetitionSeedGroup.create({
+      data: { sportLeagueId, sportLeagueCompetitionId, code: 'NORTH', name: 'NORTH', description: 'Group NORTH.', orderIndex: 3, namedPerSeason: false, conferenceId: northConference.id },
+    });
     // Each group's winner meets a third whose group the Season sets, as the World Cup's round of 32 seats its thirds.
     await db.sportLeagueCompetitionSlotBracketSeat.createMany({
       data: [[east.id, 1, 1, 1], [null, 3, 1, 2], [west.id, 1, 2, 1], [null, 3, 2, 2]].map(([seedGroupId, seed, matchNumber, startingSideNumber]) => ({
@@ -363,6 +390,8 @@ describe('SDK Functional: a seat whose group the Season sets (10h.3a)', () => {
 
     expectFunctionalError(await save([{ seatId: firstThird, participantId: owls }]), { status: 422, code: 'BRACKET_SEAT_GROUP_REQUIRED' });
     expectFunctionalError(await save([{ seatId: eastWinner, participantId: owls, seedGroupId: east.id }]), { status: 422, code: 'BRACKET_SEAT_GROUP_FIXED' });
+    expectFunctionalError(await save([{ seatId: firstThird, participantId: owls, seedGroupId: randomUUID() }]), { status: 422, code: 'BRACKET_SEED_GROUP_UNKNOWN' });
+    expectFunctionalError(await save([{ seatId: firstThird, participantId: owls, seedGroupId: north.id }]), { status: 422, code: 'BRACKET_SEAT_TEAM_NOT_IN_GROUP' });
     const saved = expectMatchesSchema(SeasonSlotBracketSeatsResponseSchema, (await save([{ seatId: firstThird, participantId: owls, seedGroupId: west.id }])).data).slot;
     expect(saved.seats.find((seat) => seat.id === firstThird)).toMatchObject({ participantId: owls, seedGroupId: west.id, groupSetPerSeason: true });
     expectFunctionalError(await save([{ seatId: secondThird, participantId: hawks, seedGroupId: west.id }]), { status: 422, code: 'BRACKET_SEAT_GROUP_SEED_TAKEN' });

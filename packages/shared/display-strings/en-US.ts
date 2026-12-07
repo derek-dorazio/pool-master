@@ -3531,6 +3531,7 @@ export const enUS = {
       yearClosesAfter: '{{year}} closes after {{slots}}.',
       yearClosesWhen_one: '{{year}} closes when {{contests}} goes final.',
       yearClosesWhen_other: '{{year}} closes when {{contests}} go final.',
+      yearClosesOn: '{{year}} closes on {{date}}, once the official stats are final.',
       tileFirsts: '1sts',
       tileSeconds: '2nds',
       tileThirds: '3rds',
