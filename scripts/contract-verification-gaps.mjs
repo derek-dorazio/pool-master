@@ -14,7 +14,6 @@
 export const CONTRACT_VERIFICATION_GAPS = [
   // --- Leagues and invitations ---
   { schema: 'InvitationPreviewResponseSchema', endpoints: 'GET /api/v1/invitations/:inviteCode' },
-  { schema: 'LeagueBulkOperationResponseSchema', endpoints: 'POST /api/v1/leagues/:id/members/import' },
   { schema: 'LeagueMembersResponseSchema', endpoints: 'GET /api/v1/leagues/:id/members' },
 
   // --- Squad owners ---

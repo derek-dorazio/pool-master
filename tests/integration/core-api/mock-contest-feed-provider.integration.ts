@@ -1003,8 +1003,8 @@ describe('mock contest feed provider event-first verification', () => {
     })).resolves.toBe(2);
     // #261 — this and the check after the rerun asserted one `contest.completed` event. The
     // outcome it stood for, asserted directly: the contest is settled exactly once, so the
-    // rerun below leaves the contest and its standings untouched. `updatedAt` is the witness —
-    // `settledAt` comes from the event's end date and would read the same after a resettle.
+    // rerun below leaves the contest and its standings untouched. `updatedAt` and `settledAt`
+    // (when the settle ran, #2690) are the witnesses.
     const readSettlement = async () => ({
       contest: await prisma.contest.findUniqueOrThrow({
         where: { id: directContest.id },
