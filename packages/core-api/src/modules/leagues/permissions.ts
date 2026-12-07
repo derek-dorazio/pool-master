@@ -556,8 +556,8 @@ export function requireManagerOfInvitationSquad(
 
 /**
  * Own-squad gate (#458): acting for the caller's own squad in the league `leagueOf` resolves, on
- * routes whose path names no squad — entering or leaving a contest as `/contests/:contestId/
- * entries/me`. The squad is the caller's squad membership in that league, so there is no
+ * routes whose path names no squad — entering a contest as `/contests/:contestId/entries/me`, or
+ * withdrawing one of the team's entries as `/contests/:contestId/entries/:entryId`. The squad is the caller's squad membership in that league, so there is no
  * commissioner bypass: a commissioner acts here for their own team like anyone else.
  *
  * Root admins bypass (A10); what they may then do is the service's call. 401 unauthenticated, the

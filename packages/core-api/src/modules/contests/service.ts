@@ -805,6 +805,8 @@ export class ContestService {
     contests: readonly Contest[],
     userId: string | undefined,
     counts: { allEntryCounts: ReadonlyMap<string, number>; entryCaps: ReadonlyMap<string, number | null> },
+    /** The contests whose entries are open, when the caller has already read them (`findEntryChoices`). */
+    entriesOpen?: readonly Contest[],
   ): Promise<Map<string, boolean>> {
     const canEnter = new Map(contests.map((contest) => [contest.id, false]));
     const leagueId = contests.at(0)?.leagueId;
@@ -814,7 +816,8 @@ export class ContestService {
       return contest.leagueId === leagueId && (cap === null || (counts.allEntryCounts.get(contest.id) ?? 0) < cap);
     });
     if (roomy.length === 0) return canEnter;
-    const [open, squadId] = await Promise.all([this.filterEntriesOpen(roomy), this.findActiveSquadId(leagueId, userId)]);
+    const openRoomy = entriesOpen === undefined ? this.filterEntriesOpen(roomy) : Promise.resolve(roomy.filter((contest) => entriesOpen.some((each) => each.id === contest.id)));
+    const [open, squadId] = await Promise.all([openRoomy, this.findActiveSquadId(leagueId, userId)]);
     if (squadId === null || open.length === 0) return canEnter;
     const openIds = open.map((contest) => contest.id);
     const [configurations, mine] = await Promise.all([
@@ -1777,47 +1780,63 @@ export class ContestService {
     return dto;
   }
 
-  async deleteMyEntry(
+  /**
+   * What the viewer can do with entries in one contest now, from one read of whether its entries
+   * are open: start one (`findCanEnter`), and withdraw one of their team's entries (#2673), by the
+   * rule `withdrawEntry` applies: the team holds an entry (`myEntryIds`, as the contest read gives
+   * them) and the contest's entries are open, which is until its entry cutoff, for every contest
+   * type. The web offers "Withdraw" on each of the viewer's entries only on this answer.
+   */
+  async findEntryChoices(
+    contest: Contest,
+    userId: string | undefined,
+    counts: { allEntryCounts: ReadonlyMap<string, number>; entryCaps: ReadonlyMap<string, number | null> },
+    myEntryIds: readonly string[],
+  ): Promise<{ canEnter: boolean; canWithdraw: boolean }> {
+    const open = await this.filterEntriesOpen([contest]);
+    const canEnter = await this.findCanEnter([contest], userId, counts, open);
+    return { canEnter: canEnter.get(contest.id) ?? false, canWithdraw: myEntryIds.length > 0 && open.length > 0 };
+  }
+
+  /**
+   * Withdraws one of the viewer's team's entries, with its picks, boxes and predictions (#2673):
+   * allowed until the contest's entry cutoff for every contest type, picks made or not, and
+   * refused with CONTEST_ENTRY_LOCKED after it (or once a random draw has dealt). A team with more
+   * than one entry names the one it withdraws; an entry of another team is not found.
+   */
+  async withdrawEntry(
     contestId: string,
+    entryId: string,
     userId: string,
   ): Promise<void> {
-    this.logger.debug({ contestId, userId }, 'contest entry delete start');
+    this.logger.debug({ contestId, entryId, userId }, 'contest entry withdraw start');
     const context = await this.getEntryContext(contestId, userId, 'act');
     if (!(await this.areEntriesOpen(context.contest))) {
-      this.logger.warn({ contestId, userId, status: context.contest.status }, 'contest entry delete locked contest');
+      this.logger.warn({ contestId, entryId, userId, status: context.contest.status }, 'contest entry withdraw locked contest');
       throw entriesLockedError();
     }
     if (!context.squadMembership) {
       // The same code the route's requireOwnSquad gate answers, so the state reads one way
       // whoever reaches it (a root admin passes the gate and lands here).
-      this.logger.warn({ contestId, userId }, 'contest entry delete missing squad');
+      this.logger.warn({ contestId, entryId, userId }, 'contest entry withdraw missing squad');
       throw new ContestEntryAccessError(
         'You must be an active member of this league to do this',
         'SQUAD_MEMBERSHIP_REQUIRED',
       );
     }
 
-    const existing = await this.findPrimaryEntryBySquad(contestId, context.squadMembership.squadId);
-    if (!existing) {
-      this.logger.warn({ contestId, userId, squadId: context.squadMembership.squadId }, 'contest entry delete missing entry');
+    const entries = await this.findEntriesBySquad(contestId, context.squadMembership.squadId);
+    if (!entries.some((entry) => entry.id === entryId)) {
+      this.logger.warn({ contestId, entryId, userId, squadId: context.squadMembership.squadId }, 'contest entry withdraw missing owned entry');
       throw new ContestEntryNotFoundError(contestId, context.squadMembership.squadId);
     }
 
-    const hasSelections = await this.entryHasSelections(existing.id);
-    if (hasSelections) {
-      this.logger.warn({ contestId, userId, entryId: existing.id }, 'contest entry delete blocked by selections');
-      throw new ContestEntryOperationError(
-        'Cannot leave a contest after making picks or draft selections',
-        'CONTEST_ENTRY_SELECTIONS_EXIST',
-      );
-    }
-
-    const deleted = await this.deps.entries.delete(existing.id);
+    const deleted = await this.deps.entries.delete(entryId);
     if (deleted.status === 'contestDrawn') {
-      this.logger.warn({ contestId, userId, entryId: existing.id }, 'contest entry delete locked by draw');
+      this.logger.warn({ contestId, entryId, userId }, 'contest entry withdraw locked by draw');
       throw entriesLockedError();
     }
-    this.logger.info({ contestId, userId, entryId: existing.id }, 'contest entry delete completed');
+    this.logger.info({ contestId, entryId, userId }, 'contest entry withdraw completed');
   }
 
   async updateEntry(
@@ -2179,14 +2198,6 @@ export class ContestService {
     return this.deps.entries.findByContestAndSquad(contestId, squadId);
   }
 
-  private async findPrimaryEntryBySquad(
-    contestId: string,
-    squadId: string,
-  ): Promise<ContestEntry | null> {
-    const entries = await this.findEntriesBySquad(contestId, squadId);
-    return entries[0] ?? null;
-  }
-
   private async loadEntryDetailDtos(
     contest: Contest,
     options: { requesterSquadId: string | null; revealedEventIds: ReadonlySet<string> },
@@ -2265,12 +2276,6 @@ export class ContestService {
       'Contest entries are not available until the event participant field has loaded.',
       'CONTEST_ENTRY_FIELD_NOT_LOADED',
     );
-  }
-
-  private async entryHasSelections(entryId: string): Promise<boolean> {
-    // Picks alone decide whether an entry has selections.
-    const pickCounts = await this.deps.picks.countByEntries([entryId]);
-    return (pickCounts.get(entryId) ?? 0) > 0;
   }
 
   private async requireSquadForEntry(

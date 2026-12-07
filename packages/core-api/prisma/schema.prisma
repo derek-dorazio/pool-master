@@ -273,6 +273,7 @@ enum PrismaBackgroundJobType {
   RECHECK_ALL_REMINDERS
   REFRESH_SEASON_SLOT_DATES
   SETTLE_GAME_CONTEST
+  DRAW_SWEEPSTAKES
 }
 
 enum PrismaBackgroundJobStatus {
@@ -789,6 +790,7 @@ enum PrismaProviderSyncFindingKind {
   REMAP_PLAYER_UNMATCHED
   EVENT_START_FLAPPING
   CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST
+  SWEEPSTAKES_CANNOT_DRAW
 }
 
 /// A player's stat in a Game's box score (#2026): SportStat.

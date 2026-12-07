@@ -12,6 +12,7 @@ import {
   createSportLeagueSeason,
   enterContest,
   getGamePicks,
+  getSelectionState,
   getSportLeagueStructure,
   listContestConfigTemplates,
   listEvents,
@@ -22,22 +23,27 @@ import {
   openContest,
   registerUser,
   saveGamePicks,
+  selectContestPick,
   sendLeagueInvitations,
   submitEventSync,
+  submitContestEntry,
   submitGamePicks,
   syncLeagueEvents,
   updateSportLeague,
 } from '@poolmaster/shared/generated/hey-api';
-import type { GamePicksResponse, ListSportLeagueSeasonsResponse, SportLeagueStructureResponse } from '@poolmaster/shared/generated/hey-api';
+import type { GamePicksResponse, SelectionStateResponse, ListSportLeagueSeasonsResponse, SportLeagueStructureResponse } from '@poolmaster/shared/generated/hey-api';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn } from './harness';
 import type { SeasonRun } from './run';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
+type SelectionGroup = NonNullable<SelectionStateResponse['selectionGroups']>[number];
+
 export type SeasonSlot = ListSportLeagueSeasonsResponse['seasons'][number]['phases'][number]['competitions'][number]['slots'][number];
 type StructureSlot = SportLeagueStructureResponse['phases'][number]['competitions'][number]['slots'][number];
-export type ProviderPlace = NonNullable<StructureSlot['providerMappings'][number]['providerSeasonPlace']>;
+type StructureMapping = StructureSlot['providerMappings'][number];
+export type ProviderPlace = NonNullable<StructureMapping['providerSeasonPlace']>;
 
 /** The year the run plays: after every Season the reference data holds, so nothing else is in it. */
 export async function championshipYearOfItsOwn(admin: Client): Promise<number> {
@@ -54,8 +60,8 @@ export interface SyncedLeague {
   id: string;
   name: string;
   seasonId: string;
-  /** Each of the Season's slots in play order, with the provider place the sync reads it by. */
-  slots: Array<{ key: string; definitionId: string; place: ProviderPlace }>;
+  /** Each of the Season's slots the provider league maps, in play order, with how the sync finds its games. */
+  slots: Array<{ key: string; name: string | null; definitionId: string; matchType: StructureMapping['matchType']; providerValue: string | null; place: ProviderPlace | null }>;
 }
 
 /**
@@ -79,8 +85,8 @@ export async function addSyncedSeason(run: SeasonRun, urlSegment: string, provid
 
   const structure = await must(getSportLeagueStructure({ client: run.admin, path: { sportLeagueId: league.id } }), `Read ${league.name}'s structure`);
   const slots = structure.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots)).flatMap((slot) => {
-    const place = slot.providerMappings.find((mapping) => mapping.providerLeagueCode === providerLeagueCode)?.providerSeasonPlace;
-    return place ? [{ key: slot.key, definitionId: slot.id, place }] : [];
+    const mapping = slot.providerMappings.find((each) => each.providerLeagueCode === providerLeagueCode);
+    return mapping ? [{ key: slot.key, name: slot.name, definitionId: slot.id, matchType: mapping.matchType, providerValue: mapping.providerValue, place: mapping.providerSeasonPlace }] : [];
   });
   return { id: league.id, name: league.name, seasonId: sportLeagueSeasonId, slots };
 }
@@ -224,4 +230,47 @@ export async function pickSlot(member: Member, contestId: string, entryId: strin
 
 export async function enter(member: Member, contestId: string): Promise<string> {
   return (await must(enterContest({ client: member.client, path: { contestId } }), `${member.key} enters`)).entry.id;
+}
+
+/** Which end of the field a member leans to: the best by the field's order, or the worst. */
+export type RosterLean = 'BEST' | 'WORST';
+
+/**
+ * A member's roster for a contest picked as a roster (tiers, a budget): in each group, the missing
+ * picks from the end of the field's order the member leans to; on a budget, the same, keeping room
+ * under the cap for the cheapest rest. Then the entry is submitted on its entry slot.
+ */
+export async function pickRoster(member: Member, contestId: string, entryId: string, entrySlotId: string, lean: RosterLean): Promise<void> {
+  const state = await must(getSelectionState({ client: member.client, path: { contestId }, query: { entryId } }), `${member.key} reads the pick room`);
+  type Row = SelectionGroup['participants'][number];
+  const orderOf = (row: Row): number => {
+    if (row.orderIndex === null || row.orderIndex === undefined) throw new Error(`${row.participantId} has no place in the field's order`);
+    return row.orderIndex;
+  };
+  const byLean = (rows: readonly Row[]): Row[] => [...rows].sort((left, right) => (orderOf(left) - orderOf(right)) * (lean === 'BEST' ? 1 : -1));
+  const open = (rows: readonly Row[]) => rows.filter((row) => row.isAvailable && row.isSelected !== true);
+  const groups = state.selectionGroups ?? [];
+  const budget = state.lineupSummary;
+  let chosen: Row[];
+  if (budget === undefined || budget === null) {
+    chosen = groups.flatMap((group) => byLean(open(group.participants)).slice(0, group.picksFromGroup - group.participants.filter((row) => row.isSelected === true).length));
+  } else {
+    const pool = groups.flatMap((group) => open(group.participants));
+    const prices = pool.map((row) => row.price ?? 0).sort((left, right) => left - right);
+    chosen = [];
+    let remaining = budget.remaining;
+    for (const row of byLean(pool)) {
+      const left = budget.openSlots - chosen.length - 1;
+      if (left < 0) break;
+      // An approximation on purpose: the cheapest rows may include this one, which is enough to stay under the cap here.
+      const cheapestRest = prices.filter((_, index) => index < left).reduce((sum, price) => sum + price, 0);
+      if ((row.price ?? 0) + cheapestRest > remaining) continue;
+      chosen.push(row);
+      remaining -= row.price ?? 0;
+    }
+  }
+  for (const row of chosen) {
+    await must(selectContestPick({ client: member.client, path: { contestId, entryId, sportEventParticipantId: row.sportEventParticipantId } }), `${member.key} picks`);
+  }
+  await must(submitContestEntry({ client: member.client, path: { contestId, entryId, contestSeasonSlotId: entrySlotId } }), `${member.key} submits`);
 }

@@ -197,6 +197,7 @@ const KIND_ACTIONS: Readonly<Record<ProviderSyncFindingKind, readonly ProviderSy
   [ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED]: [ProviderSyncFindingAction.MAP_PARTICIPANT],
   [ProviderSyncFindingKind.EVENT_START_FLAPPING]: [],
   [ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST]: [],
+  [ProviderSyncFindingKind.SWEEPSTAKES_CANNOT_DRAW]: [],
 };
 
 /** A subject column that names one of our own rows (#2347), as opposed to what the feed sent. */
@@ -268,6 +269,7 @@ const KIND_OWN_SUBJECTS: Readonly<Record<ProviderSyncFindingKind, readonly Provi
   [ProviderSyncFindingKind.REMAP_PLAYER_UNMATCHED]: [],
   [ProviderSyncFindingKind.EVENT_START_FLAPPING]: [],
   [ProviderSyncFindingKind.CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST]: [],
+  [ProviderSyncFindingKind.SWEEPSTAKES_CANNOT_DRAW]: [],
 };
 
 /**

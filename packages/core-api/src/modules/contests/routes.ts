@@ -387,13 +387,13 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
     handler: handlers.createMyEntry,
   });
 
-  fastify.delete('/:contestId/entries/me', {
+  fastify.delete('/:contestId/entries/:entryId', {
     schema: {
       tags: ['Contests'],
-      summary: 'Delete the current user contest entry',
+      summary: 'Withdraw one of the current user\'s team\'s contest entries',
       description:
-        'Deletes the authenticated user contest entry when the contest rules still allow the user to leave the contest: the contest is OPEN, its event has not reached its scheduled start, and the entry has no picks. Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MEMBERSHIP_REQUIRED when the caller has no squad.',
-      operationId: 'leaveContest',
+        'Withdraws the named entry of the authenticated user\'s team, with its picks, boxes and predictions, until the contest\'s entry cutoff, for every contest type (#2673): the contest is OPEN, undrawn, and its first covered game has not started; 400 CONTEST_ENTRY_LOCKED after that. A team holding several entries withdraws only the one named. 404 CONTEST_ENTRY_NOT_FOUND for an entry that is not one of the team\'s. `canWithdraw` on the contest read gives the same answer. Acting for a squad needs an ACTIVE league membership and an ACTIVE squad membership: 403 LEAGUE_MEMBERSHIP_REQUIRED, LEAGUE_MEMBERSHIP_INACTIVE, SQUAD_MEMBERSHIP_INACTIVE, or SQUAD_MEMBERSHIP_REQUIRED when the caller has no squad.',
+      operationId: 'withdrawContestEntry',
       response: {
         200: schemaRef('ContestEntryDeletionResponse'),
         400: schemaRef('ErrorEnvelope'),
@@ -403,7 +403,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: MailModuleOpt
       },
     },
     preHandler: [requireOwnSquadInContestLeague, writableContestLeague],
-    handler: handlers.deleteMyEntry,
+    handler: handlers.withdrawEntry,
   });
 
   fastify.patch('/:contestId/entries/:entryId', {
