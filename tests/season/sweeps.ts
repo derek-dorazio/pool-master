@@ -18,6 +18,8 @@ import { PrismaParticipantRepository } from '../../packages/core-api/src/adapter
 import { PrismaParticipantProviderMappingRepository } from '../../packages/core-api/src/adapters/prisma-participant-provider-mapping-repository';
 import { PrismaSlotNamePatternRepository } from '../../packages/core-api/src/adapters/prisma-slot-name-pattern-repository';
 import { PrismaProviderSettingsRepository } from '../../packages/core-api/src/adapters/prisma-provider-settings-repository';
+import { PrismaSportLeagueSeasonRepository } from '../../packages/core-api/src/adapters/prisma-sport-league-season-repository';
+import { CurrentSeasonRecompute } from '../../packages/core-api/src/modules/sport-catalog/current-season-recompute';
 import { SportEventAutoReleaseScheduler } from '../../packages/core-api/src/modules/events/sport-event-auto-release-scheduler';
 import { ChampionshipYearSettleScheduler } from '../../packages/core-api/src/modules/championship/year-settle-service';
 import { ProviderSyncFindingService } from '../../packages/core-api/src/modules/ingestion/findings/provider-sync-finding-service';
@@ -80,4 +82,18 @@ export async function runChampionshipYearCheck(at: Date): Promise<void> {
     await new ChampionshipYearSettleScheduler({ years: new PrismaChampionshipYearRepository(prisma), jobs, findings, jobLock, logger, now: () => at }).runCheck();
     requireRan(logger, 'championship year check');
   });
+}
+
+/**
+ * The nightly current-Season recompute, once, now: each league's current Season chosen again from
+ * its Season rows. The events sync reads a league's team list only for its current Season, so a run
+ * whose Season was just added and moved around now needs it before that Season's seats can be set.
+ */
+export async function runCurrentSeasonRecompute(): Promise<void> {
+  const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
+  try {
+    await new CurrentSeasonRecompute(new PrismaSportLeagueSeasonRepository(prisma)).purge(new Date());
+  } finally {
+    await prisma.$disconnect();
+  }
 }

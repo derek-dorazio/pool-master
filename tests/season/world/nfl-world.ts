@@ -36,6 +36,12 @@ const STATUS_TEXT: Record<GameState, string> = { scheduled: 'Scheduled', in_prog
 /** `season_types[]`'s values in the vendor's document. */
 const SEASON_TYPE_VALUE = { regular: '2', postseason: '3' } as const;
 
+/** A final score sent by the quarter, as the vendor sends a final game's: even quarters, the rest in the fourth. */
+function quartersOf(total: number): [number, number, number, number] {
+  const quarter = Math.floor(total / 4);
+  return [quarter, quarter, quarter, total - 3 * quarter];
+}
+
 /** Throws on a filter this world does not apply, so a request it would answer wrongly is loud. */
 function onlyFilters(request: FakeRequest, known: readonly string[]): void {
   for (const name of request.query.keys()) {
@@ -46,6 +52,8 @@ function onlyFilters(request: FakeRequest, known: readonly string[]): void {
 export class NflWorld {
   readonly teams: NflTeam[];
   readonly games: NflGameRow[] = [];
+  /** Each season's playoff seeds, by team id: what the standings send as `playoff_seed`. */
+  private readonly seeds = new Map<number, Map<number, number>>();
   private nextGameId = 900_001;
 
   constructor(teamCount: number) {
@@ -68,6 +76,13 @@ export class NflWorld {
     };
     this.games.push(game);
     return game;
+  }
+
+  /** Seeds a team for the season's playoffs, as the standings will send it. */
+  seed(season: number, team: NflTeam, seed: number): void {
+    const seeds = this.seeds.get(season) ?? new Map<number, number>();
+    seeds.set(team.id, seed);
+    this.seeds.set(season, seeds);
   }
 
   /** Plays a game: in progress with the score so far, or final. */
@@ -93,6 +108,13 @@ export class NflWorld {
       '/nfl/v1/stats': (request) => {
         onlyFilters(request, ['game_ids[]', 'per_page', 'cursor']);
         return { body: { data: [], meta: { per_page: Number(request.query.get('per_page') ?? '25') } } };
+      },
+      // The season's standings: every team, with its playoff seed once it has one.
+      '/nfl/v1/standings': (request) => {
+        onlyFilters(request, ['season']);
+        const season = Number(request.query.get('season'));
+        const seeds = this.seeds.get(season);
+        return { body: { data: this.teams.map((team) => ({ team, season, wins: 0, losses: 0, ties: 0, ...(seeds?.has(team.id) && { playoff_seed: seeds.get(team.id) }) })) } };
       },
       '/nfl/v1/games': (request) => {
         onlyFilters(request, ['seasons[]', 'season_types[]', 'weeks[]', 'per_page', 'cursor']);
@@ -124,6 +146,16 @@ export class NflWorld {
       status_state: game.state,
       home_team_score: game.homeScore,
       visitor_team_score: game.visitorScore,
+      ...(game.state === 'final' && this.quarterScores(game)),
+    };
+  }
+
+  private quarterScores(game: NflGameRow) {
+    const [home1, home2, home3, home4] = quartersOf(game.homeScore);
+    const [visitor1, visitor2, visitor3, visitor4] = quartersOf(game.visitorScore);
+    return {
+      home_team_q1: home1, home_team_q2: home2, home_team_q3: home3, home_team_q4: home4, home_team_ot: 0,
+      visitor_team_q1: visitor1, visitor_team_q2: visitor2, visitor_team_q3: visitor3, visitor_team_q4: visitor4, visitor_team_ot: 0,
     };
   }
 }

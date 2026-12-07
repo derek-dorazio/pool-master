@@ -15,6 +15,10 @@ export interface CoveredSetup {
 export const COVERED: readonly CoveredSetup[] = [
   { league: 'nfl', contestType: 'PICK_EM', row: 'season.season.ts' },
   { league: 'nfl', contestType: 'SURVIVOR', row: 'season.season.ts' },
+  { league: 'nfl', contestType: 'BRACKET', row: 'playoffs.season.ts' },
+  { league: 'nfl', contestType: 'TIERED', row: 'playoffs.season.ts' },
+  { league: 'nfl', contestType: 'BUDGET_PICK', row: 'playoffs.season.ts' },
+  { league: 'nfl', contestType: 'RANDOM_DRAW', row: 'playoffs.season.ts' },
   { league: 'f1', contestType: 'TIERED', row: 'race.season.ts' },
   { league: 'f1', contestType: 'BUDGET_PICK', row: 'race.season.ts' },
   { league: 'f1', contestType: 'RANDOM_DRAW', row: 'race.season.ts' },

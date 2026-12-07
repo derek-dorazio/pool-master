@@ -204,15 +204,20 @@ export async function awaitJobsIdle(admin: Client, since: Date, timeoutMs = 300_
 
 /**
  * The suite's one write past the API: it moves a Season it added to the dates around now, as if
- * its year were happening today. A root admin can only add a Season after the league's latest
+ * its year were happening today, and ends the league's earlier Seasons just before it, so the run's
+ * Season is the one under way. A root admin can only add a Season after the league's latest
  * (SEASON_NOT_AFTER_LATEST), and the sync places only games inside a Season's dates
  * (SLOT_OUTSIDE_SEASON), so a Season the suite can play on real time cannot be entered through the
- * API. Everything the Season holds is still written by the app.
+ * API. Everything the Seasons hold is still written by the app.
  */
 export async function moveSeasonToNow(sportLeagueSeasonId: string, startsAt: Date, endsAt: Date): Promise<void> {
   const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
   try {
-    await prisma.sportLeagueSeason.update({ where: { id: sportLeagueSeasonId }, data: { startsAt, endsAt } });
+    const season = await prisma.sportLeagueSeason.update({ where: { id: sportLeagueSeasonId }, data: { startsAt, endsAt }, select: { sportLeagueId: true } });
+    await prisma.sportLeagueSeason.updateMany({
+      where: { sportLeagueId: season.sportLeagueId, id: { not: sportLeagueSeasonId }, startsAt: { lt: startsAt }, endsAt: { gte: startsAt } },
+      data: { endsAt: new Date(startsAt.getTime() - 1) },
+    });
   } finally {
     await prisma.$disconnect();
   }
