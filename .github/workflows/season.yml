@@ -1,0 +1,56 @@
+# The full-season suite (tests/season): a whole season played through the real API against a
+# fake provider vendor, from a fresh database, with no person in the loop. A league is invited
+# by email, contests are made from its setups, picks are made, results come in through the
+# sync, contests settle, a correction is re-settled and the championship year closes.
+#
+# Nightly at 07:30 UTC (about 2:30 AM Eastern), and by hand. It is not a pull request gate: a
+# run takes several minutes of real time, because kickoffs and pick locks run on the clock. The
+# daily CI check reads its result. See tests/season/README.md and docs/CI-AND-QUALITY-GATES.md.
+name: Full-season suite
+
+on:
+  schedule:
+    - cron: '30 7 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: full-season-suite
+  cancel-in-progress: false
+
+jobs:
+  season:
+    name: full-season-suite
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: poolmaster
+          POSTGRES_PASSWORD: poolmaster
+          POSTGRES_DB: poolmaster_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      # The suite makes and resets its own database on this server; it refuses any but a local *_test one.
+      SEASON_DATABASE_URL: postgresql://poolmaster:poolmaster@localhost:5432/poolmaster_season_test
+      POOLMASTER_ENVIRONMENT: ci
+      POOLMASTER_SERVICE_VERSION: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: 'npm'
+      - run: npm ci
+      - run: npx prisma generate --schema=packages/core-api/prisma/schema.prisma
+      - name: Run the full-season suite
+        run: npm run test:season

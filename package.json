@@ -57,6 +57,7 @@
     "test:service:unit": "npm run test:unit",
     "test:service:integration": "npm run test:integration",
     "test:service:functional-api": "node scripts/run-service-functional-api.mjs",
+    "test:season": "npm run build -w @poolmaster/shared && jest -c tests/season/jest.config.js",
     "test:service:integration:fresh": "npm run db:test:reset && DATABASE_URL=postgresql://postgres:postgres@localhost:5432/poolmaster_test npm run test:integration",
     "test:service:functional-api:fresh": "npm run db:test:reset && DATABASE_URL=postgresql://postgres:postgres@localhost:5432/poolmaster_test npm run test:service:functional-api",
     "test:poolmaster:unit": "npm run test --workspace @poolmaster/poolmaster",
