@@ -12,7 +12,7 @@ export interface ContestOfferingsReaderDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findCurrentSeasonSlots' | 'findEventSlotTeams'>;
   sportEvents: Pick<ContestCreateSportEventReader, 'findByIds' | 'findSlots'>;
   /** Which leagues offer the Clutch Card (#2030): a player-pick template of any other is not offered. */
-  clutchCardOffering: ClutchCardOfferingReader;
+  clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>;
   now?: () => Date;
 }
 

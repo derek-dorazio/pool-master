@@ -98,6 +98,19 @@ export const rebuildMovedContestLeaderboardsHandler: DomainEventHandler<typeof D
   jobs: (event, { queue }) => [rebuildLeaderboardsJob(queue, LeaderboardRebuildSubject.CONTEST, event.contest.id)],
 };
 
+/**
+ * A Clutch Card's board is its players' stored Game scores (#2030), which the scoring job writes
+ * after the box score that changed them, so their write carries the rebuild of each event a
+ * running contest scores (#2681). Scores only the league's own profile reads (for ratings) rebuild
+ * none.
+ */
+export const rebuildScoredGamesLeaderboardsHandler: DomainEventHandler<typeof DomainEventType.GAME_PLAYER_SCORES_WRITTEN> = {
+  key: 'rebuild-leaderboards-for-scored-games',
+  queues: [BackgroundJobType.REBUILD_LEADERBOARDS],
+  when: (event) => event.contestScoredSportEventIds.length > 0,
+  jobs: (event, { queue }) => event.contestScoredSportEventIds.map((sportEventId) => rebuildLeaderboardsJob(queue, LeaderboardRebuildSubject.EVENT, sportEventId)),
+};
+
 /** Queues a rebuild job per event or contest a write changed, each one waiting at most once. */
 export class JobLeaderboardRebuilds implements LeaderboardRebuilds {
   constructor(private readonly jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>) {}

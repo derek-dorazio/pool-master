@@ -3,7 +3,7 @@ import type { GamePlayerScoreRepository, GamePlayerStatRepository } from '@poolm
 import { GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import { testDomainEvents } from '../../support/domain-events';
 
-const GAME = { sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchId: 'match-1', sportLeagueId: 'league-1', platformScoringProfileIds: ['profile-1'], inRatingWindow: false };
+const GAME = { sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchId: 'match-1', sportLeagueId: 'league-1', platformScoringProfileIds: ['profile-1'], inRatingWindow: false, sportEventId: 'event-1', contestScored: false };
 
 /** A score store whose write is refused by a scoring alongside for its first `conflicts` tries. */
 function scoresRefusing(conflicts: number) {
@@ -93,11 +93,11 @@ describe('GamePlayerScoreService.scoreGames over the Games it is asked for', () 
 
 describe('GamePlayerScoreService.scoreGames and the league\'s ratings', () => {
   const oneGoal = { findGameStats: async () => [{ sportEventRoundMatchId: 'match-1', sportEventRoundMatchGameId: 'game-1', sportEventRoundMatchSideId: 'side-1', participantId: 'player-1', stat: SportStat.GOALS, value: 1 }] };
-  const jobsWritten = async (inRatingWindow: boolean) => {
+  const jobsWritten = async (inRatingWindow: boolean, contestScored = false) => {
     const jobs: unknown[] = [];
     const scores: GamePlayerScoreRepository = {
       findCompositeTotals: async () => [],
-    findScoringGames: async () => [{ ...GAME, inRatingWindow }],
+    findScoringGames: async () => [{ ...GAME, inRatingWindow, contestScored }],
       findProfileWeights: async () => new Map([['profile-1', [{ stat: SportStat.GOALS, points: 2, perUnits: 1 }]]]),
       replaceGameScores: async (input) => { jobs.push(...(input.jobs ?? [])); return true; },
     };
@@ -111,5 +111,9 @@ describe('GamePlayerScoreService.scoreGames and the league\'s ratings', () => {
 
   it('writes no re-rating with the scores of a Game still being played', async () => {
     expect(await jobsWritten(false)).toEqual([]);
+  });
+
+  it('writes its event\'s leaderboard rebuild with the scores of a Game a running contest scores, so a Clutch Card\'s live board moves with each box score', async () => {
+    expect(await jobsWritten(false, true)).toEqual([expect.objectContaining({ type: BackgroundJobType.REBUILD_LEADERBOARDS, payload: { subject: 'EVENT', id: 'event-1' } })]);
   });
 });
