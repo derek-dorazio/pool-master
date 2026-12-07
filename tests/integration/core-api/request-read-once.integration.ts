@@ -276,7 +276,7 @@ describe('Adding a co-owner to a team (#1355)', () => {
       ['SELECT squad_owner_invitations', 1],
       ['SELECT squads', 2],
       ['SELECT users', 3],
-      ['UPDATE squad_owner_invitations', 1],
+      // The invitation is written once, already accepted: no update follows (#2685).
     ]);
   });
 
