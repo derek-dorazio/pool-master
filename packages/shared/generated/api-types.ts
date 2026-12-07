@@ -663,6 +663,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/leagues/{id}/favorite-sport-leagues": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read a league's favorite sports
+         * @description The league's favorite sport leagues (#2709), in the platform's sport league order, and the sport of the first, which Create contest opens on. Favorites never restrict anything: they come first and aim the commissioners' event emails. Set with updateLeagueEventEmailSettings. Commissioners only.
+         */
+        get: operations["getLeagueFavoriteSportLeagues"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/leagues/{id}/event-email-settings": {
         parameters: {
             query?: never;
@@ -672,8 +692,8 @@ export interface paths {
         };
         get?: never;
         /**
-         * Choose which sport leagues' upcoming events the commissioners are emailed about
-         * @description Allows a commissioner to set which sport leagues an active league's commissioners are not emailed about (#851): "Coming up soon" about 10 days before an event, and "Ready for contests" once it is released. The list is replaced whole; [] hears about every sport league, the default. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.
+         * Choose the league's favorite sports and how its commissioners hear about upcoming events
+         * @description Allows a commissioner to set an active league's favorite sport leagues (#2709) and how its commissioners hear about upcoming events (#851): "Coming up soon" about 10 days before an event and "Ready for contests" once it is released, or a weekly digest. Emails go for favorites only while the league has any; [] (no favorites, the default) hears about every sport league. Favorites never restrict what the league can do. The list is replaced whole. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league; LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE for an inactive league.
          */
         put: operations["updateLeagueEventEmailSettings"];
         post?: never;
@@ -3104,7 +3124,7 @@ export interface paths {
         post?: never;
         /**
          * Delete a sport league
-         * @description Deletes a sport league nothing uses any more and takes it out of every league's muted sport leagues. 409 SPORT_LEAGUE_IN_USE, naming what still uses it, while it has an event in any year, a contest setup, an event page offer, a league's cup or a participant: delete its events first; the others are reference data or league history, and the sport league stays. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
+         * @description Deletes a sport league nothing uses any more and takes it out of every league's favorite sport leagues. 409 SPORT_LEAGUE_IN_USE, naming what still uses it, while it has an event in any year, a contest setup, an event page offer, a league's cup or a participant: delete its events first; the others are reference data or league history, and the sport league stays. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.
          */
         delete: operations["deleteSportLeague"];
         options?: never;
@@ -6938,15 +6958,25 @@ export interface components {
             /** @description Whether the record book shows its Hall of Lame rows, for the whole league. */
             hallOfLameVisible: boolean;
         };
-        /** @description Commissioner request payload for how the league's commissioners hear about upcoming events (#851): which sport leagues, and one email per event or a weekly digest, replaced together. */
+        /** @description Commissioner request payload for the league's favorite sports and how its commissioners hear about upcoming events (#851, #2709): which sport leagues, and one email per event or a weekly digest, replaced together. */
         UpdateLeagueEventEmailSettingsRequest: {
-            /** @description The sport leagues whose upcoming events the league's commissioners are not emailed about; [] for every sport league. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league. */
-            mutedSportLeagueIds: string[];
+            /** @description The league's favorite sport leagues (#2709), replaced whole: its commissioners are emailed about favorites only, and [] (no favorites) hears about every sport league. Favorites never restrict what the league can do. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league. */
+            favoriteSportLeagueIds: string[];
             /**
              * @description PER_EVENT for a "Coming up soon" and a "Ready for contests" email about each event; WEEKLY_DIGEST for one Monday email listing the next two weeks' events instead.
              * @enum {string}
              */
             eventEmailDelivery: "PER_EVENT" | "WEEKLY_DIGEST";
+        };
+        /** @description A league's favorite sport leagues (#2709). Favorites never restrict anything. */
+        LeagueFavoriteSportLeaguesResponse: {
+            /** @description The league's favorite sport leagues (#2709), in the platform's sport league order (its sport's place, then name). Empty: no favorites, and the commissioners hear about every sport league. */
+            favoriteSportLeagueIds: string[];
+            /**
+             * @description The sport of the league's first favorite: Create contest opens on it while it is on offer. Null with no favorites.
+             * @enum {string|null}
+             */
+            preferredSport: "GOLF" | "HORSE_RACING" | "AUTO_RACING" | "CYCLING" | "RUNNING" | "BASKETBALL" | "FOOTBALL" | "HOCKEY" | "BASEBALL" | "SOCCER" | "TENNIS" | null;
         };
         /** @description Commissioner request payload for sending direct email invites. */
         SendLeagueInvitationsRequest: {
@@ -7082,8 +7112,6 @@ export interface components {
              * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
              */
             giftEndsAt: string | null;
-            /** @description Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league. */
-            mutedSportLeagueIds: string[];
             /**
              * @description How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
              * @enum {string}
@@ -7298,8 +7326,6 @@ export interface components {
                  * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
                  */
                 giftEndsAt: string | null;
-                /** @description Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league. */
-                mutedSportLeagueIds: string[];
                 /**
                  * @description How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
                  * @enum {string}
@@ -7378,8 +7404,6 @@ export interface components {
                  * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
                  */
                 giftEndsAt: string | null;
-                /** @description Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league. */
-                mutedSportLeagueIds: string[];
                 /**
                  * @description How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
                  * @enum {string}
@@ -7540,8 +7564,6 @@ export interface components {
                  * @description When the league's gifted plan (previewPlan on listLeaguePlans) ends, while the gift runs: its renewal date is ahead and the league is on that plan. Null when no gift runs, whatever planRenewsAt says.
                  */
                 giftEndsAt: string | null;
-                /** @description Sport leagues whose upcoming events the league's commissioners are not emailed about ("Coming up soon", "Ready for contests"). Empty, the default: every sport league. */
-                mutedSportLeagueIds: string[];
                 /**
                  * @description How the league's commissioners hear about upcoming events: PER_EVENT, a "Coming up soon" and a "Ready for contests" email for each event (the default); WEEKLY_DIGEST, one Monday email listing the next two weeks' events instead.
                  * @enum {string}
@@ -7749,14 +7771,14 @@ export interface components {
              * @description The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
              * @enum {string}
              */
-            step: "INVITE_MEMBERS" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
+            step: "INVITE_MEMBERS" | "CHOOSE_FAVORITES" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
             /** @description Whether the step is done, worked out by the API from the league's rows. */
             isDone: boolean;
             /**
              * @description The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
              * @enum {string|null}
              */
-            doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
+            doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "FAVORITES_CHOSEN" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
             /** @description How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done. */
             count: number | null;
         };
@@ -7770,14 +7792,14 @@ export interface components {
                  * @description The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
                  * @enum {string}
                  */
-                step: "INVITE_MEMBERS" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
+                step: "INVITE_MEMBERS" | "CHOOSE_FAVORITES" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
                 /** @description Whether the step is done, worked out by the API from the league's rows. */
                 isDone: boolean;
                 /**
                  * @description The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
                  * @enum {string|null}
                  */
-                doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
+                doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "FAVORITES_CHOSEN" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
                 /** @description How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done. */
                 count: number | null;
             }[];
@@ -7794,14 +7816,14 @@ export interface components {
                      * @description The step: INVITE_MEMBERS, REVIEW_SETTINGS or CREATE_CONTEST.
                      * @enum {string}
                      */
-                    step: "INVITE_MEMBERS" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
+                    step: "INVITE_MEMBERS" | "CHOOSE_FAVORITES" | "REVIEW_SETTINGS" | "CREATE_CONTEST";
                     /** @description Whether the step is done, worked out by the API from the league's rows. */
                     isDone: boolean;
                     /**
                      * @description The fact that made the step done, null while it is not: MEMBERS_JOINED, EMAILS_INVITED or JOIN_LINK_READY for INVITE_MEMBERS (in that order of preference); SETTINGS_CONFIRMED; CONTEST_SET_UP.
                      * @enum {string|null}
                      */
-                    doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
+                    doneBy: "MEMBERS_JOINED" | "EMAILS_INVITED" | "JOIN_LINK_READY" | "FAVORITES_CHOSEN" | "SETTINGS_CONFIRMED" | "CONTEST_SET_UP" | null;
                     /** @description How many of `doneBy` there are, for MEMBERS_JOINED (members beyond the league's first) and EMAILS_INVITED (email invitations sent); null for the others and while not done. */
                     count: number | null;
                 }[];
@@ -36818,6 +36840,55 @@ export interface operations {
             };
             /** @description Standard API error envelope. */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+        };
+    };
+    getLeagueFavoriteSportLeagues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A league's favorite sport leagues (#2709). Favorites never restrict anything. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LeagueFavoriteSportLeaguesResponse"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorEnvelope"];
+                };
+            };
+            /** @description Standard API error envelope. */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

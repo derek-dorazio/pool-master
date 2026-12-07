@@ -295,7 +295,6 @@ export function bracketLeagueContextFixture(): LeagueContextResponse {
       planEntitlements: buildPlanEntitlements(),
       planRenewsAt: '2027-04-24T00:00:00.000Z',
       giftEndsAt: '2027-04-24T00:00:00.000Z',
-      mutedSportLeagueIds: [],
       eventEmailDelivery: 'PER_EVENT',
     },
     membership: {

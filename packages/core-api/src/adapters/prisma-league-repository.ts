@@ -200,7 +200,6 @@ function mapToLeague(row: PrismaLeague): League {
     hallOfLameVisible: row.hallOfLameVisible,
     plan: row.plan,
     planRenewsAt: row.planRenewsAt,
-    mutedSportLeagueIds: row.mutedSportLeagueIds,
     eventEmailDelivery: row.eventEmailDelivery,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -232,7 +231,6 @@ const row = await client.league.update({
       ...(updates.platformPointsProfileId !== undefined && { platformPointsProfileId: updates.platformPointsProfileId }),
       ...(updates.platformChampionshipProfileId !== undefined && { platformChampionshipProfileId: updates.platformChampionshipProfileId }),
       ...(updates.hallOfLameVisible !== undefined && { hallOfLameVisible: updates.hallOfLameVisible }),
-      ...(updates.mutedSportLeagueIds !== undefined && { mutedSportLeagueIds: updates.mutedSportLeagueIds }),
       ...(updates.eventEmailDelivery !== undefined && { eventEmailDelivery: updates.eventEmailDelivery }),
     },
 });
