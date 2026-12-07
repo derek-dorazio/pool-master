@@ -1051,7 +1051,7 @@ export const updateContestConfiguration = <ThrowOnError extends boolean = false>
 /**
  * Open a draft contest to the league
  *
- * Moves a DRAFT contest to OPEN so league members can see and enter it, and returns it as getContestConfiguration does. Commissioner only. There is no undo: from here its name, configuration and existence are locked. The event's field need not be ready; entries wait on it.
+ * Moves a DRAFT contest to OPEN so league members can see and enter it, and returns it as getContestConfiguration does. Commissioner only. There is no undo: from here its name, configuration and existence are locked. Whether a draft can open now is the managed contest's openBlockedBy, the same rule as the event, field and first-slot refusals below: a client shows it and works out no reason of its own.
  */
 export const openContest = <ThrowOnError extends boolean = false>(options: Options<OpenContestData, ThrowOnError>): RequestResult<OpenContestResponses, OpenContestErrors, ThrowOnError> => (options.client ?? client).post<OpenContestResponses, OpenContestErrors, ThrowOnError>({
     security: [{ scheme: 'bearer', type: 'http' }],

@@ -19,11 +19,10 @@ describe('contest readiness', () => {
 
   const CAN_OPEN = { openBlockedBy: null, startsAt: '2026-04-09T12:00:00.000Z' } as const;
 
-  it('passes every check for a released event with golfers and tiers whose contest can open, closing entries at the contest\'s own start', () => {
+  it('passes every check for a contest the API says can open: its field and tiers, and entries closing at the contest\'s own start', () => {
     const checks = getContestReadinessChecks(buildSportEvent({ startDate: '2026-04-01T12:00:00.000Z' }), CAN_OPEN, NOW);
     expect(checks.every((check) => check.isMet)).toBe(true);
     expect(checks.map((check) => check.label)).toEqual([
-      'Event released',
       '89 golfers in 6 tiers',
       'Entries close in 6 days',
     ]);
@@ -44,15 +43,16 @@ describe('contest readiness', () => {
       .toEqual({ id: 'can-open', isMet: true, label: 'Entries close at its first game' });
   });
 
-  it('fails the release and field checks exactly when the API gives those reasons, and names no tiers on a field not yet tiered', () => {
-    const notReady = getContestReadinessChecks(buildSportEvent({
-      participantCount: 0,
-      readinessStatus: 'NOT_RELEASED',
-      readinessReasons: ['EVENT_NOT_RELEASED', 'FIELD_NOT_LOADED'],
-      contestEligible: false,
-    }), CAN_OPEN, NOW);
-    expect(notReady.find((check) => check.id === 'released')).toEqual({ id: 'released', isMet: false, label: 'Event not released yet' });
-    expect(notReady.find((check) => check.id === 'field')).toMatchObject({ isMet: false, label: 'No golfers loaded yet' });
+  it.each([
+    ['EVENT_NOT_RELEASED', 'Waiting for the event to be released'],
+    ['FIELD_NOT_LOADED', 'Waiting for the field'],
+  ] as const)('shows only the API\'s reason %s while it waits on the event or its field, judging neither from the event itself', (openBlockedBy, label) => {
+    // The event read still says it is ready: the page goes by the API's openBlockedBy alone.
+    const checks = getContestReadinessChecks(buildSportEvent(), { openBlockedBy, startsAt: '2026-04-09T12:00:00.000Z' }, NOW);
+    expect(checks).toEqual([{ id: 'can-open', isMet: false, label }]);
+  });
+
+  it('names no tiers on a field not yet tiered', () => {
     const ready = getContestReadinessChecks(buildSportEvent({ tierCount: 0 }), CAN_OPEN, NOW);
     expect(ready.find((check) => check.id === 'field')).toMatchObject({ isMet: true, label: '89 golfers' });
   });

@@ -240,6 +240,16 @@ describe('Commissioner tools › Contests › one contest', () => {
     expect(rows[1]).toHaveTextContent('1 golfer');
   });
 
+  it('says a contest is not ready to open in the API\'s own words when the API says its field has not loaded', async () => {
+    primeMocks({ managedContest: buildManagedContest({ openBlockedBy: 'FIELD_NOT_LOADED' }) });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1');
+
+    expect(await screen.findByText('Not ready to open yet')).toBeInTheDocument();
+    expect(screen.getByTestId('contest-readiness-can-open')).toHaveTextContent('Waiting for the field');
+    expect(screen.queryByTestId('contest-readiness-field')).not.toBeInTheDocument();
+  });
+
   it('says a contest is not ready to open when the API says its cutoff has passed', async () => {
     primeMocks({ managedContest: buildManagedContest({ openBlockedBy: 'EVENT_STARTED' }) });
 

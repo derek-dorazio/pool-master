@@ -356,7 +356,7 @@ describe('ManageContestsPage', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Actions for Masters One-and-Done' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Open to league' }));
     expect(await screen.findByRole('dialog', { name: 'Open this contest to the league?' })).toBeInTheDocument();
-    expect(await screen.findByTestId('contest-open-readiness-checks')).toHaveTextContent('Event released');
+    expect(await screen.findByTestId('contest-open-readiness-checks')).toHaveTextContent('Entries close');
     expect(openContestMock).not.toHaveBeenCalled();
     await userEvent.click(screen.getByTestId('contest-open-confirm'));
 
