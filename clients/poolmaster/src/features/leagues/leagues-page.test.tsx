@@ -277,6 +277,20 @@ describe('Landing a signed-in user on a league', () => {
     expect(await screen.findByTestId('league-home-destination')).toHaveTextContent('League home ACTIVE1');
   });
 
+  it('lists a member\'s leagues, each linking to its home, when they have more than one and no remembered league, rather than picking one', async () => {
+    const activeNewest = buildLeague({ id: 'league-new', leagueCode: 'NEW1', name: 'Office Pool', createdAt: '2026-06-01T00:00:00.000Z' });
+    const older = buildLeague({ id: 'league-old', leagueCode: 'OLD1', name: 'Family Pool', createdAt: '2026-04-01T00:00:00.000Z' });
+    mockApi.listLeagues.mockResolvedValue(apiSuccess(listLeaguesData([older, activeNewest])));
+
+    renderWelcomePage();
+
+    expect(await screen.findByTestId('welcome-league-NEW1')).toHaveAttribute('href', '/league/NEW1');
+    expect(screen.getByTestId('welcome-league-OLD1')).toHaveAttribute('href', '/league/OLD1');
+    expect(screen.getByText('Office Pool')).toBeInTheDocument();
+    expect(screen.getByText('Family Pool')).toBeInTheDocument();
+    expect(screen.queryByTestId('league-home-destination')).not.toBeInTheDocument();
+  });
+
   it('honours a remembered active league over the newest one', async () => {
     const activeNewest = buildLeague({ id: 'league-new', leagueCode: 'NEW1', createdAt: '2026-06-01T00:00:00.000Z' });
     document.cookie = `${RECENT_LEAGUE_COOKIE}=ACTIVE1; Path=/`;
