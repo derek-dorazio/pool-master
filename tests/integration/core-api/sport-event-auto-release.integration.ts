@@ -3,7 +3,7 @@
  * sweep queues one RELEASE_SPORT_EVENT job per draft in its league's window, and the app's job
  * runner judges each event's ready checks as they stand. A ready draft is released and locked; a
  * draft failing a check stays a draft with the hold recorded on it, and a repeated hold for the
- * same checks leaves no job row; a draft outside its window is never queued. Only the event's
+ * same checks leaves no job row; a draft outside its window, or a test event, is never queued. Only the event's
  * fixture rows (what the sync would write) are inserted; the sweep, the job and its follow-ups are
  * the app's own. No mocks of the database.
  */
@@ -86,9 +86,10 @@ type League = Awaited<ReturnType<typeof syncedLeague>>;
 /**
  * A draft of the league starting `daysAhead` days from now, kept under BALLDONTLIE's id for it as
  * a sync creates one, on a slot the sync keeps (no test event) that the league's setup covers.
- * `ready` sets it up through the root admin's routes so every check passes (`setUp`).
+ * `ready` sets it up through the root admin's routes so every check passes (`setUp`);
+ * `testEvent` puts it on a test slot instead, making it a test event.
  */
-async function draftIn(league: League, daysAhead: number, { ready }: { ready: boolean }) {
+async function draftIn(league: League, daysAhead: number, { ready, testEvent = false }: { ready: boolean; testEvent?: boolean }) {
   const sportLeagueId = league.id;
   const prisma = getPrisma();
   const startDate = new Date(Date.now() + daysAhead * DAY_MS);
@@ -96,7 +97,7 @@ async function draftIn(league: League, daysAhead: number, { ready }: { ready: bo
     sportLeagueId, sportLeagueSeasonId: await fixtureSeasonId(prisma, sportLeagueId, 2026), name: `Auto Release Open ${randomUUID().slice(0, 8)}`, startDate,
     status: SportEventStatus.DRAFT, autoLifecycleEnabled: true, providerRef: { providerId: 'balldontlie', externalId: `auto-${randomUUID()}` },
   });
-  const seasonSlotId = await linkTestSlot(prisma, event, false);
+  const seasonSlotId = await linkTestSlot(prisma, event, testEvent);
   const { sportLeagueCompetitionSlotId } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { sportLeagueCompetitionSlotId: true } });
   await prisma.contestConfigTemplateSlot.create({ data: { sportLeagueId, templateId: league.templateId, sportLeagueCompetitionSlotId } });
   const draft = { ...event, seasonSlotId };
@@ -165,6 +166,17 @@ describe('the automatic release of a synced draft (#1823)', () => {
     expect([lockedPrices.statusCode, errorCode(lockedPrices)]).toEqual([409, 'SPORT_EVENT_TIERS_LOCKED']);
     const held = await getApp().inject({ method: 'PUT', url: slotRoute(emptyTier, 'tiers'), headers: admin.headers, payload: { tiers: [{ tierKey: 'T1', tierNumber: 1 }] } });
     expect(held.statusCode).toBe(200);
+  });
+
+  it('never queues a test event, even a draft in its window whose every check passes', async () => {
+    const league = await syncedLeague();
+    const testDraft = await draftIn(league, 3, { ready: true, testEvent: true });
+
+    await sweep();
+    await drainBackgroundJobs();
+
+    await expect(releaseJobs(testDraft.id)).resolves.toEqual([]);
+    await expect(stored(testDraft.id)).resolves.toEqual({ status: SportEventStatus.DRAFT, releasedAt: null, autoReleaseCheckedAt: null, autoReleaseOutcome: null, autoReleaseFailedChecks: [] });
   });
 
   it('leaves no job row for a second hold on the same checks, only moving its check time, and releases the draft on the sweep after its checks pass', async () => {

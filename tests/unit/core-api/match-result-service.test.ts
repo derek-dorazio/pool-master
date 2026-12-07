@@ -38,6 +38,10 @@ class HomeAwayResults {
     return (await this.service.recordResult(sportEventId, place, homeAwayResult(result))).map(homeAwayOf);
   }
 
+  async enterResult(sportEventId: string, place: MatchPlace, result: HomeAwayResultRequest) {
+    return (await this.service.enterResult(sportEventId, place, homeAwayResult(result))).map(homeAwayOf);
+  }
+
   async cancelMatch(sportEventId: string, place: MatchPlace) {
     return (await this.service.cancelMatch(sportEventId, place)).map(homeAwayOf);
   }
@@ -875,14 +879,32 @@ describe('MatchResultService period scores', () => {
 });
 
 describe('MatchResultService results — a cancelled game', () => {
-  it('refuses (409 MATCH_CANCELLED) a result for a cancelled game of a week, leaving it cancelled: a cancelled game has no score', async () => {
+  it('refuses (409 MATCH_CANCELLED) an entered result for a cancelled game of a week, leaving it cancelled: a cancelled game has no score', async () => {
     const { service, event } = await week();
     await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 });
 
-    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 2 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 17 }))
+    await expect(service.enterResult(event.id, { roundNumber: 1, matchNumber: 2 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 17 }))
       .rejects.toMatchObject({ code: 'MATCH_CANCELLED', statusCode: 409 });
     const games = await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 });
     expect(games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 2 }))?.status).toBe(MatchStatus.CANCELLED);
+  });
+  it('takes the feed\'s final for a game it had cancelled, completing it with the score: the provider reversed the cancellation', async () => {
+    const { service, event } = await week();
+    await service.cancelMatch(event.id, { roundNumber: 1, matchNumber: 2 });
+
+    const games = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 2 }, { winnerSide: MatchSide.HOME, homeScore: 24, awayScore: 17 });
+
+    expect(games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 2 }))).toMatchObject({
+      status: MatchStatus.COMPLETED, homeScore: 24, awayScore: 17, completedAt: expect.any(Date),
+    });
+  });
+
+  it('enters a result for a game that is not cancelled, as the feed\'s path does', async () => {
+    const { service, event } = await week();
+
+    const games = await service.enterResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.AWAY, homeScore: 10, awayScore: 13 });
+
+    expect(games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 1 }))).toMatchObject({ status: MatchStatus.COMPLETED, homeScore: 10, awayScore: 13 });
   });
 });
 
