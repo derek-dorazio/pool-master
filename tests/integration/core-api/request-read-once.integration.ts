@@ -654,7 +654,7 @@ async function slotStatusRequest(headers: Record<string, string>, eventId: strin
 }
 
 describe('Finishing an event (#1355, #1448, 18.A)', () => {
-  it('answers an event\'s status change with a fixed set of statements that settles nothing, then settles its contest in the job, reading its final places once for its championship finishes and once for its results email, and asks once whether its championship year can close', async () => {
+  it('answers an event\'s status change with a fixed set of statements that settles nothing, then settles its contest in the job, reading its final places once for its championship finishes and once for its results email', async () => {
     const { admin, eventId, contestId, commissionerId } = await squaresContestUnderWay({ gameFinished: true, contestType: 'SURVIVOR' });
 
     const { response, statements } = await measureRequest(await slotStatusRequest(admin.headers, eventId, 'COMPLETED'));
@@ -686,8 +686,8 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
     expect(finalPlaceReads(jobStatements, contestId)).toBe(2);
     // The settle job's contest wrote its final results email job, which queued the email, and the
     // settlement's frozen week asked for one more rebuild of the event's boards after the status
-    // change's own, its completion the rebuild of its own boards, and the contest going final asked
-    // whether its league's championship year can close (#2021).
+    // change's own, and its completion the rebuild of its own boards. No event closes a
+    // championship year (#2666).
     await expect(getPrisma().backgroundJob.findMany({ select: { type: true, status: true }, orderBy: { type: 'asc' } })).resolves.toEqual([
       { type: 'CONTEST_SETTLED_EMAILS', status: 'SUCCEEDED' },
       { type: 'REBUILD_LEADERBOARDS', status: 'SUCCEEDED' },
@@ -697,15 +697,12 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       // it, and this app runs no status refresh, so that job waits.
       { type: 'ACTIVATE_EVENT_CONTESTS', status: 'SUCCEEDED' },
       { type: 'REFRESH_EVENT_STATUS', status: 'QUEUED' },
-      { type: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR', status: 'SUCCEEDED' },
-      { type: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS', status: 'SUCCEEDED' },
       // This app runs no rating either, so the completed slot's rating of its league waits.
       { type: 'RATE_LEAGUE_PLAYERS', status: 'QUEUED' },
       // The slot's settle job, and the one settle job it queued for its one contest (18.A).
       { type: 'SETTLE_SLOT_CONTESTS', status: 'SUCCEEDED' },
       { type: 'SETTLE_CONTEST', status: 'SUCCEEDED' },
-      // The slot completes its Season competition, which completes its phase, which asks whether
-      // the Season's championship years can close (#2158).
+      // The slot completes its Season competition, which completes its phase (#2158).
       { type: 'REFRESH_SEASON_COMPETITION_STATUS', status: 'SUCCEEDED' },
       { type: 'REFRESH_SEASON_PHASE_STATUS', status: 'SUCCEEDED' },
       // The completed slot and the contest gone final each look for a cup due to crown (#2036).
