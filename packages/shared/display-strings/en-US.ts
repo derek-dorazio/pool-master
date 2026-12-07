@@ -889,6 +889,7 @@ export const enUS = {
       CLOSE_RESETTLED_SLOT_FINDINGS: 'Close a re-settled slot\'s findings',
       CONTEST_RESULTS_CORRECTED_EMAILS: 'Results corrected',
       SETTLE_GAME_CONTESTS: 'Settle game contests',
+      SETTLE_GAME_CONTEST: 'Settle a game contest',
       REBUILD_LEADERBOARDS: 'Rebuild leaderboards',
       SYNC_LEAGUE_EVENTS: 'Event list',
       RELEASE_SPORT_EVENT: 'Release check',

@@ -15,7 +15,7 @@ import {
   ContestStartedEmailsJobPayloadSchema,
 } from '../notifications/contest-email-job-requests';
 import { SettleContestJobPayloadSchema, SettleSlotContestsJobPayloadSchema } from '../contests/settle-slot-job-requests';
-import { SettleGameContestsJobPayloadSchema } from '../contests/settle-game-job-requests';
+import { SettleGameContestJobPayloadSchema, SettleGameContestsJobPayloadSchema } from '../contests/settle-game-job-requests';
 import { CloseResettledSlotFindingsJobPayloadSchema, ResettleContestJobPayloadSchema, ResettleSlotContestsJobPayloadSchema } from '../events/slot-resettle-job-requests';
 import { LeaderboardRebuildSubject, RebuildLeaderboardsJobPayloadSchema } from '../contests/leaderboard-rebuild-job-requests';
 import { ReleaseSportEventJobPayloadSchema } from '../events/release-sport-event-job';
@@ -55,6 +55,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]: CloseResettledSlotFindingsJobPayloadSchema,
   [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS]: ContestResultsCorrectedEmailsJobPayloadSchema,
   [BackgroundJobType.SETTLE_GAME_CONTESTS]: SettleGameContestsJobPayloadSchema,
+  [BackgroundJobType.SETTLE_GAME_CONTEST]: SettleGameContestJobPayloadSchema,
   [BackgroundJobType.REBUILD_LEADERBOARDS]: RebuildLeaderboardsJobPayloadSchema,
   [BackgroundJobType.SYNC_LEAGUE_EVENTS]: SyncLeagueEventsJobPayloadSchema,
   [BackgroundJobType.RELEASE_SPORT_EVENT]: ReleaseSportEventJobPayloadSchema,
@@ -113,6 +114,7 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS]: () => ({}),
   [BackgroundJobType.SETTLE_GAME_CONTESTS]: ({ sportEventId }) => ({ sportEventId }),
+  [BackgroundJobType.SETTLE_GAME_CONTEST]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.REBUILD_LEADERBOARDS]: ({ subject, id }) => (subject === LeaderboardRebuildSubject.EVENT ? { sportEventId: id } : {}),
   [BackgroundJobType.RELEASE_SPORT_EVENT]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.SYNC_LEAGUE_EVENTS]: ({ sportLeagueId }) => ({ sportLeagueId }),
