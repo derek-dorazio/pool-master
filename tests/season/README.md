@@ -64,4 +64,5 @@ forward would be: the move reaches the app through the sync, like every other re
 a fresh environment, against `rows.ts`, the list of what each row plays. It prints the setups no
 row plays (and writes them to the CI job's summary) and fails when `rows.ts` names one nothing
 offers. It is report-only until every feed league has its row. A new row adds its league and
-contest types to `rows.ts`.
+contest types to `rows.ts`, and a row that stops playing a type takes it out, in the same PR:
+until the guard turns strict, `rows.ts` is what it trusts.

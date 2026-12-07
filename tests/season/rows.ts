@@ -1,11 +1,14 @@
 /**
  * What the suite's rows play (test code): each feed league's contest types, by the league's URL
  * segment, and the row file that plays them. `coverage.season.ts` reads this against what the
- * reference data offers.
+ * reference data offers. A row's change to what it plays changes this list in the same PR.
  */
+import type { ContestConfigTemplateListResponse } from '@poolmaster/shared/generated/hey-api';
+
 export interface CoveredSetup {
   league: string;
-  contestType: string;
+  contestType: ContestConfigTemplateListResponse['templates'][number]['contestType'];
+  /** The row's file in this folder: the guard checks it is there. */
   row: string;
 }
 

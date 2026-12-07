@@ -6,7 +6,8 @@
  * (#2744). No league's sync is on here, so a Clutch Card setup, offered only by a league whose feed
  * scores players, is not listed yet; the guard turns the syncs on when the Clutch Card rows come.
  */
-import { appendFileSync } from 'node:fs';
+import { appendFileSync, existsSync } from 'node:fs';
+import path from 'node:path';
 import { getSportLeagueStructure, listContestConfigTemplates, listSportLeagues } from '@poolmaster/shared/generated/hey-api';
 import { must } from './harness';
 import { COVERED } from './rows';
@@ -20,7 +21,7 @@ afterAll(async () => {
 
 const pairKey = (league: string, contestType: string) => `${league} ${contestType}`;
 
-test('every feed league\'s contest types are listed against the rows that play them, and every row plays one on offer', async () => {
+test('every feed league\'s contest types are listed against the rows that play them, and every row plays one on offer from a file that is there', async () => {
   run = await SeasonRun.start([], () => ({}));
   const admin = run.admin;
   const offered = new Set<string>();
@@ -40,4 +41,5 @@ test('every feed league\'s contest types are listed against the rows that play t
   if (summary) appendFileSync(summary, `${report}\n`);
 
   expect(COVERED.filter((each) => !offered.has(pairKey(each.league, each.contestType)))).toEqual([]);
+  expect(COVERED.filter((each) => !existsSync(path.join(__dirname, each.row)))).toEqual([]);
 });
