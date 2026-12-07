@@ -516,7 +516,8 @@ own password, once the password write commits. Like the reset,
 they have no switch in EMAIL_CONFIG. A failure to queue one is logged and never undoes the change.
 
 Email changed emails (`EMAIL_CHANGED`, #903 A5) go to the account's **old** address whenever its
-email changes, by its owner or by a root admin, once the write commits. They say the new address
+email changes, by its owner or by a root admin, in the same transaction as the change and its
+undo link (#2680). They say the new address
 and when, and carry a "Put my address back" link (`/undo-email-change#token=...`, live 7 days,
 stored only as its SHA-256 in `email_change_undo_tokens`). A password reset can't be that link,
 as a reset goes to the account's new address. The link opens a page whose button calls
@@ -524,8 +525,9 @@ as a reset goes to the account's new address. The link opens a page whose button
 any later change and the open reset links, replaces the password with a random one nobody knows
 (whoever changed the address knew the old one), and signs the account out everywhere; the person then
 resets their password. Like the reset, the email has no switch in EMAIL_CONFIG, the outbox keeps
-no copy of it once sent, and it is never sent after its link is dead. A failure to queue one is
-logged and never undoes the change.
+no copy of it once sent, and it is never sent after its link is dead. When the email, its link or
+the change cannot be written, none of them is: the save answers an error and the old address stays,
+so an address never changes without its old owner being told and given the way back.
 
 "Contest is live" emails (`CONTEST_STARTED_SUMMARY`) are queued when a sport event moves to
 `IN_PROGRESS` (a root admin's transition, or the lifecycle scheduler) and first moves its

@@ -28,6 +28,9 @@ const DATA: EmailChangedEmailData = {
   undoDays: 7,
 };
 
+/** For a test that changes no address: a change would fail loudly. */
+const NO_EMAIL_CHANGES = { run: () => Promise.reject(new Error('no email change in this test')) };
+
 describe('EMAIL_CHANGED email', () => {
   it('tells the old address the new one and when, that it gets no more email, and links to put it back', () => {
     const message = renderSystemEmailTemplate('EMAIL_CHANGED', DATA, { timeZone: 'UTC' });
@@ -69,6 +72,7 @@ describe('undo link rate limit', () => {
       users: fakeUserRepo(),
       prisma: asPrismaClient({}),
       email: emailServiceOver({ providerName: 'smtp', send: () => Promise.resolve({ provider: 'smtp' }) }),
+      emailChanges: NO_EMAIL_CHANGES,
       appBaseUrl: 'https://app.example.test',
       undosPerMinute: 2,
     });
@@ -120,6 +124,7 @@ describe('undo race for the old address', () => {
         $transaction: jest.fn((run: (client: typeof tx) => Promise<unknown>) => run(tx)),
       }),
       email: emailServiceOver({ providerName: 'smtp', send: () => Promise.resolve({ provider: 'smtp' }) }),
+      emailChanges: NO_EMAIL_CHANGES,
       appBaseUrl: 'https://app.example.test',
     });
 
@@ -127,51 +132,70 @@ describe('undo race for the old address', () => {
   });
 });
 
-describe('telling the old address of an email change', () => {
-  const user = { id: 'user-1', email: 'riley.new@example.test', firstName: 'Riley', lastName: 'Q', username: 'riley' } as User;
-  const change = { user, oldEmail: 'riley@example.test', changedBy: EmailChangedBy.ACCOUNT_OWNER, changedAt: new Date('2026-10-22T14:05:00.000Z') };
+describe('changing an account\'s email address', () => {
+  const user = { id: 'user-1', email: 'riley@example.test', firstName: 'Riley', lastName: 'Q', username: 'riley' } as User;
+  const change = {
+    user,
+    updates: { email: 'riley.new@example.test', firstName: 'Riley', lastName: 'Q' },
+    changedBy: EmailChangedBy.ACCOUNT_OWNER,
+    changedAt: new Date('2026-10-22T14:05:00.000Z'),
+  };
 
-  function tellingService(send: jest.Mock, transactionFails = false) {
-    const tx = { emailChangeUndoToken: { deleteMany: jest.fn(async () => ({ count: 0 })), create: jest.fn(async () => ({ id: 'undo-1' })) } };
+  /** The real email service's batch path, recording into a transaction whose steps are spies. */
+  function changingService(status: EmailMessageStatus = EmailMessageStatus.QUEUED, options: { writeFails?: boolean; recordsNothing?: boolean } = {}) {
+    const repos = {
+      users: { update: jest.fn(async (_id: string, updates: { email?: string }) => ({ ...user, ...updates })) },
+      undoTokens: { issue: jest.fn(async () => { if (options.writeFails) throw new Error('database unavailable'); }) },
+      emails: { recordMany: jest.fn(async (records: readonly { status: EmailMessageStatus }[]) => records.map((record) => ({ id: 'email-1', status, skipReason: record.status === EmailMessageStatus.SKIPPED ? 'DISABLED' : null, created: true }))) },
+    };
+    const sendMany = jest.fn(async (_key: string, inputs: readonly unknown[], record: (records: readonly { status: EmailMessageStatus }[]) => Promise<unknown[]>) => (
+      options.recordsNothing ? [] : record(inputs.map(() => ({ status })))
+    ));
     const logger = fakeLogger();
     const service = new EmailChangeUndoService({
       users: fakeUserRepo(),
-      prisma: asPrismaClient({
-        $transaction: jest.fn(async (run: (client: typeof tx) => Promise<unknown>) => {
-          if (transactionFails) throw new Error('database unavailable');
-          return run(tx);
-        }),
-      }),
-      email: { send },
+      prisma: asPrismaClient({}),
+      emailChanges: { run: (work) => work(repos as never) },
+      email: { sendMany: sendMany as never },
       appBaseUrl: 'https://app.example.test',
       logger,
     });
-    return { service, tx, logger };
+    return { service, repos, sendMany, logger };
   }
 
-  it('stores a hashed undo link and emails it to the old address about that link, logging it queued', async () => {
-    const send = jest.fn(async () => ({ status: EmailMessageStatus.QUEUED }));
-    const { service, tx, logger } = tellingService(send);
+  it('writes the new address and a hashed undo link and queues the email to the old address about that link, in one transaction, logging it queued', async () => {
+    const { service, repos, sendMany, logger } = changingService();
 
-    await service.tellOldAddress(change);
+    await expect(service.changeEmail(change)).resolves.toMatchObject({ id: 'user-1', email: 'riley.new@example.test' });
 
-    expect(tx.emailChangeUndoToken.create).toHaveBeenCalledTimes(1);
-    const [[key, mail]] = send.mock.calls as unknown as Array<[string, { to: { email: string }; about: string }]>;
+    expect(repos.users.update).toHaveBeenCalledWith('user-1', change.updates);
+    const [[issued]] = repos.undoTokens.issue.mock.calls as unknown as Array<[{ id: string; oldEmail: string; tokenHash: string }]>;
+    expect(issued).toMatchObject({ userId: 'user-1', oldEmail: 'riley@example.test' });
+    expect(issued.tokenHash).toMatch(/^[0-9a-f]{64}$/);
+    const [[key, [mail]]] = sendMany.mock.calls as unknown as Array<[string, Array<{ to: { email: string }; about: object; data: { newEmail: string } }>]>;
     expect(key).toBe('EMAIL_CHANGED');
     expect(mail.to.email).toBe('riley@example.test');
-    expect(mail.about).toEqual({ kind: EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN, emailChangeUndoTokenId: 'undo-1' });
+    expect(mail.data.newEmail).toBe('riley.new@example.test');
+    expect(mail.about).toEqual({ kind: EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN, emailChangeUndoTokenId: issued.id });
+    expect(repos.emails.recordMany).toHaveBeenCalledTimes(1);
     expect(logger.info).toHaveBeenCalledWith(expect.objectContaining({ action: 'userService.emailChanged.emailQueued' }), expect.any(String));
   });
 
-  it('logs an email skipped by email settings as skipped, and a failed write as failed, never throwing', async () => {
-    const skipped = tellingService(jest.fn(async () => ({ status: EmailMessageStatus.SKIPPED, skipReason: 'DISABLED' })));
-    const failing = tellingService(jest.fn(), true);
+  it('logs an email skipped by email settings as skipped while the change stands, and throws a failed write to the caller', async () => {
+    const skipped = changingService(EmailMessageStatus.SKIPPED);
+    const failing = changingService(EmailMessageStatus.QUEUED, { writeFails: true });
 
-    await skipped.service.tellOldAddress(change);
-    await expect(failing.service.tellOldAddress(change)).resolves.toBeUndefined();
+    await expect(skipped.service.changeEmail(change)).resolves.toMatchObject({ email: 'riley.new@example.test' });
+    await expect(failing.service.changeEmail(change)).rejects.toThrow('database unavailable');
 
     expect(skipped.logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'userService.emailChanged.emailSkipped' }), expect.any(String));
-    expect(failing.logger.error).toHaveBeenCalledWith(expect.objectContaining({ action: 'userService.emailChanged.emailFailed' }), expect.any(String));
+    expect(failing.repos.emails.recordMany).not.toHaveBeenCalled();
+  });
+
+  it('fails rather than answer an unchanged account when the email batch never ran its write', async () => {
+    const { service } = changingService(EmailMessageStatus.QUEUED, { recordsNothing: true });
+
+    await expect(service.changeEmail(change)).rejects.toThrow('Recorded no email change for user user-1');
   });
 });
 
@@ -198,7 +222,8 @@ describe('using an undo link', () => {
         emailChangeUndoToken: { findFirst: jest.fn(async () => (options.found === undefined ? link : options.found)) },
         $transaction: jest.fn((run: (client: typeof tx) => Promise<unknown>) => run(tx)),
       }),
-      email: { send: jest.fn() },
+      email: { sendMany: jest.fn() },
+      emailChanges: NO_EMAIL_CHANGES,
       appBaseUrl: 'https://app.example.test',
       logger,
     });

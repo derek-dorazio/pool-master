@@ -452,6 +452,34 @@ export interface InvitationEmailTransaction {
   run<T>(work: (repos: InvitationEmailRepositories) => Promise<T>): Promise<T>;
 }
 
+/** An undo link for one email change (#903 A5), stored only as its hash. */
+export interface EmailChangeUndoTokenIssue {
+  /** Chosen by the caller, so the email about the link can name it before the write. */
+  id: string;
+  userId: string;
+  tokenHash: string;
+  oldEmail: string;
+  expiresAt: Date;
+  createdAt: Date;
+  /** The account's undo rows created before this are deleted. */
+  pruneBefore: Date;
+}
+
+export interface EmailChangeRepositories {
+  users: Pick<UserRepository, 'update'>;
+  undoTokens: { issue(token: EmailChangeUndoTokenIssue): Promise<void> };
+  emails: Pick<EmailMessageRepository, 'recordMany'>;
+}
+
+/**
+ * Runs `work` in one transaction (#2680): an account's new email address, its undo link and the
+ * notice to the old address commit together or not at all, so the address never changes without
+ * the old one being told and given the way back.
+ */
+export interface EmailChangeTransaction {
+  run<T>(work: (repos: EmailChangeRepositories) => Promise<T>): Promise<T>;
+}
+
 // --- Sport & Participant ---
 
 export interface ParticipantSearchFilters {

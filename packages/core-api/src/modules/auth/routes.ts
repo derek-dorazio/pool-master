@@ -19,7 +19,7 @@ import { createAuthHandlers } from './handler';
 import type { SignInRateLimitModuleOptions } from './sign-in-rate-limit';
 import { readApplicationBaseUrl, type MailModuleOptions } from '../email';
 import { getAppPrisma } from '../../core/prisma-context';
-import { PrismaUserRepository } from '../../adapters';
+import { PrismaEmailChangeTransaction, PrismaUserRepository } from '../../adapters';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
@@ -41,7 +41,7 @@ export function authModule(fastify: FastifyInstance, opts: MailModuleOptions & S
     appBaseUrl,
     logger: fastify.log,
   });
-  const emailChangeUndoService = new EmailChangeUndoService({ users, prisma, email: opts.email, appBaseUrl, logger: fastify.log });
+  const emailChangeUndoService = new EmailChangeUndoService({ users, prisma, emailChanges: new PrismaEmailChangeTransaction(prisma), email: opts.email, appBaseUrl, logger: fastify.log });
   const handlers = createAuthHandlers(authService, passwordResetService, emailChangeUndoService, opts.signInRateLimit);
 
   // --- Registration ---
