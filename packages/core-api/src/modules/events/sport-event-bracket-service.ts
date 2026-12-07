@@ -20,6 +20,7 @@
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
+  BracketSeatRepository,
   ContestEntryRoundMatchPredictionRepository,
   ContestRepository,
   MatchSideWrite,
@@ -48,6 +49,7 @@ import {
   playsKnockoutRounds,
   SlotPairing,
   type SportEvent,
+  type SportEventParticipant,
   type SportEventRound,
   type SportEventRoundMatch,
   SportEventStatus,
@@ -60,7 +62,8 @@ import { roundLabels } from '@poolmaster/shared/display-strings';
 import { SportEventError } from './errors';
 import { combineJobsForWrite, type JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { findReseededPlaceGaps, findRoundMatchupProblems, proposeRoundMatchups, reseededRounds, roundPlacementBlocker, type RoundMatchup } from './bracket-reseed';
+import { findReseededPlaceGaps, findRoundMatchupProblems, findUnevenReseedGroups, proposeRoundMatchups, reseededRounds, roundPlacementBlocker, type ReseedBye, type RoundMatchup } from './bracket-reseed';
+import { reseedByesOf } from './seeded-bracket';
 
 /** Where a match's winner moves on to: the next match, by round and number, and the side it fills there. */
 export interface BracketAdvance extends MatchPlace {
@@ -328,6 +331,8 @@ export interface SportEventBracketServiceDeps {
   rounds: Pick<SportEventRoundRepository, 'findBySportEvent'>;
   field: SportEventParticipantRepository;
   matches: SportEventRoundMatchRepository;
+  /** The Season seats, read for the byes a reseeded round's teams include (#2749). */
+  seats: Pick<BracketSeatRepository, 'findSeatsForEvent'>;
   /** Whether a game has picks: a released game's spread is fixed once it has (#720). */
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'hasAnyOnMatch'>;
   /** A game's new time can move its contests' entry reminders (#1170). */
@@ -541,11 +546,13 @@ export class SportEventBracketService {
     if (bracket.length === 0) {
       return ['its bracket is not loaded'];
     }
-    // A reseeded round's teams are placed after the round before it is played.
-    const rounds = await this.deps.rounds.findBySportEvent(event.id);
-    const reseeds = reseedsOf(rounds);
-    const placedLater = reseeds ? reseededRounds(bracket) : new Set<number>();
-    const named = new Set<string>();
+    // A reseeded round's teams are placed after the round before it is played: read off the
+    // matches' own slots, so the rounds are read only to name a gap.
+    const placedLater = reseededRounds(bracket);
+    const reseeds = placedLater.size > 0;
+    // A bye waits out its round's pairing on its seat (#2749): it is in the bracket, though no side names it yet.
+    const byes = reseeds ? await this.reseedByes(event.id, field) : [];
+    const named = new Set<string>(byes.map((bye) => bye.sportEventParticipantId));
     let emptySides = 0;
     for (const match of bracket) {
       for (const { sideNumber, sportEventParticipantId } of match.sides) {
@@ -562,11 +569,16 @@ export class SportEventBracketService {
     if (emptySides > 0) {
       blockers.push(`${emptySides} bracket place(s) have no ${participant.one} and no earlier match to fill them`);
     }
-    if (reseeds) {
-      const nameOfRound = roundLabels(rounds);
-      for (const gap of findReseededPlaceGaps(bracket)) {
+    const gaps = reseeds ? findReseededPlaceGaps(bracket, byes) : [];
+    const uneven = reseeds ? findUnevenReseedGroups(bracket, byes) : [];
+    if (gaps.length > 0 || uneven.length > 0) {
+      const nameOfRound = roundLabels(await this.deps.rounds.findBySportEvent(event.id));
+      for (const gap of gaps) {
         const where = gap.seedGroupName === null ? nameOfRound(gap.roundNumber) : `${nameOfRound(gap.roundNumber)} in ${gap.seedGroupName}`;
         blockers.push(`${where} has ${gap.openPlaces} open place(s) for ${gap.winnersToCome} ${nameOfRound(gap.roundNumber - 1)} winner(s) still to come`);
+      }
+      for (const group of uneven) {
+        blockers.push(`${nameOfRound(group.roundNumber)} has ${group.teamsToCome} ${group.seedGroupName ?? 'group'} team(s) to come, but a group's teams meet in pairs until one is left`);
       }
     }
     const missing = field.filter((entry) => entry.status === SportEventParticipantStatus.ACTIVE && !named.has(entry.id)).length;
@@ -588,8 +600,8 @@ export class SportEventBracketService {
    * started; 422 BRACKET_INVALID when the teams left do not fit the round's places.
    */
   async proposeRoundMatchups(sportEventId: string, roundNumber: number): Promise<RoundMatchup[]> {
-    const { bracket, seedOf } = await this.requireReseededRound(sportEventId, roundNumber);
-    const { matchups, problems } = proposeRoundMatchups(bracket, roundNumber, seedOf);
+    const { bracket, seedOf, byes } = await this.requireReseededRound(sportEventId, roundNumber);
+    const { matchups, problems } = proposeRoundMatchups(bracket, roundNumber, seedOf, byes);
     if (problems.length > 0) {
       this.deps.logger?.warn({ sportEventId, roundNumber, problems }, 'Could not propose a reseeded round');
       throw new SportEventError(`Round ${roundNumber} cannot be reseeded: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
@@ -605,8 +617,8 @@ export class SportEventBracketService {
    * starts. Returns the bracket.
    */
   async setRoundMatchups(sportEventId: string, roundNumber: number, matchups: readonly RoundMatchup[]): Promise<SportEventRoundMatch[]> {
-    const { bracket, seedOf } = await this.requireReseededRound(sportEventId, roundNumber);
-    const problems = findRoundMatchupProblems(bracket, roundNumber, matchups, seedOf);
+    const { bracket, seedOf, byes } = await this.requireReseededRound(sportEventId, roundNumber);
+    const problems = findRoundMatchupProblems(bracket, roundNumber, matchups, seedOf, byes);
     if (problems.length > 0) {
       this.deps.logger?.warn({ sportEventId, roundNumber, problems }, 'Refused a reseeded round with problems');
       throw new SportEventError(`Round ${roundNumber} cannot be set: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
@@ -623,8 +635,8 @@ export class SportEventBracketService {
     return this.deps.matches.findBySportEvent(sportEventId);
   }
 
-  /** The bracket and its seeds, for a released event's reseeded round that can be placed now. */
-  private async requireReseededRound(sportEventId: string, roundNumber: number): Promise<{ bracket: SportEventRoundMatch[]; seedOf: Map<string, number | null> }> {
+  /** The bracket, its seeds and its byes, for a released event's reseeded round that can be placed now. */
+  private async requireReseededRound(sportEventId: string, roundNumber: number): Promise<{ bracket: SportEventRoundMatch[]; seedOf: Map<string, number | null>; byes: ReseedBye[] }> {
     const event = await this.requireBracketEvent(sportEventId);
     if (!(await this.reseeds(event))) {
       throw new SportEventError(`Sport event ${sportEventId}'s bracket does not reseed: each winner's next match is fixed by its link.`, 'BRACKET_NOT_RESEEDED', 422);
@@ -644,7 +656,12 @@ export class SportEventBracketService {
       this.deps.logger?.warn({ sportEventId, roundNumber, code: blocker.code }, 'Refused to place a reseeded round');
       throw new SportEventError(`Round ${roundNumber} cannot be placed: ${blocker.reason}.`, blocker.code, 409);
     }
-    return { bracket, seedOf: new Map(field.map((entry) => [entry.id, entry.seedNumber ?? null])) };
+    return { bracket, seedOf: new Map(field.map((entry) => [entry.id, entry.seedNumber ?? null])), byes: await this.reseedByes(sportEventId, field) };
+  }
+
+  /** The teams entering a reseeded round on a bye, from the event's Season seats (#2749); none for an event with no seats. */
+  private async reseedByes(sportEventId: string, field: readonly Pick<SportEventParticipant, 'id' | 'participantId'>[]): Promise<ReseedBye[]> {
+    return reseedByesOf(await this.deps.seats.findSeatsForEvent(sportEventId), field);
   }
 
   /** Whether the event's bracket reseeds: its slots are paired by reseeding (#2006). */

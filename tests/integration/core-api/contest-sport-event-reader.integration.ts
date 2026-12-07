@@ -10,6 +10,7 @@ import {
   PrismaSportEventSlotTierRepository,
 } from '../../../packages/core-api/src/adapters';
 import { createContestSportEventReader } from '../../../packages/core-api/src/modules/contest-management/contest-sport-event-reader';
+import { PrismaBracketSeatRepository } from '../../../packages/core-api/src/adapters/prisma-bracket-seat-repository';
 import { fixtureSeasonId, putEventInSlot } from '../../support/event-edition';
 
 // Contest creation's event reads against real Postgres (#2241): a soccer tournament's sweepstake is
@@ -34,6 +35,7 @@ function reader() {
     playerSets: new PrismaPlayerTierSetRepository(prisma),
     matches: new PrismaSportEventRoundMatchRepository(prisma),
     rounds: new PrismaSportEventRoundRepository(prisma),
+    seats: new PrismaBracketSeatRepository(prisma),
   });
 }
 

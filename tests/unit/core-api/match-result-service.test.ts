@@ -5,7 +5,7 @@ import { SportEventBracketService } from '../../../packages/core-api/src/modules
 import type { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
 import { MatchResultService, type MatchResultServiceDeps, describeScoreProblem, gameStandings } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
 import { bracketInput, homeAwayOf, homeAwayPeriod, homeAwayResult, legacyMatch, placeTeam, type HomeAwayResultRequest } from '../../support/match-sides';
-import { InMemorySportEvents, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
+import { InMemorySportEvents, NO_BRACKET_SEATS, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { expectDefined } from '../../support/expect-defined';
 import { eventRebuildJob } from '../../support/recording-leaderboard-rebuilds';
 import { finalChampionRefreshJob, remindersRecheckJob, slotStatusRefreshJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
@@ -103,7 +103,7 @@ async function setup({ sport = Sport.BASKETBALL, status = SportEventStatus.IN_PR
     return store.addToField(event.id, team.id, { seedNumber: index + 1 });
   });
   let sequence = 0;
-  const brackets = new SportEventBracketService({ domainEvents: testDomainEvents(),
+  const brackets = new SportEventBracketService({ ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),
@@ -142,7 +142,7 @@ async function week() {
   const [bills, jets, chiefs, raiders] = ['Bills', 'Jets', 'Chiefs', 'Raiders'].map((name) =>
     store.addToField(event.id, store.addParticipant(sportRow.id, name, { participantType: 'TEAM' }).id));
   let sequence = 0;
-  await new SportEventBracketService({ domainEvents: testDomainEvents(),
+  await new SportEventBracketService({ ...NO_BRACKET_SEATS, domainEvents: testDomainEvents(),
     sportEvents: store.sportEventRepo(),
     rounds: store.roundRepo(),
     field: store.fieldRepo(),

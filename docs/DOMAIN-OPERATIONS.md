@@ -853,7 +853,16 @@ next match; release lets the round after them wait with empty sides, one per win
 come in each region, and a result there places no one. The final is still the one match of the FINAL slot's round. Once the admin sets the next round,
 a changed or cleared result in the round before swaps or empties the team it placed, until that
 team's next match has a result (409 `SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED`). A winner waiting to be
-placed stands `ACTIVE`.
+placed stands `ACTIVE`. A team seated on a later round of a seated bracket that starts no match there (a 1 seed's bye,
+#2749) is a bye still to come: release counts it as one more team entering that round in its group,
+the proposal pairs it with the round before's winners, and it is never counted twice once a side names
+it. A reseeded round's match that no seat or link reaches has no conference or region of its own:
+it takes its teams'. Each team keeps the group it was seated in (a winner from the match it won, a
+bye from its seat), meets a team of its own group while another enters the round, and only a group's
+last team meets another group's (the Super Bowl). Release also holds a group entering such matches
+with an odd number of teams other than one. A bracket pick'em reads the same byes: an entry's 1 seed
+enters its predicted Divisional game by the same reseeding, and contest create and opening find the
+bracket fillable before Wild Card weekend.
 
 A bracket contest scores by `KNOCKOUT_ROUND_POINTS` over the rounds it covers, those whose slot
 its template lists (#2014): a play-in the template leaves out takes no pick and scores nothing,

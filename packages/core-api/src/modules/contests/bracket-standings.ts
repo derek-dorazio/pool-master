@@ -24,6 +24,7 @@ import {
   type BracketScore,
 } from '../scoring-families/head-to-head/bracket-picks';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
+import { reseedByesOf } from '../events/seeded-bracket';
 import { resolveContestScoringDefinition, type ContestScoringResolutionFailure } from './contest-leaderboard-calculator';
 import {
   loadContestScoringConfiguration,
@@ -112,6 +113,7 @@ export async function loadBracketStandings(
   const seedOf = knockoutSeeds(field.map((row) => row.entry));
   const withdrawn = withdrawnRowIds(field.map((row) => row.entry), matches);
   const fedSeats = fedSeatsOf(eventSeats, matches);
+  const reseedByes = reseedByesOf(eventSeats, field.map((row) => row.entry));
   const predictions = await deps.predictions.findByEntriesAndEvent(entries.map((entry) => entry.id), sportEventId);
 
   const picksByEntry = new Map<string, typeof predictions>();
@@ -124,7 +126,7 @@ export async function loadBracketStandings(
   const final = bracketFinal(games);
   const rowOf = new Map(field.map((row) => [row.entry.id, row]));
   const scored = entries.map((entry) => {
-    const { kept } = resolveBracketPicks(games, picksByEntry.get(entry.id) ?? [], seedOf, withdrawn, fedSeats);
+    const { kept } = resolveBracketPicks(games, picksByEntry.get(entry.id) ?? [], seedOf, withdrawn, fedSeats, reseedByes);
     const score = scoreBracketPicks(games, kept, seedOf, settings, withdrawn, fedSeats);
     const finalPick = final ? kept.find((pick) => pick.sportEventRoundMatchId === final.id) : undefined;
     // A champion picked as a play-in-fed seat is named once its play-in is final (10h.2f.2).

@@ -95,6 +95,8 @@ import type {
 import { areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, openingRoundNumber, type EventTiming } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import { fedSeatsOf, holderOf, pickedTeamOf, PickHolderKind, predictedOn, predictedSideOf, realSides, type FedSeat, type PredictedSides, type ScoredBracketPick } from '../scoring-families/head-to-head/bracket-picks';
+import { reseedByesOf } from '../events/seeded-bracket';
+import type { ReseedBye } from '../events/bracket-reseed';
 import { VOIDING_CONTEST_TYPES, contestConfidenceGames, contestPickedGames, getPredictionEngine } from './prediction-engines/registry';
 import {
   PredictionIssueKind,
@@ -455,6 +457,8 @@ interface WeekSetup {
   withdrawn: Set<string>;
   /** A bracket's first-round sides a play-in feeds (10h.2f.2), each picked as its seat; empty for any other contest type. */
   fedSeats: FedSeat[];
+  /** A bracket's teams seated to enter a reseeded round on no match of it (#2749); empty for any other contest type. */
+  reseedByes: ReseedBye[];
   /** The week's games, in game-number order: cancelled games are not picked. A ranked pick'em shows them all, and picks its slate. */
   weekGames: SportEventRoundMatch[];
   /** The games the entry picks, scores and gives confidence values to: the week's slate (#2165), every week game in an unranked pool. */
@@ -962,7 +966,7 @@ export class PredictionService {
   }
 
   private resolvePicks<Pick extends WeekPrediction>(context: WeekContext, predictions: readonly Pick[]) {
-    return context.engine.resolvePicks({ games: context.games, predictions, seedOf: context.seedOf, withdrawn: context.withdrawn, fedSeats: context.fedSeats });
+    return context.engine.resolvePicks({ games: context.games, predictions, seedOf: context.seedOf, withdrawn: context.withdrawn, fedSeats: context.fedSeats, reseedByes: context.reseedByes });
   }
 
   private assertOwner(context: WeekContext, actorUserId: string | undefined): void {
@@ -1156,6 +1160,7 @@ export class PredictionService {
       seedOf: knockoutSeeds(field),
       withdrawn: withdrawnRowIds(field, matches),
       fedSeats: fedSeatsOf(fedPlaces, matches),
+      reseedByes: reseedByesOf(fedPlaces, field),
       weekGames,
       games: slate.games,
       confidenceGames: rankedSlate(contestConfidenceGames(matches, coverage), polls, rankedTopN).games,
@@ -1339,6 +1344,7 @@ export class PredictionService {
       seedOf: setup.seedOf,
       withdrawn: setup.withdrawn,
       fedSeats: setup.fedSeats,
+      reseedByes: setup.reseedByes,
     });
     const pickByMatchId = new Map(resolved.kept.map((pick) => [pick.sportEventRoundMatchId, pick]));
     const now = this.now();

@@ -82,7 +82,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
 import { EIGHT_SEEDS, bracketMatches, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
-import { InMemorySportEvents } from '../../support/in-memory-sport-events';
+import { InMemorySportEvents, NO_BRACKET_SEATS } from '../../support/in-memory-sport-events';
 import { roundSlot, weekRoundSlot } from '../../support/round-slots';
 import { planEntitlementsOver, platinumEntitlements } from '../../support/plan-entitlements';
 import { buildCoveredSlot, buildLeague } from '../../factories';
@@ -3229,6 +3229,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
         playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
         matches: store.matchRepo(),
         rounds: store.roundRepo(),
+        seats: NO_BRACKET_SEATS.seats,
       }),
       now: () => now,
       cups: createCupKeeper(),
@@ -3624,6 +3625,7 @@ describe('createContestSportEventReader.findByIds (#1355, #2008)', () => {
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       matches: store.matchRepo(),
       rounds: store.roundRepo(),
+      seats: NO_BRACKET_SEATS.seats,
     });
 
     const states = await reader.findByIds([golf.id, tennis.id]);
@@ -3647,6 +3649,7 @@ describe('createContestSportEventReader field, game and price reads', () => {
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids.filter((id) => ports.builtPlayerSetSlotIds?.includes(id) ?? true)) },
       matches: { findBySportEvent: async () => ports.games ?? [] } as unknown as Parameters<typeof createContestSportEventReader>[0]['matches'],
       rounds: { findBySportEvent: async () => [] },
+      seats: NO_BRACKET_SEATS.seats,
     });
   }
 
@@ -3715,6 +3718,7 @@ describe('createContestSportEventReader knockout reads over a tournament with gr
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       matches: { findBySportEvent: async () => games } as unknown as Parameters<typeof createContestSportEventReader>[0]['matches'],
       rounds: { findBySportEvent: findRounds } as unknown as Parameters<typeof createContestSportEventReader>[0]['rounds'],
+      seats: NO_BRACKET_SEATS.seats,
     });
     return { reader, findRounds };
   }
@@ -3761,6 +3765,7 @@ describe('createContestSportEventReader event and game counts', () => {
       playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
       matches: store.matchRepo(),
       rounds: store.roundRepo(),
+      seats: NO_BRACKET_SEATS.seats,
     });
   }
 
@@ -3816,6 +3821,7 @@ describe('createBatchedContestOpeningReader', () => {
         playerSets: { findBuiltSlotIds: async (ids: readonly string[]) => new Set(ids) },
         matches: store.matchRepo(),
         rounds: store.roundRepo(),
+        seats: NO_BRACKET_SEATS.seats,
       }),
     };
   }

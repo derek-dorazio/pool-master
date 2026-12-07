@@ -4856,7 +4856,8 @@ model SportEventRoundMatch {
   /// bracket with no groups). A reseeded round pairs the teams of one group (#722). Its name is
   /// read through the group (the Season's name where the group is named per Season), never copied.
   /// That the group is the event's own competition's is the bracket service's check: the match
-  /// carries no competition of its own to scope the key through.
+  /// carries no competition of its own to scope the key through. Null on a reseeded round's match
+  /// the seats give no group; its teams' groups are read by `teamGroupsOf` (#2749), never back-filled here.
   /// Source: COMPUTED (`seeded-bracket.ts`, from the bracket seats) | ADMIN (a test bracket, by the group's code). Write: ONCE.
   seedGroupId               String?           @map("seed_group_id") @db.Uuid
   createdAt                 DateTime          @default(now()) @map("created_at") @db.Timestamptz

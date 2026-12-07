@@ -5,9 +5,16 @@
  *
  * A round is reseeded when the slot of the round before it pairs its winners by reseeding
  * (`SlotPairing.RESEEDED`). Its teams are
- * the winners of the round before plus any team placed straight into it (a bye), and each stays
- * in its own seed group (its region or conference), unless the round has no match in that group and
- * a league-wide one (a final between conference champions, #2557). A side an earlier match's link fills keeps that winner.
+ * the winners of the round before plus any team placed straight into it (a bye). Each team keeps
+ * its own seed group (its region or conference, `teamGroupsOf`): the group it was seated in, which
+ * a winner carries from the match it won and a bye from its seat. Where the round has matches of
+ * that group (a region's), the team plays in them. Its other matches have no group of their own
+ * (#2749): they take their teams' group, so each team meets a team of its own group while another
+ * of its group enters the round, and a group's last team (its champion) meets the other groups'
+ * champions league-wide (the final between conference champions, #2557). A side an earlier match's
+ * link fills keeps that winner. A bye whose seat waits out the pairing (the NFL's 1 seeds) is named
+ * on no side until the round is set: it enters from its seat (`ReseedBye`), and counts as entering
+ * only while no side of its round names it, so a set round never counts it twice.
  */
 
 import { isMatchUnplayed, reseedsNextSlot, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatch, hasPeriodScores } from '@poolmaster/shared/domain';
@@ -18,13 +25,67 @@ export interface RoundMatchup {
   sides: readonly { sideNumber: number; sportEventParticipantId: string }[];
 }
 
-/** One team entering a reseeded round: its field row, its seed and the seed group it plays in. */
+/**
+ * A team entering a reseeded round on a bye (#2749): its field row, the round, and its seat's seed
+ * group. From the Season seats (`reseededByes`), the one reading of who waits out a pairing.
+ */
+export interface ReseedBye {
+  roundNumber: number;
+  sportEventParticipantId: string;
+  seedGroupId: string | null;
+}
+
+/** The byes entering a round that no side of the round names yet: once placed, a bye holds its side. */
+function byesToCome(round: readonly Pick<SportEventRoundMatch, 'id' | 'sides' | 'roundNumber'>[], roundNumber: number, byes: readonly ReseedBye[]): ReseedBye[] {
+  const named = new Set(round.flatMap((match) => SIDES.map((side) => sideOf(match, side))));
+  return byes.filter((bye) => bye.roundNumber === roundNumber && !named.has(bye.sportEventParticipantId));
+}
+
+/** A seed group by id, with the name it shows (only to word a problem); null id for none. */
+interface SeedGroupRef {
+  seedGroupId: string | null;
+  seedGroupName: string | null;
+}
+
+const NO_GROUP: SeedGroupRef = { seedGroupId: null, seedGroupName: null };
+
+/**
+ * Each team's own seed group in a bracket (#2749), the one owner: the group it was seated in, read
+ * off the first match with a group it plays in, else its bye seat's. That match's group is its
+ * seats' group (the seated load stores it from the seats), so this is the team's seat group read
+ * through its match, never a group inferred from order. The groups come in bracket order (round, then match number), which is only the
+ * order a reseeded round's groupless matches are filled in, never which group a team is in.
+ */
+function teamGroupsOf(bracket: readonly Pick<SportEventRoundMatch, 'id' | 'sides' | 'roundNumber' | 'matchNumber' | 'seedGroupId' | 'seedGroupName'>[], byes: readonly ReseedBye[]): Map<string, SeedGroupRef> {
+  const groups = new Map<string, SeedGroupRef>();
+  const ordered = [...bracket].sort((left, right) => left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber);
+  for (const match of ordered) {
+    if (match.seedGroupId === null) continue;
+    for (const side of SIDES) {
+      const rowId = sideOf(match, side);
+      if (rowId !== null && !groups.has(rowId)) groups.set(rowId, { seedGroupId: match.seedGroupId, seedGroupName: match.seedGroupName });
+    }
+  }
+  for (const bye of byes) {
+    if (groups.has(bye.sportEventParticipantId) || bye.seedGroupId === null) continue;
+    const seedGroupName = ordered.find((match) => match.seedGroupId === bye.seedGroupId)?.seedGroupName ?? null;
+    groups.set(bye.sportEventParticipantId, { seedGroupId: bye.seedGroupId, seedGroupName });
+  }
+  return groups;
+}
+
+/** One team entering a reseeded round: its field row, its seed, the seed group it plays in, and its own. */
 interface EnteringTeam {
   sportEventParticipantId: string;
   seedNumber: number | null;
-  /** The match's seed group it comes from, by id; its name only words a problem. */
+  /**
+   * The round's matches it plays in, by their seed group: its own group's where the round has
+   * matches of that group, else the round's groupless ones (null). Its name only words a problem.
+   */
   seedGroupId: string | null;
   seedGroupName: string | null;
+  /** Its own seed group (`teamGroupsOf`): in the round's groupless matches it meets its own group first. */
+  ownGroup: SeedGroupRef;
   /** The match and side it already holds in the round: a bye's, or a link's winner's. */
   fixedAt: { matchNumber: number; sideNumber: number } | null;
 }
@@ -84,23 +145,69 @@ export interface ReseededPlaceGap {
  * (fewer). It counts the round before's matches, not its named teams, since in a round after a
  * reseeded round those are placed later too.
  */
-export function findReseededPlaceGaps(bracket: readonly SportEventRoundMatch[]): ReseededPlaceGap[] {
+export function findReseededPlaceGaps(bracket: readonly SportEventRoundMatch[], byes: readonly ReseedBye[] = []): ReseededPlaceGap[] {
   const fedSides = linkedSides(bracket);
+  const owners = teamGroupsOf(bracket, byes);
   const gaps: ReseededPlaceGap[] = [];
   for (const roundNumber of [...reseededRounds(bracket)].sort((left, right) => left - right)) {
     const round = bracket.filter((match) => match.roundNumber === roundNumber);
     const unlinkedBefore = bracket.filter((match) => match.roundNumber === roundNumber - 1 && match.advancesToMatchId === null)
       .map((match) => ({ ...match, ...groupInRound(round, match) }));
-    for (const group of seedGroupsOf([...round, ...unlinkedBefore])) {
+    const comingByes = byesToCome(round, roundNumber, byes).map((bye) => groupInRound(round, owners.get(bye.sportEventParticipantId) ?? NO_GROUP));
+    for (const group of seedGroupsOf([...round, ...unlinkedBefore, ...comingByes])) {
       const openPlaces = round
         .filter((match) => match.seedGroupId === group.seedGroupId)
         .flatMap((match) => SIDES.filter((side) => sideOf(match, side) === null && !isLinked(fedSides, match.id, side)))
         .length;
-      const winnersToCome = unlinkedBefore.filter((match) => match.seedGroupId === group.seedGroupId).length;
+      const winnersToCome = unlinkedBefore.filter((match) => match.seedGroupId === group.seedGroupId).length
+        + comingByes.filter((bye) => bye.seedGroupId === group.seedGroupId).length;
       if (openPlaces !== winnersToCome) gaps.push({ roundNumber, ...group, openPlaces, winnersToCome });
     }
   }
   return gaps;
+}
+
+/** One seed group entering a reseeded round's groupless matches with an odd number of teams, more than one. */
+export interface UnevenReseedGroup {
+  roundNumber: number;
+  seedGroupId: string;
+  seedGroupName: string | null;
+  /** Its teams in the round: winners to come of its matches of the round before, its byes, and its teams already named there. */
+  teamsToCome: number;
+}
+
+/**
+ * Every seed group, before release, that would enter a reseeded round's groupless matches with an
+ * odd number of teams other than one (#2749): its teams meet each other while two are left, and
+ * only its last one (its champion) meets another group's, so one would be left with no match of
+ * its own group. Counted where the teams' group is known before play: a grouped match's winners
+ * and a bye's seat; the winners of a groupless match take their group from the teams placed there.
+ */
+export function findUnevenReseedGroups(bracket: readonly SportEventRoundMatch[], byes: readonly ReseedBye[]): UnevenReseedGroup[] {
+  const owners = teamGroupsOf(bracket, byes);
+  const uneven: UnevenReseedGroup[] = [];
+  for (const roundNumber of [...reseededRounds(bracket)].sort((left, right) => left - right)) {
+    const round = bracket.filter((match) => match.roundNumber === roundNumber);
+    // A team already named on a groupless match of the round that did not play the round before
+    // (a bye placed there) counts with them; a placed winner is counted by its match already.
+    const previous = bracket.filter((match) => match.roundNumber === roundNumber - 1);
+    const playedBefore = new Set(previous.flatMap((match) => SIDES.map((side) => sideOf(match, side))));
+    const named = round.filter((match) => match.seedGroupId === null)
+      .flatMap((match) => SIDES.map((side) => sideOf(match, side)))
+      .flatMap((rowId) => (rowId === null || playedBefore.has(rowId) ? [] : [owners.get(rowId) ?? NO_GROUP]));
+    const toCome = [
+      ...bracket.filter((match) => match.roundNumber === roundNumber - 1 && match.advancesToMatchId === null),
+      ...byesToCome(round, roundNumber, byes).map((bye) => owners.get(bye.sportEventParticipantId) ?? NO_GROUP),
+      ...named,
+    ].filter((group) => groupInRound(round, group).seedGroupId === null);
+    // A team whose group nothing gives (a bracket loaded without seats) leaves the round unjudged.
+    if (toCome.some((group) => group.seedGroupId === null)) continue;
+    for (const group of seedGroupsOf(toCome)) {
+      const teamsToCome = toCome.filter((each) => each.seedGroupId === group.seedGroupId).length;
+      if (group.seedGroupId !== null && teamsToCome > 1 && teamsToCome % 2 === 1) uneven.push({ roundNumber, seedGroupId: group.seedGroupId, seedGroupName: group.seedGroupName, teamsToCome });
+    }
+  }
+  return uneven;
 }
 
 /**
@@ -118,10 +225,55 @@ function groupInRound(round: readonly Pick<SportEventRoundMatch, 'seedGroupId'>[
 }
 
 /** The seed groups of some matches, each once by id in first-match order, with the name it shows. */
-function seedGroupsOf(matches: readonly SportEventRoundMatch[]): { seedGroupId: string | null; seedGroupName: string | null }[] {
+function seedGroupsOf(matches: readonly Pick<SportEventRoundMatch, 'seedGroupId' | 'seedGroupName'>[]): { seedGroupId: string | null; seedGroupName: string | null }[] {
   const groups = new Map<string | null, string | null>();
   for (const match of matches) if (!groups.has(match.seedGroupId)) groups.set(match.seedGroupId, match.seedGroupName);
   return [...groups].map(([seedGroupId, seedGroupName]) => ({ seedGroupId, seedGroupName }));
+}
+
+/**
+ * Why a groupless match's two teams may not meet, or null (#2749): teams of two own groups meet
+ * only as their groups' last teams (champions), so each group that has another team in the round's
+ * groupless matches must meet it instead.
+ */
+function crossGroupProblem(matchup: RoundMatchup, teams: ReadonlyMap<string, EnteringTeam>, poolCounts: ReadonlyMap<string | null, number>): string | null {
+  const [left, right] = matchup.sides.map((side) => teams.get(side.sportEventParticipantId));
+  if (left === undefined || right === undefined) return null;
+  const [leftGroup, rightGroup] = [left.ownGroup, right.ownGroup];
+  if (leftGroup.seedGroupId === rightGroup.seedGroupId) return null;
+  const withOthers = [leftGroup, rightGroup].filter((group) => group.seedGroupId !== null && (poolCounts.get(group.seedGroupId) ?? 0) > 1);
+  return withOthers.length === 0
+    ? null
+    : `pairs a team of ${leftGroup.seedGroupName ?? 'no region'} with a team of ${rightGroup.seedGroupName ?? 'no region'}, but ${withOthers.map((group) => group.seedGroupName ?? 'its region').join(' and ')} ${withOthers.length === 1 ? 'has another team of its own' : 'each have another team of their own'} left to meet`;
+}
+
+/** Teams paired best seed with worst, then second best with second worst. */
+function pairsBySeed(teams: readonly EnteringTeam[]): (readonly [EnteringTeam, EnteringTeam])[] {
+  const sorted = [...teams].sort(bySeed);
+  return sorted.slice(0, Math.floor(sorted.length / 2)).map((team, index) => [team, sorted[sorted.length - 1 - index]] as const);
+}
+
+/**
+ * A reseeded round's groupless matches (#2749): each own group's teams paired best with worst among
+ * themselves while two are left; the groups' last teams (champions) then paired the same way
+ * league-wide (#2557). Groups in bracket order (`teamGroupsOf`), which orders only the matches they
+ * fill. Every team is paired: the round's places are even (checked first) and each group pairs its
+ * own teams but at most one, so the champions left are even too.
+ */
+function pairsByOwnGroup(teams: readonly EnteringTeam[], groupOrder: readonly (string | null)[]): (readonly [EnteringTeam, EnteringTeam])[] {
+  const pairs: (readonly [EnteringTeam, EnteringTeam])[] = [];
+  const champions: EnteringTeam[] = [];
+  const rank = (group: SeedGroupRef) => (groupOrder.includes(group.seedGroupId) ? groupOrder.indexOf(group.seedGroupId) : groupOrder.length);
+  for (const group of seedGroupsOf(teams.map((team) => team.ownGroup)).sort((left, right) => rank(left) - rank(right))) {
+    const members = [...teams.filter((team) => team.ownGroup.seedGroupId === group.seedGroupId)].sort(bySeed);
+    if (group.seedGroupId === null || members.length === 1) {
+      champions.push(...members);
+      continue;
+    }
+    pairs.push(...pairsBySeed(members));
+    if (members.length % 2 === 1) champions.push(members[Math.floor(members.length / 2)]);
+  }
+  return [...pairs, ...pairsBySeed(champions)];
 }
 
 /** "The best seed first": a team with no seed sorts after every seeded one. */
@@ -158,18 +310,22 @@ export function roundPlacementBlocker(bracket: readonly SportEventRoundMatch[], 
  * region; a team named in the round that did not play the round before is a bye, and a side a
  * link fills keeps its winner. Both hold their place.
  */
-function enteringTeams(bracket: readonly SportEventRoundMatch[], roundNumber: number, seedOf: ReadonlyMap<string, number | null>): EnteringTeam[] {
-  const previous = bracket.filter((match) => match.roundNumber === roundNumber - 1);
-  const round = bracket.filter((match) => match.roundNumber === roundNumber);
+function enteringTeams(bracket: readonly SportEventRoundMatch[], roundNumber: number, seedOf: ReadonlyMap<string, number | null>, byes: readonly ReseedBye[]): EnteringTeam[] {
+  // In match-number order: the order the round's groupless matches are filled in, and which of two equal seeds hosts.
+  const byMatchNumber = (left: SportEventRoundMatch, right: SportEventRoundMatch) => left.matchNumber - right.matchNumber;
+  const previous = bracket.filter((match) => match.roundNumber === roundNumber - 1).sort(byMatchNumber);
+  const round = bracket.filter((match) => match.roundNumber === roundNumber).sort(byMatchNumber);
   const playedBefore = new Set(previous.flatMap((match) => SIDES.map((side) => sideOf(match, side))).filter((id): id is string => id !== null));
   const fedSides = linkedSides(previous);
+  const owners = teamGroupsOf(bracket, byes);
+  const ownGroupOf = (rowId: string, fallback: SeedGroupRef): SeedGroupRef => owners.get(rowId) ?? fallback;
   const fixed = new Map<string, EnteringTeam>();
   for (const match of round) {
     for (const side of SIDES) {
       const rowId = sideOf(match, side);
       if (rowId === null) continue;
       if (isLinked(fedSides, match.id, side) || !playedBefore.has(rowId)) {
-        fixed.set(rowId, { sportEventParticipantId: rowId, seedNumber: seedOf.get(rowId) ?? null, seedGroupId: match.seedGroupId, seedGroupName: match.seedGroupName, fixedAt: { matchNumber: match.matchNumber, sideNumber: side } });
+        fixed.set(rowId, { sportEventParticipantId: rowId, seedNumber: seedOf.get(rowId) ?? null, seedGroupId: match.seedGroupId, seedGroupName: match.seedGroupName, ownGroup: ownGroupOf(rowId, match), fixedAt: { matchNumber: match.matchNumber, sideNumber: side } });
       }
     }
   }
@@ -177,11 +333,15 @@ function enteringTeams(bracket: readonly SportEventRoundMatch[], roundNumber: nu
     .filter((match) => match.advancesToMatchId === null)
     .flatMap((match) => {
       const rowId = winnerOf(match);
-      return rowId === null || fixed.has(rowId)
-        ? []
-        : [{ sportEventParticipantId: rowId, seedNumber: seedOf.get(rowId) ?? null, ...groupInRound(round, match), fixedAt: null }];
+      if (rowId === null || fixed.has(rowId)) return [];
+      const ownGroup = ownGroupOf(rowId, match);
+      return [{ sportEventParticipantId: rowId, seedNumber: seedOf.get(rowId) ?? null, ...groupInRound(round, ownGroup), ownGroup, fixedAt: null }];
     });
-  return [...fixed.values(), ...winners];
+  const seated = byesToCome(round, roundNumber, byes).map((bye) => {
+    const ownGroup = ownGroupOf(bye.sportEventParticipantId, NO_GROUP);
+    return { sportEventParticipantId: bye.sportEventParticipantId, seedNumber: seedOf.get(bye.sportEventParticipantId) ?? null, ...groupInRound(round, ownGroup), ownGroup, fixedAt: null };
+  });
+  return [...fixed.values(), ...winners, ...seated];
 }
 
 /**
@@ -195,9 +355,11 @@ export function proposeRoundMatchups(
   bracket: readonly SportEventRoundMatch[],
   roundNumber: number,
   seedOf: ReadonlyMap<string, number | null>,
+  byes: readonly ReseedBye[] = [],
 ): { matchups: RoundMatchup[]; problems: string[] } {
   const round = bracket.filter((match) => match.roundNumber === roundNumber).sort((left, right) => left.matchNumber - right.matchNumber);
-  const teams = enteringTeams(bracket, roundNumber, seedOf);
+  const teams = enteringTeams(bracket, roundNumber, seedOf, byes);
+  const groupOrder = [...new Set([...teamGroupsOf(bracket, byes).values()].map((group) => group.seedGroupId))];
   const problems: string[] = [];
   const placed = new Map<number, { host: string | null; visitor: string | null }>(round.map((match) => [match.matchNumber, { host: null, visitor: null }]));
 
@@ -210,8 +372,8 @@ export function proposeRoundMatchups(
       continue;
     }
     const open = matches.filter((match) => !regionTeams.some((team) => team.fixedAt?.matchNumber === match.matchNumber)).map((match) => match.matchNumber);
-    for (let index = 0; index < matches.length; index += 1) {
-      const pair = [regionTeams[index], regionTeams[regionTeams.length - 1 - index]] as const;
+    const pairs = group.seedGroupId === null ? pairsByOwnGroup(regionTeams, groupOrder) : pairsBySeed(regionTeams);
+    for (const pair of pairs) {
       const holders = pair.filter((team) => team.fixedAt !== null);
       if (holders.length === 2 && holders[0].fixedAt?.matchNumber !== holders[1].fixedAt?.matchNumber) {
         problems.push(`${where}: the teams in matches ${holders[0].fixedAt?.matchNumber} and ${holders[1].fixedAt?.matchNumber} would meet, but each already holds its place`);
@@ -255,6 +417,7 @@ export function findRoundMatchupProblems(
   roundNumber: number,
   matchups: readonly RoundMatchup[],
   seedOf: ReadonlyMap<string, number | null>,
+  byes: readonly ReseedBye[] = [],
 ): string[] {
   const problems: string[] = [];
   const round = bracket.filter((match) => match.roundNumber === roundNumber);
@@ -268,7 +431,12 @@ export function findRoundMatchupProblems(
   const unset = round.filter((match) => !given.has(match.matchNumber)).map((match) => match.matchNumber);
   if (unset.length > 0) problems.push(`match${unset.length === 1 ? '' : 'es'} ${unset.join(', ')} of round ${roundNumber} ${unset.length === 1 ? 'is' : 'are'} not set`);
 
-  const teams = new Map(enteringTeams(bracket, roundNumber, seedOf).map((team) => [team.sportEventParticipantId, team]));
+  const teams = new Map(enteringTeams(bracket, roundNumber, seedOf, byes).map((team) => [team.sportEventParticipantId, team]));
+  // How many of each own group play the round's groupless matches: a group meets itself while two are left.
+  const poolCounts = new Map<string | null, number>();
+  for (const team of teams.values()) {
+    if (team.seedGroupId === null) poolCounts.set(team.ownGroup.seedGroupId, (poolCounts.get(team.ownGroup.seedGroupId) ?? 0) + 1);
+  }
   const seen = new Set<string>();
   for (const matchup of given.values()) {
     const match = byNumber.get(matchup.matchNumber);
@@ -285,6 +453,9 @@ export function findRoundMatchupProblems(
       seen.add(rowId);
       if (team.seedGroupId !== match.seedGroupId) {
         problems.push(`${where} names a team from ${team.seedGroupName ?? 'no region'}, but the match is in ${match.seedGroupName ?? 'no region'}`);
+      } else if (match.seedGroupId === null && side === HOST_SIDE) {
+        const problem = crossGroupProblem(matchup, teams, poolCounts);
+        if (problem !== null) problems.push(`match ${matchup.matchNumber} ${problem}`);
       }
       if (team.fixedAt && (team.fixedAt.matchNumber !== matchup.matchNumber || team.fixedAt.sideNumber !== side)) {
         problems.push(`${where} moves a team that holds match ${team.fixedAt.matchNumber} side ${team.fixedAt.sideNumber}`);

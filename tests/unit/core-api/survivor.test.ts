@@ -355,7 +355,7 @@ describe('survivorPredictionEngine', () => {
   it('keeps the latest pick of the week and clears the other, as a new pick replaces the entry\'s one', () => {
     const first = { sportEventRoundMatchId: 'a', sportEventParticipantId: 'a-home', fedSeasonSeatId: null, confidence: null };
     const second = { sportEventRoundMatchId: 'b', sportEventParticipantId: 'b-away', fedSeasonSeatId: null, confidence: null };
-    const resolved = survivorPredictionEngine.resolvePicks({ games, predictions: [first, second], seedOf: new Map(), withdrawn: new Set(), fedSeats: [] });
+    const resolved = survivorPredictionEngine.resolvePicks({ games, predictions: [first, second], seedOf: new Map(), withdrawn: new Set(), fedSeats: [], reseedByes: [] });
     expect(resolved.kept).toEqual([second]);
     expect(resolved.stranded).toEqual([first]);
   });
