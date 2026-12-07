@@ -272,7 +272,7 @@ export function integrationSlotResettles(
   return new SlotResettleService({
     slots: new PrismaSlotStatusRepository(prisma),
     resettles: new PrismaContestResettleRepository(prisma),
-    settlement: wiring.settlement ?? createContestSettlementService(prisma, undefined, { domainEvents }),
+    settlement: wiring.settlement ?? createContestSettlementService(prisma, undefined, { domainEvents, ...integrationSettlementWiring(prisma) }),
     findings: integrationSyncFindings(prisma),
     domainEvents,
     jobs,
@@ -477,7 +477,7 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   const leaderboardRebuilder = createContestService(prisma, testApp.log, { planEntitlements });
   // What follows each change (#1946), as in index.ts.
   const domainEvents = new DomainEvents({ queue: backgroundJobs.queue, sportEventChanged: contestNotices });
-  const contestSettlement = createContestSettlementService(prisma, testApp.log, { domainEvents });
+  const contestSettlement = createContestSettlementService(prisma, testApp.log, { domainEvents, jobs: backgroundJobs.queue, findings: integrationSyncFindings(prisma) });
   const eventLifecycleService = createEventLifecycleService(prisma, {
     domainEvents,
     logger: testApp.log,
@@ -1267,4 +1267,12 @@ export async function ensureSeasonCupDefinition(sportLeagueId: string, prisma: P
     },
   });
   return definition.id;
+}
+
+/**
+ * What settlement needs beyond its handler map (#2670): the queue its final box score reads go on,
+ * and the sync findings, on the integration queue.
+ */
+export function integrationSettlementWiring(prisma: PrismaClient = getAppPrisma()): { jobs: BackgroundJobQueue; findings: ProviderSyncFindingService } {
+  return { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma) };
 }

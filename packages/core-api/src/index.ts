@@ -174,6 +174,7 @@ import { registerConfiguredProviders, type SportDataProviderFactory } from './mo
 import { createContestService, createContestSettlementService } from './modules/contests/wiring';
 import { leaderboardChangesOf } from './modules/contests/leaderboard-rebuild-job-requests';
 import { settleContestJobHandler } from './modules/contests/settle-slot-job-requests';
+import { buildPlayerTierSetsJobHandler } from './modules/events/player-tier-sets-job';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from './modules/notifications/recheck-reminders-job';
 import { scoringFamilyForEvent } from './modules/scoring-families';
 import {
@@ -296,7 +297,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     syncedLeagues: () => new PrismaSportLeagueRepository(prisma).findEventSynced(),
     logger: app.log,
   });
-  const contestSettlement = createContestSettlementService(prisma, app.log, { domainEvents });
+  const contestSettlement = createContestSettlementService(prisma, app.log, { domainEvents, jobs: backgroundJobs, findings: syncFindings });
   const eventLifecycleService = createEventLifecycleService(prisma, {
     domainEvents,
     logger: app.log,
@@ -588,7 +589,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     domainEvents,
   });
   // A league's player tier sets, built as each slot falls due (#2030).
-  const playerTierSets = createPlayerTierSetService(prisma, app.log);
+  const playerTierSets = createPlayerTierSetService(prisma, { jobs: backgroundJobs, findings: syncFindings }, app.log);
   // The box scores a league's rating windows are missing (#2029), queued by a rating run that finds them.
   const ratingBoxScoreBackfill = new RatingBoxScoreBackfill({
     sportLeagues: new PrismaSportLeagueRepository(prisma),
@@ -658,10 +659,7 @@ export function buildApp(options: BuildAppOptions = {}) {
         return { changedCount: result.ratingsChanged, result: { ...result } };
       },
       BACKFILL_RATING_BOX_SCORES: (payload, context) => ratingBoxScoreBackfill.run(payload, context),
-      BUILD_PLAYER_TIER_SETS: async (payload) => {
-        const built = await playerTierSets.buildDue(payload.sportLeagueId, payload.ratedAsOfSeasonSlotId);
-        return { changedCount: built.sportEventSlotIds.length, result: { ...built } };
-      },
+      BUILD_PLAYER_TIER_SETS: buildPlayerTierSetsJobHandler(playerTierSets),
     },
     pollMs: readBackgroundJobPollMs(process.env),
     logger: app.log,

@@ -18,7 +18,7 @@ import {
 import { recordStatements, statementShape } from '../statement-log';
 import { createEventLifecycleService } from '../../../packages/core-api/src/modules/events/wiring';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
-import {
+import { integrationSettlementWiring,
   cleanupTestData,
   createTestUser,
   getAppPrisma,
@@ -2101,7 +2101,7 @@ describe('EventLifecycleService — an event cancelled under a contest (#845 C7)
     const emailJobs = createContestEmailJobs(getAppPrisma(), { notices, logger: fakeLogger() });
     const lifecycle = createEventLifecycleService(getAppPrisma(), {
       domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }),
-      contestSettlement: createContestSettlementService(getAppPrisma(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }) }),
+      contestSettlement: createContestSettlementService(getAppPrisma(), fakeLogger(), { domainEvents: testDomainEvents({ queue: jobs.queue, sportEventChanged: notices }), ...integrationSettlementWiring() }),
       jobs: jobs.queue,
       findings: integrationSyncFindings(),
     });

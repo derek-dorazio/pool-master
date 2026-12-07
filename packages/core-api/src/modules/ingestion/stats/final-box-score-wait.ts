@@ -1,0 +1,102 @@
+/**
+ * What waits on final box scores (#2670): a contest picking players settles only once every final
+ * Game of its covered slots has had a box score read begun after the Game was final, written and
+ * scored (`SportEventRoundMatchGame.finalBoxScoreAt`), never on the stats the last in-play read
+ * caught; and the player tier sets built from ratings as of a slot wait for that slot's (#2688).
+ *
+ * While it waits, each try asks for an immediate box score read of the events with Games still
+ * waiting (`SYNC_EVENT_BOX_SCORES`, one held per event by its dedupe key), so the wait is
+ * usually seconds to minutes, not a poll interval. Past the Game's provider league's
+ * `finalBoxScoreWaitMinutes` after its final, FINAL_BOX_SCORE_MISSING tells a root admin, naming
+ * the Game, and the contest keeps waiting; a league whose provider has no player stats has
+ * PROVIDER_PLAN_HAS_NO_STATS open too, which says why. Once nothing waits, the slots' findings
+ * resolve.
+ *
+ * A test event's Games are not waited on: their box scores are a root admin's, never read from a
+ * feed (ADR 0013), so they are as final as they will be.
+ */
+
+import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository } from '@poolmaster/shared/db';
+import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type BackgroundJobRequest, type ProviderSyncFindingRaise } from '@poolmaster/shared/domain';
+import type { BackgroundJobQueue } from '../../background-jobs/background-job-queue';
+import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
+import { syncEventBoxScoresJob } from './event-box-score-sync-job';
+
+const MINUTE_MS = 60 * 1000;
+
+/** How soon a waiting contest looks again while its Games' wait has not run out: the read it asked for is usually done by then. */
+const FINAL_BOX_SCORE_CHECK_EVERY_MS = 2 * MINUTE_MS;
+
+/** How soon it looks again once a Game's wait has run out and a root admin has been told. */
+const FINAL_BOX_SCORE_OVERDUE_CHECK_EVERY_MS = 30 * MINUTE_MS;
+
+export interface FinalBoxScoreWaitDeps {
+  stats: Pick<GamePlayerStatRepository, 'findFinalBoxScoreAwaitedGames'>;
+  jobs: Pick<BackgroundJobQueue, 'request' | 'enqueueAll'>;
+  findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfSeasonSlots'>;
+  now?: () => Date;
+}
+
+/** What a contest still waits on: how many Games, and when to look again. */
+interface FinalBoxScoreWaiting {
+  games: number;
+  recheckAt: Date;
+}
+
+/** Whether a Game's wait has run out: past its provider league's wait after its final, or no provider reads it at all. */
+function isOverdue(game: FinalBoxScoreAwaitedGame, now: Date): boolean {
+  return game.provider === null || now.getTime() >= game.completedAt.getTime() + game.provider.waitMinutes * MINUTE_MS;
+}
+
+export class FinalBoxScoreWait {
+  constructor(private readonly deps: FinalBoxScoreWaitDeps) {}
+
+  /**
+   * Whether work on these Season slots still waits on a final box score: null when
+   * none of their final Games does (their findings of the kind resolve), else what it waits on,
+   * having asked for the reads and told a root admin of the Games past their wait.
+   */
+  async waitingOn(seasonSlotIds: readonly string[]): Promise<FinalBoxScoreWaiting | null> {
+    const games = await this.deps.stats.findFinalBoxScoreAwaitedGames(seasonSlotIds);
+    if (games.length === 0) {
+      await this.deps.findings.resolveOfSeasonSlots({ kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING, seasonSlotIds });
+      return null;
+    }
+    const now = this.deps.now?.() ?? new Date();
+    // poolmaster-allow-direct-job: a waiting settlement asks for the box score read it waits on; no change was written
+    await this.deps.jobs.enqueueAll(this.readJobs(games));
+    const overdue = games.filter((game) => isOverdue(game, now));
+    await this.deps.findings.raise(overdue.map(missingFinding));
+    const every = overdue.length > 0 ? FINAL_BOX_SCORE_OVERDUE_CHECK_EVERY_MS : FINAL_BOX_SCORE_CHECK_EVERY_MS;
+    return { games: games.length, recheckAt: new Date(now.getTime() + every) };
+  }
+
+  /** One read per event of its waiting Games, at the league's provider; a Game no provider reads asks for none. */
+  private readJobs(games: readonly FinalBoxScoreAwaitedGame[]): BackgroundJobRequest[] {
+    const byEvent = new Map<string, { sportLeagueId: string; providerCode: NonNullable<FinalBoxScoreAwaitedGame['provider']>['providerCode']; gameIds: string[] }>();
+    for (const game of games) {
+      if (game.provider === null) continue;
+      const event = byEvent.get(game.sportEventId) ?? { sportLeagueId: game.sportLeagueId, providerCode: game.provider.providerCode, gameIds: [] };
+      event.gameIds.push(game.sportEventRoundMatchGameId);
+      byEvent.set(game.sportEventId, event);
+    }
+    return [...byEvent].map(([sportEventId, event]) => syncEventBoxScoresJob(this.deps.jobs, {
+      sportLeagueId: event.sportLeagueId,
+      sportEventId,
+      sportEventRoundMatchGameIds: event.gameIds,
+    }, { providerCode: event.providerCode }));
+  }
+}
+
+function missingFinding(game: FinalBoxScoreAwaitedGame): ProviderSyncFindingRaise {
+  return {
+    kind: ProviderSyncFindingKind.FINAL_BOX_SCORE_MISSING,
+    severity: ProviderSyncFindingSeverity.ERROR,
+    sportLeagueId: game.sportLeagueId,
+    sportEventId: game.sportEventId,
+    seasonSlotId: game.seasonSlotId,
+    providerId: game.provider?.providerId ?? null,
+    providerValue: game.provider?.providerGameId ?? null,
+    providerValueName: null,
+  };
+}
