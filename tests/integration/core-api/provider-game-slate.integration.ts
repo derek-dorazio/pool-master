@@ -19,6 +19,7 @@ import { SeasonSlotBracketSeatsResponseSchema } from '@poolmaster/shared/dto';
 import { get, okBody } from '../list-route-seeds';
 import { describeScalingDifference, expectConstantQueries, expectSameStatementCount, LARGE_SEED, measureQueryScaling, SMALL_SEED } from '../query-scaling';
 import { post, reg } from '../../support/provider-places';
+import { expectDefined } from '../../support/expect-defined';
 
 // A synced league's game week takes its games from its provider (ADR 0011, #1728), and a playoff
 // its bracket from its Season seats (#2182), against real Postgres: the draft's matches written
@@ -688,7 +689,7 @@ describe('Provider game slate (#1728)', () => {
     // Semifinals 3 and 4 lose their seats: the semifinals are 1 and 2, whose losers the third-place match takes.
     const dropped = [5, 6, 7, 8];
     await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.deleteMany({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id, seed: { in: dropped } } });
-    await prisma.sportEventParticipant.deleteMany({ where: { sportEventId: event.id, participantId: { in: dropped.map((seed) => participantOf.get(seed) ?? '') } } });
+    await prisma.sportEventParticipant.deleteMany({ where: { sportEventId: event.id, participantId: { in: dropped.map((seed) => expectDefined(participantOf.get(seed), `seed ${String(seed)}'s team`)) } } });
     await expect(providerGames.afterFieldLoad({ sportEventId: event.id, providerId: PROVIDER, externalId, games }))
       .resolves.toEqual({ outcome: 'LOADED', sportEventId: event.id, matchCount: 4 });
     expect(await findings()).toEqual([{ kind: ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH, status: ProviderSyncFindingStatus.RESOLVED, severity: ProviderSyncFindingSeverity.ERROR }]);

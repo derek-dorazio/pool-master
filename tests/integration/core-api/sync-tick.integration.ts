@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
@@ -519,7 +519,7 @@ describe('the Games that may be overdue (#2013)', () => {
     await syncTick.tick();
 
     expect(await findingsOf(ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, league.sportLeagueId)).toEqual([
-      { status: ProviderSyncFindingStatus.OPEN, severity: 'WARNING', sportEventId: quiet.id, providerId: provider.id, providerValue: null },
+      { status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, sportEventId: quiet.id, providerId: provider.id, providerValue: null },
     ]);
   });
 

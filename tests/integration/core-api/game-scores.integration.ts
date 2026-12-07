@@ -656,7 +656,7 @@ describe('game scores from a provider', () => {
     await prisma.sportLeague.update({ where: { id: event.sportLeagueId }, data: { selectedProviderMappingId: mapping.id } });
     const providerRow = await prisma.provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
     const findings = integrationSyncFindings(getAppPrisma(), { all: () => [{ ...providerRow, leagues: [] }] });
-    // The sync tick raised it: the event has been in play with no word from the provider for its quiet wait.
+    // The sync tick raised it (its raise is covered in sync-tick.integration.ts): the event has been in play with no word from the provider for its quiet wait.
     await findings.raiseOfSource(PROVIDER, [{
       kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: event.id, providerValue: null, providerValueName: null,
     }]);
