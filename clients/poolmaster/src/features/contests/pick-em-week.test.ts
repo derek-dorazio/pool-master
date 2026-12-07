@@ -109,7 +109,11 @@ describe('pick\'em week helpers', () => {
   });
 
   it('names the range the API answers when a voided game keeps its place, not the count of games left to pick', () => {
-    const games = week1Games({ 1: { pick: weekPick(NFL_TEAMS.packers, { confidence: 4 }) } });
+    const games = week1Games({
+      1: { pick: weekPick(NFL_TEAMS.packers, { confidence: 4 }) },
+      2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: null }) },
+      3: { pick: weekPick(NFL_TEAMS.eagles, { confidence: null }) },
+    });
     expect(weekSubmitHint(pickEmWeekFixture({ mode: 'CONFIDENCE', games, confidenceCount: 4 })))
       .toBe('Rank every pick from 1 to 4: 2 still to rank.');
   });
