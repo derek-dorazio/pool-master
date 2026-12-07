@@ -92,6 +92,8 @@ export function cutoffTiming(
   sportEvent: EventTiming & { id: string },
   /** The event's matches with their Season slot; a caller with none to hand passes none, and a test slot then stands on its event's timing. */
   matches: readonly { slot: { seasonSlotId: string }; games: readonly GameTiming[] }[],
+  /** The moment the window is judged at: a postponed Game's kickoff counts only while it is ahead (`gameWindow`). */
+  now: Date,
 ): EventTiming {
   if (isSportEventStatusFinished(sportEvent.status)) {
     return sportEvent;
@@ -134,10 +136,26 @@ export function cutoffTiming(
       if (!game) {
         return sportEvent;
       }
-      const status = !isMatchUnplayed(game.status) || hasPeriodScores({ games: [game] }) ? SportEventStatus.IN_PROGRESS : stillToStart(sportEvent.status);
-      return { status, startDate: game.scheduledDate ?? sportEvent.startDate };
+      return gameWindow(game, sportEvent, now);
     }
   }
+}
+
+/**
+ * One Game's window (#711, #2050), the timing a contest played on that Game alone (squares) closes,
+ * draws and goes live by: started once the Game has moved on (any status but scheduled or
+ * postponed, or a period score), else at its kickoff, its own time or else its event's start.
+ * A postponed Game whose kickoff is not ahead of `now` waits for its new date (#2701, Derek
+ * 12-07): its window has no start, so claims stay open and the board is neither drawn nor taken
+ * live at the old kickoff. Once the feed sends a new kickoff, the window runs to it. This is the
+ * one-Game window only: a pick'em game's own lock (`hasMatchStarted`) still closes a postponed
+ * game at its old kickoff.
+ */
+export function gameWindow(game: GameTiming, sportEvent: EventTiming, now: Date): EventTiming {
+  const status = !isMatchUnplayed(game.status) || hasPeriodScores({ games: [game] }) ? SportEventStatus.IN_PROGRESS : stillToStart(sportEvent.status);
+  const kickoff = game.scheduledDate ?? sportEvent.startDate;
+  const awaitingNewDate = game.status === MatchStatus.POSTPONED && (kickoff === null || kickoff.getTime() <= now.getTime());
+  return { status, startDate: awaitingNewDate ? null : kickoff };
 }
 
 /** Whether covered test slots on the event run on its games: once the event is under way (`cutoffTiming`). */
@@ -168,8 +186,9 @@ export function contestEventWindow(
   rules: ContestRules | undefined,
   sportEvent: EventTiming & { id: string },
   matches: readonly (Parameters<typeof cutoffTiming>[2][number] & { sportEventId: string })[],
+  now: Date,
 ): EventTiming {
-  return cutoffTiming(contestCutoff(rules, contest), sportEvent, matches.filter((match) => match.sportEventId === sportEvent.id));
+  return cutoffTiming(contestCutoff(rules, contest), sportEvent, matches.filter((match) => match.sportEventId === sportEvent.id), now);
 }
 
 /** The status of a window still to start on an event: scheduled while the event is under way with its other games, else the event's own (postponed, say). */
@@ -268,7 +287,7 @@ export function areEventPicksRevealed(
  * Whether a game has kicked off: its scheduled time (else its event's start) has passed, or it
  * has moved on from SCHEDULED (a period score counts). As with an event, the status update can be late.
  */
-export function hasMatchStarted(match: MatchTiming, sportEvent: EventTiming, now: Date): boolean {
+function hasMatchStarted(match: MatchTiming, sportEvent: EventTiming, now: Date): boolean {
   const kickoff = match.scheduledDate ?? sportEvent.startDate;
   return hasGameMovedOn(match) || (kickoff !== null && kickoff <= now);
 }
@@ -376,7 +395,7 @@ export function slotPickWindow(
 ): SlotPickWindow {
   if (sportEvent === undefined) return { closesAt: null, isOpen: false, isRevealed: false, hasClosed: false };
   const ofSlot = cutoff.kind === ContestCutoffKind.FIRST_COVERED_GAME && scope === PickWindowScope.SLOT ? { ...cutoff, coveredSlots: [slot] } : cutoff;
-  const timing = cutoffTiming(ofSlot, sportEvent, matches);
+  const timing = cutoffTiming(ofSlot, sportEvent, matches, now);
   // A slot played as a field (a golf round, a race) has no matchups to wait for.
   const playsMatches = sportEvent.slotDefinitions.some((definition) => definition.id === slot.slotDefinitionId && definition.matchFormat === MatchFormat.HEAD_TO_HEAD);
   const matchupsKnown = !playsMatches
