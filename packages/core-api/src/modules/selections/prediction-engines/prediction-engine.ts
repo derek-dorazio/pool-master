@@ -49,10 +49,12 @@ export type PredictionIssue =
  * participant, and whether it is already out. Read only for an engine that `readsEarlierWeeks`.
  */
 export interface PredictionSeason {
-  /** The teams, by participant, the entry picked in the other events it submitted, each to the week number it was picked in. This event's own rounds are read from its picks. */
-  usedTeamWeeks: ReadonlyMap<string, number>;
-  /** The week number (1 for the contest's first week) that put the entry out; null while it stands. */
+  /** The teams, by participant, the entry picked in the other weeks it submitted, each to the week (its covered slot) it was picked in. This event's own rounds are read from its picks. */
+  usedTeamSlots: ReadonlyMap<string, string>;
+  /** The week's place in the contest (1 for its first week) that put the entry out, compared with `weekNumberOfSlot`; null while it stands. */
   eliminatedInWeek: number | null;
+  /** The week that put the entry out, by its covered slot, named in `slotWeeks` (#2634); null while it stands. */
+  eliminatedInSlotId: string | null;
   /** Each field row of this week's event, by id, to its participant. */
   participantIdOf: ReadonlyMap<string, string>;
   /**
@@ -155,6 +157,12 @@ export interface PredictionEngine {
     confidence: number | null;
     gameCount: number;
   }): boolean;
+
+  /**
+   * The confidence values a pick may carry in a week of `gameCount` games, largest first (#2629):
+   * what the pick screen offers. Empty where picks carry none.
+   */
+  confidenceValues(input: { configuration: ContestRules | undefined; gameCount: number }): number[];
 
   /**
    * How the entry's standing picks score against the games' results so far, under the contest's

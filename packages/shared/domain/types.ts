@@ -339,7 +339,7 @@ export interface ContestCoveredSlot {
   slotDefinitionId: string;
   /** The definition's code in its league, such as WEEK_14 or FINAL; nothing parses it. */
   key: string;
-  /** The league's proper name for the slot, or a test slot's label; null when the kind names it. */
+  /** The league's proper name for the slot, or a test slot's name with its label (`testSlotName`); null when the kind names it. */
   name: string | null;
   slotKind: SlotKind;
   /** For a WEEK slot, its week. */

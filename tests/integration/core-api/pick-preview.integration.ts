@@ -129,7 +129,7 @@ describe('POST /leagues/:id/pick-preview/games', () => {
     expect(parsed.success).toBe(true);
     const body = expectDefined(parsed.data);
 
-    expect(body).toMatchObject({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, gameCount: 2, pickedCount: 1 });
+    expect(body).toMatchObject({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, gameCount: 2, confidenceValues: [2, 1], pickedCount: 1 });
     expect(body.games[0]?.pick).toEqual({ sportEventParticipantId: rowSideTeam(first, AWAY_SIDE), fedSeasonSeatId: null, sideNumber: AWAY_SIDE, confidence: 2 });
     expect(body.games.every((game) => !game.locked)).toBe(true);
     expect(await storedRows()).toEqual(before);

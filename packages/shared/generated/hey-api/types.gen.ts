@@ -15092,7 +15092,7 @@ export type ContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15187,7 +15187,7 @@ export type ContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15282,7 +15282,7 @@ export type ContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15377,7 +15377,7 @@ export type ContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15472,7 +15472,7 @@ export type ContestConfigurationRequest = {
      */
     rankedTopN?: number | null;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15563,7 +15563,7 @@ export type ContestConfigurationRequest = {
      */
     maxSquaresPerEntry: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15658,7 +15658,7 @@ export type ContestConfigurationRequest = {
      */
     reuseTeamsOnceAllUsed?: boolean;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15745,7 +15745,7 @@ export type ContestConfigurationRequest = {
 } | {
     contestType: 'BRACKET';
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15845,7 +15845,7 @@ export type UpdateContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -15944,7 +15944,7 @@ export type UpdateContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -16043,7 +16043,7 @@ export type UpdateContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -16142,7 +16142,7 @@ export type UpdateContestConfigurationRequest = {
      */
     countedScores: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -16241,7 +16241,7 @@ export type UpdateContestConfigurationRequest = {
      */
     rankedTopN?: number | null;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -16336,7 +16336,7 @@ export type UpdateContestConfigurationRequest = {
      */
     maxSquaresPerEntry: number;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -16435,7 +16435,7 @@ export type UpdateContestConfigurationRequest = {
      */
     reuseTeamsOnceAllUsed?: boolean;
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -16526,7 +16526,7 @@ export type UpdateContestConfigurationRequest = {
 } | {
     contestType: 'BRACKET';
     /**
-     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
      */
     maxEntriesPerSquad: number | null;
     /**
@@ -17355,6 +17355,10 @@ export type ContestManagementDetailDto = {
         rankedTopNMax: number | null;
     };
     /**
+     * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+     */
+    fixedEntryLimit: number | null;
+    /**
      * How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.
      */
     scoring: {
@@ -17542,6 +17546,10 @@ export type ContestManagementDetailDto = {
      */
     openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
     /**
+     * Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies.
+     */
+    canChangeCoverage: boolean;
+    /**
      * When the contest was created.
      */
     createdAt: string;
@@ -17725,7 +17733,7 @@ export type ContestConfigTemplateDto = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     } | {
@@ -17739,7 +17747,7 @@ export type ContestConfigTemplateDto = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     } | {
@@ -17753,7 +17761,7 @@ export type ContestConfigTemplateDto = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     } | {
@@ -17767,7 +17775,7 @@ export type ContestConfigTemplateDto = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     } | {
@@ -17781,7 +17789,7 @@ export type ContestConfigTemplateDto = {
          */
         rankedTopN?: number | null;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     } | {
@@ -17791,7 +17799,7 @@ export type ContestConfigTemplateDto = {
          */
         maxSquaresPerEntry: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     } | {
@@ -17805,13 +17813,13 @@ export type ContestConfigTemplateDto = {
          */
         reuseTeamsOnceAllUsed?: boolean;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     } | {
         contestType: 'BRACKET';
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
     };
@@ -17844,6 +17852,10 @@ export type ContestConfigTemplateDto = {
          */
         rankedTopNMax: number | null;
     };
+    /**
+     * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+     */
+    fixedEntryLimit: number | null;
     /**
      * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
      */
@@ -18325,6 +18337,10 @@ export type ContestManagementResponse = {
             rankedTopNMax: number | null;
         };
         /**
+         * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+         */
+        fixedEntryLimit: number | null;
+        /**
          * How the contest scores (#2018), copied from its template; its settings change with the rules while it is a draft.
          */
         scoring: {
@@ -18512,6 +18528,10 @@ export type ContestManagementResponse = {
          */
         openBlockedBy: 'EVENT_STARTED' | 'FIELD_NOT_DECIDED' | 'PICKS_NOT_TIERED' | null;
         /**
+         * Whether "Change event" would be accepted now (#2634): true for a contest in Set up that is not a squares contest, whose game fixes its event. The rule setContestCoverage applies.
+         */
+        canChangeCoverage: boolean;
+        /**
          * When the contest was created.
          */
         createdAt: string;
@@ -18669,7 +18689,7 @@ export type ContestConfigTemplateListResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -18683,7 +18703,7 @@ export type ContestConfigTemplateListResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -18697,7 +18717,7 @@ export type ContestConfigTemplateListResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -18711,7 +18731,7 @@ export type ContestConfigTemplateListResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -18725,7 +18745,7 @@ export type ContestConfigTemplateListResponse = {
              */
             rankedTopN?: number | null;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -18735,7 +18755,7 @@ export type ContestConfigTemplateListResponse = {
              */
             maxSquaresPerEntry: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -18749,13 +18769,13 @@ export type ContestConfigTemplateListResponse = {
              */
             reuseTeamsOnceAllUsed?: boolean;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
             contestType: 'BRACKET';
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         };
@@ -18788,6 +18808,10 @@ export type ContestConfigTemplateListResponse = {
              */
             rankedTopNMax: number | null;
         };
+        /**
+         * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+         */
+        fixedEntryLimit: number | null;
         /**
          * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
          */
@@ -19025,7 +19049,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19120,7 +19144,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19215,7 +19239,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19310,7 +19334,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19405,7 +19429,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         rankedTopN?: number | null;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19496,7 +19520,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         maxSquaresPerEntry: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19591,7 +19615,7 @@ export type UpdateContestConfigTemplateRequest = {
          */
         reuseTeamsOnceAllUsed?: boolean;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19678,7 +19702,7 @@ export type UpdateContestConfigTemplateRequest = {
     } | {
         contestType: 'BRACKET';
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -19884,7 +19908,7 @@ export type ContestConfigTemplateResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -19898,7 +19922,7 @@ export type ContestConfigTemplateResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -19912,7 +19936,7 @@ export type ContestConfigTemplateResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -19926,7 +19950,7 @@ export type ContestConfigTemplateResponse = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -19940,7 +19964,7 @@ export type ContestConfigTemplateResponse = {
              */
             rankedTopN?: number | null;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -19950,7 +19974,7 @@ export type ContestConfigTemplateResponse = {
              */
             maxSquaresPerEntry: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -19964,13 +19988,13 @@ export type ContestConfigTemplateResponse = {
              */
             reuseTeamsOnceAllUsed?: boolean;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
             contestType: 'BRACKET';
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         };
@@ -20003,6 +20027,10 @@ export type ContestConfigTemplateResponse = {
              */
             rankedTopNMax: number | null;
         };
+        /**
+         * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+         */
+        fixedEntryLimit: number | null;
         /**
          * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
          */
@@ -20236,7 +20264,7 @@ export type CreateContestRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -20331,7 +20359,7 @@ export type CreateContestRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -20426,7 +20454,7 @@ export type CreateContestRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -20521,7 +20549,7 @@ export type CreateContestRequest = {
          */
         countedScores: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -20616,7 +20644,7 @@ export type CreateContestRequest = {
          */
         rankedTopN?: number | null;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -20707,7 +20735,7 @@ export type CreateContestRequest = {
          */
         maxSquaresPerEntry: number;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -20802,7 +20830,7 @@ export type CreateContestRequest = {
          */
         reuseTeamsOnceAllUsed?: boolean;
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -20889,7 +20917,7 @@ export type CreateContestRequest = {
     } | {
         contestType: 'BRACKET';
         /**
-         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+         * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
          */
         maxEntriesPerSquad: number | null;
         /**
@@ -23513,9 +23541,9 @@ export type SurvivorLeaderboardResponse = {
          */
         alive: boolean;
         /**
-         * The week number that put the entry out; null while it is in.
+         * The week that put the entry out, by its covered slot as on the leaderboard's `weeks` (#2634); null while it is in.
          */
-        eliminatedInWeek: number | null;
+        eliminatedInSlotId: string | null;
         /**
          * The weeks the entry survived: its score.
          */
@@ -23870,9 +23898,9 @@ export type GamePicksResponse = {
      */
     survivor: {
         /**
-         * The week number (1 for the contest's first week) that put the entry out: a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week.
+         * The week that put the entry out, a covered slot of `slotWeeks`, named there (#2634): a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week.
          */
-        eliminatedInWeek: number | null;
+        eliminatedInSlotId: string | null;
         /**
          * The teams the entry picked in its other submitted weeks, a lost week's included, each with the week it was picked in: it cannot pick them again (until every team is used, where the contest allows). Null on another team's entry, as they could show picks not yet revealed.
          */
@@ -23882,9 +23910,9 @@ export type GamePicksResponse = {
              */
             participantId: string;
             /**
-             * The week the entry picked it in, 1 for the contest's first week.
+             * The week the entry picked it in: a covered slot of `slotWeeks`, named there (#2634).
              */
-            weekNumber: number;
+            contestSeasonSlotId: string;
         }> | null;
         /**
          * Every week of the season, in play order (#2016, 18.A0): each covered slot with its number and name, as the survivor leaderboard has them, so a used team or the week that put the entry out can be named. This week is the one whose `contestSeasonSlotId` is the response's.
@@ -23934,6 +23962,10 @@ export type GamePicksResponse = {
      */
     pickedCount: number;
     gameCount: number;
+    /**
+     * The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.
+     */
+    confidenceValues: Array<number>;
     /**
      * The game whose total points the tiebreaker guesses: a bracket's final, a pick'em week's last game by kickoff. Null while there is none.
      */
@@ -24408,6 +24440,10 @@ export type GamePickPreviewResponse = {
      */
     pickedCount: number;
     gameCount: number;
+    /**
+     * The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.
+     */
+    confidenceValues: Array<number>;
     /**
      * The game an entry's tiebreaker would guess the total points of: a bracket's final, a pick'em week's last game. Null where there is none.
      */
@@ -35422,7 +35458,7 @@ export type EventPageOfferDto = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -35436,7 +35472,7 @@ export type EventPageOfferDto = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -35450,7 +35486,7 @@ export type EventPageOfferDto = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -35464,7 +35500,7 @@ export type EventPageOfferDto = {
              */
             countedScores: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -35478,7 +35514,7 @@ export type EventPageOfferDto = {
              */
             rankedTopN?: number | null;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -35488,7 +35524,7 @@ export type EventPageOfferDto = {
              */
             maxSquaresPerEntry: number;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
@@ -35502,13 +35538,13 @@ export type EventPageOfferDto = {
              */
             reuseTeamsOnceAllUsed?: boolean;
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         } | {
             contestType: 'BRACKET';
             /**
-             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+             * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
              */
             maxEntriesPerSquad: number | null;
         };
@@ -35541,6 +35577,10 @@ export type EventPageOfferDto = {
              */
             rankedTopNMax: number | null;
         };
+        /**
+         * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+         */
+        fixedEntryLimit: number | null;
         /**
          * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
          */
@@ -36022,7 +36062,7 @@ export type EventPageDto = {
                  */
                 countedScores: number;
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             } | {
@@ -36036,7 +36076,7 @@ export type EventPageDto = {
                  */
                 countedScores: number;
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             } | {
@@ -36050,7 +36090,7 @@ export type EventPageDto = {
                  */
                 countedScores: number;
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             } | {
@@ -36064,7 +36104,7 @@ export type EventPageDto = {
                  */
                 countedScores: number;
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             } | {
@@ -36078,7 +36118,7 @@ export type EventPageDto = {
                  */
                 rankedTopN?: number | null;
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             } | {
@@ -36088,7 +36128,7 @@ export type EventPageDto = {
                  */
                 maxSquaresPerEntry: number;
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             } | {
@@ -36102,13 +36142,13 @@ export type EventPageDto = {
                  */
                 reuseTeamsOnceAllUsed?: boolean;
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             } | {
                 contestType: 'BRACKET';
                 /**
-                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                 * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                  */
                 maxEntriesPerSquad: number | null;
             };
@@ -36141,6 +36181,10 @@ export type EventPageDto = {
                  */
                 rankedTopNMax: number | null;
             };
+            /**
+             * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+             */
+            fixedEntryLimit: number | null;
             /**
              * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
              */
@@ -36627,7 +36671,7 @@ export type EventPageResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -36641,7 +36685,7 @@ export type EventPageResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -36655,7 +36699,7 @@ export type EventPageResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -36669,7 +36713,7 @@ export type EventPageResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -36683,7 +36727,7 @@ export type EventPageResponse = {
                      */
                     rankedTopN?: number | null;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -36693,7 +36737,7 @@ export type EventPageResponse = {
                      */
                     maxSquaresPerEntry: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -36707,13 +36751,13 @@ export type EventPageResponse = {
                      */
                     reuseTeamsOnceAllUsed?: boolean;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'BRACKET';
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 };
@@ -36746,6 +36790,10 @@ export type EventPageResponse = {
                      */
                     rankedTopNMax: number | null;
                 };
+                /**
+                 * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+                 */
+                fixedEntryLimit: number | null;
                 /**
                  * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
                  */
@@ -37251,7 +37299,7 @@ export type EventPageListResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -37265,7 +37313,7 @@ export type EventPageListResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -37279,7 +37327,7 @@ export type EventPageListResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -37293,7 +37341,7 @@ export type EventPageListResponse = {
                      */
                     countedScores: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -37307,7 +37355,7 @@ export type EventPageListResponse = {
                      */
                     rankedTopN?: number | null;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -37317,7 +37365,7 @@ export type EventPageListResponse = {
                      */
                     maxSquaresPerEntry: number;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
@@ -37331,13 +37379,13 @@ export type EventPageListResponse = {
                      */
                     reuseTeamsOnceAllUsed?: boolean;
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 } | {
                     contestType: 'BRACKET';
                     /**
-                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626).
+                     * Maximum entries a team may make. Null means unlimited; required, so an edit that sets unlimited is never read as no change (#2626). Where the contest type fixes the limit (`fixedEntryLimit`, #2629), it must be that limit.
                      */
                     maxEntriesPerSquad: number | null;
                 };
@@ -37370,6 +37418,10 @@ export type EventPageListResponse = {
                      */
                     rankedTopNMax: number | null;
                 };
+                /**
+                 * The entries-per-team limit its contest type fixes (#2629): 1 for squares, whose box limit is a team's. The rules form shows no entry limit fields when it is set and sends this limit; the API refuses any other with 422 CONTEST_ENTRY_LIMIT_FIXED. Null: the commissioner sets the limit.
+                 */
+                fixedEntryLimit: number | null;
                 /**
                  * How a contest made from the template scores, which it copies (#2018); a commissioner may change its settings, never its definition.
                  */

@@ -55,6 +55,10 @@ export const survivorPredictionEngine: PredictionEngine = {
     return confidence === null;
   },
 
+  confidenceValues() {
+    return [];
+  },
+
   findWeekIssues({ gameMatchIds, predictions, season }) {
     const issues: PredictionIssue[] = [];
     if (season?.eliminatedInWeek !== null && season?.eliminatedInWeek !== undefined && season.eliminatedInWeek < season.firstWeekNumber) {
@@ -79,7 +83,7 @@ export const survivorPredictionEngine: PredictionEngine = {
     // A survivor pick names a team (a seat pick is a bracket's only, 10h.2f.2).
     for (const team of picked.flatMap((pick) => (pick.sportEventParticipantId === null ? [] : [pick.sportEventParticipantId]))) {
       const participantId = season?.participantIdOf.get(team);
-      if (seen.has(team) || (participantId !== undefined && season?.usedTeamWeeks.has(participantId) === true)) {
+      if (seen.has(team) || (participantId !== undefined && season?.usedTeamSlots.has(participantId) === true)) {
         issues.push({ kind: PredictionIssueKind.TEAM_ALREADY_USED, sportEventParticipantId: team });
       }
       seen.add(team);

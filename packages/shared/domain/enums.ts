@@ -963,6 +963,9 @@ export const FINISHED_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = [
 export const NOT_OVER_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = Object.values(SportEventStatus)
   .filter((status) => !FINISHED_SPORT_EVENT_STATUSES.includes(status));
 
+/** Statuses of a released event not yet finished: scheduled or under way. */
+export const SCHEDULED_OR_LIVE_SPORT_EVENT_STATUSES: readonly SportEventStatus[] = [SportEventStatus.SCHEDULED, SportEventStatus.IN_PROGRESS];
+
 /** Whether the status says the event has started: under way, finished or called off. */
 export function isSportEventStatusStarted(status: SportEventStatus): boolean {
   return STARTED_SPORT_EVENT_STATUSES.includes(status);
@@ -991,6 +994,7 @@ export function hasSportEventStarted(
 
 /** The Season slot statuses that say a game of the slot has started: in progress or complete, never cancelled. */
 export const STARTED_SEASON_SLOT_STATUSES: readonly SeasonSlotStatus[] = [SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.COMPLETED];
+
 
 /** Whether a Season slot's status says a game of it has started. */
 export function isSeasonSlotStatusStarted(status: SeasonSlotStatus): boolean {
@@ -2066,13 +2070,17 @@ export const ContestStatusOrder = explicitOrder<ContestStatus>({
 });
 
 /**
- * Statuses that make a contest count as active for a league's `activeContestCount`. DRAFT is
- * not one (#117): a draft is the commissioner's private setup, not a contest the league has.
+ * The statuses of a contest the league has running: Open or Live. It counts for a league's
+ * `activeContestCount`, takes picks, is told of event changes and keeps its events synced. DRAFT
+ * is not one (#117): a draft is the commissioner's private setup, not a contest the league has.
  */
-export const ACTIVE_LEAGUE_CONTEST_STATUSES = [
+export const ACTIVE_LEAGUE_CONTEST_STATUSES: readonly ContestStatus[] = [
   ContestStatus.OPEN,
   ContestStatus.ACTIVE,
-] as const;
+];
+
+/** The statuses of a contest not yet final: Set up, Open or Live. */
+export const UNFINISHED_CONTEST_STATUSES: readonly ContestStatus[] = [ContestStatus.DRAFT, ...ACTIVE_LEAGUE_CONTEST_STATUSES];
 
 /**
  * A named priority order (#1841): how League Home lists a league's current contests. Open

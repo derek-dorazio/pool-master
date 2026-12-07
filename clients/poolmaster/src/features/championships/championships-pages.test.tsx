@@ -331,7 +331,8 @@ describe('Championships › Championship', () => {
     renderChampionships('/league/BIGDAWGS/championships/2026');
 
     const row = within(await screen.findByTestId('championship-standing-team-1'));
-    expect(row.getByText('230')).toBeInTheDocument();
+    // Points shows twice: beside Place on a phone, after the team from sm up.
+    expect(row.getAllByText('230')).toHaveLength(2);
     expect(row.getByText('Yours')).toBeInTheDocument();
     expect(screen.getByTestId('championship-progress')).toHaveTextContent('3 contests final');
     fireEvent.click(within(screen.getByRole('region', { name: 'Finishes in 2026' })).getByRole('button', { name: 'How this section works' }));
