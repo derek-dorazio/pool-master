@@ -104,6 +104,7 @@ function world({
   coveredSlots = COVERED_SLOTS,
   compositeTotals = [],
   finalBoxScores = NO_FINAL_BOX_SCORE_WAIT,
+  now,
 }: {
   rules?: Record<string, unknown>;
   scoring?: ContestScoring;
@@ -115,6 +116,8 @@ function world({
   compositeTotals?: ReadonlyArray<CompositeTotal>;
   /** What a contest picking players waits on before it settles (#2670). */
   finalBoxScores?: Pick<FinalBoxScoreWait, 'waitingOn'>;
+  /** When the settle runs; the service's own clock when left out. */
+  now?: () => Date;
 } = {}) {
   // Each major is four rounds of par 72, the par read off the golfers' finished rounds.
   const course = { roundCount: 4, slotDefinitions: [] as SportEvent['slotDefinitions'] };
@@ -181,8 +184,9 @@ function world({
   const queue = new BackgroundJobQueue({ jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const wakes = jest.spyOn(queue, 'queued');
   /** Each contest move and the jobs written with it. */
-  const moves: Array<{ contestId: string; to: ContestStatus; jobs: readonly BackgroundJobRequest[] }> = [];
+  const moves: Array<{ contestId: string; to: ContestStatus; endsAt?: Date | null; settledAt?: Date | null; jobs: readonly BackgroundJobRequest[] }> = [];
   const service = new ContestSettlementService({
+    ...(now !== undefined && { now }),
     finalBoxScores,
     domainEvents: testDomainEvents({ queue }),
     seats: NO_BRACKET_SEATS,
@@ -202,7 +206,7 @@ function world({
         const contest = contestOf(id);
         if (!transition.from.includes(contest.status)) return false;
         contests.set(id, { ...contest, status: transition.to });
-        moves.push({ contestId: id, to: transition.to, jobs: transition.jobs?.([id]) ?? [] });
+        moves.push({ contestId: id, to: transition.to, endsAt: transition.endsAt, settledAt: transition.settledAt, jobs: transition.jobs?.([id]) ?? [] });
         return true;
       }),
     }),
@@ -446,6 +450,20 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     await settle(w, 'majors', settleAt);
 
     expect(w.slotStandings.map((row) => row.asOf)).toEqual([settleAt, settleAt]);
+  });
+
+  it('stamps every standing settled when the settle ran, two hours after the slot finished, keeping the standings as of and the contest ended and settled at the finish, so late settles never reorder contests (#2690)', async () => {
+    const finishedAt = new Date('2026-04-13T01:00:00.000Z');
+    const ranAt = new Date('2026-04-13T03:00:00.000Z');
+    const w = world({ now: () => ranAt });
+    w.fields.set(MASTERS, (w.fields.get(MASTERS) ?? []).map((row) => ({ ...row, standing: { ...row.standing, asOf: null } })));
+    w.finish(SLOT);
+
+    await settle(w, 'majors', finishedAt);
+
+    expect(w.slotStandings.map((row) => [row.asOf, row.settledAt])).toEqual([[finishedAt, ranAt], [finishedAt, ranAt]]);
+    expect(w.standings.map((row) => [row.asOf, row.settledAt])).toEqual([[finishedAt, ranAt], [finishedAt, ranAt]]);
+    expect(w.moves.map(({ endsAt, settledAt }) => ({ endsAt, settledAt }))).toEqual([{ endsAt: finishedAt, settledAt: finishedAt }]);
   });
 
   it('counts no completion when another settle completed the contest first, though it writes the totals', async () => {

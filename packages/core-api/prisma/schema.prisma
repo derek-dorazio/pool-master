@@ -3115,8 +3115,10 @@ model Contest {
   openedAt                 DateTime?           @map("opened_at") @db.Timestamptz
   /// Source: SYSTEM (the contest lifecycle's status moves). Write: UPDATED.
   endsAt                   DateTime?           @map("ends_at") @db.Timestamptz
-  /// When settlement completed the contest (18.B): its final standings and finishes were written
-  /// then. Null until it completes, and for contests completed before it was kept.
+  /// When the contest completed (18.B): the moment its last slot finished, which settlement completes
+  /// it at, however late the settle runs (#2690), so the championship and history order contests by
+  /// when they were played. Its standings' own `settledAt` say when the settle ran. Null until it
+  /// completes, and for contests completed before it was kept.
   /// Source: SYSTEM (settlement's move to Final). Write: ONCE.
   settledAt                DateTime?           @map("settled_at") @db.Timestamptz
   /// When a root admin's Re-settle last settled the contest again (18.B, ADR 0013): only the latest
@@ -4212,6 +4214,7 @@ model ContestEntryStanding {
   totalScore      Int?      @map("total_score")
   /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   asOf            DateTime? @map("as_of") @db.Timestamptz
+  /// When the settle that wrote it ran, not when its slot finished (`asOf`): the results emails are timed from it (#2690).
   /// Source: SYSTEM (settlement). Write: SYNCED.
   settledAt       DateTime  @map("settled_at") @db.Timestamptz
   createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -4246,6 +4249,7 @@ model ContestEntrySlotStanding {
   totalScore          Int?      @map("total_score")
   /// Source: COMPUTED (settlement, by the contest type's scoring). Write: SYNCED.
   asOf                DateTime? @map("as_of") @db.Timestamptz
+  /// When the settle that wrote it ran, not when its slot finished (`asOf`): the results emails are timed from it (#2690).
   /// Source: SYSTEM (settlement). Write: SYNCED.
   settledAt           DateTime  @map("settled_at") @db.Timestamptz
   createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz
@@ -4446,6 +4450,7 @@ model ContestSquaresWinner {
   columnIndex    Int      @map("column_index")
   /// Source: FK (ContestEntry). Write: SYNCED.
   contestEntryId String?  @map("contest_entry_id") @db.Uuid
+  /// When the settle that wrote it ran, not when its slot finished (`asOf`): the results emails are timed from it (#2690).
   /// Source: SYSTEM (settlement). Write: SYNCED.
   settledAt      DateTime @map("settled_at") @db.Timestamptz
 
