@@ -66,13 +66,25 @@ describe('ContestPage — one page per contest, its view following the stage', (
     expect(await screen.findByTestId('contest-page-pending-header')).toBeInTheDocument();
   });
 
-  it('says the contest could not load, with Retry, when its read fails', async () => {
+  it('says a contest it cannot find is not open yet or does not exist, links back to the league, offers no Retry, and drops the loading placeholders', async () => {
     getContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', message: 'No contest' } }, status: 404 });
+
+    renderAt('/league/BIGDAWGS/contests/contest-1');
+
+    expect(await screen.findByText("This contest isn't open yet, or it doesn't exist.")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to the league' })).toHaveAttribute('href', '/league/BIGDAWGS');
+    expect(screen.queryByRole('button', { name: /Retry/ })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('contest-page-pending-header')).not.toBeInTheDocument();
+  });
+
+  it('says the contest could not load, with Retry and no loading placeholders, when its read fails for another reason', async () => {
+    getContestMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } }, status: 500 });
 
     renderAt('/league/BIGDAWGS/contests/contest-1');
 
     expect(await screen.findByText("We couldn't load this contest.")).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Retry/ })).toBeInTheDocument();
+    expect(screen.queryByTestId('contest-page-pending-header')).not.toBeInTheDocument();
   });
 
   it('redirects an old /leaderboard link to the contest\'s one page', async () => {

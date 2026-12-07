@@ -227,22 +227,18 @@ export function rememberRecentLeagueCode(leagueCode: string) {
   document.cookie = `${RECENT_LEAGUE_COOKIE}=${encodeURIComponent(leagueCode)}; Path=/; Max-Age=${60 * 60 * 24 * 365}; SameSite=Lax`;
 }
 
+/**
+ * The league `/welcome` opens: the one the member was last in, while it is still theirs, or their
+ * only league. Null for a member of several with no remembered league (#2706): the app cannot
+ * know which they want, so Welcome lists them instead of picking one.
+ */
 export function resolveDefaultLeagueCode(leagues: LeagueDto[]) {
-  if (!leagues.length) {
-    return null;
-  }
-
   const recentLeagueCode = getRecentLeagueCode();
   if (recentLeagueCode && leagues.some((league) => league.leagueCode === recentLeagueCode)) {
     return recentLeagueCode;
   }
 
-  return [...leagues]
-    .sort((left, right) => {
-      const leftTime = left.createdAt ? Date.parse(left.createdAt) : 0;
-      const rightTime = right.createdAt ? Date.parse(right.createdAt) : 0;
-      return rightTime - leftTime;
-    })[0]?.leagueCode ?? null;
+  return leagues.length === 1 ? leagues[0]?.leagueCode ?? null : null;
 }
 
 function getLeagueCreatedAtTime(league: LeagueDto) {

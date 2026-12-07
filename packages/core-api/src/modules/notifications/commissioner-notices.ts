@@ -58,13 +58,13 @@ import {
   SportEventStatus,
   sportVocabulary,
   type User,
-  DEFAULT_DISPLAY_TIME_ZONE,
   EmailSubjectKind,
   emailDay,
   emailSlotSet,
   type EmailSlotSet,
 } from '@poolmaster/shared/domain';
 import type { EventPageService } from '../event-pages/service';
+import { easternDayOf } from './overnight-day';
 import type { ContestOffering } from '../contest-management/offerings';
 import type { ContestOfferingsRead, ContestOfferingsReader } from '../contest-management/offerings-reader';
 import {
@@ -236,18 +236,9 @@ function isOpen({ offering }: SlotSetSetup): boolean {
  * The digest hour (EMAIL_CONFIG.weeklyDigestHour) is in that zone, so it follows daylight saving.
  */
 function digestMondayOf(now: Date, digestHour: number): string | null {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: DEFAULT_DISPLAY_TIME_ZONE,
-    weekday: 'short',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    hourCycle: 'h23',
-  }).formatToParts(now);
-  const part = (type: Intl.DateTimeFormatPartTypes) => parts.find((candidate) => candidate.type === type)?.value ?? '';
-  if (part('weekday') !== 'Mon' || Number(part('hour')) < digestHour) return null;
-  return `${part('year')}-${part('month')}-${part('day')}`;
+  const day = easternDayOf(now, digestHour);
+  // getUTCDay of the day's UTC midnight is its weekday: Monday is 1.
+  return day !== null && new Date(`${day}T00:00:00.000Z`).getUTCDay() === 1 ? day : null;
 }
 
 /** Each league's commissioners, read for many leagues at once and remembered for the run (#1255). */

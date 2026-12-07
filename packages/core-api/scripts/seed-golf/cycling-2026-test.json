@@ -1043,6 +1043,7 @@
       "events": [
         {
           "key": "milano-sanremo",
+          "slotKey": "MILAN_SAN_REMO",
           "name": "Milano-Sanremo",
           "startDate": "2026-03-21",
           "endDate": "2026-03-21",

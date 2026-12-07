@@ -303,7 +303,7 @@ export function ContestEntryListPage() {
   }, [contestId, contestQuery.error, contestQuery.isError, leagueCode, logger]);
 
   if (!contestQuery.data) {
-    return <ContestPagePending isError={contestQuery.isError} onRetry={() => void contestQuery.refetch()} />;
+    return <ContestPagePending error={contestQuery.error} onRetry={() => void contestQuery.refetch()} />;
   }
 
   const contest = contestQuery.data;
