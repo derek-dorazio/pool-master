@@ -1,4 +1,4 @@
-import type { ChampionshipCalendarResponse, ChampionshipDto, ChampionshipProfilesResponse, PointsProfileDto, ChampionshipSquadDto, ChampionshipStandingRowDto, ChampionshipYearDto } from '@poolmaster/shared/dto';
+import type { ChampionshipCalendarResponse, ChampionshipDto, ChampionshipYearAdminDto, ChampionshipProfilesResponse, PointsProfileDto, ChampionshipSquadDto, ChampionshipStandingRowDto, ChampionshipYearDto } from '@poolmaster/shared/dto';
 import { testSlotName } from '@poolmaster/shared/display-strings';
 import {
   CHAMPIONSHIP_MATRIX_PLACES,
@@ -10,6 +10,7 @@ import {
   type Squad,
 } from '@poolmaster/shared/domain';
 import type { ChampionshipCalendarView } from '../modules/championship/calendar-service';
+import type { ChampionshipYearAdminView } from '../modules/championship/year-admin-service';
 import type { ChampionshipProfilesView, ChampionshipStandingView, ChampionshipYearSummaryView, ChampionshipYearView } from '../modules/championship/service';
 
 /** The championship's name: the year and the league's cup name, "2026 Derek's Pool Cup". */
@@ -60,6 +61,17 @@ export function toChampionshipDto(view: ChampionshipYearView): ChampionshipDto {
 
 export function toChampionshipYearDto(view: ChampionshipYearSummaryView): ChampionshipYearDto {
   return { year: view.year, isOver: view.isOver, leaders: view.leaders.map(toChampionshipSquadDto) };
+}
+
+/** A global championship year for the root admin's Championship years page (#2666). */
+export function toChampionshipYearAdminDto(view: ChampionshipYearAdminView): ChampionshipYearAdminDto {
+  return {
+    year: view.year,
+    status: view.status,
+    settlesAt: view.settlesAt?.toISOString() ?? null,
+    settledAt: view.settledAt?.toISOString() ?? null,
+    waitingOn: view.waitingOn.map((contest) => ({ contestId: contest.id, name: contest.name, status: contest.status, leagueId: contest.leagueId, leagueName: contest.leagueName })),
+  };
 }
 
 export function toChampionshipCalendarResponse(calendar: ChampionshipCalendarView): ChampionshipCalendarResponse {

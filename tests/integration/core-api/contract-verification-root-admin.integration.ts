@@ -1726,7 +1726,7 @@ describe('Contract verification (root admin)', () => {
     }
   });
 
-  it('syncLeagueEvents queues the league\'s events sync (202), whose job creates the tour\'s events and shows on listActivity with its EVENTS run; a league no provider syncs is refused with 422', async () => {
+  it('syncLeagueEvents queues the league\'s events sync (202), whose job creates the tour\'s events and shows on listActivity with its EVENTS run; a league no provider syncs is refused with 422, and a Season not of the league with 404', async () => {
     const stamp = Date.now().toString().slice(-8);
     const tour = `SNOW${stamp}`;
     const app = await buildIngestionApp(new TourSlateContractProvider(tour));
@@ -1798,6 +1798,13 @@ describe('Contract verification (root admin)', () => {
       });
       expect(refusedRes.statusCode).toBe(422);
       expect(ErrorEnvelopeSchema.parse(refusedRes.json()).error.code).toBe('SPORT_LEAGUE_NOT_SYNCED');
+      const otherSeasonRes = await app.inject({
+        method: 'POST',
+        url: `/api/v1/ingestion/sport-leagues/${synced.id}/events-sync`,
+        headers: rootAdmin.headers,
+        payload: { sportLeagueSeasonId: randomUUID() },
+      });
+      expect([otherSeasonRes.statusCode, ErrorEnvelopeSchema.parse(otherSeasonRes.json()).error.code]).toEqual([404, 'SPORT_LEAGUE_SEASON_NOT_FOUND']);
     } finally {
       const eventIds = (await prisma.sportEvent.findMany({ where: { sportLeagueId: { in: [synced.id, unsynced.id] } }, select: { id: true } }))
         .map((event) => event.id);
@@ -2082,7 +2089,7 @@ describe('Contract verification (root admin)', () => {
     }
   });
 
-  it('addSportLeagueSeasonProviderId (201) answers its DTO and listSportLeagueSeasons lists the id with its provider league; an unmapped provider league is 404 PROVIDER_LEAGUE_NOT_FOUND (#2596)', async () => {
+  it('addSportLeagueSeasonProviderId (201) answers its DTO and listSportLeagueSeasons lists the id with its provider league; an unmapped provider league is 404 PROVIDER_LEAGUE_NOT_FOUND and a Season not of the league 404 SPORT_LEAGUE_SEASON_NOT_FOUND (#2596)', async () => {
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ displayName: 'Season Provider Id Contract User', isRootAdmin: true });
     const { id: leagueId } = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Season Provider Id Contract Tour ${randomUUID()}`, championshipYear: 2086 });
@@ -2103,6 +2110,8 @@ describe('Contract verification (root admin)', () => {
       const unmappedRes = await getApp().inject({ method: 'POST', url, headers: rootAdmin.headers, payload: { providerLeagueId: unmapped.id, providerSeasonId: '2087' } });
       expect(unmappedRes.statusCode).toBe(404);
       expect(ErrorEnvelopeSchema.parse(unmappedRes.json()).error.code).toBe('PROVIDER_LEAGUE_NOT_FOUND');
+      const noSeasonRes = await getApp().inject({ method: 'POST', url: `/api/v1/sport-leagues/${leagueId}/seasons/${randomUUID()}/provider-ids`, headers: rootAdmin.headers, payload: { providerLeagueId: other.id, providerSeasonId: '2088' } });
+      expect([noSeasonRes.statusCode, ErrorEnvelopeSchema.parse(noSeasonRes.json()).error.code]).toEqual([404, 'SPORT_LEAGUE_SEASON_NOT_FOUND']);
     } finally {
       await deleteTestSportLeagues(prisma, [leagueId]);
     }

@@ -319,6 +319,12 @@ export interface Contest extends DomainEntity {
   coveredSeasonSlotIds: string[];
   /** The same Season slots with what a screen shows of each (#2014): its event, kind, status and competition. */
   coveredSlots: ContestCoveredSlot[];
+  /**
+   * Whether the contest's league is active (#2692), read from the league on every read and never
+   * stored: an inactive league is read-only (`isLeagueReadOnly`), so its contests take no entries
+   * or pick changes, while results and standings go on.
+   */
+  leagueIsActive: boolean;
   /** The Season the contest plays in (#2014), fixed at creation: every covered slot is one of its. */
   sportLeagueSeasonId: string;
   /**

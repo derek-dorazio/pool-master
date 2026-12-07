@@ -402,6 +402,66 @@ describe('a Clutch Card through the API (#2030)', () => {
     expect([await card.frozen(), await card.frozen(rival.entryId)]).toEqual([[25, '2'], [30, '1']]);
   });
 
+  it('stays in Set up with 409 CONTEST_PICKS_NOT_TIERED when opened before the semifinal\'s stars are tiered, and opens once the set is built', async () => {
+    const playoff = await clutchPlayoff();
+    const { commissioner, leagueId } = await commissionerLeague();
+    const created = await createContest(commissioner, leagueId, {
+      name: 'Untiered card', sportEventIds: [playoff.event.id], contestType: ContestType.CLUTCH_CARD,
+      templateId: playoff.templateId, startingSlotId: playoff.semifinalSeasonSlotId,
+    });
+    expect([created.statusCode, created.body]).toEqual([201, expect.any(String)]);
+    const contestId = created.json<ContestResponse>().contest.id;
+    const open = () => getApp().inject({ method: 'POST', url: `/api/v1/leagues/${leagueId}/contest-management/contests/${contestId}/open`, headers: withoutJsonBodyHeaders(commissioner.headers) });
+
+    const refused = await open();
+    expect([refused.statusCode, errorCode(refused)]).toEqual([409, 'CONTEST_PICKS_NOT_TIERED']);
+    await createPlayerTierSetService(getAppPrisma(), integrationSettlementWiring()).buildDue(playoff.league.id, null);
+    expect((await open()).statusCode).toBe(200);
+  });
+
+  it('stays in Set up with 409 CONTEST_FIELD_NOT_DECIDED when a card starting at the final is opened while a final side waits on a semifinal, and waits only for its stars\' tiers once both sides are placed', async () => {
+    const playoff = await clutchPlayoff();
+    const prisma = getPrisma();
+    // The final, one side placed and the other still waiting on the second semifinal.
+    const finalRound = await prisma.sportEventRound.create({ data: { sportEventId: playoff.event.id, sportEventSlotId: playoff.finalSlotId, roundNumber: 2, scheduledDate: new Date(playoff.kickoff.getTime() + 7 * 24 * 60 * 60 * 1000) } });
+    const finalGame = await createMatchRow(prisma, {
+      sportEventId: playoff.event.id, sportEventRoundId: finalRound.id, sportEventSlotId: playoff.finalSlotId, matchNumber: TEAMS / 2 + 1,
+      teams: [playoff.teamRowOf(0), null], isNeutralSite: true, scheduledDate: finalRound.scheduledDate,
+    });
+    const { commissioner, leagueId } = await commissionerLeague();
+    const created = await createContest(commissioner, leagueId, {
+      name: 'Final card', sportEventIds: [playoff.event.id], contestType: ContestType.CLUTCH_CARD,
+      templateId: playoff.templateId, startingSlotId: playoff.finalSeasonSlotId,
+    });
+    expect([created.statusCode, created.body]).toEqual([201, expect.any(String)]);
+    const contestId = created.json<ContestResponse>().contest.id;
+    const open = () => getApp().inject({ method: 'POST', url: `/api/v1/leagues/${leagueId}/contest-management/contests/${contestId}/open`, headers: withoutJsonBodyHeaders(commissioner.headers) });
+
+    const refused = await open();
+    expect([refused.statusCode, errorCode(refused)]).toEqual([409, 'CONTEST_FIELD_NOT_DECIDED']);
+    expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).status).toBe('DRAFT');
+    // The second semifinal's winner is placed: the card now waits only for the final's stars' tiers.
+    await prisma.sportEventRoundMatchSide.updateMany({ where: { sportEventRoundMatchId: finalGame.id, sportEventParticipantId: null }, data: { sportEventParticipantId: playoff.teamRowOf(2) } });
+    const waiting = await open();
+    expect([waiting.statusCode, errorCode(waiting)]).toEqual([409, 'CONTEST_PICKS_NOT_TIERED']);
+  });
+
+  it('refuses a box score line naming one stat twice with 400 BAD_REQUEST, and writes none of the Game\'s lines', async () => {
+    const playoff = await clutchPlayoff();
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const [gameOne] = playoff.games;
+    const star = playoff.player(0, 0);
+    const twice = { participantId: star.participantId, teamId: star.teamId, stats: [{ stat: SportStat.RECEPTIONS, value: 6 }, { stat: SportStat.RECEPTIONS, value: 7 }] };
+
+    const refused = await getApp().inject({
+      method: 'PUT', url: `/api/v1/events/${playoff.event.id}/games/${expectDefined(gameOne).gameId}/box-score`, headers: rootAdmin.headers,
+      payload: { lines: [catches(playoff.player(1, 1), 2, 10), twice] },
+    });
+
+    expect([refused.statusCode, errorCode(refused)]).toEqual([400, 'BAD_REQUEST']);
+    expect(await getPrisma().sportEventRoundMatchGamePlayerStat.count({ where: { sportEventRoundMatchGameId: expectDefined(gameOne).gameId } })).toBe(0);
+  });
+
   it('is refused with 422 CONTEST_CLUTCH_CARD_NOT_OFFERED on a league that names no player tier profile', async () => {
     const playoff = await clutchPlayoff({ offered: false });
     const { commissioner, leagueId } = await commissionerLeague();

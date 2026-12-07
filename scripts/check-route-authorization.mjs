@@ -41,6 +41,12 @@ import { ROUTE_AUTHORIZATION_OPT_OUTS } from './route-authorization-opt-outs.mjs
 export const API_ENTRY = 'packages/core-api/src/index.ts';
 const ROUTE_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete']);
 const GATE_HOOKS = new Set(['preHandler', 'onRequest']);
+/**
+ * Hook factories that decide nothing about who may act, so a hook made by one is not an access gate
+ * (#2692): `requireWritableLeague` refuses a write in an inactive league, whoever asks. A route whose
+ * hooks are all of these still needs an access gate, or an opt-out saying where it authorizes.
+ */
+const NON_AUTHORIZING_HOOK_FACTORIES = new Set(['requireWritableLeague']);
 
 function parse(fileName, text) {
   return ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -124,17 +130,34 @@ export function readMounts(entryText, entryFileName = API_ENTRY) {
   return { mounts, unreadable };
 }
 
-function objectHasGate(objectLiteral, resolveIdentifier) {
+/** Whether a call makes a hook that decides nothing about who may act (`NON_AUTHORIZING_HOOK_FACTORIES`). */
+function isNonAuthorizingCall(node) {
+  return ts.isCallExpression(node) && ts.isIdentifier(node.expression) && NON_AUTHORIZING_HOOK_FACTORIES.has(node.expression.text);
+}
+
+/**
+ * Whether a hook value authorizes: any hook does, unless every hook in it is one that decides
+ * nothing about who may act, made by a non-authorizing factory inline or bound to a const that is.
+ */
+function hookValueAuthorizes(value, nonAuthorizingNames) {
+  const elements = value && ts.isArrayLiteralExpression(value) ? [...value.elements] : [value];
+  return !elements.every((element) => element !== undefined && (
+    isNonAuthorizingCall(element) || (ts.isIdentifier(element) && nonAuthorizingNames.has(element.text))
+  ));
+}
+
+function objectHasGate(objectLiteral, resolveIdentifier, nonAuthorizingNames = new Set()) {
   for (const property of objectLiteral.properties) {
-    if (
-      (ts.isPropertyAssignment(property) || ts.isShorthandPropertyAssignment(property))
-      && GATE_HOOKS.has(propertyName(property))
-    ) {
+    if (ts.isPropertyAssignment(property) && GATE_HOOKS.has(propertyName(property))) {
+      if (hookValueAuthorizes(property.initializer, nonAuthorizingNames)) return true;
+      continue;
+    }
+    if (ts.isShorthandPropertyAssignment(property) && GATE_HOOKS.has(propertyName(property))) {
       return true;
     }
     if (ts.isSpreadAssignment(property) && ts.isIdentifier(property.expression)) {
       const spread = resolveIdentifier(property.expression.text);
-      if (spread && objectHasGate(spread, resolveIdentifier)) return true;
+      if (spread && objectHasGate(spread, resolveIdentifier, nonAuthorizingNames)) return true;
     }
   }
   return false;
@@ -160,6 +183,8 @@ export function readModuleRoutes(moduleText, exportName, fileName = 'module.ts')
   // Object literals bound to a const — in the module function or at file scope — so a route
   // spreading `...write` resolves to whatever `write` declares.
   const objectBindings = new Map();
+  // Consts bound to a hook that decides nothing about who may act (`NON_AUTHORIZING_HOOK_FACTORIES`).
+  const nonAuthorizingNames = new Set();
   function collectBindings(node) {
     if (
       ts.isVariableDeclaration(node)
@@ -168,6 +193,9 @@ export function readModuleRoutes(moduleText, exportName, fileName = 'module.ts')
       && ts.isObjectLiteralExpression(node.initializer)
     ) {
       objectBindings.set(node.name.text, node.initializer);
+    }
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name) && node.initializer && isNonAuthorizingCall(node.initializer)) {
+      nonAuthorizingNames.add(node.name.text);
     }
     ts.forEachChild(node, collectBindings);
   }
@@ -212,7 +240,7 @@ export function readModuleRoutes(moduleText, exportName, fileName = 'module.ts')
       if (path === null) {
         unreadable.push({ line, reason: 'non-literal route path' });
       } else {
-        const gated = Boolean(options && ts.isObjectLiteralExpression(options) && objectHasGate(options, resolveIdentifier));
+        const gated = Boolean(options && ts.isObjectLiteralExpression(options) && objectHasGate(options, resolveIdentifier, nonAuthorizingNames));
         routes.push({ method, path, gated, line });
       }
     }

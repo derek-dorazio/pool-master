@@ -1,4 +1,4 @@
-import type { BackgroundJobRequest, ChampionshipCalendarInput, ChampionshipYearSeasonSlots, ChampionshipProfile, ContestSquadFinish, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
+import type { BackgroundJobRequest, ChampionshipCalendarInput, ChampionshipYearSeasonSlots, ChampionshipYearStatus, ChampionshipProfile, ContestSquadFinish, ContestStatus, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, SettledContestSquadFinish, TemplateCoverageMode } from '../domain';
 import type { LeagueRepository } from './ports';
 
 /** A contest that went final, as a year's contest list names it (#837). */
@@ -161,21 +161,38 @@ export interface LeagueChampionshipYearStandingRow {
 /** A contest a championship year counts that is not final yet. */
 export interface ChampionshipYearUnfinishedContest {
   id: string;
+  /** The championship year it counts in. */
+  championshipYear: number;
+  name: string;
+  status: ContestStatus;
   leagueId: string;
+  leagueName: string;
   sportLeagueId: string;
+}
+
+/** One global championship year (#2666) as its row stands: OPEN, or SETTLED with when. */
+export interface ChampionshipYearRow {
+  year: number;
+  status: ChampionshipYearStatus;
+  settledAt: Date | null;
 }
 
 /** The global championship years (#2666): what the hourly year check reads and settles. */
 export interface ChampionshipYearRepository {
   /** The OPEN years, oldest first. */
   findOpenYears(): Promise<number[]>;
+  /** Every year, newest first: what the root admin's Championship years page lists. */
+  findAll(): Promise<ChampionshipYearRow[]>;
   /**
    * Each Season of each year, with its real slots grouped, for `championshipYearSettlesAt`: one
    * read however many years are asked, keyed by year. A year with no Season has no entry.
    */
   readSettleSeasons(years: readonly number[]): Promise<Map<number, Array<ChampionshipYearSeasonSlots & { sportLeagueId: string }>>>;
-  /** The year's counted contests (drafts that can never open aside) not yet final, in every league. */
-  findUnfinishedContests(year: number, now: Date): Promise<ChampionshipYearUnfinishedContest[]>;
+  /**
+   * The years' counted contests (drafts that can never open aside) not yet final, in every league:
+   * one read however many years are asked, oldest contest first.
+   */
+  findUnfinishedContests(years: readonly number[], now: Date): Promise<ChampionshipYearUnfinishedContest[]>;
   /** The leagues with a final contest in the year whose year has not closed yet; asked once none is unfinished. */
   findLeaguesToClose(year: number): Promise<string[]>;
   /** Marks the year SETTLED; false when it was settled already. */

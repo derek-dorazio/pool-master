@@ -38,6 +38,8 @@ import { teamInvitationsModule } from './modules/team-invitations/routes';
 import { contestsModule, contestsByIdModule } from './modules/contests/routes';
 import { cupsModule } from './modules/cups/routes';
 import { championshipModule } from './modules/championship/routes';
+import { championshipYearsAdminModule } from './modules/championship/year-admin-routes';
+import { ChampionshipYearAdminService } from './modules/championship/year-admin-service';
 import { historyModule } from './modules/history/routes';
 import { createYearReviewService } from './modules/history/wiring';
 import { contestManagementModule } from './modules/contest-management/routes';
@@ -738,6 +740,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   app.register(platformScoringProfilesModule, { prefix: '/api/v1/scoring-profiles', platformScoringProfiles: profiles.platformScoringProfiles });
   app.register(platformRatingProfilesModule, { prefix: '/api/v1/rating-profiles', platformRatingProfiles: profiles.platformRatingProfiles });
   app.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
+  app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ years: new PrismaChampionshipYearRepository(prisma) }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(eventPagesModule, { prefix: '/api/v1/event-pages' });
   app.register(participantsModule, { prefix: '/api/v1/participants', domainEvents });

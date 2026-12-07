@@ -7567,6 +7567,236 @@
         "additionalProperties": false,
         "description": "A sport league's last Season slot of the year still to finish: the year closes after it, once its contests are final."
       },
+      "ChampionshipYearWaitingContestDto": {
+        "type": "object",
+        "properties": {
+          "contestId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string",
+            "description": "The contest's name."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "DRAFT",
+              "OPEN",
+              "ACTIVE",
+              "COMPLETED"
+            ],
+            "description": "Where it stands: not yet COMPLETED."
+          },
+          "leagueId": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "leagueName": {
+            "type": "string",
+            "description": "The league it is in."
+          }
+        },
+        "required": [
+          "contestId",
+          "name",
+          "status",
+          "leagueId",
+          "leagueName"
+        ],
+        "additionalProperties": false,
+        "description": "A counted contest of the year not yet final, which holds an open year past its settle date."
+      },
+      "ChampionshipYearAdminDto": {
+        "type": "object",
+        "properties": {
+          "year": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991,
+            "description": "The championship year, such as 2026."
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "OPEN",
+              "SETTLED"
+            ],
+            "description": "OPEN until the hourly year check settles it; SETTLED once every league with a final contest in it has closed it."
+          },
+          "settlesAt": {
+            "description": "When it settles (#2666): its latest real slot end plus that league's stat correction window. Null while a real slot of it has no end date, and for a year with no Season.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "settledAt": {
+            "description": "When the year check settled it; null while OPEN.",
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "waitingOn": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "contestId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string",
+                  "description": "The contest's name."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "DRAFT",
+                    "OPEN",
+                    "ACTIVE",
+                    "COMPLETED"
+                  ],
+                  "description": "Where it stands: not yet COMPLETED."
+                },
+                "leagueId": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "leagueName": {
+                  "type": "string",
+                  "description": "The league it is in."
+                }
+              },
+              "required": [
+                "contestId",
+                "name",
+                "status",
+                "leagueId",
+                "leagueName"
+              ],
+              "additionalProperties": false,
+              "description": "A counted contest of the year not yet final, which holds an open year past its settle date."
+            },
+            "description": "An open year's counted contests not yet final, oldest first, drafts that can never open left out; empty once SETTLED. Past the settle date these hold it open."
+          }
+        },
+        "required": [
+          "year",
+          "status",
+          "settlesAt",
+          "settledAt",
+          "waitingOn"
+        ],
+        "additionalProperties": false,
+        "description": "One global championship year, as the root admin reads it."
+      },
+      "ChampionshipYearAdminListResponse": {
+        "type": "object",
+        "properties": {
+          "championshipYears": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "year": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991,
+                  "description": "The championship year, such as 2026."
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "OPEN",
+                    "SETTLED"
+                  ],
+                  "description": "OPEN until the hourly year check settles it; SETTLED once every league with a final contest in it has closed it."
+                },
+                "settlesAt": {
+                  "description": "When it settles (#2666): its latest real slot end plus that league's stat correction window. Null while a real slot of it has no end date, and for a year with no Season.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "settledAt": {
+                  "description": "When the year check settled it; null while OPEN.",
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "format": "date-time"
+                },
+                "waitingOn": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "contestId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "name": {
+                        "type": "string",
+                        "description": "The contest's name."
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "DRAFT",
+                          "OPEN",
+                          "ACTIVE",
+                          "COMPLETED"
+                        ],
+                        "description": "Where it stands: not yet COMPLETED."
+                      },
+                      "leagueId": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "leagueName": {
+                        "type": "string",
+                        "description": "The league it is in."
+                      }
+                    },
+                    "required": [
+                      "contestId",
+                      "name",
+                      "status",
+                      "leagueId",
+                      "leagueName"
+                    ],
+                    "additionalProperties": false,
+                    "description": "A counted contest of the year not yet final, which holds an open year past its settle date."
+                  },
+                  "description": "An open year's counted contests not yet final, oldest first, drafts that can never open left out; empty once SETTLED. Past the settle date these hold it open."
+                }
+              },
+              "required": [
+                "year",
+                "status",
+                "settlesAt",
+                "settledAt",
+                "waitingOn"
+              ],
+              "additionalProperties": false,
+              "description": "One global championship year, as the root admin reads it."
+            },
+            "description": "Every championship year, newest first."
+          }
+        },
+        "required": [
+          "championshipYears"
+        ],
+        "additionalProperties": false,
+        "description": "The global championship years (#2666)."
+      },
       "ChampionshipCalendarContestDto": {
         "type": "object",
         "properties": {
@@ -112831,6 +113061,58 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PlatformPointsProfileListResponse"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Standard API error envelope.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/championship-years/": {
+      "get": {
+        "operationId": "listPlatformChampionshipYears",
+        "summary": "List the championship years",
+        "tags": [
+          "Championship years"
+        ],
+        "description": "Every global championship year, newest first: OPEN or SETTLED with when, its settle date (its latest real slot end plus that league's stat correction window; null while a real slot of it has no end date), and an open year's counted contests not yet final, which hold it open past that date. Read only: the hourly year check settles a year on its own. A constant number of queries however many years and contests. Root admin only. More than 600 requests a minute from one address answer 429 ROOT_ADMIN_RATE_LIMITED.",
+        "responses": {
+          "200": {
+            "description": "The global championship years (#2666).",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ChampionshipYearAdminListResponse"
                 }
               }
             }
