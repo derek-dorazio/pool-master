@@ -34,6 +34,18 @@ describe('SquadStandingsGrid', () => {
     expect(screen.getByTestId('board-standing-squad-1')).toHaveTextContent('42.5');
   });
 
+  it('shows Points beside Place on a phone, before the team and the finishes that scroll, and in its own place from sm up', () => {
+    renderGrid();
+
+    const headers = screen.getAllByRole('columnheader').map((header) => [header.textContent, header.className.includes('max-sm:hidden') ? 'wide' : header.className.includes('sm:hidden') ? 'phone' : 'all']);
+    expect(headers).toEqual([
+      [expect.stringContaining('Place'), 'all'],
+      [expect.stringContaining('Points'), 'phone'],
+      [expect.stringContaining('Team'), 'all'],
+      [expect.stringContaining('Points'), 'wide'],
+    ]);
+  });
+
   it('links each squad to the path the page gives', () => {
     renderGrid({ squadPath: (squadId) => `/squads/${squadId}` });
     expect(screen.getByRole('link', { name: /Casey Crushers/ })).toHaveAttribute('href', '/squads/squad-1');

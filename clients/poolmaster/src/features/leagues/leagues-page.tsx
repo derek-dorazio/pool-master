@@ -9,6 +9,7 @@ import {
   resolveDefaultLeagueCode,
 } from './league-routing';
 import { useLeaguesQuery } from './use-leagues-query';
+import { WelcomeLeaguesSection } from './welcome-leagues-section';
 import { ComingUpRow } from '@/features/event-pages/coming-up-row';
 import { PRODUCT_NAME } from '@poolmaster/shared/domain';
 
@@ -74,11 +75,17 @@ export function WelcomePage() {
   }
 
   const defaultLeagueCode = resolveDefaultLeagueCode(leagues);
+  if (defaultLeagueCode !== null) {
+    return <Navigate replace to={buildLeaguePath(defaultLeagueCode)} />;
+  }
 
+  // Several leagues and none remembered (#2706): the member picks, from the header selector's list.
   return (
-    <Navigate
-      replace
-      to={buildLeaguePath(defaultLeagueCode ?? leagues[0].leagueCode)}
-    />
+    <section className="space-y-8" data-testid="authenticated-landing">
+      <PageHeader
+        title={auth.user ? displayString('page.leagues.leaguesWelcomeNamed', { product: PRODUCT_NAME, name: auth.user.name }) : displayString('page.leagues.leaguesWelcome', { product: PRODUCT_NAME })}
+      />
+      <WelcomeLeaguesSection leagues={leagues} />
+    </section>
   );
 }

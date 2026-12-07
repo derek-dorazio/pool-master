@@ -78,7 +78,10 @@ competition has no group for is refused. An event whose groups take a name each 
 Madness's regions) gives them in `seedGroupNames`, code to name (`{ "REGION_1": "South" }`), which
 the run sets on the event's Season. A bracket played over several slots names each round's slot
 definition key in `roundSlotKeys`, round 1 first and FINAL last, in place of `slotKey`; the run
-makes a test slot of each and plays round n in the nth (#2006). Whether it reseeds is its slots'
+makes a test slot of each and plays round n in the nth (#2006). Each round's slot runs from
+its first game to a day after its last, rolled with the event and never past its end, so a
+pick room locks when its round starts as it does on a real slot (#2696); a round with no game
+times takes the whole event's dates. Whether it reseeds is its slots'
 `pairing` (the NFL's are `RESEEDED`), so a reseeded file gives its first-round games
 `advancesTo: null` and sets no rule on the sport league. A field entry may give its bracket `seed` (1-16 in each
 March Madness region) where the seed is not its place in the field. A team on a play-in seat
@@ -105,7 +108,9 @@ the player did not play: a test of ratings or appearances reads no Game for them
 each roster player an individual participant of the league, found or bound by feed id as above, so
 the roster sync puts the player on the current Season's roster. Once a Game's result is in, its
 box score goes in through the test box score route (`PUT /api/v1/events/{eventId}/games/{gameId}/box-score`),
-after the results, and on each later run for the Games decided since. A file is refused before any
+after the results, and on each later run for the Games decided since. The site makes a series'
+Games as they are played, so a box score for a Game of a match still to be decided waits for a
+later run too (#2696). A file is refused before any
 write for a line naming no roster player or an unknown stat, a box score for a match the event
 lacks or one with no result, and a line whose player's team plays neither side of a match whose
 sides the file names; a side an earlier round fills is checked against the site's Game, and one
@@ -207,7 +212,9 @@ Two options on *Load test data* load more than one file's events.
   itself), opened, and every player's squad enters, picks a lineup and submits it. A week of
   games (the NFL weeks seed) offers no such template, since it is picked game by game, so its
   events get no test contest and the report lists them as skipped. Locally it is
-  `--with-participants`.
+  `--with-participants`. A bracket whose play-in games have not yet decided every team in its
+  first round (the NCAA tournaments before the First Four) refuses to open, so its contest is
+  left in Set up with no entries and a later run opens it (#2696).
 
 ### A few "Test-" events at a time
 
@@ -247,7 +254,8 @@ beside the real ones and always lie just ahead (#1524). The rule is
   such as "6 results entered; moved to In Progress". So a run after an event's last game leaves
   it played and settled, with nothing to do by hand.
 - **Topped up, never piled up**: a league that still has a released test event yet to start is
-  left alone, its drafts too, and the report says so. Run it again once that event has started
+  left alone, its drafts too, and the report says so; with test players, its test pool is still
+  built or finished on that event, so a run that stopped part-way is filled in (#2696). Run it again once that event has started
   and the league's draft moves into the coming week and is released, and a new event fills the
   league back to 2 as the next draft; a daily run adds nothing in between. Released test
   events are never changed, so their contests and entries stay. A draft counts toward the 2,
