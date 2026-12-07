@@ -127,6 +127,9 @@ import {
   PrismaUserRepository,
 } from '../../packages/core-api/src/adapters';
 import { PrismaPlayerRatingRepository } from '../../packages/core-api/src/adapters/prisma-player-rating-repository';
+import { PrismaGamePlayerScoreRepository } from '../../packages/core-api/src/adapters/prisma-game-player-score-repository';
+import { PrismaGamePlayerStatRepository } from '../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
+import { GamePlayerScoreService } from '../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import { PlayerRatingService } from '../../packages/core-api/src/modules/player-ratings/player-rating-service';
 import { ChampionshipYearCloseService } from '../../packages/core-api/src/modules/championship/year-close-service';
 import { createChampionshipService } from '../../packages/core-api/src/modules/championship/wiring';
@@ -534,6 +537,8 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
   const slotResettles = integrationSlotResettles(prisma, { settlement: contestSettlement, domainEvents });
   // Season competition and phase status (#2158), as index.ts wires it.
   const seasonCompetitionStatuses = integrationSeasonCompetitionStatuses(prisma, { domainEvents });
+  // Players' composite Game scores, written as a box score write queues them (#2027), as index.ts wires it.
+  const gamePlayerScores = new GamePlayerScoreService({ scores: new PrismaGamePlayerScoreRepository(prisma), stats: new PrismaGamePlayerStatRepository(prisma), domainEvents });
   const runner = backgroundJobs.runWith({
     SYNC_LEAGUE_EVENTS: (payload, context) => leagueEventsSync.run(payload, context),
     CONTEST_STARTED_EMAILS: (payload) => contestEmailJobs.contestStarted(payload),
@@ -555,6 +560,10 @@ async function buildTestApp(prisma: PrismaClient): Promise<FastifyInstance> {
     FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
     REFRESH_SEASON_COMPETITION_STATUS: (payload) => seasonCompetitionStatuses.refreshCompetitions(payload),
     REFRESH_SEASON_PHASE_STATUS: (payload) => seasonCompetitionStatuses.refreshPhase(payload.seasonPhaseId),
+    SCORE_GAME_PLAYERS: async (payload) => {
+      const counts = await gamePlayerScores.scoreGames(payload);
+      return { changedCount: counts.rowsWritten, result: { ...counts } };
+    },
   }, providerSyncRunLedger);
   backgroundJobRunner = runner;
   backgroundJobs.queue.wakes({ wake: () => { if (!backgroundJobsHeld) runner.wake(); } });

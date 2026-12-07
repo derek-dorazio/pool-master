@@ -79,6 +79,7 @@ export class GamePlayerScoreService {
       type: DomainEventType.GAME_PLAYER_SCORES_WRITTEN,
       sportLeagueId: input.sportLeagueId,
       inRatingWindow: games.some((game) => game.inRatingWindow),
+      contestScoredSportEventIds: [...new Set(games.filter((game) => game.contestScored).map((game) => game.sportEventId))],
     });
     const written = await this.deps.scores.replaceGameScores({ sportLeagueId: input.sportLeagueId, games, rows, jobs: followUps.jobs });
     if (!written) return null;
