@@ -1,5 +1,5 @@
 import { BackgroundJobType, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport, type SportLeague, HomeAway } from '@poolmaster/shared/domain';
-import type { ProviderMappedGame, ProviderNotifiedEvent, ProviderNotifiedEventQuery } from '@poolmaster/shared/db';
+import type { GameIdScope, ProviderMappedGame, ProviderNotifiedEvent, ProviderNotifiedEventQuery } from '@poolmaster/shared/db';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import {
   PROVIDER_NOTIFICATION_COALESCE_MS,
@@ -69,7 +69,7 @@ function setup(
   const queue = new BackgroundJobQueue({ jobs, currentStart: testCurrentJobStart });
   const findLiveNotifiedEvents = jest.fn((_query: ProviderNotifiedEventQuery) => Promise.resolve(live));
   const recordEventNotification = jest.fn((_sportEventIds: readonly string[], _at: Date) => Promise.resolve());
-  const findByProviderExternalIds = jest.fn((_code: string, ids: readonly string[]) => Promise.resolve(mapped.filter((each) => each.externalId !== null && ids.includes(each.externalId))));
+  const findByProviderExternalIds = jest.fn((_code: string, _scope: GameIdScope, ids: readonly string[]) => Promise.resolve(mapped.filter((each) => each.externalId !== null && ids.includes(each.externalId))));
   const recordGameNotification = jest.fn((_gameIds: readonly string[], _at: Date) => Promise.resolve());
   const raiseOfSource = jest.fn((_providerId: string, _raises: readonly unknown[]) => Promise.resolve());
   const service = new ProviderNotificationService({

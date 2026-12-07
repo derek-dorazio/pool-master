@@ -11,6 +11,7 @@
 import { randomUUID } from 'node:crypto';
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type {
+  GameIdScope,
   GamePeriodScoresWrite,
   GameSideScoreWrite,
   MatchResultApply,
@@ -385,17 +386,41 @@ export function toSportEventRoundMatch(
   };
 }
 
-/** What a Game is read with: its provider ids at one provider. */
+/** The league mappings a game id is looked up in (#2678): the provider's, narrowed to `scope`. */
+function leagueMappingsOf(providerCode: ProviderCode, scope?: GameIdScope): Prisma.SportLeagueProviderMappingWhereInput {
+  const provider = { provider: { code: providerCode } };
+  if (scope === undefined) return { providerLeague: provider };
+  return 'sportEventId' in scope
+    ? { providerLeague: provider, sportLeague: { sportEvents: { some: { id: scope.sportEventId } } } }
+    : { providerLeague: { ...provider, code: scope.providerLeagueCode } };
+}
+
+/** What a Game is read with: its id at the provider, by its own league's mapping of the provider. */
 function gameInclude(providerCode: ProviderCode) {
   return {
     ...GAME_SIDE_RESULTS_INCLUDE,
-    providerMappings: { where: { provider: { code: providerCode } }, select: { externalId: true } },
+    providerMappings: { where: { sportLeagueProviderMapping: leagueMappingsOf(providerCode) }, select: { externalId: true } },
   } satisfies Prisma.SportEventRoundMatchGameInclude;
 }
 
 function toProviderMappedGame({ providerMappings, ...game }: Prisma.SportEventRoundMatchGameGetPayload<{ include: ReturnType<typeof gameInclude> }>): ProviderMappedGame {
-  // A Game has at most one id at a provider (sportEventRoundMatchGameId, providerId is unique).
+  // A Game's ids are its own league's (#2678): one per league mapping, and a league maps a provider once.
   return { game: toGame(game), externalId: providerMappings[0]?.externalId ?? null };
+}
+
+/**
+ * The event's league's mapping of the provider (#2678), the league's selected one first: where a
+ * sync's game ids are written. Throws where the league maps no league of the provider.
+ */
+async function eventLeagueMappingOf(tx: Prisma.TransactionClient, sportEventId: string, providerCode: ProviderCode): Promise<{ sportLeagueId: string; sportLeagueProviderMappingId: string }> {
+  const { sportLeague } = await tx.sportEvent.findUniqueOrThrow({
+    where: { id: sportEventId },
+    select: { sportLeague: { select: { id: true, selectedProviderMappingId: true, sportLeagueProviderMappings: { where: leagueMappingsOf(providerCode), select: { id: true }, orderBy: { id: 'asc' } } } } },
+  });
+  const mappings = sportLeague.sportLeagueProviderMappings;
+  const mapping = mappings.find((each) => each.id === sportLeague.selectedProviderMappingId) ?? mappings.at(0);
+  if (mapping === undefined) throw new Error(`Sport league ${sportLeague.id} maps no league of provider ${providerCode}: its event ${sportEventId}'s game ids have nowhere to go`);
+  return { sportLeagueId: sportLeague.id, sportLeagueProviderMappingId: mapping.id };
 }
 
 export class PrismaSportEventRoundMatchGameRepository implements SportEventRoundMatchGameRepository {
@@ -410,40 +435,42 @@ export class PrismaSportEventRoundMatchGameRepository implements SportEventRound
     return rows.map(toProviderMappedGame);
   }
 
-  async findByProviderExternalIds(providerCode: ProviderCode, externalIds: readonly string[]): Promise<ProviderMappedGame[]> {
+  async findByProviderExternalIds(providerCode: ProviderCode, scope: GameIdScope, externalIds: readonly string[]): Promise<ProviderMappedGame[]> {
     if (externalIds.length === 0) return [];
+    const inScope = leagueMappingsOf(providerCode, scope);
     const rows = await this.prisma.sportEventRoundMatchGame.findMany({
-      where: { providerMappings: { some: { provider: { code: providerCode }, externalId: { in: [...externalIds] } } } },
-      include: gameInclude(providerCode),
+      where: { providerMappings: { some: { sportLeagueProviderMapping: inScope, externalId: { in: [...externalIds] } } } },
+      include: { ...GAME_SIDE_RESULTS_INCLUDE, providerMappings: { where: { sportLeagueProviderMapping: inScope }, select: { externalId: true } } },
     });
     return rows.map(toProviderMappedGame);
   }
 
   async findProviderIdsOfGame(gameId: string): Promise<{ providerId: string; externalId: string }[]> {
-    return this.prisma.sportEventRoundMatchGameProviderMapping.findMany({
+    const rows = await this.prisma.sportEventRoundMatchGameProviderMapping.findMany({
       where: { sportEventRoundMatchGameId: gameId },
-      select: { providerId: true, externalId: true },
+      select: { externalId: true, sportLeagueProviderMapping: { select: { providerLeague: { select: { providerId: true } } } } },
     });
+    return rows.map((row) => ({ providerId: row.sportLeagueProviderMapping.providerLeague.providerId, externalId: row.externalId }));
   }
 
-  async applySync({ providerCode, created, mapped, moved, scores, periods }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
+  async applySync({ sportEventId, providerCode, created, mapped, moved, scores, periods }: SportEventRoundMatchGameSync, jobs: readonly BackgroundJobRequest[] = []): Promise<void> {
     if (created.length === 0 && mapped.length === 0 && moved.length === 0 && scores.length === 0 && periods.length === 0) return;
     if (mapped.length > 0 && providerCode === null) throw new Error('A Game sync that maps provider ids names its provider.');
-    const provider = mapped.length === 0 || providerCode === null ? null : await this.prisma.provider.findUniqueOrThrow({ where: { code: providerCode }, select: { id: true } });
     await this.prisma.$transaction(async (tx) => {
       if (created.length > 0) await tx.sportEventRoundMatchGame.createMany({ data: [...created] });
-      if (provider !== null) {
-        // A mapped id leaves the Game it was on (a moved game), and the Game's old id leaves it (a re-issued one).
+      if (mapped.length > 0 && providerCode !== null) {
+        const mapping = await eventLeagueMappingOf(tx, sportEventId, providerCode);
+        // A mapped id leaves the Game it was on (a moved game), and the Game's old id leaves it (a re-issued one), within the league's mapping (#2678).
         await tx.sportEventRoundMatchGameProviderMapping.deleteMany({
           where: {
-            providerId: provider.id,
+            sportLeagueProviderMappingId: mapping.sportLeagueProviderMappingId,
             OR: [
               { externalId: { in: mapped.map((each) => each.externalId) } },
               { sportEventRoundMatchGameId: { in: mapped.map((each) => each.sportEventRoundMatchGameId) } },
             ],
           },
         });
-        await tx.sportEventRoundMatchGameProviderMapping.createMany({ data: mapped.map((each) => ({ ...each, providerId: provider.id })) });
+        await tx.sportEventRoundMatchGameProviderMapping.createMany({ data: mapped.map((each) => ({ ...each, ...mapping })) });
       }
       // poolmaster-allow-query-in-loop: the Games one sync found moved (per-row values, one transaction)
       for (const { id, movedToGameId } of moved) await tx.sportEventRoundMatchGame.update({ where: { id }, data: { movedToGameId } });

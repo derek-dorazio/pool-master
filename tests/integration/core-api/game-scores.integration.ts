@@ -34,6 +34,7 @@ import { squaresGameCreate } from '../../support/squares-game-row';
 import { periodBody } from '../../support/match-requests';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
+import { mapGameAtProvider } from '../../support/game-provider-mappings';
 
 // A provider's game scores written into a linked bracket against real Postgres (#1496): the
 // head-to-head family's GAME writer, through the admin's result path, with the teams' provider
@@ -144,11 +145,8 @@ async function viewsOf(matches: PrismaSportEventRoundMatchRepository, sportEvent
 /** Maps the provider's game id to the Game 1 of the match at this place. */
 async function mapGameOne(sportEventId: string, roundNumber: number, matchNumber: number, providerGameId: string) {
   const prisma = getPrisma();
-  const [game, provider] = await Promise.all([
-    prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId, gameNumber: 1, match: { matchNumber, sportEventRound: { roundNumber } } }, select: { id: true } }),
-    prisma.provider.findUniqueOrThrow({ where: { code: 'BALLDONTLIE' }, select: { id: true } }),
-  ]);
-  await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: game.id, providerId: provider.id, externalId: providerGameId } });
+  const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId, gameNumber: 1, match: { matchNumber, sportEventRound: { roundNumber } } }, select: { id: true, sportEventId: true } });
+  await mapGameAtProvider(prisma, game, providerGameId);
 }
 
 /** The id of a match's Game 1, the Game a squares contest on that match is played on here. */
@@ -554,10 +552,22 @@ describe('game scores from a provider', () => {
       .toEqual([{ kind: 'GAME_MOVED', providerValue: 'g1' }]);
   });
 
-  it('refuses a second Game mapped to a provider game id another Game already holds', async () => {
+  it('refuses a second Game in one league mapped to a provider game id another Game of that league already holds', async () => {
     const { event } = await linkedBracket();
 
     await expect(mapGameOne(event.id, 2, 3, 'g1')).rejects.toThrow();
+  });
+
+  it('maps one provider game id in two leagues of the same provider, each to its own Game, and scores only the Game of the event a scores job is about', async () => {
+    const own = await linkedBracket();
+    const other = await linkedBracket(Sport.BASKETBALL, `Second league ${randomUUID()}`);
+
+    await publish(other.externalId, [
+      { providerGameId: 'g1', homeTeamExternalId: other.teamId('Duke'), awayTeamExternalId: other.teamId('Houston'), state: ProviderGameState.FINAL, homeScore: 70, awayScore: 67 },
+    ]);
+
+    expect((await viewsOf(other.matches, other.event.id)).at(0)).toMatchObject({ status: MatchStatus.COMPLETED, homeScore: 70, awayScore: 67 });
+    expect((await viewsOf(own.matches, own.event.id)).at(0)).toMatchObject({ status: MatchStatus.SCHEDULED, winnerSide: null });
   });
 
   it('marks a match postponed, its live score taken off, when the provider postpones its game, and writes a batch of live scores in one statement each', async () => {

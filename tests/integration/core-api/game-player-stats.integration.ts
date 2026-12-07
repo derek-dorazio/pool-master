@@ -76,7 +76,7 @@ async function footballWeek(players: number, gameIds: readonly string[] = ['7001
     // poolmaster-allow-query-in-loop: fixture matches
     const match = await createMatchRow(prisma, {
       sportEventId: event.id, sportEventRoundId: round.id, sportEventSlotId: round.sportEventSlotId, matchNumber,
-      teams: [fieldRow(away.id), fieldRow(home.id)], isNeutralSite: false, providerMapping: { providerId: provider.id, externalId },
+      teams: [fieldRow(away.id), fieldRow(home.id)], isNeutralSite: false, providerMapping: { providerCode: ProviderCode.BALLDONTLIE, externalId },
     });
     // poolmaster-allow-query-in-loop: fixture matches
     games.push(await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: match.id }, select: { id: true, sportEventRoundMatchId: true } }));
