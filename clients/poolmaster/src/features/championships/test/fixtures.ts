@@ -326,7 +326,7 @@ export function buildChampionshipCalendar(overrides: Partial<ChampionshipCalenda
     years: [
       {
         championshipYear: 2026,
-        isClosed: false,
+        isClosed: false, settlesAt: null,
         closesAfter: [{
           sportLeagueId: 'sport-league-pga',
           sportLeagueName: 'PGA Tour',
@@ -339,8 +339,8 @@ export function buildChampionshipCalendar(overrides: Partial<ChampionshipCalenda
         }],
         unfinishedContests: [],
       },
-      { championshipYear: 2025, isClosed: true, closesAfter: [], unfinishedContests: [] },
-      { championshipYear: 2024, isClosed: true, closesAfter: [], unfinishedContests: [] },
+      { championshipYear: 2025, isClosed: true, settlesAt: null, closesAfter: [], unfinishedContests: [] },
+      { championshipYear: 2024, isClosed: true, settlesAt: null, closesAfter: [], unfinishedContests: [] },
     ],
     ...overrides,
   };

@@ -4,7 +4,7 @@
  */
 
 import type { PrismaClient } from '@prisma/client';
-import type { ChampionshipYearRepository, ChampionshipYearUnfinishedContest } from '@poolmaster/shared/db';
+import type { ChampionshipYearRepository, ChampionshipYearUnfinishedContest, LeagueChampionshipYearKey } from '@poolmaster/shared/db';
 import { ChampionshipYearStatus, type ChampionshipYearSeasonSlots, ContestStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 
@@ -23,32 +23,46 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
     return rows.map((row) => row.id);
   }
 
-  async readSettleSeasons(year: number): Promise<Array<ChampionshipYearSeasonSlots & { sportLeagueId: string }>> {
+  async readSettleSeasons(years: readonly number[]): Promise<Map<number, Array<ChampionshipYearSeasonSlots & { sportLeagueId: string }>>> {
+    const byYear = new Map<number, Array<ChampionshipYearSeasonSlots & { sportLeagueId: string }>>();
+    if (years.length === 0) return byYear;
     // Real slots only: a test slot is last season's, for manual testing. A cancelled slot is never
     // played, so it neither needs a date nor sets one.
     const [seasons, slots] = await Promise.all([
       this.prisma.sportLeagueSeason.findMany({
-        where: { championshipYear: year },
-        select: { id: true, sportLeagueId: true, sportLeague: { select: { selectedProviderMapping: { select: { providerLeague: { select: { statCorrectionHours: true } } } } } } },
+        where: { championshipYear: { in: [...years] } },
+        select: { id: true, championshipYear: true, sportLeagueId: true, sportLeague: { select: { selectedProviderMapping: { select: { providerLeague: { select: { statCorrectionHours: true } } } } } } },
       }),
       this.prisma.sportLeagueSeasonCompetitionSlot.groupBy({
         by: ['sportLeagueSeasonId'],
-        where: { season: { championshipYear: year }, isTestData: false, status: { not: SeasonSlotStatus.CANCELLED } },
+        where: { season: { championshipYear: { in: [...years] } }, isTestData: false, status: { not: SeasonSlotStatus.CANCELLED } },
         _count: { _all: true, endsAt: true },
         _max: { endsAt: true },
         orderBy: { sportLeagueSeasonId: 'asc' },
       }),
     ]);
     const slotsBySeason = new Map(slots.map((row) => [row.sportLeagueSeasonId, row]));
-    return seasons.map((season) => {
+    for (const season of seasons) {
       const grouped = slotsBySeason.get(season.id) ?? NO_SLOTS;
-      return {
+      const rows = byYear.get(season.championshipYear) ?? [];
+      rows.push({
         sportLeagueId: season.sportLeagueId,
         slotCount: grouped._count._all,
         datedSlotCount: grouped._count.endsAt,
         latestEndsAt: grouped._max.endsAt,
         statCorrectionHours: season.sportLeague.selectedProviderMapping?.providerLeague.statCorrectionHours ?? 0,
-      };
+      });
+      byYear.set(season.championshipYear, rows);
+    }
+    return byYear;
+  }
+
+  async findClosedYearsWithoutStandings(): Promise<LeagueChampionshipYearKey[]> {
+    // A league with no squad closes with no standings and has none to store.
+    return this.prisma.leagueChampionshipYear.findMany({
+      where: { standings: { none: {} }, league: { squads: { some: {} } } },
+      select: { leagueId: true, championshipYear: true },
+      orderBy: [{ championshipYear: 'asc' }, { leagueId: 'asc' }],
     });
   }
 

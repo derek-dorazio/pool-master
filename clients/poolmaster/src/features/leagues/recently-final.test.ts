@@ -25,7 +25,7 @@ describe('recentlyFinalSince', () => {
 
 describe('recentlyFinalYears', () => {
   it('reads every open championship year and the newest closed one, whatever the date, and nothing before the calendar loads', () => {
-    const year = (championshipYear: number, isClosed: boolean) => ({ championshipYear, isClosed, closesAfter: [], unfinishedContests: [] });
+    const year = (championshipYear: number, isClosed: boolean) => ({ championshipYear, isClosed, settlesAt: null, closesAfter: [], unfinishedContests: [] });
     expect(recentlyFinalYears({ currentYear: 2026, years: [year(2027, false), year(2026, false), year(2025, true), year(2024, true)] })).toEqual([2027, 2026, 2025]);
     expect(recentlyFinalYears({ currentYear: 2026, years: [year(2026, false)] })).toEqual([2026]);
     expect(recentlyFinalYears(undefined)).toEqual([]);
