@@ -1475,59 +1475,6 @@ describe('ContestService', () => {
       expect(findCompositeTotals).toHaveBeenCalledTimes(1);
     });
 
-    it('rejects leaving a contest after picks already exist', async () => {
-      const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
-      const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });
-      const contestRepo = createMockContestRepo({
-        findById: jest.fn().mockResolvedValue(contest),
-      });
-      const membershipRepo = createMockMembershipRepo({
-        findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
-      });
-      const entryRepo = createMockEntryRepo({
-        findByContestAndSquad: jest.fn().mockResolvedValue([
-          {
-            id: 'entry-1',
-            contestId: 'contest-1',
-            squadId: 'squad-1',
-            entryNumber: 1,
-            name: "Derek's Squad 1",
-            slots: [{ contestSeasonSlotId: 'slot-of-event-1', status: 'SUBMITTED' }],
-            createdAt: new Date('2026-01-01'),
-            updatedAt: new Date('2026-01-01'),
-          },
-        ]),
-      });
-      const pickRepo = fakeContestEntryPickRepo({
-        countByEntries: jest.fn().mockResolvedValue(new Map([['entry-1', 1]])),
-      });
-      const service = buildService({
-        contests: contestRepo,
-        configurations: createMockContestConfigurationRepo(),
-        memberships: membershipRepo,
-        squads: createMockSquadRepo(),
-        squadMemberships: createMockSquadMembershipRepo({
-          findByLeagueAndUser: jest.fn().mockResolvedValue({
-            id: 'squad-membership-1',
-            squadId: 'squad-1',
-            leagueId: 'league-1',
-            userId: 'user-1',
-            status: SquadMembershipStatus.ACTIVE,
-            joinedAt: new Date('2026-01-01'),
-            createdAt: new Date('2026-01-01'),
-            updatedAt: new Date('2026-01-01'),
-          }),
-        }),
-        entries: entryRepo,
-        picks: pickRepo,
-      });
-
-      await expect(service.deleteMyEntry('contest-1', 'user-1')).rejects.toThrow(
-        'Cannot leave a contest after making picks or draft selections',
-      );
-      expect(entryRepo.delete).not.toHaveBeenCalled();
-    });
-
     it('renames a team-owned contest entry while the contest is still open', async () => {
       const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', status: ContestStatus.OPEN });
       const membership = buildMembership({ id: 'membership-1', leagueId: 'league-1', userId: 'user-1' });

@@ -51,6 +51,7 @@ function contestService(overrides: Record<string, unknown> = {}) {
     findCurrentSlotIds: jest.fn((..._args: unknown[]) => new Map([['contest-1', 'slot-1']])),
     findContestStarts: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', CONTEST_START]]))),
     findCanEnter: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', true]]))),
+    canWithdrawEntry: jest.fn((..._args: unknown[]) => Promise.resolve(true)),
     findOpenPickSlots: jest.fn((..._args: unknown[]) => Promise.resolve(new Map([['contest-1', 'open-week']]))),
     openPickSlotOf: jest.fn((..._args: unknown[]) => 'open-week'),
     findSlotPickWindows: jest.fn((..._args: unknown[]) => Promise.resolve({
@@ -130,7 +131,7 @@ describe('contest read handlers', () => {
     expect(fake.findSlotPickWindows).toHaveBeenCalledWith(contest, new Map([['event-1', masters]]));
     expect(reply).toMatchObject({ statusCode: 200, body: { contest: {
       id: 'contest-1', entriesPerContest: 50, sportEvents: [{ sportEventId: 'event-1', tierSetSeasonSlotId: 'season-slot-1' }],
-      isPickingOver: false, coveredSlots: [{ closesAt: CONTEST_START.toISOString(), isOpen: true, isRevealed: false }], openPickSlotId: 'open-week', canEnter: true,
+      isPickingOver: false, coveredSlots: [{ closesAt: CONTEST_START.toISOString(), isOpen: true, isRevealed: false }], openPickSlotId: 'open-week', canEnter: true, canWithdraw: true,
     } } });
     expect(fake.openPickSlotOf).toHaveBeenCalledWith(contest, expect.any(Map));
   });
