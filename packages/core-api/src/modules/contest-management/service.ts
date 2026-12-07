@@ -770,13 +770,12 @@ export class ContestManagementService {
       this.logger.warn({ leagueId, contestId }, 'contest management set coverage missing contest');
       throw new ContestManagementError('Contest not found', 'CONTEST_NOT_FOUND', 404);
     }
-    if (contest.status !== ContestStatus.DRAFT) {
+    const refusal = coverageChangeRefusal(contest);
+    if (refusal === CoverageChangeRefusal.NOT_SET_UP) {
       this.logger.warn({ contestId, status: contest.status }, 'contest management set coverage refused outside Set up');
       throw coverageLockedError();
     }
-    // A squares contest covers its game's slot, chosen with its game at create (#711): moving it
-    // would leave that game on an event it no longer covers, so its event stays.
-    if (contest.contestType === ContestType.SQUARES) {
+    if (refusal === CoverageChangeRefusal.SQUARES) {
       this.logger.warn({ contestId }, 'contest management set coverage refused for a squares contest');
       throw new ContestManagementError(
         'A squares contest is built on one game, so its event cannot change. Delete it and create another on the right game.',
@@ -1516,6 +1515,28 @@ function sportsLeagueLimitError(cap: number, championshipYear: number, used: num
   );
 }
 
+/** Why a contest's coverage (its event and starting slot) cannot change now (#2014). */
+const CoverageChangeRefusal = {
+  /** Once a contest opens, what it covers is fixed. */
+  NOT_SET_UP: 'NOT_SET_UP',
+  /**
+   * A squares contest covers its game's slot, chosen with its game at create (#711): moving it
+   * would leave that game on an event it no longer covers, so its event stays.
+   */
+  SQUARES: 'SQUARES',
+} as const;
+type CoverageChangeRefusal = (typeof CoverageChangeRefusal)[keyof typeof CoverageChangeRefusal];
+
+/**
+ * Why Change event would be refused now, or null when it would succeed: the one rule
+ * `setContestCoverage` applies and the managed-contest read reports as `canChangeCoverage` (#2634).
+ */
+function coverageChangeRefusal(contest: { status: ContestStatus; contestType: ContestType }): CoverageChangeRefusal | null {
+  if (contest.status !== ContestStatus.DRAFT) return CoverageChangeRefusal.NOT_SET_UP;
+  if (contest.contestType === ContestType.SQUARES) return CoverageChangeRefusal.SQUARES;
+  return null;
+}
+
 function coverageLockedError(): ContestManagementError {
   return new ContestManagementError(
     'This contest is no longer in Set up, so its event and starting slot can no longer change.',
@@ -1637,6 +1658,7 @@ function buildContestManagementDetail(
     scoringBounds: contestScoringBounds(),
     salaryCap,
     openBlockedBy,
+    canChangeCoverage: coverageChangeRefusal(contest) === null,
     name: contest.name,
     status: contest.status,
     createdAt: contest.createdAt.toISOString(),

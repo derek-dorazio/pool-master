@@ -203,6 +203,7 @@ describe('contest-management dto schemas', () => {
         status: 'OPEN',
         salaryCap: null,
         openBlockedBy: null,
+        canChangeCoverage: false,
         picksByTier: true,
         rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, livesDefault: 1, rankedTopNMax: null },
         cupWeight: 'NORMAL',

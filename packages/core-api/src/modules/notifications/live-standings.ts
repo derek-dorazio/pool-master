@@ -591,7 +591,7 @@ export class LiveStandings implements DueNotifications {
     const boardWeek = leaderboard.weeks.find((week) => week.contestSeasonSlotId === lastShownWeekId);
     const outInShownWeek = new Map<string, Omit<StandingsElimination, 'entryUrl'>>();
     for (const entry of leaderboard.entries) {
-      const outWeekId = entry.eliminatedInWeek === null ? undefined : leaderboard.weeks.at(entry.eliminatedInWeek - 1)?.contestSeasonSlotId;
+      const outWeekId = entry.eliminatedInSlotId ?? undefined;
       const weekName = outWeekId === undefined ? undefined : shownWeekNames.get(outWeekId);
       if (weekName === undefined) continue;
       outInShownWeek.set(entry.entryId, {
