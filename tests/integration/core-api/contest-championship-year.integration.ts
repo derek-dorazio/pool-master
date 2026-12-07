@@ -197,6 +197,16 @@ describe('the hourly championship year check against Postgres (#2666)', () => {
     // The fixture's sport league has no provider, so no correction window is added.
     expect(seasons).toEqual([{ sportLeagueId: year.sportLeague.id, slotCount: 2, datedSlotCount: 2, latestEndsAt: SUPER_BOWL_ENDS, statCorrectionHours: 0 }]);
 
+    // A fed sport league adds its provider league's correction window; a Season whose slots are all
+    // cancelled has none to play and counts none.
+    const fed = await footballYear(YEAR - 1);
+    const providerLeague = await getPrisma().providerLeague.findFirstOrThrow({ select: { id: true, statCorrectionHours: true } });
+    const mapping = await getPrisma().sportLeagueProviderMapping.create({ data: { sportLeagueId: fed.sportLeague.id, providerLeagueId: providerLeague.id } });
+    await getPrisma().sportLeague.update({ where: { id: fed.sportLeague.id }, data: { selectedProviderMappingId: mapping.id } });
+    await getPrisma().sportLeagueSeasonCompetitionSlot.updateMany({ where: { id: { in: [fed.divisional.seasonSlotId, fed.superBowl.seasonSlotId] } }, data: { status: 'CANCELLED' } });
+    expect((await repo.readSettleSeasons(YEAR - 1)).filter((season) => season.sportLeagueId === fed.sportLeague.id))
+      .toEqual([{ sportLeagueId: fed.sportLeague.id, slotCount: 0, datedSlotCount: 0, latestEndsAt: null, statCorrectionHours: providerLeague.statCorrectionHours }]);
+
     await testSlotIdIn(getPrisma(), year.sportLeague.id, year.sportLeagueSeasonId, new Date('2088-02-15T20:00:00.000Z'), null, false);
     await expect(check(AFTER_SETTLE).checkYear(YEAR - 1)).resolves.toBe('NOT_DUE');
   });

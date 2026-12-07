@@ -8,6 +8,9 @@ import type { ChampionshipYearRepository, ChampionshipYearUnfinishedContest } fr
 import { ChampionshipYearStatus, type ChampionshipYearSeasonSlots, ContestStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { neverOpeningDraft } from './never-opening-draft';
 
+/** A Season with no counted slot: nothing to play, so nothing to date. */
+const NO_SLOTS = { _count: { _all: 0, endsAt: 0 }, _max: { endsAt: null } } as const;
+
 export class PrismaChampionshipYearRepository implements ChampionshipYearRepository {
   constructor(private readonly prisma: PrismaClient) {}
 
@@ -38,12 +41,12 @@ export class PrismaChampionshipYearRepository implements ChampionshipYearReposit
     ]);
     const slotsBySeason = new Map(slots.map((row) => [row.sportLeagueSeasonId, row]));
     return seasons.map((season) => {
-      const grouped = slotsBySeason.get(season.id);
+      const grouped = slotsBySeason.get(season.id) ?? NO_SLOTS;
       return {
         sportLeagueId: season.sportLeagueId,
-        slotCount: grouped?._count._all ?? 0,
-        datedSlotCount: grouped?._count.endsAt ?? 0,
-        latestEndsAt: grouped?._max.endsAt ?? null,
+        slotCount: grouped._count._all,
+        datedSlotCount: grouped._count.endsAt,
+        latestEndsAt: grouped._max.endsAt,
         statCorrectionHours: season.sportLeague.selectedProviderMapping?.providerLeague.statCorrectionHours ?? 0,
       };
     });

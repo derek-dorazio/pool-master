@@ -148,6 +148,20 @@ async function awaitJobs(what: string, where: JobWhere): Promise<void> {
 }
 
 /**
+ * Runs one league's year end (#2666) as the hourly championship year check queues it once the year
+ * is past its settle date: a CLOSE_LEAGUE_CHAMPIONSHIP_YEAR job the server's runner picks up. The
+ * check itself goes by the clock, which a scenario cannot move, so the scenario queues its job.
+ */
+export async function runYearEnd(leagueId: string, championshipYear: number): Promise<void> {
+  const since = new Date();
+  const dedupeKey = `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:${leagueId}:${String(championshipYear)}`;
+  await getFunctionalPrisma().backgroundJob.create({
+    data: { type: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR', payload: { leagueId, championshipYear }, dedupeKey, trigger: 'SCHEDULE' },
+  });
+  await awaitJobs(`League ${leagueId}'s ${String(championshipYear)} year end`, { dedupeKey, createdAt: { gte: since } });
+}
+
+/**
  * Waits until the jobs an event's write queued for its contests have run: taking them live when it
  * starts (#1952), settling them when a slot of it finishes (18.A), or a decided game's squares contests, and choosing
  * each slot's tiebreaker game after its games change (#2048), then crowning the cups they finish and closing their years (#2036). The server runs these after the write answers, and the scenarios read the contests

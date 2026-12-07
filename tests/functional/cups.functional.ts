@@ -56,7 +56,7 @@ import {
   SquadYearResponseSchema,
 } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, inCurrentSeason, setEventSlotsStatus } from './builders';
-import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
+import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, runYearEnd } from './setup';
 import { keyedSlotDefinitionId } from '../support/event-edition';
 import { testSlotIdIn, uniqueTestSlotLabel } from '../support/test-slots';
 import { expectDefined } from '../support/expect-defined';
@@ -429,7 +429,8 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect(Object.fromEntries(kept.standings.map((row) => [row.squadId === memberSquadId ? 'member' : 'commissioner', [row.points, row.pointsAfter, row.trophy]])))
       .toEqual({ member: [250, [100, 150, 250], CupTrophy.CHAMPION], commissioner: [200, [50, 150, 200], CupTrophy.RUNNER_UP] });
 
-    // --- All years: the 2099 year, over now every contest is final, its champion beside its crowned cup ---
+    // --- All years: the 2099 year, over once its year end has run (past its settle date, #2666), its champion beside its crowned cup ---
+    await runYearEnd(league.id, SEASON);
     const summary = HistorySummaryResponseSchema.parse(expectDefined((await getHistorySummary({ client: member.client, path: { id: league.id } })).data)).summary;
     expect(summary.years.map((row) => [row.year, row.isOver, row.champions.length, row.cups.map((cup) => [cup.name, cup.status, cup.contestsCounted, cup.winners.length])])).toEqual([
       [SEASON, true, 1, [[`${SEASON} World Marathon Majors (men) Season Cup`, CupStatus.CROWNED, 3, 1]]],
