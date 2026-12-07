@@ -1,69 +1,67 @@
 import { eventNameLabel, displayString } from '@poolmaster/shared/display-strings';
-import { useQuery } from '@tanstack/react-query';
+import { ContestOpening } from '@poolmaster/shared/domain';
 import { useEffect, useMemo, useState } from 'react';
-import { listEvents, setContestCoverage, type SportEventDto } from '@/lib/api';
+import { setContestCoverage, type ContestOfferingDto, type SportEventDto } from '@/lib/api';
 import { ApiError, extractErrorMessage, throwApiError } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { QueryKeys } from '@/lib/query-keys';
 import { ConfirmDialog, FormField, QueryState, Select, formatDateDisplay, showToast, useDisplayPreferences } from '@/features/shared/ui';
-
-/** One Season's events, read when the dialog opens (#2003). */
-function seasonEventsQueryOptions(sportLeagueSeasonId: string, enabled: boolean) {
-  return {
-    queryKey: QueryKeys.sportEvents.bySportLeagueSeason(sportLeagueSeasonId),
-    queryFn: async (): Promise<SportEventDto[]> => {
-      const response = await listEvents({ query: { sportLeagueSeasonId } });
-      if (!response.data?.events) {
-        throwApiError(response.error, 'Sport event list response is missing data.');
-      }
-      return response.data.events;
-    },
-    enabled,
-    retry: false,
-  };
-}
+import { useContestOfferingsQuery } from './use-contest-offerings-query';
 
 /**
- * "Change event": moves a contest still in Set up to another event of its Season (#2014), for a
- * commissioner who built it on the wrong one. The server resolves what the contest covers again
- * from its template, as at create; once the contest opens, its event is fixed.
+ * "Change event": moves a contest still in Set up to another start of its contest type in its
+ * Season (#2014, #2634), for a commissioner who built it on the wrong event or the wrong week of
+ * one. It offers what Create contest offers for the contest's template: the league's open
+ * offerings, each an event and the slot it starts at, so a season played as one event can move to
+ * another of its weeks. The server resolves what the contest covers again from its template, as at
+ * create; once the contest opens, what it covers is fixed.
  */
 export function ChangeContestEventDialog({
   contestId,
   currentEvent,
   leagueCode,
+  currentStartingSlotId,
   leagueId,
   onOpenChange,
   open,
+  templateId,
 }: {
   contestId: string;
-  /** The event the contest covers now; the list is of its Season. */
+  /** The event the contest covers now; the starts offered are of its Season. */
   currentEvent: SportEventDto;
+  /** The Season slot the contest starts at now (its first covered slot): the one start not offered. */
+  currentStartingSlotId: string | null;
   leagueCode: string;
   leagueId: string;
   onOpenChange: (open: boolean) => void;
   open: boolean;
+  /** The contest's template: only its offerings are starts the contest can move to. */
+  templateId: string;
 }) {
   const logger = useMemo(() => getLogger().child({ feature: 'change-contest-event-dialog' }), []);
   const displayPreferences = useDisplayPreferences();
   const [chosenId, setChosenId] = useState('');
-  const eventsQuery = useQuery(seasonEventsQueryOptions(currentEvent.sportLeagueSeasonId, open));
+  // Read once the dialog opens; the league's offerings are shared with Create contest.
+  const offeringsQuery = useContestOfferingsQuery(open ? leagueId : undefined);
   useEffect(() => {
-    if (eventsQuery.isError) {
-      logger.warn({ action: 'contest.event.change.season.load.failed', data: { leagueCode, contestId, sportLeagueSeasonId: currentEvent.sportLeagueSeasonId }, err: eventsQuery.error }, 'Change event dialog failed to load the Season\'s events');
+    if (offeringsQuery.isError) {
+      logger.warn({ action: 'contest.event.change.offerings.load.failed', data: { leagueCode, contestId }, err: offeringsQuery.error }, 'Change event dialog failed to load the league\'s offerings');
     }
-  }, [contestId, currentEvent.sportLeagueSeasonId, eventsQuery.error, eventsQuery.isError, leagueCode, logger]);
+  }, [contestId, offeringsQuery.error, offeringsQuery.isError, leagueCode, logger]);
 
   const changeMutation = useInvalidatingMutation({
-    mutationFn: async (sportEventId: string) => {
-      const response = await setContestCoverage({ path: { id: leagueId, contestId }, body: { sportEventIds: [sportEventId] } });
+    mutationFn: async (offering: ContestOfferingDto) => {
+      const response = await setContestCoverage({
+        path: { id: leagueId, contestId },
+        body: { sportEventIds: [offering.sportEventId], startingSlotId: offering.startingSlotId },
+      });
       if (response.error) {
         throwApiError(response.error);
       }
     },
-    onSuccess: (_data, sportEventId) => {
-      logger.info({ action: 'contest.event.change.succeeded', data: { leagueCode, contestId, sportEventId } }, 'Changed contest event');
+    onSuccess: (_data, offering) => {
+      logger.info({ action: 'contest.event.change.succeeded', data: { leagueCode, contestId, sportEventId: offering.sportEventId, startingSlotId: offering.startingSlotId } }, 'Changed contest event');
       setChosenId('');
       onOpenChange(false);
       showToast({ title: displayString('page.contests.changeEventDone'), tone: 'success' });
@@ -104,7 +102,10 @@ export function ChangeContestEventDialog({
       isConfirmDisabled={chosenId === ''}
       isPending={changeMutation.isPending}
       onCancel={closeDialog}
-      onConfirm={() => void changeMutation.mutateAsync(chosenId).catch(() => undefined)}
+      onConfirm={() => {
+        const chosen = offeringsQuery.data?.offerings.find((offering) => offering.startingSlotId === chosenId);
+        if (chosen !== undefined) void changeMutation.mutateAsync(chosen).catch(() => undefined);
+      }}
       // Opened from outside the dialog, so the one change it reports is a close (Escape).
       onOpenChange={closeDialog}
       open={open}
@@ -112,8 +113,8 @@ export function ChangeContestEventDialog({
       testId="contest-change-event-dialog"
       title={displayString('page.contests.changeEvent')}
     >
-      <QueryState loading={displayString('page.contests.changeEventLoading')} query={eventsQuery} testId="contest-change-event-events">
-        {(events) => (
+      <QueryState loading={displayString('page.contests.changeEventLoading')} query={offeringsQuery} testId="contest-change-event-events">
+        {({ offerings }) => (
           <FormField help={displayString('page.contests.changeEventHelp')} label={displayString('page.contests.changeEventLabel')}>
             <Select
               data-testid="contest-change-event-select"
@@ -121,15 +122,18 @@ export function ChangeContestEventDialog({
               value={chosenId}
             >
               <option value="">{displayString('page.contests.changeEventChoose')}</option>
-              {[...events]
-                .sort((left, right) => Date.parse(left.startDate) - Date.parse(right.startDate) || left.id.localeCompare(right.id))
-                .map((sportEvent) => (
+              {/* The contest type's starts in the contest's Season that can open now, in the API's order. */}
+              {offerings
+                .filter((offering) => offering.templateId === templateId
+                  && offering.sportLeagueSeasonId === currentEvent.sportLeagueSeasonId
+                  && offering.opening === ContestOpening.OPEN)
+                .map((offering) => (
                   <option
-                    disabled={!sportEvent.contestEligible || sportEvent.id === currentEvent.id}
-                    key={sportEvent.id}
-                    value={sportEvent.id}
+                    disabled={offering.startingSlotId === currentStartingSlotId}
+                    key={offering.startingSlotId}
+                    value={offering.startingSlotId}
                   >
-                    {`${eventNameLabel(sportEvent)} · ${formatDateDisplay(sportEvent.startDate, displayPreferences)}`}
+                    {offering.startsAt === null ? offering.label : `${offering.label} · ${formatDateDisplay(offering.startsAt, displayPreferences)}`}
                   </option>
                 ))}
             </Select>

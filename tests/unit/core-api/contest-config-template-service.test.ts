@@ -137,6 +137,16 @@ describe('ContestConfigTemplateService.listTemplates of player picks (#2030)', (
 });
 
 describe('ContestConfigTemplateService.updateTemplate', () => {
+  it('refuses a squares template sent no entry limit with CONTEST_ENTRY_LIMIT_FIXED, and lists the limit as fixed, since squares takes one entry per team (#2629)', async () => {
+    const squares = template({ id: 'sq', contestType: ContestType.SQUARES, rules: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, maxEntriesPerSquad: 1 });
+    const { store, service } = templateStore([squares]);
+
+    await expect(service.updateTemplate('sq', { configuration: { contestType: ContestType.SQUARES, maxSquaresPerEntry: 5, maxEntriesPerSquad: null } }))
+      .rejects.toMatchObject({ code: 'CONTEST_ENTRY_LIMIT_FIXED' });
+    expect(store.get('sq')).toMatchObject({ rules: { maxSquaresPerEntry: 10 }, maxEntriesPerSquad: 1 });
+    expect((await service.listTemplates({})).find((row) => row.id === 'sq')).toMatchObject({ fixedEntryLimit: 1 });
+  });
+
   it('stores the changed fields and leaves the rest alone', async () => {
     const { store, service } = templateStore([template({ id: 't1' })]);
 
