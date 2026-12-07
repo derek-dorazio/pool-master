@@ -193,9 +193,14 @@ export async function leagueWithMembers(run: SeasonRun, name: string, memberKeys
   return { leagueId: league.id, commissioner, members };
 }
 
+/** The slots a contest covers, in play order, as any member reads them. */
+export async function coveredSlots(client: Client, contestId: string) {
+  return (await must(getContest({ client, path: { contestId } }), 'Read the contest')).contest.coveredSlots;
+}
+
 /** The entry slot of a contest's one covered slot: what a roster entry is submitted on. */
 export async function entrySlotOf(client: Client, contestId: string): Promise<string> {
-  const [slot] = (await must(getContest({ client, path: { contestId } }), 'Read the contest')).contest.coveredSlots;
+  const [slot] = await coveredSlots(client, contestId);
   return slot.entrySlotId;
 }
 

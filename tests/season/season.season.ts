@@ -8,10 +8,10 @@
  * The suite proves the wiring end to end; what each step decides in every case is the unit
  * suites' job (rules/testing-rules.md §2).
  */
-import { getChampionship, getContest, listChampionshipYears, listContestResults, resettleEventSlot } from '@poolmaster/shared/generated/hey-api';
+import { getChampionship, listChampionshipYears, listContestResults, resettleEventSlot } from '@poolmaster/shared/generated/hey-api';
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { awaitJobsIdle, awaitMail, must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, enter, leagueWithMembers, openFindings, pickSlot, seasonSlots, syncAndRelease, syncScores, type Member } from './journey';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, leagueWithMembers, openFindings, pickSlot, seasonSlots, syncAndRelease, syncScores, type Member } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep, runChampionshipYearCheck } from './sweeps';
 import { NflWorld, type NflGameRow } from './world/nfl-world';
@@ -26,10 +26,6 @@ let run: SeasonRun | undefined;
 afterAll(async () => {
   await run?.stop();
 });
-
-async function coveredSlots(client: Client, contestId: string) {
-  return (await must(getContest({ client, path: { contestId } }), 'Read the contest')).contest.coveredSlots;
-}
 
 async function results(client: Client, leagueId: string, year: number) {
   return (await must(listContestResults({ client, path: { id: leagueId }, query: { year } }), 'List the year\'s results')).contests;
