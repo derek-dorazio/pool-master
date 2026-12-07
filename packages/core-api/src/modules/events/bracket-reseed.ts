@@ -55,7 +55,7 @@ const NO_GROUP: SeedGroupRef = { seedGroupId: null, seedGroupName: null };
  * bye seat's. The groups come in bracket order (round, then match number), which is only the
  * order a reseeded round's groupless matches are filled in, never which group a team is in.
  */
-function teamGroupsOf(bracket: readonly Pick<SportEventRoundMatch, 'id' | 'sides' | 'roundNumber' | 'matchNumber' | 'seedGroupId' | 'seedGroupName'>[], byes: readonly ReseedBye[] = []): Map<string, SeedGroupRef> {
+function teamGroupsOf(bracket: readonly Pick<SportEventRoundMatch, 'id' | 'sides' | 'roundNumber' | 'matchNumber' | 'seedGroupId' | 'seedGroupName'>[], byes: readonly ReseedBye[]): Map<string, SeedGroupRef> {
   const groups = new Map<string, SeedGroupRef>();
   const ordered = [...bracket].sort((left, right) => left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber);
   for (const match of ordered) {
@@ -182,7 +182,7 @@ export interface UnevenReseedGroup {
  * its own group. Counted where the teams' group is known before play: a grouped match's winners
  * and a bye's seat; the winners of a groupless match take their group from the teams placed there.
  */
-export function findUnevenReseedGroups(bracket: readonly SportEventRoundMatch[], byes: readonly ReseedBye[] = []): UnevenReseedGroup[] {
+export function findUnevenReseedGroups(bracket: readonly SportEventRoundMatch[], byes: readonly ReseedBye[]): UnevenReseedGroup[] {
   const owners = teamGroupsOf(bracket, byes);
   const uneven: UnevenReseedGroup[] = [];
   for (const roundNumber of [...reseededRounds(bracket)].sort((left, right) => left - right)) {
@@ -256,9 +256,10 @@ function pairsBySeed(teams: readonly EnteringTeam[]): (readonly [EnteringTeam, E
  * A reseeded round's groupless matches (#2749): each own group's teams paired best with worst among
  * themselves while two are left; the groups' last teams (champions) then paired the same way
  * league-wide (#2557). Groups in bracket order (`teamGroupsOf`), which orders only the matches they
- * fill. `unpaired` is a champion left with no other to meet.
+ * fill. Every team is paired: the round's places are even (checked first) and each group pairs its
+ * own teams but at most one, so the champions left are even too.
  */
-function pairsByOwnGroup(teams: readonly EnteringTeam[], groupOrder: readonly (string | null)[]): { pairs: (readonly [EnteringTeam, EnteringTeam])[]; unpaired: EnteringTeam[] } {
+function pairsByOwnGroup(teams: readonly EnteringTeam[], groupOrder: readonly (string | null)[]): (readonly [EnteringTeam, EnteringTeam])[] {
   const pairs: (readonly [EnteringTeam, EnteringTeam])[] = [];
   const champions: EnteringTeam[] = [];
   const rank = (group: SeedGroupRef) => (groupOrder.includes(group.seedGroupId) ? groupOrder.indexOf(group.seedGroupId) : groupOrder.length);
@@ -271,9 +272,7 @@ function pairsByOwnGroup(teams: readonly EnteringTeam[], groupOrder: readonly (s
     pairs.push(...pairsBySeed(members));
     if (members.length % 2 === 1) champions.push(members[Math.floor(members.length / 2)]);
   }
-  const leagueWide = pairsBySeed(champions);
-  const paired = new Set(leagueWide.flat());
-  return { pairs: [...pairs, ...leagueWide], unpaired: champions.filter((team) => !paired.has(team)) };
+  return [...pairs, ...pairsBySeed(champions)];
 }
 
 /** "The best seed first": a team with no seed sorts after every seeded one. */
@@ -372,11 +371,7 @@ export function proposeRoundMatchups(
       continue;
     }
     const open = matches.filter((match) => !regionTeams.some((team) => team.fixedAt?.matchNumber === match.matchNumber)).map((match) => match.matchNumber);
-    const { pairs, unpaired } = group.seedGroupId === null ? pairsByOwnGroup(regionTeams, groupOrder) : { pairs: pairsBySeed(regionTeams), unpaired: [] };
-    if (unpaired.length > 0) {
-      problems.push(`${where} has a team of ${unpaired[0].ownGroup.seedGroupName ?? 'no region'} with no team left to meet`);
-      continue;
-    }
+    const pairs = group.seedGroupId === null ? pairsByOwnGroup(regionTeams, groupOrder) : pairsBySeed(regionTeams);
     for (const pair of pairs) {
       const holders = pair.filter((team) => team.fixedAt !== null);
       if (holders.length === 2 && holders[0].fixedAt?.matchNumber !== holders[1].fixedAt?.matchNumber) {

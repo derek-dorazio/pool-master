@@ -316,3 +316,55 @@ describe('a reseeded bracket whose byes are already placed on their round\'s sid
     expect(findUnevenReseedGroups(withByesPlaced, [])).toEqual([]);
   });
 });
+
+describe('a reseeded bracket whose groups are uneven or absent (#2749)', () => {
+  const slots = reseededSlots(3);
+  const [first, second] = slots.map((slot) => slot.slotId);
+
+  // X: the 1 seed waits out the first round, 2 plays 5 and 3 plays 4; Y: its 1 and 2 meet.
+  const uneven = [
+    ...firstRound(first, 'X', [[2, 5], [3, 4]], 1),
+    ...firstRound(first, 'Y', [[1, 2]], 3),
+    seat(second, 'X', 1, null, null),
+  ];
+  const unevenBracket = won(storedBracket(slots, uneven), 1, new Map([[1, 'X-2'], [2, 'X-3'], [3, 'Y-1']]));
+  const unevenByes = byesOf(slots, uneven);
+
+  it('pairs a group of three\'s best with its worst and sends its middle seed to meet the other group\'s only team', () => {
+    expect(proposeRoundMatchups(unevenBracket, 2, seedOf, unevenByes)).toEqual({
+      matchups: [pair(1, 'X-1', 'X-3'), pair(2, 'Y-1', 'X-2')],
+      problems: [],
+    });
+  });
+
+  it('refuses the lone team of one group meeting a team of a group that still has two of its own, naming only that group', () => {
+    expect(findRoundMatchupProblems(unevenBracket, 2, [pair(1, 'X-1', 'Y-1'), pair(2, 'X-2', 'X-3')], seedOf, unevenByes)).toEqual([
+      'match 1 pairs a team of Y with a team of X, but X has another team of its own left to meet',
+    ]);
+  });
+
+  it('refuses a match with only one side named: the missing side names no team left in the round', () => {
+    const oneSided: RoundMatchup = { matchNumber: 1, sides: [{ sideNumber: 2, sportEventParticipantId: 'X-1' }] };
+
+    expect(findRoundMatchupProblems(unevenBracket, 2, [oneSided, pair(2, 'X-2', 'X-3')], seedOf, unevenByes)).toContain(
+      'match 1 side 1 names a team that is not left in round 2',
+    );
+  });
+
+  it('pairs a bracket seated with no groups league-wide, best seed with worst, its bye hosting', () => {
+    const ungrouped = [
+      ...firstRound(first, 'X', [[2, 5], [3, 4]], 1),
+      ...firstRound(first, 'X', [[6, 7]], 3),
+      seat(second, 'X', 1, null, null),
+    ].map((each) => ({ ...each, seedGroupId: null }));
+    const bracket = won(storedBracket(slots, ungrouped), 1, new Map([[1, 'X-2'], [2, 'X-3'], [3, 'X-6']]));
+    const byes = byesOf(slots, ungrouped);
+
+    expect(byes).toEqual([{ roundNumber: 2, sportEventParticipantId: 'X-1', seedGroupId: null }]);
+    expect(findUnevenReseedGroups(bracket, byes)).toEqual([]);
+    expect(proposeRoundMatchups(bracket, 2, seedOf, byes)).toEqual({
+      matchups: [pair(1, 'X-1', 'X-6'), pair(2, 'X-2', 'X-3')],
+      problems: [],
+    });
+  });
+});
