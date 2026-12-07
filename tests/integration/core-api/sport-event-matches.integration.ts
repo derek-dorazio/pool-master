@@ -306,6 +306,7 @@ describe('PrismaSportEventRoundMatchRepository', () => {
     const gameOne = gameOneOf(first);
     await repos().games.applySync({
       providerCode: 'BALLDONTLIE',
+      sportEventId: event.id,
       created: [{ id: randomUUID(), sportEventId: event.id, sportEventRoundMatchId: first.id, sportEventSlotId: gameOne.sportEventSlotId, gameNumber: 2, isNeutralSite: false, scheduledDate: null }],
       mapped: [], moved: [], scores: [],
       periods: [],

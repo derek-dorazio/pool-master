@@ -280,6 +280,8 @@ export class InMemorySportEvents {
   readonly scoredFormatsByLeague = new Map<string, CompetitionFormat[]>();
   /** A Season slot's definition's match format, where a test states one; else by its kind. */
   readonly slotMatchFormats = new Map<string, MatchFormat>();
+  /** Season slots whose event placed a Game with a kickoff in them (#2689): the sync's plays no longer date them. */
+  readonly slotsDatedByGames = new Set<string>();
 
   /** The Season slot reads an event create makes, and the events sync's slot reads and writes. */
   seasonRepo(): Pick<SportLeagueSeasonRepository, 'findSlot' | 'findSlotsByIds' | 'findSyncSlots' | 'findSlotNamePatterns' | 'findSessionTypes' | 'findScoredFormats' | 'linkNameMatchedSlots' | 'recordSyncedSlots' | 'setSlotGames'> {
@@ -298,6 +300,7 @@ export class InMemorySportEvents {
           providerPlace: this.slotProviderPlaces.get(slot.id) ?? null,
           linkedCode: this.slotLinks.get(slot.id) ?? null,
           coveredByTemplate: this.templateCoveredSlotIds.has(slot.id) || this.templateCoveredDefinitionIds.has(slot.slotDefinitionId),
+          datedByGames: this.slotsDatedByGames.has(slot.id),
           sportEventId: ownerOf(slot.id),
           seasonCompetitionId: this.slotCompetitions.get(slot.id) ?? `competition-of-${slot.sportLeagueSeasonId}`,
           competitionName: this.competitionNames.get(this.slotCompetitions.get(slot.id) ?? '') ?? null,
@@ -1204,7 +1207,8 @@ export class InMemorySportEvents {
         .filter((game) => game.sportEventId === sportEventId)
         .sort((left, right) => left.sportEventRoundMatchId.localeCompare(right.sportEventRoundMatchId) || left.gameNumber - right.gameNumber)
         .map((game) => mapped(game, providerCode)),
-      findByProviderExternalIds: async (providerCode, externalIds) => this.gameRows
+      // A world holds one league, so every game id it maps is within that league's mapping.
+      findByProviderExternalIds: async (providerCode, _scope, externalIds) => this.gameRows
         .filter((game) => this.gameMappings.some((mapping) => mapping.sportEventRoundMatchGameId === game.id && mapping.providerCode === providerCode && externalIds.includes(mapping.externalId)))
         .map((game) => mapped(game, providerCode)),
       applySync: async ({ providerCode, created, mapped: maps, moved, scores }) => {

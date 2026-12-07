@@ -197,7 +197,8 @@ export class ProviderGameSlateService {
     const [matches, stored, held] = await Promise.all([
       this.deps.matches.findBySportEvent(event.id),
       this.deps.games.findBySportEvent(event.id, providerCode),
-      this.deps.games.findByProviderExternalIds(providerCode, providerGameIds),
+      // A game id is held within this league's mapping only (#2678): another league's same id is its own.
+      this.deps.games.findByProviderExternalIds(providerCode, { sportEventId: event.id }, providerGameIds),
     ]);
     const heldIds = new Set(held.flatMap((each) => (each.externalId === null ? [] : [each.externalId])));
     const matchByPair = new Map(matches.map((match) => [pairKey(match), match]));
@@ -220,7 +221,7 @@ export class ProviderGameSlateService {
       }
     }
     if (mapped.length === 0) return;
-    await this.deps.games.applySync({ providerCode, created, mapped, moved: [], scores: [], periods: [] });
+    await this.deps.games.applySync({ sportEventId: event.id, providerCode, created, mapped, moved: [], scores: [], periods: [] });
     this.deps.logger?.info({ sportEventId: event.id, providerId: input.providerId, mapped: mapped.length, created: created.length }, 'Mapped a synced event\'s provider games to its Games');
   }
 
