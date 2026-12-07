@@ -46,6 +46,7 @@ function explainUnexpected(findings: Awaited<ReturnType<typeof openFindings>>): 
     findings: findings.map((finding) => ({ kind: finding.kind, syncKind: finding.syncKind, value: finding.providerValue, valueName: finding.providerValueName, event: finding.sportEvent?.id })),
     unscripted: run?.vendor.unscripted,
     violations: run?.vendor.violations,
+    failures: run?.vendor.failures,
   }, null, 1));
 }
 
@@ -153,4 +154,5 @@ test('a synced season is set up, picked, scored, settled, corrected, re-settled 
 
   expect(run.vendor.unscripted).toEqual([]);
   expect(run.vendor.violations).toEqual([]);
+  expect(run.vendor.failures).toEqual([]);
 });

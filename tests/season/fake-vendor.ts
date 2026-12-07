@@ -21,6 +21,8 @@ export interface FakeVendor {
   readonly violations: string[];
   /** Requests for a path no route served. */
   readonly unscripted: string[];
+  /** Each request the fake itself failed on (a world route that threw), with its error. */
+  readonly failures: string[];
   close(): Promise<void>;
 }
 
@@ -33,6 +35,7 @@ export async function startFakeVendor(options: {
   routes: () => Readonly<Partial<Record<string, FakeRoute>>>;
 }): Promise<FakeVendor> {
   const unscripted: string[] = [];
+  const failures: string[] = [];
   // Every path the documents declare answers through the routes as they stand at the request, so
   // the world they serve can move; a path no route serves answers 404 and is recorded.
   const paths = options.leagues.flatMap((league) => loadVendorSpec(league).paths);
@@ -56,8 +59,10 @@ export async function startFakeVendor(options: {
         response.writeHead(answer.status, { 'content-type': answer.headers.get('content-type') ?? 'application/json' });
         response.end(await answer.text());
       } catch (error) {
+        // The error is kept for the run's own check, never sent back to the app.
+        failures.push(`${request.method ?? 'GET'} ${request.url ?? ''}: ${error instanceof Error ? error.message : String(error)}`);
         response.writeHead(500, { 'content-type': 'application/json' });
-        response.end(JSON.stringify({ error: error instanceof Error ? error.message : String(error) }));
+        response.end(JSON.stringify({ error: 'The fake vendor failed' }));
       }
     })();
   });
@@ -69,6 +74,7 @@ export async function startFakeVendor(options: {
     requests: fake.requests,
     violations: fake.violations,
     unscripted,
+    failures,
     close: () => new Promise<void>((resolve) => server.close(() => resolve())),
   };
 }
