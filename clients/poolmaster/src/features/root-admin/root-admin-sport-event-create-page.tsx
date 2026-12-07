@@ -5,7 +5,7 @@ import { useSearchParams } from 'react-router';
 import { Notice, PageHeader } from '@/features/shared/ui';
 import { SportEventManualCreateForm } from './sport-event-manual-create-form';
 import type { SportEventEdition } from './sport-event-edition';
-import { useSportLeaguesQuery } from './use-sport-catalog';
+import { useSportLeaguesOfSportQuery } from './use-sport-catalog';
 import { useManagedSport } from './use-managed-sport';
 
 /**
@@ -22,7 +22,7 @@ export function RootAdminSportEventCreatePage() {
   const { sport } = useManagedSport();
   const { event, sportLeague: sportLeagueNoun } = sportVocabulary(sport);
   const sportName = enumLabel('Sport', sport).toLowerCase();
-  const sportLeaguesQuery = useSportLeaguesQuery(sport);
+  const sportLeaguesQuery = useSportLeaguesOfSportQuery(sport);
 
   // A tournament is created on an active tour only.
   const sportLeagues = useMemo(

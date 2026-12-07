@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatStartsIn, formatTimeUntil, getContestReadinessChecks } from './contest-readiness';
+import { formatEventStartsIn, formatTimeUntil, getContestReadinessChecks } from './contest-readiness';
 import { buildSportEvent } from './test/contest-admin-fixtures';
 
 const NOW = new Date('2026-04-03T12:00:00.000Z');
@@ -13,8 +13,8 @@ describe('contest readiness', () => {
   });
 
   it('says when an event starts in whole days', () => {
-    expect(formatStartsIn('2026-04-09T12:00:00.000Z', NOW)).toBe('in 6 days');
-    expect(formatStartsIn('2026-04-04T09:00:00.000Z', NOW)).toBe('tomorrow');
+    expect(formatEventStartsIn('2026-04-09T12:00:00.000Z', NOW)).toBe('in 6 days');
+    expect(formatEventStartsIn('2026-04-04T09:00:00.000Z', NOW)).toBe('tomorrow');
   });
 
   const CAN_OPEN = { openBlockedBy: null, startsAt: '2026-04-09T12:00:00.000Z' } as const;

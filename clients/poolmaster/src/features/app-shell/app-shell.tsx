@@ -21,6 +21,7 @@ import { useLeaguesQuery } from "@/features/leagues/use-leagues-query";
 import { LeagueSelector } from "./league-selector";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@poolmaster/shared/domain";
 import { PHONE_TAP_TARGET, StatusBadge, Text } from "@/features/shared/ui";
+import { isAtOrUnder } from '@/lib/route-paths';
 
 /** The public How to Play page (#803): linked from the signed-out header and from every page's footer. */
 const HOW_TO_PLAY_PATH = "/how-to-play";
@@ -49,8 +50,7 @@ export function AppShell() {
   // Commissioner tools has its own area header, so the member menu stands down there.
   const isCommissionerToolsRoute = Boolean(
     activeLeagueCode
-      && (location.pathname === buildLeagueAdminPath(activeLeagueCode)
-        || location.pathname.startsWith(`${buildLeagueAdminPath(activeLeagueCode)}/`)),
+      && isAtOrUnder(location.pathname, buildLeagueAdminPath(activeLeagueCode)),
   );
   const showLeagueMenu =
     auth.isAuthenticated && Boolean(activeLeagueCode) && !isCommissionerToolsRoute;

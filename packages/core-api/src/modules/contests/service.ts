@@ -90,6 +90,7 @@ import {
   formatTiebreakerGuess,
   GamePickBasis,
   ACTIVE_LEAGUE_CONTEST_STATUSES,
+  scoreRankOf,
   squadHasEntryRoom,
 } from '@poolmaster/shared/domain';
 import {
@@ -1177,6 +1178,10 @@ export class ContestService {
       }
     }
 
+    // Live before the first score (#1768, #2632), every entry holds 1st together; a final board
+    // with nothing scored (every event cancelled) keeps its entries unplaced, never crowning all.
+    const standsLevel = contest.status === ContestStatus.ACTIVE && totals.length > 0 && totals.every((total) => total.score === null);
+    const levelPlace = scoreRankOf(1, totals.length > 1);
     const leaderboardEntries: ContestLeaderboardEntryRow[] = totals.map((total) => {
       const shownRow = shownRows.get(total.entryId);
       return {
@@ -1186,8 +1191,8 @@ export class ContestService {
         squadId: total.entry.squadId,
         squadName: total.entry.squad.name,
         score: total.score,
-        position: total.position,
-        displayPosition: total.displayPosition,
+        position: standsLevel ? levelPlace.position : total.position,
+        displayPosition: standsLevel ? levelPlace.displayPosition : total.displayPosition,
         tiebreakerValue: total.entry.tiebreakerValue,
         countingPickLimit: shownRow?.countingPickLimit ?? countingRule.count,
         scoredPickCount: shownRow?.scoredPickCount ?? 0,
@@ -1215,6 +1220,7 @@ export class ContestService {
       currentRound: currentRoundOfField(shown.field),
       participants: shown.field,
       entries: leaderboardEntries,
+      standsLevel,
       asOf: shown.asOf,
     };
     return { leaderboard, validUntil: nextReveal };
