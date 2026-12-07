@@ -1387,15 +1387,20 @@ held to it by the `(sport_league_season_id, championship_year)` key, so an NFL c
 the Super Bowl in February counts in the year before. Which contests count is the league's championship profile (`League.platformChampionshipProfileId`,
 #2035): All contests (every contest with a finishing order) or Cup contests (those whose Season
 has a cup for the league), each x1 (#2023); a contest nobody placed in counts for nothing.
-Medals, records and the Hall of Lame count every finish whichever is picked. A league's year closes, once, when it has a counted
-contest, every contest in it is `COMPLETED` (a draft that can never open aside) and every Season
-phase of that year in those contests' sports leagues that has a real Season slot is `COMPLETED`
-(#2158: a phase completes when its competitions do, and a competition when every real slot of it
-is `COMPLETED` or `CANCELLED`; a contest covering a test slot holds the year open itself until it
-settles). The close is the jobs `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR`, queued when a contest goes
-final, and `CLOSE_SEASON_CHAMPIONSHIP_YEARS`, queued when a Season phase completes; each writes a
-`league_championship_years` row with `closedAt`, which is never removed. No contest can be made in
-a closed year (409 `CHAMPIONSHIP_YEAR_CLOSED`). Unlike a cup it is stored: as a contest goes final, settlement calls
+Medals, records and the Hall of Lame count every finish whichever is picked. A championship year (`championship_years`, one row per year, #2666) settles on its
+own: its settle date is the latest end of its real (non-test, not cancelled) Season slots, each
+plus its provider league's `statCorrectionHours` (`championshipYearSettlesAt`; never stored, and
+none while a real slot has no end date). The hourly year check (`ChampionshipYearSettleScheduler`)
+reads each OPEN year past its settle date: a counted contest still not final (a draft that can
+never open aside) raises `CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST` per sport league and waits;
+otherwise it queues one `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR` per league with a final contest in the
+year not yet closed, and once every such league has closed it marks the year `SETTLED`
+(`settledAt`) and resolves those findings. The year-end job closes a league's year once every
+counted contest is `COMPLETED` and every cup of the year is crowned: it writes a
+`league_championship_years` row with `closedAt` and the frozen profiles, and one
+`league_championship_year_standings` row per squad (position, "T2" label, points) in the same
+write; neither is ever removed or rewritten. No event closes a year. A contest can still be made
+in a closed year (#2657). Unlike a cup it is stored: as a contest goes final, settlement calls
 `ChampionshipService.recordContestFinishes`, the one writer, before completing it, which writes a
 `ContestSquadFinish` per squad from its best entry (place, tie and ranked field; its points
 are worked out on read from the profile in force, #2035), keyed to its contest's league and championship year (#2022);

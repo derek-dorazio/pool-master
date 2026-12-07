@@ -1783,6 +1783,14 @@ export const ProviderSyncFindingKind = {
    * raised by the events sync, and resolved by a full run that does not raise it again.
    */
   EVENT_START_FLAPPING: 'EVENT_START_FLAPPING',
+  /**
+   * A championship year is past its settle date and a contest in this sport league that the year
+   * counts is still not final (#2666): the year cannot settle, nor any league's year end run, until
+   * it goes final. WARNING, one per sport league. Raised by the daily year check, which names the
+   * contests in its log; resolved by the check once the year settles. A root admin settles or
+   * cancels the contest.
+   */
+  CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST: 'CHAMPIONSHIP_YEAR_WAITING_ON_CONTEST',
 } as const;
 export type ProviderSyncFindingKind = (typeof ProviderSyncFindingKind)[keyof typeof ProviderSyncFindingKind];
 export const ProviderSyncFindingKindOrder = alphabeticalOrder('ProviderSyncFindingKind');
@@ -2942,10 +2950,8 @@ export const BackgroundJobType = {
   REFRESH_SEASON_COMPETITION_STATUS: 'REFRESH_SEASON_COMPETITION_STATUS',
   /** Recomputes a Season phase's status from its competitions after one of them moved (#2158). */
   REFRESH_SEASON_PHASE_STATUS: 'REFRESH_SEASON_PHASE_STATUS',
-  /** Closes a contest's league championship year once nothing in it is unfinished, after the contest went final (#2021). */
+  /** The year end of one league's championship year (#2021, #2666): queued by the hourly year check once the year is past its settle date. */
   CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR',
-  /** Closes the championship year of each league with a contest in a Season, after one of its phases completed (#2021, #2158). */
-  CLOSE_SEASON_CHAMPIONSHIP_YEARS: 'CLOSE_SEASON_CHAMPIONSHIP_YEARS',
   /** Takes one event's live contests back to OPEN when their cutoff moved back past now: a slot or the event rescheduled later (#2015). */
   REOPEN_EVENT_CONTESTS: 'REOPEN_EVENT_CONTESTS',
   SCORE_GAME_PLAYERS: 'SCORE_GAME_PLAYERS',
@@ -3234,6 +3240,21 @@ export const ContestResultCountOrder = explicitOrder<ContestResultCount>({
   [ContestResultCount.NOT_COUNTED]: 1,
   [ContestResultCount.NO_RESULT]: 2,
   [ContestResultCount.NOT_IN_CHAMPIONSHIP]: 3,
+});
+
+/**
+ * A championship year's state (#2666): OPEN while its contests and slots still play, or it waits
+ * out its settle date; SETTLED once the daily check has run every league's year end. Never reopened.
+ */
+export const ChampionshipYearStatus = {
+  OPEN: 'OPEN',
+  SETTLED: 'SETTLED',
+} as const;
+export type ChampionshipYearStatus = (typeof ChampionshipYearStatus)[keyof typeof ChampionshipYearStatus];
+/** The order the values are declared in. */
+export const ChampionshipYearStatusOrder = explicitOrder<ChampionshipYearStatus>({
+  [ChampionshipYearStatus.OPEN]: 0,
+  [ChampionshipYearStatus.SETTLED]: 1,
 });
 
 /**

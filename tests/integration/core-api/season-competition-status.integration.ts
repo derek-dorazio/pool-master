@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import {
   BackgroundJobType,
   HomeAway,
-  JobTrigger,
   LEAGUE_PLAY_BY_SCORING_FAMILY,
   MatchSideOutcome,
   ProviderSyncFindingKind,
@@ -288,16 +287,15 @@ describe('the Season competition status reads and writes (#2158)', () => {
     expect(read?.finalSlots).toEqual([{ seasonSlotId: unplaced, sportEventId: event.id, matches: [{ sides: [{ outcome: MatchSideOutcome.PENDING, participantId: expect.any(String) }, { outcome: MatchSideOutcome.PENDING, participantId: null }] }] }]);
   });
 
-  it('writes nothing and queues no job when another writer moved the phase between the read and the write', async () => {
+  it('writes nothing when another writer moved the phase between the read and the write', async () => {
     const fixture = await season();
     const phaseId = await fixture.phaseOf(fixture.playoffs);
-    const refresh = { type: BackgroundJobType.REFRESH_SEASON_PHASE_STATUS, payload: { seasonPhaseId: phaseId }, dedupeKey: `REFRESH_SEASON_PHASE_STATUS:${phaseId}`, start: { trigger: JobTrigger.SYSTEM } };
 
-    await expect(repository().movePhase(phaseId, { from: SeasonCompetitionStatus.IN_PROGRESS, to: SeasonCompetitionStatus.COMPLETED }, [refresh])).resolves.toBe(false);
+    await expect(repository().movePhase(phaseId, { from: SeasonCompetitionStatus.IN_PROGRESS, to: SeasonCompetitionStatus.COMPLETED })).resolves.toBe(false);
 
     expect(await phaseStatus(phaseId)).toBe(SeasonCompetitionStatus.SCHEDULED);
-    expect(await queuedPhaseRefreshes(phaseId)).toEqual([]);
   });
+
 });
 
 describe('a Season competition\'s champion (#2158)', () => {
