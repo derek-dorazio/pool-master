@@ -36,6 +36,7 @@ import type { GamePicksResponse, SelectionStateResponse, ListSportLeagueSeasonsR
 import type { Client } from '@poolmaster/shared/generated/hey-api/client';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn } from './harness';
 import type { SeasonRun } from './run';
+import { runCurrentSeasonRecompute } from './sweeps';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -83,6 +84,8 @@ export async function addSyncedSeason(run: SeasonRun, urlSegment: string, provid
     body: { name: `Season suite ${String(year)}`, championshipYear: year, startsAt: `${String(year)}-01-01T00:00:00Z`, endsAt: `${String(year)}-12-31T00:00:00Z`, providerSeasonId: String(year) },
   }), `Add ${league.name}'s ${String(year)} Season`);
   await moveSeasonToNow(sportLeagueSeasonId, new Date(Date.now() - DAY_MS), new Date(Date.now() + 30 * DAY_MS));
+  // The nightly recompute makes it the league's current Season, whose team list the events sync reads.
+  await run.whileStopped(runCurrentSeasonRecompute);
 
   const structure = await must(getSportLeagueStructure({ client: run.admin, path: { sportLeagueId: league.id } }), `Read ${league.name}'s structure`);
   const slots = structure.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots)).flatMap((slot) => {
@@ -127,6 +130,13 @@ export async function syncAndRelease(run: SeasonRun, league: SyncedLeague, runRe
 export async function syncEvents(run: SeasonRun, league: SyncedLeague): Promise<void> {
   const since = new Date();
   await must(syncLeagueEvents({ client: run.admin, path: { sportLeagueId: league.id }, body: {} }), `Sync ${league.name}'s events`);
+  await awaitJobsIdle(run.admin, since);
+}
+
+/** Sync now for an event's field (and the games and bracket a field load places), waiting for what follows. */
+export async function syncField(run: SeasonRun, eventId: string): Promise<void> {
+  const since = new Date();
+  await must(submitEventSync({ client: run.admin, path: { eventId }, body: { kinds: ['FIELD'] } }), `Sync ${eventId}'s field`);
   await awaitJobsIdle(run.admin, since);
 }
 
@@ -241,6 +251,46 @@ export async function pickSlot(member: Member, contestId: string, entryId: strin
     state = saved.data;
   }
   if (submit && state.canSubmit) {
+    await must(submitGamePicks({ client: member.client, path }), `${member.key} submits`);
+    state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
+  }
+  return state;
+}
+
+/** The refusals that mean "not this game" to `pickBySeed`: a survivor's second pick in a round, and a team used in another round. */
+const PICK_REFUSALS_TO_SKIP: ReadonlySet<string> = new Set(['PREDICTION_ONE_PICK_REQUIRED', 'PREDICTION_TEAM_ALREADY_USED']);
+
+/** Which end of the seeds a member picks: the better seed of every game, or the worse. */
+export type SeedLean = 'BEST' | 'WORST';
+
+/**
+ * A member's picks for one covered slot by seed, made the way the pick screen allows: the open game
+ * whose two sides are known (or predicted by the member's earlier picks, as a bracket's later rounds
+ * are) is picked for the leaned-to seed, then the next, until no game is left; a pick the screen
+ * refuses (a survivor's second pick in a slot, or a team already used) moves on to the next game.
+ * Then the entry is submitted where the screen lets it.
+ */
+export async function pickBySeed(member: Member, contestId: string, entryId: string, contestSeasonSlotId: string, lean: SeedLean): Promise<GamePicksResponse> {
+  const path = { contestId, entryId, contestSeasonSlotId };
+  let state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
+  const picks: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string }> = [];
+  const tried = new Set<string>();
+  const rank = (seed: number | null) => (seed ?? Number.MAX_SAFE_INTEGER) * (lean === 'BEST' ? 1 : -1);
+  for (;;) {
+    const game = state.games.find((each) => !each.locked && !tried.has(each.sportEventRoundMatchId) && each.sides.length === 2 && each.sides.every((side) => (side.team ?? side.predictedTeam) !== null));
+    if (!game) break;
+    tried.add(game.sportEventRoundMatchId);
+    const [choice] = game.sides.flatMap((side) => { const team = side.team ?? side.predictedTeam; return team === null ? [] : [team]; }).sort((left, right) => rank(left.seedNumber) - rank(right.seedNumber));
+    const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: choice.sportEventParticipantId }];
+    const saved = await saveGamePicks({ client: member.client, path, body: { picks: next, ...(state.tiebreaker ? { tiebreakerValue: state.tiebreaker.min } : {}) } });
+    if (saved.data === undefined) {
+      if (PICK_REFUSALS_TO_SKIP.has((saved.error as { error?: { code?: string } } | undefined)?.error?.code ?? '')) continue;
+      throw new Error(`${member.key}'s pick was refused (${String(saved.response?.status)}): ${JSON.stringify(saved.error)}`);
+    }
+    picks.push(next[next.length - 1]);
+    state = saved.data;
+  }
+  if (state.canSubmit) {
     await must(submitGamePicks({ client: member.client, path }), `${member.key} submits`);
     state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
   }

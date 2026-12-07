@@ -37,7 +37,10 @@ It is not a pull request gate.
 - **A year of its own**: the run plays the championship year after every Season the reference data
   holds, so nothing else is in it and it can close.
 - **The Season's dates** are the one write past the API (`moveSeasonToNow`): the API takes only a
-  Season later than the latest, and the sync places only games inside its Season's dates.
+  Season later than the latest, and the sync places only games inside its Season's dates. The
+  league's earlier Seasons end just before it, and the nightly current-Season recompute runs (while
+  the server is stopped), so the run's Season is the league's current one: the events sync reads
+  the league's team list only for that Season, and a team on a playoff bye is seated from it.
 - **The hourly sweeps** (automatic release, the championship year check) run in the test process
   while the server is stopped (`SeasonRun.whileStopped`), through the same classes and job locks the
   app uses: the app keeps those locks for as long as it runs. The year check is given a later
@@ -50,6 +53,7 @@ It is not a pull request gate.
 | File | League | What it plays |
 |---|---|---|
 | `season.season.ts` | NFL (`world/nfl-world.ts`) | Pick'em and survivor over a regular season, a stat correction and its re-settle, the championship year's close and its year-in-review email |
+| `playoffs.season.ts` | NFL playoffs (`world/nfl-world.ts`) | Seeds sent by the standings and loaded onto the Season's seats (the 1 seeds on Divisional byes), the playoff event released; a bracket filled before the Wild Card round, a playoff survivor picked a round at a time, team tiered and budget rosters and a random draw; each round's games scheduled by the vendor from the last round's winners and placed by the field sync, to the Super Bowl |
 | `race.season.ts` | Formula 1 (`world/f1-world.ts`) | One race weekend's tiered and budget rosters (one member picks the best of the field, one the worst) and a random draw run by the commissioner, settled from the race result |
 | `golf.season.ts` | PGA TOUR (`world/golf-world.ts`) | The same three roster contests on one stroke-play tournament, settled from its results |
 | `soccer.season.ts` | Premier League (`world/soccer-world.ts`) | A match in every matchweek; a matchweek pick'em and a survivor over the last three matchweeks, settled from the full-time scores |
