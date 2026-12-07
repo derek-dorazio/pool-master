@@ -271,7 +271,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       return leagues.patch(leagueId, { ...(datesLater ? { planRenewsAt: change.renewsAt } : {}), ...(restored === null ? {} : { plan: restored }) });
     },
     extendRunningPlanRenewals: async (change) => {
-      const running = leagues.where((row) => row.planRenewsAt > change.now && row.planRenewsAt < change.renewsAt);
+      const running = leagues.where((row) => row.plan === change.giftPlan && row.planRenewsAt > change.now && row.planRenewsAt < change.renewsAt);
       for (const league of running) {
         planRenewalChanges.push({ leagueId: league.id, fromRenewsAt: league.planRenewsAt, toRenewsAt: change.renewsAt, changedById: change.changedById });
         leagues.patch(league.id, { planRenewsAt: change.renewsAt });

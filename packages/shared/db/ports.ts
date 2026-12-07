@@ -204,10 +204,11 @@ export interface LeagueRepository {
   ): Promise<League | null>;
 
   /**
-   * The same for every league whose gift still runs at `change.now` (its renewal date is later),
-   * in one transaction: each one moved is logged. Returns how many moved.
+   * The same for every league whose gift still runs at `change.now`: on `change.giftPlan`, with its
+   * renewal date later (#2679). A league moved off the gift plan has no gift and is left alone. One
+   * transaction; each one moved is logged. Returns how many moved.
    */
-  extendRunningPlanRenewals(change: { renewsAt: Date; now: Date; changedById: string }): Promise<number>;
+  extendRunningPlanRenewals(change: { renewsAt: Date; now: Date; changedById: string; giftPlan: LeaguePlan }): Promise<number>;
 
   /**
    * Every active league not on Free whose renewal date is after `after` and at or before
