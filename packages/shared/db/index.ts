@@ -271,7 +271,7 @@ export type {
 } from './provider-sync-finding-ports';
 export type { BoxScoreGameView, BoxScoreLeagueRef, CoveredSlotWithoutGamesView, LiveEventView, OverdueGameView, SeasonSpanView, SyncDueWorkReader, SyncedLeagueRef } from './sync-due-work-ports';
 export type { RosterIds, RosterPositionCode, RosterRowWrite, RosterWrite, SportLeagueRosterRepository } from './roster-ports';
-export type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatGameSide, StatPlayer } from './game-player-stat-ports';
+export type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatGameSide, StatPlayer } from './game-player-stat-ports';
 export type { CompositeStat, CompositeTotal, GamePlayerScoreRepository, GamePlayerScoreRow, PlatformScoringProfileRepository, PlatformScoringProfileSummary, ScoringGame, ScoringProfileWeight, SportLeagueScoringProfile } from './game-player-score-ports';
 export type {
   PlatformRatingProfileRepository,
