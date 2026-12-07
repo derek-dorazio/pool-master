@@ -805,7 +805,7 @@ export class SelectionService {
     ]);
     // The contest's own window on the event (#2615): its covered slots', not the event's start, so
     // a play-in under way does not lock a contest on the rounds after it.
-    const pickWindow = contestEventWindow(contest, configuration?.rules, sportEvent, matches);
+    const pickWindow = contestEventWindow(contest, configuration?.rules, sportEvent, matches, now);
 
     const squadIds = Array.from(new Set(entries.map((entry) => entry.squadId)));
     const [squadMemberships, { selectionParticipants, tierGroups, valuations, salaryCap }] = await Promise.all([

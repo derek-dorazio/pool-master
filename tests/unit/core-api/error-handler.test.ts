@@ -2,10 +2,10 @@ import { expect } from '@jest/globals';
 import { createErrorEnvelopeFromError } from '../../../packages/core-api/src/core/error-handler';
 import { ContestEntryNotFoundError, ContestNotFoundError } from '../../../packages/core-api/src/modules/contests/service';
 import { InvitationNotFoundError } from '../../../packages/core-api/src/modules/leagues/invitation-service';
-import { MemberNotFoundError } from '../../../packages/core-api/src/modules/leagues/member-service';
 import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 import { ParticipantNotFoundError } from '../../../packages/core-api/src/modules/participants/service';
 import { SquadNotFoundError } from '../../../packages/core-api/src/modules/squads/errors';
+import { refusal } from '../../support/refusal';
 
 describe('global error handler envelopes', () => {
   it.each<[Error & { statusCode: number }, string]>([
@@ -14,7 +14,7 @@ describe('global error handler envelopes', () => {
     [new LeagueNotFoundError('l-1'), 'LEAGUE_NOT_FOUND'],
     [new ParticipantNotFoundError('p-1'), 'PARTICIPANT_NOT_FOUND'],
     [new InvitationNotFoundError('code-1'), 'LEAGUE_INVITATION_NOT_FOUND'],
-    [new MemberNotFoundError('u-1', 'l-1'), 'LEAGUE_MEMBER_NOT_FOUND'],
+    [refusal('LEAGUE_MEMBER_NOT_FOUND', 404), 'LEAGUE_MEMBER_NOT_FOUND'],
     [new SquadNotFoundError('Squad not found'), 'SQUAD_NOT_FOUND'],
   ])('a thrown %p reaches the client as a 404 envelope with code %s', (error, code) => {
     expect(error.statusCode).toBe(404);
@@ -40,10 +40,10 @@ describe('global error handler envelopes', () => {
   });
 
   it('keeps the authored message of a 5xx thrown with a listed code', () => {
-    const unavailable = Object.assign(new Error('League deletion is not configured correctly'), { code: 'LEAGUE_DELETE_UNAVAILABLE', statusCode: 500 });
+    const unavailable = Object.assign(new Error('The results feed is not configured'), { code: 'INTERNAL_ERROR', statusCode: 500 });
 
     expect(createErrorEnvelopeFromError(unavailable)).toEqual({
-      error: { code: 'LEAGUE_DELETE_UNAVAILABLE', message: 'League deletion is not configured correctly' },
+      error: { code: 'INTERNAL_ERROR', message: 'The results feed is not configured' },
     });
   });
 

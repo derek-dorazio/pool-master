@@ -187,7 +187,7 @@ export interface ContestCreateSportEventReader {
   /** The Games a squares contest can be played on at `now` (`squaresGameChoices`, #2050), default first. */
   findSquaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
   /** When a contest with this cutoff closes on the event (#721): at its start, or at its squares game's kickoff. */
-  findCutoffTiming(sportEvent: ContestCreateSportEventState, cutoff: ContestCutoff): Promise<EventTiming>;
+  findCutoffTiming(sportEvent: ContestCreateSportEventState, cutoff: ContestCutoff, now: Date): Promise<EventTiming>;
 }
 
 function createNoopLogger(): LifecycleLogger {
@@ -906,8 +906,9 @@ export class ContestManagementService {
     sportEvents: readonly ContestCreateSportEventState[],
     cutoff: ContestCutoff,
   ): Promise<ContestOpenRefusal | null> {
-    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff)));
-    if (timings.some((timing) => hasSportEventStarted(timing, this.now()))) return ContestOpeningReason.EVENT_STARTED;
+    const now = this.now();
+    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff, now)));
+    if (timings.some((timing) => hasSportEventStarted(timing, now))) return ContestOpeningReason.EVENT_STARTED;
     // Covered slots are in play order (#2287): the first is where the contest starts, on its first event.
     const firstSlot = contest.coveredSlots.at(0);
     const sportEvent = sportEvents.find((each) => each.id === firstSlot?.sportEventId);
@@ -1111,11 +1112,12 @@ export class ContestManagementService {
     contestType: ContestType,
     cutoff: ContestCutoff,
   ): Promise<void> {
-    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff)));
+    const now = this.now();
+    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff, now)));
     sportEvents.forEach((sportEvent, index) => {
       const timing = timings[index];
-      const { reason } = eventOpening(sportEvent, contestType, this.now(), timing);
-      if (reason === null && !hasSportEventStarted(timing, this.now())) return;
+      const { reason } = eventOpening(sportEvent, contestType, now, timing);
+      if (reason === null && !hasSportEventStarted(timing, now)) return;
       this.logger.warn({
         sportEventId: sportEvent.id,
         status: sportEvent.status,
@@ -1524,7 +1526,7 @@ function contestNotDraftError(): ContestManagementError {
   );
 }
 
-export class ContestManagementError extends Error {
+class ContestManagementError extends Error {
   constructor(
     message: string,
     readonly code: ApiErrorCode = 'CONTEST_CONFIGURATION_INVALID',

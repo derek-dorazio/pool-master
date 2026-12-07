@@ -92,6 +92,7 @@ function bracketLeaderboard(picks: ScoredContestEntryPickDto[]): ContestLeaderbo
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     upsetBonus: false,
     levelScoreText: '0',
+    standsLevel: false,
     unplayedRoundToPar: null,
     unplayedRoundToParText: null,
     currentRound: null,

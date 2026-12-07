@@ -14,6 +14,7 @@ import {
   knockoutRoundPoints,
   rankSortedScores,
   rankSortedStandings,
+  rankTallies,
   formatTiebreakerGuess,
   tiebreakerActual,
   tiebreakerDistance,
@@ -90,6 +91,28 @@ describe('rankSortedScores', () => {
       { position: null, displayPosition: null },
       { position: null, displayPosition: null },
     ]);
+  });
+});
+
+describe('rankTallies, the ranker for anything ranked by a comparison (#2632)', () => {
+  it('ranks squares entries by boxes won, more first, entries on the same count sharing the place as "T<n>" and the next count taking its index + 1', () => {
+    const won = [{ entryId: 'a', score: 1 }, { entryId: 'b', score: 3 }, { entryId: 'c', score: 1 }, { entryId: 'd', score: 0 }];
+    expect(rankTallies(won, (left, right) => right.score - left.score).map(({ entryId, position, tied, displayPosition }) => [entryId, position, tied, displayPosition]))
+      .toEqual([['b', 1, false, '1'], ['a', 2, true, 'T2'], ['c', 2, true, 'T2'], ['d', 4, false, '4']]);
+  });
+
+  it('ranks a survivor season by still in, then lives left, then weeks survived, keeping entry order among entries alike', () => {
+    const entries = [
+      { entry: 1, alive: false, livesLeft: 0, weeksSurvived: 2 },
+      { entry: 2, alive: true, livesLeft: 1, weeksSurvived: 3 },
+      { entry: 3, alive: true, livesLeft: 2, weeksSurvived: 3 },
+      { entry: 4, alive: true, livesLeft: 1, weeksSurvived: 3 },
+      { entry: 5, alive: false, livesLeft: 0, weeksSurvived: 2 },
+    ];
+    const better = (left: (typeof entries)[number], right: (typeof entries)[number]) =>
+      Number(right.alive) - Number(left.alive) || right.livesLeft - left.livesLeft || right.weeksSurvived - left.weeksSurvived;
+    expect(rankTallies(entries, better).map(({ entry, displayPosition }) => [entry, displayPosition]))
+      .toEqual([[3, '1'], [2, 'T2'], [4, 'T2'], [1, 'T4'], [5, 'T4']]);
   });
 });
 

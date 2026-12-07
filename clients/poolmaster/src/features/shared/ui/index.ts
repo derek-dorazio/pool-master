@@ -52,6 +52,7 @@ export {
   formatCupPointsCount,
   formatRating,
   formatEntryInitials,
+  daysUntil,
   formatMoneyCents,
   formatNumber,
   formatNumberList,

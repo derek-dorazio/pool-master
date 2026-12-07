@@ -23,7 +23,6 @@ import {
 } from '../../../packages/core-api/src/adapters';
 import { LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
 import {
-  SquadOwnerInvitationNotFoundError,
   SquadOwnerInvitationService,
 } from '../../../packages/core-api/src/modules/squads/owner-invitation-service';
 import {
@@ -212,7 +211,7 @@ describe('Team-owner invitations', () => {
       team: { id: squad.id, name: 'Invited Team', iconKey: 'CAPTAIN_SMILE_OCEAN' },
     }));
     await expect(ownerInvitationService().getInvitationPreview('no-such-code'))
-      .rejects.toBeInstanceOf(SquadOwnerInvitationNotFoundError);
+      .rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_NOT_FOUND', statusCode: 404 });
   });
 });
 

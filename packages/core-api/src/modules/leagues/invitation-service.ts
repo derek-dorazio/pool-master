@@ -10,6 +10,7 @@ import type {
   LeagueJoinTransaction,
   LeagueMembershipRepository,
   LeagueRepository,
+  SquadMembershipRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
 import type {
@@ -18,7 +19,6 @@ import type {
   LeagueMembership,
   InvitationState
 } from '@poolmaster/shared/domain';
-import type { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import {
   EmailSubjectKind,
@@ -110,7 +110,7 @@ const DEFAULT_INVITER_NAME = 'League commissioner';
  * Everything InvitationService reads and writes (#211). It replaced a nine-parameter positional
  * constructor, where a dependency added mid-list silently shifted every argument after it.
  */
-interface InvitationServiceBaseDeps {
+export interface InvitationServiceDeps {
   invitations: LeagueInvitationRepository;
   memberships: LeagueMembershipRepository;
   leagues: LeagueRepository;
@@ -121,19 +121,17 @@ interface InvitationServiceBaseDeps {
   contests: Pick<ContestRepository, 'findOpenByLeague'>;
   /** Tells the league's commissioners someone joined. */
   memberJoined: Pick<MemberJoinedNotices, 'tellJoined'>;
-  prisma?: PrismaClient;
+  /** The joiner's team, named in the welcome email. */
+  squadMemberships: Pick<SquadMembershipRepository, 'findByLeagueAndUserWithSquadName'>;
+  email: EmailService;
+  /**
+   * Writes new email invitations and their invite emails together (#1357), so the two are never
+   * written apart.
+   */
+  invitationEmails: InvitationEmailTransaction;
   logger?: FastifyBaseLogger;
   appBaseUrl?: string;
 }
-
-/**
- * With an email service comes the transaction that writes new email invitations and their invite
- * emails together (#1357), so a service that can email can never write the two apart.
- */
-export type InvitationServiceDeps = InvitationServiceBaseDeps & (
-  | { email: EmailService; invitationEmails: InvitationEmailTransaction }
-  | { email?: undefined; invitationEmails?: undefined }
-);
 
 /** Owns league invitations: email invitations, invite links and accepting them. */
 export class InvitationService {
@@ -236,13 +234,6 @@ export class InvitationService {
     invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt'>[],
     invites: readonly LeagueInvitationEmail[],
   ): Promise<{ created: LeagueInvitation[]; emailStates: (EmailMessageState | null)[] }> {
-    if (!this.deps.email) {
-      this.logger?.debug({
-        action: 'leagueInvitation.emailDelivery.skipped',
-        data: { invitationCount: invites.length },
-      }, 'No email service configured for league invitation');
-      return { created: await this.deps.invitations.createMany(invitations), emailStates: invites.map(() => null) };
-    }
     const writes = this.deps.invitationEmails;
     let created: LeagueInvitation[] = [];
     const states = await this.deps.email.sendMany('LEAGUE_MEMBER_INVITE', invites.map((invite) => this.inviteEmail(invite)), (records) =>
@@ -263,13 +254,6 @@ export class InvitationService {
    * email, so a resend is queued again while a repeated request for the same code is not.
    */
   private async queueLeagueInvitationEmail(input: LeagueInvitationEmail): Promise<EmailMessageState | null> {
-    if (!this.deps.email) {
-      this.logger?.debug({
-        action: 'leagueInvitation.emailDelivery.skipped',
-        data: { invitationId: input.invitationId },
-      }, 'No email service configured for league invitation');
-      return null;
-    }
     const queued = await this.deps.email.send('LEAGUE_MEMBER_INVITE', this.inviteEmail(input));
     return { status: queued.status, skipReason: queued.skipReason };
   }
@@ -373,9 +357,7 @@ export class InvitationService {
     const emailInvitationIds = invitations
       .filter((invitation) => invitation.inviteType === InviteType.EMAIL)
       .map((invitation) => invitation.id);
-    const emailStates = this.deps.email
-      ? await this.deps.email.latestInviteStateByInvitation(emailInvitationIds)
-      : new Map<string, EmailMessageState>();
+    const emailStates = await this.deps.email.latestInviteStateByInvitation(emailInvitationIds);
     this.logger?.info({
       action: 'leagueInvitation.listOutstanding.success',
       data: { leagueId, invitationCount: invitations.length },
@@ -605,13 +587,6 @@ export class InvitationService {
     league: EmailLeague;
     userId: string;
   }): Promise<void> {
-    if (!this.deps.email || !this.deps.prisma) {
-      this.logger?.debug({
-        action: 'leagueInvitation.joinSuccessEmail.skipped',
-        data: { invitationId: input.invitationId, leagueId: input.league.id },
-      }, 'Skipped league join success email because dependencies are unavailable');
-      return;
-    }
     const [recipient, teamName, openContests] = await Promise.all([
       this.resolveRecipientUser(input.userId),
       this.resolveUserTeamName(input.league.id, input.userId),
@@ -691,16 +666,8 @@ export class InvitationService {
   }
 
   private async resolveUserTeamName(leagueId: string, userId: string): Promise<string | undefined> {
-    if (!this.deps.prisma) return undefined;
-    const squadMembership = await this.deps.prisma.squadMembership.findFirst({
-      where: { leagueId, userId },
-      select: {
-        squad: {
-          select: { name: true },
-        },
-      },
-    });
-    return squadMembership?.squad.name;
+    const squadMembership = await this.deps.squadMemberships.findByLeagueAndUserWithSquadName(leagueId, userId);
+    return squadMembership?.squadName;
   }
 
 

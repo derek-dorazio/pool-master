@@ -82,11 +82,11 @@ export type OpeningSlot = Pick<SportLeagueSeasonSlot, 'id' | 'status' | 'startsA
  * (`cutoffTiming`): it starts at the first of them, so a play-in under way does not close a
  * contest on the round after it (#2639). A test slot stands on its event's timing.
  */
-export function slotsWindow(event: EventTiming & { id: string }, slots: readonly OpeningSlot[]): EventTiming {
+export function slotsWindow(event: EventTiming & { id: string }, slots: readonly OpeningSlot[], now: Date): EventTiming {
   return cutoffTiming({
     kind: ContestCutoffKind.FIRST_COVERED_GAME,
     coveredSlots: slots.map((slot) => ({ seasonSlotId: slot.id, sportEventId: event.id, status: slot.status, startsAt: slot.startsAt, isTestData: slot.isTestData })),
-  }, event, []);
+  }, event, [], now);
 }
 
 /**
@@ -149,7 +149,7 @@ export async function contestOpening(
   const startSlot = setup.startSlot === undefined
     ? undefined
     : (await reader.findSlots([sportEvent.id])).get(sportEvent.id)?.find((slot) => slot.id === setup.startSlot?.seasonSlotId);
-  const window = startSlot === undefined ? undefined : slotsWindow(sportEvent, [startSlot]);
+  const window = startSlot === undefined ? undefined : slotsWindow(sportEvent, [startSlot], now);
   const eventRow = eventOpening(sportEvent, setup.contestType, now, window);
   if (eventRow.opening === ContestOpening.CLOSED) {
     return { opening: ContestOpening.CLOSED, reason: eventRow.reason, closesAt: null };
@@ -211,6 +211,6 @@ export interface EventOpeningFacts extends SportLeagueEvent, Pick<SportEvent, 's
 export function eventContestOpenings(event: EventOpeningFacts, offeredContestTypes: readonly ContestType[], now: Date): EventContestOpening[] {
   const state: EventOpeningState = { ...event, playsMatches: eventPlaysMatches(event) };
   const next = slotToStartNext(event.slots, event, now);
-  const window = next === null ? undefined : slotsWindow(event, [next]);
+  const window = next === null ? undefined : slotsWindow(event, [next], now);
   return offeredContestTypes.map((contestType) => eventOpening(state, contestType, now, window));
 }

@@ -17,7 +17,7 @@ export function toCustomerLeagueDto(league: CustomerLeague): CustomerLeagueDto {
     })),
     memberCount: league.memberCount,
     activeContestCount: league.activeContestCount,
-    previewEndsAt: league.previewEndsAt?.toISOString() ?? null,
+    giftEndsAt: league.giftEndsAt?.toISOString() ?? null,
     createdAt: league.createdAt.toISOString(),
   };
 }
