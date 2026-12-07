@@ -11,6 +11,7 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import { GamePlayerStatWriter } from '../ingestion/stats/game-player-stat-writer';
 import { writePlayerFieldRows } from '../ingestion/persistence/player-field-rows';
 import { PrismaGamePlayerStatRepository } from '../../adapters/prisma-game-player-stat-repository';
+import { FinalBoxScoreWait, type FinalBoxScoreWaitDeps } from '../ingestion/stats/final-box-score-wait';
 import { PrismaProviderSyncFindingRepository } from '../../adapters/prisma-provider-sync-finding-repository';
 import { PrismaProviderRemapRepository } from '../../adapters/prisma-provider-remap-repository';
 import { TestBoxScoreService } from './test-box-score-service';
@@ -88,8 +89,20 @@ export function createSportEventTierService(prisma: PrismaClient, logger?: Fasti
 }
 
 /** The builder of a league's due player tier sets (#2030), run by the BUILD_PLAYER_TIER_SETS job. */
-export function createPlayerTierSetService(prisma: PrismaClient, logger?: FastifyBaseLogger): PlayerTierSetService {
+export function createPlayerTierSetService(
+  prisma: PrismaClient,
+  options: {
+    /** The box score reads a build waiting on its rated slot's final box scores asks for (#2688). */
+    jobs: FinalBoxScoreWaitDeps['jobs'];
+    /** Where a final box score overdue is raised (#2688). */
+    findings: FinalBoxScoreWaitDeps['findings'];
+  },
+  logger?: FastifyBaseLogger,
+): PlayerTierSetService {
+  const stats = new PrismaGamePlayerStatRepository(prisma);
   return new PlayerTierSetService({
+    finalBoxScores: new FinalBoxScoreWait({ stats, jobs: options.jobs, findings: options.findings }),
+    stats,
     sportLeagues: new PrismaSportLeagueRepository(prisma),
     platformTierProfiles: new PrismaPlatformTierProfileRepository(prisma),
     sportEvents: new PrismaSportEventRepository(prisma),

@@ -5,8 +5,9 @@
  */
 
 import type { Prisma, PrismaClient } from '@prisma/client';
-import type { GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '@poolmaster/shared/db';
-import { ContestStatus, ParticipantType, PLAYER_PICK_CONTEST_TYPES, type BackgroundJobRequest, type ProviderCode } from '@poolmaster/shared/domain';
+import type { FinalBoxScoreAwaitedGame, GamePlayerStatRepository, GamePlayerStatRow, StatGame, StatPlayer } from '@poolmaster/shared/db';
+import { ContestStatus, MatchStatus, ParticipantType, PLAYER_PICK_CONTEST_TYPES, type BackgroundJobRequest, type ProviderCode } from '@poolmaster/shared/domain';
+import { NOT_TEST_EVENT } from './prisma-synced-event';
 import { backgroundJobsInsert } from './prisma-background-job-repository';
 
 /** A settled contest picking players: a change to the stats of a Game it covers is raised, not scored. */
@@ -23,6 +24,8 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
         id: true,
         sportEventId: true,
         sportEventRoundMatchId: true,
+        completedAt: true,
+        finalBoxScoreAt: true,
         // A test Game's write names no provider, so no Game's provider id is read.
         providerMappings: { where: input.providerCode === null ? { id: { in: [] } } : { provider: { code: input.providerCode } }, select: { externalId: true } },
         match: {
@@ -44,7 +47,77 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
       sides: game.match.sides.map((side) => ({ sportEventRoundMatchSideId: side.id, participantId: side.sportEventParticipant?.participantId ?? null })),
       seasonSlotId: game.eventSlot.seasonSlot.id,
       coveredBySettledPlayerPickContest: game.eventSlot.seasonSlot.contestSlots.length > 0,
+      completedAt: game.completedAt,
+      finalBoxScoreRead: game.finalBoxScoreAt !== null,
     }));
+  }
+
+  async findLatestFinalBoxScoreAt(seasonSlotIds: readonly string[]): Promise<Date | null> {
+    if (seasonSlotIds.length === 0) return null;
+    // The event slot's season-slot key leads on its Season, so the Seasons go in the filter too.
+    const slots = await this.prisma.sportLeagueSeasonCompetitionSlot.findMany({
+      where: { id: { in: [...seasonSlotIds] } },
+      select: { id: true, sportLeagueSeasonId: true },
+    });
+    if (slots.length === 0) return null;
+    const latest = await this.prisma.sportEventRoundMatchGame.aggregate({
+      where: { OR: slots.map((slot) => ({ eventSlot: { sportLeagueSeasonId: slot.sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId: slot.id } })) },
+      _max: { finalBoxScoreAt: true },
+    });
+    return latest._max.finalBoxScoreAt;
+  }
+
+  async findFinalBoxScoreAwaitedGames(seasonSlotIds: readonly string[]): Promise<FinalBoxScoreAwaitedGame[]> {
+    if (seasonSlotIds.length === 0) return [];
+    const games = await this.prisma.sportEventRoundMatchGame.findMany({
+      where: {
+        status: MatchStatus.COMPLETED,
+        finalBoxScoreAt: null,
+        movedToGameId: null,
+        eventSlot: { sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] }, sportEvent: NOT_TEST_EVENT },
+      },
+      select: {
+        id: true,
+        sportEventId: true,
+        completedAt: true,
+        providerMappings: { select: { providerId: true, externalId: true } },
+        eventSlot: {
+          select: {
+            sportLeagueSeasonCompetitionSlotId: true,
+            sportEvent: {
+              select: {
+                sportLeagueId: true,
+                sportLeague: {
+                  select: {
+                    selectedProviderMapping: {
+                      select: { providerLeague: { select: { finalBoxScoreWaitMinutes: true, provider: { select: { id: true, code: true } } } } },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+      orderBy: [{ sportEventId: 'asc' }, { id: 'asc' }],
+    });
+    return games.flatMap((game) => {
+      if (game.completedAt === null) return [];
+      const providerLeague = game.eventSlot.sportEvent.sportLeague.selectedProviderMapping?.providerLeague ?? null;
+      return [{
+        sportEventRoundMatchGameId: game.id,
+        sportEventId: game.sportEventId,
+        sportLeagueId: game.eventSlot.sportEvent.sportLeagueId,
+        seasonSlotId: game.eventSlot.sportLeagueSeasonCompetitionSlotId,
+        completedAt: game.completedAt,
+        provider: providerLeague === null ? null : {
+          providerId: providerLeague.provider.id,
+          providerCode: providerLeague.provider.code,
+          waitMinutes: providerLeague.finalBoxScoreWaitMinutes,
+          providerGameId: game.providerMappings.find((mapping) => mapping.providerId === providerLeague.provider.id)?.externalId ?? null,
+        },
+      }];
+    });
   }
 
   async findLeagueParticipantIds(input: { sportLeagueId: string; participantIds: readonly string[] }): Promise<Set<string>> {
@@ -80,7 +153,11 @@ export class PrismaGamePlayerStatRepository implements GamePlayerStatRepository 
   }
 
   async replaceGameStats(input: { sportLeagueId: string; sportEventRoundMatchGameIds: readonly string[]; rows: readonly GamePlayerStatRow[]; jobs: readonly BackgroundJobRequest[] }): Promise<void> {
-    if (input.sportEventRoundMatchGameIds.length === 0) return;
+    if (input.sportEventRoundMatchGameIds.length === 0) {
+      // No Game changed, but a final read's scoring may still follow (#2670).
+      if (input.jobs.length > 0) await backgroundJobsInsert(this.prisma, input.jobs);
+      return;
+    }
     const gameIds = [...input.sportEventRoundMatchGameIds];
     const named = new Set(gameIds);
     const stray = input.rows.find((row) => !named.has(row.sportEventRoundMatchGameId));

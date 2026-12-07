@@ -729,6 +729,7 @@ enum PrismaProviderSyncFindingKind {
   GAME_POSTPONED_NO_DATE
   SLOT_CHANGED_AFTER_COMPLETED
   STATS_CHANGED_AFTER_SETTLEMENT
+  FINAL_BOX_SCORE_MISSING
   BRACKET_SEATS_EMPTY
   BRACKET_SEATS_UNREADABLE
   PLAYER_RATING_HISTORY_MISSING
@@ -4872,6 +4873,12 @@ model SportEventRoundMatchGame {
   /// until one arrives. The scheduler warns when play is under way and none has arrived for a while.
   /// Source: SYSTEM (each webhook notification's arrival). Write: UPDATED.
   lastProviderNotificationAt DateTime?         @map("last_provider_notification_at") @db.Timestamptz
+  /// When the Game's first box score read begun after it was COMPLETED was written and its players
+  /// scored (#2670): a contest picking players settles only once every Game it covers has one, so
+  /// it never freezes on the stats the last in-play read caught. Null until then, and for ever on
+  /// a test event's Game, whose box score a root admin enters and no feed reads.
+  /// Source: SYSTEM (the composite score writer, for a read the box score sync marks final). Write: ONCE.
+  finalBoxScoreAt            DateTime?         @map("final_box_score_at") @db.Timestamptz
   createdAt                  DateTime          @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                  DateTime          @updatedAt @map("updated_at") @db.Timestamptz
 
@@ -5291,6 +5298,11 @@ model ProviderLeague {
   /// hours, so a stat the provider corrects late is seen (STATS_CHANGED_AFTER_SETTLEMENT, #2026).
   /// Source: MIGRATION | ADMIN (Providers page). Write: UPDATED.
   statCorrectionHours Int                           @map("stat_correction_hours")
+  /// How long a contest picking players waits after one of its Games is final for that Game's
+  /// first box score read after the final, in minutes (#2670): past it, FINAL_BOX_SCORE_MISSING
+  /// tells a root admin, and the contest keeps waiting, never settling on unseen stats.
+  /// Source: MIGRATION. Write: UPDATED.
+  finalBoxScoreWaitMinutes Int                      @default(120) @map("final_box_score_wait_minutes")
   /// Whether the provider sends this league's playoff seeds, which a root admin then loads (#2182).
   /// Source: MIGRATION. Write: ONCE.
   playoffSeeds        PrismaProviderPlayoffSeeds    @map("playoff_seeds")
