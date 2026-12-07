@@ -58,6 +58,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../core/error-message';
 import { gameWindow } from '../contests/entry-window';
+import { AUTO_DRAW_LEAD_MS } from './auto-draw';
 import { seededShuffle } from './selection-engines/random-draw';
 import { SelectionError, selectionErrors } from './selection-errors';
 import { isCommissionerRole } from './selection-rules';
@@ -65,9 +66,6 @@ import type { SquaresDrawnNotice } from '../notifications/entry-receipts';
 import { isLeagueReadOnly } from '../leagues/league-read-only';
 
 const SQUARES_BOX_COUNT = SQUARES_GRID_SIZE * SQUARES_GRID_SIZE;
-
-/** How long before kickoff the numbers are drawn on a board nobody has drawn (#1760). */
-export const SQUARES_AUTO_DRAW_LEAD_MS = 5 * 60 * 1000;
 
 /** How a board's automatic draw went: drawn now, drawn already (by hand or a race), not yet due, or past drawing. */
 export type SquaresAutoDrawOutcome = 'drawn' | 'alreadyDrawn' | 'notDue' | 'closed';
@@ -310,7 +308,7 @@ export class SquaresService {
     if (!isDrawOpen(context)) return 'closed';
     // The game's window (`gameWindow`): a postponed game waiting for its new date has no kickoff to draw before (#2701).
     const now = this.now();
-    const kickoffDue = hasSportEventStarted(gameWindow(context.game, context.sportEvent, now), new Date(now.getTime() + SQUARES_AUTO_DRAW_LEAD_MS));
+    const kickoffDue = hasSportEventStarted(gameWindow(context.game, context.sportEvent, now), new Date(now.getTime() + AUTO_DRAW_LEAD_MS));
     if (!kickoffDue && !isBoardFull(context)) return 'notDue';
     return (await this.recordDraw(context, null)).outcome;
   }

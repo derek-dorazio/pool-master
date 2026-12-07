@@ -315,6 +315,26 @@ describe('PrismaSquaresRepository recording the draw', () => {
   });
 });
 
+describe('withdrawing a squares entry', () => {
+  it('deletes an entry with the boxes it holds before the digits are drawn, leaving the other entries\' boxes, and refuses once they are drawn', async () => {
+    const prisma = getPrisma();
+    const fixture = await seedSquaresContest();
+    const squares = new PrismaSquaresRepository(getAppPrisma());
+    const entries = new PrismaContestEntryRepository(getAppPrisma());
+    const [leaving, staying] = fixture.entryIds;
+    await squares.claim(claimOf(fixture, leaving, 1, 1));
+    await squares.claim(claimOf(fixture, staying, 2, 2));
+
+    expect(await entries.delete(leaving)).toEqual({ status: 'deleted' });
+    expect((await squares.findSquares(fixture.contestId)).map((box) => box.contestEntryId)).toEqual([staying]);
+    expect(await prisma.contestEntry.count({ where: { id: leaving } })).toBe(0);
+
+    await squares.recordDraw(drawOf(fixture));
+    expect(await entries.delete(staying)).toEqual({ status: 'contestDrawn' });
+    expect(await prisma.contestEntry.count({ where: { id: staying } })).toBe(1);
+  });
+});
+
 describe('PrismaSquaresRepository finding the boards the automatic draw is due on', () => {
   const KICKOFF = new Date('2030-02-03T23:30:00.000Z');
   const justBefore = new Date(KICKOFF.getTime() - 1);

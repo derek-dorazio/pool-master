@@ -18,7 +18,7 @@ import type {
   DrawOwingReceipts,
   ReminderCheck,
 } from '@poolmaster/shared/db';
-import { compareCoveredSlots, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type ContestType, type SeasonSlotStatus, type SlotKind, type SportEventStatus, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, type SeasonSlotStatus, type SlotKind, type SportEventStatus, type SportLeagueSlotDefinition, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { SLOT_PLACE_SELECT, slotPlaceOf, type SlotPlaceRow } from './slot-place-select';
 import { neverOpeningDraft } from './never-opening-draft';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
@@ -357,6 +357,36 @@ export class PrismaContestRepository implements ContestRepository {
       include: CONTEST_INCLUDE,
     });
     return rows.map(mapToContest);
+  }
+
+  async findSweepstakesDueForDraw({ startsBy, slotStatuses, eventStatuses }: {
+    startsBy: Date;
+    slotStatuses: readonly SeasonSlotStatus[];
+    eventStatuses: readonly SportEventStatus[];
+  }): Promise<string[]> {
+    const rows = await this.prisma.contest.findMany({
+      where: {
+        contestType: ContestType.RANDOM_DRAW,
+        status: ContestStatus.OPEN,
+        draw: { is: null },
+        entries: { some: {} },
+        // A covered slot starts by then, as `findDraftsStartingBy` reads it (#2694): a synced one by
+        // its own start, a test slot by its event's.
+        seasonSlots: {
+          some: {
+            seasonSlot: {
+              OR: [
+                { isTestData: false, startsAt: { lte: startsBy }, status: { in: [...slotStatuses] } },
+                { isTestData: true, eventSlot: { sportEvent: { startDate: { lte: startsBy }, status: { in: [...eventStatuses] } } } },
+              ],
+            },
+          },
+        },
+      },
+      orderBy: { id: 'asc' },
+      select: { id: true },
+    });
+    return rows.map((row) => row.id);
   }
 
   async findReminderChecksDue(now: Date): Promise<Contest[]> {

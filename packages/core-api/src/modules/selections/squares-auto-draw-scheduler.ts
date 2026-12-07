@@ -22,7 +22,7 @@ import type { JobLock } from '../../core/job-lock';
 import { LockedSweep } from '../../core/locked-sweep';
 import type { BackgroundJobQueue } from '../background-jobs/background-job-queue';
 import { drawSquaresBoardJob } from './squares-draw-job';
-import { SQUARES_AUTO_DRAW_LEAD_MS } from './squares-service';
+import { AUTO_DRAW_LEAD_MS } from './auto-draw';
 
 /** Every minute, so a board draws within a minute of its moment, five minutes before kickoff. */
 const SWEEP_INTERVAL_MS = 60 * 1000;
@@ -71,7 +71,7 @@ export class SquaresAutoDrawScheduler {
 
   private async sweep(): Promise<void> {
     const now = this.now();
-    const contestIds = await this.options.squares.findDueForAutoDraw(now, new Date(now.getTime() + SQUARES_AUTO_DRAW_LEAD_MS));
+    const contestIds = await this.options.squares.findDueForAutoDraw(now, new Date(now.getTime() + AUTO_DRAW_LEAD_MS));
     if (contestIds.length === 0) return;
     // poolmaster-allow-direct-job: the automatic draw sweep's timer starts each board's draw
     const queuedCount = await this.options.jobs.enqueueAll(contestIds.map((contestId) => drawSquaresBoardJob(this.options.jobs, contestId)));

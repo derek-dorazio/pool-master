@@ -1487,6 +1487,75 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
 });
 
 
+describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstakes nobody drew as its cutoff comes', () => {
+  const DRAW = {
+    contest: { contestType: ContestType.RANDOM_DRAW },
+    configuration: {
+      contestType: ContestType.RANDOM_DRAW,
+      rules: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1 },
+    },
+    entries: [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2')],
+  } as const;
+  const startingIn = (minutes: number) => eventStarting(new Date(Date.now() + minutes * 60_000));
+
+  it('deals every entry its picks, with no one as its drawer, once its cutoff is within five minutes', async () => {
+    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: startingIn(3) });
+
+    const drawn = await service.drawWhenDue(CONTEST_ID);
+    expect([drawn.outcome, 'sportEvent' in drawn ? drawn.sportEvent.id : null]).toEqual(['drawn', startingIn(3).id]);
+
+    const [[recorded]] = recordDraw.mock.calls;
+    expect(recorded.drawnByUserId).toBeNull();
+    expect(recorded.entries.map((dealt) => dealt.entryId).sort()).toEqual([ENTRY_ID, OTHER_ENTRY_ID].sort());
+    expect(recorded.entries.every((dealt) => dealt.sportEventParticipantIds.length === 2)).toBe(true);
+  });
+
+  it('draws nothing while its cutoff is still more than five minutes off', async () => {
+    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: startingIn(30) });
+
+    expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome: 'notDue' });
+    expect(recordDraw).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['alreadyDrawn for a Sweepstakes its commissioner already drew', { contest: { ...DRAW.contest, drawnAt: new Date('2026-04-01T12:00:00.000Z') } }, 'alreadyDrawn'],
+    ['closed for a contest of another type', { contest: { contestType: ContestType.TIERED }, configuration: {} }, 'closed'],
+    ['closed for a draft', { contest: { ...DRAW.contest, status: ContestStatus.DRAFT } }, 'closed'],
+    ['noEntries for a Sweepstakes nobody entered', { entries: [] }, 'noEntries'],
+  ])('answers %s, drawing nothing', async (_name, overrides, outcome) => {
+    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: startingIn(3), ...overrides });
+
+    expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome });
+    expect(recordDraw).not.toHaveBeenCalled();
+  });
+
+  it('answers closed once its event is under way, since its picks have closed', async () => {
+    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: startingIn(-1) });
+
+    expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome: 'closed' });
+    expect(recordDraw).not.toHaveBeenCalled();
+  });
+
+  it('answers fieldTooSmall with its event when the field cannot deal every entry, recording nothing', async () => {
+    const sportEvent = startingIn(3);
+    const { service, recordDraw } = setup({
+      ...DRAW,
+      entries: [entry(ENTRY_ID, SQUAD_ID), entry(OTHER_ENTRY_ID, 'squad-2'), entry('entry-3', 'squad-3')],
+      sportEvent,
+    });
+
+    expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome: 'fieldTooSmall', sportEvent, fieldSize: 4, entryCount: 3, picksPerEntry: 2 });
+    expect(recordDraw).not.toHaveBeenCalled();
+  });
+
+  it('answers alreadyDrawn when its commissioner\'s draw is recorded first', async () => {
+    const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: startingIn(3) });
+    recordDraw.mockRejectedValue(new ContestDrawAlreadyRunError(CONTEST_ID));
+
+    expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome: 'alreadyDrawn' });
+  });
+});
+
 describe('SelectionService.sendDrawReceipts — the lifecycle sweep sends a drawn contest\'s receipts (#1171)', () => {
   const DRAWN = {
     contest: { contestType: ContestType.RANDOM_DRAW, drawnAt: RECORDED_DRAW_AT },

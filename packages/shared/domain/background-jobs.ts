@@ -149,6 +149,7 @@ export const BACKGROUND_JOB_KINDS = {
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: BackgroundJobKind.OTHER,
   [BackgroundJobType.REMAP_PROVIDER]: BackgroundJobKind.SYNC,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: BackgroundJobKind.OTHER,
+  [BackgroundJobType.DRAW_SWEEPSTAKES]: BackgroundJobKind.OTHER,
 } as const satisfies Record<BackgroundJobType, BackgroundJobKind>;
 
 /**
@@ -200,6 +201,7 @@ export const BACKGROUND_JOB_RECORDS_SYNC_RUNS = {
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: false,
   [BackgroundJobType.REMAP_PROVIDER]: false,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: false,
+  [BackgroundJobType.DRAW_SWEEPSTAKES]: false,
 } as const satisfies Record<BackgroundJobType, boolean>;
 
 /**
