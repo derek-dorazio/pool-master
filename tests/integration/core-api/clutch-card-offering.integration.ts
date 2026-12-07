@@ -63,6 +63,17 @@ describe('PrismaClutchCardOfferingReader (#2030)', () => {
     expect(await new PrismaClutchCardOfferingReader(getPrisma()).findOfferingLeagueIds([ready])).toEqual(new Set());
   });
 
+  it('answers each offering league with the scoring profile it names, which a new Clutch Card copies, and leaves the others out (#2027)', async () => {
+    await setProviderPlayerStats(true);
+    const offering = await league({ scoring: true, playerTiers: true });
+    const noPlayerTiers = await league({ scoring: true, playerTiers: false });
+    const scoring = await getPrisma().platformScoringProfile.findUniqueOrThrow({ where: { code: 'REDZONE' }, select: { id: true } });
+
+    const profiles = await new PrismaClutchCardOfferingReader(getPrisma()).findOfferedScoringProfileIds([offering, noPlayerTiers]);
+
+    expect([...profiles]).toEqual([[offering, scoring.id]]);
+  });
+
   it('reads nothing for no league and answers an empty set', async () => {
     expect(await new PrismaClutchCardOfferingReader(getPrisma()).findOfferingLeagueIds([])).toEqual(new Set());
   });
