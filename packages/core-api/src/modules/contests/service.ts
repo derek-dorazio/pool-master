@@ -1931,9 +1931,11 @@ export class ContestService {
     if (entryIds.length === 0) return;
     const email = this.deps.email;
 
-    const [league, sportLeague] = await Promise.all([
+    // The event's games place the receipt's change-until on a later round of an event under way.
+    const [league, sportLeague, eventGames] = await Promise.all([
       this.deps.leagues.findById(contest.leagueId),
       this.deps.sportLeagues.findById(sportEvent.sportLeagueId),
+      this.deps.matches.findBySportEvent(sportEvent.id),
     ]);
     const tiebreaker = input.configuration?.tiebreaker ?? null;
     if (!league) {
@@ -2014,7 +2016,7 @@ export class ContestService {
             ...(rules?.contestType === ContestType.BUDGET_PICK && input.salaryCap !== null && { budget: { spent: lineup.spent, salaryCap: input.salaryCap } }),
             // A roster contest's picks close at its cutoff: its first covered slot's first game
             // (#2694), the window every other entry check reads, not its event's start.
-            changeUntil: cutoffTiming(contestCutoff(rules, contest), sportEvent, [], this.now()).startDate,
+            changeUntil: cutoffTiming(contestCutoff(rules, contest), sportEvent, eventGames, this.now()).startDate,
           },
       } satisfies Omit<ContestEntryCompletedEmailData, 'userName'>;
       const owners = input.squadMemberships
