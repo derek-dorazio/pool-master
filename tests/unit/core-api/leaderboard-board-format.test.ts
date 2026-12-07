@@ -74,8 +74,10 @@ const SHAPE_HASH_BY_FORMAT: Readonly<Record<number, string>> = {
   31: 'be4a78af8150938cb705c961a251614706437bdb3171d65961b26c7e88f8c374',
   32: 'd53332adefe626f33857fbfbff18e12110c04583c79fc589a9db9cba18a32798',
   33: '8131547bf10fde0a4b5e02ca9e1ef291f4d2d7b3a0ef1f6dd3b146ce78766931',
+  // #2632: a contest board says when it stands level before any score.
+  34: 'd4afabec8f68cf2d4774ae588cff53e30bdfe02a496a8be81b7d3765682bf837',
   // #2634: the survivor board names the slot an entry went out in, not a week number.
-  34: 'e699b4f2436f649f7cab054a32de5e606d8e75b6c5bb92345c9972880be31c8a',
+  35: '93a41cc647a12b60459a6382b4314b87d1fea17c365c98f9c4da9adc08976c7a',
 };
 
 const LEADERBOARD_RESPONSES = ['ContestLeaderboardResponse', 'BracketLeaderboardResponse', 'PickEmLeaderboardResponse', 'SurvivorLeaderboardResponse'];

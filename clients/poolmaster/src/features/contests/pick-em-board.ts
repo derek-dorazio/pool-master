@@ -1,7 +1,7 @@
 import { MatchStatus } from '@poolmaster/shared/domain';
 import { displayString } from '@poolmaster/shared/display-strings';
 import type { PickEmLeaderboardResponse, SportEventRoundMatchDto, SportEventParticipantDto } from '@/lib/api';
-import { formatOrdinal, type PeekFact } from '@/features/shared/ui';
+import { formatPlace, type PeekFact } from '@/features/shared/ui';
 import { logger } from '@/lib/logger';
 import { billedSides, isTied, opposingSide, winningSide } from '@/lib/match-sides';
 
@@ -30,12 +30,9 @@ export interface PickEmWeekCellView {
   peek: { title: string; facts: PeekFact[] } | null;
 }
 
-/** "1st", or "T2nd" for a place shared. */
-function formatPlace(cell: Pick<PickEmBoardEntryWeek, 'position' | 'tied'>): string | null {
-  if (cell.position === null) {
-    return null;
-  }
-  return cell.tied ? displayString('page.contests.pickEmBoardTiedPlace', { place: formatOrdinal(cell.position) }) : formatOrdinal(cell.position);
+/** A week's place, as every place reads ("1st", or "T2" for a shared 2nd); none before the week has one. */
+function weekPlace(cell: Pick<PickEmBoardEntryWeek, 'position' | 'tied'>): string | null {
+  return cell.position === null ? null : formatPlace({ position: cell.position, tied: cell.tied });
 }
 
 /**
@@ -54,7 +51,7 @@ export function pickEmWeekCell(week: PickEmBoardWeek, cell: PickEmBoardEntryWeek
   if (!cell || cell.correctPickCount === null) {
     return { text: '—', medal: null, peek: null };
   }
-  const place = formatPlace(cell);
+  const place = weekPlace(cell);
   return {
     text: String(cell.correctPickCount),
     medal: cell.position === null ? null : MEDALS[cell.position] ?? null,

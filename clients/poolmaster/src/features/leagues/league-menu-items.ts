@@ -7,6 +7,7 @@ import {
   buildLeagueTeamPath,
   buildLeagueTeamsPath,
 } from './league-routing';
+import { isAtOrUnder } from '@/lib/route-paths';
 
 /**
  * The member pages' menu for one league: Home, Championships, My team, Members. Home is the
@@ -25,7 +26,7 @@ export function buildLeagueMenuItems(
   const homePath = buildLeaguePath(leagueCode);
   const myTeamPath = buildLeagueTeamPath(leagueCode);
   const teamsPath = buildLeagueTeamsPath(leagueCode);
-  const isUnder = (path: string) => pathname === path || pathname.startsWith(`${path}/`);
+  const isUnder = (path: string) => isAtOrUnder(pathname, path);
 
   return [
     // A contest's pages sit under Home, the one list of contests, so they keep Home lit.
