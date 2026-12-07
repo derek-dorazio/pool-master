@@ -52,6 +52,7 @@ It is not a pull request gate.
 | `season.season.ts` | NFL (`world/nfl-world.ts`) | Pick'em and survivor over a regular season, a stat correction and its re-settle, the championship year's close and its year-in-review email |
 | `race.season.ts` | Formula 1 (`world/f1-world.ts`) | One race weekend's tiered and budget rosters (one member picks the best of the field, one the worst) and a random draw run by the commissioner, settled from the race result |
 | `golf.season.ts` | PGA TOUR (`world/golf-world.ts`) | The same three roster contests on one stroke-play tournament, settled from its results |
+| `soccer.season.ts` | Premier League (`world/soccer-world.ts`) | A match in every matchweek; a matchweek pick'em and a survivor over the last three matchweeks, settled from the full-time scores |
 
 The golf feed dates a tournament by day only, so a tournament starts at midnight UTC and cannot be
 scheduled a few minutes ahead the way a game or a race session can. The golf row schedules it for
