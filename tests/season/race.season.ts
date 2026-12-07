@@ -4,10 +4,9 @@
  * rosters picked, the race run through the sync and the contests settled. See `season.season.ts`
  * for what the suite proves and `README.md` for how a run is built.
  */
-import { getContest, listContestResults, runContestDraw } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
+import { listContestResults, runContestDraw } from '@poolmaster/shared/generated/hey-api';
 import { must, sleep } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, enter, leagueWithMembers, openFindings, pickRoster, syncAndRelease, syncScores, type Member } from './journey';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, leagueWithMembers, openFindings, pickRoster, syncAndRelease, syncScores, type Member } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { F1World } from './world/f1-world';
@@ -19,11 +18,6 @@ let run: SeasonRun | undefined;
 afterAll(async () => {
   await run?.stop();
 });
-
-async function entrySlotOf(client: Client, contestId: string): Promise<string> {
-  const [slot] = (await must(getContest({ client, path: { contestId } }), 'Read the contest')).contest.coveredSlots;
-  return slot.entrySlotId;
-}
 
 test('a synced race weekend\'s roster contests are set up, picked, raced and settled through the API', async () => {
   const world = new F1World(10);

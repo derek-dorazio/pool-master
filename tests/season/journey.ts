@@ -5,6 +5,7 @@
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
 import {
+  getContest,
   acceptInvitation,
   createContest,
   createLeague,
@@ -190,6 +191,12 @@ export async function leagueWithMembers(run: SeasonRun, name: string, memberKeys
     members.push({ key: account.key, email: account.email, client, squadId: own.id });
   }
   return { leagueId: league.id, commissioner, members };
+}
+
+/** The entry slot of a contest's one covered slot: what a roster entry is submitted on. */
+export async function entrySlotOf(client: Client, contestId: string): Promise<string> {
+  const [slot] = (await must(getContest({ client, path: { contestId } }), 'Read the contest')).contest.coveredSlots;
+  return slot.entrySlotId;
 }
 
 /** The commissioner makes a contest from the league's setup `templateKey` on the events, and opens it. */

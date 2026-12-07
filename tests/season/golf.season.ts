@@ -7,15 +7,16 @@
  * one brought forward would be. See `season.season.ts` for what the suite proves and `README.md`
  * for how a run is built.
  */
-import { getContest, listContestResults, runContestDraw } from '@poolmaster/shared/generated/hey-api';
-import type { Client } from '@poolmaster/shared/generated/hey-api/client';
-import { must } from './harness';
-import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, enter, leagueWithMembers, openFindings, pickRoster, syncAndRelease, syncEvents, syncScores } from './journey';
+import { listContestResults, runContestDraw } from '@poolmaster/shared/generated/hey-api';
+import { must, sleep } from './harness';
+import { addSyncedSeason, championshipYearOfItsOwn, contestFromSetup, enter, entrySlotOf, leagueWithMembers, openFindings, pickRoster, syncAndRelease, syncEvents, syncScores } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { GolfWorld, vendorDay } from './world/golf-world';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Time the row needs from its start to the last pick, with room to spare (it takes about a minute). */
+const PICKING_ROOM_MS = 20 * 60 * 1000;
 
 let run: SeasonRun | undefined;
 
@@ -23,12 +24,11 @@ afterAll(async () => {
   await run?.stop();
 });
 
-async function entrySlotOf(client: Client, contestId: string): Promise<string> {
-  const [slot] = (await must(getContest({ client, path: { contestId } }), 'Read the contest')).contest.coveredSlots;
-  return slot.entrySlotId;
-}
-
 test('a synced golf tournament\'s roster contests are set up, picked, played and settled through the API', async () => {
+  // The tournament is set for tomorrow, so its picks close at the coming midnight UTC: a run that
+  // starts too close to it waits until it has passed, so the tournament cannot start mid-picking.
+  const untilMidnight = Date.UTC(new Date().getUTCFullYear(), new Date().getUTCMonth(), new Date().getUTCDate() + 1) - Date.now();
+  if (untilMidnight < PICKING_ROOM_MS) await sleep(untilMidnight + 60_000);
   const world = new GolfWorld(30);
   run = await SeasonRun.start(['pga'], () => world.routes());
   const year = await championshipYearOfItsOwn(run.admin);

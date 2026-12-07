@@ -176,7 +176,8 @@ export class GolfWorld {
   }
 
   private vendorTournament(tournament: TournamentRow) {
-    const roundState = tournament.state === 'final' ? 'final' : 'scheduled';
+    // A final tournament's rounds are all final; one in progress is playing its first round.
+    const roundState = (round: number) => (tournament.state === 'final' ? 'final' : tournament.state === 'in_progress' && round === 1 ? 'in_progress' : 'scheduled');
     return {
       id: tournament.id,
       season: tournament.season,
@@ -196,7 +197,7 @@ export class GolfWorld {
         course: { id: 1, name: 'Season Links', city: 'Season City', state: null, country: 'Testland', par: PAR, yardage: null, established: null, architect: null, fairway_grass: null, rough_grass: null, green_grass: null },
         rounds: [...ROUNDS],
       }],
-      rounds: ROUNDS.map((round) => ({ round_number: round, status: null, status_state: roundState })),
+      rounds: ROUNDS.map((round) => ({ round_number: round, status: null, status_state: roundState(round) })),
       format_type: 'STROKE_PLAY',
     };
   }
