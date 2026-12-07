@@ -7,6 +7,7 @@ import {
   CupName,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
+  ProviderSyncFindingReason,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
   ProviderSyncKind,
@@ -32,6 +33,8 @@ export const ProviderSyncFindingDtoSchema = z.object({
   provider: z.object({ id: z.uuid(), name: z.string() }).nullable().describe('The Provider it is about; null when its kind names none.'),
   providerValue: z.string().nullable().describe('What the feed sent that nothing maps: an UNMAPPED_PARTICIPANT\'s participant id as the feed sent it, or a SLOT_NAME_ finding\'s normalized tournament name; null when its kind has none. Never one of our own ids: those are `participant` and `seasonSlot`.'),
   providerValueName: z.string().nullable().describe('The feed\'s own name for that value, when it sent one.'),
+  reason: z.enum(ProviderSyncFindingReason).nullable().describe('Why the sync raised it, where its kind alone does not say (#2677): a typed reason, kept apart from the feed\'s own name. A client shows the code and its message beside the feed value. Null where the kind says it all.'),
+  reasonCount: z.number().int().min(0).nullable().describe('How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise.'),
   providerSeasonPlace: z.object({
     seasonType: z.enum(ProviderSeasonType).describe('The part of its season the feed put the games in.'),
     place: z.number().int().nullable().describe('The feed\'s own week or round within that season type; null where it places the games by season type alone (a play-in).'),

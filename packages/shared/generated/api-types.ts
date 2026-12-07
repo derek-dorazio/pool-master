@@ -27987,6 +27987,13 @@ export interface components {
             providerValue: string | null;
             /** @description The feed's own name for that value, when it sent one. */
             providerValueName: string | null;
+            /**
+             * @description Why the sync raised it, where its kind alone does not say (#2677): a typed reason, kept apart from the feed's own name. A client shows the code and its message beside the feed value. Null where the kind says it all.
+             * @enum {string|null}
+             */
+            reason: "POSITION_NOT_AT_TARGET" | "CONFERENCE_NOT_AT_TARGET" | "DIVISION_NOT_AT_TARGET" | "SEASON_NOT_AT_TARGET" | "SLOT_NOT_AT_TARGET" | "SEED_GROUP_NOT_AT_TARGET" | "SCORED_FORMAT_NOT_AT_TARGET" | "SESSION_TYPE_NOT_AT_TARGET" | "TEAM_NOT_AT_TARGET" | "EVENT_NOT_AT_TARGET" | "PLAYER_NOT_AT_TARGET" | "GAME_TEAM_ID_MISSING" | "GAME_DATE_MISSING" | "GAME_SHARED" | "GAME_NONE_ON_DAY" | "GAME_AMBIGUOUS_ON_DAY" | "SLOT_GAME_NOT_MATCHED" | null;
+            /** @description How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise. */
+            reasonCount: number | null;
             /** @description The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`. */
             providerSeasonPlace: {
                 /**
@@ -28168,6 +28175,13 @@ export interface components {
                 providerValue: string | null;
                 /** @description The feed's own name for that value, when it sent one. */
                 providerValueName: string | null;
+                /**
+                 * @description Why the sync raised it, where its kind alone does not say (#2677): a typed reason, kept apart from the feed's own name. A client shows the code and its message beside the feed value. Null where the kind says it all.
+                 * @enum {string|null}
+                 */
+                reason: "POSITION_NOT_AT_TARGET" | "CONFERENCE_NOT_AT_TARGET" | "DIVISION_NOT_AT_TARGET" | "SEASON_NOT_AT_TARGET" | "SLOT_NOT_AT_TARGET" | "SEED_GROUP_NOT_AT_TARGET" | "SCORED_FORMAT_NOT_AT_TARGET" | "SESSION_TYPE_NOT_AT_TARGET" | "TEAM_NOT_AT_TARGET" | "EVENT_NOT_AT_TARGET" | "PLAYER_NOT_AT_TARGET" | "GAME_TEAM_ID_MISSING" | "GAME_DATE_MISSING" | "GAME_SHARED" | "GAME_NONE_ON_DAY" | "GAME_AMBIGUOUS_ON_DAY" | "SLOT_GAME_NOT_MATCHED" | null;
+                /** @description How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise. */
+                reasonCount: number | null;
                 /** @description The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`. */
                 providerSeasonPlace: {
                     /**
@@ -28304,6 +28318,13 @@ export interface components {
                 providerValue: string | null;
                 /** @description The feed's own name for that value, when it sent one. */
                 providerValueName: string | null;
+                /**
+                 * @description Why the sync raised it, where its kind alone does not say (#2677): a typed reason, kept apart from the feed's own name. A client shows the code and its message beside the feed value. Null where the kind says it all.
+                 * @enum {string|null}
+                 */
+                reason: "POSITION_NOT_AT_TARGET" | "CONFERENCE_NOT_AT_TARGET" | "DIVISION_NOT_AT_TARGET" | "SEASON_NOT_AT_TARGET" | "SLOT_NOT_AT_TARGET" | "SEED_GROUP_NOT_AT_TARGET" | "SCORED_FORMAT_NOT_AT_TARGET" | "SESSION_TYPE_NOT_AT_TARGET" | "TEAM_NOT_AT_TARGET" | "EVENT_NOT_AT_TARGET" | "PLAYER_NOT_AT_TARGET" | "GAME_TEAM_ID_MISSING" | "GAME_DATE_MISSING" | "GAME_SHARED" | "GAME_NONE_ON_DAY" | "GAME_AMBIGUOUS_ON_DAY" | "SLOT_GAME_NOT_MATCHED" | null;
+                /** @description How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise. */
+                reasonCount: number | null;
                 /** @description The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`. */
                 providerSeasonPlace: {
                     /**
@@ -28532,6 +28553,13 @@ export interface components {
                 providerValue: string | null;
                 /** @description The feed's own name for that value, when it sent one. */
                 providerValueName: string | null;
+                /**
+                 * @description Why the sync raised it, where its kind alone does not say (#2677): a typed reason, kept apart from the feed's own name. A client shows the code and its message beside the feed value. Null where the kind says it all.
+                 * @enum {string|null}
+                 */
+                reason: "POSITION_NOT_AT_TARGET" | "CONFERENCE_NOT_AT_TARGET" | "DIVISION_NOT_AT_TARGET" | "SEASON_NOT_AT_TARGET" | "SLOT_NOT_AT_TARGET" | "SEED_GROUP_NOT_AT_TARGET" | "SCORED_FORMAT_NOT_AT_TARGET" | "SESSION_TYPE_NOT_AT_TARGET" | "TEAM_NOT_AT_TARGET" | "EVENT_NOT_AT_TARGET" | "PLAYER_NOT_AT_TARGET" | "GAME_TEAM_ID_MISSING" | "GAME_DATE_MISSING" | "GAME_SHARED" | "GAME_NONE_ON_DAY" | "GAME_AMBIGUOUS_ON_DAY" | "SLOT_GAME_NOT_MATCHED" | null;
+                /** @description How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise. */
+                reasonCount: number | null;
                 /** @description The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`. */
                 providerSeasonPlace: {
                     /**
@@ -28712,6 +28740,13 @@ export interface components {
                     providerValue: string | null;
                     /** @description The feed's own name for that value, when it sent one. */
                     providerValueName: string | null;
+                    /**
+                     * @description Why the sync raised it, where its kind alone does not say (#2677): a typed reason, kept apart from the feed's own name. A client shows the code and its message beside the feed value. Null where the kind says it all.
+                     * @enum {string|null}
+                     */
+                    reason: "POSITION_NOT_AT_TARGET" | "CONFERENCE_NOT_AT_TARGET" | "DIVISION_NOT_AT_TARGET" | "SEASON_NOT_AT_TARGET" | "SLOT_NOT_AT_TARGET" | "SEED_GROUP_NOT_AT_TARGET" | "SCORED_FORMAT_NOT_AT_TARGET" | "SESSION_TYPE_NOT_AT_TARGET" | "TEAM_NOT_AT_TARGET" | "EVENT_NOT_AT_TARGET" | "PLAYER_NOT_AT_TARGET" | "GAME_TEAM_ID_MISSING" | "GAME_DATE_MISSING" | "GAME_SHARED" | "GAME_NONE_ON_DAY" | "GAME_AMBIGUOUS_ON_DAY" | "SLOT_GAME_NOT_MATCHED" | null;
+                    /** @description How many, for a reason that counts (GAME_AMBIGUOUS_ON_DAY: the games of its two teams found on its day); null otherwise. */
+                    reasonCount: number | null;
                     /** @description The season type and place a SLOT_VALUE_UNMAPPED or SLOT_OUTSIDE_SEASON finding is about, typed; null for every other finding, and for a place the feed names by a vendor id, which is `providerValue`. */
                     providerSeasonPlace: {
                         /**

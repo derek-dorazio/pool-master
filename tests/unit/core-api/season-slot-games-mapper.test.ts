@@ -16,6 +16,8 @@ const UNPLACED: ProviderSyncFinding = {
   providerValue: '2027',
   providerSeasonPlace: null,
   providerValueName: 'Army-Navy Game',
+  reason: null,
+  reasonCount: null,
   syncKind: null,
   participant: null,
   seasonSlot: null,

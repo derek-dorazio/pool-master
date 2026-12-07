@@ -4,7 +4,7 @@
  * and which confirmed slot games still need copying. The queries themselves, and their counts,
  * are the integration suite's (`provider-remap.integration.ts`); here the reads are a double.
  */
-import { ProviderCode, Sport } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncFindingReason, Sport } from '@poolmaster/shared/domain';
 import { PrismaProviderRemapRepository } from '../../../packages/core-api/src/adapters/prisma-provider-remap-repository';
 import type { RemapProviderMapping } from '@poolmaster/shared/db';
 import { asPrismaClient } from '../../support/prisma-double';
@@ -45,43 +45,43 @@ describe('PrismaProviderRemapRepository data check', () => {
     });
   }
 
-  it('names each subject the current provider league has a row for and the new one does not, by its own code, and none it has at both', async () => {
+  it('gives each row the current provider league has and the new one does not the reason naming its kind of data, and none it has at both', async () => {
     const prisma = dataRows({
       positions: [
-        { sportLeagueProviderMappingId: 'from', providerCode: 'QB', sportLeaguePositionId: 'qb', position: { code: 'QB' } },
-        { sportLeagueProviderMappingId: 'to', providerCode: 'QB', sportLeaguePositionId: 'qb', position: { code: 'QB' } },
-        { sportLeagueProviderMappingId: 'from', providerCode: 'K', sportLeaguePositionId: 'k', position: { code: 'K' } },
+        { sportLeagueProviderMappingId: 'from', providerCode: 'QB', sportLeaguePositionId: 'qb' },
+        { sportLeagueProviderMappingId: 'to', providerCode: 'QB', sportLeaguePositionId: 'qb' },
+        { sportLeagueProviderMappingId: 'from', providerCode: 'K', sportLeaguePositionId: 'k' },
       ],
-      conferences: [{ sportLeagueProviderMappingId: 'from', providerCode: 'AFC', conferenceId: 'afc', conference: { code: 'AFC' } }],
-      divisions: [{ sportLeagueProviderMappingId: 'from', providerCode: 'AFC West', divisionId: 'west', division: { code: 'WEST' } }],
-      seasons: [{ sportLeagueProviderMappingId: 'from', providerSeasonId: '2026', sportLeagueSeasonId: 's-2026', season: { name: '2026' } }],
+      conferences: [{ sportLeagueProviderMappingId: 'from', providerCode: 'AFC', conferenceId: 'afc' }],
+      divisions: [{ sportLeagueProviderMappingId: 'from', providerCode: 'AFC West', divisionId: 'west' }],
+      seasons: [{ sportLeagueProviderMappingId: 'from', providerSeasonId: '2026', sportLeagueSeasonId: 's-2026' }],
       slots: [
-        { sportLeagueProviderMappingId: 'from', providerValue: 'wk-1', providerSeasonType: null, providerPlace: null, sportLeagueCompetitionSlotId: 'week-1', slot: { key: 'WEEK_1' } },
-        { sportLeagueProviderMappingId: 'from', providerValue: null, providerSeasonType: 'POSTSEASON', providerPlace: 4, sportLeagueCompetitionSlotId: 'final', slot: { key: 'FINAL' } },
+        { sportLeagueProviderMappingId: 'from', providerValue: 'wk-1', providerSeasonType: null, providerPlace: null, sportLeagueCompetitionSlotId: 'week-1' },
+        { sportLeagueProviderMappingId: 'from', providerValue: null, providerSeasonType: 'POSTSEASON', providerPlace: 4, sportLeagueCompetitionSlotId: 'final' },
       ],
-      seedGroups: [{ sportLeagueProviderMappingId: 'from', providerValue: 'afc', seedGroupId: 'g-afc', seedGroup: { code: 'AFC' } }],
+      seedGroups: [{ sportLeagueProviderMappingId: 'from', providerValue: 'afc', seedGroupId: 'g-afc' }],
       formats: [{ sportLeagueProviderMappingId: 'from', format: 'GAME' }],
       sessionTypes: [{ sportLeagueProviderMappingId: 'from', providerSessionType: 'regular' }],
       teams: [
-        { providerId: 'provider-a', externalId: '17', participantId: 'chiefs', participant: { name: 'Kansas City Chiefs' } },
-        { providerId: 'provider-a', externalId: '12', participantId: 'bills', participant: { name: 'Buffalo Bills' } },
-        { providerId: 'provider-b', externalId: 'kc', participantId: 'chiefs', participant: { name: 'Kansas City Chiefs' } },
+        { providerId: 'provider-a', externalId: '17', participantId: 'chiefs' },
+        { providerId: 'provider-a', externalId: '12', participantId: 'bills' },
+        { providerId: 'provider-b', externalId: 'kc', participantId: 'chiefs' },
       ],
     });
 
     const missing = await new PrismaProviderRemapRepository(prisma).findMissingDataMappings(FROM, TO);
 
     expect(missing).toEqual([
-      { providerValue: 'K', providerSeasonPlace: null, name: 'Position K', participantId: null },
-      { providerValue: 'AFC', providerSeasonPlace: null, name: 'Conference AFC', participantId: null },
-      { providerValue: 'AFC West', providerSeasonPlace: null, name: 'Division WEST', participantId: null },
-      { providerValue: '2026', providerSeasonPlace: null, name: 'Season 2026', participantId: null },
-      { providerValue: 'wk-1', providerSeasonPlace: null, name: 'Slot WEEK_1', participantId: null },
-      { providerValue: null, providerSeasonPlace: { seasonType: 'POSTSEASON', place: 4 }, name: 'Slot FINAL', participantId: null },
-      { providerValue: 'afc', providerSeasonPlace: null, name: 'Seed group AFC', participantId: null },
-      { providerValue: 'GAME', providerSeasonPlace: null, name: 'Scored format GAME', participantId: null },
-      { providerValue: 'regular', providerSeasonPlace: null, name: 'Session type regular', participantId: null },
-      { providerValue: '12', providerSeasonPlace: null, name: 'Buffalo Bills', participantId: 'bills' },
+      { providerValue: 'K', providerSeasonPlace: null, reason: ProviderSyncFindingReason.POSITION_NOT_AT_TARGET, participantId: null },
+      { providerValue: 'AFC', providerSeasonPlace: null, reason: ProviderSyncFindingReason.CONFERENCE_NOT_AT_TARGET, participantId: null },
+      { providerValue: 'AFC West', providerSeasonPlace: null, reason: ProviderSyncFindingReason.DIVISION_NOT_AT_TARGET, participantId: null },
+      { providerValue: '2026', providerSeasonPlace: null, reason: ProviderSyncFindingReason.SEASON_NOT_AT_TARGET, participantId: null },
+      { providerValue: 'wk-1', providerSeasonPlace: null, reason: ProviderSyncFindingReason.SLOT_NOT_AT_TARGET, participantId: null },
+      { providerValue: null, providerSeasonPlace: { seasonType: 'POSTSEASON', place: 4 }, reason: ProviderSyncFindingReason.SLOT_NOT_AT_TARGET, participantId: null },
+      { providerValue: 'afc', providerSeasonPlace: null, reason: ProviderSyncFindingReason.SEED_GROUP_NOT_AT_TARGET, participantId: null },
+      { providerValue: 'GAME', providerSeasonPlace: null, reason: ProviderSyncFindingReason.SCORED_FORMAT_NOT_AT_TARGET, participantId: null },
+      { providerValue: 'regular', providerSeasonPlace: null, reason: ProviderSyncFindingReason.SESSION_TYPE_NOT_AT_TARGET, participantId: null },
+      { providerValue: '12', providerSeasonPlace: null, reason: ProviderSyncFindingReason.TEAM_NOT_AT_TARGET, participantId: 'bills' },
     ]);
   });
 
