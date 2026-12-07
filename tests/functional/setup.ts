@@ -128,6 +128,10 @@ type JobWhere = NonNullable<Parameters<ReturnType<typeof getFunctionalPrisma>['b
  * JOB_WAIT_MS, fails the test with its last error. Callers name only the jobs queued since their
  * write was sent, so an earlier test's failed job never fails a later one.
  */
+/** How many times a scenario's year end is queued before the year counts as stuck open. */
+const YEAR_END_ATTEMPTS = 5;
+const YEAR_END_RETRY_MS = 500;
+
 async function awaitJobs(what: string, where: JobWhere): Promise<void> {
   const database = getFunctionalPrisma();
   const deadline = Date.now() + JOB_WAIT_MS;
@@ -150,15 +154,28 @@ async function awaitJobs(what: string, where: JobWhere): Promise<void> {
 /**
  * Runs one league's year end (#2666) as the hourly championship year check queues it once the year
  * is past its settle date: a CLOSE_LEAGUE_CHAMPIONSHIP_YEAR job the server's runner picks up. The
- * check itself goes by the clock, which a scenario cannot move, so the scenario queues its job.
+ * check itself goes by the clock, which a scenario cannot move, so the scenario queues its job. A
+ * run that finds the year still held queues it again, as the next hourly check would; a year still
+ * open after that fails with what holds it.
  */
 export async function runYearEnd(leagueId: string, championshipYear: number): Promise<void> {
-  const since = new Date();
+  const database = getFunctionalPrisma();
   const dedupeKey = `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR:${leagueId}:${String(championshipYear)}`;
-  await getFunctionalPrisma().backgroundJob.create({
-    data: { type: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR', payload: { leagueId, championshipYear }, dedupeKey, trigger: 'SCHEDULE' },
-  });
-  await awaitJobs(`League ${leagueId}'s ${String(championshipYear)} year end`, { dedupeKey, createdAt: { gte: since } });
+  const closed = () => database.leagueChampionshipYear.findUnique({ where: { leagueId_championshipYear: { leagueId, championshipYear } }, select: { id: true } });
+  for (let attempt = 0; attempt < YEAR_END_ATTEMPTS; attempt += 1) {
+    const since = new Date();
+    await database.backgroundJob.create({
+      data: { type: 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR', payload: { leagueId, championshipYear }, dedupeKey, trigger: 'SCHEDULE' },
+    });
+    await awaitJobs(`League ${leagueId}'s ${String(championshipYear)} year end`, { dedupeKey, createdAt: { gte: since } });
+    if (await closed() !== null) return;
+    await new Promise((resolve) => setTimeout(resolve, YEAR_END_RETRY_MS));
+  }
+  const [contests, openCups] = await Promise.all([
+    database.contest.findMany({ where: { leagueId, championshipYear }, select: { name: true, status: true } }),
+    database.cup.findMany({ where: { leagueId, status: 'OPEN', sportLeagueSeason: { championshipYear } }, select: { id: true } }),
+  ]);
+  throw new Error(`League ${leagueId}'s ${String(championshipYear)} year end left the year open: contests ${JSON.stringify(contests)}, open cups ${String(openCups.length)}`);
 }
 
 /**
