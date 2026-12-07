@@ -265,7 +265,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
         help={canChange ? (isSurvivor
           ? displayString('page.contests.pickEmSurvivorHelp', { participant: participant.one, period, match: match.one })
           : gamePicks.mode === PickEmMode.CONFIDENCE
-          ? displayString('page.contests.pickEmConfidenceHelp', { instruction: pickInstruction, n: gamePicks.gameCount })
+          ? displayString('page.contests.pickEmConfidenceHelp', { instruction: pickInstruction, n: gamePicks.confidenceCount ?? gamePicks.gameCount })
           : displayString('page.contests.pickEmStraightHelp', { instruction: pickInstruction })) : undefined}
         helpLink={canChange ? { label: displayString('page.contests.entryHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment ?? null, contest.contestType) } : undefined}
         padded

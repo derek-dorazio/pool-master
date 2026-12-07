@@ -23997,7 +23997,11 @@ export type GamePicksResponse = {
     pickedCount: number;
     gameCount: number;
     /**
-     * The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.
+     * A confidence pool's values run 1 to this (#2674): the week's games and its covered games postponed or moved away, whose voided picks keep their values and score 0. Null outside a confidence pool.
+     */
+    confidenceCount: number | null;
+    /**
+     * The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once, without the values the entry's voided picks keep (#2674). Empty where picks carry none. A client offers these and holds no range of its own.
      */
     confidenceValues: Array<number>;
     /**
@@ -24475,7 +24479,11 @@ export type GamePickPreviewResponse = {
     pickedCount: number;
     gameCount: number;
     /**
-     * The confidence values a pick may carry, largest first (#2629): 1 to the game count in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.
+     * A confidence setup's values run 1 to this (#2674): the week's covered games, a postponed one included. Null outside a confidence pool.
+     */
+    confidenceCount: number | null;
+    /**
+     * The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.
      */
     confidenceValues: Array<number>;
     /**
