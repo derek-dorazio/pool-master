@@ -69,6 +69,10 @@ describe('Manage menu and breadcrumbs per sport', () => {
     expect(lit('/manage/nowhere')).toEqual([]);
   });
 
+  it('names the championship years page\'s trail Championship years', () => {
+    expect(getManageBreadcrumbLabel(['sports', 'championship-years'], 1)).toBe('Championship years');
+  });
+
   it('names the profiles page\'s trail Profiles', () => {
     expect(getManageBreadcrumbLabel(['sports', 'profiles'], 1)).toBe('Profiles');
   });

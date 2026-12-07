@@ -20,6 +20,12 @@ export const TABLE_SCAN_ALLOWANCES: readonly TableScanAllowance[] = [
       + 'that grows by one a year, so a whole read is the cheapest plan and an index on status would never be used.',
   },
   {
+    table: 'championship_years',
+    sqlIncludes: 'FROM "public"."championship_years" WHERE 1=1 ORDER BY "public"."championship_years"."id" DESC',
+    reason: "The root admin's Championship years page (#2666) lists every year, newest first. The table holds one row per calendar year a Season names, "
+      + 'a handful that grows by one a year, so the whole read is the plan any index would give.',
+  },
+  {
     table: 'sport_league_competition_play_in_links',
     sqlIncludes: 'WHERE ("public"."sport_league_competition_play_in_links"."slot_id" IN (',
     reason: "Copying a league's play-in links into a Season (#2369) reads the links from or into any of the slots being made. Adding a whole Season (#1995) names "
