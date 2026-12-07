@@ -46,10 +46,10 @@ describe('PrismaProviderSettingsRepository', () => {
     expect(after.typicalGameMinutes).toBe(league.typicalGameMinutes);
   });
 
-  it('seeds every league a five-day stat correction window, saves a new one, and refuses one outside 1 to 720 hours at the database', async () => {
+  it('seeds every league a 48-hour stat correction window (#2666), saves a new one, and refuses one outside 1 to 720 hours at the database', async () => {
     const provider = await seededProvider();
     const [league] = provider.leagues;
-    expect(provider.leagues.map((each) => each.statCorrectionHours)).toEqual(provider.leagues.map(() => 120));
+    expect(provider.leagues.map((each) => each.statCorrectionHours)).toEqual(provider.leagues.map(() => 48));
 
     await expect(repository().updateLeague(provider.id, league.id, { statCorrectionHours: 72 })).resolves.toMatchObject({ id: league.id, statCorrectionHours: 72 });
     await expect(repository().updateLeague(provider.id, league.id, { statCorrectionHours: 721 })).rejects.toThrow();

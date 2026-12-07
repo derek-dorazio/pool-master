@@ -34,6 +34,8 @@ export interface ContestEmailJobDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findBySportEvent'>;
   notices: Pick<ContestNotices, 'contestStarted' | 'contestSettled' | 'contestEventChanged' | 'contestReopened' | 'contestResultsCorrected'>;
   logger?: FastifyBaseLogger;
+  /** The clock a reopened contest's close is judged at (`contestClosesAt`); the real one by default. */
+  now?: () => Date;
 }
 
 /** A job that found nothing to send. */
@@ -119,7 +121,7 @@ export class ContestEmailJobs {
       return NOTHING_SENT;
     }
     const rules = contest.status === ContestStatus.OPEN ? (await this.deps.finalStandings.configurations.findByContest(contest.id))?.rules : undefined;
-    const closesAt = rules === undefined ? null : await contestClosesAt(this.deps, contest, rules, sportEvent);
+    const closesAt = rules === undefined ? null : await contestClosesAt(this.deps, contest, rules, sportEvent, this.deps.now?.() ?? new Date());
     if (closesAt?.getTime() !== new Date(payload.startsAt).getTime()) {
       this.skipped('email.contestReopened.skipped', payload.contestId, 'Skipped the picks are open again email because the contest is no longer open to that start');
       return NOTHING_SENT;

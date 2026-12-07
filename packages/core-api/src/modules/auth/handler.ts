@@ -5,9 +5,8 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { sendError } from '../../core/error-handler';
 import type { AuthService } from './auth-service';
-import { AuthError } from './auth-service';
-import { PasswordResetError, type PasswordResetService } from './password-reset-service';
-import { EmailChangeUndoError, type EmailChangeUndoService } from './email-change-undo-service';
+import { type PasswordResetService } from './password-reset-service';
+import { type EmailChangeUndoService } from './email-change-undo-service';
 import type { SignInRateLimit } from './sign-in-rate-limit';
 import { PASSWORD_RESET_LINK_MINUTES, type EmailChangeUndoRequest, type PasswordResetConfirmRequest, type PasswordResetRequest } from '@poolmaster/shared/dto';
 import {
@@ -50,51 +49,35 @@ export function createAuthHandlers(
   ): Promise<void> {
     const logger = request.contextLogger ?? request.log;
 
-    try {
-      signInRateLimit.assertSignUpAllowed(request.ip);
-      const { username, email, password, firstName, lastName, timezone, locale } = request.body;
-      logger.debug({
-        action: 'auth.register.request',
-        data: {
-          username,
-          emailDomain: extractEmailDomain(email),
-          hasPassword: password.length > 0,
-          hasFirstName: firstName.trim().length > 0,
-          hasLastName: lastName.trim().length > 0,
-        },
-      }, 'Handling auth registration request');
-      const result = await authService.register(username, email, password, firstName, lastName, { timezone, locale });
-      logger.info({
-        action: 'auth.register.succeeded',
-        data: {
-          userId: result.user.id,
-          username: result.user.username,
-        },
-      }, 'Registered user account');
-      logger.debug({
-        action: 'auth.register.response_ready',
-        data: {
-          userId: result.user.id,
-          statusCode: 201,
-        },
-      }, 'Auth registration response ready');
-      reply.header('Set-Cookie', createSessionCookieHeaders(result.tokens));
-      return reply.status(201).send(toAuthResponse(result.user, result.tokens));
-    } catch (err) {
-      if (err instanceof AuthError) {
-        logger.warn({
-          action: 'auth.register.rejected',
-          errorCode: err.code,
-          statusCode: err.statusCode,
-          data: {
-            username: request.body.username,
-            emailDomain: extractEmailDomain(request.body.email),
-          },
-        }, 'Auth registration rejected');
-        return sendError(reply, err.statusCode, err.code, err.message);
-      }
-      throw err;
-    }
+    signInRateLimit.assertSignUpAllowed(request.ip);
+    const { username, email, password, firstName, lastName, timezone, locale } = request.body;
+    logger.debug({
+      action: 'auth.register.request',
+      data: {
+        username,
+        emailDomain: extractEmailDomain(email),
+        hasPassword: password.length > 0,
+        hasFirstName: firstName.trim().length > 0,
+        hasLastName: lastName.trim().length > 0,
+      },
+    }, 'Handling auth registration request');
+    const result = await authService.register(username, email, password, firstName, lastName, { timezone, locale });
+    logger.info({
+      action: 'auth.register.succeeded',
+      data: {
+        userId: result.user.id,
+        username: result.user.username,
+      },
+    }, 'Registered user account');
+    logger.debug({
+      action: 'auth.register.response_ready',
+      data: {
+        userId: result.user.id,
+        statusCode: 201,
+      },
+    }, 'Auth registration response ready');
+    reply.header('Set-Cookie', createSessionCookieHeaders(result.tokens));
+    return reply.status(201).send(toAuthResponse(result.user, result.tokens));
   }
 
   async function handleLogin(
@@ -105,47 +88,32 @@ export function createAuthHandlers(
   ): Promise<void> {
     const logger = request.contextLogger ?? request.log;
 
-    try {
-      const { identifier, password } = request.body;
-      signInRateLimit.assertSignInAllowed(request.ip, identifier);
-      logger.debug({
-        action: 'auth.login.request',
-        data: {
-          identifierType: inferIdentifierType(identifier),
-          hasPassword: password.length > 0,
-        },
-      }, 'Handling auth login request');
-      const result = await authService.login(identifier, password);
-      logger.info({
-        action: 'auth.login.succeeded',
-        data: {
-          userId: result.user.id,
-          sessionEstablished: true,
-        },
-      }, 'Authenticated user');
-      logger.debug({
-        action: 'auth.login.response_ready',
-        data: {
-          userId: result.user.id,
-          statusCode: 200,
-        },
-      }, 'Auth login response ready');
-      reply.header('Set-Cookie', createSessionCookieHeaders(result.tokens));
-      return reply.send(toAuthResponse(result.user, result.tokens));
-    } catch (err) {
-      if (err instanceof AuthError) {
-        logger.warn({
-          action: 'auth.login.rejected',
-          errorCode: err.code,
-          statusCode: err.statusCode,
-          data: {
-            identifierType: inferIdentifierType(request.body.identifier),
-          },
-        }, 'Auth login rejected');
-        return sendError(reply, err.statusCode, err.code, err.message);
-      }
-      throw err;
-    }
+    const { identifier, password } = request.body;
+    signInRateLimit.assertSignInAllowed(request.ip, identifier);
+    logger.debug({
+      action: 'auth.login.request',
+      data: {
+        identifierType: inferIdentifierType(identifier),
+        hasPassword: password.length > 0,
+      },
+    }, 'Handling auth login request');
+    const result = await authService.login(identifier, password);
+    logger.info({
+      action: 'auth.login.succeeded',
+      data: {
+        userId: result.user.id,
+        sessionEstablished: true,
+      },
+    }, 'Authenticated user');
+    logger.debug({
+      action: 'auth.login.response_ready',
+      data: {
+        userId: result.user.id,
+        statusCode: 200,
+      },
+    }, 'Auth login response ready');
+    reply.header('Set-Cookie', createSessionCookieHeaders(result.tokens));
+    return reply.send(toAuthResponse(result.user, result.tokens));
   }
 
   async function handleRefresh(
@@ -156,54 +124,39 @@ export function createAuthHandlers(
   ): Promise<void> {
     const logger = request.contextLogger ?? request.log;
 
-    try {
-      logger.debug({
-        action: 'auth.refresh.request',
+    logger.debug({
+      action: 'auth.refresh.request',
+      data: {
+        tokenSource: resolveTokenSource(request.body?.refreshToken, request.headers.cookie),
+      },
+    }, 'Handling auth refresh request');
+    const refreshToken = request.body?.refreshToken ?? readRefreshCookie(request.headers.cookie);
+    if (!refreshToken) {
+      logger.warn({
+        action: 'auth.refresh.rejected',
+        errorCode: 'INVALID_REFRESH_TOKEN',
+        statusCode: 401,
         data: {
-          tokenSource: resolveTokenSource(request.body?.refreshToken, request.headers.cookie),
+          tokenSource: 'missing',
         },
-      }, 'Handling auth refresh request');
-      const refreshToken = request.body?.refreshToken ?? readRefreshCookie(request.headers.cookie);
-      if (!refreshToken) {
-        logger.warn({
-          action: 'auth.refresh.rejected',
-          errorCode: 'INVALID_REFRESH_TOKEN',
-          statusCode: 401,
-          data: {
-            tokenSource: 'missing',
-          },
-        }, 'Auth refresh rejected');
-        return sendError(reply, 401, 'INVALID_REFRESH_TOKEN', 'Missing refresh token');
-      }
-      const tokens = await authService.refresh(refreshToken);
-      logger.info({
-        action: 'auth.refresh.succeeded',
-        data: {
-          sessionRotated: true,
-        },
-      }, 'Rotated auth session');
-      logger.debug({
-        action: 'auth.refresh.response_ready',
-        data: {
-          statusCode: 200,
-        },
-      }, 'Auth refresh response ready');
-      reply.header('Set-Cookie', createSessionCookieHeaders(tokens));
-      return reply.send(toTokenRefreshResponse(tokens));
-    } catch (err) {
-      if (err instanceof AuthError) {
-        logger.warn({
-          action: 'auth.refresh.rejected',
-          errorCode: err.code,
-          statusCode: err.statusCode,
-          data: {
-            tokenSource: resolveTokenSource(request.body?.refreshToken, request.headers.cookie),
-          },
-        }, 'Auth refresh rejected');
-        return sendError(reply, err.statusCode, err.code, err.message);
-      }
-      throw err;
+      }, 'Auth refresh rejected');
+      return sendError(reply, 401, 'INVALID_REFRESH_TOKEN', 'Missing refresh token');
     }
+    const tokens = await authService.refresh(refreshToken);
+    logger.info({
+      action: 'auth.refresh.succeeded',
+      data: {
+        sessionRotated: true,
+      },
+    }, 'Rotated auth session');
+    logger.debug({
+      action: 'auth.refresh.response_ready',
+      data: {
+        statusCode: 200,
+      },
+    }, 'Auth refresh response ready');
+    reply.header('Set-Cookie', createSessionCookieHeaders(tokens));
+    return reply.send(toTokenRefreshResponse(tokens));
   }
 
   async function handleLogout(
@@ -256,14 +209,7 @@ export function createAuthHandlers(
     reply: FastifyReply,
   ): Promise<FastifyReply> {
     const logger = request.contextLogger ?? request.log;
-    try {
-      passwordResetService.assertRequestAllowed(request.ip);
-    } catch (err) {
-      if (err instanceof PasswordResetError) {
-        return sendError(reply, err.statusCode, err.code, err.message);
-      }
-      throw err;
-    }
+    passwordResetService.assertRequestAllowed(request.ip);
     logger.debug({
       action: 'auth.passwordReset.request',
       data: { identifierType: inferIdentifierType(request.body.identifier) },
@@ -277,45 +223,19 @@ export function createAuthHandlers(
     request: FastifyRequest<{ Body: PasswordResetConfirmRequest }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
-    try {
-      passwordResetService.assertConfirmAllowed(request.ip);
-      const { token, newPassword, confirmNewPassword } = request.body;
-      await passwordResetService.confirmReset(token, newPassword, confirmNewPassword);
-      return reply.send({ success: true });
-    } catch (err) {
-      if (err instanceof PasswordResetError) {
-        logger.warn({
-          action: 'auth.passwordReset.rejected',
-          errorCode: err.code,
-          statusCode: err.statusCode,
-        }, 'Password reset confirm rejected');
-        return sendError(reply, err.statusCode, err.code, err.message);
-      }
-      throw err;
-    }
+    passwordResetService.assertConfirmAllowed(request.ip);
+    const { token, newPassword, confirmNewPassword } = request.body;
+    await passwordResetService.confirmReset(token, newPassword, confirmNewPassword);
+    return reply.send({ success: true });
   }
 
   async function handleUndoEmailChange(
     request: FastifyRequest<{ Body: EmailChangeUndoRequest }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const logger = request.contextLogger ?? request.log;
-    try {
-      emailChangeUndoService.assertUndoAllowed(request.ip);
-      await emailChangeUndoService.undo(request.body.token);
-      return reply.send({ success: true });
-    } catch (err) {
-      if (err instanceof EmailChangeUndoError) {
-        logger.warn({
-          action: 'auth.emailChangeUndo.rejected',
-          errorCode: err.code,
-          statusCode: err.statusCode,
-        }, 'Email change undo rejected');
-        return sendError(reply, err.statusCode, err.code, err.message);
-      }
-      throw err;
-    }
+    emailChangeUndoService.assertUndoAllowed(request.ip);
+    await emailChangeUndoService.undo(request.body.token);
+    return reply.send({ success: true });
   }
 }
 

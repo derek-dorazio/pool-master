@@ -3,6 +3,7 @@ import {
   InvitationService,
   InvitationNotFoundError,
   InvitationInvalidError,
+  type InvitationServiceDeps,
 } from '../../../packages/core-api/src/modules/leagues/invitation-service';
 import type {
   LeagueInvitationRepository,
@@ -32,7 +33,6 @@ import {
 } from '../../support/repo-fakes';
 import { mockFn } from '../../support/mock-fn';
 import type { MailDeliveryProvider } from '../../../packages/core-api/src/modules/email/mail-delivery';
-import { asPrismaClient } from '../../support/prisma-double';
 import { fakeLogger } from '../../support/fake-logger';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { inMemoryEmailMessages } from '../../support/in-memory-email-messages';
@@ -41,6 +41,36 @@ import { inMemoryEmailMessages } from '../../support/in-memory-email-messages';
 function withEmail(mail: MailDeliveryProvider, invitations: Pick<LeagueInvitationRepository, 'createMany'>) {
   const outbox = inMemoryEmailMessages();
   return { email: emailServiceOver(mail, outbox), invitationEmails: passThroughInvitationEmails(invitations, outbox) };
+}
+
+/** A quiet mail delivery: every send succeeds, for a test about something other than its email. */
+const QUIET_MAIL: MailDeliveryProvider = { providerName: 'smtp', send: async () => ({ provider: 'smtp', messageId: 'quiet' }) };
+
+/** The joiner's team, as the welcome email names it. */
+const JOINERS_TEAM: Pick<SquadMembershipRepository, 'findByLeagueAndUserWithSquadName'> = {
+  findByLeagueAndUserWithSquadName: async (leagueId, userId) => ({
+    id: 'joiner-squad-membership', squadId: 'joiner-squad', leagueId, userId, status: SquadMembershipStatus.ACTIVE,
+    joinedAt: new Date(), createdAt: new Date(), updatedAt: new Date(), squadName: 'User One',
+  }),
+};
+
+/**
+ * The service's deps as the routes wire them: pass-through joins, the joiner's team, and an
+ * email service over a quiet outbox when the test names none (#2637: the service always has one).
+ */
+function invitationDeps(
+  deps: Omit<InvitationServiceDeps, 'joins' | 'email' | 'invitationEmails' | 'squadMemberships'>
+    & Partial<Pick<InvitationServiceDeps, 'email' | 'invitationEmails'>>
+    & { squads?: SquadRepository; squadMemberships?: SquadMembershipRepository },
+): InvitationServiceDeps {
+  const { squadMemberships, email, invitationEmails, ...rest } = deps;
+  const quiet = withEmail(QUIET_MAIL, deps.invitations);
+  return {
+    ...withPassThroughJoins({ ...rest, ...(squadMemberships === undefined ? {} : { squadMemberships }) }),
+    squadMemberships: squadMemberships ?? JOINERS_TEAM,
+    email: email ?? quiet.email,
+    invitationEmails: invitationEmails ?? quiet.invitationEmails,
+  };
 }
 
 /** A league with no open contests, for the welcome email's list. */
@@ -124,6 +154,7 @@ function createMockSquadMembershipRepo(
   overrides: Partial<SquadMembershipRepository> = {},
 ): SquadMembershipRepository {
   return fakeSquadMembershipRepo({
+    findByLeagueAndUserWithSquadName: JOINERS_TEAM.findByLeagueAndUserWithSquadName,
     create: mockFn<SquadMembershipRepository['create']>(async (input) => ({
       ...input,
       id: 'new-squad-membership-id',
@@ -156,21 +187,12 @@ function createProvisioningUsers() {
   });
 }
 
-function createMockProvisioningPrisma() {
-  return {
-    squadMembership: {
-      findFirst: jest.fn().mockResolvedValue({
-        squad: { name: "User One" },
-      }),
-    },
-  };
-}
 
 describe('InvitationService', () => {
   describe('sendEmailInvitations', () => {
     it('creates the invitations for every email in one write, after one read of the pending ones', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -198,7 +220,7 @@ describe('InvitationService', () => {
         send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail-1' })),
       };
       const outbox = inMemoryEmailMessages();
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo({
@@ -208,7 +230,6 @@ describe('InvitationService', () => {
             leagueCode: 'MATHWORKS',
           })),
         }),
-        prisma: asPrismaClient(createMockProvisioningPrisma()),
         email: emailServiceOver(mailDelivery, outbox),
         invitationEmails: passThroughInvitationEmails(invitationRepo, outbox),
         appBaseUrl: 'https://app.primetimecommissioner.com/',
@@ -252,11 +273,10 @@ describe('InvitationService', () => {
         send: jest.fn().mockRejectedValue(new Error('SES rejected request')),
       };
       const outbox = inMemoryEmailMessages();
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
-        prisma: asPrismaClient(createMockProvisioningPrisma()),
         email: emailServiceOver(mailDelivery, outbox),
         invitationEmails: passThroughInvitationEmails(invitationRepo, outbox),
         appBaseUrl: 'https://app.primetimecommissioner.com',
@@ -288,11 +308,10 @@ describe('InvitationService', () => {
       const transactionOutbox = inMemoryEmailMessages();
       const transaction = passThroughInvitationEmails(invitationRepo, transactionOutbox);
       const run = jest.spyOn(transaction, 'run');
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: createMockInvitationRepo(),
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
-        prisma: asPrismaClient(createMockProvisioningPrisma()),
         email: emailServiceOver({ providerName: 'smtp', send: jest.fn() }, ownOutbox),
         invitationEmails: transaction,
         users: createProvisioningUsers(),
@@ -316,7 +335,7 @@ describe('InvitationService', () => {
 
     it('refuses to invite into a league that does not exist, creating nothing, since its name and code are the email\'s sender', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo({ findById: jest.fn().mockResolvedValue(null) }),
@@ -338,7 +357,7 @@ describe('InvitationService', () => {
         findPendingByEmails: jest.fn().mockImplementation(async (_leagueId: string, emails: readonly string[]) =>
           emails.filter((email) => email === 'existing@example.com').map((email) => buildInvitation({ email }))),
       });
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -357,7 +376,7 @@ describe('InvitationService', () => {
 
     it('normalises email addresses to lowercase', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -377,7 +396,7 @@ describe('InvitationService', () => {
   describe('generateInviteLink', () => {
     it('creates a LINK-type invitation', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -396,7 +415,7 @@ describe('InvitationService', () => {
 
     it('sets unlimited uses when maxUses is not provided', async () => {
       const invitationRepo = createMockInvitationRepo();
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -414,7 +433,7 @@ describe('InvitationService', () => {
     it('makes a link that expires the given number of days ahead, logging its days and uses', async () => {
       const invitationRepo = createMockInvitationRepo();
       const logger = fakeLogger();
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -438,7 +457,7 @@ describe('InvitationService', () => {
     it('logs a link with no expiry or use limit as null days and unlimited uses, and makes it even when the league is not found', async () => {
       const invitationRepo = createMockInvitationRepo();
       const logger = fakeLogger();
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo({ findById: jest.fn().mockResolvedValue(null) }),
@@ -463,7 +482,7 @@ describe('InvitationService', () => {
       const pendingEmail = buildInvitation({ status: InvitationStatus.PENDING });
       const pendingLink = buildInvitation({ inviteType: InviteType.LINK, email: undefined, maxUses: 0 });
       const expiredEmail = buildInvitation({ expiresAt: new Date('2020-01-01T00:00:00Z') });
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: createMockInvitationRepo({
           findOutstandingByLeague: jest.fn().mockResolvedValue([pendingEmail, pendingLink, expiredEmail]),
         }),
@@ -493,7 +512,7 @@ describe('InvitationService', () => {
         findById: jest.fn().mockResolvedValue(invitation),
       });
       const service = new InvitationService({
-        ...withPassThroughJoins({
+        ...invitationDeps({
           invitations: invitationRepo,
           memberships: createMockMembershipRepo(),
           leagues: createMockLeagueRepo({
@@ -508,7 +527,7 @@ describe('InvitationService', () => {
           memberJoined: NOBODY_TOLD,
           appBaseUrl: 'https://app.example.com',
         }),
-        ...(mailDelivery ? withEmail(mailDelivery, invitationRepo) : { email: undefined }),
+        ...(mailDelivery ? withEmail(mailDelivery, invitationRepo) : {}),
       });
       return { invitationRepo, service };
     }
@@ -604,7 +623,7 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -625,7 +644,7 @@ describe('InvitationService', () => {
         const invitationRepo = createMockInvitationRepo({
           findByCode: jest.fn().mockResolvedValue(invitation),
         });
-        const service = new InvitationService(withPassThroughJoins({
+        const service = new InvitationService(invitationDeps({
           invitations: invitationRepo,
           memberships: createMockMembershipRepo(),
           leagues: createMockLeagueRepo(),
@@ -641,7 +660,7 @@ describe('InvitationService', () => {
     );
 
     it('throws InvitationNotFoundError for unknown code', async () => {
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: createMockInvitationRepo(),
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -659,7 +678,7 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -687,13 +706,12 @@ describe('InvitationService', () => {
       const membershipRepo = createMockMembershipRepo();
       const squadRepo = createMockSquadRepo();
       const squadMembershipRepo = createMockSquadMembershipRepo();
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
-        prisma: asPrismaClient(createMockProvisioningPrisma()),
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
@@ -722,7 +740,7 @@ describe('InvitationService', () => {
         providerName: 'smtp' as const,
         send: mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail-1' })),
       };
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo({
@@ -734,7 +752,6 @@ describe('InvitationService', () => {
         }),
         squads: createMockSquadRepo(),
         squadMemberships: createMockSquadMembershipRepo(),
-        prisma: asPrismaClient(createMockProvisioningPrisma()),
         ...withEmail(mailDelivery, invitationRepo),
         appBaseUrl: 'https://app.primetimecommissioner.com',
         users: createProvisioningUsers(),
@@ -780,11 +797,10 @@ describe('InvitationService', () => {
         providerName: 'smtp' as const,
         send: jest.fn(),
       };
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: createMockInvitationRepo({ findByCode: jest.fn().mockResolvedValue(invitation) }),
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
-        prisma: asPrismaClient(createMockProvisioningPrisma()),
         ...withEmail(mailDelivery, createMockInvitationRepo()),
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
@@ -811,13 +827,12 @@ describe('InvitationService', () => {
         providerName: 'smtp' as const,
         send: jest.fn().mockRejectedValue(new Error('SES rejected request')),
       };
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: createMockInvitationRepo({ findByCode: jest.fn().mockResolvedValue(invitation) }),
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
         squads: createMockSquadRepo(),
         squadMemberships: createMockSquadMembershipRepo(),
-        prisma: asPrismaClient(createMockProvisioningPrisma()),
         ...withEmail(mailDelivery, createMockInvitationRepo()),
         appBaseUrl: 'https://app.primetimecommissioner.com',
         users: createProvisioningUsers(),
@@ -877,13 +892,12 @@ describe('InvitationService', () => {
           updatedAt: new Date('2026-01-01'),
         }),
       });
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
         squads: squadRepo,
         squadMemberships: squadMembershipRepo,
-        prisma: asPrismaClient(createMockProvisioningPrisma()),
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
@@ -908,7 +922,7 @@ describe('InvitationService', () => {
     });
 
     it('throws InvitationNotFoundError for unknown code', async () => {
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: createMockInvitationRepo(),
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -926,7 +940,7 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -947,7 +961,7 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -971,13 +985,12 @@ describe('InvitationService', () => {
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership()),
       });
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
         squads: createMockSquadRepo(),
         squadMemberships: createMockSquadMembershipRepo(),
-        prisma: asPrismaClient(createMockProvisioningPrisma()),
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,
@@ -997,7 +1010,7 @@ describe('InvitationService', () => {
       const invitationRepo = createMockInvitationRepo({
         findByCode: jest.fn().mockResolvedValue(invitation),
       });
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: createMockMembershipRepo(),
         leagues: createMockLeagueRepo(),
@@ -1025,13 +1038,12 @@ describe('InvitationService', () => {
         findByLeagueAndUser: jest.fn().mockResolvedValue(null),
         findByLeague: jest.fn().mockResolvedValue([]),
       });
-      const service = new InvitationService(withPassThroughJoins({
+      const service = new InvitationService(invitationDeps({
         invitations: invitationRepo,
         memberships: membershipRepo,
         leagues: createMockLeagueRepo(),
         squads: createMockSquadRepo(),
         squadMemberships: createMockSquadMembershipRepo(),
-        prisma: asPrismaClient(createMockProvisioningPrisma()),
         users: createProvisioningUsers(),
         contests: NO_CONTESTS,
         memberJoined: NOBODY_TOLD,

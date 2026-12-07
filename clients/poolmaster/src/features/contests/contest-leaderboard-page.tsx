@@ -29,7 +29,7 @@ import {
   type LeaderboardPickRow,
   type LeaderboardView,
 } from './contest-leaderboard';
-import { ContestStatus, BoardLayout, ContestType, SportEventStatus, sportVocabulary } from '@poolmaster/shared/domain';
+import { BoardLayout, ContestType, SportEventStatus, sportVocabulary } from '@poolmaster/shared/domain';
 import { BracketLeaderboard } from './bracket-leaderboard';
 import { PickEmLeaderboard } from './pick-em-leaderboard';
 import { SquaresLeaderboard } from './squares-pages';
@@ -417,7 +417,7 @@ export function ContestLeaderboardPage() {
     games: gamesQuery.data,
     roundName,
     formatStart: (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences),
-  } : undefined, { isLive: contestQuery.data.status === ContestStatus.ACTIVE, roundName });
+  } : undefined, { roundName });
   const participantNoun = sportVocabulary(leaderboardQuery.data).participant;
   const gridTemplateColumns = leaderboardGridColumns(view);
   const hasStatLines = view.entries.some((entry) => entry.picks.some((pick) => pick.statLine));

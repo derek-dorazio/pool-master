@@ -187,7 +187,7 @@ export interface ContestCreateSportEventReader {
   /** The Games a squares contest can be played on at `now` (`squaresGameChoices`, #2050), default first. */
   findSquaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
   /** When a contest with this cutoff closes on the event (#721): at its start, or at its squares game's kickoff. */
-  findCutoffTiming(sportEvent: ContestCreateSportEventState, cutoff: ContestCutoff): Promise<EventTiming>;
+  findCutoffTiming(sportEvent: ContestCreateSportEventState, cutoff: ContestCutoff, now: Date): Promise<EventTiming>;
 }
 
 function createNoopLogger(): LifecycleLogger {
@@ -437,8 +437,13 @@ export class ContestManagementService {
         CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH,
       );
     }
-    // A contest picking players needs a league that can score and tier them (#2030).
-    if (PLAYER_PICK_CONTEST_TYPES.includes(input.contestType) && !(await this.clutchCardOffering.findOfferingLeagueIds([sportEvent.sportLeagueId])).has(sportEvent.sportLeagueId)) {
+    // A contest picking players needs a league that can score and tier them (#2030), and is
+    // scored by that league's scoring profile, copied onto it (#2027).
+    const picksPlayers = PLAYER_PICK_CONTEST_TYPES.includes(input.contestType);
+    const platformScoringProfileId = picksPlayers
+      ? (await this.clutchCardOffering.findOfferedScoringProfileIds([sportEvent.sportLeagueId])).get(sportEvent.sportLeagueId) ?? null
+      : null;
+    if (picksPlayers && platformScoringProfileId === null) {
       this.logger.warn({ sportLeagueId: sportEvent.sportLeagueId, contestType: input.contestType }, 'contest management create contest refused on a league that does not offer player picks');
       throw new ContestManagementError('This sport league does not offer the Clutch Card: its provider sends no player stats, or it names no scoring or player tier profile.', CONTEST_CLUTCH_CARD_NOT_OFFERED);
     }
@@ -509,6 +514,7 @@ export class ContestManagementService {
       status: ContestStatus.DRAFT,
       contestType,
       squaresGameId: input.sportEventRoundMatchGameId,
+      platformScoringProfileId,
       // The contest gets its own scoring configuration, a copy of its template's, made with it
       // and never shared (#2018).
       configuration: {
@@ -906,8 +912,9 @@ export class ContestManagementService {
     sportEvents: readonly ContestCreateSportEventState[],
     cutoff: ContestCutoff,
   ): Promise<ContestOpenRefusal | null> {
-    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff)));
-    if (timings.some((timing) => hasSportEventStarted(timing, this.now()))) return ContestOpeningReason.EVENT_STARTED;
+    const now = this.now();
+    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff, now)));
+    if (timings.some((timing) => hasSportEventStarted(timing, now))) return ContestOpeningReason.EVENT_STARTED;
     // Covered slots are in play order (#2287): the first is where the contest starts, on its first event.
     const firstSlot = contest.coveredSlots.at(0);
     const sportEvent = sportEvents.find((each) => each.id === firstSlot?.sportEventId);
@@ -1111,11 +1118,12 @@ export class ContestManagementService {
     contestType: ContestType,
     cutoff: ContestCutoff,
   ): Promise<void> {
-    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff)));
+    const now = this.now();
+    const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff, now)));
     sportEvents.forEach((sportEvent, index) => {
       const timing = timings[index];
-      const { reason } = eventOpening(sportEvent, contestType, this.now(), timing);
-      if (reason === null && !hasSportEventStarted(timing, this.now())) return;
+      const { reason } = eventOpening(sportEvent, contestType, now, timing);
+      if (reason === null && !hasSportEventStarted(timing, now)) return;
       this.logger.warn({
         sportEventId: sportEvent.id,
         status: sportEvent.status,
@@ -1524,7 +1532,7 @@ function contestNotDraftError(): ContestManagementError {
   );
 }
 
-export class ContestManagementError extends Error {
+class ContestManagementError extends Error {
   constructor(
     message: string,
     readonly code: ApiErrorCode = 'CONTEST_CONFIGURATION_INVALID',

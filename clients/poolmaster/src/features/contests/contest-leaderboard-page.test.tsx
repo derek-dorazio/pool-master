@@ -92,6 +92,7 @@ function withScoreTexts(read: unknown): unknown {
     data: {
       ...data,
       levelScoreText: data.levelScoreText ?? format(0),
+      standsLevel: false,
       unplayedRoundToParText: data.unplayedRoundToParText === undefined ? toPar(data.unplayedRoundToPar) : data.unplayedRoundToParText,
       participants: (data.participants ?? []).map((participant) => ({
         ...participant,
@@ -1011,11 +1012,11 @@ describe('ContestLeaderboardPage', () => {
     renderLeaderboard();
 
     await screen.findByTestId('contest-leaderboard-position-entry-1');
-    // A golf board reads no games, so it passes no games context; the contest's status says whether it is live.
+    // A golf board reads no games, so it passes no games context; the API says whether it stands level.
     expect(buildLeaderboardView).toHaveBeenCalledWith(
       expect.objectContaining({ contestId: 'contest-1', scoringDefinitionId: 'STROKES_TO_PAR_TOTAL' }),
       undefined,
-      expect.objectContaining({ isLive: true }),
+      expect.objectContaining({ roundName: expect.any(Function) as unknown }),
     );
     buildLeaderboardView.mockRestore();
   });

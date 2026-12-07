@@ -87,10 +87,10 @@ describe('GET /api/v1/customers/leagues', () => {
       ],
       memberCount: 3,
       activeContestCount: 2,
-      previewEndsAt: running.league.planRenewsAt.toISOString(),
+      giftEndsAt: running.league.planRenewsAt.toISOString(),
     });
-    expect(leagues.find((row) => row.id === ended.league.id)?.previewEndsAt).toBeNull();
-    expect(leagues.find((row) => row.id === movedToFree.league.id)?.previewEndsAt).toBeNull();
+    expect(leagues.find((row) => row.id === ended.league.id)?.giftEndsAt).toBeNull();
+    expect(leagues.find((row) => row.id === movedToFree.league.id)?.giftEndsAt).toBeNull();
   });
 
   it('lists no commissioners for a league with no active commissioner', async () => {
