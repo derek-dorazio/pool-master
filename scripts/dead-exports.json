@@ -170,7 +170,7 @@
   "own:packages/shared/dto/golf-scores.dto.ts": 8,
   "own:packages/shared/dto/history.dto.ts": 28,
   "own:packages/shared/dto/ingestion.dto.ts": 29,
-  "own:packages/shared/dto/leagues.dto.ts": 28,
+  "own:packages/shared/dto/leagues.dto.ts": 29,
   "own:packages/shared/dto/live-score.dto.ts": 1,
   "own:packages/shared/dto/participants.dto.ts": 10,
   "own:packages/shared/dto/pick-preview.dto.ts": 7,

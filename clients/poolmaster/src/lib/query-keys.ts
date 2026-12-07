@@ -158,6 +158,10 @@ export const QueryKeys = {
     contextById: (leagueId: QueryKeyId) => ['poolmaster', 'league-by-id', leagueId] as const,
     members: (leagueId: QueryKeyId) => ['poolmaster', 'league-members', leagueId] as const,
   },
+  /** A league's setup guide for its commissioners (#2705): League Home's card and League settings' step. */
+  leagueSetupGuide: {
+    byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-setup-guide', leagueId] as const,
+  },
   leagueTeams: {
     all: ['poolmaster', 'league-teams'] as const,
     byLeague: (leagueId: QueryKeyId) => ['poolmaster', 'league-teams', leagueId] as const,

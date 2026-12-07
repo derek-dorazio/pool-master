@@ -61,7 +61,7 @@ function contestStep(facts: LeagueSetupFacts): LeagueSetupGuideStep {
 }
 
 /** The guide from the league's facts: its steps in the order it lists them, and whether it shows. */
-export function workOutSetupGuide(facts: LeagueSetupFacts): LeagueSetupGuide {
+function workOutSetupGuide(facts: LeagueSetupFacts): LeagueSetupGuide {
   const steps = [inviteStep(facts), settingsStep(facts), contestStep(facts)];
   const isShown = facts.isActive && facts.dismissedAt === null && steps.some((step) => !step.isDone);
   return { isShown, steps };

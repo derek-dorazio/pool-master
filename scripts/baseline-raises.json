@@ -2819,6 +2819,12 @@
       "key": "repositories:packages/core-api/src/adapters/prisma-sport-league-overview-reader.ts:branches",
       "now": 23,
       "reason": "#2095 dropped the run summary's empty-string branch, which held this file at the floor; the branches left uncovered guard rows the database's check constraints forbid, which the unit tests cover (merged floor met)."
+    },
+    {
+      "file": "scripts/dead-exports.json",
+      "key": "own:packages/shared/dto/leagues.dto.ts",
+      "now": 29,
+      "reason": "#2705: LeagueSetupGuideResponseSchema is exported for the setup guide's contract, functional and query-scaling tests, as the file's other response schemas are"
     }
   ]
 }

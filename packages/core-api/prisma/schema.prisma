@@ -1051,11 +1051,12 @@ model League {
   /// Source: MEMBER (commissioner, event email settings). Write: UPDATED.
   eventEmailDelivery            PrismaEventEmailDelivery @default(PER_EVENT) @map("event_email_delivery")
   /// When a commissioner confirmed the league's settings in the setup guide (#2705); null until then.
-  /// Source: MEMBER (commissioner, setup guide). Write: ONCE (nothing reopens the guide).
+  /// Nothing reopens the guide, so nothing clears it.
+  /// Source: MEMBER (commissioner, setup guide). Write: ONCE.
   setupGuideReviewedAt          DateTime?                @map("setup_guide_reviewed_at") @db.Timestamptz
   /// When a commissioner dismissed the setup guide (#2705); null while it shows. League-wide: one
-  /// commissioner dismissing hides it for every commissioner.
-  /// Source: MEMBER (commissioner, setup guide). Write: ONCE (nothing reopens the guide).
+  /// commissioner dismissing hides it for every commissioner. Nothing reopens the guide.
+  /// Source: MEMBER (commissioner, setup guide). Write: ONCE.
   setupGuideDismissedAt         DateTime?                @map("setup_guide_dismissed_at") @db.Timestamptz
   createdAt                     DateTime                 @default(now()) @map("created_at") @db.Timestamptz
   updatedAt                     DateTime                 @updatedAt @map("updated_at") @db.Timestamptz
