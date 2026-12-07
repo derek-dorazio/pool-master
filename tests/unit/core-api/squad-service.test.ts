@@ -173,6 +173,54 @@ describe('SquadService', () => {
     expect(result.memberCount).toBe(1);
   });
 
+  it('leaves no team behind when its owner write fails, because the team and its owner are written in one transaction', async () => {
+    // The service's own repositories refuse writes: a write outside the transaction would land.
+    const outsideTransaction = jest.fn().mockRejectedValue(new Error('written outside the transaction'));
+    const committedSquads: string[] = [];
+    const staged: string[] = [];
+    const txSquads = createSquadRepo({
+      create: jest.fn().mockImplementation(async (squad: { name: string }) => {
+        staged.push(squad.name);
+        return { id: 'squad-1', ...squad, createdAt: new Date(), updatedAt: new Date() };
+      }),
+    });
+    const txMemberships = createSquadMembershipRepo({
+      create: jest.fn().mockRejectedValue(new Error('owner insert hit the one-team-per-member key')),
+    });
+    const service = new SquadService({
+      squads: createSquadRepo({ create: outsideTransaction, findByLeagueAndName: jest.fn().mockResolvedValue(null) }),
+      squadMemberships: createSquadMembershipRepo({
+        findByLeagueAndUser: jest.fn().mockResolvedValue(null),
+        create: outsideTransaction,
+      }),
+      leagueMemberships: createLeagueMembershipRepo({
+        findByLeagueAndUser: jest.fn().mockResolvedValue(baseMembership),
+      }),
+      users: userRepo,
+      prisma,
+      membershipTransaction: {
+        run: async (work) => {
+          staged.length = 0;
+          const result = await work({
+            leagueMemberships: createLeagueMembershipRepo(),
+            squads: txSquads,
+            squadMemberships: txMemberships,
+            squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
+          });
+          committedSquads.push(...staged);
+          return result;
+        },
+      },
+    });
+    userFindById.mockResolvedValue(buildUser({ id: 'user-1', firstName: 'Derek', lastName: 'Dorazio' }));
+
+    await expect(service.createSquad('league-1', 'user-1', { name: 'Second Tab Team' }))
+      .rejects.toThrow('owner insert hit the one-team-per-member key');
+
+    expect(outsideTransaction).not.toHaveBeenCalled();
+    expect(committedSquads).toEqual([]);
+  });
+
   it('rejects creating a second active squad in the same league', async () => {
     const service = new SquadService(passThroughMembershipTransaction({
       squads: createSquadRepo(),

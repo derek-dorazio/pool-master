@@ -1,6 +1,9 @@
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ContestCreate, ContestRepository } from '@poolmaster/shared/db';
-import { entrySlotIdsOf, entrySlotOfCoveredSlot, firstCoveredSlotOfEvent, type Contest, type ContestEntryStatus, type ContestType } from '@poolmaster/shared/domain';
+import { entrySlotIdsOf, entrySlotOfCoveredSlot, firstCoveredSlotOfEvent, type Contest, type ContestConfiguration, type ContestConfigurationWrite, type ContestEntryStatus, type ContestTiebreaker, type ContestType } from '@poolmaster/shared/domain';
+import { PrismaContestConfigurationRepository } from '../../packages/core-api/src/adapters/prisma-contest-management-repositories';
+import { rulesConfigurationCreate } from '../../packages/core-api/src/adapters/contest-rules-rows';
+import { scoringConfigurationCreate } from '../../packages/core-api/src/adapters/contest-scoring-rows';
 import { COVERED_SLOT_ORDER, COVERED_SLOT_PLAY_ORDER_SELECT, inPlayOrder, PrismaContestRepository } from '../../packages/core-api/src/adapters/prisma-contest-repository';
 import { fixtureSeasonId, fixtureTourId, putEventInSlot } from './event-edition';
 import { seasonCompetitionFor } from './competitions';
@@ -57,18 +60,27 @@ export async function contestOnEvents(prisma: Db, sportEventIds: readonly string
 }
 
 /** A fixture contest as tests describe it: on its events, its Season and covered slots worked out. */
-export type ContestOnEvents = Omit<ContestCreate, 'sportLeagueSeasonId' | 'seasonSlotIds' | 'championshipYear'> & { sportEventIds: readonly string[] };
+export type ContestOnEvents = Omit<ContestCreate, 'sportLeagueSeasonId' | 'seasonSlotIds' | 'championshipYear' | 'configuration'> & { sportEventIds: readonly string[] };
 
 /**
- * A contest written with no plan limit on its season's sports leagues (#947), for fixtures whose
- * subject is not the plan, covering its events whole.
+ * A fixture contest row covering its events whole, written straight to the database with no plan
+ * limit (#947) and no configuration: a fixture whose subject needs one writes its own. Production
+ * writes a contest only with its configuration (`ContestRepository.create`). Read back through
+ * the repository, as the services read it.
  */
-export async function createContestRow(prisma: Db, contests: Pick<ContestRepository, 'create'>, contest: ContestOnEvents): Promise<Contest> {
-  const { sportEventIds, ...rest } = contest;
-  const coverage = await coverageOfEvents(prisma, sportEventIds);
-  const result = await contests.create({ ...rest, ...coverage }, { sportLeaguesPerYear: null });
-  if (result.status !== 'created') throw new Error(`seed: contest refused (${result.status})`);
-  return result.contest;
+export async function createContestRow(prisma: Db, contests: Pick<ContestRepository, 'findById'>, contest: ContestOnEvents): Promise<Contest> {
+  const { sportEventIds, squaresGameId, ...rest } = contest;
+  const row = await prisma.contest.create({
+    data: {
+      ...rest,
+      ...(await contestOnEvents(prisma, sportEventIds)),
+      ...(squaresGameId !== undefined && { squaresGame: { create: { sportEventRoundMatchGameId: squaresGameId } } }),
+    },
+    select: { id: true },
+  });
+  const created = await contests.findById(row.id);
+  if (created === null) throw new Error(`seed: contest ${row.id} not read back`);
+  return created;
 }
 
 /**
@@ -241,4 +253,31 @@ export async function placeEventForTemplate(prisma: PrismaClient, sportEventId: 
     where: { id: held.id },
     data: { sportLeagueCompetitionSlotId: first.id, sportLeagueSeasonCompetitionId: seasonCompetitionId, label: taken === 0 ? label : `${label} (event ${sportEventId})`, isTestData: true },
   });
+}
+
+/**
+ * A fixture contest's configuration, written onto a contest row made with none
+ * (`createContestRow`), through the same row builders the contest's create writes it with
+ * (`PrismaContestRepository.create`), and read back as the services read it.
+ */
+export async function writeFixtureConfiguration(
+  prisma: PrismaClient,
+  configuration: ContestConfigurationWrite,
+  tiebreaker: ContestTiebreaker | null = null,
+): Promise<ContestConfiguration> {
+  await prisma.contestConfiguration.create({
+    data: {
+      contest: { connect: { id: configuration.contestId } },
+      template: { connect: { id: configuration.templateId } },
+      rulesConfiguration: { create: rulesConfigurationCreate(configuration.rules) },
+      minimumEntries: configuration.minimumEntries,
+      maxEntriesPerSquad: configuration.maxEntriesPerSquad,
+      totalPrizePoolAmount: configuration.totalPrizePoolAmount,
+      scoringConfiguration: { create: scoringConfigurationCreate(configuration.scoring, tiebreaker) },
+    },
+    select: { id: true },
+  });
+  const written = await new PrismaContestConfigurationRepository(prisma).findByContest(configuration.contestId);
+  if (written === null) throw new Error(`seed: configuration of contest ${configuration.contestId} not read back`);
+  return written;
 }

@@ -17,6 +17,7 @@ import {
   ContestEntryPickService,
 } from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { expectDefined } from '../../support/expect-defined';
+import { PrismaContestEntryPickRepository } from '../../../packages/core-api/src/adapters/prisma-contest-entry-pick-repository';
 import { freshEventEdition } from '../../support/event-edition';
 import { holdEntryLock, waitUntilBlockedBy } from '../contest-lock';
 import { participantLeagueId } from '../../support/participant-league';
@@ -169,7 +170,7 @@ describe('ContestEntryPick rows a pick change adds', () => {
 });
 
 describe('ContestEntryPickService.changeEntryPick', () => {
-  it('numbers an added pick after every pick the whole contest holds, not just the entry\'s', async () => {
+  it('leaves a member\'s added picks unnumbered, since only a draw\'s deal has an order to keep, whichever entries pick at once (#2630)', async () => {
     const prisma = getPrisma();
     const service = new ContestEntryPickService(getAppPrisma());
     const fixture = await seedFixture();
@@ -181,8 +182,11 @@ describe('ContestEntryPickService.changeEntryPick', () => {
 
     await service.changeEntryPick({ entryId: fixture.entryId, sportEventId: fixture.sportEventId, contestSeasonSlotId: fixture.contestSeasonSlotId, ...unsettled, decide: () => add(fixture.fieldIds[1]) });
 
-    const row = await prisma.contestEntryPick.findFirstOrThrow({ where: { entryId: fixture.entryId } });
-    expect(row.pickSequence).toBe(2);
+    const rows = await prisma.contestEntryPick.findMany({ where: { entry: { contestId: fixture.contestId } } });
+    expect(rows.map((row) => row.pickSequence)).toEqual([null, null]);
+    // Listed in the order they were made.
+    const listed = await new PrismaContestEntryPickRepository(getAppPrisma()).findByEntriesAndEvents([rival.id, fixture.entryId], [fixture.sportEventId]);
+    expect(listed.map((pick) => pick.entryId)).toEqual([rival.id, fixture.entryId]);
   });
 
   it('hands decide the entry\'s picks in the event, and swaps one out for another in one change', async () => {

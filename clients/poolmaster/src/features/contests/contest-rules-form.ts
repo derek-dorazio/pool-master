@@ -79,12 +79,12 @@ type RulesResult =
   | { configuration: ContestConfigurationRequest; error: null }
   | { configuration: null; error: string };
 
-/** Entries per member, the part of the rules every format shares. */
+/** Entries per member, the part of the rules every format shares: null sends unlimited (#2626). */
 function withEntryLimit<T extends object>(values: ContestRulesValues, rules: T):
-  | { configuration: T & { maxEntriesPerSquad?: number }; error: null }
+  | { configuration: T & { maxEntriesPerSquad: number | null }; error: null }
   | { configuration: null; error: string } {
   if (values.unlimitedEntries) {
-    return { configuration: rules, error: null };
+    return { configuration: { ...rules, maxEntriesPerSquad: null }, error: null };
   }
   const maxEntriesPerSquad = parseWholeNumber(values.maxEntriesPerTeam);
   if (maxEntriesPerSquad === null) {
