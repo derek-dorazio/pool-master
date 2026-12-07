@@ -52,6 +52,7 @@ export * from './cup-points';
 export * from './cup-counting';
 export * from './championship';
 export * from './championship-calendar';
+export * from './championship-year-settle';
 export * from './league-plans';
 export * from './event-pages';
 export * from './url-segment';

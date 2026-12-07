@@ -455,7 +455,16 @@
     "injuryStatus": "#2121: retired; injuries, if ever wanted, are a fed roster-row status (#1934)",
     "InjuryStatus": "#2121: retired; injuries, if ever wanted, are a fed roster-row status (#1934)",
     "InjuryStatusCode": "#2121: retired; injuries, if ever wanted, are a fed roster-row status (#1934)",
-    "injury_status": "#2121: retired; injuries, if ever wanted, are a fed roster-row status (#1934)"
+    "injury_status": "#2121: retired; injuries, if ever wanted, are a fed roster-row status (#1934)",
+    "CLOSE_SEASON_CHAMPIONSHIP_YEARS": "#2666: the hourly championship year check queues CLOSE_LEAGUE_CHAMPIONSHIP_YEAR after the settle date",
+    "closeSeasonYears": "#2666: no event closes a championship year",
+    "closeContestYear": "#2666: no event closes a championship year",
+    "findLeagueYearsOfSeason": "#2666: the year check reads leagues by year (findLeaguesToClose)",
+    "unfinishedSeasonPhaseCount": "#2666: the settle date replaces the phase count",
+    "SEASON_PHASE_STATUS_CHANGED": "#2666: nothing followed a phase move once the year close left it",
+    "closeCrownedCupYearHandler": "#2666: no event closes a championship year",
+    "closeSeasonChampionshipYearsHandler": "#2666: no event closes a championship year",
+    "closeLeagueChampionshipYearHandler": "#2666: no event closes a championship year"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -911,5 +920,14 @@
   "injuryStatus": 0,
   "InjuryStatus": 0,
   "InjuryStatusCode": 0,
-  "injury_status": 0
+  "injury_status": 0,
+  "CLOSE_SEASON_CHAMPIONSHIP_YEARS": 0,
+  "closeSeasonYears": 0,
+  "closeContestYear": 0,
+  "findLeagueYearsOfSeason": 0,
+  "unfinishedSeasonPhaseCount": 0,
+  "SEASON_PHASE_STATUS_CHANGED": 0,
+  "closeCrownedCupYearHandler": 0,
+  "closeSeasonChampionshipYearsHandler": 0,
+  "closeLeagueChampionshipYearHandler": 0
 }

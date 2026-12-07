@@ -1,0 +1,38 @@
+/**
+ * When a championship year settles (#2666): the latest end of its real Season slots, each plus
+ * its provider league's stat correction window, so no result or stat can still change after it.
+ * Nothing stores the date; the hourly year check and the root admin screens both read it from here.
+ */
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/** One Season of the year: its real (non-test) slots, as one grouped read gives them. */
+export interface ChampionshipYearSeasonSlots {
+  /** Its real slots. */
+  slotCount: number;
+  /** Its real slots with an end date. */
+  datedSlotCount: number;
+  /** The latest end among them; null when none has one. */
+  latestEndsAt: Date | null;
+  /**
+   * Its sport league's provider league's `statCorrectionHours`: how long after a game its stats
+   * may still be corrected. 0 for a sport league no provider syncs.
+   */
+  statCorrectionHours: number;
+}
+
+/**
+ * The year's settle date: the latest (slot end + its provider league's stat correction hours)
+ * over every Season of the year. Null while the year cannot have one yet: a real slot with no end
+ * date (a round not yet scheduled) keeps the year open, and so does a year with no real slot.
+ */
+export function championshipYearSettlesAt(seasons: readonly ChampionshipYearSeasonSlots[]): Date | null {
+  let settlesAt: number | null = null;
+  for (const season of seasons) {
+    if (season.slotCount === 0) continue;
+    if (season.datedSlotCount < season.slotCount || season.latestEndsAt === null) return null;
+    const end = season.latestEndsAt.getTime() + season.statCorrectionHours * HOUR_MS;
+    if (settlesAt === null || end > settlesAt) settlesAt = end;
+  }
+  return settlesAt === null ? null : new Date(settlesAt);
+}

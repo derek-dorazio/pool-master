@@ -91,7 +91,7 @@ function build(squads: Squad[] = [EAGLES, BIRDIES, BOGEYS]) {
     const cup = cups.cups.find((row) => row.id === cupId);
     const crowning = cup && await service.crowningOf(cup);
     if (!crowning) throw new Error(`Cup ${cupId} is not due to crown`);
-    await cups.crown(cupId, { crownedAt: CROWNED_AT, ...crowning }, []);
+    await cups.crown(cupId, { crownedAt: CROWNED_AT, ...crowning });
     return service.getCup(LEAGUE, cupId);
   };
   let day = 0;
