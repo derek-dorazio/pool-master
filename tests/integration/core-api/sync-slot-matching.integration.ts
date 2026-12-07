@@ -866,6 +866,26 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     expect(unplaced).toHaveLength(1);
   });
 
+  it('raises one CONFERENCE_TEAMS_MISSING warning naming the tournament whose conference has no team this Season, and resolves it on the sync after a team holds that conference (#2686)', async () => {
+    const prisma = getPrisma();
+    const { league, seasonId, slotIds } = await conferenceTournaments({ ACC: ['duke', 'unc'], SEC: [] });
+    const sync = buildSync({ events: [] });
+    const missing = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING }, select: { severity: true, providerValue: true, providerValueName: true, status: true } });
+    const { key } = await prisma.sportLeagueCompetitionSlot.findFirstOrThrow({ where: { seasonSlots: { some: { id: slotIds.get('SEC') } } }, select: { key: true } });
+
+    await runSync(sync, league.id);
+    await runSync(sync, league.id);
+    expect(await missing()).toEqual([{ severity: ProviderSyncFindingSeverity.WARNING, providerValue: '2027', providerValueName: key, status: ProviderSyncFindingStatus.OPEN }]);
+
+    const conference = await prisma.sportLeagueConference.findFirstOrThrow({ where: { sportLeagueId: league.id, code: 'SEC' } });
+    const team = await prisma.participant.create({ data: { sportLeagueId: league.id, name: 'Team auburn', participantType: 'TEAM' } });
+    await prisma.participantProviderMapping.create({ data: { participantId: team.id, sportLeagueId: league.id, providerId: BALLDONTLIE_TEST_PROVIDER_ID, participantType: 'TEAM', externalId: 'auburn' } });
+    await prisma.sportLeagueSeasonTeam.create({ data: { sportLeagueId: league.id, sportLeagueSeasonId: seasonId, participantId: team.id, conferenceId: conference.id } });
+    await runSync(sync, league.id);
+
+    expect((await missing()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
+  });
+
   /** Seats each tournament's conference teams on its event, as a root admin seats them. */
   async function seat(sportLeagueId: string, slotIds: Map<string, string>, teamsOf: ReadonlyArray<readonly ['ACC' | 'SEC', readonly string[]]>) {
     for (const [key, feedIds] of teamsOf) {
