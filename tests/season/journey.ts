@@ -5,6 +5,7 @@
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
 import {
+  getContest,
   acceptInvitation,
   createContest,
   createLeague,
@@ -122,6 +123,13 @@ export async function syncAndRelease(run: SeasonRun, league: SyncedLeague, runRe
   return (await must(listEvents({ client: run.admin, query: { sportLeagueId: league.id } }), `List ${league.name}'s events`)).events;
 }
 
+/** Sync every Season of the league now for its events (dates and status), waiting for what follows. */
+export async function syncEvents(run: SeasonRun, league: SyncedLeague): Promise<void> {
+  const since = new Date();
+  await must(syncLeagueEvents({ client: run.admin, path: { sportLeagueId: league.id }, body: {} }), `Sync ${league.name}'s events`);
+  await awaitJobsIdle(run.admin, since);
+}
+
 /** Sync now for the events' scores, waiting for what follows them. */
 export async function syncScores(run: SeasonRun, eventIds: readonly string[]): Promise<void> {
   const since = new Date();
@@ -183,6 +191,12 @@ export async function leagueWithMembers(run: SeasonRun, name: string, memberKeys
     members.push({ key: account.key, email: account.email, client, squadId: own.id });
   }
   return { leagueId: league.id, commissioner, members };
+}
+
+/** The entry slot of a contest's one covered slot: what a roster entry is submitted on. */
+export async function entrySlotOf(client: Client, contestId: string): Promise<string> {
+  const [slot] = (await must(getContest({ client, path: { contestId } }), 'Read the contest')).contest.coveredSlots;
+  return slot.entrySlotId;
 }
 
 /** The commissioner makes a contest from the league's setup `templateKey` on the events, and opens it. */
