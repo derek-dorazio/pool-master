@@ -6,7 +6,6 @@ import {
   getSquadHistory,
   getSquadRecurringContests,
   getSquadYear,
-  getYearReview,
   listChampionshipProfiles,
   listChampionshipYears,
   listContestResults,
@@ -24,7 +23,6 @@ import {
   type SquadHistoryDto,
   type RecurringSportLeagueDto,
   type SquadYearDto,
-  type YearReviewDto,
 } from '@/lib/api';
 import { throwApiError } from '@/lib/errors';
 import { QueryKeys } from '@/lib/query-keys';
@@ -256,24 +254,6 @@ export function useSquadRecurringContestsQuery(leagueId: string, squadId: string
       return response.data.sportLeagues;
     },
     enabled: Boolean(leagueId) && Boolean(squadId),
-    retry: false,
-  });
-}
-
-/** Where last year's year in review stands (#872): the commissioner's "ready to send" banner reads it. */
-export function useYearReviewQuery(leagueId: string, enabled: boolean) {
-  return useQuery({
-    queryKey: QueryKeys.championship.yearReview(leagueId),
-    queryFn: async (): Promise<YearReviewDto> => {
-      const response = await getYearReview({ path: { id: leagueId } });
-
-      if (!response.data?.yearReview) {
-        throwApiError(response.error, 'Year in review response is missing data.');
-      }
-
-      return response.data.yearReview;
-    },
-    enabled: Boolean(leagueId) && enabled,
     retry: false,
   });
 }

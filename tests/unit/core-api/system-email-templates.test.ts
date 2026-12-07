@@ -832,13 +832,32 @@ describe('the year in review', () => {
   });
 
   it('says no championship contest counted for a squad that placed only in a cup, leaves out the Cups section for one in none, and gives a name not ending in s the usual possessive', () => {
-    const cupOnly = renderSystemEmailTemplate('YEAR_IN_REVIEW', { ...EMAIL_TEMPLATE_FIXTURES.YEAR_IN_REVIEW, championship: null }, UTC);
+    const cupOnly = renderSystemEmailTemplate('YEAR_IN_REVIEW', { ...EMAIL_TEMPLATE_FIXTURES.YEAR_IN_REVIEW, championship: { place: null, medals: { firsts: 0, seconds: 0, thirds: 0, topTens: 0, played: 0 } } }, UTC);
     const noCups = renderSystemEmailTemplate('YEAR_IN_REVIEW', { ...EMAIL_TEMPLATE_FIXTURES.YEAR_IN_REVIEW, cups: [] }, UTC);
 
     expect(cupOnly.text).toContain('No championship contest counted for Casey Crushers in 2026.');
     expect(noCups.text).not.toContain('Cups:');
     expect(renderSystemEmailTemplate('YEAR_IN_REVIEW', { ...EMAIL_TEMPLATE_FIXTURES.YEAR_IN_REVIEW, squadName: 'Birdie Brigade' }, UTC).subject).toBe('Birdie Brigade\'s 2026 in Office League');
   });
+
+  it('leaves out the championship section, with no "no championship" line, when the league\'s championship is switched off (issue 2667)', () => {
+    const message = renderSystemEmailTemplate('YEAR_IN_REVIEW', { ...EMAIL_TEMPLATE_FIXTURES.YEAR_IN_REVIEW, championship: null }, UTC);
+
+    expect(message.text).not.toContain('Championship:');
+    expect(message.text).not.toContain('No championship contest counted');
+    expect(message.text).not.toContain('1sts:');
+    expect(message.text).toContain('2026 NFL Cup: 1st of 12, 240 points · Champion');
+  });
+
+  it('keeps the championship place but leaves out the medal counts when the league\'s cups are switched off (issue 2667)', () => {
+    const fixture = EMAIL_TEMPLATE_FIXTURES.YEAR_IN_REVIEW;
+    const message = renderSystemEmailTemplate('YEAR_IN_REVIEW', { ...fixture, championship: { place: fixture.championship?.place ?? null, medals: null }, cups: [] }, UTC);
+
+    expect(message.text).toContain('2026 Office League Cup: 2nd of 12, 612.5 points · Runner-up');
+    expect(message.text).not.toContain('1sts:');
+    expect(message.text).not.toContain('Cups:');
+  });
+
   it('names each trophy with its display string in the recipient\'s language, reading en-US for a language with no module of its own', () => {
     const english = renderSystemEmailTemplate('YEAR_IN_REVIEW', EMAIL_TEMPLATE_FIXTURES.YEAR_IN_REVIEW, UTC);
     const german = renderSystemEmailTemplate('YEAR_IN_REVIEW', EMAIL_TEMPLATE_FIXTURES.YEAR_IN_REVIEW, { ...UTC, language: 'de-DE' });

@@ -6,7 +6,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import type { SyncedLeagueRef } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, ContestType, fieldWindowEventIds, JobTrigger, MatchStatus, OVERDUE_AFTER_MS, POSTPONED_NO_DATE_AFTER_MS, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SyncSeasonState, syncSeasonStateOf } from '@poolmaster/shared/domain';
 import { PrismaBackgroundJobRepository, PrismaSportLeagueRepository } from '../../../packages/core-api/src/adapters';
 import { PrismaSyncDueWorkReader } from '../../../packages/core-api/src/adapters/prisma-sync-due-work-reader';
 import { PrismaProviderSyncFindingRepository } from '../../../packages/core-api/src/adapters/prisma-provider-sync-finding-repository';
@@ -454,7 +454,7 @@ describe('the Games that may be overdue (#2013)', () => {
   });
 
   /** A sync tick over the real reader and findings, its clock moved by `advance`. */
-  async function realTick() {
+  async function realTick({ quietAfterMs = 0 }: { quietAfterMs?: number } = {}) {
     const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
     let now = NOW;
     const findings = new ProviderSyncFindingService({
@@ -474,7 +474,7 @@ describe('the Games that may be overdue (#2013)', () => {
       registry: registryWith(fakeSportDataProvider()),
       schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
       notifiedProviderCadence: () => undefined,
-      quietAfterMs: () => 0,
+      quietAfterMs: () => quietAfterMs,
       leagueSendsNotifications: () => true,
       typicalGameMinutes: () => TYPICAL_GAME_MINUTES,
       statCorrectionHours: () => undefined,
@@ -506,6 +506,21 @@ describe('the Games that may be overdue (#2013)', () => {
     advance(60_000);
     await syncTick.tick();
     expect(await findingsOf(ProviderSyncFindingKind.GAME_OVERDUE, league.sportLeagueId)).toEqual([expect.objectContaining({ status: ProviderSyncFindingStatus.RESOLVED, providerValue: 'bdl-overdue' })]);
+  });
+
+  it('raises NO_PROVIDER_LIVE_SCORES on an event in play the provider has said nothing about for its quiet wait, and leaves an event it has just heard from alone (#2686)', async () => {
+    const league = await syncedLeague();
+    const quiet = await linkedEventStarting(league, at(-HOUR));
+    await gameOf(quiet, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR) });
+    const heard = await linkedEventStarting(league, at(-HOUR));
+    await gameOf(heard, { status: MatchStatus.IN_PROGRESS, scheduledDate: at(-HOUR), lastProviderNotificationAt: NOW });
+    const { provider, syncTick } = await realTick({ quietAfterMs: 30 * 60_000 });
+
+    await syncTick.tick();
+
+    expect(await findingsOf(ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, league.sportLeagueId)).toEqual([
+      { status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.WARNING, sportEventId: quiet.id, providerId: provider.id, providerValue: null },
+    ]);
   });
 
   it('raises GAME_POSTPONED_NO_DATE, and no GAME_OVERDUE, on a Game the feed postponed a whole postponed wait ago, and resolves it once the feed moves the Game to a new date', async () => {

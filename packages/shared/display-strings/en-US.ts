@@ -903,6 +903,7 @@ export const enUS = {
       REFRESH_SEASON_COMPETITION_STATUS: 'Season competition status',
       REFRESH_SEASON_PHASE_STATUS: 'Season phase status',
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'Championship year close',
+      YEAR_IN_REVIEW_EMAILS: 'Year in review emails',
       REOPEN_EVENT_CONTESTS: 'Contests reopen for a later start',
       VOID_UNPLAYED_GAME_PICKS: 'Picks on postponed or moved games voided',
       SCORE_GAME_PLAYERS: 'Players scored from box scores',
@@ -1067,11 +1068,6 @@ export const enUS = {
     TrophyKind: {
       CHAMPIONSHIP: 'Championship',
       CUP: 'Cup',
-    },
-    YearReviewStatus: {
-      NOTHING_TO_SEND: 'Nothing to send',
-      READY: 'Ready',
-      SENT: 'Sent',
     },
     ChampionshipTile: {
       MOST_FIRSTS: 'Most 1sts',
@@ -1513,9 +1509,6 @@ export const enUS = {
     USER_NOT_FOUND: 'User not found.',
     USER_READ_FORBIDDEN: 'You may only read your own account.',
     USER_WRITE_FORBIDDEN: 'You may only change your own account.',
-    YEAR_REVIEW_ALREADY_SENT: 'The year in review has already been sent.',
-    YEAR_REVIEW_NOTHING_TO_SEND: 'There is nothing to send in a year in review yet.',
-    YEAR_REVIEW_NOT_OPEN: 'The year in review cannot be sent yet.',
   },
   /**
    * A screen's own wording of an error code, by code then context: the screen passes its
@@ -3450,8 +3443,6 @@ export const enUS = {
       yearLoadingThisTeam: "Loading this team's contests...",
       yearWeCouldnT2: "We couldn't load this team's contests.",
       trophyCaseLoadingCups: 'Loading cups...',
-      yearReviewSend: 'Send',
-      yearReviewSending: 'Sending...',
       championshipsHeaderChampionshipViews: 'Championship views',
       yearShowEveryContest: 'Show every contest',
       championshipThisYearIs: 'This year is over, so it keeps the points and contests it was decided on.',
@@ -3460,13 +3451,6 @@ export const enUS = {
       gridShowPlayed: 'Show the contests {{team}} played',
       raceBehind: '{{points}} behind',
       raceStarts: 'Starts {{when}}',
-      reviewOnItsWay: 'The {{year}} year in review is on its way to every team that placed.',
-      reviewSendButton: 'Send the {{year}} year in review',
-      reviewReady: 'Your {{year}} year in review is ready to send',
-      reviewBody: "Each team's owners get an email with their team's {{year}}: its championship place, contest medals, cups and trophies.",
-      reviewConfirmDesc: 'Every team that placed in {{year}} gets its year by email. It can be sent once.',
-      reviewConfirmTitle: 'Send the {{year}} year in review?',
-      reviewSendFailed: 'We could not send the year in review.',
       yearNotPlaced: "{{team}} didn't place in a counted contest in {{year}}.",
       yearNotPlacedYet: "{{team}} hasn't placed in a counted contest in {{year}} yet.",
       settingsNameHelp: 'The championship every contest counts toward. Members see it with the year in front.',
@@ -4217,9 +4201,6 @@ export const enUS = {
       readyInDays: 'in {{days}} days',
       readyTiers_one: '{{count}} tier',
       readyTiers_other: '{{count}} tiers',
-      readyEventReleased: 'Event released',
-      readyEventNotReleased: 'Event not released yet',
-      readyNoField: 'No {{participants}} loaded yet',
       readyFieldInTiers: '{{field}} in {{tiers}}',
       readyEntriesClose: 'Entries close {{when}}',
       // A contest's rules fields: their errors.

@@ -51,6 +51,7 @@ import { crownContestCupsHandler, crownSlotCupsHandler, flagCrownedCupCorrection
 import { scoreChangedGamePlayersHandler, scoreUnscoredRatingGamesHandler } from '../player-scores/score-game-players-job';
 import { backfillRatingBoxScoresHandler } from '../player-ratings/rating-box-score-backfill-job';
 import { buildPlayerTierSetsOnRatingsHandler, buildPlayerTierSetsOnReleaseHandler } from '../events/player-tier-sets-job';
+import { sendYearInReviewHandler } from '../history/year-review-job-requests';
 import { DomainEventType } from './domain-event';
 import type { DomainEventHandlerMap } from './domain-event-handler';
 
@@ -116,4 +117,6 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.SPORT_LEAGUE_SEASON_CREATED]: [syncCreatedSeasonHandler],
   // New reminder hours have every open and live contest's next reminder worked out again (#1366).
   [DomainEventType.ENTRY_REMINDER_HOURS_CHANGED]: [recheckAllRemindersHandler],
+  // A closed year's review goes out by itself (#2666): no commissioner sends it.
+  [DomainEventType.LEAGUE_CHAMPIONSHIP_YEAR_CLOSED]: [sendYearInReviewHandler],
 } as const satisfies DomainEventHandlerMap;

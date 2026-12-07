@@ -283,11 +283,18 @@ const NOT_OPEN_REFUSALS: Readonly<Record<Exclude<EventOpeningReason, 'EVENT_STAR
   },
 };
 
-/** Why a draft does not open now (#2015): its cutoff has passed, its first slot's teams are still to be decided, or its first slot's players are not in tiers yet (#2030). */
-type ContestOpenRefusal = typeof ContestOpeningReason.EVENT_STARTED | typeof ContestOpeningReason.FIELD_NOT_DECIDED | typeof ContestOpeningReason.PICKS_NOT_TIERED;
+/**
+ * Why a draft does not open now (#2015, #2672): its cutoff has passed, an event of it is not
+ * released or has no field loaded, its first slot's teams are still to be decided, or its first
+ * slot's players are not in tiers yet (#2030). The one rule for Open and the manage page's
+ * `openBlockedBy`: the web shows the reason and works out none of its own.
+ */
+type ContestOpenRefusal = typeof ContestOpeningReason.EVENT_STARTED | typeof ContestOpeningReason.EVENT_NOT_RELEASED | typeof ContestOpeningReason.FIELD_NOT_LOADED
+  | typeof ContestOpeningReason.FIELD_NOT_DECIDED | typeof ContestOpeningReason.PICKS_NOT_TIERED;
 
 /** What the server says when "Open to league" is refused, one code per reason. */
 const OPEN_REFUSALS: Readonly<Record<ContestOpenRefusal, { message: string; code: ApiErrorCode }>> = {
+  ...NOT_OPEN_REFUSALS,
   [ContestOpeningReason.EVENT_STARTED]: {
     message: 'This contest\'s event has already started, so it can no longer be opened.',
     code: CONTEST_EVENT_ALREADY_STARTED,
@@ -721,9 +728,10 @@ export class ContestManagementService {
 
   /**
    * "Open to league" (#117): the commissioner releases a draft contest, DRAFT → OPEN, and
-   * members can enter it. There is no undo. Refused when the contest is not a draft, when its
-   * event has started, or when its stored configuration no longer fits the event's tiers.
-   * The field need not be ready: entries already wait on it.
+   * members can enter it. There is no undo. Refused when the contest is not a draft, for any
+   * reason `openingRefusal` gives (its event started, not released or with no field loaded, its
+   * first slot's teams or player tiers not ready), or when its stored configuration no longer
+   * fits the event's tiers.
    */
   /**
    * An inactive league is read-only (#2692): a contest's setup changes nothing there. Read from the
@@ -936,13 +944,11 @@ export class ContestManagementService {
   }
 
   /**
-   * Refuses opening a contest past its cutoff on any of its events: the event's start, or a
-   * squares contest's game's kickoff.
-   */
-  /**
    * Why "Open to league" would be refused for this draft now, or null when it would open (#2015):
    * one rule for the Open action and for the manage page's readiness, so the page never offers an
-   * Open the server refuses. EVENT_STARTED: the contest's cutoff on one of its events has passed.
+   * Open the server refuses (#2672). EVENT_STARTED: the contest's cutoff on one of its events has
+   * passed (the event's start, or a squares contest's game's kickoff). EVENT_NOT_RELEASED and
+   * FIELD_NOT_LOADED: an event still waits on its release or its field, by `eventOpening`.
    * FIELD_NOT_DECIDED: a contest picking from the field starts at a slot with a team the games
    * feeding it have still to decide; its field is that slot's teams. Its covered slots are in play
    * order, so the first is where it starts.
@@ -955,6 +961,14 @@ export class ContestManagementService {
     const now = this.now();
     const timings = await Promise.all(sportEvents.map((sportEvent) => this.sportEventReader.findCutoffTiming(sportEvent, cutoff, now)));
     if (timings.some((timing) => hasSportEventStarted(timing, now))) return ContestOpeningReason.EVENT_STARTED;
+    // Each event's own wait (#2672), by the rule contest setup reads (`eventOpening`): its
+    // release, then its field. The contest's own cutoff, read above, stands for the event's start.
+    const waits = sportEvents.flatMap((sportEvent, index) => {
+      const { reason } = eventOpening(sportEvent, contest.contestType, now, timings[index]);
+      return reason === ContestOpeningReason.EVENT_NOT_RELEASED || reason === ContestOpeningReason.FIELD_NOT_LOADED ? [reason] : [];
+    });
+    if (waits.includes(ContestOpeningReason.EVENT_NOT_RELEASED)) return ContestOpeningReason.EVENT_NOT_RELEASED;
+    if (waits.includes(ContestOpeningReason.FIELD_NOT_LOADED)) return ContestOpeningReason.FIELD_NOT_LOADED;
     // Covered slots are in play order (#2287): the first is where the contest starts, on its first event.
     const firstSlot = contest.coveredSlots.at(0);
     const sportEvent = sportEvents.find((each) => each.id === firstSlot?.sportEventId);

@@ -1,7 +1,6 @@
-import { TrophyKind, isHallOfLameRecord, formatPersonName, scoreRankOf } from '@poolmaster/shared/domain';
-import type { ContestResultSummaryDto, HistorySummaryDto, PerpetualTrophyDto, RecordDto, RecordStandDto, RecurringSportLeagueDto, SquadHistoryDto, SquadYearDto, YearReviewDto } from '@poolmaster/shared/dto';
+import { TrophyKind, isHallOfLameRecord, scoreRankOf } from '@poolmaster/shared/domain';
+import type { ContestResultSummaryDto, HistorySummaryDto, PerpetualTrophyDto, RecordDto, RecordStandDto, RecurringSportLeagueDto, SquadHistoryDto, SquadYearDto } from '@poolmaster/shared/dto';
 import type { ContestResultView, HistorySummaryView, PerpetualTrophyView, RecordStandView, RecordView, RecurringSportLeagueView, SquadHistoryView, SquadYearView } from '../modules/history/service';
-import type { YearReviewView } from '../modules/history/year-review-service';
 import { championshipName, toChampionshipSquadDto, toChampionshipStandingRowDto } from './championship.mapper';
 import { cupName, toCupStandingRowDto } from './cups.mapper';
 
@@ -86,15 +85,6 @@ export function toSquadHistoryDto(view: SquadHistoryView): SquadHistoryDto {
           sportLeagueId: trophy.cup.cup.sportLeagueId,
         })),
     years: view.years.map(toSquadYearDto),
-  };
-}
-
-export function toYearReviewDto(view: YearReviewView): YearReviewDto {
-  return {
-    year: view.year,
-    status: view.status,
-    sentAt: view.sentAt?.toISOString() ?? null,
-    sentByName: view.sentBy === null ? null : formatPersonName(view.sentBy),
   };
 }
 
