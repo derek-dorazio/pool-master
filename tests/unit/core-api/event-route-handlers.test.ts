@@ -15,12 +15,11 @@ import type { SportEventServices } from '../../../packages/core-api/src/modules/
 import type { SeasonSlotSeats } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
 import type { SlotResettlePlan } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import {
-  SportEventNotSyncedError,
-  SportProviderNotFoundError,
   type IngestionService,
 } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { weekRoundSlot } from '../../support/round-slots';
+import { refusal } from '../../support/refusal';
 
 const AT = new Date('2026-04-09T12:00:00.000Z');
 /** What a Re-settle of slot-1 reaches: one contest, its year open. */
@@ -139,6 +138,7 @@ function fakes() {
     },
     periodEntries: { record: fn([]) },
     testBoxScores: { write: fn({ changed: true, rowsWritten: 3 }) },
+    testSeriesGames: { write: fn({ changed: true }) },
     bracket: {
       listBracket: fn([]),
       loadBracket: fn([]),
@@ -280,18 +280,17 @@ describe('field refresh from the provider', () => {
   });
 
   it.each<[string, Error, number, string]>([
-    ['an unknown event with 404 EVENT_NOT_FOUND', new SportEventNotSyncedError('gone', 'EVENT_NOT_FOUND', 404), 404, 'EVENT_NOT_FOUND'],
-    ['a test event, which its provider has no id for, with 409 EVENT_NOT_LINKED', new SportEventNotSyncedError('test event', 'EVENT_NOT_LINKED', 409), 409, 'EVENT_NOT_LINKED'],
-    ['a cancelled event, which no field sync runs on, with 422 EVENT_SYNC_KIND_UNAVAILABLE', new SportEventNotSyncedError('cancelled', 'EVENT_SYNC_KIND_UNAVAILABLE', 422), 422, 'EVENT_SYNC_KIND_UNAVAILABLE'],
-    ['no provider with 404 SPORT_PROVIDER_NOT_FOUND', new SportProviderNotFoundError('GOLF', 'mock-provider'), 404, 'SPORT_PROVIDER_NOT_FOUND'],
+    ['an unknown event with 404 EVENT_NOT_FOUND', refusal('EVENT_NOT_FOUND', 404, 'gone'), 404, 'EVENT_NOT_FOUND'],
+    ['a test event, which its provider has no id for, with 409 EVENT_NOT_LINKED', refusal('EVENT_NOT_LINKED', 409, 'test event'), 409, 'EVENT_NOT_LINKED'],
+    ['a cancelled event, which no field sync runs on, with 422 EVENT_SYNC_KIND_UNAVAILABLE', refusal('EVENT_SYNC_KIND_UNAVAILABLE', 422, 'cancelled'), 422, 'EVENT_SYNC_KIND_UNAVAILABLE'],
+    ['no provider with 404 SPORT_PROVIDER_NOT_FOUND', refusal('SPORT_PROVIDER_NOT_FOUND', 404), 404, 'SPORT_PROVIDER_NOT_FOUND'],
   ])('answers a field sync refused for %s, with no session read as no actor', async (_label, error, status, code) => {
     const { ingestion, handlers } = fakes();
     ingestion.syncSportEvent.mockRejectedValueOnce(error);
 
-    const reply = await callHandler(handlers.refreshEventParticipants, stubRequest({ params }));
-
+    await expect(callHandler(handlers.refreshEventParticipants, stubRequest({ params })))
+      .rejects.toMatchObject({ statusCode: status, code });
     expect(ingestion.syncSportEvent).toHaveBeenCalledWith(EVENT_ID, ['FIELD'], '', '');
-    expect(reply).toMatchObject({ statusCode: status, body: { error: { code } } });
   });
 
   it('passes an unexpected field sync failure on to the global error handler', async () => {
@@ -384,6 +383,19 @@ describe('a test event\'s box score', () => {
     await expect(callHandler(handlers.writeGameBoxScore, stubRequest({ params: { eventId: EVENT_ID, gameId: 'game-1' }, body: { lines: [] }, authUser: admin })))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_TEST_DATA', statusCode: 409 });
     expect(services.testBoxScores.write).not.toHaveBeenCalled();
+  });
+});
+
+describe('a test event\'s series game', () => {
+  it('writes the game onto its match of a test event, checking the event is a test event first', async () => {
+    const { services, handlers } = fakes();
+    const body = { homeScore: 3, awayScore: 1 };
+
+    const written = await callHandler(handlers.writeTestSeriesGame, stubRequest({ params: { eventId: EVENT_ID, roundNumber: 1, matchNumber: 2, gameNumber: 3 }, body, authUser: admin }));
+
+    expect(services.sportEvents.requireTestEvent).toHaveBeenCalledWith(EVENT_ID);
+    expect(services.testSeriesGames.write).toHaveBeenCalledWith({ sportEventId: EVENT_ID, roundNumber: 1, matchNumber: 2, gameNumber: 3, body });
+    expect(written.body).toEqual({ changed: true });
   });
 });
 

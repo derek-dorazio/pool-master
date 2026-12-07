@@ -769,6 +769,9 @@ async function createSecondTourEvent(fixtureTourId: string, suffix: string) {
     },
   });
   const remove = async () => {
+    // A contest's own configuration restricts its delete: it goes first. A race's winner may be the
+    // contest on this event, so the cleanup cannot assume it holds none.
+    await prisma.contestConfiguration.deleteMany({ where: { contest: coversEventWhere(event.id) } });
     await prisma.contest.deleteMany({ where: coversEventWhere(event.id) });
     await prisma.sportEvent.delete({ where: { id: event.id } });
   };
