@@ -223,16 +223,19 @@ function EntryRow({
 
 /**
  * The Entries list before anyone has entered (#1768): "No entries yet", and while entries are
- * open the Home hero's countdown to their close with its own Make your picks, so the first to
- * arrive has a next step in the middle of the page.
+ * open the Home hero's countdown to their close with its own Make your picks (Join the draw where
+ * the draw deals the picks, #2698), so the first to arrive has a next step in the middle of the page.
  */
 function NoEntriesYet({
   canCreateEntry,
   closesAt,
   contestId,
   leagueCode,
+  membersPick,
 }: {
   canCreateEntry: boolean;
+  /** Whether the contest's members choose their picks, as the API says; false for a draw. */
+  membersPick: boolean;
   /** When entries close; null once they have, or for a contest with no start yet. */
   closesAt: string | null;
   contestId: string;
@@ -248,7 +251,7 @@ function NoEntriesYet({
             <Text tone="muted" variant="caption">{displayString('page.contests.listUntilEntriesClose')}</Text>
           </div>
           {canCreateEntry ? (
-            <StartEntryButton contestId={contestId} label={displayString('page.contests.listMakeYourPicks')} leagueCode={leagueCode} testId="contest-board-empty-make-picks" />
+            <StartEntryButton contestId={contestId} label={membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')} leagueCode={leagueCode} testId="contest-board-empty-make-picks" />
           ) : null}
         </div>
       ) : undefined}
@@ -340,7 +343,7 @@ export function ContestEntryListPage() {
       ) : canCreateEntry ? (
         <StartEntryButton
           contestId={contest.id}
-          label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : displayString('page.contests.listMakeYourPicks')}
+          label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : contest.membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')}
           leagueCode={leagueCode}
           testId="contest-board-create-entry"
         />
@@ -438,6 +441,7 @@ export function ContestEntryListPage() {
               closesAt={entriesOpen && schedule ? schedule.startsAt : null}
               contestId={contest.id}
               leagueCode={leagueCode}
+              membersPick={contest.membersPick}
             />
           ) : (
             entries.map((entry) => (

@@ -1049,11 +1049,6 @@ model League {
   /// When the league's gifted plan ends (#986): six months after signup. Extending the gift moves it out.
   /// Source: SYSTEM (at creation) | ADMIN (extend one league, or every running preview). Write: UPDATED.
   planRenewsAt                  DateTime                 @default(dbgenerated("(now() + '6 mons'::interval)")) @map("plan_renews_at") @db.Timestamptz
-  /// Sport leagues whose upcoming events this league's commissioners are not emailed about (#851):
-  /// "Coming up soon" and "Ready for contests". Empty, the default: every sport league. A business
-  /// list of sport league ids, checked when set, not a foreign key.
-  /// Source: MEMBER (commissioner, event email settings). Write: UPDATED.
-  mutedSportLeagueIds           String[]                 @default([]) @map("muted_sport_league_ids") @db.Uuid
   /// How the commissioners hear about upcoming events (#851). Mirrors the domain `EventEmailDelivery`.
   /// Source: MEMBER (commissioner, event email settings). Write: UPDATED.
   eventEmailDelivery            PrismaEventEmailDelivery @default(PER_EVENT) @map("event_email_delivery")
@@ -1081,6 +1076,7 @@ model League {
   squadMemberships            SquadMembership[]
   contests                    Contest[]
   invitations                 LeagueInvitation[]
+  favoriteSportLeagues        LeagueFavoriteSportLeague[]
   squadOwnerInvitations       SquadOwnerInvitation[]
   emailMessages               EmailMessage[]
   planChanges                 LeaguePlanChange[]
@@ -1339,6 +1335,30 @@ model SquadMembership {
   @@index([squadId, status])
   @@index([userId])
   @@map("squad_memberships")
+}
+
+/// A sport league a league plays most (#2709), its commissioners' "favorite sports". Favorites never
+/// restrict anything: the first one's sport is where Create contest opens, and the
+/// commissioners' event emails ("Coming up soon", "Ready for contests", the weekly digest) go for
+/// favorites only while the league has any; a league with none hears about every sport league.
+/// Not the plan's sport league cap, which counts the sport leagues the league's contests use.
+/// Definitive for: which sport leagues a league favors.
+model LeagueFavoriteSportLeague {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (League). Write: ONCE.
+  leagueId      String   @map("league_id") @db.Uuid
+  /// A deleted sport league stops being anyone's favorite.
+  /// Source: FK (SportLeague). Write: ONCE.
+  sportLeagueId String   @map("sport_league_id") @db.Uuid
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  league      League      @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  sportLeague SportLeague @relation(fields: [sportLeagueId], references: [id], onDelete: Cascade)
+
+  @@unique([leagueId, sportLeagueId])
+  /// Serves the sport league's cascade delete.
+  @@index([sportLeagueId])
+  @@map("league_favorite_sport_leagues")
 }
 
 /// An invitation to join a league: by email to one address, or a link with a use count.
@@ -2464,6 +2484,7 @@ model SportLeague {
   currentSeason               SportLeagueSeason?           @relation("CurrentSportLeagueSeason", fields: [id, currentSeasonId], references: [sportLeagueId, id], onDelete: NoAction, onUpdate: NoAction, map: "sport_leagues_current_season_fkey")
   syncFindings                ProviderSyncFinding[]
   syncRuns                    ProviderSyncRun[]
+  favoredBy                   LeagueFavoriteSportLeague[]
   positions                   SportLeaguePosition[]
   conferences                 SportLeagueConference[]
   /// The composite key keeps the selected mapping one of the league's own.

@@ -229,7 +229,7 @@ export function PickEmEntryPage({ contest }: { contest: ContestDto }) {
       <ContestSlotSwitcher
         describe={(slot) => (entrySummary ? enumLabel('ContestEntryStatus', entrySlotStatus(entrySummary, slot)) : null)}
         eventStartOf={(slot) => eventOfSlot(contest, slot)?.startDate ?? null}
-        label={displayString('word.week')}
+        label={shownSlot && shownSlot.slotKind !== SlotKind.WEEK ? displayString('word.roundHeading') : displayString('word.week')}
         onChange={switchWeek}
         slots={weekSlots}
         testId="pick-em-week-switcher"

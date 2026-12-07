@@ -3,18 +3,19 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { Navigate, useNavigate, useParams } from 'react-router';
 import { EventEmailDelivery } from '@poolmaster/shared/domain';
+import { Star } from 'lucide-react';
 import { updateLeagueEventEmailSettings, type LeagueDto, type UpdateLeagueEventEmailSettingsRequest } from '@/lib/api';
+import { QueryKeys } from '@/lib/query-keys';
 import { extractErrorMessage, throwApiError } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
-import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
 import {
   Button,
-  Checkbox,
   ChoiceCard,
   ChoiceCardText,
   FormPage,
   FormSection,
+  Icon,
   QueryState,
   SectionRow,
   SectionRows,
@@ -25,26 +26,29 @@ import {
 import {
   EVENT_EMAIL_DELIVERIES,
   EVENT_EMAIL_DELIVERY_COPY,
-  EVENT_EMAIL_FEATURES,
-  describeEventEmailsPage,
+  describeFavoriteSportsPage,
   groupEventEmailSportLeagues,
-  hasEventEmails,
   hasWeeklyDigest,
   type EventEmailSport,
 } from './event-emails-view';
 import { syncLeagueCaches } from './league-cache';
 import { buildLeagueAdminPath } from './league-routing';
 import { useLeagueContext } from './use-league-context';
+import { useLeagueFavoriteSportLeaguesQuery } from './use-league-favorite-sport-leagues-query';
 
 /**
- * Edit event emails (#851): which sport leagues' upcoming events the league's commissioners are
- * emailed about, "Coming up soon" and "Ready for contests", ticked in groups by sport. On a plan
- * with neither email, the locked note instead.
+ * Favorite sports (#2709, was Edit event emails #851): the league's favorite sport leagues,
+ * starred in groups by sport, and how its commissioners hear about upcoming events. Favorites
+ * never restrict anything: they come first, Create contest opens on the first one's sport, and
+ * on a plan with event emails the commissioners are emailed about favorites only (no favorites:
+ * every sport league). Every plan can choose favorites; the delivery choice shows only on a plan
+ * with the weekly digest.
  */
 export function EditEventEmailsPage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
-  const { league, viewer } = useLeagueContext(leagueCode);
+  const { league } = useLeagueContext(leagueCode);
   const sportLeaguesQuery = useSportLeaguesQuery();
+  const favoritesQuery = useLeagueFavoriteSportLeaguesQuery(league?.id ?? '', { enabled: Boolean(league?.isActive) });
   const sports = useMemo(() => groupEventEmailSportLeagues(sportLeaguesQuery.data ?? []), [sportLeaguesQuery.data]);
 
   // The guard above this page has already loaded the league context.
@@ -55,12 +59,9 @@ export function EditEventEmailsPage() {
   if (!league.isActive) {
     return <Navigate replace to={buildLeagueAdminPath(league.leagueCode)} />;
   }
-  if (!hasEventEmails(league)) {
-    return <PlanLockedNotice feature={EVENT_EMAIL_FEATURES[0]} isCommissioner={viewer.isCommissioner} leagueCode={league.leagueCode} title={displayString('page.leagues.editEventEventEmails')} />;
-  }
   // Keyed by the league so a background refetch never overwrites the draft
   // (rules/react-ui-rules.md §5 Server Data Form-State Hazard). Nothing to save until the sport
-  // leagues are in.
+  // leagues and the favorites are in.
   return (
     <QueryState
       empty={displayString('page.leagues.editEventThereAreNo')}
@@ -70,32 +71,38 @@ export function EditEventEmailsPage() {
       query={sportLeaguesQuery}
       testId="edit-event-emails"
     >
-      {() => <EventEmailsForm key={league.id} league={league} sports={sports} />}
+      {() => (
+        <QueryState
+          error={extractErrorMessage(favoritesQuery.error, { fallback: displayString('page.leagues.favoriteSportsLoadFailed') })}
+          loading={displayString('page.leagues.editEventLoadingSportLeagues')}
+          query={favoritesQuery}
+          testId="edit-event-emails-favorites"
+        >
+          {(favorites) => <FavoriteSportsForm favoriteSportLeagueIds={favorites.favoriteSportLeagueIds} key={league.id} league={league} sports={sports} />}
+        </QueryState>
+      )}
     </QueryState>
   );
 }
 
-function EventEmailsForm({ league, sports }: { league: LeagueDto; sports: EventEmailSport[] }) {
+function FavoriteSportsForm({ favoriteSportLeagueIds, league, sports }: { favoriteSportLeagueIds: readonly string[]; league: LeagueDto; sports: EventEmailSport[] }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { locale } = useDisplayPreferences();
   const settingsPath = buildLeagueAdminPath(league.leagueCode);
-  // Muted ids of sport leagues not listed (no longer active) stay muted: the save sends them back.
-  const [muted, setMuted] = useState(() => new Set(league.mutedSportLeagueIds));
-  const allIds = sports.flatMap((sport) => sport.sportLeagues.map((sportLeague) => sportLeague.id));
+  // A favorite no longer listed (its sport league is not active) stays a favorite: the save sends it back.
+  const [favorites, setFavorites] = useState(() => new Set(favoriteSportLeagueIds));
   const offersDigest = hasWeeklyDigest(league);
   // On a plan without the digest, a saved digest choice goes back to an email for each event.
   const [delivery, setDelivery] = useState<EventEmailDelivery>(() => (offersDigest ? league.eventEmailDelivery : EventEmailDelivery.PER_EVENT));
 
-  const setHeard = (ids: readonly string[], heard: boolean) => {
-    setMuted((current) => {
+  const toggleFavorite = (id: string) => {
+    setFavorites((current) => {
       const next = new Set(current);
-      for (const id of ids) {
-        if (heard) {
-          next.delete(id);
-        } else {
-          next.add(id);
-        }
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
       }
       return next;
     });
@@ -113,29 +120,89 @@ function EventEmailsForm({ league, sports }: { league: LeagueDto; sports: EventE
       syncLeagueCaches(queryClient, updated);
       void navigate(settingsPath);
     },
-    // Nothing else shows how the league hears about events.
-    invalidates: [],
+    // The favorites read is the only other place the list shows.
+    invalidates: [QueryKeys.leagues.favoriteSportLeagues(league.id)],
   });
   const isPending = saveMutation.isPending;
 
   return (
     <FormPage
       cancelTo={settingsPath}
-      help={describeEventEmailsPage(league)}
+      help={describeFavoriteSportsPage(league)}
       errorMessage={saveMutation.isError
-        ? extractErrorMessage(saveMutation.error, { fallback: displayString('page.leagues.eventEmailsSaveFailed') })
+        ? extractErrorMessage(saveMutation.error, { fallback: displayString('page.leagues.favoriteSportsSaveFailed') })
         : null}
       isPending={isPending}
       onSubmit={(event) => {
         event.preventDefault();
-        saveMutation.mutate({ mutedSportLeagueIds: [...muted], eventEmailDelivery: delivery });
+        saveMutation.mutate({ favoriteSportLeagueIds: [...favorites], eventEmailDelivery: delivery });
       }}
       pendingLabel={displayString('page.leagues.editEventSaving')}
       submitLabel={displayString('page.leagues.editEventSaveSettings')}
       submitTestId="edit-event-emails-save"
       testId="edit-event-emails-page"
-      title={displayString('page.leagues.editEventEditEventEmails')}
+      title={displayString('page.leagues.favoriteSportsTitle')}
     >
+      <FormSection
+        help={displayString('page.leagues.favoriteSportsHelp')}
+        testId="edit-event-emails-leagues"
+        title={displayString('page.leagues.favoriteSportsSection')}
+      >
+        <div className="flex flex-wrap gap-2">
+          <Button data-testid="edit-event-emails-none" disabled={isPending || favorites.size === 0} onClick={() => setFavorites(new Set())} size="sm" type="button" variant="secondary">
+            {displayString('page.leagues.favoriteSportsClear')}
+          </Button>
+        </div>
+
+        {sports.map((sport) => {
+          const favoriteCount = sport.sportLeagues.filter((sportLeague) => favorites.has(sportLeague.id)).length;
+          return (
+            // A sport's header row and count over its sport leagues' rows: no card inside the
+            // form's card.
+            <div
+              aria-label={sport.name}
+              data-testid={`edit-event-emails-sport-${sport.sport}`}
+              key={sport.sport}
+              role="group"
+            >
+              <div className="flex items-center gap-3 border-b border-border px-4 py-2">
+                <Text variant="label">{sport.name}</Text>
+                <Text className="ml-auto" data-testid={`edit-event-emails-sport-${sport.sport}-count`} variant="caption">
+                  {displayString('page.leagues.favoriteSportsCount', { n: formatNumber(favoriteCount, locale), count: favoriteCount })}
+                </Text>
+              </div>
+              <SectionRows>
+                {sport.sportLeagues.map((sportLeague) => {
+                  const isFavorite = favorites.has(sportLeague.id);
+                  return (
+                    <SectionRow
+                      control={(
+                        <Button
+                          aria-label={displayString('page.leagues.favoriteSportsToggle', { name: sportLeague.name })}
+                          aria-pressed={isFavorite}
+                          data-testid={`edit-event-emails-league-${sportLeague.id}`}
+                          disabled={isPending}
+                          onClick={() => toggleFavorite(sportLeague.id)}
+                          size="sm"
+                          type="button"
+                          variant="ghost"
+                        >
+                          <Icon fill={isFavorite ? 'currentColor' : 'none'} icon={Star} size={18} tone={isFavorite ? 'primary' : 'muted'} />
+                        </Button>
+                      )}
+                      isSelected={isFavorite}
+                      key={sportLeague.id}
+                      name={sportLeague.name}
+                      testId={`edit-event-emails-row-${sportLeague.id}`}
+                    />
+                  );
+                })}
+              </SectionRows>
+            </div>
+          );
+        })}
+      </FormSection>
+
       {offersDigest ? (
         <FormSection testId="edit-event-emails-delivery" title={displayString('page.leagues.editEventHowYouGet')}>
           <div aria-label={displayString('page.leagues.editEventHowYouGet')} className="grid gap-2" role="radiogroup">
@@ -153,70 +220,6 @@ function EventEmailsForm({ league, sports }: { league: LeagueDto; sports: EventE
           </div>
         </FormSection>
       ) : null}
-
-      <FormSection
-        help={displayString('page.leagues.editEventSportLeaguesAdded')}
-        testId="edit-event-emails-leagues"
-        title={displayString('page.leagues.editEventSportLeagues')}
-      >
-        <div className="flex flex-wrap gap-2">
-          <Button data-testid="edit-event-emails-all" disabled={isPending} onClick={() => setHeard(allIds, true)} size="sm" type="button" variant="secondary">
-            {displayString('page.leagues.editEventSelectAll')}
-          </Button>
-          <Button data-testid="edit-event-emails-none" disabled={isPending} onClick={() => setHeard(allIds, false)} size="sm" type="button" variant="secondary">
-            {displayString('page.leagues.editEventClearAll')}
-          </Button>
-        </div>
-
-        {sports.map((sport) => {
-          const ids = sport.sportLeagues.map((sportLeague) => sportLeague.id);
-          const heardCount = ids.filter((id) => !muted.has(id)).length;
-          return (
-            // A sport's header row, its all-box and count, over its sport leagues' rows: no card
-            // inside the form's card.
-            <div
-              aria-label={sport.name}
-              data-testid={`edit-event-emails-sport-${sport.sport}`}
-              key={sport.sport}
-              role="group"
-            >
-              <label className="flex cursor-pointer items-center gap-3 border-b border-border px-4 py-2">
-                <Checkbox
-                  aria-label={displayString('page.leagues.eventEmailsAllOfSport', { sport: sport.name })}
-                  checked={heardCount === ids.length}
-                  data-testid={`edit-event-emails-sport-${sport.sport}-all`}
-                  disabled={isPending}
-                  indeterminate={heardCount > 0 && heardCount < ids.length}
-                  onChange={(event) => setHeard(ids, event.target.checked)}
-                />
-                <Text variant="label">{sport.name}</Text>
-                <Text className="ml-auto" data-testid={`edit-event-emails-sport-${sport.sport}-count`} variant="caption">
-                  {displayString('page.leagues.eventEmailsChosen', { n: formatNumber(heardCount, locale) })}
-                </Text>
-              </label>
-              <SectionRows>
-                {sport.sportLeagues.map((sportLeague) => (
-                  <SectionRow
-                    control={(
-                      <Checkbox
-                        aria-label={sportLeague.name}
-                        checked={!muted.has(sportLeague.id)}
-                        data-testid={`edit-event-emails-league-${sportLeague.id}`}
-                        disabled={isPending}
-                        onChange={(event) => setHeard([sportLeague.id], event.target.checked)}
-                      />
-                    )}
-                    isSelected={!muted.has(sportLeague.id)}
-                    key={sportLeague.id}
-                    name={sportLeague.name}
-                    testId={`edit-event-emails-row-${sportLeague.id}`}
-                  />
-                ))}
-              </SectionRows>
-            </div>
-          );
-        })}
-      </FormSection>
     </FormPage>
   );
 }

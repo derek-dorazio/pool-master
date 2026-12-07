@@ -838,6 +838,35 @@ describe('period scores from the feed (#2476)', () => {
     await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
   });
 
+  it('moves a settled squares contest\'s frozen winners to the corrected quarters\' boxes when a root admin re-settles the slot after the feed corrects them (18.B)', async () => {
+    const { event, externalId, teamId, matches } = await quartersBracket();
+    const contestId = await drawnSquaresOnGameOne(event.id, matches);
+    await publish(externalId, [finalWith(teamId, quartersOf(QUARTERS))]);
+    await drainBackgroundJobs();
+    await expect(squaresOutcome(contestId)).resolves.toEqual({ status: ContestStatus.COMPLETED, winners: QUARTER_WINNERS });
+
+    // The feed corrects Duke's quarters to 6, 3, 14, 7: the same 30-27 final, running totals 6, 9, 23, 30.
+    await publish(externalId, [finalWith(teamId, quartersOf([[6, 0], [3, 10], [14, 7], [7, 10]]))]);
+    await drainBackgroundJobs();
+    const { eventSlot } = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({
+      where: { sportEventId: event.id, providerMappings: { some: { externalId: 'g1' } } }, select: { eventSlot: { select: { sportLeagueSeasonCompetitionSlotId: true } } },
+    });
+    const admin = await createTestUser({ isRootAdmin: true });
+    const resettled = await getApp().inject({ method: 'POST', url: `/api/v1/events/${event.id}/slots/${eventSlot.sportLeagueSeasonCompetitionSlotId}/resettle`, headers: admin.headers, payload: {} });
+    expect([resettled.statusCode, resettled.statusCode === 200 ? '' : resettled.body]).toEqual([200, '']);
+    await drainBackgroundJobs();
+
+    await expect(squaresOutcome(contestId)).resolves.toEqual({
+      status: ContestStatus.COMPLETED,
+      winners: [
+        { periodNumber: 1, isFinal: false, rowIndex: 0, columnIndex: 6 },
+        { periodNumber: 2, isFinal: false, rowIndex: 0, columnIndex: 9 },
+        { periodNumber: 3, isFinal: false, rowIndex: 7, columnIndex: 3 },
+        { periodNumber: 4, isFinal: true, rowIndex: 7, columnIndex: 0 },
+      ],
+    });
+  });
+
   it('writes a final\'s quarters with its result, and writes nothing when the same final and quarters arrive again', async () => {
     const { event, externalId, teamId } = await quartersBracket();
     const final = finalWith(teamId, quartersOf(QUARTERS));

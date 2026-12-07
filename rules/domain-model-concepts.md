@@ -177,7 +177,9 @@ Two readings of this chain have both been held at once, so it is worth stating p
   A game ended early has no real final score, so its winner covers. No feed sends spreads yet,
   so these templates stay off until one does (#2360).
 - **A survivor entry plays until it loses** (`SURVIVOR`, #719): one pick a week, each team once
-  a season (by participant, not field row), out after a loss, a tie or a week not submitted by
+  a cycle (by participant, not field row): by default (`reuseTeamsOnceAllUsed`, #787) an entry
+  that has picked every team may pick each once more, so a season longer than the league's team
+  count runs in cycles; with it off, each team once a season. Out after a loss, a tie or a week not submitted by
   its first kickoff, and out for good. A contest may give each entry two **lives** (`lives`,
   #1754; 1 by default, 2 at most): then the first such week costs a life (`LIFE_LOST`, shown red
   while the entry stays "In · 1 life left") and the second puts it out; entries still in rank by

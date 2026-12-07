@@ -186,6 +186,8 @@ C1 and C2) and part 2 (Event emails in Commissioner tools › League settings) a
 the digest (Derek 2026-10-24): the next 14 days by week, every league's at once on Monday at
 3:00 AM US Eastern (`EMAIL_CONFIG.weeklyDigestHour`), nothing for an empty fortnight, events
 with a contest listed as set up, no plan feature of its own, per-event stays the default.
+**#2709 (Derek 2026-12-07):** the muted list became the league's favorite sports: a league
+with favorites hears about them only, one with none hears about every sport league.
 
 **Q3.4 C1 and C2 timing.** **Decided (Derek 2026-10-21):** start with the basic case, one
 email per event: C1 at 10 days, C2 at the later of release and 7 days before start, as above. A

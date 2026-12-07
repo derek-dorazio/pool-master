@@ -715,11 +715,11 @@ in one email listing every default setup covering exactly it, named as the offer
   commissioners and links to the contest's commissioner page.
 
 C1 and C2 go to every active commissioner of every active league, each league sending its own; a
-league that joins after the others were told is told on the next sweep. A league hears about
-every sport league unless its commissioners mute one (#851): the league's `mutedSportLeagueIds`,
-set with `PUT /api/v1/leagues/{id}/event-email-settings` from Commissioner tools › League
-settings › Event emails, and a league muting an event's sport league is not told of it. A sport
-league added later is heard about until muted. A slot set of week slots is told of only when it
+league that joins after the others were told is told on the next sweep. A league with favorite
+sport leagues (#2709, `LeagueFavoriteSportLeague`, set with
+`PUT /api/v1/leagues/{id}/event-email-settings` from Commissioner tools › League settings ›
+Favorite sports) hears only about its favorites; a league with none, the default, hears about
+every sport league (#851). Favorites never restrict anything else. A slot set of week slots is told of only when it
 holds its competition's first week (`firstWeekSlotIds`, on the slot's kind), so a weekly league
 hears of its season's first week only. Its subject (the slot set and league, per person; for C4,
 the contest, per person) sends each once, and a league or contest already told is skipped before its
