@@ -210,6 +210,23 @@ describe('A root admin adds a league\'s next Season', () => {
     expect(slots.map((slot) => slot.sportLeagueCompetitionSlotId)).toEqual([unmapped]);
   });
 
+  it('adds the ChampionshipYear row for a year no Season named before, so the new Season counts for it (#2666)', async () => {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const { id: sportLeagueId } = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Next Season ${randomUUID()}`, championshipYear: 2025 });
+    const mappingId = await syncLeagueTo(prisma, sportLeagueId, 'pga');
+    await syncSeasonsTo(prisma, sportLeagueId, mappingId, [2026, 2027]);
+    // 2088 is a year no migration or other test names.
+    await prisma.championshipYear.deleteMany({ where: { id: 2088, seasons: { none: {} }, leagueYears: { none: {} }, emailSubjects: { none: {} } } });
+
+    const res = await postSeason(sportLeagueId, admin, { name: '2088', championshipYear: 2088, startsAt: '2088-01-01T00:00:00.000Z', endsAt: '2088-12-31T23:59:59.999Z', providerSeasonId: '2088' });
+
+    expect(res.statusCode).toBe(201);
+    const { sportLeagueSeasonId } = res.json<CreatedSportLeagueSeasonResponse>();
+    const season = await prisma.sportLeagueSeason.findUniqueOrThrow({ where: { id: sportLeagueSeasonId }, select: { year: { select: { id: true } } } });
+    expect(season.year).toEqual({ id: 2088 });
+  });
+
   it('refuses a Season not after the latest, one that ends before it starts, a provider id another Season has, a league with no feed, and a member', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });

@@ -9,8 +9,6 @@ import {
   SquadMembershipStatus,
 } from '@poolmaster/shared/domain';
 import {
-  MemberNotFoundError,
-  MemberOperationError,
   MemberService,
 } from '../../../packages/core-api/src/modules/leagues/member-service';
 import { buildMembership } from '../../factories';
@@ -96,7 +94,7 @@ describe('MemberService', () => {
       leagueId: 'league-1',
       targetUserId: 'missing-user',
       newRole: LeagueRole.MEMBER,
-    })).rejects.toBeInstanceOf(MemberNotFoundError);
+    })).rejects.toMatchObject({ code: 'LEAGUE_MEMBER_NOT_FOUND', statusCode: 404 });
   });
 
   it('rejects changing the role for an inactive member', async () => {
@@ -233,6 +231,6 @@ describe('MemberService', () => {
       squadOwnerInvitations: fakeSquadOwnerInvitationRepo(),
     }));
 
-    await expect(service.removeMember('league-1', 'user-1')).rejects.toBeInstanceOf(MemberOperationError);
+    await expect(service.removeMember('league-1', 'user-1')).rejects.toMatchObject({ code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED', statusCode: 400 });
   });
 });

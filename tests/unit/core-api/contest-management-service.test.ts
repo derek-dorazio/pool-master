@@ -63,7 +63,6 @@ import type {
   SportLeagueSeasonRepository,
 } from '@poolmaster/shared/db';
 import {
-  ContestManagementError,
   ContestManagementService,
   type ContestCreateSportEventReader,
   type ContestManagementServiceDeps,
@@ -405,7 +404,7 @@ function createSportEventReader(overrides?: Partial<{
     isPlayerSetBuilt: jest.fn().mockResolvedValue(overrides?.playerSetBuilt ?? true),
     findKnockoutProblem: jest.fn().mockResolvedValue(overrides?.knockoutProblem !== undefined ? overrides.knockoutProblem : overrides?.bracketProblem ?? null),
     // The event's own timing for an ordinary contest; a later round's start would read its games, of which this event has none.
-    findCutoffTiming: mockFn<ContestCreateSportEventReader['findCutoffTiming']>(async (sportEvent, cutoff) => cutoffTiming(cutoff, sportEvent, [])),
+    findCutoffTiming: mockFn<ContestCreateSportEventReader['findCutoffTiming']>(async (sportEvent, cutoff, now) => cutoffTiming(cutoff, sportEvent, [], now)),
     findSquaresGameChoices: jest.fn().mockResolvedValue([]),
     // Any event asked for is found, as the one it is asked by (#2302): a contest's events are read by their ids.
     findById: jest.fn(async (id: string) => ({
@@ -1537,7 +1536,7 @@ describe('ContestManagementService', () => {
       thrown = error;
     }
 
-    expect(thrown).toBeInstanceOf(ContestManagementError);
+    expect(thrown).toMatchObject({ statusCode: expect.any(Number) as unknown, code: expect.any(String) as unknown });
     expect((thrown as Error).message).toBe('Contest configuration template not found');
   });
 
@@ -1567,7 +1566,8 @@ describe('ContestManagementService', () => {
       thrown = error;
     }
 
-    expect(thrown).not.toBeInstanceOf(ContestManagementError);
+    // An invariant break, not a refusal: it states no status for a caller.
+    expect(thrown).not.toHaveProperty('statusCode');
     expect((thrown as Error).message).toBe('Contest contest-1 has no configuration: a contest is created with its configuration');
   });
 
@@ -1946,7 +1946,6 @@ describe('ContestManagementService', () => {
     });
   });
 });
-
 
 describe('ContestManagementService budget rules (#93)', () => {
   beforeAll(() => {
@@ -2440,7 +2439,7 @@ describe('ContestManagementService — a contest of several events', () => {
       isPlayerSetBuilt: jest.fn().mockResolvedValue(true),
       findKnockoutProblem: jest.fn().mockResolvedValue(null),
       countCoveredRounds: jest.fn().mockResolvedValue(4),
-      findCutoffTiming: mockFn<ContestCreateSportEventReader['findCutoffTiming']>(async (sportEvent, cutoff) => cutoffTiming(cutoff, sportEvent, [])),
+      findCutoffTiming: mockFn<ContestCreateSportEventReader['findCutoffTiming']>(async (sportEvent, cutoff, now) => cutoffTiming(cutoff, sportEvent, [], now)),
       findSquaresGameChoices: jest.fn().mockResolvedValue([]),
     };
   }
@@ -3456,8 +3455,8 @@ describe('ContestManagementService squares rules (#711)', () => {
     const { contestCoreRepo, reader, service } = squaresService(MatchStatus.SCHEDULED);
     const live = legacyMatch({ id: 'match-1', roundNumber: 4, status: MatchStatus.IN_PROGRESS });
     const liveMatch = { ...live, games: live.games.map((game) => ({ ...game, id: GAME_ID })) };
-    reader.findCutoffTiming.mockImplementation(async (sportEvent: Parameters<ContestCreateSportEventReader['findCutoffTiming']>[0], cutoff: Parameters<ContestCreateSportEventReader['findCutoffTiming']>[1]) =>
-      cutoffTiming(cutoff, sportEvent, [liveMatch]));
+    reader.findCutoffTiming.mockImplementation(async (sportEvent: Parameters<ContestCreateSportEventReader['findCutoffTiming']>[0], cutoff: Parameters<ContestCreateSportEventReader['findCutoffTiming']>[1], now: Date) =>
+      cutoffTiming(cutoff, sportEvent, [liveMatch], now));
 
     await expect(service.createContest({ leagueId: 'league-1' }, squaresRequest()))
       .rejects.toMatchObject({ code: 'CONTEST_SQUARES_GAME_STARTED' });

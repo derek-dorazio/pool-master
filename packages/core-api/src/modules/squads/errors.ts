@@ -10,6 +10,7 @@ import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
 export class SquadOperationError extends Error {
   code: ApiErrorCode;
+  readonly statusCode = 400;
 
   constructor(message: string, code: ApiErrorCode = 'SQUAD_OPERATION_INVALID') {
     super(message);
