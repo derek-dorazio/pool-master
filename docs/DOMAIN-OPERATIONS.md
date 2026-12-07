@@ -853,7 +853,12 @@ next match; release lets the round after them wait with empty sides, one per win
 come in each region, and a result there places no one. The final is still the one match of the FINAL slot's round. Once the admin sets the next round,
 a changed or cleared result in the round before swaps or empties the team it placed, until that
 team's next match has a result (409 `SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED`). A winner waiting to be
-placed stands `ACTIVE`.
+placed stands `ACTIVE`. A team seated on a later round of a seated bracket that starts no match there (a 1 seed's bye,
+#2749) is a bye still to come: release counts it as one more team entering that round in its group,
+the proposal pairs it with the round before's winners, and it is never counted twice once a side names
+it. Which conference or region a match of a reseeded round belongs to, when no seat or link says, is
+the slot definition's own row (`SportLeagueCompetitionSlotMatchSeedGroup`, by match number), so the
+proposal never pairs across conferences.
 
 A bracket contest scores by `KNOCKOUT_ROUND_POINTS` over the rounds it covers, those whose slot
 its template lists (#2014): a play-in the template leaves out takes no pick and scores nothing,

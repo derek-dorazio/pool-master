@@ -2,7 +2,7 @@
  * The port for a postseason event's bracket seats (#2182): what the bracket is built from, and
  * what setting a seat's team writes. Seats belong to the event's Season slots.
  */
-import type { BackgroundJobRequest, BracketSeat, CompetitionFieldSource, PlayInLink, ProviderPlayoffSeeds, SlotKind, SlotPairing } from '../domain';
+import type { BackgroundJobRequest, BracketSeat, CompetitionFieldSource, MatchSeedGroup, PlayInLink, ProviderPlayoffSeeds, SlotKind, SlotPairing } from '../domain';
 
 /** One round of the event, the Season slot it is played in, and how that slot's winners pair next. */
 export interface EventBracketRound {
@@ -43,6 +43,8 @@ export interface EventBracketSeats {
   fieldSource: CompetitionFieldSource;
   /** Its PLAY_IN slots' links this Season (10h.2f.2), `slotId` the play-in Season slot. */
   playInLinks: PlayInLink[];
+  /** The seed group of each match no seat or link gives one (#2749), `slotId` the Season slot. */
+  matchGroups: MatchSeedGroup[];
 }
 
 /** One seat's team: a participant, or null to clear it, and when it was set (null with no team). */

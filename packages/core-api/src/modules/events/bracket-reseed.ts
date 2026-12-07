@@ -8,6 +8,9 @@
  * the winners of the round before plus any team placed straight into it (a bye), and each stays
  * in its own seed group (its region or conference), unless the round has no match in that group and
  * a league-wide one (a final between conference champions, #2557). A side an earlier match's link fills keeps that winner.
+ * A bye whose seat waits out the pairing (the NFL's 1 seeds, #2749) is named on no side until the
+ * round is set: it enters from its seat (`ReseedBye`), in its seat's group, and counts as entering
+ * only while no side of its round names it, so a set round never counts it twice.
  */
 
 import { isMatchUnplayed, reseedsNextSlot, MatchStatus, sideParticipantId, winnerParticipantId, type SportEventRoundMatch, hasPeriodScores } from '@poolmaster/shared/domain';
@@ -16,6 +19,28 @@ import { isMatchUnplayed, reseedsNextSlot, MatchStatus, sideParticipantId, winne
 export interface RoundMatchup {
   matchNumber: number;
   sides: readonly { sideNumber: number; sportEventParticipantId: string }[];
+}
+
+/**
+ * A team entering a reseeded round on a bye (#2749): its field row, the round, and its seat's seed
+ * group. From the Season seats (`reseededByes`), the one reading of who waits out a pairing.
+ */
+export interface ReseedBye {
+  roundNumber: number;
+  sportEventParticipantId: string;
+  seedGroupId: string | null;
+}
+
+/** The byes entering a round that no side of the round names yet: once placed, a bye holds its side. */
+function byesToCome(round: readonly Pick<SportEventRoundMatch, 'id' | 'sides' | 'roundNumber'>[], roundNumber: number, byes: readonly ReseedBye[]): ReseedBye[] {
+  const named = new Set(round.flatMap((match) => SIDES.map((side) => sideOf(match, side))));
+  return byes.filter((bye) => bye.roundNumber === roundNumber && !named.has(bye.sportEventParticipantId));
+}
+
+/** A bye's seed group in its round (`groupInRound`), named as the round's matches of that group name it. */
+function byeGroup(round: readonly Pick<SportEventRoundMatch, 'seedGroupId' | 'seedGroupName'>[], bye: ReseedBye): { seedGroupId: string | null; seedGroupName: string | null } {
+  const seedGroupName = round.find((match) => match.seedGroupId === bye.seedGroupId)?.seedGroupName ?? null;
+  return groupInRound(round, { seedGroupId: bye.seedGroupId, seedGroupName });
 }
 
 /** One team entering a reseeded round: its field row, its seed and the seed group it plays in. */
@@ -84,19 +109,21 @@ export interface ReseededPlaceGap {
  * (fewer). It counts the round before's matches, not its named teams, since in a round after a
  * reseeded round those are placed later too.
  */
-export function findReseededPlaceGaps(bracket: readonly SportEventRoundMatch[]): ReseededPlaceGap[] {
+export function findReseededPlaceGaps(bracket: readonly SportEventRoundMatch[], byes: readonly ReseedBye[] = []): ReseededPlaceGap[] {
   const fedSides = linkedSides(bracket);
   const gaps: ReseededPlaceGap[] = [];
   for (const roundNumber of [...reseededRounds(bracket)].sort((left, right) => left - right)) {
     const round = bracket.filter((match) => match.roundNumber === roundNumber);
     const unlinkedBefore = bracket.filter((match) => match.roundNumber === roundNumber - 1 && match.advancesToMatchId === null)
       .map((match) => ({ ...match, ...groupInRound(round, match) }));
-    for (const group of seedGroupsOf([...round, ...unlinkedBefore])) {
+    const comingByes = byesToCome(round, roundNumber, byes).map((bye) => byeGroup(round, bye));
+    for (const group of seedGroupsOf([...round, ...unlinkedBefore, ...comingByes])) {
       const openPlaces = round
         .filter((match) => match.seedGroupId === group.seedGroupId)
         .flatMap((match) => SIDES.filter((side) => sideOf(match, side) === null && !isLinked(fedSides, match.id, side)))
         .length;
-      const winnersToCome = unlinkedBefore.filter((match) => match.seedGroupId === group.seedGroupId).length;
+      const winnersToCome = unlinkedBefore.filter((match) => match.seedGroupId === group.seedGroupId).length
+        + comingByes.filter((bye) => bye.seedGroupId === group.seedGroupId).length;
       if (openPlaces !== winnersToCome) gaps.push({ roundNumber, ...group, openPlaces, winnersToCome });
     }
   }
@@ -118,7 +145,7 @@ function groupInRound(round: readonly Pick<SportEventRoundMatch, 'seedGroupId'>[
 }
 
 /** The seed groups of some matches, each once by id in first-match order, with the name it shows. */
-function seedGroupsOf(matches: readonly SportEventRoundMatch[]): { seedGroupId: string | null; seedGroupName: string | null }[] {
+function seedGroupsOf(matches: readonly Pick<SportEventRoundMatch, 'seedGroupId' | 'seedGroupName'>[]): { seedGroupId: string | null; seedGroupName: string | null }[] {
   const groups = new Map<string | null, string | null>();
   for (const match of matches) if (!groups.has(match.seedGroupId)) groups.set(match.seedGroupId, match.seedGroupName);
   return [...groups].map(([seedGroupId, seedGroupName]) => ({ seedGroupId, seedGroupName }));
@@ -158,7 +185,7 @@ export function roundPlacementBlocker(bracket: readonly SportEventRoundMatch[], 
  * region; a team named in the round that did not play the round before is a bye, and a side a
  * link fills keeps its winner. Both hold their place.
  */
-function enteringTeams(bracket: readonly SportEventRoundMatch[], roundNumber: number, seedOf: ReadonlyMap<string, number | null>): EnteringTeam[] {
+function enteringTeams(bracket: readonly SportEventRoundMatch[], roundNumber: number, seedOf: ReadonlyMap<string, number | null>, byes: readonly ReseedBye[]): EnteringTeam[] {
   const previous = bracket.filter((match) => match.roundNumber === roundNumber - 1);
   const round = bracket.filter((match) => match.roundNumber === roundNumber);
   const playedBefore = new Set(previous.flatMap((match) => SIDES.map((side) => sideOf(match, side))).filter((id): id is string => id !== null));
@@ -181,7 +208,13 @@ function enteringTeams(bracket: readonly SportEventRoundMatch[], roundNumber: nu
         ? []
         : [{ sportEventParticipantId: rowId, seedNumber: seedOf.get(rowId) ?? null, ...groupInRound(round, match), fixedAt: null }];
     });
-  return [...fixed.values(), ...winners];
+  const seated = byesToCome(round, roundNumber, byes).map((bye) => ({
+    sportEventParticipantId: bye.sportEventParticipantId,
+    seedNumber: seedOf.get(bye.sportEventParticipantId) ?? null,
+    ...byeGroup(round, bye),
+    fixedAt: null,
+  }));
+  return [...fixed.values(), ...winners, ...seated];
 }
 
 /**
@@ -195,9 +228,10 @@ export function proposeRoundMatchups(
   bracket: readonly SportEventRoundMatch[],
   roundNumber: number,
   seedOf: ReadonlyMap<string, number | null>,
+  byes: readonly ReseedBye[] = [],
 ): { matchups: RoundMatchup[]; problems: string[] } {
   const round = bracket.filter((match) => match.roundNumber === roundNumber).sort((left, right) => left.matchNumber - right.matchNumber);
-  const teams = enteringTeams(bracket, roundNumber, seedOf);
+  const teams = enteringTeams(bracket, roundNumber, seedOf, byes);
   const problems: string[] = [];
   const placed = new Map<number, { host: string | null; visitor: string | null }>(round.map((match) => [match.matchNumber, { host: null, visitor: null }]));
 
@@ -255,6 +289,7 @@ export function findRoundMatchupProblems(
   roundNumber: number,
   matchups: readonly RoundMatchup[],
   seedOf: ReadonlyMap<string, number | null>,
+  byes: readonly ReseedBye[] = [],
 ): string[] {
   const problems: string[] = [];
   const round = bracket.filter((match) => match.roundNumber === roundNumber);
@@ -268,7 +303,7 @@ export function findRoundMatchupProblems(
   const unset = round.filter((match) => !given.has(match.matchNumber)).map((match) => match.matchNumber);
   if (unset.length > 0) problems.push(`match${unset.length === 1 ? '' : 'es'} ${unset.join(', ')} of round ${roundNumber} ${unset.length === 1 ? 'is' : 'are'} not set`);
 
-  const teams = new Map(enteringTeams(bracket, roundNumber, seedOf).map((team) => [team.sportEventParticipantId, team]));
+  const teams = new Map(enteringTeams(bracket, roundNumber, seedOf, byes).map((team) => [team.sportEventParticipantId, team]));
   const seen = new Set<string>();
   for (const matchup of given.values()) {
     const match = byNumber.get(matchup.matchNumber);

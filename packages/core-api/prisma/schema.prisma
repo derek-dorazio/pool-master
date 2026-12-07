@@ -1309,13 +1309,13 @@ model Squad {
   createdAt DateTime           @default(now()) @map("created_at") @db.Timestamptz
   updatedAt DateTime           @updatedAt @map("updated_at") @db.Timestamptz
 
-  league           League                 @relation(fields: [leagueId], references: [id])
-  creator          User                   @relation("SquadCreatedBy", fields: [createdBy], references: [id])
-  memberships      SquadMembership[]
-  entries          ContestEntry[]
-  ownerInvitations SquadOwnerInvitation[]
-  squadFinishes    ContestSquadFinish[]
-  cupStandings     CupStanding[]
+  league                    League                           @relation(fields: [leagueId], references: [id])
+  creator                   User                             @relation("SquadCreatedBy", fields: [createdBy], references: [id])
+  memberships               SquadMembership[]
+  entries                   ContestEntry[]
+  ownerInvitations          SquadOwnerInvitation[]
+  squadFinishes             ContestSquadFinish[]
+  cupStandings              CupStanding[]
   championshipYearStandings LeagueChampionshipYearStanding[]
 
   @@unique([leagueId, name])
@@ -3396,15 +3396,15 @@ model ContestSquadFinish {
 model ChampionshipYear {
   /// The year itself, e.g. 2026.
   /// Source: MIGRATION | ADMIN (with the first Season that names it, #1995). Write: ONCE.
-  id        Int      @id
+  id        Int                          @id
   /// OPEN until the hourly check settles it: past its settle date (`championshipYearSettlesAt`) and
   /// every league with contests in it closed (#2666). SETTLED is never reopened.
   /// Source: COMPUTED (`ChampionshipYearSettleScheduler.checkYear`). Write: UPDATED.
   status    PrismaChampionshipYearStatus @default(OPEN)
   /// When the hourly check settled the year; null while OPEN.
   /// Source: SYSTEM. Write: ONCE.
-  settledAt DateTime? @map("settled_at") @db.Timestamptz
-  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz
+  settledAt DateTime?                    @map("settled_at") @db.Timestamptz
+  createdAt DateTime                     @default(now()) @map("created_at") @db.Timestamptz
 
   seasons       SportLeagueSeason[]
   leagueYears   LeagueChampionshipYear[]
@@ -3434,10 +3434,10 @@ model LeagueChampionshipYear {
   /// Source: FK (PlatformChampionshipProfile, the league's at close). Write: ONCE.
   platformChampionshipProfileId String   @map("platform_championship_profile_id") @db.Uuid
 
-  league                      League                      @relation(fields: [leagueId], references: [id], onDelete: Cascade)
-  year                        ChampionshipYear            @relation(fields: [championshipYear], references: [id], onDelete: Restrict, map: "league_championship_years_championship_year_fkey")
-  platformPointsProfile       PlatformPointsProfile       @relation(fields: [platformPointsProfileId], references: [id], onDelete: NoAction)
-  platformChampionshipProfile PlatformChampionshipProfile @relation(fields: [platformChampionshipProfileId], references: [id], onDelete: Restrict)
+  league                      League                           @relation(fields: [leagueId], references: [id], onDelete: Cascade)
+  year                        ChampionshipYear                 @relation(fields: [championshipYear], references: [id], onDelete: Restrict, map: "league_championship_years_championship_year_fkey")
+  platformPointsProfile       PlatformPointsProfile            @relation(fields: [platformPointsProfileId], references: [id], onDelete: NoAction)
+  platformChampionshipProfile PlatformChampionshipProfile      @relation(fields: [platformChampionshipProfileId], references: [id], onDelete: Restrict)
   standings                   LeagueChampionshipYearStanding[]
 
   @@unique([leagueId, championshipYear])
@@ -5970,6 +5970,8 @@ model SportLeagueCompetitionSeedGroup {
   /// Through the league, so the conference is the league's own.
   conference     SportLeagueConference?                           @relation(fields: [sportLeagueId, conferenceId], references: [sportLeagueId, id], onDelete: Restrict, map: "sport_league_competition_seed_groups_conference_fkey")
   seats          SportLeagueCompetitionSlotBracketSeat[]
+  /// The seat-less, link-less matches it plays (#2749).
+  slotMatches    SportLeagueCompetitionSlotMatchSeedGroup[]
   seasonSeats    SportLeagueSeasonCompetitionSlotBracketSeat[]
   seasonNames    SportLeagueSeasonCompetitionSeedGroup[]
   matches        SportEventRoundMatch[]
@@ -6073,6 +6075,38 @@ model SportLeagueCompetitionSlotBracketSeat {
   @@map("sport_league_competition_slot_bracket_seats")
 }
 
+/// The seed group that plays one match of a postseason slot no seat and no link gives a group
+/// (#2749): a match of a slot after a reseeded one, which a bye's seat waits out and no winner is
+/// linked into (the NFL's Divisional matches 1-2 AFC and 3-4 NFC, Conference Championship 1 AFC and
+/// 2 NFC). A row only where the seats and links name nothing: the league-wide final takes none.
+/// Fixed by the league's format, so a definition row, never a Season's. The seated bracket reads it
+/// as one more source of a match's group (`bracketFromSeats`), refusing a row that disagrees with a
+/// seat or a link (MATCH_GROUP_CONFLICT). A database check holds the match number to 1 or more; the
+/// bracket rule refuses one past the slot's matches. Set by migration.
+/// Definitive for: which seed group plays a seat-less, link-less match of a postseason slot, timeless.
+model SportLeagueCompetitionSlotMatchSeedGroup {
+  id                           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (SportLeagueCompetition). Write: ONCE.
+  sportLeagueCompetitionId     String   @map("sport_league_competition_id") @db.Uuid
+  /// Source: FK (SportLeagueCompetitionSlot). Write: ONCE.
+  sportLeagueCompetitionSlotId String   @map("sport_league_competition_slot_id") @db.Uuid
+  /// The match of the slot, numbered in bracket order as its seats' are.
+  /// Source: MIGRATION. Write: ONCE.
+  matchNumber                  Int      @map("match_number")
+  /// Source: FK (SportLeagueCompetitionSeedGroup). Write: ONCE.
+  seedGroupId                  String   @map("seed_group_id") @db.Uuid
+  createdAt                    DateTime @default(now()) @map("created_at") @db.Timestamptz
+
+  /// Through the competition, so the slot and the group are of one competition.
+  slot      SportLeagueCompetitionSlot      @relation(fields: [sportLeagueCompetitionId, sportLeagueCompetitionSlotId], references: [sportLeagueCompetitionId, id], onDelete: Cascade, map: "sport_league_competition_slot_match_seed_groups_slot_fkey")
+  seedGroup SportLeagueCompetitionSeedGroup @relation(fields: [sportLeagueCompetitionId, seedGroupId], references: [sportLeagueCompetitionId, id], onDelete: Restrict, map: "sport_league_competition_slot_match_seed_groups_seed_group_fkey")
+
+  @@unique([sportLeagueCompetitionSlotId, matchNumber], map: "sport_league_competition_slot_match_seed_groups_match_key")
+  @@index([sportLeagueCompetitionId, sportLeagueCompetitionSlotId], map: "sport_league_competition_slot_match_seed_groups_slot_idx")
+  @@index([sportLeagueCompetitionId, seedGroupId], map: "sport_league_competition_slot_match_seed_groups_seed_group_idx")
+  @@map("sport_league_competition_slot_match_seed_groups")
+}
+
 /// One slot definition in a competition, timeless (#2002, #2153): a week, a knockout round or a recurring
 /// tournament, and the strong key that Seasons, events, contest templates and event pages link
 /// on. Set by migration. Database checks: the key is a code, `weekNumber` is set exactly for a
@@ -6147,6 +6181,8 @@ model SportLeagueCompetitionSlot {
   cupSlots         SportLeagueCupDefinitionSlot[]
   eventPages       EventPage[]
   bracketSeats     SportLeagueCompetitionSlotBracketSeat[]
+  /// The seed groups of its seat-less, link-less matches (#2749).
+  matchSeedGroups  SportLeagueCompetitionSlotMatchSeedGroup[]
   /// The play-in links of a PLAY_IN definition slot (#2369).
   playInLinks      SportLeagueCompetitionPlayInLink[]
 

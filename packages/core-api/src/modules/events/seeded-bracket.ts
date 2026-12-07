@@ -8,7 +8,8 @@
 
 import type { BracketSeatTeam, EventBracketSeats, SeasonSlotBracketSeats } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
-import { bracketFromSeats, HomeAway, PlayInLinkTargetKind, type BracketSeat, type BracketShapeProblem } from '@poolmaster/shared/domain';
+import { bracketFromSeats, HomeAway, PlayInLinkTargetKind, reseededByes, type BracketSeat, type BracketShapeProblem } from '@poolmaster/shared/domain';
+import type { ReseedBye } from './bracket-reseed';
 import type { BracketMatchInput } from './sport-event-bracket-service';
 
 /** The side a seeded match's better seed starts on, as the seats are set (#2182). */
@@ -193,7 +194,7 @@ export function seededBracketOf(
   neutralRounds: ReadonlySet<number>,
 ): { bracket: BracketMatchInput[] } | { problems: BracketShapeProblem[] } {
   const slots = data.rounds.map((round) => ({ slotId: round.seasonSlotId, slotKind: round.slotKind, pairing: round.pairing }));
-  const { matches, problems } = bracketFromSeats(slots, seats, data.playInLinks);
+  const { matches, problems } = bracketFromSeats(slots, seats, data.playInLinks, data.matchGroups);
   if (problems.length > 0) return { problems };
   const roundOf = new Map(data.rounds.map((round) => [round.seasonSlotId, round.roundNumber]));
   const rowOf = new Map(field.map((row) => [row.participantId, row.id]));
@@ -228,4 +229,20 @@ export function seededBracketOf(
       };
     }),
   };
+}
+
+/**
+ * The event's teams entering a reseeded round on a bye (#2749): each seated team whose seat waits
+ * out its slot's pairing (`reseededByes`), on the round that plays the slot, as its field row. A team
+ * not in the field yet enters nothing; the bracket's field check names it.
+ */
+export function reseedByesOf(data: Pick<EventBracketSeats, 'rounds' | 'seats'>, field: readonly Pick<SeatFieldRow, 'id' | 'participantId'>[]): ReseedBye[] {
+  const slots = data.rounds.map((round) => ({ slotId: round.seasonSlotId, slotKind: round.slotKind, pairing: round.pairing }));
+  const roundOf = new Map(data.rounds.map((round) => [round.seasonSlotId, round.roundNumber]));
+  const rowOf = new Map(field.map((row) => [row.participantId, row.id]));
+  return reseededByes(slots, data.seats).flatMap((bye) => {
+    const roundNumber = roundOf.get(bye.slotId);
+    const sportEventParticipantId = rowOf.get(bye.participantId);
+    return roundNumber === undefined || sportEventParticipantId === undefined ? [] : [{ roundNumber, sportEventParticipantId, seedGroupId: bye.seedGroupId }];
+  });
 }

@@ -542,6 +542,7 @@ describe('PredictionService on a bracket with a side a play-in feeds (10h.2f.2)'
       seats: [seat('seat-8', first.slot.seasonSlotId, 1, AWAY_SIDE, 8, null), seat('play-in-1', 'play-in-slot', 1, 1, null, 'p-a'), seat('play-in-2', 'play-in-slot', 1, 2, null, 'p-b')],
       seedGroups: [],
       fieldSource: CompetitionFieldSource.FEED,
+      matchGroups: [],
       playInLinks: [{ slotId: 'play-in-slot', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'seat-8' } }],
     };
   };

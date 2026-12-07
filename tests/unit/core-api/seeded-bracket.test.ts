@@ -26,6 +26,7 @@ function playoff(seats: BracketSeat[] = [seat('SF', 'EAST', 1, 1, 1), seat('SF',
     seedGroups: [{ id: 'EAST', name: 'Eastern Conference', conferenceId: 'conf-east' }, { id: 'WEST', name: 'Western Conference', conferenceId: 'conf-west' }],
     fieldSource: CompetitionFieldSource.FEED,
     playInLinks: [],
+    matchGroups: [],
   };
 }
 

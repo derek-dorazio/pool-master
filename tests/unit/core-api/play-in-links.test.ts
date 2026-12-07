@@ -156,6 +156,7 @@ describe('playInAdvancesOf', () => {
     seedGroups: [],
     fieldSource: CompetitionFieldSource.SEATS,
     playInLinks: [],
+    matchGroups: [],
   };
   const match = (id: string, roundNumber: number, matchNumber: number, status = MatchStatus.SCHEDULED) => ({ id, roundNumber, matchNumber, status }) as SportEventRoundMatch;
   const stored = [match('pi-1', 1, 1), match('pi-2', 1, 2), match('pi-3', 1, 3), match('r1-m1', 2, 1), match('r1-m2', 2, 2)];
