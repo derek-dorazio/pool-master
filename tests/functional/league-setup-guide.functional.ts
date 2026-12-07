@@ -1,0 +1,65 @@
+import {
+  acceptInvitation,
+  confirmLeagueSetupSettings,
+  dismissLeagueSetupGuide,
+  generateInviteLink,
+  getLeagueSetupGuide,
+  sendLeagueInvitations,
+} from '@poolmaster/shared/generated/hey-api';
+import { LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
+import { LeagueSetupGuideResponseSchema } from '@poolmaster/shared/dto';
+import { buildLeagueWithCommissioner, buildRegisteredUser } from './builders';
+import { cleanupFunctionalData, disconnectFunctionalPrisma } from './setup';
+import { expectDefined } from '../support/expect-defined';
+
+// A new league's setup guide (#2705) through the real routes: a commissioner sees three steps
+// none done, each step changes as they invite, make a join link and confirm settings, a member
+// who joins shows as joined, and dismissing hides the guide. A plain member is refused.
+
+const RUN = `setup-guide-${Date.now()}`;
+
+afterAll(async () => {
+  await cleanupFunctionalData();
+  await disconnectFunctionalPrisma();
+});
+
+describe('SDK Functional: league setup guide (#2705)', () => {
+  it('shows a new league\'s commissioner three steps, marks invite and settings done as they happen, counts a joined member, and hides the guide once dismissed, refusing a plain member', async () => {
+    const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Guide Starter', leagueName: `First Run ${RUN}` });
+
+    const fresh = await getLeagueSetupGuide({ client: commissioner.client, path: { id: league.id } });
+    expect(fresh.response?.status).toBe(200);
+    const freshGuide = LeagueSetupGuideResponseSchema.parse(expectDefined(fresh.data)).guide;
+    expect(freshGuide.isShown).toBe(true);
+    expect(freshGuide.steps.map((step) => [step.step, step.isDone])).toEqual([
+      [LeagueSetupStep.INVITE_MEMBERS, false],
+      [LeagueSetupStep.REVIEW_SETTINGS, false],
+      [LeagueSetupStep.CREATE_CONTEST, false],
+    ]);
+
+    await sendLeagueInvitations({ client: commissioner.client, path: { id: league.id }, body: { emails: [`a-${RUN}@functional.test`, `b-${RUN}@functional.test`] } });
+    const invited = LeagueSetupGuideResponseSchema.parse(expectDefined((await getLeagueSetupGuide({ client: commissioner.client, path: { id: league.id } })).data)).guide;
+    expect(invited.steps[0]).toEqual({ step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.EMAILS_INVITED, count: 2 });
+
+    const member = await buildRegisteredUser({ displayName: 'Guide Joiner' });
+    const link = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
+    await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(link.data).invitation.inviteCode } });
+
+    const confirmed = await confirmLeagueSetupSettings({ client: commissioner.client, path: { id: league.id } });
+    expect(confirmed.response?.status).toBe(200);
+    const confirmedGuide = LeagueSetupGuideResponseSchema.parse(expectDefined(confirmed.data)).guide;
+    expect(confirmedGuide.steps.slice(0, 2)).toEqual([
+      { step: LeagueSetupStep.INVITE_MEMBERS, isDone: true, doneBy: LeagueSetupStepDoneBy.MEMBERS_JOINED, count: 1 },
+      { step: LeagueSetupStep.REVIEW_SETTINGS, isDone: true, doneBy: LeagueSetupStepDoneBy.SETTINGS_CONFIRMED, count: null },
+    ]);
+    expect(confirmedGuide.isShown).toBe(true);
+
+    const byMember = await dismissLeagueSetupGuide({ client: member.client, path: { id: league.id } });
+    expect(byMember.response?.status).toBe(403);
+    expect((await getLeagueSetupGuide({ client: member.client, path: { id: league.id } })).response?.status).toBe(403);
+
+    const dismissed = await dismissLeagueSetupGuide({ client: commissioner.client, path: { id: league.id } });
+    expect(dismissed.response?.status).toBe(200);
+    expect(LeagueSetupGuideResponseSchema.parse(expectDefined(dismissed.data)).guide.isShown).toBe(false);
+  });
+});

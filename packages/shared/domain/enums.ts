@@ -3173,6 +3173,42 @@ export type EventEmailDelivery = (typeof EventEmailDelivery)[keyof typeof EventE
 export const EventEmailDeliveryOrder = alphabeticalOrder('EventEmailDelivery');
 
 /**
+ * A step of a new league's setup guide (#2705), shown to its commissioners on League Home until
+ * every step is done or a commissioner dismisses it. INVITE_MEMBERS: email invitations sent, a join
+ * link made, or a member joined. REVIEW_SETTINGS: a commissioner confirmed the league's settings.
+ * CREATE_CONTEST: any contest in the league, a Set up draft included.
+ */
+export const LeagueSetupStep = {
+  INVITE_MEMBERS: 'INVITE_MEMBERS',
+  REVIEW_SETTINGS: 'REVIEW_SETTINGS',
+  CREATE_CONTEST: 'CREATE_CONTEST',
+} as const;
+export type LeagueSetupStep = (typeof LeagueSetupStep)[keyof typeof LeagueSetupStep];
+/** The order the guide lists its steps in; any step may be done first. */
+export const LeagueSetupStepOrder = explicitOrder<LeagueSetupStep>({
+  INVITE_MEMBERS: 0,
+  REVIEW_SETTINGS: 1,
+  CREATE_CONTEST: 2,
+});
+
+/**
+ * Which fact made a setup guide step done (#2705), so the guide can say "3 joined" or "Join link
+ * ready". MEMBERS_JOINED: members beyond the league's first. EMAILS_INVITED: email invitations
+ * sent. JOIN_LINK_READY: a join link made, shared or not. SETTINGS_CONFIRMED: a commissioner
+ * confirmed the settings. CONTEST_SET_UP: a contest exists in the league.
+ */
+export const LeagueSetupStepDoneBy = {
+  MEMBERS_JOINED: 'MEMBERS_JOINED',
+  EMAILS_INVITED: 'EMAILS_INVITED',
+  JOIN_LINK_READY: 'JOIN_LINK_READY',
+  SETTINGS_CONFIRMED: 'SETTINGS_CONFIRMED',
+  CONTEST_SET_UP: 'CONTEST_SET_UP',
+} as const;
+export type LeagueSetupStepDoneBy = (typeof LeagueSetupStepDoneBy)[keyof typeof LeagueSetupStepDoneBy];
+/** No natural order: A to Z by its display strings. */
+export const LeagueSetupStepDoneByOrder = alphabeticalOrder('LeagueSetupStepDoneBy');
+
+/**
  * How a points profile scores a place (#2035). TABLE: each place's points from the profile's place
  * rows, then its `pointsAfterTable` for every place after them. FIELD_BEATEN: one point for every
  * ranked entry finished behind, plus one for finishing.
