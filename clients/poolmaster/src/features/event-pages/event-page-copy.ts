@@ -1,6 +1,7 @@
 import { displayString } from '@poolmaster/shared/display-strings';
 import { formatContestTypeName, type EventPageAddress } from '@poolmaster/shared/domain';
 import type { EventPageDto, EventPageOfferDto } from '@/lib/api';
+import { daysUntil } from '@/features/shared/ui';
 import { SPORT_BLURBS } from '@/features/contest-types/sport-blurbs';
 
 /** One way to play as its card tells it: the contest type, a line on how it plays, a few facts. */
@@ -152,8 +153,6 @@ export function eventPageOfferCopy(copy: EventPageCopy, offer: EventPageOfferDto
   };
 }
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
 /** What an offer's next slot is shown dated by when it has no date yet: never its event's start. */
 export const SLOT_DATE_TO_BE_SET = displayString('page.eventPages.dateToBeSet');
 
@@ -164,7 +163,7 @@ export const SLOT_DATE_TO_BE_SET = displayString('page.eventPages.dateToBeSet');
 export function formatStartsIn(slot: Pick<EventPageOfferDto['nextSlot'], 'startDate' | 'hasStarted'>, now: Date): string {
   if (slot.hasStarted) return displayString('page.eventPages.startsUnderWay');
   if (slot.startDate === null) return SLOT_DATE_TO_BE_SET;
-  const days = Math.ceil((new Date(slot.startDate).getTime() - now.getTime()) / MS_PER_DAY);
+  const days = daysUntil(slot.startDate, now);
   // Its date has come and no game has started yet: a window's first day, or a late feed.
   if (days <= 0) return displayString('page.eventPages.startsSoon');
   if (days === 1) return displayString('page.eventPages.startsTomorrow');

@@ -50092,6 +50092,10 @@
             "type": "string",
             "description": "A score of 0 as the scoring definition shows it (\"E\" to par, \"0\" points): what a live board shows for every entry while none has a score yet."
           },
+          "standsLevel": {
+            "type": "boolean",
+            "description": "Whether the board stands level (#1768, #2632): the contest is live and no entry has a score yet, so every entry holds 1st together (\"T1\"; \"1\" alone) and its total reads `levelScoreText`. False otherwise, a final board with nothing scored included, whose entries stay unplaced."
+          },
           "countingRule": {
             "type": "object",
             "properties": {
@@ -51094,6 +51098,7 @@
           "boardLayout",
           "scoringDefinitionId",
           "levelScoreText",
+          "standsLevel",
           "countingRule",
           "upsetBonus",
           "unplayedRoundToPar",

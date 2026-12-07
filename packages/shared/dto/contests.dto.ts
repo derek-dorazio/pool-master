@@ -280,6 +280,7 @@ export const ContestLeaderboardResponseSchema = z.object({
     'The participant scoring definition this leaderboard was ranked by. Positions are already ranked and direction-free, and every score comes with its text as this definition shows it.',
   ),
   levelScoreText: z.string().describe('A score of 0 as the scoring definition shows it ("E" to par, "0" points): what a live board shows for every entry while none has a score yet.'),
+  standsLevel: z.boolean().describe('Whether the board stands level (#1768, #2632): the contest is live and no entry has a score yet, so every entry holds 1st together ("T1"; "1" alone) and its total reads `levelScoreText`. False otherwise, a final board with nothing scored included, whose entries stay unplaced.'),
   countingRule: ContestCountingRuleDtoSchema,
   upsetBonus: z.boolean().describe('Whether the contest scores an upset bonus (#1748): a knockout contest whose bonus rule is on, so a client shows each pick\'s bonus in its own column even before any team has earned one. False for every other contest.'),
   unplayedRoundToPar: z.number().int().nullable().describe('What each round a golfer did not play adds to their contest score, in strokes over par: the contest\'s setting, so a client states it in its footnote and shows an unplayed round as this to-par. Null for a contest not scored by golf\'s to-par total.'),
