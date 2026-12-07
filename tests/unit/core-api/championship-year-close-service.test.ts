@@ -43,7 +43,20 @@ class InMemoryChampionshipYears implements Omit<LeagueChampionshipYearRepository
   async close(key: LeagueChampionshipYearKey, closedAt: Date, standings: readonly LeagueChampionshipYearStandingRow[]): Promise<boolean> {
     if (this.closed.has(this.keyOf(key))) return false;
     this.standings.set(this.keyOf(key), standings);
-    this.closed.set(this.keyOf(key), { championshipYear: key.championshipYear, closedAt, platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id });
+    this.closed.set(this.keyOf(key), { championshipYear: key.championshipYear, closedAt, platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, standings: [...standings] });
+    return true;
+  }
+
+  /** A year closed before the close stored its standings: closed, with none stored. */
+  closeWithoutStandings(key: LeagueChampionshipYearKey, closedAt: Date): void {
+    this.closed.set(this.keyOf(key), { championshipYear: key.championshipYear, closedAt, platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, standings: [] });
+  }
+
+  async storeMissingStandings(key: LeagueChampionshipYearKey, standings: readonly LeagueChampionshipYearStandingRow[]): Promise<boolean> {
+    const closed = this.closed.get(this.keyOf(key));
+    if (closed === undefined || closed.standings.length > 0 || standings.length === 0) return false;
+    this.standings.set(this.keyOf(key), standings);
+    this.closed.set(this.keyOf(key), { ...closed, standings: [...standings] });
     return true;
   }
 }
@@ -106,6 +119,22 @@ describe('ChampionshipYearCloseService (#2021, #2666)', () => {
 
     await expect(later.closeYear(NFL_2025)).resolves.toBe(false);
     expect(await years.findClosedYears('league-1')).toEqual([expect.objectContaining({ championshipYear: 2025, closedAt: NOW })]);
+  });
+
+  it('stores the standings of a year closed before the close stored them, keeping its close, and stores them once', async () => {
+    const { years, service } = build(LATER);
+    years.closeWithoutStandings(NFL_2025, NOW);
+    // Something now holds the year open; a closed year stays closed whatever its state says.
+    years.setState(NFL_2025, { unfinishedContestCount: 1 });
+
+    await expect(service.closeJobYear(NFL_2025)).resolves.toEqual({ changedCount: 1 });
+    expect(years.standings.get('league-1:2025')).toEqual([
+      { squadId: 'ann', position: 1, displayPosition: '1', points: 250 },
+      { squadId: 'bo', position: 2, displayPosition: 'T2', points: 180 },
+      { squadId: 'cy', position: 2, displayPosition: 'T2', points: 180 },
+    ]);
+    expect(await years.findClosedYears('league-1')).toEqual([expect.objectContaining({ championshipYear: 2025, closedAt: NOW })]);
+    await expect(service.closeJobYear(NFL_2025)).resolves.toEqual({ changedCount: 0 });
   });
 
   it('closes the year the year-end job names by its league and year', async () => {
