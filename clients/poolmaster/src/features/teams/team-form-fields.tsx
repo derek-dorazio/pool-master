@@ -11,6 +11,7 @@ export function TeamFormFields({
   form,
   idPrefix,
   isViewerOwn,
+  nameHelperText,
 }: {
   disabled: boolean;
   form: UseFormReturn<TeamFormValues>;
@@ -18,12 +19,14 @@ export function TeamFormFields({
   idPrefix: string;
   /** Whether the viewer is naming their own squad ("Your team name") or a commissioner someone else's. */
   isViewerOwn: boolean;
+  /** A line under the name field, such as what a blank name means. */
+  nameHelperText?: string;
 }) {
   const iconKey = form.watch('iconKey');
 
   return (
     <>
-      <FormField error={form.formState.errors.name?.message} id={`${idPrefix}-name`} label={isViewerOwn ? displayString('page.teams.teamFormYourTeamName') : displayString('page.teams.teamFormTeamName')}>
+      <FormField error={form.formState.errors.name?.message} helperText={nameHelperText} id={`${idPrefix}-name`} optional={nameHelperText !== undefined} label={isViewerOwn ? displayString('page.teams.teamFormYourTeamName') : displayString('page.teams.teamFormTeamName')}>
         <Input
           data-testid={`${idPrefix}-name`}
           disabled={disabled}

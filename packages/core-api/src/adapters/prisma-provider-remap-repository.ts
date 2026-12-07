@@ -4,7 +4,7 @@
  */
 import type { Prisma, PrismaClient } from '@prisma/client';
 import type { ProviderRemapRepository, RemapConfirmedSlotGame, RemapGameMappingWrite, RemapMissingMapping, RemapPlayers, RemapProviderMapping, RemapSeasonGames, RemapUnmappedEvent } from '@poolmaster/shared/db';
-import { BackgroundJobType, ContestStatus, ParticipantType, type BackgroundJobStatus, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ParticipantType, type BackgroundJobStatus, type SportLeagueProviderMapping, ACTIVE_LEAGUE_CONTEST_STATUSES } from '@poolmaster/shared/domain';
 import { toSelectedProviderMapping } from './prisma-sport-catalog-repositories';
 import { eventNameIn, eventNamesOf } from './event-names';
 import { catalogProviderLeague } from './provider-catalog';
@@ -184,7 +184,7 @@ export class PrismaProviderRemapRepository implements ProviderRemapRepository {
                 select: { seasonTeam: { select: { team: { select: { providerMappings: { where: { providerId: to.providerRowId, sportLeagueId, participantType: ParticipantType.TEAM }, select: { externalId: true } } } } } } },
               },
               sportEventParticipants: {
-                where: { sportEvent: { slots: { some: { seasonSlot: { contestSlots: { some: { contest: { status: { in: [ContestStatus.OPEN, ContestStatus.ACTIVE] } } } } } } } } },
+                where: { sportEvent: { slots: { some: { seasonSlot: { contestSlots: { some: { contest: { status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] } } } } } } } } },
                 take: 1,
                 select: { id: true },
               },

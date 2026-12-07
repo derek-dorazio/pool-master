@@ -4,10 +4,9 @@
  * its games has its result or was cancelled, and it finished when the last of them was written: a
  * game records no result time of its own, so its last write is when its result went in.
  */
-import { MatchStatus, type SportEventRoundMatch } from '@poolmaster/shared/domain';
+import { type SportEventRoundMatch, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import type { FinishedRound } from '../stroke-play/finished-rounds';
 
-const DECIDED_MATCH_STATUSES: readonly MatchStatus[] = [MatchStatus.COMPLETED, MatchStatus.CANCELLED];
 
 /** Whether round `roundNumber` has games and every one of them is decided: its result is in, or it was cancelled. */
 export function isMatchRoundDecided(

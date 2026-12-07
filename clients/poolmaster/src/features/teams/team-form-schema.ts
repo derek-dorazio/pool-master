@@ -8,3 +8,6 @@ export const teamFormSchema = z.object({
 });
 
 export type TeamFormValues = z.infer<typeof teamFormSchema>;
+
+/** Create team's: a blank name is the API's to choose, after the member (#2638). */
+export const createTeamFormSchema = teamFormSchema.extend({ name: z.string().trim() });
