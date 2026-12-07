@@ -157,6 +157,7 @@ describe('contest-management dto schemas', () => {
       isDefault: true,
       active: true,
       rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, livesDefault: 1, rankedTopNMax: null },
+      fixedEntryLimit: null,
       scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
       scoringBounds: contestScoringBounds(),
       configuration: {
@@ -205,6 +206,8 @@ describe('contest-management dto schemas', () => {
         openBlockedBy: null,
         picksByTier: true,
         rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, livesDefault: 1, rankedTopNMax: null },
+        fixedEntryLimit: null,
+      fixedEntryLimit: null,
         cupWeight: 'NORMAL',
         tiebreaker: null,
         scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },

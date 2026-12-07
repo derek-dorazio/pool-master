@@ -1,4 +1,4 @@
-import { ContestRulesRequestSchema, ContestRulesWithEntryLimitSchema, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
+import { ContestRulesRequestSchema, fixedEntryLimitOf, storedEntryLimit, ContestRulesWithEntryLimitSchema, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
 
 describe('canFillBudgetRoster', () => {
   it('fits when the cheapest golfers for every place cost exactly the cap', () => {
@@ -75,22 +75,16 @@ describe('ranked pick\'em top N limits', () => {
 });
 
 describe('contestRulesProblem (#2626)', () => {
-  it('finds a squares contest that allows anything but one entry per team, unlimited included', () => {
-    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, 2)).toEqual({ kind: 'SQUARES_MORE_THAN_ONE_ENTRY_PER_TEAM' });
-    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, null)).toEqual({ kind: 'SQUARES_MORE_THAN_ONE_ENTRY_PER_TEAM' });
-    expect(contestRulesProblem({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 }, 1)).toBeNull();
-  });
-
   it('finds a draw that counts more scores than it deals each entry, and passes one that counts them all', () => {
-    expect(contestRulesProblem({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 3 }, null))
+    expect(contestRulesProblem({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 3 }))
       .toEqual({ kind: 'DRAW_COUNTS_MORE_THAN_IT_DEALS', countedScores: 3, picksPerEntry: 1 });
-    expect(contestRulesProblem({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 3 }, null)).toBeNull();
+    expect(contestRulesProblem({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 3, countedScores: 3 })).toBeNull();
   });
 
   it('finds a budget contest that counts more scores than its roster holds, and passes one that counts them all', () => {
-    expect(contestRulesProblem({ contestType: ContestType.BUDGET_PICK, rosterSize: 4, countedScores: 5 }, 2))
+    expect(contestRulesProblem({ contestType: ContestType.BUDGET_PICK, rosterSize: 4, countedScores: 5 }))
       .toEqual({ kind: 'BUDGET_COUNTS_MORE_THAN_ITS_ROSTER', countedScores: 5, rosterSize: 4 });
-    expect(contestRulesProblem({ contestType: ContestType.BUDGET_PICK, rosterSize: 4, countedScores: 4 }, 2)).toBeNull();
+    expect(contestRulesProblem({ contestType: ContestType.BUDGET_PICK, rosterSize: 4, countedScores: 4 })).toBeNull();
   });
 });
 
@@ -104,5 +98,21 @@ describe('the entries-per-team limit a rules request sends (#2626)', () => {
       .toMatchObject({ maxEntriesPerSquad: null });
     expect(ContestRulesRequestSchema.parse({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 3 }))
       .toMatchObject({ maxEntriesPerSquad: 3 });
+  });
+});
+
+describe('fixedEntryLimitOf and storedEntryLimit (#2629)', () => {
+  it('fixes one entry per team for squares, whose box limit is the team\'s, and leaves every other contest type to the commissioner', () => {
+    expect(fixedEntryLimitOf(ContestType.SQUARES)).toBe(1);
+    for (const contestType of [ContestType.TIERED, ContestType.BUDGET_PICK, ContestType.RANDOM_DRAW, ContestType.CLUTCH_CARD, ContestType.PICK_EM, ContestType.BRACKET, ContestType.SURVIVOR]) {
+      expect(fixedEntryLimitOf(contestType)).toBeNull();
+    }
+  });
+
+  it('stores the fixed limit whatever was sent, and the sent limit (null for unlimited) where the type fixes none', () => {
+    expect(storedEntryLimit(ContestType.SQUARES, null)).toBe(1);
+    expect(storedEntryLimit(ContestType.SQUARES, 4)).toBe(1);
+    expect(storedEntryLimit(ContestType.PICK_EM, 3)).toBe(3);
+    expect(storedEntryLimit(ContestType.PICK_EM, null)).toBeNull();
   });
 });

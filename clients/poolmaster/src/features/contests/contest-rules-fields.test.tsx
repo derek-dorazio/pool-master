@@ -6,8 +6,8 @@ import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
 import { DEFAULT_CONTEST_RULES, type ContestRulesBounds } from './contest-rules-form';
 
 /** The API's bounds for an event with no tiers yet, and for six tiers of five. */
-const NO_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, tieredRosterChoices: [] };
-const SIX_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, tieredRosterChoices: tieredChoices([5, 5, 5, 5, 5, 5]) };
+const NO_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: [] };
+const SIX_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: tieredChoices([5, 5, 5, 5, 5, 5]) };
 
 const TEAM = sportVocabulary(Sport.FOOTBALL).participant;
 
@@ -61,7 +61,7 @@ describe('contest rules fields for a pick\'em contest', () => {
 
   it('offers ranked games only on a league with a poll, starting the top N at the poll\'s size when ticked', () => {
     const onChange = vi.fn();
-    const ranked: ContestRulesBounds = { limits: { ...RULES_LIMITS, rankedTopNMax: 25 }, tieredRosterChoices: [] };
+    const ranked: ContestRulesBounds = { limits: { ...RULES_LIMITS, rankedTopNMax: 25 }, fixedEntryLimit: null, tieredRosterChoices: [] };
     render(
       <ContestRulesFields bounds={ranked} onChange={onChange} participant={TEAM} salaryCap={null} contestType={ContestType.PICK_EM} tierCount={0} values={DEFAULT_CONTEST_RULES} />,
     );
@@ -73,7 +73,7 @@ describe('contest rules fields for a pick\'em contest', () => {
   });
 
   it('shows the top N input with the saved value when ranked games are on', () => {
-    const ranked: ContestRulesBounds = { limits: { ...RULES_LIMITS, rankedTopNMax: 25 }, tieredRosterChoices: [] };
+    const ranked: ContestRulesBounds = { limits: { ...RULES_LIMITS, rankedTopNMax: 25 }, fixedEntryLimit: null, tieredRosterChoices: [] };
     render(
       <ContestRulesFields bounds={ranked} onChange={vi.fn()} participant={TEAM} salaryCap={null} contestType={ContestType.PICK_EM} tierCount={0} values={{ ...DEFAULT_CONTEST_RULES, pickEmRanked: true, pickEmRankedTopN: '10' }} />,
     );

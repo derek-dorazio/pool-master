@@ -1209,7 +1209,6 @@ export const enUS = {
     CONTEST_SQUARES_GAME_INVALID: 'That game cannot be used for squares.',
     CONTEST_SQUARES_GAME_REQUIRED: 'Choose the game for squares.',
     CONTEST_SQUARES_GAME_STARTED: 'That game has already kicked off, so squares can no longer be played on it.',
-    CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD: 'Each team has one entry in a squares contest.',
     CONTEST_SQUARES_SINGLE_EVENT: 'A squares contest covers exactly one event.',
     CONTEST_TIER_FIELD_OUT_OF_RANGE: 'A tier setting is out of range for this event.',
     CUP_CROWNED: 'This cup has been crowned, so it can no longer change.',
@@ -3556,7 +3555,8 @@ export const enUS = {
       rulesSurvivorReuse: 'Teams can be picked again once every team is used',
       rulesSquaresEmptyBoxes: 'Boxes nobody claims stay empty, and a quarter won by an empty box has no winner.',
       rulesBoxesPerEntry: 'Boxes per entry',
-      rulesSquaresOneEntry: 'One entry per member, which holds their boxes.',
+      rulesFixedEntries_one: 'One entry per member, which holds all their picks.',
+      rulesFixedEntries_other: '{{count}} entries per member.',
       rulesEntriesPerMember: 'Entries per member',
       rulesNoLimit: 'No limit',
       // Commissioner tools: one contest.

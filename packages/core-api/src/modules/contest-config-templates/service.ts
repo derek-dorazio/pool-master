@@ -11,7 +11,7 @@ import type {
   ListContestConfigTemplatesQuery,
   ApiErrorCode,
 } from '@poolmaster/shared/dto';
-import { contestRulesLimits, contestRulesProblem, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules } from '@poolmaster/shared/domain';
+import { contestRulesLimits, contestRulesProblem, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, storedContestRules, storedEntryLimit } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplateDto } from '../../mappers/contest-management.mapper';
 import { contestRulesProblemRefusal } from '../contest-management/contest-rules-problem';
 
@@ -174,7 +174,7 @@ export class ContestConfigTemplateService {
       this.logger.warn({ templateId, pollRankCount }, 'contest template admin update refused for a ranked top N its league cannot take');
       throw new ContestConfigTemplateRankedTopNError(pollRankCount);
     }
-    const rulesProblem = input.configuration === undefined ? null : contestRulesProblem(input.configuration, input.configuration.maxEntriesPerSquad);
+    const rulesProblem = input.configuration === undefined ? null : contestRulesProblem(input.configuration);
     if (rulesProblem !== null) {
       this.logger.warn({ templateId, problem: rulesProblem.kind }, 'contest template admin update refused for rules no contest could be made from');
       const { code, message } = contestRulesProblemRefusal(rulesProblem);
@@ -252,5 +252,5 @@ export class ContestConfigTemplateService {
  * written in, and its entries-per-team limit, which is its own column (absent means no limit).
  */
 function rulesAndEntryLimit({ scoring: _scoring, maxEntriesPerSquad, ...rules }: ContestRulesRequest): Pick<ContestConfigTemplateUpdate, 'rules' | 'maxEntriesPerSquad'> {
-  return { rules: storedContestRules(rules), maxEntriesPerSquad };
+  return { rules: storedContestRules(rules), maxEntriesPerSquad: storedEntryLimit(rules.contestType, maxEntriesPerSquad) };
 }

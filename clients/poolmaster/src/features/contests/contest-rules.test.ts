@@ -16,8 +16,8 @@ import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
 import { DEFAULT_CONTEST_RULES, parseContestRules, toContestRulesValues, type ContestRulesBounds } from './contest-rules-form';
 
 /** The API's bounds for an event with no tiers yet, and for six tiers of five. */
-const NO_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, tieredRosterChoices: [] };
-const SIX_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, tieredRosterChoices: tieredChoices([5, 5, 5, 5, 5, 5]) };
+const NO_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: [] };
+const SIX_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: tieredChoices([5, 5, 5, 5, 5, 5]) };
 
 const GOLFER = sportVocabulary(Sport.GOLF).participant;
 const HORSE = sportVocabulary(Sport.HORSE_RACING).participant;
@@ -119,7 +119,7 @@ describe('contest rules form', () => {
   });
 
   it('checks a count only for a whole number until a setup brings the API\'s limits', () => {
-    const unbounded: ContestRulesBounds = { limits: null, tieredRosterChoices: [] };
+    const unbounded: ContestRulesBounds = { limits: null, fixedEntryLimit: null, tieredRosterChoices: [] };
     expect(parseContestRules({ ...valid, rosterSize: '13', countedScores: '4' }, ContestType.BUDGET_PICK, unbounded, GOLFER).error).toBeNull();
     expect(parseContestRules({ ...valid, rosterSize: '0' }, ContestType.BUDGET_PICK, unbounded, GOLFER).error).toBe('Golfers per entry must be a positive whole number.');
     expect(parseContestRules({ ...valid, picksPerEntry: '0' }, ContestType.RANDOM_DRAW, unbounded, GOLFER).error).toBe('Golfers per entry must be a positive whole number.');
@@ -175,7 +175,7 @@ describe('pick\'em rules', () => {
   });
 
   it('sends a ranked pick\'em\'s top N when the league\'s poll allows it, and refuses one above the poll size', () => {
-    const RANKED: ContestRulesBounds = { limits: { ...RULES_LIMITS, rankedTopNMax: 25 }, tieredRosterChoices: [] };
+    const RANKED: ContestRulesBounds = { limits: { ...RULES_LIMITS, rankedTopNMax: 25 }, fixedEntryLimit: null, tieredRosterChoices: [] };
     const ranked = (pickEmRankedTopN: string) => ({ ...DEFAULT_CONTEST_RULES, pickEmRanked: true, pickEmRankedTopN });
 
     expect(parseContestRules(ranked('10'), ContestType.PICK_EM, RANKED, TEAM))

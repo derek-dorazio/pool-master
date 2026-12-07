@@ -2,7 +2,6 @@ import type { ContestRulesProblem } from '@poolmaster/shared/domain';
 import {
   CONTEST_BUDGET_FIELD_OUT_OF_RANGE,
   CONTEST_DRAW_FIELD_OUT_OF_RANGE,
-  CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD,
 } from '@poolmaster/shared/dto';
 import type { ApiErrorCode } from '@poolmaster/shared/dto';
 
@@ -12,8 +11,6 @@ import type { ApiErrorCode } from '@poolmaster/shared/dto';
  */
 export function contestRulesProblemRefusal(problem: ContestRulesProblem): { code: ApiErrorCode; message: string } {
   switch (problem.kind) {
-    case 'SQUARES_MORE_THAN_ONE_ENTRY_PER_TEAM':
-      return { code: CONTEST_SQUARES_ONE_ENTRY_PER_SQUAD, message: 'A squares contest takes one entry per squad.' };
     case 'DRAW_COUNTS_MORE_THAN_IT_DEALS':
       return {
         code: CONTEST_DRAW_FIELD_OUT_OF_RANGE,

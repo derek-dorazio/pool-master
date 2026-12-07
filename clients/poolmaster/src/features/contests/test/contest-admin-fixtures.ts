@@ -238,6 +238,7 @@ export function buildManagedContest(
       countedScores: 4,
     },
     rulesLimits: RULES_LIMITS,
+    fixedEntryLimit: null,
     scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } },
     scoringBounds: SCORING_BOUNDS,
     salaryCap: null,

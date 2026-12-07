@@ -12,6 +12,8 @@ import type { ContestRulesLimitsDto, TieredRosterChoiceDto } from '@/lib/api';
  */
 export type ContestRulesBounds = {
   limits: ContestRulesLimitsDto | null;
+  /** The entries-per-team limit the contest type fixes (#2629): the form shows no entry limit fields and sends none. Null: the commissioner sets it. */
+  fixedEntryLimit: number | null;
   tieredRosterChoices: readonly TieredRosterChoiceDto[];
 };
 
@@ -79,7 +81,10 @@ type RulesResult =
   | { configuration: ContestConfigurationRequest; error: null }
   | { configuration: null; error: string };
 
-/** Entries per member, the part of the rules every format shares: null sends unlimited (#2626). */
+/**
+ * Entries per member, the part of the rules every format shares: null sends unlimited (#2626).
+ * Where the contest type fixes the limit (#2629) the form sends none, and the API stores its own.
+ */
 function withEntryLimit<T extends object>(values: ContestRulesValues, rules: T):
   | { configuration: T & { maxEntriesPerSquad: number | null }; error: null }
   | { configuration: null; error: string } {
@@ -179,15 +184,15 @@ function parseSurvivorRules(values: ContestRulesValues): RulesResult {
 }
 
 /**
- * The squares rules (#711): how many boxes an entry may claim. A squares contest takes one entry
- * per member, whatever the entry limit fields hold, since the box limit is per entry.
+ * The squares rules (#711): how many boxes an entry may claim. Its entry limit is the one the
+ * contest type fixes (#2629), sent as none.
  */
 function parseSquaresRules(values: ContestRulesValues, limits: ContestRulesLimitsDto | null): RulesResult {
   const maxSquaresPerEntry = parseWholeNumber(values.maxSquaresPerEntry);
   if (maxSquaresPerEntry === null || (limits !== null && maxSquaresPerEntry > limits.maxSquaresPerEntryMax)) {
     return { configuration: null, error: outOfRange(displayString('page.contests.rulesBoxesPerEntry'), limits?.maxSquaresPerEntryMax) };
   }
-  return { configuration: { contestType: ContestType.SQUARES, maxSquaresPerEntry, maxEntriesPerSquad: 1 }, error: null };
+  return withEntryLimit(values, { contestType: ContestType.SQUARES, maxSquaresPerEntry });
 }
 
 /**
@@ -195,11 +200,13 @@ function parseSquaresRules(values: ContestRulesValues, limits: ContestRulesLimit
  * in the words the form shows.
  */
 export function parseContestRules(
-  values: ContestRulesValues,
+  formValues: ContestRulesValues,
   contestType: EditableContestType,
   bounds: ContestRulesBounds,
   participant: SportNoun,
 ): RulesResult {
+  // A contest type that fixes its entry limit (#2629) sends none: the API stores its own.
+  const values = bounds.fixedEntryLimit === null ? formValues : { ...formValues, unlimitedEntries: true };
   switch (contestType) {
     case ContestType.TIERED:
       return parseTieredRules(values, bounds.tieredRosterChoices, participant, ContestType.TIERED);
