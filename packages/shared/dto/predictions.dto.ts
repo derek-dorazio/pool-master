@@ -262,6 +262,7 @@ export const SurvivorLeaderboardWeekDtoSchema = z.object({
   startDate: z.iso.datetime().describe('The week\'s first kickoff.'),
   status: z.enum(SportEventStatus),
   started: z.boolean().describe('Whether the week\'s first game has kicked off: an entry not submitted by then is out.'),
+  decided: z.boolean().describe('Whether the week\'s outcome is known: every one of its games is final or called off, or the week was cancelled.'),
   aliveCount: z.number().int().describe('How many entries are still in after the week: those that survived it and those whose game is still to finish. 0 until it starts, and for a cancelled week.'),
 }).describe('One week of a survivor contest: a regular-season week, or one round of a playoff bracket.');
 export type SurvivorLeaderboardWeekDto = z.infer<typeof SurvivorLeaderboardWeekDtoSchema>;
@@ -308,6 +309,8 @@ export type SurvivorLeaderboardEntryDto = z.infer<typeof SurvivorLeaderboardEntr
 
 export const SurvivorLeaderboardResponseSchema = z.object({
   contestId: z.uuid(),
+  currentWeekId: z.uuid().nullable().describe('The week the board opens on, by its `contestSeasonSlotId`: the latest week that has started, else the first. Null for a contest with no weeks.'),
+  currentWeekLive: z.boolean().describe('Whether the current week is being played: it has started and is not yet decided.'),
   weeks: z.array(SurvivorLeaderboardWeekDtoSchema).describe('The contest\'s weeks in week order.'),
   entries: z.array(SurvivorLeaderboardEntryDtoSchema).describe('The entries that submitted at least one week, best first.'),
 }).describe('A survivor contest\'s leaderboard: who is still in, and when each entry went out.');

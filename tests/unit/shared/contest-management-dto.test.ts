@@ -205,6 +205,7 @@ describe('contest-management dto schemas', () => {
         salaryCap: null,
         openBlockedBy: null,
         canChangeCoverage: false,
+        canChangeBoxLimit: false,
         picksByTier: true,
         rulesLimits: { rosterSizeMax: 10, picksPerEntryMax: 5, maxSquaresPerEntryMax: 10, livesMax: 2, livesDefault: 1, rankedTopNMax: null },
         fixedEntryLimit: null,

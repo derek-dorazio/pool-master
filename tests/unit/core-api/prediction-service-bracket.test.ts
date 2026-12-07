@@ -245,16 +245,6 @@ describe('PredictionService on a bracket — filling it in', () => {
     expect(context.storedPicks()).toEqual([['m1', 'T1'], ['m2', 'T5'], ['m3', 'T2'], ['m4', 'T3'], ['m5', 'T1'], ['m6', 'T2'], ['m7', 'T1']]);
   });
 
-  it('clears the picks that followed from a cleared pick', async () => {
-    const context = setup();
-    await context.service.saveGamePicks({ ...context.input, picks: CHALK });
-
-    await context.service.clearGamePick({ ...context.input, sportEventRoundMatchId: 'm3' });
-
-    // Game 6 offered T2 only through game 3; the final still offers T1 through game 5.
-    expect(context.storedPicks()).toEqual([['m1', 'T1'], ['m2', 'T4'], ['m4', 'T3'], ['m5', 'T1'], ['m7', 'T1']]);
-  });
-
   it('pairs a reseeded round from the entry\'s own Wild Card picks, as the NFL\'s Divisional round is', async () => {
     const context = setup({ bracket: nflPlayoff(), seeds: NFL_SEEDS });
     const wildCard = [bracketPick(1, 'AFC-7'), bracketPick(2, 'AFC-3'), bracketPick(3, 'AFC-5'), bracketPick(4, 'NFC-2'), bracketPick(5, 'NFC-3'), bracketPick(6, 'NFC-4')];

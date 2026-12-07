@@ -709,9 +709,9 @@ export const ContestType = {
    */
   SQUARES: 'SQUARES',
   /**
-   * Pick players of the teams still playing in the covered slots (#2030). Inert until #2030 makes
-   * it offered: no sport offers it and it can't be created. A league with an active Clutch Card
-   * template builds player field rows (#2025).
+   * Pick players of the teams still playing in the covered slots (#2030): a Clutch Card, tiered
+   * only and playoffs only, created from its league's Clutch Card templates. A league with an
+   * active Clutch Card template builds player field rows (#2025).
    */
   CLUTCH_CARD: 'CLUTCH_CARD',
 } as const;

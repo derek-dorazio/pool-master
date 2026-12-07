@@ -675,9 +675,7 @@ export class ContestManagementService {
     // members enter against these rules, so they are locked for good: nothing returns a contest
     // to DRAFT. The one exception is squares' box limit, which changes until the digits are drawn
     // (#711, design Q3.3): it limits claims still to come, and takes no box away.
-    const squaresBoxLimitOnly = contest.contestType === ContestType.SQUARES
-      && contest.status === ContestStatus.OPEN
-      && contest.drawnAt === undefined;
+    const squaresBoxLimitOnly = canChangeBoxLimitOnly(contest);
     // Its entry limit is fixed (#2629): the rules check below refuses any other.
     if (squaresBoxLimitOnly && input.name !== undefined && input.name !== contest.name) {
       this.logger.warn({ contestId }, 'contest management update configuration refused a rename of an open squares contest');
@@ -1579,6 +1577,17 @@ const CoverageChangeRefusal = {
 type CoverageChangeRefusal = (typeof CoverageChangeRefusal)[keyof typeof CoverageChangeRefusal];
 
 /**
+ * Whether a contest past Set up may still change its box limit, and only that: an Open squares
+ * contest whose digits are not drawn (#711, design Q3.3). The one rule the configuration update
+ * applies and the managed-contest read reports as `canChangeBoxLimit` (#2695).
+ */
+function canChangeBoxLimitOnly(contest: { status: ContestStatus; contestType: ContestType; drawnAt?: Date }): boolean {
+  return contest.contestType === ContestType.SQUARES
+    && contest.status === ContestStatus.OPEN
+    && contest.drawnAt === undefined;
+}
+
+/**
  * Why Change event would be refused now, or null when it would succeed: the one rule
  * `setContestCoverage` applies and the managed-contest read reports as `canChangeCoverage` (#2634).
  */
@@ -1681,6 +1690,7 @@ function buildContestManagementDetail(
     name: string;
     contestType: ContestType;
     status: ContestManagementDetailDto['status'];
+    drawnAt?: Date;
     createdAt: Date;
     updatedAt: Date;
   },
@@ -1711,6 +1721,7 @@ function buildContestManagementDetail(
     salaryCap,
     openBlockedBy,
     canChangeCoverage: coverageChangeRefusal(contest) === null,
+    canChangeBoxLimit: canChangeBoxLimitOnly(contest),
     name: contest.name,
     status: contest.status,
     createdAt: contest.createdAt.toISOString(),
